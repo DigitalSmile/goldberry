@@ -369,7 +369,8 @@ ExternalProject_Add(flac
 # the same deps directory, and nothing of theirs is configured.
 # ----------------------------------------------------------------------------
 FetchContent_Declare(theora
-    GIT_REPOSITORY https://gitlab.xiph.org/xiph/theora.git
+    # Xiph's mirror carries the same release tags and serves CI's clones.
+    GIT_REPOSITORY https://github.com/xiph/theora.git
     GIT_TAG ${GOLDBERRY_THEORA_REF}
     GIT_SHALLOW TRUE
     SOURCE_DIR "${GOLDBERRY_MEDIA_DEPS_DIR}/theora-src"

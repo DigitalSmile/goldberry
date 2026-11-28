@@ -88,6 +88,18 @@ class PublishWorkflowsTest {
     }
 
     @Test
+    @DisplayName("the shared Media build fetches the pinned Theora tag from Xiph's mirror")
+    void mediaFetchesTheoraFromTheMirror() {
+        var superbuild = Repository.read("media/src/main/cmake/CMakeLists.txt");
+        var theora = Pattern.compile(
+                "(?s)FetchContent_Declare\\(theora\\b(.*?)\\)");
+        assertTrue(theora.matcher(superbuild).results().anyMatch(source ->
+                        source.group(1).contains("GIT_REPOSITORY https://github.com/xiph/theora.git")
+                                && source.group(1).contains("GIT_TAG ${GOLDBERRY_THEORA_REF}")),
+                "the Theora checkout must use the verified Xiph mirror and the catalog pin");
+    }
+
+    @Test
     @DisplayName("exactly one workflow publishes to Maven Central")
     void oneCentralPublisher() {
         for (var name : new String[]{"linux.yml", "macos.yml", "windows.yml", "showcase.yml",
