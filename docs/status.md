@@ -55,6 +55,10 @@ catalog tag resolves to the same commit on both hosts.
 [First Media failure](https://github.com/DigitalSmile/goldberry/actions/runs/46145564467/job/140980735268)
 [Retry Media failure](https://github.com/DigitalSmile/goldberry/actions/runs/46148734620/job/140990390965)
 
+Linux aggregate coverage caught a race in the camera's frame test: the
+picture becomes visible before the capture thread calls its listeners. The
+test now receives each delivered picture through a queue. [Flake ledger](flaky-tests.md#timing)
+
 Manual Showcase testing passed on macOS, Linux and Windows, as reported on
 2026-11-28 for the recent changes through `21a04a79`. The same day's native
 resize runs provide the first real-display measurements for all three desktops.

@@ -20,6 +20,7 @@ ADR-0559 are closed now, each with what became of its bound. A closed row stays,
 
 | Test | Signature | Seen | Decision | Status |
 |---|---|---|---|---|
+| `CamerasTest.frames` | `expected: <true> but was: <false>` while counting picture callbacks | [Linux Java coverage, Release 46149502873](https://github.com/DigitalSmile/goldberry/actions/runs/46149502873/job/140992834719) (2026-11-28) | The capture thread publishes the picture before notifying listeners. The test receives each delivered picture through a blocking queue under its existing hang guard | closed |
 | `SdlAudioSinkTest.drainsSmoothly` | `only 5 readings before the deadline`; earlier `only 1 readings before the queue ran dry` | Windows Build and test, Snapshot 37193330434 (2026-10-04) and 37124296703 (2026-10-03) | The device's thread and a `sleep(1)` loop under a parallel build on four cores. The count of readings is gone; the test asserts that the queue never rises and stands still paused, however many readings land (ADR-0560) | closed |
 | `SdlAudioSinkTest.latency` | `no pull was seen` | Windows Build and test, Snapshot 37124296703 | The per-pull figure is gone; the test asserts the system is asked once on open and not per write (ADR-0560) | closed |
 | `SdlAudioSinkTest.rate` | `the queue drained at 1.34x the wall clock, asked for 4x` | Windows Build and test, Snapshot 37124296703 | The ratio is gone; the test asserts that SDL takes a rate and refuses one it does not (ADR-0560) | closed |

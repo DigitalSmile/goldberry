@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.LockSupport;
 import java.util.function.BooleanSupplier;
@@ -21,6 +22,7 @@ import org.junit.jupiter.api.Timeout;
 import dev.goldberry.camera.backend.CameraStream;
 import dev.goldberry.camera.backend.DeviceEvent;
 import dev.goldberry.camera.mjpeg.MjpegFixtures;
+import dev.goldberry.media.picture.Picture;
 import dev.goldberry.media.picture.VideoPicture;
 import dev.goldberry.media.picture.VideoPlanes;
 import dev.goldberry.natives.NativeLibraryRequirement;
@@ -139,24 +141,20 @@ class CamerasTest {
         backend.devices.add(FakeCameraBackend.camera(1, "Cam", CameraPosition.UNKNOWN, VGA));
         try (var cameras = new Cameras(backend);
                 var camera = cameras.open(CameraSpec.PREVIEW)) {
-            var told = new ArrayList<Integer>();
-            try (var _ = camera.onPicture(() -> told.add(1))) {
+            var notified = new LinkedBlockingQueue<Picture>();
+            try (var _ = camera.onPicture(() -> camera.shownPicture().ifPresent(notified::add))) {
                 var stream = backend.opened.getFirst();
                 stream.queue(90);
-                await(() -> camera.shownPicture().isPresent());
-                var first = assertInstanceOf(
-                        VideoPlanes.class, camera.shownPicture().orElseThrow());
+                var first = assertInstanceOf(VideoPlanes.class, notified.take());
                 assertEquals(90, first.sample(0, 10, 10));
                 assertEquals(64, first.stride(0), "copied without the camera's padding");
 
                 stream.queue(200);
-                await(() -> camera.shownPicture().orElseThrow() != first);
-                var second = (VideoPlanes) camera.shownPicture().orElseThrow();
+                var second = assertInstanceOf(VideoPlanes.class, notified.take());
                 assertAll(
                         () -> assertEquals(200, second.sample(0, 63, 47)),
                         () -> assertEquals(90, first.sample(0, 10, 10), "the picture before is still whole"),
-                        () -> assertNotSame(first.plane(0), second.plane(0)),
-                        () -> assertTrue(told.size() >= 2));
+                        () -> assertNotSame(first.plane(0), second.plane(0)));
             }
         }
     }
