@@ -6,6 +6,7 @@ import org.jspecify.annotations.Nullable;
 
 import dev.goldberry.example.docs.DocLink;
 import dev.goldberry.example.ui.gallery.ShowcaseCard;
+import dev.goldberry.example.ui.gallery.ShowcaseCard.Topic;
 import dev.goldberry.input.event.PointerEvent;
 import dev.goldberry.paint.Frame;
 import dev.goldberry.paint.Path;
@@ -51,6 +52,7 @@ public record CaptureCard() implements Widget.Stateful {
                             "A press keeps the pointer until the release, so a drag that leaves a widget still reaches"
                                     + " it. Press in the pad, drag well outside it and let go: it reports every move.",
                             DocLink.to("guide/input", "a-press-captures-the-pointer"))
+                    .topics(new Topic("Click handlers", DocLink.to("guide/input", "click-handlers")))
                     .of(
                             new Canvas(this::paint, new Input() {
                                         @Override

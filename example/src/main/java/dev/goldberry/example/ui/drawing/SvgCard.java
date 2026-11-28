@@ -36,7 +36,7 @@ final class SvgCard {
                 "SVG at three sizes",
                 "The hills keep their own colours and the leaf takes its colour from the theme. "
                         + "Each drawing appears at 24, 48 and 72 logical pixels. A broken document shows its alt text.",
-                DocLink.to("components/drawing", "image"));
+                DocLink.to("components/drawing", "svg-view"));
         if (!VectorCapabilities.isAvailable()) {
             return card.of(new Text(
                     "Install the goldberry-vector natives for this platform to see the drawings.",

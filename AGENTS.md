@@ -114,7 +114,9 @@
    release. Remove stale decisions and implementation claims, add docs for
    new API and move guide links to the promoted sections. Build Javadoc on
    JDK 25 and run `SourceDocsTest`, `BookTest`, `BookMarkupTest`,
-   `DecisionLogTest` and the site checks.
+   `DecisionLogTest` and the site checks. Run the full `:example:test` suite
+   against a native library to check Showcase guide links, card coverage and
+   the shipped search index.
 6. Record verification results and open work in `docs/status.md`. Prepare in
    the working tree. A version bump, a tag, a push and publication each
    require the user to authorize the release action.

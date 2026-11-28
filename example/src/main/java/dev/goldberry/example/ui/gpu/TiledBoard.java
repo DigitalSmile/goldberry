@@ -71,7 +71,7 @@ record TiledBoard() implements Widget.Stateful {
                                     + " and copied into the canvas3d. A move repaints the two squares the piece"
                                     + " leaves and enters, and only those go up: painted where the GPU copies"
                                     + " from on a device where that pays, and staged elsewhere.",
-                            DocLink.to("components/gpu", "the-renderer"))
+                            DocLink.to("components/gpu", "raster-textures"))
                     .of(canvas, new Row(List.of(move, said), Attributes.NONE.classes("gpu-board-controls")));
         }
 

@@ -5,6 +5,7 @@ import java.util.List;
 import dev.goldberry.example.docs.DocLink;
 import dev.goldberry.example.ui.gallery.GalleryContext;
 import dev.goldberry.example.ui.gallery.ShowcaseCard;
+import dev.goldberry.example.ui.gallery.ShowcaseCard.Topic;
 import dev.goldberry.example.ui.gallery.Wall;
 import dev.goldberry.widget.BuildContext;
 import dev.goldberry.widget.Widget;
@@ -57,6 +58,11 @@ public record WindowsChapter(GalleryContext context) implements Widget.Stateless
                                 + " root() once, then runs the frame loop until the window closes, and stop() after."
                                 + " Everything but root() has a default.",
                         DocLink.to("guide/windows", "the-lifecycle"))
+                .topics(
+                        new Topic(
+                                "Opening links and one running copy",
+                                DocLink.to("guide/windows", "opening-links-and-one-running-copy")),
+                        new Topic("System credential storage", DocLink.to("guide/windows", "secrets")))
                 .reference();
     }
 

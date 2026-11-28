@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Test;
 
 import dev.goldberry.example.docs.CardShape;
 import dev.goldberry.example.docs.DocLink;
+import dev.goldberry.example.ui.gallery.ShowcaseCard.Topic;
 import dev.goldberry.widgets.controls.button.Button;
 import dev.goldberry.widgets.core.Row;
 import dev.goldberry.widgets.text.Link;
@@ -57,6 +58,23 @@ class ShowcaseCardTest {
         assertAll(
                 () -> assertEquals(2, card.children().size()),
                 () -> assertTrue(card.attributes().classes().containsAll(Set.of("wall-card", "reference-card"))),
+                () -> assertEquals(List.of(), CardShape.problems(card)));
+    }
+
+    @Test
+    @DisplayName("shows related guide sections by name and keeps the main link")
+    void linksRelatedTopics() {
+        var focus = DocLink.to("guide/input", "focus");
+        var actions = DocLink.to("applications", "actions");
+        var card = CARD.topics(new Topic("Focus", focus), new Topic("Actions", actions))
+                .reference();
+        var topics = assertInstanceOf(Row.class, card.children().getLast());
+        var first = assertInstanceOf(Link.class, topics.children().getFirst());
+        assertAll(
+                () -> assertEquals("Focus", first.label()),
+                () -> assertEquals(focus.url(), first.href()),
+                () -> assertEquals(
+                        List.of(BUTTON, focus, actions), CardShape.links(card).toList()),
                 () -> assertEquals(List.of(), CardShape.problems(card)));
     }
 

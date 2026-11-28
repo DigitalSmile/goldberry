@@ -113,7 +113,7 @@ public record DragOutCard() implements Widget.Stateful {
                             "A draggable with a dragOut offer is the desktop's drag once it moves four pixels:"
                                     + " drop the picture in a file manager or a browser, the note in an editor."
                                     + " Over this window it is an in-app drag again, and the tray takes it.",
-                            DocLink.to("guide/input", "dropped-files-and-text"))
+                            DocLink.to("guide/input", "dragging-out-of-the-window"))
                     .of(
                             new Row(
                                     List.of(picture(), note(), tray()),

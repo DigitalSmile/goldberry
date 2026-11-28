@@ -49,7 +49,7 @@ class GpuChapterTest {
         CARDS.put("gpu-frames-card", DocLink.to("components/gpu", "what-the-module-does-to-a-window"));
         CARDS.put("gpu-spinning-card", DocLink.to("components/gpu", "canvas3d"));
         CARDS.put("gpu-turned-card", DocLink.to("components/gpu", "canvas3d"));
-        CARDS.put("gpu-board-card", DocLink.to("components/gpu", "the-renderer"));
+        CARDS.put("gpu-board-card", DocLink.to("components/gpu", "raster-textures"));
         CARDS.put("gpu-room-card", DocLink.to("components/gpu", "canvas3d"));
         CARDS.put("gpu-measured-card", DocLink.to("components/gpu", "what-it-costs"));
     }

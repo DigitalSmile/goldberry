@@ -29,7 +29,7 @@ public record SpellingCard() implements Widget.Stateless {
             "Spelling",
             "A field that says spellcheck draws a wavy line under a word its dictionary does not know. "
                     + "Right-click one for suggestions, or add it to the dictionary.",
-            DocLink.to("components/forms", "text-input"));
+            DocLink.to("components/forms", "spell-checking"));
 
     @Override
     public Widget build(BuildContext context) {

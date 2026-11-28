@@ -5,6 +5,7 @@ import java.util.List;
 import dev.goldberry.example.docs.DocLink;
 import dev.goldberry.example.ui.gallery.GalleryContext;
 import dev.goldberry.example.ui.gallery.ShowcaseCard;
+import dev.goldberry.example.ui.gallery.ShowcaseCard.Topic;
 import dev.goldberry.example.ui.gallery.Wall;
 import dev.goldberry.widget.BuildContext;
 import dev.goldberry.widget.Widget;
@@ -58,15 +59,22 @@ public record GpuChapter(GalleryContext context) implements Widget.Stateless {
                 .of(new Hud(Hud.PRESENT, Attributes.NONE.id("gpu-hud")));
     }
 
-    /// Where the GPU path has been measured, and where it has not.
+    /// A rendering reference beside the device's live readings.
     private static Widget measured() {
         return new ShowcaseCard(
                         "gpu-measured-card",
-                        "What is measured, and what is not yet",
-                        "Built and measured on Metal; on Linux the composited path has run under X11 on one"
-                                + " machine, and Direct3D 12 waits for a host. A device lost mid-render shows black"
-                                + " rather than falling back.",
-                        DocLink.to("components/gpu", "what-it-costs"))
+                        "GPU rendering APIs and costs",
+                        "Inspect the device before allocating textures or choosing a pass. Render offscreen"
+                                + " into a texture for tests or server applications.",
+                        DocLink.to(CHAPTER.page(), "what-it-costs"))
+                .topics(
+                        new Topic("The texture model", DocLink.to(CHAPTER.page(), "the-texture-model")),
+                        new Topic("Compute and storage", DocLink.to(CHAPTER.page(), "compute-and-storage")),
+                        new Topic(
+                                "Indirect draws, stencil and copies",
+                                DocLink.to(CHAPTER.page(), "indirect-draws-stencil-and-copies")),
+                        new Topic("Device features", DocLink.to(CHAPTER.page(), "what-a-device-can-do")),
+                        new Topic("Rendering offscreen", DocLink.to(CHAPTER.page(), "rendering-offscreen")))
                 .reference();
     }
 }

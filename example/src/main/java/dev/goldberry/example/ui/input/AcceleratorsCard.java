@@ -8,6 +8,7 @@ import org.jspecify.annotations.Nullable;
 import dev.goldberry.Host;
 import dev.goldberry.example.docs.DocLink;
 import dev.goldberry.example.ui.gallery.ShowcaseCard;
+import dev.goldberry.example.ui.gallery.ShowcaseCard.Topic;
 import dev.goldberry.input.key.Key;
 import dev.goldberry.input.key.Shortcut;
 import dev.goldberry.widget.BuildContext;
@@ -83,6 +84,10 @@ public record AcceleratorsCard() implements Widget.Stateful {
                                     + " the key, so a field keeps its own Ctrl+A. Press " + OWN + " anywhere, even"
                                     + " in the field.",
                             DocLink.to("guide/input", "accelerators"))
+                    .topics(
+                            new Topic("Global shortcuts", DocLink.to("guide/input", "global-shortcuts")),
+                            new Topic("Press and release", DocLink.to("guide/input", "press-and-release")),
+                            new Topic("Testing shortcuts", DocLink.to("guide/input", "in-tests")))
                     .of(
                             new Column(
                                     rows, Attributes.NONE.id("accelerator-list").classes("accelerator-list")),

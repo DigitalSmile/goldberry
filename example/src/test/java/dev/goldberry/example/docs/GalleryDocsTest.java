@@ -167,7 +167,7 @@ class GalleryDocsTest {
         var links = new LinkedHashSet<DocLink>(HOME);
         for (var mounted : SCREENS.values()) {
             mounted.headers().forEach(header -> links.add(header.doc()));
-            mounted.cards().forEach(card -> CardShape.link(card).ifPresent(links::add));
+            mounted.cards().stream().flatMap(CardShape::links).forEach(links::add);
         }
         var missing = BookSections.required().stream()
                 .filter(section -> !BookSections.covers(links, section))
@@ -194,7 +194,7 @@ class GalleryDocsTest {
                         SCREENS.values().stream()
                                 .flatMap(mounted -> Stream.concat(
                                         mounted.headers().stream().map(ScreenHeader::doc),
-                                        mounted.cards().stream().flatMap(card -> CardShape.link(card).stream()))))
+                                        mounted.cards().stream().flatMap(CardShape::links))))
                 .filter(link -> !BookSections.resolves(link))
                 .collect(Collectors.toCollection(LinkedHashSet::new));
         assertFalse(SCREENS.isEmpty());

@@ -19,10 +19,14 @@ Use JDK 25 for doclint and run the book, repository and site checks:
 
 ```sh
 ./gradlew :build-logic:test checkMarkdown javadoc
-./gradlew :example:test --tests 'dev.goldberry.example.book.*'
+./gradlew :example:test
 node --test "site/test/*.test.mjs" "book/test/*.test.mjs"
 MDBOOK_OUTPUT__HTML__SITE_URL=/docs/ mdbook build book -d /tmp/goldberry-site/docs
 ```
+
+The Showcase suite checks the promoted guide against the actual cards and
+the shipped search index. Regenerate the index after adding or renaming
+a card with `./gradlew :example:test --tests '*SearchIndexTest*' -Dgoldberry.golden.update=true`.
 
 Keep the changelog section under `Unreleased` while preparing the release.
 When cutting the release, promote the section to its version and date,

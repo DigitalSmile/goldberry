@@ -41,6 +41,18 @@ were published and signed in an isolated local repository with a disposable
 key. The JPMS Showcase presented three frames with the dummy driver.
 The release workflow covers the remaining target builds and production signing.
 
+The first `v2026.3` run drafted the GitHub Release. Its macOS and Windows
+verification jobs found 27 guide sections that the Showcase did not link
+after the book promotion. The existing cards now link those sections, and
+the search index and affected gallery screenshots were regenerated.
+[Release CI](https://github.com/DigitalSmile/goldberry/actions/runs/46145564467)
+
+The shared Media workflow failed in the build step on all four release targets
+and in the sanitizer configure task. Clean Linux x64 builds passed both
+locally and inside the manylinux runner image, and `:media:check` passed
+against the freshly built library. The Media diagnosis and release rerun are
+pending access to the authenticated runner logs.
+
 Manual Showcase testing passed on macOS, Linux and Windows, as reported on
 2026-11-28 for the recent changes through `21a04a79`. The same day's native
 resize runs provide the first real-display measurements for all three desktops.

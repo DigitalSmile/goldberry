@@ -3,6 +3,7 @@ package dev.goldberry.example.docs;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 import dev.goldberry.example.ui.gallery.ShowcaseCard;
 import dev.goldberry.example.ui.gallery.Summaries;
@@ -41,6 +42,14 @@ public final class CardShape {
                 .flatMap(DocLink::parse);
     }
 
+    /// All guide sections a card links, starting with the link in its head.
+    public static Stream<DocLink> links(Card card) {
+        var related = topics(card)
+                .flatMap(link -> Optional.ofNullable(link.href()).stream())
+                .flatMap(href -> DocLink.parse(href).stream());
+        return Stream.concat(link(card).stream(), related);
+    }
+
     /// What is wrong with a card a screen built.
     public static List<String> problems(Card card) {
         var problems = new ArrayList<String>();
@@ -72,6 +81,7 @@ public final class CardShape {
         } else {
             problems.addAll(summaryProblems(name, ((Text) children.get(1)).content()));
         }
+        topics(card).forEach(topic -> problems.addAll(linkProblems(name, topic.href())));
         return problems;
     }
 
@@ -128,6 +138,16 @@ public final class CardShape {
                         && link.attributes().classes().contains("card-docs"))
                 .map(Link.class::cast)
                 .findFirst();
+    }
+
+    private static Stream<Link> topics(Card card) {
+        return card.children().stream()
+                .filter(child ->
+                        child instanceof Row row && row.attributes().classes().contains(ShowcaseCard.TOPICS))
+                .map(Row.class::cast)
+                .flatMap(row -> row.children().stream())
+                .filter(Link.class::isInstance)
+                .map(Link.class::cast);
     }
 
     private static List<String> linkProblems(String name, String href) {

@@ -142,6 +142,10 @@
   flex-wrap: wrap;
 }
 
+.card-topics {
+  gap: 4px 12px;
+}
+
 /* What the card shows, in a sentence or two: body text in the muted ink, so it
    reads as a note about the card rather than as part of the demonstration.
    The line height is the body's, said again because a summary is the longest

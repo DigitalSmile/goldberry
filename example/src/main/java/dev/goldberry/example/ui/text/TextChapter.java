@@ -1,15 +1,19 @@
 package dev.goldberry.example.ui.text;
 
 import java.util.List;
+import java.util.Set;
 
 import dev.goldberry.example.docs.DocLink;
 import dev.goldberry.example.ui.gallery.GalleryContext;
 import dev.goldberry.example.ui.gallery.ShowcaseCard;
+import dev.goldberry.example.ui.gallery.ShowcaseCard.Topic;
 import dev.goldberry.example.ui.gallery.Wall;
 import dev.goldberry.widget.BuildContext;
 import dev.goldberry.widget.Widget;
 import dev.goldberry.widgets.panel.card.Card;
 import dev.goldberry.widgets.panel.masonry.Masonry;
+import dev.goldberry.widgets.text.RichText;
+import dev.goldberry.widgets.text.Run;
 import dev.goldberry.widgets.text.Text;
 
 /// The **Text** screen: `text` and `link`, then the guide's chapter on faces,
@@ -87,6 +91,7 @@ public record TextChapter(GalleryContext context) implements Widget.Stateless {
                                 + " it with font-family. The bundled families are searched first, and a file that"
                                 + " is missing is said at start rather than on the first frame that needs it.",
                         DocLink.to(GUIDE.page(), "shipping-a-face"))
+                .topics(new Topic("Fallback faces", DocLink.to("guide/text", "fallback-faces")))
                 .reference();
     }
 
@@ -99,7 +104,19 @@ public record TextChapter(GalleryContext context) implements Widget.Stateless {
                                 + " Drag the window's edge: the lines break again without the words being shaped"
                                 + " again.",
                         DocLink.to(GUIDE.page(), "paragraphs"))
-                .of(new Text(PROSE).id("prose"));
+                .topics(
+                        new Topic(
+                                "Document wrapping and hyphenation",
+                                DocLink.to("components/content", "wrapping-and-hyphenation")),
+                        new Topic("Localizing messages", DocLink.to(GUIDE.page(), "words-in-the-users-language")),
+                        new Topic("Styled runs", DocLink.to(CHAPTER.page(), "rich-text")))
+                .of(
+                        new Text(PROSE).id("prose"),
+                        new RichText(
+                                        new Run("The "),
+                                        new Run("Order", Set.of("body-strong")),
+                                        new Run(" keyword keeps its style when the line wraps."))
+                                .selectable(true));
     }
 
     private static Widget textScale() {

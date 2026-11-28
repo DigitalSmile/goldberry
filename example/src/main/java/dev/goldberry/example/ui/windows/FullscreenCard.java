@@ -6,6 +6,7 @@ import dev.goldberry.Host;
 import dev.goldberry.bind.Subscription;
 import dev.goldberry.example.docs.DocLink;
 import dev.goldberry.example.ui.gallery.ShowcaseCard;
+import dev.goldberry.example.ui.gallery.ShowcaseCard.Topic;
 import dev.goldberry.widget.BuildContext;
 import dev.goldberry.widget.State;
 import dev.goldberry.widget.Widget;
@@ -52,6 +53,11 @@ public record FullscreenCard() implements Widget.Stateful {
                                     + " answers, and the user can change it without the application. The"
                                     + " desktop's own control is reported here too.",
                             DocLink.to("guide/windows", "fullscreen"))
+                    .topics(
+                            new Topic(
+                                    "Vertical sync and frame caps",
+                                    DocLink.to("guide/windows", "vertical-sync-and-a-frame-cap")),
+                            new Topic("Background animation", DocLink.to("guide/windows", "when-nobody-is-looking")))
                     .of(
                             new Button(now ? "Leave fullscreen" : "Go fullscreen", () -> toggle(host))
                                     .disabled(!can)

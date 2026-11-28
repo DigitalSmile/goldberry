@@ -4,6 +4,7 @@ import java.util.Locale;
 
 import dev.goldberry.example.docs.DocLink;
 import dev.goldberry.example.ui.gallery.ShowcaseCard;
+import dev.goldberry.example.ui.gallery.ShowcaseCard.Topic;
 import dev.goldberry.input.event.PointerEvent;
 import dev.goldberry.paint.Frame;
 import dev.goldberry.paint.Path;
@@ -49,6 +50,8 @@ public record DragCard() implements Widget.Stateful {
                                     + " went down, dragX and dragY how far it has moved since, and fractionX where"
                                     + " the pointer is along the box, 0 to 1.",
                             DocLink.to("guide/input", "gestures-where-the-drag-started"))
+                    .topics(new Topic(
+                            "Dragging between widgets", DocLink.to("guide/input", "dragging-between-widgets")))
                     .of(
                             new Canvas(this::paint, new Input() {
                                         @Override

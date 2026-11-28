@@ -50,7 +50,7 @@ class DrawingChapterTest {
         CARDS.put("codecs-card", DocLink.to("components/drawing", "image"));
         CARDS.put("qr-card", DocLink.to("components/drawing", "qr-code"));
         CARDS.put("drawing-icon", DocLink.to("components/drawing", "icon"));
-        CARDS.put("svg-card", DocLink.to("components/drawing", "image"));
+        CARDS.put("svg-card", DocLink.to("components/drawing", "svg-view"));
         CARDS.put("images-card", DocLink.to("guide/text", "images"));
         CARDS.put("drawing-clipboard", DocLink.to("guide/text", "the-clipboard"));
         CARDS.put("rendered-card", DocLink.to("guide/text", "a-picture-with-no-window"));

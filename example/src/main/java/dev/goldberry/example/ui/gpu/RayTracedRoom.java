@@ -17,6 +17,7 @@ import dev.goldberry.example.docs.DocLink;
 import dev.goldberry.example.gpu.scene.RoomRenderer;
 import dev.goldberry.example.gpu.scene.SceneSettings;
 import dev.goldberry.example.ui.gallery.ShowcaseCard;
+import dev.goldberry.example.ui.gallery.ShowcaseCard.Topic;
 import dev.goldberry.example.ui.gallery.WideCard;
 import dev.goldberry.gpu.raytrace.RayTracer;
 import dev.goldberry.gpu.raytrace.RayTracing;
@@ -199,6 +200,11 @@ record RayTracedRoom() implements Widget.Stateful, WideCard {
                                     + " GPU compute uses the canvas device, including Metal. Every setting applies"
                                     + " to the next frame.",
                             DocLink.to("components/gpu", "canvas3d"))
+                    .topics(
+                            new Topic("Ray tracing", DocLink.to("components/gpu", "ray-tracing")),
+                            new Topic(
+                                    "Render scale and upscaling",
+                                    DocLink.to("components/gpu", "render-scale-and-upscaling")))
                     .wide()
                     .of(content);
         }

@@ -55,7 +55,9 @@ import dev.goldberry.widgets.text.Text;
 /// @param summary one or two sentences, held to [Summaries#require]
 /// @param doc     the section of the guide the card's link opens
 /// @param classes classes beside `wall-card`, for a card a stylesheet sizes
-public record ShowcaseCard(String id, String title, String summary, DocLink doc, Set<String> classes) {
+/// @param topics  related guide sections shown below the card's content
+public record ShowcaseCard(
+        String id, String title, String summary, DocLink doc, Set<String> classes, List<Topic> topics) {
 
     /// Every card's class.
     public static final String CARD = "wall-card";
@@ -66,6 +68,25 @@ public record ShowcaseCard(String id, String title, String summary, DocLink doc,
     /// A card that needs a wide column — see [WideCard].
     public static final String WIDE = "wide-card";
 
+    /// The row of links to related sections.
+    public static final String TOPICS = "card-topics";
+
+    /// A guide section linked by name from a card.
+    public record Topic(String label, DocLink doc) {
+
+        public Topic {
+            Objects.requireNonNull(doc, "doc");
+            if (label.isBlank()) {
+                throw new IllegalArgumentException("a guide topic needs a label");
+            }
+        }
+
+        private Widget link() {
+            return Link.external(label, doc.url())
+                    .withAttributes(Attributes.NONE.classes("card-topic").tooltip(doc.url()));
+        }
+    }
+
     public ShowcaseCard {
         Objects.requireNonNull(doc, "doc");
         if (id.isBlank() || title.isBlank()) {
@@ -73,6 +94,7 @@ public record ShowcaseCard(String id, String title, String summary, DocLink doc,
         }
         Summaries.require("the \"" + title + "\" card", summary);
         classes = Set.copyOf(classes);
+        topics = List.copyOf(topics);
     }
 
     /// A card with no classes beyond its own.
@@ -80,11 +102,21 @@ public record ShowcaseCard(String id, String title, String summary, DocLink doc,
         this(id, title, summary, doc, Set.of());
     }
 
+    /// A card with one guide link and additional CSS classes.
+    public ShowcaseCard(String id, String title, String summary, DocLink doc, Set<String> classes) {
+        this(id, title, summary, doc, classes, List.of());
+    }
+
     /// This card, with more classes beside `wall-card`.
     public ShowcaseCard classed(String... more) {
         var all = new LinkedHashSet<>(classes);
         all.addAll(List.of(more));
-        return new ShowcaseCard(id, title, summary, doc, all);
+        return new ShowcaseCard(id, title, summary, doc, all, topics);
+    }
+
+    /// This card with links to the related sections below its content.
+    public ShowcaseCard topics(Topic... values) {
+        return new ShowcaseCard(id, title, summary, doc, classes, List.of(values));
     }
 
     /// This card in a wall of wide columns, for a text area or an editor — see
@@ -100,10 +132,13 @@ public record ShowcaseCard(String id, String title, String summary, DocLink doc,
 
     /// The card, holding `content` under its head and summary.
     public Card of(List<? extends Widget> content) {
-        var children = new ArrayList<Widget>(content.size() + 2);
+        var children = new ArrayList<Widget>(content.size() + 3);
         children.add(head(title, doc));
         children.add(new Text(summary, Attributes.NONE.classes("card-summary")));
         children.addAll(content);
+        if (!topics.isEmpty()) {
+            children.add(new Row(topics.stream().map(Topic::link).toList(), Attributes.NONE.classes(TOPICS)));
+        }
         var all = new LinkedHashSet<String>();
         all.add(CARD);
         all.addAll(classes);

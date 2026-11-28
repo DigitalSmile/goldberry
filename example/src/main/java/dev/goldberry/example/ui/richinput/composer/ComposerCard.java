@@ -73,7 +73,7 @@ public record ComposerCard() implements Widget.Stateful, WideCard {
             "A conversation in day sections over a field that takes formatting. Select words for the bar, or use"
                     + " Ctrl+B, Ctrl+I, Ctrl+Shift+M and Ctrl+K. Type @ for people, : for emoji, or write"
                     + " **Markdown**. Enter sends.",
-            DocLink.to("components/forms", "keyboard"));
+            DocLink.to("components/forms", "rich-input"));
 
     /// What the composer opens with: a word in bold, one in italic, code and a
     /// link.
