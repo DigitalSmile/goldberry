@@ -48,10 +48,12 @@ the search index and affected gallery screenshots were regenerated.
 [Release CI](https://github.com/DigitalSmile/goldberry/actions/runs/46145564467)
 
 Xiph's GitLab returned HTTP 502 and 504 while Media cloned Theora on all four
-release targets and in the sanitizer lane. The superbuild now uses Xiph's
-official GitHub mirror. Both repositories resolve the pinned `v1.2.0` tag to
-`8e4808736e9c181b971306cc3f05df9e61354004`.
-[Failing Media job](https://github.com/DigitalSmile/goldberry/actions/runs/46145564467/job/140980735268)
+release targets and in the sanitizer lane. The retry passed that checkout,
+then hit the same outage fetching Ogg and FLAC. The Media superbuild uses
+Xiph's official GitHub mirrors for Theora, Opus, Ogg, Vorbis and FLAC. Each
+catalog tag resolves to the same commit on both hosts.
+[First Media failure](https://github.com/DigitalSmile/goldberry/actions/runs/46145564467/job/140980735268)
+[Retry Media failure](https://github.com/DigitalSmile/goldberry/actions/runs/46148734620/job/140990390965)
 
 Manual Showcase testing passed on macOS, Linux and Windows, as reported on
 2026-11-28 for the recent changes through `21a04a79`. The same day's native

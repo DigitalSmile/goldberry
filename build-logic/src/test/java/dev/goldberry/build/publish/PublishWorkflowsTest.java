@@ -99,6 +99,16 @@ class PublishWorkflowsTest {
                 "the Theora checkout must use the verified Xiph mirror and the catalog pin");
     }
 
+    @ParameterizedTest(name = "{0} is fetched from Xiph's mirror")
+    @CsvSource({"opus, OPUS", "ogg, OGG", "vorbis, VORBIS", "flac, FLAC"})
+    @DisplayName("the shared Media build uses Xiph's mirrors for the pinned codec archives")
+    void mediaFetchesXiphCodecsFromMirrors(String codec, String pin) {
+        var superbuild = Repository.read("media/src/main/cmake/CMakeLists.txt");
+        var checkout = "goldberry_source(%s https://github.com/xiph/%s.git ${GOLDBERRY_%s_REF}"
+                .formatted(codec, codec, pin);
+        assertTrue(superbuild.contains(checkout), () -> codec + " must use the verified Xiph mirror and catalog pin");
+    }
+
     @Test
     @DisplayName("exactly one workflow publishes to Maven Central")
     void oneCentralPublisher() {

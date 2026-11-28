@@ -301,7 +301,9 @@ ExternalProject_Add(libvpx
 # Opus. The machine-learning extensions (DRED, OSCE) stay off, which is the
 # default; they are weights nobody here plays.
 # ----------------------------------------------------------------------------
-goldberry_source(opus https://gitlab.xiph.org/xiph/opus.git ${GOLDBERRY_OPUS_REF} _opus_source)
+# Use Xiph's official mirrors for the codec checkouts. Their release tags
+# resolve to the same commits as the primary repositories.
+goldberry_source(opus https://github.com/xiph/opus.git ${GOLDBERRY_OPUS_REF} _opus_source)
 ExternalProject_Add(opus
     ${_opus_source}
     PREFIX "${GOLDBERRY_MEDIA_DEPS_DIR}/opus"
@@ -319,7 +321,7 @@ ExternalProject_Add(opus
 # handed over, to libtheora as well. Vorbis finds Ogg in the stage, so Ogg
 # installs first.
 # ----------------------------------------------------------------------------
-goldberry_source(ogg https://gitlab.xiph.org/xiph/ogg.git ${GOLDBERRY_OGG_REF} _ogg_source)
+goldberry_source(ogg https://github.com/xiph/ogg.git ${GOLDBERRY_OGG_REF} _ogg_source)
 ExternalProject_Add(ogg
     ${_ogg_source}
     PREFIX "${GOLDBERRY_MEDIA_DEPS_DIR}/ogg"
@@ -330,7 +332,7 @@ ExternalProject_Add(ogg
     BUILD_BYPRODUCTS "${_stage}/lib/libogg.a"
     UPDATE_DISCONNECTED TRUE)
 
-goldberry_source(vorbis https://gitlab.xiph.org/xiph/vorbis.git ${GOLDBERRY_VORBIS_REF} _vorbis_source)
+goldberry_source(vorbis https://github.com/xiph/vorbis.git ${GOLDBERRY_VORBIS_REF} _vorbis_source)
 ExternalProject_Add(vorbis
     DEPENDS ogg
     ${_vorbis_source}
@@ -347,7 +349,7 @@ ExternalProject_Add(vorbis
 # FLAC: the stream decoder alone. No Ogg support: FLAC in Ogg is demuxed in
 # Java like FLAC in Matroska, and the decoder sees frames either way.
 # ----------------------------------------------------------------------------
-goldberry_source(flac https://gitlab.xiph.org/xiph/flac.git ${GOLDBERRY_FLAC_REF} _flac_source)
+goldberry_source(flac https://github.com/xiph/flac.git ${GOLDBERRY_FLAC_REF} _flac_source)
 ExternalProject_Add(flac
     ${_flac_source}
     PREFIX "${GOLDBERRY_MEDIA_DEPS_DIR}/flac"
