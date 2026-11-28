@@ -102,17 +102,17 @@ column {
 
 | Class | Face | Size / line | Tokens |
 |---|---|---|---|
-| `display` | Inter 600 | 28 / 34 | `--gb-font-display`, `--gb-line-display` |
-| `title` | Inter 600 | 20 / 26 | `--gb-font-title`, `--gb-line-title` |
-| `heading` | Inter 600 | 15 / 20 | `--gb-font-heading`, `--gb-line-heading` |
-| `body` | Inter 400 | 13 / 18 | `--gb-font-body`, `--gb-line-body` |
-| `body-strong` | Inter 600 | 13 / 18 | the body tokens and `--gb-weight-strong` |
-| `caption` | Inter 400 | 11 / 14 | `--gb-font-caption`, `--gb-line-caption` |
-| `mono` | JetBrains Mono 400 | 13 / 18 | `--gb-font-code`, `--gb-line-code` |
+| `display` | Inter 600 | 30 / 36 | `--gb-font-display`, `--gb-line-display` |
+| `title` | Inter 600 | 22 / 28 | `--gb-font-title`, `--gb-line-title` |
+| `heading` | Inter 600 | 17 / 22 | `--gb-font-heading`, `--gb-line-heading` |
+| `body` | Inter 400 | 15 / 20 | `--gb-font-body`, `--gb-line-body` |
+| `body-strong` | Inter 600 | 15 / 20 | the body tokens and `--gb-weight-strong` |
+| `caption` | Inter 400 | 13 / 16 | `--gb-font-caption`, `--gb-line-caption` |
+| `mono` | JetBrains Mono 400 | 15 / 20 | `--gb-font-code`, `--gb-line-code` |
 
 The two weights are `--gb-weight-regular` at 400 and `--gb-weight-strong` at
-600, and each is a face rather than an axis. Inter ships upright and italic
-in both weights. The numbers live in the theme, so a large-text theme moves
+600. Upright Inter and JetBrains Mono support variable weights. Inter ships
+separate italic faces at 400 and 600. The numbers live in the theme, so a large-text theme moves
 all of them at once. Text scale from 90% to 150% is a renderer switch beside
 them, and scales the text without the boxes
 ([Text, fonts and icons](text.md#text-scale)).
@@ -139,19 +139,21 @@ dialog { box-shadow: var(--gb-elevation-2) }
 
 The geometry is the same in both themes and the alpha is not, which is why
 they are tokens. A card wears level 1 and lifts to 2 on
-`card.interactive:hover`; a dialog, a toast and a tour card wear level 2; a
-popup is an edge rather than a shadow, because it is drawn in a window sized
-to itself and a shadow would be clipped.
+`card.interactive:hover`. Dialogs, toasts, tours, popovers and menus use level 2.
+Tooltips use level 1. A popup can show a shadow when the desktop composites
+transparent pixels. A desktop without a compositor sees square corners and a
+panel without a shadow.
 Level 3 is defined and used by nothing.
 
-**Materials.** Of the three, `opaque` is every surface, and `veil` is
-`--gb-scrim` behind a dialog and a tour. `frost` is not built: there is no
-`backdrop-filter` in the CSS subset and no blur in the rasterizer. A design
-that wants a frosted panel gets an opaque raised one.
+`frost` is `backdrop-filter: blur(24px) saturate(110%)` over the raised
+surface at 78% (dark) or 72% (light). It falls back to the opaque raised
+surface over a video or a 3D canvas on its own, and under reduced
+transparency by a rule of the application's. No component wears it by
+default: a popup is a window of its own, with nothing under it to frost.
 
 ## Icons
 
-The bundled icon set: 1544 icons on a 24 by 24 grid with a 2 px round-capped stroke,
+The bundled icon set: 1,870 icons on a 24 by 24 grid with a 2 px round-capped stroke,
 compiled into `goldberry-core` as path data. Display sizes are 16, 20 and 24,
 and an icon in a button's lead slot is 16. An icon is tinted by `color`, like
 text. An icon-only control needs an accessible name

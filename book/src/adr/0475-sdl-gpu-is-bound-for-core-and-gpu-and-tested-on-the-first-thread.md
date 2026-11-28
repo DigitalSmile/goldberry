@@ -7,7 +7,7 @@ Date: 2026-09-24
 Accepted. The first decisions of M4 (`docs/gpu-plan.md`): D6 as built, and
 what phase 1 found about where a GPU device can exist. Amends
 [ADR-0280](0280-natives-exports-to-core-and-to-nobody-else.md) as
-[ADR-0461](0461-a-media-engine-binds-its-own-libraries.md) did.
+[ADR-0461](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0461-a-media-engine-binds-its-own-libraries.md) did.
 
 ## Context
 

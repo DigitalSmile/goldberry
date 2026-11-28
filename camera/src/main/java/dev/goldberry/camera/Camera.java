@@ -24,7 +24,7 @@ import dev.goldberry.media.picture.PictureSource;
 /// Two kinds: a device the system lists, opened by [Cameras], and a
 /// [SyntheticCamera] that paints a test pattern when it is advanced.
 ///
-/// Read more: [Media](https://goldberry.dev/docs/components/media.html).
+/// Read more: [Camera](https://goldberry.dev/docs/components/camera.html).
 public sealed interface Camera extends PictureSource, AutoCloseable permits DeviceCamera, SyntheticCamera {
 
     /// The camera this is.

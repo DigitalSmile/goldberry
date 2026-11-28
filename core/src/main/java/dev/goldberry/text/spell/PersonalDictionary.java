@@ -31,7 +31,7 @@ import dev.goldberry.bind.Subscription;
 /// Safe from any thread: the fields read it while checking off the UI thread.
 /// A listener is called on the thread that changed the dictionary.
 ///
-/// Read more: [Fields and forms](https://goldberry.dev/docs/components/forms.html#text-input).
+/// Read more: [Spell checking](https://goldberry.dev/docs/components/forms.html#spell-checking).
 public final class PersonalDictionary {
 
     private final Locale locale;

@@ -62,7 +62,7 @@ listing all four is the safe default:
 
 ```groovy
 dependencies {
-    implementation platform('dev.goldberry:goldberry-bom:2026.2')
+    implementation platform('dev.goldberry:goldberry-bom:2026.3')
     implementation 'dev.goldberry:goldberry'
     runtimeOnly 'dev.goldberry:goldberry-natives::linux-x64'
     runtimeOnly 'dev.goldberry:goldberry-natives::linux-aarch64'
@@ -80,7 +80,7 @@ dependencies {
     <dependency>
       <groupId>dev.goldberry</groupId>
       <artifactId>goldberry-bom</artifactId>
-      <version>2026.2</version>
+      <version>2026.3</version>
       <type>pom</type>
       <scope>import</scope>
     </dependency>
@@ -103,10 +103,11 @@ dependencies {
 
 </details>
 
-Markdown and HTML views, audio and video, and the GPU canvas are optional
-modules, and `goldberry-media` takes an `ffmpeg-<platform>` classifier the same
-way. [Installing](https://goldberry.dev/docs/getting-started/installing.html)
-lists them.
+Optional modules add Markdown and HTML, audio and video, the GPU canvas,
+SVG, spell checking, and camera and microphone capture. Add a
+`natives-<target>` classifier for each platform using `goldberry-media` or
+`goldberry-vector`. See [Installing](https://goldberry.dev/docs/getting-started/installing.html)
+and the [upgrade notes](CHANGELOG.md#breaking-changes).
 
 ## Hello, Goldberry
 

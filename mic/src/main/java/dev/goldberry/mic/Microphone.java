@@ -7,7 +7,7 @@ import java.util.Objects;
 /// Two microphones are equal when they are the same device. A device that is
 /// unplugged and plugged in again is a new one, as the system sees it.
 ///
-/// Read more: [Media](https://goldberry.dev/docs/components/media.html).
+/// Read more: [Microphone](https://goldberry.dev/docs/components/microphone.html).
 public final class Microphone {
 
     private final int id;

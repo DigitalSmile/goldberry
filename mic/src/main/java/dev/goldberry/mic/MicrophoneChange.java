@@ -2,7 +2,7 @@ package dev.goldberry.mic;
 
 /// A microphone came or went, as [Microphones#onChange] tells it.
 ///
-/// Read more: [Media](https://goldberry.dev/docs/components/media.html).
+/// Read more: [Microphone](https://goldberry.dev/docs/components/microphone.html).
 public sealed interface MicrophoneChange {
 
     /// The microphone concerned.

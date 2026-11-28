@@ -4,15 +4,12 @@ A Goldberry application can be built as a GraalVM native image: no class loading
 no reflection on the binding path, and a start-up measured against the process
 rather than against a JVM. The binding schema is designed for that.
 
-> **One file on linux-x64, macOS and Windows.** It is 41 MiB with nothing beside
-> it, starts in well under a second and paints a headless frame in about 1 ms.
-> That is faster than the JVM build over a short run, because there is nothing
-> to warm up.
-> The FFM downcalls, the six upcalls, the fonts, the icons, the stylesheets, the
-> KDL, the `WidgetCatalog` service and `libgoldberry` itself all travel inside it.
->
-> It logs, too, which takes one hand-written metadata entry — see
-> [below](#two-metadata-directories-traced-and-written).
+The Showcase packages the desktop library, web-view shim, media codecs
+and SVG renderer on Linux x64, macOS arm64 and Windows x64. It carries
+fonts, icons, stylesheets and the widget catalogues it uses. The modules
+an application includes determine the executable's size.
+
+[Metadata and resources](#two-metadata-directories-traced-and-written)
 
 ## Before anything else: the C toolchain
 
@@ -221,6 +218,12 @@ lookup was made, not where the file will be.** A resource fetched through a
 `ClassLoader` by a library that knows nothing of modules is recorded without one.
 An application's own `logback.xml` is the same file with the same trap, so it
 belongs in that application's hand-written directory too.
+
+In a native image, Logback's search for duplicate configuration files can
+trigger DNS lookups when a module-resource URL is hashed. To give Logback
+the file directly, register a `Configurator` that loads the module's
+`logback.xml` with `JoranConfigurator` and returns `DO_NOT_INVOKE_NEXT_IF_ANY`.
+The Showcase uses this approach.
 
 ### What the trace does not record
 

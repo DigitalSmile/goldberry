@@ -10,7 +10,7 @@ import dev.goldberry.camera.CameraPosition;
 /// Whether a `camera-view` shows its pictures mirrored, left for right, as a
 /// person expects to see themselves.
 ///
-/// Read more: [Media](https://goldberry.dev/docs/components/media.html).
+/// Read more: [Camera](https://goldberry.dev/docs/components/camera.html).
 public enum Mirror {
 
     /// Mirrored unless the camera faces away: a desktop camera, which does not

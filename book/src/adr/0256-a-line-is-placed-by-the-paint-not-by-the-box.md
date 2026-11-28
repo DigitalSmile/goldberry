@@ -90,7 +90,7 @@ to derive it.
 ## What is deliberately not accepted
 
 - **`left` and `right`.**
-  [ADR-0247](0247-start-is-css-and-flex-start-is-yoga.md) settled the same
+  [ADR-0247](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0247-start-is-css-and-flex-start-is-yoga.md) settled the same
   question for `align-items` in the other direction: `start` and `end` are what
   CSS Box Alignment defines and what Yoga lacked, while `left` and `right` name
   sides of the screen. They coincide under LTR and part company under RTL, so

@@ -7,7 +7,7 @@
 /// An application that holds a reading of its own draws one directly: a
 /// recorded clip's outline, with the part already played in another colour.
 ///
-/// Read more: [Media](https://goldberry.dev/docs/components/media.html).
+/// Read more: [Microphone](https://goldberry.dev/docs/components/microphone.html).
 @NullMarked
 package dev.goldberry.mic.view.draw;
 

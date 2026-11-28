@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-10-03
 - **Relates to:** `docs/build-simplification-2026-10-03.md`, `docs/testing.md` §1.5,
-  [ADR-0397](0397-a-benchmarks-names-are-resolved-under-check.md)
+  [ADR-0397](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0397-a-benchmarks-names-are-resolved-under-check.md)
 
 ## Context
 

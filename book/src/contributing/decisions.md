@@ -36,21 +36,22 @@ Start from [the template](https://github.com/DigitalSmile/goldberry/blob/master/
 
 ## Numbering
 
-Records are numbered in the order they are **recorded**, not the order they were made. The next record takes the next free number, and the numbers run without a gap. One decision per file, named `NNNN-kebab-case-title.md`.
+Take the next unused number across the index, release staging and
+the [retired register](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/retired.md).
+Name the file `NNNN-kebab-case-title.md`. Once assigned, a number stays with
+its decision even when the file leaves the active log.
 
-`DecisionLogTest` in build-logic holds the log to its own rules:
-
-- the numbers are contiguous from `0001`, so a citation resolves to exactly one record;
-- the heading carries the number the file name carries, in either house style;
-- the status appears in the first fourteen lines, in one of the three spellings the log uses;
-- every record has a line in the log's own `README.md`, so it is reachable from the directory GitHub shows.
+The build checks that each number is unique, each published or staged record
+has a matching heading and a status, and each published record appears once
+in the topic index.
 
 ```sh
 ./gradlew :build-logic:test --tests '*DecisionLogTest*'
 ```
 
-> [!WARNING]
-> A number reserved and not used goes red. Two records written in parallel take consecutive numbers, and whichever lands second renumbers if the first took its number.
+At release, review the log and retire short operational notes and fixes
+whose rationale is preserved elsewhere. Record retired numbers and update
+links to cite a current decision or the original file at a fixed commit.
 
 ## Status values
 
@@ -101,9 +102,9 @@ Two pages in `docs/` are updated when a record lands:
 ## Writing one
 
 <div class="gb-steps">
-<div><b>1</b><p>Take the next free number. The highest file in book/src/adr/ plus one.</p></div>
+<div><b>1</b><p>Take the next free number. Check the decision log, release staging and the retired register.</p></div>
 <div><b>2</b><p>Copy 0000-template.md to NNNN-kebab-case-title.md and fill every section. Consequences last, and honestly.</p></div>
-<div><b>3</b><p>Add its line to the list at the end of book/src/adr/README.md, in the same shape as the line above it.</p></div>
+<div><b>3</b><p>Stage the record for the next release. Add it under its subject in the index when promoting it.</p></div>
 <div><b>4</b><p>Link it from the status row or the TODO entry it changes, and from any record it supersedes or amends. A chapter of the guide does not cite it.</p></div>
 <div><b>5</b><p>Run the build-logic tests and checkMarkdown. Put the record in the same pull request as the code.</p></div>
 </div>

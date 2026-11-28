@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-08-16
-- **Relates to:** `docs/ARCHITECTURE.md` §4, [ADR-0003](0003-sdl3-as-the-only-desktop-backend.md), [ADR-0020](0020-one-ui-thread-and-virtual-threads-behind-it.md), [ADR-0026](0026-sdl-picks-the-video-driver.md)
+- **Relates to:** `docs/ARCHITECTURE.md` §4, [ADR-0003](0003-sdl3-as-the-only-desktop-backend.md), [ADR-0020](0020-one-ui-thread-and-virtual-threads-behind-it.md), [ADR-0026](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0026-sdl-picks-the-video-driver.md)
 
 ## Context
 

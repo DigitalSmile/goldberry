@@ -5,7 +5,7 @@ Date: 2026-09-18
 ## Status
 
 Accepted. Closes `docs/gaps.md` G44. Changes what
-[ADR-0331](0331-a-gutter-numbers-hard-lines-at-soft-positions.md) numbers — the
+[ADR-0331](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0331-a-gutter-numbers-hard-lines-at-soft-positions.md) numbers — the
 rows in view rather than the document — without changing how. Leaves
 [ADR-0299](0299-a-cache-smaller-than-one-frame-is-worse-than-no-cache.md)'s
 paragraph cache as it is and adds one counter to it.

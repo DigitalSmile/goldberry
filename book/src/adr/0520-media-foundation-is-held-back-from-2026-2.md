@@ -1,11 +1,11 @@
 # ADR-0520: Media Foundation is held back from 2026.2
 
-- **Status:** Accepted
+- **Status:** Superseded by [ADR-0664](0664-media-foundation-empties-its-output-buffer-and-its-lane-requires-it.md)
 - **Date:** 2026-10-02
 - **Relates to:** [ADR-0472](0472-the-platform-decoders-bind-the-system-frameworks.md),
   [ADR-0489](0489-linux-and-windows-platform-decoders-are-gstreamer-and-media-foundation.md),
   [ADR-0493](0493-the-platform-decoders-are-part-of-media.md),
-  [ADR-0495](0495-media-is-published-and-snapshots-publish-again.md),
+  [ADR-0495](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0495-media-is-published-and-snapshots-publish-again.md),
   `docs/releasing.md`, `docs/media-plan.md`
 
 ## Context

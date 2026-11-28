@@ -3,26 +3,25 @@
  * lives in news.js). Edit, commit, push to master; the Pages workflow does
  * the rest.
  *
- * version: CI takes `goldberryVersion` from gradle.properties and writes it
- *          into assets/version.js; the value here is the local-preview
- *          fallback. Code samples use {{version}} and get the real one.
+ * version: the build reads the newest numbered release in CHANGELOG.md and
+ *          writes it into assets/version.js. This value is for local preview.
  */
 window.SITE = {
-  version: "2026.2",
-  versionNote: "calendar versions: YEAR.RELEASE",
+  version: "2026.3",
+  versionNote: "latest release",
 
   tagline: "Build fast, lightweight desktop apps in no time.",
   lede:
     "Goldberry is an open-source, declarative UI toolkit for Java 25+. A window " +
     "is three lines, a screen is a KDL file that reloads while it runs, and the " +
     "same code runs as a plain jar on any JDK or compiles with GraalVM into one " +
-    "native binary. No JNI, no bundled web engine. Apache 2.0.",
+    "native binary. It uses FFM and runs on Linux, Windows and macOS. Apache 2.0.",
 
   // The strip under the hero copy.
   stats: [
     { value: "Java 25+", unit: "", text: "a plain jar on any JDK; GraalVM native image optional" },
     { value: "Apache 2.0", unit: "", text: "open source, no CLA, no dual licence" },
-    { value: "0", unit: "JNI", text: "FFM bindings and no third-party Java deps" },
+    { value: "0", unit: "JNI", text: "Foreign Function & Memory bindings" },
     { value: "3", unit: "platforms", text: "Linux, Windows, macOS" }
   ],
 
@@ -42,7 +41,7 @@ window.SITE = {
     // One-line answers for the FAQ section, the FAQPage schema and llms.txt.
     faq: [
       { q: "What is Goldberry?", a: "An open-source, declarative desktop UI toolkit for Java 25+. Widgets are immutable Java records or KDL markup, styled with a real CSS subset and laid out with Yoga flexbox, drawn by its own rendering pipeline. Licensed under Apache 2.0." },
-      { q: "Which Java version does it need?", a: "Java 25 or newer. It uses the Foreign Function & Memory API, so there is no JNI and no third-party Java dependency." },
+      { q: "Which Java version does it need?", a: "Java 25 or newer. It uses the Foreign Function & Memory API, for its native calls, without JNI." },
       { q: "Do I need GraalVM?", a: "No. Goldberry runs as a plain jar on any JDK 25+. GraalVM native image is an optional, supported target that produces one self-contained executable, with the native library inside it." },
       { q: "Which platforms are supported?", a: "Linux (Wayland and X11), Windows and macOS, as peer platforms behind one SDL3 backend. There is also a headless backend for tests and servers." },
       { q: "Does it need a GPU?", a: "No. Frames are rasterized on the CPU with Blend2D across worker threads. The goldberry-gpu module adds GPU composition, a canvas3d layer and GPU video presentation when you want them." },
@@ -64,8 +63,8 @@ window.SITE = {
     ]
   },
 
-  // Every name a KDL file can use today, from the @Markup annotations in the repository.
-  markupNames: "action affix area-chart audio-player badge bar-chart breadcrumbs button canvas canvas3d card carousel checkbox chip code-input collapse color-picker column crumb date-picker dialog donut-chart entry field form group-box html-view hud image item knob line-chart link list markdown-view marker masonry media-controls media-player menu menubar message option page panel point popover progress qr-code radio radio-group row scroll segmented select separator series skeleton slider spacer sparkline spinner split-pane stack statistic step steps tab table tabs text text-area text-input time-picker timeline toggle tree video-view wizard".split(" "),
+  // KDL names in the guide.
+  markupNames: "action affix area-chart audio-player badge bar-chart breadcrumbs button camera-view canvas canvas3d card carousel checkbox chip code-input collapse color-picker column crumb date-picker dialog donut-chart entry field form group-box html-view hud icon image item knob level-meter line-chart link list markdown-view marker masonry media-controls media-player menu menubar message option page panel point popover pressable progress qr-code radio radio-group rich-input rich-text row run scroll segmented select separator series skeleton slider slot spacer sparkline spectrum-view spinner split-pane stack statistic step steps svg-view tab table tabs text text-area text-input time-picker timeline toggle tree video-view waveform-view wizard".split(" "),
 
   // Showcase screenshots (assets/shots/, the toolkit's own golden images). `zooms` are
   // looking-glass insets: the centre of the region in 1200x900 picture coordinates.
@@ -97,21 +96,23 @@ window.SITE = {
     {
       eyebrow: "Light to ship",
       title: "A jar on any JDK 25+, or one native binary with GraalVM.",
-      text: "The same application runs as a plain jar, with the native library in a classifier jar, or compiles with GraalVM native image into one 41 MiB executable with that library inside it. Frames are rasterized on the CPU, so plain UI needs no GPU context, and only the damaged region is repainted.",
-      points: ["No JNI and no third-party Java dependencies", "Linux, Windows and macOS behind one SDL3 backend", "A GPU lane, video and audio, and a web view as optional modules"],
+      text: "The same application runs as a plain jar, with the native library in a classifier jar, or compiles with GraalVM native image into one executable with its native libraries inside it. Frames are rasterized on the CPU, so plain UI needs no GPU context, and only the damaged region is repainted.",
+      points: ["Native calls through FFM", "Linux, Windows and macOS behind one SDL3 backend", "A GPU lane, video and audio, and a web view as optional modules"],
       shot: "charts.webp", shotAlt: "The showcase's charts screen: line, bar, area and donut charts", href: "docs/native.html", hrefLabel: "Read about native image"
     }
   ],
 
   // Feature cards. `icon` is a name from assets/icons.js (Lucide).
   features: [
-    { icon: "cpu", title: "Pure Java over FFM", text: "Hand-written Foreign Function & Memory bindings on Java 25+.", points: ["No JNI and no third-party Java dependencies", "One statically linked native library", "JPMS keeps raw memory inside the natives module"] },
+    { icon: "cpu", title: "Pure Java over FFM", text: "Hand-written Foreign Function & Memory bindings on Java 25+.", points: ["Native calls through FFM", "One statically linked native library", "JPMS keeps raw memory inside the natives module"] },
     { icon: "monitor", title: "Three platforms, one SPI", text: "Linux, Windows and macOS are peer platforms from the first commit.", points: ["Wayland and X11, through a single SDL3 backend", "Fractional DPI correct by construction", "A headless backend for CI and servers"] },
-    { icon: "type", title: "Text, icons and emoji", text: "Typography is part of the toolkit, not something the platform decides.", points: ["HarfBuzz shaping with Inter and JetBrains Mono embedded", "1544 Lucide icons bundled", "Noto Color Emoji as an opt-in module, drawn from its paint graphs"] },
-    { icon: "play", title: "Video and audio", text: "goldberry-media drives FFmpeg from Java; audio leaves through SDL, video is a widget.", points: ["Hardware decode, track switching, subtitles, network streams", "Royalty-free codecs built in; bring your own through a decoder SPI", "4K60 with every picture shown when the GPU module is present"] },
+    { icon: "type", title: "Text, icons and emoji", text: "Typography is part of the toolkit, not something the platform decides.", points: ["HarfBuzz shaping with Inter and JetBrains Mono embedded", "Bundled Lucide icons", "Noto Color Emoji as an opt-in module, drawn from its paint graphs"] },
+    { icon: "play", title: "Video and audio", text: "The media engine uses Java demuxers and bundled reference codecs.", points: ["Hardware decode, track switching, subtitles, network streams", "Chapters, HDR tone mapping and optional system decoders", "Use the decoder SPI to add a codec"] },
+    { icon: "type", title: "Rich inputs and spelling", text: "The rich text editor supports formatting, mentions and optional Hunspell dictionaries.", points: ["Mentions and custom format controls", "SVG images and theme-coloured SVG widgets", "English hyphenation for Markdown and HTML prose"] },
+    { icon: "monitor", title: "Camera and microphone capture", text: "Optional modules for audio and video capture.", points: ["Camera preview with mirroring", "Level, waveform and spectrum widgets", "Synthetic sources for tests"] },
     { icon: "box", title: "A GPU when you want one", text: "The CPU path never needs a GPU context. goldberry-gpu adds one, bound to SDL_GPU.", points: ["Windows composite through the GPU by default, and fall back to the CPU", "canvas3d: a GPU layer your own renderer draws into", "Shaders in HLSL, compiled and committed"] },
     { icon: "globe", title: "A web page, when the platform has one", text: "web-view drives the desktop's own engine through a separate optional library.", points: ["WebKitGTK, WebView2 and WKWebView", "Never a load-time dependency of the toolkit", "Ask Goldberry.capabilities() for WEB_VIEW before offering one"] },
-    { icon: "blocks", title: "Plain-Java models", text: "@Model, @Bind and @Action make ordinary field assignments observable.", points: ["A jar binds at run time through the annotations", "A build-time weaver prepares the same model for native image", "No annotation processor, no code generation step"] },
+    { icon: "blocks", title: "Plain-Java models", text: "@Model, @Bind and @Action make ordinary field assignments observable.", points: ["A jar binds at run time through the annotations", "Ahead-of-time binding prepares the same model for native image", "No annotation processor, no code generation step"] },
     { icon: "flask-conical", title: "Tests without a display", text: "Offscreen renders a widget tree to pixels and drives it through the real input router, in a plain JUnit test.", points: ["Click by id or by role and name, type, press accelerators", "A virtual clock steps an animation to an exact frame", "Golden images compared with a tolerance, one set for every platform"], href: "docs/guide/testing.html", hrefLabel: "Testing an application" }
   ],
 
@@ -167,11 +168,11 @@ window.SITE = {
     spacing: [4, 8, 12, 16, 24, 32, 48],
     facts: [
       ["Themes", "Nord light and Nord dark, switchable at run time"],
-      ["Type", "Inter and JetBrains Mono embedded; body 13/18, a fixed scale above it"],
+      ["Type", "Inter and JetBrains Mono embedded; body 15/20"],
       ["Density", "regular (32 px controls) and compact (28 px), set once per window"],
       ["Materials", "opaque, frost and veil, with an automatic opaque fallback"],
       ["Motion", "100 / 160 / 240 ms durations; enters ease out, exits are faster than enters"],
-      ["Icons", "1544 Lucide icons and Noto Color Emoji, both as widgets"],
+      ["Icons", "Bundled Lucide icons and Noto Color Emoji, both as widgets"],
       ["Scrollbars", "one spec for the whole scroll family, overlay and classic"]
     ],
     href: "docs/guide/design-system.html", hrefLabel: "The design system"
@@ -205,11 +206,11 @@ window.SITE = {
       { label: "Text", cells: [
         "HarfBuzz shaping; Inter and JetBrains Mono embedded; colour emoji", "Same", "Platform shaping through Prism", "Java2D", "Skia", "Platform"] },
       { label: "What you ship", cells: [
-        "Your jars plus the goldberry-natives classifier jar; any JDK 25+", { t: "One executable, no JDK, about 41 MiB for the whole showcase", tone: "good" }, "jlink runtime or jpackage with a JDK inside", "jpackage with a JDK inside", "jpackage with a JDK inside", "jpackage with a JDK inside"] },
+        "Your jars plus the goldberry-natives classifier jar; any JDK 25+", { t: "One executable with its native libraries", tone: "good" }, "jlink runtime or jpackage with a JDK inside", "jpackage with a JDK inside", "jpackage with a JDK inside", "jpackage with a JDK inside"] },
       { label: "Start-up", cells: [
         { t: "JVM start, then about 330 ms of toolkit work to the first frame", tone: "mid" }, { t: "The toolkit's work only; no JVM to start", tone: "good" }, "JVM start, then the FX runtime", "JVM start, then AWT", "JVM start, then Skiko", "JVM start, then the platform toolkit"] },
       { label: "GraalVM native image", cells: [
-        { t: "Optional", tone: "mid" }, { t: "First-class: the binding schema and the weaver are designed for it", tone: "good" }, { t: "Through GluonFX", tone: "mid" }, { t: "Partial AWT support, not on every platform", tone: "mid" }, { t: "Community experiments only", tone: "no" }, { t: "Community experiments only", tone: "no" }] },
+        { t: "Optional", tone: "mid" }, { t: "First-class: ahead-of-time binding for native image", tone: "good" }, { t: "Through GluonFX", tone: "mid" }, { t: "Partial AWT support, not on every platform", tone: "mid" }, { t: "Community experiments only", tone: "no" }, { t: "Community experiments only", tone: "no" }] },
       { label: "Native code", cells: [
         { t: "One static library over FFM, no JNI", tone: "good" }, { t: "Same, linked into the executable", tone: "good" }, "Bundled natives over JNI", "Inside the JDK", "Skiko over JNI", "JNI into the platform toolkit"] },
       { label: "Third-party Java dependencies", cells: [
@@ -228,7 +229,7 @@ window.SITE = {
   // Showcase downloads. While `available` is false every button opens the releases page;
   // set it to true once a release tag with these assets exists.
   downloads: {
-    available: false,
+    available: true,
     note: "One self-contained GraalVM native binary per platform. No JDK needed.",
     pendingNote: "Binaries are attached to each release tag; the buttons open the releases page.",
     items: [
@@ -241,7 +242,7 @@ window.SITE = {
   // The closing call to action.
   cta: {
     title: "Open source, Apache 2.0, yours to build on.",
-    text: "Add the BOM, open a window, and describe the rest in KDL and CSS. No CLA, no commercial edition, no telemetry."
+    text: "Add the BOM, open a window, and describe the rest in KDL and CSS."
   },
 
   builtOn: [
@@ -251,7 +252,8 @@ window.SITE = {
     { name: "SDL3", role: "windows and input", href: "https://www.libsdl.org/" },
     { name: "md4c", role: "Markdown parser", href: "https://github.com/mity/md4c" },
     { name: "libwebp", role: "WebP images", href: "https://developers.google.com/speed/webp" },
-    { name: "FFmpeg", role: "media decoding", href: "https://ffmpeg.org/" },
+    { name: "dav1d", role: "AV1 decoding", href: "https://code.videolan.org/videolan/dav1d" },
+    { name: "ThorVG", role: "SVG rendering", href: "https://www.thorvg.org/" },
     { name: "KDL", role: "markup language", href: "https://kdl.dev/" },
     { name: "Inter", role: "UI typeface", href: "https://rsms.me/inter/" },
     { name: "JetBrains Mono", role: "code typeface", href: "https://www.jetbrains.com/lp/mono/" },
@@ -264,7 +266,7 @@ window.SITE = {
     licenseHref: "https://github.com/DigitalSmile/goldberry/blob/master/LICENSE",
     note: "Open source.",
     columns: [
-      { title: "Docs", links: [["Introduction", "docs/"], ["Getting started", "docs/getting-started/requirements.html"], ["Components", "docs/components/index.html"], ["Performance", "docs/performance/index.html"], ["Decision log", "https://github.com/DigitalSmile/goldberry/tree/master/book/src/adr"], ["Testing", "docs/guide/testing.html"], ["Native image", "docs/native.html"]] },
+      { title: "Docs", links: [["Introduction", "docs/"], ["Getting started", "docs/getting-started/requirements.html"], ["Components", "docs/components/index.html"], ["SVG", "docs/components/drawing.html#svg-view"], ["Performance", "docs/performance/index.html"], ["Decision log", "https://github.com/DigitalSmile/goldberry/tree/master/book/src/adr"], ["Testing", "docs/guide/testing.html"], ["Native image", "docs/native.html"]] },
       { title: "Project", links: [["GitHub", "https://github.com/DigitalSmile/goldberry"], ["Issues", "https://github.com/DigitalSmile/goldberry/issues"], ["Releases", "https://github.com/DigitalSmile/goldberry/releases"], ["Licence", "https://github.com/DigitalSmile/goldberry/blob/master/LICENSE"], ["Privacy", "privacy.html"], ["Cookie settings", "privacy.html#cookies"]] },
       { title: "Page", links: [["Features", "#features"], ["Quick start", "#quickstart"], ["Performance", "#performance"], ["Compare", "#compare"], ["FAQ", "#faq"], ["llms.txt", "llms.txt"]] }
     ]

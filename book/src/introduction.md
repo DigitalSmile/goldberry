@@ -82,10 +82,9 @@ part.
 
 ## Status
 
-Releases are on Maven Central. The current release is `2026.2`, and every push
-to `master` publishes a `-SNAPSHOT` of the next version. The catalogue has 82
-markup names. The optional modules are Markdown and HTML, emoji, media and the
-GPU.
+This guide covers Goldberry `2026.3`. See the
+[changelog](https://github.com/DigitalSmile/goldberry/blob/v2026.3/CHANGELOG.md#breaking-changes)
+for changes and migration steps.
 
 > [!IMPORTANT]
 > There is no screen-reader support on any platform. The rest of the
@@ -95,7 +94,7 @@ GPU.
 
 ## About this book
 
-The six parts before the reference are the guide. The
+The guide has six parts. The
 [decision log](https://github.com/DigitalSmile/goldberry/tree/master/book/src/adr) on GitHub is the project's memory: one record per
 significant choice, with the forces, the alternatives and the costs.
 Every page has an *edit this page* link to its source on GitHub.

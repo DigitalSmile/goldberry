@@ -33,9 +33,17 @@ new Canvas((frame, size) -> {
 
 </div>
 
-Markup names no painter. A `canvas` node inflates to a styled, sized surface
-that draws nothing, because a painter is code and a document names things
-rather than building them. The painter is Java.
+The painter is Java." with:
+
+The painter is Java, so markup names one rather than writing it. `painter=` and
+`input=` name objects the application bound in its `Named` registry, as
+`canvas3d renderer=` does:
+
+```java
+var named = Named.strict().bind("app.revenue", (Painter) chart::paint);
+```
+
+A `canvas` that names neither is a styled, sized surface that draws nothing.
 
 ### The painter
 
@@ -88,6 +96,26 @@ for as long as a predicate over the same `CanvasStyle` says so:
 new Canvas(floor::paint).animating(style -> style.nowMillis() - mounted < SETTLE_MILLIS);
 ```
 
+A picture cut in nine is drawn with `drawNineSlice`: its corners whole, its
+edges and middle stretched or tiled between them, the way a stylesheet's
+`border-image` draws a box's edge. The cut is a `NinePatch`, made once:
+
+```java
+private static final NinePatch PLATE = NinePatch.of(22, 64, 22, 64);   // top, right, bottom, left
+
+frame.drawNineSlice(namePlate, PLATE, 0, 0, size.width(), 40);
+frame.drawNineSlice(namePlate, PLATE.withWidths(8, 24, 8, 24).withRepeat(Repeat.ROUND, Repeat.STRETCH),
+        0, 48, size.width(), 40);
+```
+
+The slice lines are in the picture's pixels, and `atDensity(2)` reads them in
+a `@2x` picture's. Each side is drawn at its slice's size unless `withWidths`
+says otherwise. When two opposite sides do not fit, all four shrink by the
+same factor, so a corner keeps its shape. `withFill(false)` leaves the middle
+out, and `withRepeat` tiles the edges and the middle, at their own scale
+(`REPEAT`) or a whole number of times (`ROUND`). Every seam is on a whole
+device pixel, so nothing behind shows between a corner and its edge.
+
 ### Input
 
 An `Input` beside the painter makes the canvas hear the pointer and the keyboard.
@@ -115,12 +143,60 @@ canvas sits in. `onKey`, `onText` and `onPreedit` arrive when the canvas has
 focus, and `wantsText()` turns the platform's input method on for a canvas that
 holds an `Editor`. `accessibleName()` names the figure for a reader.
 
+`path.contains(x, y)` says whether a point is inside a path's fill, by the
+`nonzero` rule a fill uses, or `path.contains(x, y, true)` for `evenodd`. A
+board hit-tests what it drew with it: a click lands in a note's rounded
+outline, not its bounding box, and not in the hole of a ring. A box with a
+`clip-path: path(…)` is hit by the pointer the same way.
+
+### Widgets over the drawing
+
+A painted rectangle has no focus ring, no name a reader can announce and no
+place in the Tab order. Where something drawn has to have all three, such as
+the events on a week grid, `overlay` places a real widget over it:
+
+```java
+new Canvas(week::paint, week).overlay(size -> week.layout(size).blocks().stream()
+        .map(block -> new Positioned(
+                new Pressable(block.title(), () -> open(block.event())).keyed(block.event().id()),
+                block.rect()
+        ))
+        .toList());
+```
+
+The function is handed the size of the content box, the rectangle the painter
+is told about, and answers with `Positioned` widgets, each at a rectangle in
+the painter's own coordinates. Each widget fills its rectangle. They are
+ordinary widgets inside the canvas's box:
+
+- drawn over the painting and clipped to the content box, and scrolled with
+  the canvas when a `scroll` moves it;
+- hit-tested before the painting, so a press on one goes to it and not to the
+  canvas's `Input`, and a press beside it reaches `Input` as before;
+- focusable in the order of the list, so a list in visual order is a Tab
+  order in visual order;
+- listed in the semantics tree under the canvas, with their own roles and
+  names.
+
+The list is asked for again whenever the content box changes size and
+whenever the canvas is rebuilt. A widget whose key comes back keeps its
+element, and with it its focus and its state, so key each one by what it
+shows. The widgets arrive one frame after the canvas is first laid out,
+because the size they are placed by is the one that frame measured.
+
+A positioned widget can be `draggable` like any other, and the canvas can be
+a drop target: an event dragged to another day lands on the canvas with the
+point in the painter's coordinates. See
+[Dragging between widgets](../guide/input.md#dragging-between-widgets).
+
 ### Attributes
 
 | Attribute | Type | Default | What it does |
 |---|---|---|---|
 | `id` | string | none | The canvas's id |
 | `class` | string | none | Classes on its box |
+| `painter` | name | none | A `Painter` or `StyledPainter` the application bound |
+| `input` | name | none | An `Input` the application bound |
 
 ### Styling
 
@@ -130,10 +206,21 @@ stylesheet's, and the painter draws inside the padding. A canvas has no size of
 its own, so one in a `row` with nothing to size it is zero wide. `cursor` works
 as on any box. Its role is `figure`.
 
+`isolation: isolate` keeps what the painter drew: the canvas becomes a group with
+a raster of its own, and while nothing about it changes later frames copy the
+raster instead of calling the painter. An animating canvas is drawn on every
+frame either way.
+
+The widgets of an overlay sit in a `canvas-layer` covering the content box,
+each in a `canvas-item` at its rectangle.
+
 ### Keyboard
 
 A canvas is focusable exactly when it has an `Input` whose `focusable()` is
 true. Keys reach `onKey`. A canvas with no input is not a Tab stop.
+
+The widgets of an overlay are Tab stops of their own, after the canvas and in
+the order of the list.
 
 ## `image`
 
@@ -176,7 +263,12 @@ The record is `ImageView`. The Java name differs from the markup name because
 `Image` is the decoded value in `dev.goldberry.image`, which an application
 holds, pastes and encodes without a widget. The format comes from the bytes:
 PNG, JPEG, QOI, WebP and GIF decode, and an animated GIF decodes to its first
-frame. An SVG does not decode, and shows the error state.
+frame. SVG decodes with `goldberry-vector` on the module path and its native
+library for the platform. The image has the document’s natural dimensions.
+A larger box or a higher display scale requests a raster at the new device
+size. This also applies to CSS `url()` images and to images in HTML and
+Markdown. In these contexts `currentColor` defaults to black.
+
 
 > [!IMPORTANT]
 > An image needs `alt` text or `decorative=#true`, and is refused when it has
@@ -218,6 +310,113 @@ there, and `image-alt` is the part that shows the alt text on failure.
 ### Keyboard
 
 None. An image is not focusable.
+
+### Vector animations
+
+A Lottie document, the format of a Telegram `tgs` sticker, is a description
+rather than a picture: shapes, colours and easing curves. `VectorAnimation`
+reads one, gzipped or plain JSON, and draws it at whatever size it is asked
+for. `AnimationView` plays one on the frame loop, the way `image` shows a
+picture.
+
+```java
+import dev.goldberry.image.anim.VectorAnimation;
+import dev.goldberry.widgets.core.image.AnimationView;
+
+var sticker = VectorAnimation.of(Files.readAllBytes(path));       // .tgs or .json
+new AnimationView(sticker, "🎉");
+AnimationView.decorative(sticker.loops(1)).autoplay(false);
+
+Image still = sticker.imageAt(500, 128, 128);                      // half a second in
+new Canvas((frame, size) -> sticker.paint(frame, elapsed, 0, 0, size.width(), size.height()));
+```
+
+The view starts from the first frame when it is first drawn, and asks for
+frames only while the animation moves. With `autoplay(false)`, or when the
+platform says its user wants less movement, it shows the first frame and the
+loop stays idle. An animation plays for ever unless `loops(n)` says otherwise,
+and then holds its last frame. Its CSS type is `image`, it is sized like an
+image (the animation's canvas in logical pixels until a stylesheet says
+otherwise), and it takes the same `Fit` and the same alt-text rule.
+
+What is drawn is the subset Telegram allows in a sticker, and somewhat more:
+shape, null, solid and precomp layers with parents; groups and their
+transforms; rectangles, ellipses, stars, polygons and paths; flat and gradient
+fills and strokes, dashed or not; trims, mattes and masks; held, eased and
+curved keyframes, and paths that change shape. A document with an expression or
+an image layer in it is refused with an `ImageDecodeException`, as bytes that
+are not a Lottie document are. Anything else unknown, such as a text layer or a
+layer effect, is passed over, and the rest is drawn.
+
+There is no markup node for an animation yet: the document is bytes the
+application has, not a path a page names.
+
+After the paragraph that introduces `AnimationView`:
+
+`AnimationView` plays any `MovingPicture`, the interface `VectorAnimation`
+implements. `goldberry-media`'s `VideoAnimation` is the other one: a WebM
+sticker, drawn with its transparency (see the media chapter).
+
+## `svg-view`
+
+Use `svg-view` for a diagram or icon whose ink follows the surrounding text.
+This leaf takes its fill from the view’s CSS `color`. Changing the theme or
+a `:hover` rule updates the drawing. Colours written directly in the SVG
+keep their values.
+
+<div class="gb-shot"><img class="gb-light" src="../images/svg-view-light.webp" width="67" alt="A leaf silhouette drawn from an inline SVG"><img class="gb-dark" src="../images/svg-view-dark.webp" width="67" alt="A leaf silhouette drawn from an inline SVG"><p>An inline SVG whose fill follows the view's text colour.</p></div>
+
+```kdl
+svg-view alt="Leaf" "<svg viewBox='0 0 48 48'><path fill='currentColor' d='M6 41Q5 9 41 6Q42 40 11 37Z'/></svg>"
+```
+
+A `src` can name a file or a classpath resource. Supply either the inline
+document or the source. Give each figure alt text describing its content.
+Use `decorative=#true` when the surrounding text already conveys it.
+
+<div class="gb-tabs">
+
+```kdl
+svg-view src="classpath:/art/hills.svg" alt="Sun over two hills" fit="contain"
+```
+
+```java
+import dev.goldberry.vector.view.SvgSource;
+import dev.goldberry.vector.view.SvgView;
+
+var hills = new SvgView(SvgSource.resource(App.class, "/art/hills.svg"), "Sun over two hills");
+```
+
+</div>
+
+If the resource belongs to a package in a named module, open that package
+to `dev.goldberry.vector` for the Java anchor. The `classpath:` form uses
+the class loader, which needs that package to be open unconditionally.
+
+Add `dev.goldberry:goldberry-vector` and its matching `natives-<target>`
+classifier to the application. For example, on Linux x64 the classifier is
+`natives-linux-x64`. A modular application requires `dev.goldberry.vector`
+and grants it native access with `--enable-native-access=dev.goldberry.vector`.
+Add `VectorStyles.stylesheet()` beside the controls’ stylesheets to style
+the loading placeholder and the error icon and alt text.
+
+A Gradle build using the Goldberry BOM can declare the Linux x64 dependencies together.
+
+```groovy
+implementation 'dev.goldberry:goldberry-vector'
+runtimeOnly 'dev.goldberry:goldberry-vector::natives-linux-x64'
+```
+
+CSS `width` or `height` sets one dimension and the other follows the
+document’s proportions. With both set, `contain` fits the whole drawing,
+`cover` crops to the box, `none` keeps the natural size and `fill` gives
+the document that viewport, respecting its own `preserveAspectRatio`.
+
+Paths, gradients, clips, masks, references within the document and embedded
+PNG or JPEG data URIs are supported. Convert lettering to paths when it
+must appear in the artwork. SVG text, external references, scripts and
+animation are unsupported. Documents are limited to 16 MiB and a raster
+to 8192 pixels per side and 64 million pixels overall.
 
 ## `qr-code`
 

@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-08-16
-- **Relates to:** `docs/ARCHITECTURE.md` §3.2, [ADR-0012](0012-native-ci-runners-with-a-pinned-glibc.md), [ADR-0038](0038-the-superbuild-download-is-not-a-hang.md)
+- **Relates to:** `docs/ARCHITECTURE.md` §3.2, [ADR-0012](0012-native-ci-runners-with-a-pinned-glibc.md), [ADR-0038](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0038-the-superbuild-download-is-not-a-hang.md)
 
 ## Context
 

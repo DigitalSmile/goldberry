@@ -60,6 +60,22 @@ subscription goes and `dispose` is where it is cancelled; after `dispose`,
 `token(name, fallback)` and `duration(name, fallback)` for a custom property
 resolved at this node.
 
+A state reaches the same `BuildContext` its builds are handed through
+`context()`, from `initState` until `dispose`. The host is known when the
+state is mounted, so something timed that starts when the widget appears is
+set in `initState` and cancelled in `dispose`, and the build stays a
+description:
+
+```java
+@Override protected void initState() {
+    opening = context().host().map(host -> host.after(Duration.ofMillis(400), this::deal));
+}
+
+@Override protected void dispose() {
+    opening.ifPresent(EventLoop.Timer::cancel);
+}
+```
+
 ## Styled: a name for the cascade
 
 ```java

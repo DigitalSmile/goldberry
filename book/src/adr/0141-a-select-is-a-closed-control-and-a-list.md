@@ -107,7 +107,7 @@ clicked.
 
 `Popup.focusOn(String id)` is new. A popup focuses its first focusable node after
 its first frame so that an arrow has somewhere to start
-([ADR-0112](0112-a-menu-follows-the-pointer-and-lights-for-the-keyboard.md)); for
+([ADR-0112](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0112-a-menu-follows-the-pointer-and-lights-for-the-keyboard.md)); for
 a `select` showing its third option, that makes `Down` mean "the second option"
 whatever the value was, which is a control that loses the user's place every time
 it opens.
@@ -148,7 +148,7 @@ exists. `multiple=#true` renders the selection as `badge` chips, which do exist,
 and is deferred as scope rather than as a blocker.
 
 **The list is not clamped to the screen and does not scroll.** `Menus` caps its own
-content by estimating a row height ([ADR-0118](0118-a-popup-that-does-not-fit-scrolls.md));
+content by estimating a row height ([ADR-0118](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0118-a-popup-that-does-not-fit-scrolls.md));
 `select` does not, so a list longer than the display is clamped by `Placement` as
 every other popup is. It is the same gap, in one more place, and it will be fixed
 in one place when the popup facility can report what it measured.

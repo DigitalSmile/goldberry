@@ -4,7 +4,9 @@ Date: 2026-09-23
 
 ## Status
 
-Accepted. Supersedes the engine choice in `docs/content-widgets.md` §8, which
+Superseded by [ADR-0651](0651-media-decodes-with-the-reference-codecs-bound-directly-and-ffmpeg-leaves.md).
+
+It superseded the engine choice in `docs/content-widgets.md` §8, which
 named libVLC and gated the module on a media document. That document is
 `docs/goldberry-media.md`. This record is its §11, made a decision. The work is
 tracked in `docs/media-plan.md`.

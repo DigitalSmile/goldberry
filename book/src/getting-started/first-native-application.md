@@ -1,6 +1,6 @@
 # Your first native application
 
-<p class="gb-lede">The counter from the previous page as one executable: no JDK on the target machine, the native library inside the file, and a window up in a tenth of a second.</p>
+<p class="gb-lede">The counter from the previous page as one executable: no JDK on the target machine, the native library inside the file.</p>
 
 A GraalVM native image is a closed world. It has to know every class, every
 resource and every foreign function before it runs, and it cannot bind a model
@@ -197,14 +197,9 @@ initialization policy, because the jars carry their own metadata and
 
 ## What to expect
 
-| | The showcase, measured from `exec` |
-|---|---|
-| The file | 41 MiB on Linux, library included |
-| The window | open at about 120 ms |
-| The first frame | about 520 ms with the GPU module, 365 ms without |
-| A headless frame | about 1.0 ms |
-
-The counter is a much smaller application and starts no slower.
+The executable carries the libraries and resources included by its
+dependencies and metadata. Use the [startup trace](../performance/measuring.md#the-showcase-under-load)
+to measure the path to the first frame on a target machine.
 
 > [!NOTE]
 > A screen the trace never reached contributes nothing to the metadata. After

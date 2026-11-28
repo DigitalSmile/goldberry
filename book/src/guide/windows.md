@@ -111,6 +111,9 @@ It is confined to the UI thread, except `repaint()`.
 `window()` is an escape hatch and is named as one. Reaching for it is a
 signal that something belongs on `Host` instead.
 
+`host.capture(path)` writes what the window shows now, GPU layers included, to
+a PNG: what a "report a problem" button attaches.
+
 ## Overlays and popups
 
 Something can open over a window in two places, and they are different
@@ -172,6 +175,12 @@ or `Escape`, closes it. `popup.close()`, `isOpen()`, `lightDismiss(false)`,
 > `Menus.open(host, "menu-button", menu)` does the measuring, placing,
 > opening and the submenus for a `Menu`.
 
+Where the desktop shows transparent pixels as transparent, the window is
+larger than the content by the room the content's `box-shadow` reaches, and the
+content is drawn inset by it. Placement, `bounds()`, `offset()`, `move` and
+`resize` all speak of the content, never of that room, and a press in the room
+is a press outside the popup.
+
 ## The desktop's theme
 
 ```java
@@ -202,6 +211,57 @@ The values are `SYSTEM_THEME`, `INPUT_METHOD`, `DEVICE_HOTPLUG`,
 empty where there is no native library at all, apart from `WEB_VIEW` and
 `NOTIFICATIONS`, which are a second library being there.
 
+## Opening links and one running copy
+
+The system can ask an application to open something: a link of a scheme the
+application registered, or a file opened from the desktop. It arrives in
+`onOpenUrl`:
+
+```java
+@Override
+public void onOpenUrl(URI target) {
+    router.open(target);
+}
+```
+
+On Windows and Linux the system starts a new process for a link. An
+application that names an id is one running copy, and a second launch hands
+its command line to the first and exits:
+
+```java
+@Override
+public Optional<String> singleInstance() {
+    return Optional.of("dev.example.chat");
+}
+```
+
+Registering the scheme is the installer's: a `.desktop` file with
+`MimeType=x-scheme-handler/chat;`, `CFBundleURLTypes` in `Info.plist`, or a
+registry key under `HKCU\Software\Classes`.
+
+## Secrets
+
+A token that keeps the user signed in belongs in the system's own store, not
+in a file. `Keychain.system()` keeps one secret per service and account in
+the Secret Service on Linux (gnome-keyring, KWallet, KeePassXC), the login
+Keychain on macOS and the Credential Manager on Windows:
+
+```java
+var keychain = Keychain.system();
+Thread.startVirtualThread(() -> {
+    keychain.store("chat", account, refreshToken);
+    var token = keychain.loadText("chat", account);
+});
+```
+
+Every call waits for the store, and a locked store asks the user to unlock it
+first, so never call one on the UI thread. A refusal is a `KeychainException`
+whose `reason()` says which: `UNAVAILABLE` where there is no store (a
+container, a desktop without a keyring daemon), `DENIED` when the user
+dismissed the prompt, `FAILED` otherwise. The Credential Manager holds at most
+2560 bytes per secret. In a test, `Keychain.inMemory()` stands in for the
+system's store.
+
 ## Notifications
 
 ```java
@@ -218,7 +278,7 @@ clicks the notification, and the window repaints after it.
 |---|---|---|---|
 | Linux | The `org.freedesktop.Notifications` service, over the session bus | Reported | A notification daemon on the session bus |
 | macOS | `UNUserNotificationCenter` | Reported | An `.app` bundle, and the user's permission |
-| Windows | The notification area's balloon, shown as a toast | Not reported | Nothing |
+| Windows | The notification area's balloon, shown as a toast | Reported, for the latest notification | Nothing |
 
 On macOS a plain `java` process has no bundle identifier, and macOS posts
 nothing for it. `notify` answers false and says why once, at info. Package the
@@ -240,8 +300,8 @@ Ubuntu's dock, Dash to Dock, Plank and KDE's task manager read the Unity
 launcher signal. A dock finds the application by its desktop entry, which only
 the application knows. Name it with `-Dgoldberry.desktop.id=ru.example.App`,
 without `.desktop`, or start the application from its entry, which sets
-`GIO_LAUNCHED_DESKTOP_FILE`. Windows has no badge here, and `badge` answers
-false.
+`GIO_LAUNCHED_DESKTOP_FILE`. On Windows the badge sits over the window's taskbar button: up to three
+characters, white on a red disc, and a number past 99 as `99+`.
 
 ## Fullscreen
 
@@ -258,6 +318,83 @@ and the user can change it without the application, so `isFullscreen()` is
 what the platform last reported.
 `canFullscreen()` is false for a host with no window under it, which is what
 a `media-player` reads to decide whether to offer the button at all.
+
+## Vertical sync and a frame cap
+
+A window presents in a `PresentMode`. `VSYNC` waits for the display's vertical
+blank, which is the default and what every window has. `MAILBOX` shows the
+newest frame at the blank and drops the older ones, so the loop never waits.
+`IMMEDIATE` shows each frame at once and may tear. A game's options screen
+switches between them while it runs:
+
+```java
+window.presentMode(PresentMode.MAILBOX).frameCap(144);
+var inEffect = window.presentMode();
+```
+
+A driver without the mode asked for presents in the nearest it has: `MAILBOX`
+falls back to `IMMEDIATE`, then `VSYNC`. `presentMode()` says which mode is in
+effect, which is what an options screen shows. A window presenting on the CPU
+keeps the request and presents as its window surface does until it moves to
+the GPU.
+
+The frame loop follows the mode. A window in `VSYNC` is painted at most once a
+refresh. A window in `MAILBOX` or `IMMEDIATE` is painted as fast as it asks,
+and `frameCap(hertz)` limits it. Zero lifts the cap. A cap above the display's
+rate changes nothing in `VSYNC`. A frame the cap holds back is not counted
+late, and a `hud`'s budgets are a share of the cap where it is slower than the
+display. The `pacing` reading shows both settings.
+
+## When nobody is looking
+
+A window that is animating asks for its next frame only as often as it can be
+seen and as the desktop allows.
+
+| The window is | Animation frames |
+|---|---|
+| covered by other windows, on another Space, hidden or minimized | none, until it can be seen |
+| on a desktop saving power | at most 30 a second |
+| not focused, with an inactive cap set | at most the cap a second |
+| anything else | as fast as it presents |
+
+Only the frames an animation asks for are held: a transition, a keyframe
+animation, a spinner. A click, a state change or a new video picture is painted
+as soon as it is due. An animation that waited catches up to the clock on the
+first frame that is seen.
+
+Occlusion is what the platform reports: macOS reports it, and X11 does under a
+window manager that sends visibility events. A desktop that does not say leaves
+the window counted as visible.
+
+An unfocused window is not slowed by default, since the window beside the one
+being typed in is still being looked at and a video in it is still being
+watched. An application whose motion is decoration asks for it:
+
+```java
+window.inactiveFrameCap(4);
+```
+
+Or it pauses the motion itself, from the stylesheet:
+
+```css
+.attention:window-inactive { animation-play-state: paused }
+```
+
+Or from code, with the window's own signals:
+
+```java
+window.onFocusChanged(focused -> ticker.paused(!focused));
+window.onOcclusionChanged(hidden -> feed.paused(hidden));
+window.onPowerChanged(power -> sparkles.setVisible(!power.onBattery()));
+```
+
+`window.powerState()` says where the power comes from, how much battery is
+left, and whether the desktop's saving mode is on: macOS's Low Power Mode,
+Windows' battery saver, or a Linux desktop's power-saver profile. No platform
+announces a change, so a window reads it again every 20 seconds and tells
+`onPowerChanged` what changed. While the saving mode is on, the window holds
+its animations to 30 frames a second by itself; running on battery alone
+changes nothing until the application decides it should.
 
 ## Where a window opens
 
@@ -426,8 +563,12 @@ Painting takes logical coordinates, colours are straight `0xAARRGGBB`, and
 the frame is the platform's own buffer wherever it lends one.
 
 `Window.open` may be called more than once, and `Goldberry.run()` returns
-when every window has closed. An application launched through the launcher
-opens a second window with widgets in it through `host.openWindow`, not here.
+when every window has closed or something called `Goldberry.stop()`. Either
+way it closes what is still open and releases the windowing layer before it
+returns, so nothing is left for the process to leak. A window opened after
+`run()` returns starts again from nothing. An application launched through the
+launcher opens a second window with widgets in it through `host.openWindow`,
+not here.
 
 ## Read more
 

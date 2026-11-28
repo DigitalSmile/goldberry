@@ -6,7 +6,7 @@ Date: 2026-09-17
 
 Accepted. Closes `docs/gaps.md` G41. Extends
 [ADR-0081](0081-a-perpetual-loop-has-no-state.md) and
-[ADR-0228](0228-a-phase-is-asked-whether-it-is-still-running.md).
+[ADR-0228](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0228-a-phase-is-asked-whether-it-is-still-running.md).
 
 ## Context
 

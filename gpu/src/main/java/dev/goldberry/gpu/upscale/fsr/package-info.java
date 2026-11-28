@@ -3,6 +3,6 @@
 /// Not exported. The upscaler is its one caller, and the tests' Java reference
 /// of the same two passes the other.
 ///
-/// Read more: [`canvas3d`](https://goldberry.dev/docs/components/gpu.html#canvas3d).
+/// Read more: [Render scale and upscaling](https://goldberry.dev/docs/components/gpu.html#render-scale-and-upscaling).
 @org.jspecify.annotations.NullMarked
 package dev.goldberry.gpu.upscale.fsr;

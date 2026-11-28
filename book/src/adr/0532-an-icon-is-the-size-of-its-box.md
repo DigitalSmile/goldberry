@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-10-02
-- **Relates to:** [ADR-0347](0347-an-icon-only-button-is-a-circle-and-float-is-a-place.md),
+- **Relates to:** [ADR-0347](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0347-an-icon-only-button-is-a-circle-and-float-is-a-place.md),
   [ADR-0390](0390-a-turned-shape-is-a-path-and-the-frame-can-compose.md),
   `docs/goldberry-gaps.md` entry 19
 

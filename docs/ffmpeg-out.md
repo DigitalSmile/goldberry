@@ -569,7 +569,7 @@ the transform's reused output sample kept its buffer's length, so the second
       `-Dgoldberry.media.mediaFoundation=false`, which refuses them before a
       library is opened; the `PlatformDecoders` table, `WindowsRequirement`,
       `ProvidersTest` (`onByDefault`), the Windows job without the switch; the
-      guide's two rows parked in `docs/snapshot/components-media-foundation.md`;
+      guide's two rows parked in [`docs/snapshot/components-media-foundation.md`](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/docs/snapshot/components-media-foundation.md);
       ADR-0664 supersedes ADR-0520.
 
 Every item of phases 4 and 5 is done. Left, and not this plan's: AV1 on Vulkan

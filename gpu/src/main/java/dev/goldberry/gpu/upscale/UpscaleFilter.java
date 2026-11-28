@@ -7,7 +7,7 @@ import org.jspecify.annotations.Nullable;
 /// How a picture drawn at one size is brought to another: what `canvas3d
 /// upscale=` names.
 ///
-/// Read more: [`canvas3d`](https://goldberry.dev/docs/components/gpu.html#canvas3d).
+/// Read more: [Render scale and upscaling](https://goldberry.dev/docs/components/gpu.html#render-scale-and-upscaling).
 public enum UpscaleFilter {
 
     /// Bilinear: each pixel interpolated from the four texels nearest it. One

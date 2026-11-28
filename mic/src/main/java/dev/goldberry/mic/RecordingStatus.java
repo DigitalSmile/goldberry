@@ -4,7 +4,7 @@ import java.util.Objects;
 
 /// Where a [Recording] is.
 ///
-/// Read more: [Media](https://goldberry.dev/docs/components/media.html).
+/// Read more: [Microphone](https://goldberry.dev/docs/components/microphone.html).
 public sealed interface RecordingStatus {
 
     /// Recording, and handing blocks over.

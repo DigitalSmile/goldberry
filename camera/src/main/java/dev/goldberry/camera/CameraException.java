@@ -6,7 +6,7 @@ import org.jspecify.annotations.Nullable;
 
 /// A camera could not be listed or opened.
 ///
-/// Read more: [Media](https://goldberry.dev/docs/components/media.html).
+/// Read more: [Camera](https://goldberry.dev/docs/components/camera.html).
 public final class CameraException extends RuntimeException {
 
     @Serial

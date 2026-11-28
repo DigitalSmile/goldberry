@@ -4,7 +4,7 @@ Preview locally, no build step: `python3 -m http.server -d site 8000`.
 
 | To change | Edit |
 |---|---|
-| Version | nothing: CI reads `goldberryVersion` from `gradle.properties`. `version` in `content.js` is only the local-preview fallback |
+| Version | The build reads the newest numbered release in `CHANGELOG.md`. Update `version` in `content.js` for the browser-only local preview |
 | Version note, tagline, intro, hero buttons, numbers strip | `content.js` (`stats` for the numbers) |
 | The three big feature rows (text + sticky screenshot) | `highlights` in `content.js` |
 | Widget-name band | `markupNames` in `content.js`; the count is computed from the list |

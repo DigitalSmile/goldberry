@@ -49,8 +49,8 @@ restyles a control whose rule never names one.
 
 ## What every widget carries
 
-Every widget holds an `Attributes` value. The inflater reads five properties off
-any node, and the same five have Java withers on `Attributes.NONE`.
+Every widget holds an `Attributes` value. The inflater reads these properties off any node. In Java they have
+withers on `Attributes.NONE`.
 
 | Attribute | Type | Default | What it does |
 |---|---|---|---|
@@ -59,6 +59,8 @@ any node, and the same five have Java withers on `Attributes.NONE`.
 | `tooltip` | string | none | Text shown on hover, on any widget |
 | `context-menu` | string | none | The name of the menu a right-click opens, resolved by the application |
 | `name` | string | none | The accessible name, which wins over any name the widget derives |
+| `lang` | language tag | inherited | Locale for spelling and document hyphenation |
+| `spellcheck` | boolean | inherited | Enable or disable spelling in descendant fields |
 
 ```java
 var attributes = Attributes.NONE.id("save").classes("primary").tooltip("Ctrl+S");
@@ -106,27 +108,31 @@ the parts a widget has.
 ## The chapters
 
 <div class="gb-cards">
-<a class="gb-card" href="text.html"><strong>Text and links</strong><span>text, link</span></a>
+<a class="gb-card" href="text.html"><strong>Text and links</strong><span>text, rich-text, run, link</span></a>
 <a class="gb-card" href="buttons.html"><strong>Buttons, badges and chips</strong><span>button, badge, chip, pressable</span></a>
 <a class="gb-card" href="choices.html"><strong>Choices</strong><span>checkbox, toggle, radio, radio-group, segmented, select, option</span></a>
 <a class="gb-card" href="values.html"><strong>Values and progress</strong><span>slider, knob, progress, spinner</span></a>
-<a class="gb-card" href="forms.html"><strong>Fields and forms</strong><span>text-input, text-area, field, form, code-input, date-picker, time-picker, color-picker</span></a>
+<a class="gb-card" href="forms.html"><strong>Fields and forms</strong><span>text-input, text-area, rich-input, field, form, code-input, date-picker, time-picker, color-picker</span></a>
 <a class="gb-card" href="panels.html"><strong>Panels</strong><span>panel, card, group-box, collapse, carousel, skeleton, statistic, tabs, timeline</span></a>
 <a class="gb-card" href="collections.html"><strong>Collections</strong><span>list, table, tree, slot</span></a>
 <a class="gb-card" href="navigation.html"><strong>Navigation</strong><span>breadcrumbs, steps, wizard</span></a>
 <a class="gb-card" href="menus.html"><strong>Menus and the tray</strong><span>menubar, menu, item, separator, and the tray icon</span></a>
 <a class="gb-card" href="overlays.html"><strong>Overlays</strong><span>dialog, popover, message, hud, toast and tour</span></a>
 <a class="gb-card" href="charts.html"><strong>Charts</strong><span>line-chart, bar-chart, area-chart, donut-chart, sparkline</span></a>
-<a class="gb-card" href="drawing.html"><strong>Canvas, images and QR codes</strong><span>canvas, image, qr-code, icon</span></a>
+<a class="gb-card" href="drawing.html"><strong>Canvas, images and QR codes</strong><span>canvas, image, svg-view, qr-code, icon</span></a>
 <a class="gb-card" href="content.html"><strong>Markdown, HTML and the web</strong><span>markdown-view, html-view, and the web view</span></a>
 <a class="gb-card" href="media.html"><strong>Audio and video</strong><span>media-player, video-view, audio-player, media-controls</span></a>
+<a class="gb-card" href="microphone.html"><strong>Microphone</strong><span>level-meter, waveform-view, spectrum-view</span></a>
+
+<a class="gb-card" href="camera.html"><strong>Camera</strong><span>camera-view</span></a>
+
 <a class="gb-card" href="gpu.html"><strong>The GPU canvas</strong><span>canvas3d</span></a>
 <a class="gb-card" href="../layout/index.html"><strong>Layout</strong><span>row, column, spacer, stack, scroll, split-pane, masonry, affix</span></a>
 </div>
 
 ## Every markup name
 
-The 82 names the inflater knows, and where each is documented. The layout
+The 90 names the inflater knows, and where each is documented. The layout
 widgets have a part of their own.
 
 | Name | Chapter |
@@ -139,6 +145,7 @@ widgets have a part of their own.
 | [`bar-chart`](charts.md#bar-chart) | Charts |
 | [`breadcrumbs`](navigation.md#breadcrumbs) | Navigation |
 | [`button`](buttons.md#button) | Buttons, badges and chips |
+| [`camera-view`](camera.md#camera-view) | Camera |
 | [`canvas`](drawing.md#canvas) | Canvas, images and QR codes |
 | [`canvas3d`](gpu.md#canvas3d) | The GPU canvas |
 | [`card`](panels.md#card) | Panels |
@@ -158,11 +165,12 @@ widgets have a part of their own.
 | [`form`](forms.md#form) | Fields and forms |
 | [`group-box`](panels.md#group-box) | Panels |
 | [`html-view`](content.md#html-view) | Markdown, HTML and the web |
-| [`icon`](drawing.md#icon) | Canvas, images and QR codes |
 | [`hud`](overlays.md#hud) | Overlays |
+| [`icon`](drawing.md#icon) | Canvas, images and QR codes |
 | [`image`](drawing.md#image) | Canvas, images and QR codes |
 | [`item`](menus.md#item) | Menus and the tray |
 | [`knob`](values.md#knob) | Values and progress |
+| [`level-meter`](microphone.md#level-meter) | Microphone |
 | [`line-chart`](charts.md#line-chart) | Charts |
 | [`link`](text.md#link) | Text and links |
 | [`list`](collections.md#list) | Collections |
@@ -184,23 +192,28 @@ widgets have a part of their own.
 | [`qr-code`](drawing.md#qr-code) | Canvas, images and QR codes |
 | [`radio`](choices.md#radio) | Choices |
 | [`radio-group`](choices.md#radio-group) | Choices |
+| [`rich-input`](forms.md#rich-input) | Fields and forms |
+| [`rich-text`](text.md#rich-text) | Text and links |
 | [`row`](../layout/row-and-column.md#row) | Layout |
+| [`run`](text.md#run) | Text and links |
 | [`scroll`](../layout/scroll.md#scroll) | Layout |
 | [`segmented`](choices.md#segmented) | Choices |
 | [`select`](choices.md#select) | Choices |
 | [`separator`](menus.md#separator) | Menus and the tray |
 | [`series`](charts.md#series) | Charts |
 | [`skeleton`](panels.md#skeleton) | Panels |
-| [`slot`](collections.md#slot) | Collections |
 | [`slider`](values.md#slider) | Values and progress |
+| [`slot`](collections.md#slot) | Collections |
 | [`spacer`](../layout/spacer.md#spacer) | Layout |
 | [`sparkline`](charts.md#sparkline) | Charts |
+| [`spectrum-view`](microphone.md#spectrum-view) | Microphone |
 | [`spinner`](values.md#spinner) | Values and progress |
 | [`split-pane`](../layout/split-pane.md#split-pane) | Layout |
 | [`stack`](../layout/stack.md#stack) | Layout |
 | [`statistic`](panels.md#statistic) | Panels |
 | [`step`](navigation.md#step) | Navigation |
 | [`steps`](navigation.md#steps) | Navigation |
+| [`svg-view`](drawing.md#svg-view) | Canvas, images and QR codes |
 | [`tab`](panels.md#tab) | Panels |
 | [`table`](collections.md#table) | Collections |
 | [`tabs`](panels.md#tabs) | Panels |
@@ -212,6 +225,7 @@ widgets have a part of their own.
 | [`toggle`](choices.md#toggle) | Choices |
 | [`tree`](collections.md#tree) | Collections |
 | [`video-view`](media.md#video-view) | Audio and video |
+| [`waveform-view`](microphone.md#waveform-view) | Microphone |
 | [`wizard`](navigation.md#wizard) | Navigation |
 
 ## Java only

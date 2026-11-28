@@ -7,7 +7,7 @@ import dev.goldberry.mic.source.SampleBlock;
 /// @param peak the largest absolute sample, 0 and up (1 is full scale)
 /// @param rms  the root of the mean square, 0 and up
 ///
-/// Read more: [Media](https://goldberry.dev/docs/components/media.html).
+/// Read more: [Microphone](https://goldberry.dev/docs/components/microphone.html).
 public record Levels(float peak, float rms) {
 
     /// What silence reads in decibels: a floor rather than minus infinity.

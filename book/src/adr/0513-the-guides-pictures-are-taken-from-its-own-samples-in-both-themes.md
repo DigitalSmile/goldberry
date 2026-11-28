@@ -2,9 +2,9 @@
 
 - **Status:** Accepted
 - **Date:** 2026-10-01
-- **Relates to:** [ADR-0511](0511-the-book-is-a-guide-first-and-the-log-is-its-last-part.md),
+- **Relates to:** [ADR-0511](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0511-the-book-is-a-guide-first-and-the-log-is-its-last-part.md),
   [ADR-0284](0284-a-picture-with-no-window-under-it.md),
-  [ADR-0110](0110-the-showcase-is-a-gallery-of-screens.md), `docs/book.md`
+  [ADR-0110](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0110-the-showcase-is-a-gallery-of-screens.md), `docs/book.md`
 
 ## Context
 

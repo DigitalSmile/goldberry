@@ -2,7 +2,7 @@
 
 - **Status:** Superseded by [ADR-0012](0012-native-ci-runners-with-a-pinned-glibc.md)
 - **Date:** 2026-08-15
-- **Relates to:** `docs/ARCHITECTURE.md` §3.2; [ADR-0008](0008-superbuild-before-the-vertical-slice.md)
+- **Relates to:** `docs/ARCHITECTURE.md` §3.2; [ADR-0008](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0008-superbuild-before-the-vertical-slice.md)
 
 > **Superseded the same day.** The macOS caveat below turned out to be decisive
 > rather than incidental: once macOS needs a native runner regardless, Zig's
@@ -19,7 +19,7 @@ Actions runners for Linux, Windows, and macOS, with only linux-aarch64 cross-bui
 using Zig. That works, but it makes the CI matrix the only place a complete set
 of artifacts exists. A developer on Linux cannot find out that a change broke the
 Windows build without pushing, and the feedback loop for the highest-risk part of
-the project — the native superbuild, which [ADR-0008](0008-superbuild-before-the-vertical-slice.md)
+the project — the native superbuild, which [ADR-0008](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0008-superbuild-before-the-vertical-slice.md)
 placed on the critical path — runs through CI.
 
 The goal is that one Linux host produces every artifact in the §15 matrix:

@@ -8,7 +8,7 @@ Accepted. Repairs the GPU lane `docs/gpu-plan.md` phase 2 wrote before it could
 be run. Adds a second tolerance beside the one
 [ADR-0050](0050-golden-images-have-a-tolerance.md) set, for pictures a GPU
 draws, and leaves every existing golden on the first. Corrects the record in
-[ADR-0495](0495-media-is-published-and-snapshots-publish-again.md) and in
+[ADR-0495](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0495-media-is-published-and-snapshots-publish-again.md) and in
 `book/src/TODO.md` that the lane "has never run": it had run twice, and failed
 both times before a single GPU test.
 

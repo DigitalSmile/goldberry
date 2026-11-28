@@ -10,7 +10,7 @@ import dev.goldberry.css.cascade.CascadeLayer;
 /// `MediaStyles.stylesheet()` for the media widgets. It is written in the
 /// theme's `var(--gb-*)` tokens, so it follows whichever theme is on.
 ///
-/// Read more: [Media](https://goldberry.dev/docs/components/media.html).
+/// Read more: [Microphone](https://goldberry.dev/docs/components/microphone.html).
 public final class MicStyles {
 
     /// The sheet's resource name, beside this class.

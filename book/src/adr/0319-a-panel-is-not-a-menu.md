@@ -6,7 +6,7 @@ Date: 2026-09-15
 
 Accepted. Closes `docs/gaps.md` G29. Narrows
 [ADR-0104](0104-a-popup-is-measured-then-placed.md)'s forwarding
-rule, and finishes what [ADR-0185](0185-a-list-that-hangs-off-a-field-does-not-take-the-keyboard.md)
+rule, and finishes what [ADR-0185](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0185-a-list-that-hangs-off-a-field-does-not-take-the-keyboard.md)
 started with `takesFocus(false)`.
 
 ## Context
@@ -89,7 +89,7 @@ flags are not a ladder with one useful rung: `takesFocus` is about the opening a
 A panel that the platform gives real keyboard focus to is still a theoretical hole:
 the key arrives at the popup's own window, and a window cannot hand a key back to
 its owner. In practice `attachedPopup` opens `NOT_FOCUSABLE` windows
-([ADR-0186](0186-a-panel-that-hangs-off-a-field-is-not-a-menu.md)), which is precisely
+([ADR-0186](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0186-a-panel-that-hangs-off-a-field-is-not-a-menu.md)), which is precisely
 the kind a window manager will not focus, and the panel's router now dispatches
 nothing on a press either.
 

@@ -6,7 +6,7 @@ import org.jspecify.annotations.Nullable;
 
 /// How a spectrum is drawn: a bar per band, or a line through them.
 ///
-/// Read more: [Media](https://goldberry.dev/docs/components/media.html).
+/// Read more: [Microphone](https://goldberry.dev/docs/components/microphone.html).
 public enum SpectrumShape {
 
     /// A bar per band, rising from the bottom edge.

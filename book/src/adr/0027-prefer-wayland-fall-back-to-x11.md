@@ -1,8 +1,8 @@
 # ADR-0027: Prefer Wayland, fall back to X11
 
-- **Status:** Accepted (supersedes the decision in [ADR-0026](0026-sdl-picks-the-video-driver.md); its findings stand)
+- **Status:** Accepted (supersedes the decision in [ADR-0026](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0026-sdl-picks-the-video-driver.md); its findings stand)
 - **Date:** 2026-08-15
-- **Relates to:** `docs/ARCHITECTURE.md` §4, [ADR-0003](0003-sdl3-as-the-only-desktop-backend.md), [ADR-0024](0024-a-repaint-must-wake-the-loop.md), [ADR-0026](0026-sdl-picks-the-video-driver.md)
+- **Relates to:** `docs/ARCHITECTURE.md` §4, [ADR-0003](0003-sdl3-as-the-only-desktop-backend.md), [ADR-0024](0024-a-repaint-must-wake-the-loop.md), [ADR-0026](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0026-sdl-picks-the-video-driver.md)
 
 ## Context
 

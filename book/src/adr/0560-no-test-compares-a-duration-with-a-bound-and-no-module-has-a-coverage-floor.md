@@ -2,12 +2,12 @@
 
 - **Status:** Accepted
 - **Date:** 2026-10-04
-- **Supersedes:** [ADR-0559](0559-the-tests-that-read-a-wall-clock-run-in-a-lane-of-their-own.md),
-  and [ADR-0552](0552-a-clock-bound-has-room-and-stops-short-of-the-defect.md)
+- **Supersedes:** [ADR-0559](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0559-the-tests-that-read-a-wall-clock-run-in-a-lane-of-their-own.md),
+  and [ADR-0552](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0552-a-clock-bound-has-room-and-stops-short-of-the-defect.md)
   for the tests; the benchmarks keep their budgets
 - **Relates to:** `docs/ci-fixes-2026-10-04.md`, `docs/flaky-tests.md`,
   [ADR-0551](0551-benchmarks-are-a-source-set-run-one-at-a-time-by-their-own-workflow.md),
-  [ADR-0555](0555-qodana-inspects-the-toolkit-not-its-measurement-code.md)
+  [ADR-0555](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0555-qodana-inspects-the-toolkit-not-its-measurement-code.md)
 
 ## Context
 

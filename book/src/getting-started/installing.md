@@ -6,9 +6,8 @@ Every artifact is published under the group `dev.goldberry`. Versions are
 calendar versions: `2026.1`, `2026.2`, `2026.2.1`.
 
 > [!NOTE]
-> The coordinates below are the newest release, `2026.2`, from Maven Central.
-> What is on `master` is published as snapshots of the next line, under
-> [Snapshots](#snapshots) below.
+> The coordinates below are for Goldberry `2026.3`. Development builds
+> are available from the [snapshot repository](#snapshots).
 
 ## Gradle
 
@@ -18,7 +17,7 @@ repositories {
 }
 
 dependencies {
-    implementation platform('dev.goldberry:goldberry-bom:2026.2')
+    implementation platform('dev.goldberry:goldberry-bom:2026.3')
     implementation 'dev.goldberry:goldberry'                 // common, natives, core and widgets
 
     // The native library, one classifier per platform you run on.
@@ -37,7 +36,7 @@ dependencies {
     <dependency>
       <groupId>dev.goldberry</groupId>
       <artifactId>goldberry-bom</artifactId>
-      <version>2026.2</version>
+      <version>2026.3</version>
       <type>pom</type>
       <scope>import</scope>
     </dependency>
@@ -93,20 +92,25 @@ developer building on macOS for an application that ships to Linux.
 
 ## Optional modules
 
-Each is one more line under the BOM. Nothing in the core knows they exist until
-they are on the path.
+Use modules and classifiers from the same release or snapshot. For
+`goldberry-media` or `goldberry-vector`, add a `natives-<target>` classifier
+for each platform you support. [Upgrade notes](https://github.com/DigitalSmile/goldberry/blob/v2026.3/CHANGELOG.md#breaking-changes)
 
 | Artifact | Adds | Chapter |
 |---|---|---|
 | `goldberry-html` | `markdown-view` and `html-view` | [Markdown, HTML and the web](../components/content.md) |
 | `goldberry-emoji` | the Noto Color Emoji face, drawn from its paint graphs | [Text, fonts and icons](../guide/text.md) |
 | `goldberry-gpu` | GPU composition for every window, and `canvas3d` | [The GPU canvas](../components/gpu.md) |
-| `goldberry-media` | `media-player`, `video-view` and `audio-player`, plus `ffmpeg-<target>` classifier jars for each platform | [Audio and video](../components/media.md) |
+| `goldberry-media` | `media-player`, `video-view` and `audio-player`, plus `natives-<target>` classifier jars for each platform | [Audio and video](../components/media.md) |
+| `goldberry-vector` | SVG images and `svg-view`, plus a `natives-<target>` classifier | [Drawing](../components/drawing.md#svg-view) |
+| `goldberry-camera` | Camera capture and `camera-view` | [Camera](../components/camera.md) |
+| `goldberry-mic` | Microphone capture, level, waveform and spectrum | [Microphone](../components/microphone.md) |
+| `goldberry-spell` | Optional spelling engine. Supply a dictionary for each language | [Spell checking](../components/forms.md#spell-checking) |
 
 ```groovy
 implementation 'dev.goldberry:goldberry-html'
 implementation 'dev.goldberry:goldberry-media'
-runtimeOnly 'dev.goldberry:goldberry-media::ffmpeg-linux-x64'
+runtimeOnly 'dev.goldberry:goldberry-media::natives-linux-x64'
 ```
 
 ## Logging
@@ -116,7 +120,7 @@ toolkit's diagnostics appear. Add none and you get silence, SLF4J's own
 no-provider warning included.
 
 ```groovy
-runtimeOnly 'ch.qos.logback:logback-classic:1.6.3'
+runtimeOnly 'ch.qos.logback:logback-classic:1.6.5'
 ```
 
 ## The module path

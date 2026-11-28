@@ -13,7 +13,7 @@ import dev.goldberry.text.spell.SpellCheckerProvider;
 /// Public because a service provider is constructed by `ServiceLoader`; an
 /// application has no reason to name it.
 ///
-/// Read more: [Fields and forms](https://goldberry.dev/docs/components/forms.html#text-input).
+/// Read more: [Spell checking](https://goldberry.dev/docs/components/forms.html#spell-checking).
 public final class HunspellProvider implements SpellCheckerProvider {
 
     /// What `ServiceLoader` calls.

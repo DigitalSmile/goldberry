@@ -2,7 +2,7 @@
 /// opens a [Recording], which is a [dev.goldberry.mic.source.SampleSource] the
 /// analysis and the widgets read.
 ///
-/// Read more: [Media](https://goldberry.dev/docs/components/media.html).
+/// Read more: [Microphone](https://goldberry.dev/docs/components/microphone.html).
 @NullMarked
 package dev.goldberry.mic;
 

@@ -46,7 +46,7 @@ reasonably be given — what it has is a field.
 
 Holding the list is what lets the stack do the two things a lone banner could
 not, and both were filed as gaps against
-[ADR-0175](0175-a-banner-says-its-kind-twice.md):
+[ADR-0175](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0175-a-banner-says-its-kind-twice.md):
 
 - **keep a toast alive past its own dismissal**, so it fades out with nothing
   outside it having to know; and

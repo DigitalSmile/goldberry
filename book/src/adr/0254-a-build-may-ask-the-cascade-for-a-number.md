@@ -5,7 +5,7 @@ Date: 2026-09-05
 ## Status
 
 Accepted. Closes the `TODO.md` entry
-[ADR-0251](0251-a-widget-may-read-a-token-and-a-nested-scroller-is-named.md) left
+[ADR-0251](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0251-a-widget-may-read-a-token-and-a-nested-scroller-is-named.md) left
 open, and with it the last of
 [ADR-0213](0213-a-virtual-list-is-two-spacers-and-a-window.md)'s.
 

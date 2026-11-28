@@ -3,6 +3,7 @@ package dev.goldberry.example.book.pictures;
 import java.util.ArrayList;
 import java.util.List;
 
+import dev.goldberry.camera.view.CameraStyles;
 import dev.goldberry.css.Stylesheet;
 import dev.goldberry.css.cascade.CascadeLayer;
 import dev.goldberry.golden.GoldenImage;
@@ -15,6 +16,7 @@ import dev.goldberry.offscreen.Offscreen;
 import dev.goldberry.render.model.DisplayScale;
 import dev.goldberry.render.model.PhysicalSize;
 import dev.goldberry.text.font.Fonts;
+import dev.goldberry.vector.view.VectorStyles;
 import dev.goldberry.widget.Widget;
 import dev.goldberry.widgets.Controls;
 import dev.goldberry.widgets.Density;
@@ -102,6 +104,8 @@ public final class PictureCamera implements AutoCloseable {
         sheets.add(MarkdownStyles.stylesheet());
         sheets.add(HtmlStyles.stylesheet());
         sheets.add(MediaStyles.stylesheet());
+        sheets.add(CameraStyles.stylesheet());
+        sheets.add(VectorStyles.stylesheet());
         sheets.add(Stylesheet.resource(CascadeLayer.APPLICATION, PictureCamera.class, "pictures.css"));
         return sheets;
     }

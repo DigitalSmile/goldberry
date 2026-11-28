@@ -7,7 +7,7 @@ package dev.goldberry.mic.source;
 /// @param sampleRate frames a second
 /// @param channels   samples to a frame
 ///
-/// Read more: [Media](https://goldberry.dev/docs/components/media.html).
+/// Read more: [Microphone](https://goldberry.dev/docs/components/microphone.html).
 public record SampleFormat(int sampleRate, int channels) {
 
     /// 48 kHz mono: what a voice is recorded at, and the rate every desktop's

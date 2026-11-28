@@ -20,36 +20,32 @@ reduced motion is honoured and text scales to 150%.
 |---|---|
 | Windows on ARM and macOS on Intel | Four native artifacts, not six. Both targets are a shrinking share of desktops |
 | A web view on Wayland | A page is a child window placed over the widget's box. Wayland allows neither reparenting a foreign surface nor placing a window where a widget is, so there the widget opens nothing and says why |
-| H.264, HEVC, AAC, AC-3 and E-AC-3 on Windows | They play through Windows' own decoders, which are off unless `-Dgoldberry.media.mediaFoundation=true`. VP8, VP9, AV1, Opus, Vorbis, FLAC and MP3 play everywhere through FFmpeg |
 
 ## Text
 
 | Gap | Why |
 |---|---|
-| Bidirectional text | Right-to-left runs are shaped in logical order and drawn mirrored. The paragraph says so rather than refusing |
-| IME preedit | Committed text from an input method arrives and a field takes it. The underlined string still being composed is not drawn |
-| Rich text | A paragraph has one style. Markdown emphasis is a faux oblique, and a line of mixed faces is a row of words rather than one shaped run |
-| Justification and hyphenation | Both need an HTML engine, and `html-view` is a document and not an engine |
+| Automatic hyphenation outside English | Only English patterns ship. Soft hyphens work in any language in [document views](../components/content.md#wrapping-and-hyphenation) |
+| Native preedit in password fields | Password fields display the committed text through their mask |
+
 
 ## Widgets and content
 
 | Gap | Why |
 |---|---|
-| Rows of varying height in a virtual `list` or `table` | Virtualization is index times height |
-| An HTML engine | `html-view` is a parser and a fold into widgets. No scripting, no network, no navigation, no `<style>` applied |
-| PDF, code, terminal, vector, camera and microphone modules | The content modules are Markdown and HTML, emoji, and media. No module exists for the others |
-| Platform drag and drop | A file dropped on a window arrives with its position. Nothing can be dragged out of the application |
-| Custom image cursors | The standard set is bound. `grab` and `grabbing` fall back to `move` |
-| Animated WebP and GIF | A GIF decodes to its first frame. An animated WebP does not decode |
+| PDF and terminal widgets | The toolkit has no widgets for these formats |
+| Full browser features in `html-view` | The document view supports a restricted author stylesheet and delegates links and images to the application. Use [the web view](../components/content.md#the-web-view) for a real browser engine |
+| SVG text and external resources | SVG supports a self-contained drawing subset. Use [SVG paths](../components/drawing.md#svg-view) for text in an SVG |
+| Dragging out under a headless backend | A drag outside the window needs the desktop's drag service. See [Dragging out of the window](../guide/input.md#dragging-out-of-the-window) |
+
 
 ## Styling and motion
 
 | Gap | Why |
 |---|---|
-| Transitions on layout properties | The whitelist is `opacity`, `background-color`, `border-color`, `color` and `transform`. Animating a width would run layout every frame. A declaration outside the list is dropped with a warning |
-| `@keyframes` and an animation controller | There is no `@keyframes` and no controller. A perpetual loop is a function of the clock and needs no state |
-| `:not()` and other selector functions | The router refuses to set `:hover` on a disabled widget instead, which is one choke point for every control |
-| Variable font weights | A weight is a face. Inter ships 400 and 600, upright and italic, and a CSS weight resolves to the nearer face |
+| Transitions on layout properties | Transitions change paint properties. An unsupported transition declaration produces a warning |
+| CSS Grid and 3D transforms | Layout uses flexbox and CSS transforms are two-dimensional |
+| Cursors from a stylesheet URL | Provide static cursor pictures through `Application.cursors()` |
 
 ## Build and distribution
 

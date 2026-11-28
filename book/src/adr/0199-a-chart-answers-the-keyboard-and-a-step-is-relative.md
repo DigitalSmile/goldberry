@@ -9,7 +9,7 @@ whole of §3.5's first item.
 
 ## Context
 
-[ADR-0198](0198-a-charts-readout-is-painted-and-its-legend-is-a-control.md) gave
+[ADR-0198](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0198-a-charts-readout-is-painted-and-its-legend-is-a-control.md) gave
 the three axis charts a crosshair and a readout and left two holes in its own
 row of the parity table.
 

@@ -6,7 +6,7 @@ Date: 2026-08-19
 
 Accepted. Narrows [ADR-0070](0070-the-cascade-resolves-invalidated-nodes.md)'s
 invalidation, which was conservative by an amount nobody had measured until
-[ADR-0146](0146-a-hud-shows-where-the-frame-went.md) put the number on screen.
+[ADR-0146](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0146-a-hud-shows-where-the-frame-went.md) put the number on screen.
 
 ## Context
 

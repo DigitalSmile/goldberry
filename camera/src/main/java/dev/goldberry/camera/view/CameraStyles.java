@@ -10,7 +10,7 @@ import dev.goldberry.css.cascade.CascadeLayer;
 /// is written in the theme's `var(--gb-*)` tokens, so it follows whichever
 /// theme is on.
 ///
-/// Read more: [Media](https://goldberry.dev/docs/components/media.html).
+/// Read more: [Camera](https://goldberry.dev/docs/components/camera.html).
 public final class CameraStyles {
 
     /// The sheet's resource name, beside this class.

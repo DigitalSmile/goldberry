@@ -6,7 +6,7 @@
 /// Each widget feeds its own tracker from the source's thread and draws again
 /// on the UI thread at most once a frame, however many blocks arrive.
 ///
-/// Read more: [Media](https://goldberry.dev/docs/components/media.html).
+/// Read more: [Microphone](https://goldberry.dev/docs/components/microphone.html).
 @NullMarked
 package dev.goldberry.mic.view;
 

@@ -17,7 +17,7 @@ import java.util.Objects;
 /// @param nanoTime when the block's last frame was taken: [System#nanoTime()]
 ///                 for a recording, the source's own clock for a synthetic one
 ///
-/// Read more: [Media](https://goldberry.dev/docs/components/media.html).
+/// Read more: [Microphone](https://goldberry.dev/docs/components/microphone.html).
 public record SampleBlock(FloatBuffer samples, SampleFormat format, int frames, long position, long nanoTime) {
 
     public SampleBlock {

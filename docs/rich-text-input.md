@@ -504,7 +504,7 @@ changes:
   words (`#composer-list list-row { height: auto }`), and the well is an
   end-anchored `scroll`, as the console card's is.
 
-The guide's section in `docs/snapshot/components-forms-rich-input.md` gained
+The guide's section in [`docs/snapshot/components-forms-rich-input.md`](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/docs/snapshot/components-forms-rich-input.md) gained
 a paragraph on writing a clipboard format. Tessera's answer (G-02 in
 `gaps/answers-tessera.md`) points at the screen.
 
@@ -515,7 +515,7 @@ a paragraph on writing a clipboard format. Tessera's answer (G-02 in
   `EditorPreeditTest`, `EditorFallbackTest` and the showcase's sticky note are
   the net.
 - **`EditHistory<S>`** (D5) is a signature change on a public class. It goes
-  into `docs/snapshot/changelog-breaking-changes.md` even if no caller breaks.
+  into [`docs/snapshot/changelog-breaking-changes.md`](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/docs/snapshot/changelog-breaking-changes.md) even if no caller breaks.
 - **A new `EditCommand`** breaks the exhaustive switches in the three editors
   on purpose. That is the sealed interface doing its job, and each editor
   answers `Format` (the plain ones by ignoring it).
@@ -558,7 +558,7 @@ a paragraph on writing a clipboard format. Tessera's answer (G-02 in
   `form.richinput`, with `mark` carriers and rules in `controls.css`. Three
   departures from the text above, each marked "as built". ADR-0703 and
   ADR-0704; the guide section parked in
-  `docs/snapshot/components-forms-rich-input.md`. Next ADR 0705.
+  [`docs/snapshot/components-forms-rich-input.md`](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/docs/snapshot/components-forms-rich-input.md). Next ADR 0705.
 - **2026-11-14, night.** Phase 4 (ADR-0705): the formatting bar, the link
   editor, the Format submenu, `onSubmit`, the caret blink and the composer
   card, with goldens of the field and the bar. Twelve `ToolkitLabel`s. Next

@@ -73,7 +73,7 @@ Which `scroll` did not, in fact, use — see above.
 
 - `ScrollViewport.LINES_PER_NOTCH = 3`, applied to the wheel and to nothing else.
   `--gb-scroll-line` still says how far a *line* is
-  ([ADR-0251](0251-a-widget-may-read-a-token-and-a-nested-scroller-is-named.md)); three of them is a notch,
+  ([ADR-0251](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0251-a-widget-may-read-a-token-and-a-nested-scroller-is-named.md)); three of them is a notch,
   whatever an author sets a line to.
 - `AreaEditor.scrollBy(double dy)` becomes **`scrollByLines(double lines)`**. The
   unit is the one the event is in, and the conversion moves to the side that knows

@@ -11,7 +11,7 @@ import java.util.Optional;
 /// @param height          pixels down wanted
 /// @param framesPerSecond frames a second wanted
 ///
-/// Read more: [Media](https://goldberry.dev/docs/components/media.html).
+/// Read more: [Camera](https://goldberry.dev/docs/components/camera.html).
 public record CameraSpec(int width, int height, double framesPerSecond) {
 
     /// What a video call asks for: 1280×720 at 30.

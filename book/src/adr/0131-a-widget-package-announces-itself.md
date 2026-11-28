@@ -5,7 +5,7 @@ Date: 2026-08-19
 ## Status
 
 Accepted. Replaces the hand-written catalog
-[ADR-0130](0130-a-widget-inflates-itself.md) left in `Controls`.
+[ADR-0130](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0130-a-widget-inflates-itself.md) left in `Controls`.
 
 ## Context
 

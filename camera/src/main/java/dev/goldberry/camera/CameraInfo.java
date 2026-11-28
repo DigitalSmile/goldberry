@@ -12,7 +12,7 @@ import java.util.Objects;
 /// @param formats  the modes it offers, largest first, compressed ones
 ///                 included
 ///
-/// Read more: [Media](https://goldberry.dev/docs/components/media.html).
+/// Read more: [Camera](https://goldberry.dev/docs/components/camera.html).
 public record CameraInfo(int id, String name, CameraPosition position, List<CameraFormat> formats) {
 
     public CameraInfo {

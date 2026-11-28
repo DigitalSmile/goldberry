@@ -3,8 +3,8 @@
 #   site/          the landing page; site/build.mjs prerenders it for crawlers
 #   book/          mdBook, built into /docs/
 #
-# The version on the landing page is `goldberryVersion` from gradle.properties,
-# so it is never typed twice. sitemap.xml and robots.txt are generated too.
+# The site build reads the latest numbered release from the changelog.
+# It also generates sitemap.xml and robots.txt.
 #
 # The only workflow a change to site/ alone starts. Everything that builds the
 # library ignores site/**, so a landing-page edit costs this and nothing else,
@@ -22,7 +22,7 @@ on:
     paths:
       - "site/**"
       - "book/**"
-      - "gradle.properties"
+      - "CHANGELOG.md"
       - ".github/workflows/pages.yml"
   schedule:
     - cron: "17 4 * * 1"   # weekly, so the star count on the page does not go stale
@@ -30,6 +30,7 @@ on:
     paths:
       - "site/**"
       - "book/**"
+      - "CHANGELOG.md"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
@@ -91,14 +92,12 @@ jobs:
 
           # Prerender the landing page from content.js, stamp the version, and
           # write sitemap.xml and robots.txt. Node is already on the runner.
-          version="$(sed -n 's/^goldberryVersion=//p' gradle.properties)"
-          test -n "$version"
           # The star count is stamped into the page so it is there before any script runs;
           # the browser refreshes it from the API once an hour. Missing token: the badge
           # stays hidden until the browser fills it.
           stars="$(curl -sf -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" \
                    "https://api.github.com/repos/${GITHUB_REPOSITORY}" | sed -n 's/.*"stargazers_count": *\([0-9]*\).*/\1/p' | head -1)"
-          node site/build.mjs _site "$version" "${stars:-0}" | tee -a "$GITHUB_STEP_SUMMARY"
+          node site/build.mjs _site "" "${stars:-0}" | tee -a "$GITHUB_STEP_SUMMARY"
           rm -f _site/build.mjs
 
       - name: Check the landing page's own links

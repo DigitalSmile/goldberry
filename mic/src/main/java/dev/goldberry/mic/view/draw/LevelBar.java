@@ -36,7 +36,7 @@ import dev.goldberry.widget.style.Styled;
 /// A vertical bar also carries the class `vertical`, which is what `mic.css`
 /// sizes it by.
 ///
-/// Read more: [Media](https://goldberry.dev/docs/components/media.html).
+/// Read more: [Microphone](https://goldberry.dev/docs/components/microphone.html).
 ///
 /// @param reading     the levels to draw
 /// @param orientation which way the bar fills

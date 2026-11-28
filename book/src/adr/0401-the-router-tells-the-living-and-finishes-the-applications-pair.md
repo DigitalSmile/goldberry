@@ -7,9 +7,9 @@ Date: 2026-09-18
 Accepted. Answers C7 of the whole-tree review recorded in
 `docs/review-2026-09-18.md`.
 
-**Corrects [ADR-0303](0303-the-router-lets-go-of-what-the-pointer-was-over.md)**,
+**Corrects [ADR-0303](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0303-the-router-lets-go-of-what-the-pointer-was-over.md)**,
 whose "safe by construction" no longer holds. Extends
-[ADR-0317](0317-a-router-does-not-talk-to-the-dead.md) with a second
+[ADR-0317](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0317-a-router-does-not-talk-to-the-dead.md) with a second
 clause, and depends on [ADR-0327](0327-a-hover-is-a-node-property-not-a-menus.md)
 for the half of `emit` that must keep running.
 

@@ -12,6 +12,13 @@ window.NEWS = {
   limit: 4,
   items: [
     {
+      date: "2026-11-28",
+      title: "Goldberry 2026.3",
+      pill: "2026.3: rich text, SVG and capture",
+      text: "Rich text editing, optional spell checking, SVG rendering, camera and microphone capture, and expanded CSS. See the upgrade notes for the new media classifiers and native ABI.",
+      href: "https://github.com/DigitalSmile/goldberry/releases/tag/v2026.3"
+    },
+    {
       date: "2026-10-02",
       title: "Goldberry 2026.2, the first release",
       pill: "2026.2: the first release",
@@ -22,7 +29,7 @@ window.NEWS = {
       date: "2026-10-01",
       title: "The documentation: a guide in six parts",
       pill: "The documentation is a guide",
-      text: "goldberry.dev/docs/ is a guide now: an overview, getting started on the JVM and as a native binary, every layout and every widget with an example, performance, and a developer guide. The decision log is its last part, and every markup sample in it is a test.",
+      text: "goldberry.dev/docs/ is a guide now: an overview, getting started on the JVM and as a native binary, every layout and every widget with an example, performance, and a developer guide. The decision log lives on GitHub, and the guide includes tested markup samples.",
       href: "docs/"
     },
     {

@@ -6,7 +6,7 @@ package dev.goldberry.mic.source;
 /// that takes longer than a block lasts makes the source fall behind. What it
 /// throws is logged and the source carries on.
 ///
-/// Read more: [Media](https://goldberry.dev/docs/components/media.html).
+/// Read more: [Microphone](https://goldberry.dev/docs/components/microphone.html).
 @FunctionalInterface
 public interface SampleListener {
 

@@ -30,7 +30,7 @@ import dev.goldberry.widget.style.Styled;
 /// `--gb-mic-spectrum`. The height is [#SCALE]: 90 dB from the floor to full
 /// scale, which a full-scale sine reaches in its band.
 ///
-/// Read more: [Media](https://goldberry.dev/docs/components/media.html).
+/// Read more: [Microphone](https://goldberry.dev/docs/components/microphone.html).
 ///
 /// @param bands      each band's level in dBFS, lowest frequency first
 /// @param shape      bars or a line

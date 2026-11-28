@@ -15,7 +15,7 @@ import dev.goldberry.widgets.form.textinput.TextInput;
 /// `spellcheck=true` is said once, on the card, and both fields inside take
 /// it. Right-click a word with a wavy line for its suggestions.
 ///
-/// Read more: [Fields and forms](https://goldberry.dev/docs/components/forms.html#text-input).
+/// Read more: [Spell checking](https://goldberry.dev/docs/components/forms.html#spell-checking).
 public record SpellingCard() implements Widget.Stateless {
 
     /// The card's id.

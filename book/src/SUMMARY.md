@@ -44,6 +44,10 @@
 - [Canvas, images and QR codes](components/drawing.md)
 - [Markdown, HTML and the web](components/content.md)
 - [Audio and video](components/media.md)
+- [Microphone](components/microphone.md)
+
+- [Camera](components/camera.md)
+
 - [The GPU canvas](components/gpu.md)
 
 # Performance

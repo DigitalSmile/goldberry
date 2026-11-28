@@ -117,7 +117,7 @@ begins. The line that stays is a boundary between two *kinds* of thing.
   the right widget.
 - **The header's rule shipped as `border-bottom` and drew nothing**, which §8's
   subset does not have — corrected in
-  [ADR-0215](0215-a-property-the-engine-drops-is-a-rule-that-does-nothing.md),
+  [ADR-0215](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0215-a-property-the-engine-drops-is-a-rule-that-does-nothing.md),
   where it became a node and the toolkit's own stylesheets gained a lint. The
   golden image was accepted with the line missing, which is a limit of a picture
   worth naming beside the praise above: it caught the caret's reflow and it did

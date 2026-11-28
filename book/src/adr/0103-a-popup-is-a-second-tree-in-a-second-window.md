@@ -4,7 +4,7 @@
 - **Date:** 2026-08-18
 - **Relates to:** `docs/core-widgets.md` §7, `docs/ARCHITECTURE.md` §4 and §7,
   builds on [ADR-0102](0102-a-popup-is-a-window-the-platform-may-refuse.md),
-  applies [ADR-0080](0080-a-value-is-measured-along-a-part.md)'s finding about
+  applies [ADR-0080](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0080-a-value-is-measured-along-a-part.md)'s finding about
   where geometry lives
 
 ## Context
@@ -74,7 +74,7 @@ something an application should be handed.
 `Host.anchor(id)` returns the painted rectangle of a node, and a menu opens under
 the button that opened it by asking for it. Where a button *is* is a fact about
 the last frame — geometry exists after a paint and it is the router that has it
-([ADR-0080](0080-a-value-is-measured-along-a-part.md)) — so the launcher keeps
+([ADR-0080](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0080-a-value-is-measured-along-a-part.md)) — so the launcher keeps
 the same `HitTest` capture it hands the router and answers from that.
 
 By `id` rather than by element, for two reasons that point the same way: §7's

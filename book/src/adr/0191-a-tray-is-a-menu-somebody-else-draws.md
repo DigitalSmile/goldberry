@@ -82,7 +82,7 @@ that is never an address travelling in a `void *`. Instead each row gets its own
 stub with its index already bound (`MethodHandles.insertArguments`), `userdata` is
 NULL, and the stubs share one arena that lives exactly as long as the tray. They
 are released **after** `SDL_DestroyTray`, for
-[ADR-0060](0060-a-resize-draws-from-inside-sdls-event-watch.md)'s reason: native
+[ADR-0060](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0060-a-resize-draws-from-inside-sdls-event-watch.md)'s reason: native
 code must stop being able to call a stub before the memory holding it goes away.
 
 Labels and the icon surface get a *call-scoped* arena instead. SDL copies a label

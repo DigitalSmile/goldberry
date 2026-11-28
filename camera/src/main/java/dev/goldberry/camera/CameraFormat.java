@@ -14,7 +14,7 @@ package dev.goldberry.camera;
 /// @param rateDenominator …per this many seconds
 /// @param compressed      whether frames come compressed, as Motion JPEG
 ///
-/// Read more: [Media](https://goldberry.dev/docs/components/media.html).
+/// Read more: [Camera](https://goldberry.dev/docs/components/camera.html).
 public record CameraFormat(int width, int height, int rateNumerator, int rateDenominator, boolean compressed) {
 
     public CameraFormat {

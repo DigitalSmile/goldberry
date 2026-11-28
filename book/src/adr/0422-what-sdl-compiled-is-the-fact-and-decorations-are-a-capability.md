@@ -7,8 +7,8 @@ Date: 2026-09-19
 Accepted. Finishes the half of `docs/gaps.md` G32 that
 [ADR-0325](0325-a-build-says-what-it-can-ask-the-desktop.md) left, and answers the
 standing question behind
-[ADR-0083](0083-on-gnome-wayland-libdecor-is-not-a-fallback.md) and
-[ADR-0084](0084-the-gtk-plugin-cannot-decorate-a-jvms-window.md) with a report
+[ADR-0083](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0083-on-gnome-wayland-libdecor-is-not-a-fallback.md) and
+[ADR-0084](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0084-the-gtk-plugin-cannot-decorate-a-jvms-window.md) with a report
 rather than a fix.
 
 ## Context

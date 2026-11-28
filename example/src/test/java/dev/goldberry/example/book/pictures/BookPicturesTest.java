@@ -10,6 +10,7 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.DynamicTest;
@@ -19,6 +20,7 @@ import org.junit.jupiter.api.TestInstance;
 
 import dev.goldberry.RendererRequirement;
 import dev.goldberry.golden.GoldenImage;
+import dev.goldberry.vector.VectorCapabilities;
 
 /// Every picture of a widget in the guide is what the code draws today.
 ///
@@ -34,13 +36,9 @@ import dev.goldberry.golden.GoldenImage;
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class BookPicturesTest {
 
-    /// The headings the guide does not picture, and why: the five whose sample
-    /// is `kdl,ignore` because it needs something bound that a preview cannot
-    /// supply, and the three that inflate but draw nothing on their own because
-    /// a parent draws them. A heading not in this map that has no plain `kdl`
-    /// sample fails below, so a new `kdl,ignore` is a decision made here rather
-    /// than a picture quietly lost — and a name here that the catalogue no
-    /// longer has fails too.
+    /// Samples with a binding or parent that supplies their appearance.
+    /// Every unpictured heading needs an explanation, and an entry here
+    /// must still name a catalogue heading.
     private static final Map<String, String> NOT_PICTURED = Map.ofEntries(
             Map.entry("canvas3d", "draws through a renderer= the application binds; the GPU screen pictures it"),
             Map.entry(
@@ -51,6 +49,10 @@ class BookPicturesTest {
                     "audio-player",
                     "plays through a player= the application binds; MediaPicturesTest in :media pictures it"),
             Map.entry("media-controls", "drive a player= the application binds"),
+            Map.entry("level-meter", "needs a sample source bound by the application"),
+            Map.entry("waveform-view", "needs a sample source bound by the application"),
+            Map.entry("spectrum-view", "needs a sample source bound by the application"),
+            Map.entry("run", "shown inline in the rich-text picture"),
             Map.entry("canvas", "paints through a painter the application writes; the Canvas screen pictures it"),
             Map.entry("action", "drawn by its dialog; the dialog's picture shows three"),
             Map.entry("marker", "drawn by its timeline entry; the timeline's picture shows one"));
@@ -119,6 +121,10 @@ class BookPicturesTest {
         return pictures()
                 .flatMap(picture -> Stream.of(Shade.values())
                         .map(shade -> DynamicTest.dynamicTest(picture.file(shade), () -> {
+                            if (picture.name().equals("svg-view")) {
+                                Assumptions.assumeTrue(
+                                        VectorCapabilities.isAvailable(), "the SVG picture needs libgoldberry-vector");
+                            }
                             var viewport = PictureCamera.viewport();
                             GoldenImage.assertMatchesAtOneScale(
                                     images.resolve(picture.file(shade)),

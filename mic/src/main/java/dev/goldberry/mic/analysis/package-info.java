@@ -4,7 +4,7 @@
 /// is a [dev.goldberry.mic.source.SampleListener], fed on the source's thread
 /// and read from any other.
 ///
-/// Read more: [Media](https://goldberry.dev/docs/components/media.html).
+/// Read more: [Microphone](https://goldberry.dev/docs/components/microphone.html).
 @NullMarked
 package dev.goldberry.mic.analysis;
 

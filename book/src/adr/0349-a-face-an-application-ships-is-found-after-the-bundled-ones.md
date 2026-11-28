@@ -6,7 +6,7 @@ Date: 2026-09-17
 
 Accepted. Closes `docs/gaps.md` G39. Extends
 [ADR-0066](0066-a-weight-is-a-face-and-color-inherits.md) and
-[ADR-0323](0323-an-italic-is-a-face-and-the-matrix-closes.md).
+[ADR-0323](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0323-an-italic-is-a-face-and-the-matrix-closes.md).
 
 ## Context
 

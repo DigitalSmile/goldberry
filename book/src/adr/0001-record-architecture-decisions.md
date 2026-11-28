@@ -2,6 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-08-15
+- **Amended by:** [ADR-0756](0756-decision-numbers-survive-compaction.md)
 
 ## Context
 

@@ -46,31 +46,35 @@ class-file API. It needs no agent, no `opens` and no code generated at run time.
 
 ## Adding it to a build
 
-The weaver is one jar, `dev.goldberry:goldberry-weaver`, with no dependencies
-beyond the JDK. It takes directories of compiled classes and rewrites them in
-place. `--models` and `--catalog` select one half; with neither, it runs both.
+The weaver is one jar, `dev.goldberry:goldberry-weaver`. It takes directories
+of compiled classes and rewrites them in place, resolving the module's own
+types against its compile classpath, `goldberry-core` included. `--models` and
+`--catalog` select one half; with neither, it runs both.
 
 ### Gradle
 
-```groovy
-configurations { goldberryWeaver }
-dependencies { goldberryWeaver "dev.goldberry:goldberry-weaver:$goldberryVersion" }
+The `dev.goldberry.weave` plugin runs both halves at the right moments:
 
-def weave = tasks.register('weaveModels', JavaExec) {
-    dependsOn tasks.compileJava
-    def classes = tasks.compileJava.flatMap { it.destinationDirectory }
-    classpath = files(configurations.goldberryWeaver, classes, sourceSets.main.compileClasspath)
-    mainClass = 'dev.goldberry.weaver.WeaverMain'
-    argumentProviders.add({ [classes.get().asFile.absolutePath] } as CommandLineArgumentProvider)
-    inputs.dir(classes)
-    // A stamp file, not outputs.dir(classes): sharing javac's output directory
-    // makes Gradle recompile the module from scratch on every build.
-    outputs.file(layout.buildDirectory.file('tmp/weaveModels/stamp'))
-    outputs.upToDateWhen { false }
-    doLast { layout.buildDirectory.file('tmp/weaveModels/stamp').get().asFile.text = 'woven' }
+```groovy
+// settings.gradle
+pluginManagement {
+    repositories {
+        mavenCentral()
+        gradlePluginPortal()
+    }
 }
-tasks.named('classes') { dependsOn weave }
+
+// build.gradle
+plugins {
+    id 'java'
+    id 'dev.goldberry.weave' version '2026.3'
+}
 ```
+
+The catalog is declared before `classes` on every build. The models are woven
+when `goldberry { nativeImage = true }` is set, or for one build with
+`-Pgoldberry.nativeImage=true`; `./gradlew weaveModels` weaves them on demand.
+The weaver runs on the project's Java toolchain.
 
 ### Maven
 

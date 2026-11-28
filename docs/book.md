@@ -1,6 +1,6 @@
 # The book: goldberry.dev/docs/
 
-The decisions are [ADR-0511](../book/src/adr/0511-the-book-is-a-guide-first-and-the-log-is-its-last-part.md)
+The decisions are [ADR-0511](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0511-the-book-is-a-guide-first-and-the-log-is-its-last-part.md)
 and [ADR-0512](../book/src/adr/0512-the-log-is-read-on-github-and-the-book-is-the-guide.md).
 How the site around it is deployed is in [`site.md`](site.md). This file is the
 runbook, the style guide and the status of the documentation itself.

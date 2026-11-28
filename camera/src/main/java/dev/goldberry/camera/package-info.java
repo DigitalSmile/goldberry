@@ -2,7 +2,7 @@
 /// opens a [Camera], which is a `PictureSource` a `camera-view` or any
 /// `picture-view` draws.
 ///
-/// Read more: [Media](https://goldberry.dev/docs/components/media.html).
+/// Read more: [Camera](https://goldberry.dev/docs/components/camera.html).
 @NullMarked
 package dev.goldberry.camera;
 

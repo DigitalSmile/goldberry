@@ -59,7 +59,7 @@ import dev.goldberry.render.model.PixelFormat;
 /// **One thread**, the device's, like everything made on it. Close it once the
 /// frame of its last upload is submitted or discarded.
 ///
-/// Read more: [The renderer](https://goldberry.dev/docs/components/gpu.html#the-renderer).
+/// Read more: [Raster textures](https://goldberry.dev/docs/components/gpu.html#raster-textures).
 public final class RasterTexture implements AutoCloseable {
 
     /// At more damaged regions than this, the damage becomes their bounds.

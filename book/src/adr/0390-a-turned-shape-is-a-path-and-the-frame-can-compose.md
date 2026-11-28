@@ -5,7 +5,7 @@ Date: 2026-09-18
 ## Status
 
 Accepted. Closes `docs/gaps.md` G46. Promotes `example.motion.Rotated`
-([ADR-0354](0354-a-choreography-is-a-function-of-time-and-a-timer-wakes-it.md))
+([ADR-0354](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0354-a-choreography-is-a-function-of-time-and-a-timer-wakes-it.md))
 into the toolkit and adds the composing transform
 [ADR-0068](0068-the-transform-stack-is-java-side.md) left out, without touching
 the native boundary.

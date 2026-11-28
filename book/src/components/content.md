@@ -114,7 +114,7 @@ Children are refused, and there is no `src=` to read a file with.
 
 `markdown-view` composes and has no box of its own. It builds a `column` with
 the class `markdown`, and `markdown.css` hangs every rule off a class: `md-h1`
-to `md-h6`, `md-prose`, `md-line`, `md-lines`, `md-token`, `md-word`, `md-em`,
+to `md-h6`, `md-prose`, `md-line`, `md-lines`, `md-word`, `md-em`,
 `md-strong`, `md-struck`, `md-underline`, `md-code`, `md-code-block`,
 `md-code-line`, `md-code-language`, `md-link`, `md-wikilink`, `md-list`,
 `md-item`, `md-item-body`, `md-marker`, `md-quote`, `md-quote-body`, `md-table`,
@@ -129,10 +129,8 @@ document and `Ctrl+C` copies the selection.
 
 ### What it does not do
 
-Emphasis is a faux oblique, a skew rather than an italic face. A line of mixed
-faces is a row of words rather than one shaped run, so there is no
-justification and no hyphenation. The view is not scrollable, because `scroll`
-exists and the choice of where the scrollbar goes is the application's.
+Emphasis uses the italic face. Wrap the view in [`scroll`](../layout/scroll.md)
+when the application needs a scrollable viewport.
 
 <div class="gb-shot"><img class="gb-light" src="../images/screen-html-light.webp" alt="The showcase's HTML screen: HTML source in a text area on the left and the rendered page on the right, with headings, emphasis, a highlighted phrase and a link"><img class="gb-dark" src="../images/screen-html-dark.webp" alt="The showcase's HTML screen: HTML source in a text area on the left and the rendered page on the right, with headings, emphasis, a highlighted phrase and a link"><p>The HTML screen of the showcase: the source and the page it renders.</p></div>
 
@@ -184,6 +182,7 @@ copy work as in the Markdown view.
 | `bind` | binding | none | A property whose text is parsed on every build |
 | `link` | valued action | none | Handed an anchor's `href` |
 | `images` | named `ImageSource` | none | Where an `<img src>` becomes pixels. Without one an image is its alt text |
+| `author-styles` | `ignored`, `theme-colours`, `adapted` or `as-written` | `adapted` | What is done with the page's own `<style>` and `style=`; see [A page's own styles](#a-pages-own-styles) |
 | `id` | string | none | The view's id, on the column it builds |
 | `class` | string | none | Classes on that column |
 
@@ -195,10 +194,57 @@ Children are refused, and there is no `src=`.
 the class `html-<tag>`, so `html.css` reads like a browser's default sheet and a
 tag nobody anticipated is already styleable. A page's own `class="callout"`
 arrives as `html-callout`. The structural classes are `html-block`, `html-prose`,
-`html-line`, `html-lines`, `html-token`, `html-word`, `html-list`, `html-item`,
+`html-line`, `html-lines`, `html-word`, `html-list`, `html-item`,
 `html-item-body`, `html-marker`, `html-table`, `html-row`, `html-cell`,
 `html-caption`, `html-quote`, `html-quote-body`, `html-pre`, `html-code-line`,
 `html-rule` and `html-term`. Headings are `html-h1` to `html-h6`.
+
+### A page's own styles
+
+A page's `<style>` blocks and `style=` attributes are applied to that page and
+to nothing else in the window, and so are the `bgcolor` and `<font color>` of
+mail written before CSS. A rule a mail writes cannot reach the application
+round it or the mail beside it.
+
+<div class="gb-tabs">
+
+```kdl
+html-view bind="mail.body" link="mail.open" author-styles="adapted"
+```
+
+```java
+HtmlView.following(mail.body()).authorStyles(AuthorStyles.THEME_COLOURS);
+```
+
+</div>
+
+What is read is the part that is safe and that the toolkit's CSS has: colour,
+the text's size, weight, style, spacing, alignment, decoration and case, a
+box's padding, margin, border, corners and `max-width`, `opacity`,
+`visibility`, and `display: none`, which is how a mail hides its preview line.
+Nothing that fetches is read (`url()` included), nothing that moves a box out
+of the page (`position`, `transform`, a negative margin), nothing that reads
+or sets the theme (custom properties and `var()`), and no `font-family`, so a
+mail reads in the application's own face. `@media` and every other at-rule are
+skipped.
+
+Selectors are matched against the page as written, so `ul > li`, `td a` and
+`p:first-child` mean what they say. `:hover`, `:active` and `:focus` apply as
+the pointer and the keyboard move. A page's rules win over the application's
+own sheets for the page's elements; an application that has to insist writes
+`!important`.
+
+`author-styles=` decides what happens to the colours:
+
+| Value | What the page looks like |
+|---|---|
+| `adapted` | The default. A background the page paints is kept, and text on it reads: the page's own colour when it reaches 4.5:1 against that background, dark or light ink when it does not. A text colour with no background of the page's under it is the theme's, because it would sit on the theme's surface |
+| `theme-colours` | Sizes, spacing, boxes and borders as written, every colour the theme's |
+| `as-written` | Exactly as written, for a surface the application knows to be white |
+| `ignored` | The application's stylesheets alone, as a help page should be |
+
+Inline styles follow the text run. Its background covers the glyph range on
+each line. Paragraph boxes support padding.
 
 ### Keyboard
 
@@ -207,11 +253,39 @@ As `markdown-view`: `Tab` to each link, `Space` or `Enter` to press it,
 
 ### What it does not do
 
-There is no engine behind it. No scripting, no network, no navigation and no
-forms. A `<style>` block is kept in the model and applied by nothing, because
-the cascade a page is under is the application's stylesheets, which is what
-makes it follow the theme. Real inline layout, one shaped run across mixed
-faces, is what an engine would buy, and the view does not have it.
+The document view renders a subset of HTML. It delegates links and
+images to the application. For a page that needs scripts, forms or
+navigation, use [the web view](#the-web-view).
+
+## Wrapping and hyphenation
+
+Markdown and HTML shape adjacent text of the same style as a run, and lay
+those runs out in a paragraph. The `md-word` and `html-word` classes style
+the runs. Inline images sit on the baseline. A link can wrap over several
+lines and stays one Tab stop.
+
+```css
+.md-prose, .html-prose { text-align: justify }
+```
+
+Justification expands gaps between words on wrapped lines. The last line
+and the line before a hard break keep their natural spacing.
+
+For automatic hyphenation, set the language and enable `hyphens: auto`.
+
+```html
+<p lang="en" style="hyphens: auto">An introduction to internationalization.</p>
+```
+
+In Markdown, give `markdown-view` or an ancestor `lang="en"` and use
+`.md-prose { hyphens: auto }` in the stylesheet. Automatic breaks use
+bundled American English patterns for English locales with Latin script.
+A displayed hyphen at a wrap does not change the text copied to the
+clipboard. A link label with mixed explicit languages uses ordinary
+wrapping and honours authored soft hyphens.
+
+The default `hyphens: manual` uses explicit soft hyphens (U+00AD or
+`&shy;` in HTML) in any language. Use `hyphens: none` to suppress them.
 
 ## The web view
 
@@ -334,6 +408,25 @@ has opened, and asking it then gives a stage that has already failed.
 
 On Linux and macOS every page in the process shares one cookie jar, so a
 session signed in to in one page can be read from any other.
+
+A page can be given scripts that run before its own, on every navigation,
+which is where an embedding application defines the API its pages call. And
+the application can talk to the open page through the controller:
+
+```java
+var page = WebPage.of(app.url()).initScript("window.Host = { version: 2 };").on("hostSend", this::received);
+controller.postMessage("{\"type\":\"theme\",\"dark\":true}");
+```
+
+A page hears a posted message as a `message` event on its `window`, with the
+JSON as `event.data`.
+
+A sign-out deletes what the page signed in with: `deleteCookies(url, name)`
+deletes the cookies the engine would send to `url` (all of them when `name`
+is null), and `clearCookies()` empties the jar. Both complete on the UI thread.
+On Linux and macOS every page shares one jar. `WebViewSpec.userAgent(agent)`
+sets the user agent the page sends from its first request, and the
+controller's `userAgent(agent)` changes it later.
 
 ### Styling
 

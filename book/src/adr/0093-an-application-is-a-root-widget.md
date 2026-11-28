@@ -22,7 +22,7 @@ if reordered: a render object holds a Yoga measure callback that closes over a
 paragraph that closes over a font, so closing the fonts first reads unmapped
 memory; and `Goldberry.shutdown()` at the end is not tidiness but the difference
 between a clean Wayland disconnect and a compositor unwinding a client that never
-said goodbye ([ADR-0085](0085-a-window-that-closes-beats-a-sharper-one-that-cannot.md)).
+said goodbye ([ADR-0085](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0085-a-window-that-closes-beats-a-sharper-one-that-cannot.md)).
 
 Three smaller things were wrong with the same file for related reasons:
 

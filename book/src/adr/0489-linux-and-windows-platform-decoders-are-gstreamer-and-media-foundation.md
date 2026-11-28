@@ -178,7 +178,7 @@ data, claims, the binding surface) are tested here: 57 tests.
   decodes after `send` returns.
 - Loading our FFmpeg broke GStreamer's `avdec_*` in the same process, because
   both libraries answered to one soname.
-  [ADR-0490](0490-goldberrys-ffmpeg-has-sonames-of-its-own.md) fixes that, and
+  [ADR-0490](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0490-goldberrys-ffmpeg-has-sonames-of-its-own.md) fixes that, and
   the Linux providers depend on it.
 - Still open: output latency on Linux (PulseAudio) and Windows (WASAPI), and
   running the Windows providers on Windows.

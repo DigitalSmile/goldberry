@@ -36,7 +36,7 @@ It was optional in name only.
   second copy of the metadata grammar, kept apart only because the first sat in
   an unexported package of another module (ADR-0280). It had its own
   `--enable-native-access` flag, its own CI step and its own paragraph in
-  `NOTICE`. And it was one more thing for [ADR-0495](0495-media-is-published-and-snapshots-publish-again.md)
+  `NOTICE`. And it was one more thing for [ADR-0495](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0495-media-is-published-and-snapshots-publish-again.md)
   to publish.
 
 ## Decision

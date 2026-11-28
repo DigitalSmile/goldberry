@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-08-17
 - **Relates to:** `docs/design-system.md` §1.4, §3; `docs/ARCHITECTURE.md` §6.1,
-  §8, §10.1; extends [ADR-0044](0044-one-face-many-sizes.md) and
+  §8, §10.1; extends [ADR-0044](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0044-one-face-many-sizes.md) and
   [ADR-0049](0049-the-css-engine-stops-at-computedstyle.md)
 
 ## Context
@@ -90,7 +90,7 @@ second copy of a megabyte and a half — **every frame**, because the widget tre
 is rendered from scratch each time.
 
 `Fonts` caches faces by `BundledFont` and fonts by (face, size), which are the
-two levels [ADR-0044](0044-one-face-many-sizes.md) established. It is an ordinary
+two levels [ADR-0044](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0044-one-face-many-sizes.md) established. It is an ordinary
 object an application opens and closes, not a global: these are thread-confined
 and hold native memory, so a process-wide cache would have to be per-thread, and
 a per-thread cache of native memory is a leak with no hook to free it.

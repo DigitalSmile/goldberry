@@ -67,7 +67,7 @@ import dev.goldberry.widgets.text.Text;
 /// ## It reflows, and the column count is last frame's
 ///
 /// The sheet is a grid whose column count is **as many tiles as fit**,
-/// divided out of the width the last frame reported through [Measured]. Dragging
+/// divided out of the width the last frame reported through `Measured`. Dragging
 /// the window wider adds a column; dragging it narrower takes one away, and the
 /// last column is always a whole tile rather than a clipped one.
 ///

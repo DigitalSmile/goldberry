@@ -48,7 +48,7 @@ import dev.goldberry.widgets.markup.Wiring;
 /// class `spoiler` (and `revealed` once pressed) is what draws the cover. A
 /// run's `background` is drawn behind its words on every line they reach.
 ///
-/// Read more: [Text and links](https://goldberry.dev/docs/components/text.html#text).
+/// Read more: [`rich-text`](https://goldberry.dev/docs/components/text.html#rich-text).
 ///
 /// @param text       the words, spaces included: runs are joined as written
 /// @param onPress    what a press on the run does, or null for nothing

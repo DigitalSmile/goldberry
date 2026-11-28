@@ -4,7 +4,7 @@
 ///
 /// `dev.goldberry.mic.backend` is not exported: SDL's vocabulary stops there.
 ///
-/// Read more: [Media](https://goldberry.dev/docs/components/media.html).
+/// Read more: [Microphone](https://goldberry.dev/docs/components/microphone.html).
 module dev.goldberry.mic {
 
     requires dev.goldberry.common;

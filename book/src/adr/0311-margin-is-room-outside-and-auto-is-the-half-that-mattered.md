@@ -15,7 +15,7 @@ and wrong about the one it was not.
 never. It is the third of the four properties a widget reached for and did not
 find — `border-bottom`, `currentColor`, `margin`, `max-width` — each written into
 a stylesheet, silently discarded, and found by looking at a picture
-([ADR-0215](0215-a-property-the-engine-drops-is-a-rule-that-does-nothing.md)).
+([ADR-0215](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0215-a-property-the-engine-drops-is-a-rule-that-does-nothing.md)).
 
 Nothing about it was hard. Yoga has had `YGNodeStyleSetMargin` since
 [ADR-0029](0029-yogas-node-api-and-who-owns-a-node.md) bound the node API, and

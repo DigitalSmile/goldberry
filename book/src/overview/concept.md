@@ -76,14 +76,12 @@ while the application runs ([Styling](../guide/styling.md)).
 
 ## Light to ship
 
-The toolkit has no third-party Java dependencies. The native libraries are
-statically linked into one `libgoldberry` per platform, shipped as a classifier
-jar and bound through hand-written FFM calls that live in one module.
+The core runtime uses SLF4J for logging and FFM for native calls. The
+desktop library ships as a classifier jar per target. Optional media and SVG
+modules have their own native libraries, and the spelling provider uses Lucene.
 
-An application runs as a plain jar on any JDK 25, or compiles with GraalVM
-into one executable with the library inside it. The native showcase is 41 MiB,
-opens its window in about 120 ms and paints a headless frame in about a
-millisecond ([Native image](../native.md)).
+An application runs on a JDK 25 or newer, or compiles with GraalVM into an
+executable that carries its native libraries. [Native image](../native.md)
 
 ## What it is built on
 
@@ -95,9 +93,11 @@ millisecond ([Native image](../native.md)).
 | SDL3 | windows, input, clipboard, popups, tray, `SDL_GPU` | inside `libgoldberry` |
 | md4c | Markdown parsing | inside `libgoldberry` |
 | libwebp | WebP decoding | inside `libgoldberry` |
-| FFmpeg | audio and video decoding | `goldberry-media`, as separate shared libraries |
+| dav1d, libvpx, Opus, Vorbis, FLAC, minimp3, Theora and libyuv | audio and video decoding and conversion | `goldberry-media`, in one `libgoldberry-media` |
+| ThorVG | SVG rasterization | `goldberry-vector`, in `libgoldberry-vector` |
+| Lucene Hunspell | spelling dictionaries | optional `goldberry-spell` |
 | Inter, JetBrains Mono | the UI and code typefaces | inside `goldberry-core` |
-| Lucide | 1544 icons as path data | inside `goldberry-core` |
+| Lucide | 1,870 icons as path data | inside `goldberry-core` |
 | Noto Color Emoji | the emoji face | `goldberry-emoji` |
 
 Everything in the table is open source, and the licences travel inside every

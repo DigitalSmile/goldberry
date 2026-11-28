@@ -14,16 +14,9 @@ import dev.goldberry.widgets.text.Text;
 /// A screen's heading: the one widget in this application that exists so a
 /// stylesheet has a **type** to select on.
 ///
-/// A `text.screen-title` did the same job for eleven screens and stopped being
-/// honest when the gallery went to seven walls: a class is something any node can
-/// wear, and a heading is a *kind* of node. `section-header` is selectable as an
-/// element, which is what lets `showcase.css` say "a heading inside an affixed
-/// section takes a surface" without a second class travelling beside it.
-///
-/// Public because [dev.goldberry.example.ShowcaseTypographyTest]
-/// asserts its size through the cascade — the gallery's golden images are drawn
-/// with the single-font renderer and are blind to every typographic rank there
-/// is, so the hierarchy has to be asserted where it is decided.
+/// Use the `section-header` type selector to style headings by their
+/// placement, such as a heading inside an affixed section. The heading's
+/// label is a child [Text].
 ///
 /// Read more: [Writing a widget](https://goldberry.dev/docs/guide/writing-a-widget.html).
 public record SectionHeader(String title) implements Widget.Leaf, Styled, Paints {

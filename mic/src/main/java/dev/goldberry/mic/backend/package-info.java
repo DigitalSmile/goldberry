@@ -2,7 +2,7 @@
 /// exported: an application records through `dev.goldberry.mic`, and a test
 /// hands that package a backend of its own.
 ///
-/// Read more: [Media](https://goldberry.dev/docs/components/media.html).
+/// Read more: [Microphone](https://goldberry.dev/docs/components/microphone.html).
 @NullMarked
 package dev.goldberry.mic.backend;
 

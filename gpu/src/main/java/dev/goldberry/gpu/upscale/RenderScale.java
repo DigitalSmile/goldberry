@@ -23,7 +23,7 @@ import dev.goldberry.render.model.PhysicalSize;
 /// FSR 1's quality modes are factors of this: ultra quality 0.77, quality
 /// 0.67, balanced 0.59, performance 0.5.
 ///
-/// Read more: [`canvas3d`](https://goldberry.dev/docs/components/gpu.html#canvas3d).
+/// Read more: [Render scale and upscaling](https://goldberry.dev/docs/components/gpu.html#render-scale-and-upscaling).
 ///
 /// @param factor    the drawn size over the shown size, per axis:
 ///                  [#MIN_FACTOR] to [#MAX_FACTOR]

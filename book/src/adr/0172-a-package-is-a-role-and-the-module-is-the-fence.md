@@ -61,7 +61,7 @@ recording: a split that needed thirty would have been the wrong split.
 `docs/ARCHITECTURE.md` §3.1 says a raw `MemorySegment` never leaves `:natives`,
 and until now that was mostly enforced by `Blend2D` being package-private. It is
 now enforced by the module descriptor and by a test that reads it
-(`ExportedSurfaceTest`), which is the arrangement [ADR-0171](0171-a-column-is-an-x-and-a-width-arrives-late.md)
+(`ExportedSurfaceTest`), which is the arrangement [ADR-0171](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0171-a-column-is-an-x-and-a-width-arrives-late.md)
 already reached for `…form.parts`: public in a package nothing can see.
 
 **Where the split would leak internals into the public API, there is no split.**

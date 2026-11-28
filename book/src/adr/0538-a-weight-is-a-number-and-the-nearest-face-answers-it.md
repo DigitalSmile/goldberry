@@ -5,7 +5,7 @@
   [ADR-0349](0349-a-face-an-application-ships-is-found-after-the-bundled-ones.md)
   ("the matrix stays closed").
 - **Date:** 2026-10-02
-- **Relates to:** [ADR-0323](0323-an-italic-is-a-face-and-the-matrix-closes.md),
+- **Relates to:** [ADR-0323](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0323-an-italic-is-a-face-and-the-matrix-closes.md),
   [ADR-0539](0539-an-application-reads-its-own-resources-and-a-missing-face-is-said-at-start.md),
   `docs/goldberry-gaps.md` #16
 

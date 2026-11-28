@@ -61,7 +61,7 @@ element, or a click invalidating the whole tree, shows in the counts first.
 
 ## The showcase under load
 
-The launcher reads four flags and leaves every other argument to the
+The launcher accepts these flags and leaves every other argument to the
 application:
 
 | Flag | What it does |
@@ -96,6 +96,35 @@ Under Gradle the same run is `./gradlew run -Pgoldberry.example.frames=300`,
 and `-Pgoldberry.backend.videoDriver=dummy` keeps it off the real compositor.
 Use the Gradle property rather than an environment variable, because a `JavaExec` fork inherits the daemon's environment and not the
 shell's.
+
+```sh
+./goldberry-showcase-macos-aarch64 -Dgoldberry.startup.log.level=TRACE --frames=1
+```
+
+The timeline measures from process start to the first successful
+presentation. The macOS Showcase workflow includes it in the job summary.
+
+## Every frame, and the hitch
+
+`host.window().onFrame(frame -> …)` hears every frame the window presents,
+with its interval, its paint and stages, the refreshes it was late by, and on
+a composited window its upload, acquire, submit and GPU layers. The listener
+is handed the same object every frame, so listening costs nothing; keep one
+with `frame.copy()`.
+
+```java
+window.onFrame(frame -> {
+    if (frame.intervalNanos() > 25_000_000) {
+        hitches.add(frame.copy());
+    }
+});
+```
+
+`frames.percentile(FrameStage.INTERVAL, 99)` is the hitch a mean smooths
+away, over the last sixty frames; `percentile(FrameStage.PAINT, 50)` is the
+median paint. `frames.layers()` is what the GPU layers took to render
+again, a `canvas3d`'s renderer recording its passes, apart from the
+compositor's own work.
 
 ## The benchmark lane
 
@@ -209,6 +238,12 @@ launch, and on `./gradlew run` the showcase forwards the ones below.
 
 A tuning flag that is not understood is taken as the default. A typo should
 not stop a window opening.
+
+| Showcase argument | Effect |
+|---|---|
+| `--capture=PATH` | Writes the last frame of a bounded run as a PNG |
+| `--capture-at=N` | writes frame N to the `--capture=` file and keeps running |
+| `--verify-native-libraries` | Exercises the packaged native libraries and exits |
 
 ## A benchmark is not a frame
 

@@ -464,7 +464,7 @@ Taken by the owner on 2026-11-22. As built (the log has what changed):
   `CaptureBackend`. 32 tests: over a fake backend, on the synthetic source, and
   on SDL's `disk` driver recording a file. Published as `goldberry-mic`,
   optional in the umbrella. ADR-0720; the chapter parked as
-  `docs/snapshot/components-microphone.md`. Next ADR 0721.
+  [`docs/snapshot/components-microphone.md`](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/docs/snapshot/components-microphone.md). Next ADR 0721.
 - **2026-11-22, phase 2 committed, phase 3.** Phase 2 is `77d569e1`. The
   widgets, in `dev.goldberry.mic.view`: each a stateful `@Markup` widget that
   feeds a tracker of its own on the source's thread and hands one rebuild to

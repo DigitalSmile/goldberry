@@ -49,7 +49,7 @@ import dev.goldberry.widgets.text.Text;
 ///
 /// The view does not own the camera, and does not close it.
 ///
-/// Read more: [Media](https://goldberry.dev/docs/components/media.html).
+/// Read more: [camera-view](https://goldberry.dev/docs/components/camera.html#camera-view).
 ///
 /// @param camera     the camera to show, or null for none
 /// @param fit        how a picture fills a box of another shape

@@ -4,7 +4,7 @@
 - **Date:** 2026-08-18
 - **Relates to:** `docs/design-system.md` §3 and §3.1, `docs/ARCHITECTURE.md` §8,
   supersedes the deferral in
-  [ADR-0097](0097-a-selection-that-travels-needs-a-geometry.md) (the rest of that
+  [ADR-0097](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0097-a-selection-that-travels-needs-a-geometry.md) (the rest of that
   record stands), extends [ADR-0068](0068-the-transform-stack-is-java-side.md)
 
 ## Context
@@ -12,7 +12,7 @@
 `segmented` shipped with the switch animated the only way it could be: each
 segment's fill cross-fading on `--gb-motion-fast`. §3.1 asks for something else —
 "selection indicator `translate` + width between segments, base" — and
-[ADR-0097](0097-a-selection-that-travels-needs-a-geometry.md) deferred it with
+[ADR-0097](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0097-a-selection-that-travels-needs-a-geometry.md) deferred it with
 this argument:
 
 > a `translate` would have to name a **distance** — how far it is from the segment
@@ -76,7 +76,7 @@ bar is wider than the segment it covers, and the error compounds per cell.
 
 A track with no padding of its own makes the two bases the same box. The bar keeps
 the padding, the border and the radius; the track keeps the grid. `slider` grew a
-track for the same *kind* of reason ([ADR-0080](0080-a-value-is-measured-along-a-part.md)):
+track for the same *kind* of reason ([ADR-0080](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0080-a-value-is-measured-along-a-part.md)):
 two boxes were doing one job under one name.
 
 ### `Styled.restyle` — §8's `inline` layer, typed

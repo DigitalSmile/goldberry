@@ -35,7 +35,7 @@ import dev.goldberry.widgets.markup.Wiring;
 /// is a [WaveformPlot] of the clip's own
 /// [dev.goldberry.mic.analysis.Envelope].
 ///
-/// Read more: [Media](https://goldberry.dev/docs/components/media.html).
+/// Read more: [waveform-view](https://goldberry.dev/docs/components/microphone.html#waveform-view).
 ///
 /// @param source     what to draw
 /// @param window     how much of the past the view spans

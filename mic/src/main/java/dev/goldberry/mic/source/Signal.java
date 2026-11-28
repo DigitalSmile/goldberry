@@ -9,7 +9,7 @@ import java.util.Objects;
 /// frames come out however the source is advanced, which is what makes a
 /// golden image of a level meter or a spectrum repeatable.
 ///
-/// Read more: [Media](https://goldberry.dev/docs/components/media.html).
+/// Read more: [Microphone](https://goldberry.dev/docs/components/microphone.html).
 public sealed interface Signal {
 
     /// Nothing.

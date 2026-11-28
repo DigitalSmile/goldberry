@@ -6,8 +6,16 @@ import java.util.stream.IntStream;
 
 import org.jspecify.annotations.Nullable;
 
-/// Finds places where a displayed line can end with an extra hyphen. Offsets
-/// address the original string and can be used without changing its contents.
+/// Finds automatic hyphenation opportunities in document prose.
+///
+/// Call `breaks(text, locale)` with the language of the text. Each result is
+/// a UTF-16 offset into that string. A line breaker can display a hyphen at
+/// a chosen offset and keep the original string for selection and copying.
+///
+/// Latin-script English locales share the bundled American English patterns.
+/// Words containing only ASCII letters are eligible for automatic breaks.
+///
+/// Read more: [Wrapping and hyphenation](https://goldberry.dev/docs/components/content.html#wrapping-and-hyphenation).
 public final class Hyphenator {
 
     private static final int[] NO_BREAKS = {};

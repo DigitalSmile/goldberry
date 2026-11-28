@@ -3,7 +3,7 @@
 ///
 /// Marked for NullAway, as every package in the repository is.
 ///
-/// Read more: [Fields and forms](https://goldberry.dev/docs/components/forms.html#text-input).
+/// Read more: [Spell checking](https://goldberry.dev/docs/components/forms.html#spell-checking).
 @NullMarked
 package dev.goldberry.example.spelling;
 

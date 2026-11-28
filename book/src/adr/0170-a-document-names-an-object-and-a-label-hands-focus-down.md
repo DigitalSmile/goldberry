@@ -7,7 +7,7 @@ Date: 2026-08-21
 Accepted. Closes three gaps
 [ADR-0169](0169-a-field-is-silent-until-you-leave-it.md) recorded, adds a fourth
 registry, and fixes a CSS shorthand bug that had been silently deleting
-[ADR-0166](0166-a-raised-thing-is-told-apart-by-its-edge.md)'s card edge since it
+[ADR-0166](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0166-a-raised-thing-is-told-apart-by-its-edge.md)'s card edge since it
 shipped.
 
 ## Context

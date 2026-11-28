@@ -4,7 +4,9 @@ Date: 2026-08-30
 
 ## Status
 
-Accepted. Amends [ADR-0036](0036-the-paragraph-is-shaped-once-and-wrapped-many-times.md)'s
+Superseded by [ADR-0622](0622-a-paragraph-is-split-into-directional-runs-and-placed-in-visual-order.md).
+
+Amended [ADR-0036](0036-the-paragraph-is-shaped-once-and-wrapped-many-times.md)'s
 last consequence; the run splitting it names is still ahead.
 
 ## Context

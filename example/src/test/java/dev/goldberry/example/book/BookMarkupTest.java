@@ -51,6 +51,19 @@ class BookMarkupTest {
                 samples.size() > 40, () -> "only " + samples.size() + " kdl samples; the guide used to have far more");
     }
 
+    @Test
+    @DisplayName("the released capture chapters have examples to check")
+    void captureChaptersHaveSamples() {
+        var samples = BookSamples.kdl();
+        assertAll(
+                () -> assertTrue(
+                        samples.stream().anyMatch(sample -> sample.chapter().equals("components/camera.md")),
+                        "the camera chapter has no kdl sample"),
+                () -> assertTrue(
+                        samples.stream().anyMatch(sample -> sample.chapter().equals("components/microphone.md")),
+                        "the microphone chapter has no kdl sample"));
+    }
+
     @TestFactory
     @DisplayName("a kdl sample inflates")
     Stream<DynamicTest> everySampleInflates() {
@@ -67,19 +80,13 @@ class BookMarkupTest {
                 }));
     }
 
-    /// The same promise for the pages parked until the release, so a sample
-    /// that would fail is found when it is written rather than when it moves
-    /// into the book: the microphone's and the camera's chapters name nodes
-    /// only `:mic` and `:camera` inflate, and the showcase has both.
+    /// Checks new samples while they wait for the next release. Staging is
+    /// empty after a release promotion.
     @TestFactory
     @DisplayName("a parked kdl sample inflates")
     Stream<DynamicTest> everyParkedSampleInflates() {
         var inflater = Widgets.inflater();
-        var samples = BookSamples.parkedKdl();
-        assertTrue(
-                samples.stream().anyMatch(sample -> sample.chapter().equals("components-camera.md")),
-                "the parked camera chapter has no kdl sample to check");
-        return samples.stream()
+        return BookSamples.parkedKdl().stream()
                 .map(sample -> DynamicTest.dynamicTest(sample.chapter() + ":" + sample.line(), () -> {
                     List<Widget> widgets = inflate(inflater, sample);
                     assertFalse(widgets.isEmpty(), () -> sample.chapter() + ":" + sample.line() + " builds no widget");

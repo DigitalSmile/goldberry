@@ -56,6 +56,9 @@ node types a document holds.
 
 ## Pictures
 
+A tree that builds to nothing renders as its background, so an overlay's empty
+state can be rendered on its own.
+
 `Offscreen.of(width, height)` is in physical pixels. `.scale(1.5f)` changes
 how much content fits in them, `.stylesheets(...)` sets the cascade,
 `.settle(ms)` moves the virtual clock between the two passes, 200 ms by
@@ -127,6 +130,27 @@ A `WidgetRenderer` takes one with `.clock(clock)`, and a `Host` answers one
 from `clock()`, so a widget that asks how long ago something happened can be
 asked what happens after a timeout without sleeping. A mid-transition frame
 is then the exact frame at 50 ms, on every machine.
+
+`Offscreen.of(w, h).measure(root)` is a strip for a frame's cost rather than
+its picture. It paints into one buffer and, as a window does, only where
+something changed, so a frame with nothing changed paints nothing. Each
+`frame()` says what it cost and how much it painted, and `stats()` reads as a
+window's statistics do.
+
+```java
+try (var meter = Offscreen.of(2560, 1440).stylesheets(sheets).measure(new Hud(model))) {
+    for (var i = 0; i < 600; i++) {
+        model.tick();
+        var frame = meter.frame();
+        log(frame.timings().paintNanos(), frame.damagedPixels());
+        meter.advance(16);
+    }
+    var p99 = meter.stats().percentile(FrameStage.PAINT, 99);
+}
+```
+
+`meter.picture()` is a copy of what the buffer holds, for a check beside the
+numbers.
 
 ## Driving input
 

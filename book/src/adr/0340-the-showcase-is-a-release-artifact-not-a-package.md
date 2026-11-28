@@ -4,8 +4,8 @@ Date: 2026-09-17
 
 ## Status
 
-Accepted. Retires [ADR-0335](0335-the-showcase-is-a-package-and-example-yml-is-folded-in.md)'s
-GitHub Packages publication and [ADR-0048](0048-the-showcase-ships-as-a-runtime-image.md)'s
+Accepted. Retires [ADR-0335](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0335-the-showcase-is-a-package-and-example-yml-is-folded-in.md)'s
+GitHub Packages publication and [ADR-0048](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0048-the-showcase-ships-as-a-runtime-image.md)'s
 jlink image; keeps [ADR-0337](0337-the-native-showcase-is-built-on-every-platform.md)'s
 native image and moves it to the release.
 

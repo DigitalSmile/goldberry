@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-08-16
-- **Relates to:** `docs/ARCHITECTURE.md` §5, §9, §11; [ADR-0004](0004-three-tree-retained-declarative-model.md), [ADR-0045](0045-a-frame-is-not-a-benchmark-iteration.md), [ADR-0046](0046-what-present-actually-does.md), [ADR-0049](0049-the-css-engine-stops-at-computedstyle.md), [ADR-0052](0052-state-lives-on-the-element-and-rebuilds-are-deferred.md)
+- **Relates to:** `docs/ARCHITECTURE.md` §5, §9, §11; [ADR-0004](0004-three-tree-retained-declarative-model.md), [ADR-0045](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0045-a-frame-is-not-a-benchmark-iteration.md), [ADR-0046](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0046-what-present-actually-does.md), [ADR-0049](0049-the-css-engine-stops-at-computedstyle.md), [ADR-0052](0052-state-lives-on-the-element-and-rebuilds-are-deferred.md)
 
 ## Context
 
@@ -46,7 +46,7 @@ Three things fall out that are worth stating:
 
 - **Retained render objects now, each owning a `YGNode`.** The end state, and
   premature. It duplicates `BoxPainter` while nothing yet measures the difference,
-  and [ADR-0045](0045-a-frame-is-not-a-benchmark-iteration.md) exists precisely
+  and [ADR-0045](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0045-a-frame-is-not-a-benchmark-iteration.md) exists precisely
   because this repository optimized against a number it had not taken.
 - **Skip the render layer and paint from elements directly.** Rejected: paint
   would then need Yoga node lifetimes threaded through the element tree, and the
@@ -67,7 +67,7 @@ Three things fall out that are worth stating:
 - **The box tree is rebuilt every frame, and that is the cost to reclaim.** No
   render object survives a frame, so nothing knows what changed — which is
   exactly what damage tracking needs
-  ([ADR-0046](0046-what-present-actually-does.md) measured it at about a
+  ([ADR-0046](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0046-what-present-actually-does.md) measured it at about a
   millisecond) and what retained render objects would provide. That is the
   argument for building them, and it should be made with a measurement.
 - **`Paints.Context` exists to be widened.** Today it offers a font. The display

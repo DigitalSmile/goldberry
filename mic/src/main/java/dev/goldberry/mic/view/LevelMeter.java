@@ -36,7 +36,7 @@ import dev.goldberry.widgets.markup.Wiring;
 /// The widget does not own the source, and listens to it only while it is
 /// mounted: a meter shown again starts from silence.
 ///
-/// Read more: [Media](https://goldberry.dev/docs/components/media.html).
+/// Read more: [level-meter](https://goldberry.dev/docs/components/microphone.html#level-meter).
 ///
 /// @param source      what to measure
 /// @param orientation which way the bar fills

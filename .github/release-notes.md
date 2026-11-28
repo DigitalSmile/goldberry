@@ -16,9 +16,8 @@ dependencies {
 }
 ```
 
-The Maven form, and the optional modules (`goldberry-html`, `goldberry-emoji`,
-`goldberry-gpu`, `goldberry-media`), are in
-[Installing](https://goldberry.dev/docs/getting-started/installing.html).
+[Installing](https://goldberry.dev/docs/getting-started/installing.html)
+lists the Maven coordinates and optional modules with their classifiers.
 
 ## Downloads
 

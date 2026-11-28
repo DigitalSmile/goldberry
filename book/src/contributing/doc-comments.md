@@ -76,12 +76,10 @@ https://goldberry.dev/docs/layout/index.html
 In a `///` comment it is a Markdown link, `[Fields and forms](https://…)`. In
 a `/** */` comment it is `<a href="https://…">Fields and forms</a>`. The text
 is the chapter's title, or the heading's, so the reader knows where they are
-going. Keep the line short enough for the formatter: a `///` line at the top of a
-file may run to 120 columns, but inside a type the formatter wraps a line
-longer than 120 minus its indent (116 at four spaces, 112 at eight), and the
-half it pushes down is not a comment any more. A line that is one backtick
-code span is never broken. `tools/book/guide_links.py` reports a line the
-formatter would break.
+going. Keep doc comment lines at or below 120 columns, including indentation.
+If a guide link needs room, put it on its own line after `Read more:`.
+`tools/book/guide_links.py` reports long lines and can list the guide's
+anchors.
 
 An anchor is the heading as mdBook writes it: lower case, a hyphen for each
 space, code marks and punctuation dropped. *The cascade: four layers* is
@@ -152,6 +150,11 @@ progress*, not *The catalogue*.
 | `dev.goldberry.widgets.text` | [Text and links](../components/text.md) |
 | `dev.goldberry.widgets.core.web`, `widgets.shell.web`, `dev.goldberry.html.*`, `dev.goldberry.content.*`, `dev.goldberry.markdown.*` | [Markdown, HTML and the web](../components/content.md) |
 | `dev.goldberry.media.*` | [Audio and video](../components/media.md) |
+| `dev.goldberry.camera.*` | [Camera](../components/camera.md) |
+| `dev.goldberry.mic.*` | [Microphone](../components/microphone.md) |
+| `dev.goldberry.vector.*` | [Canvas, images and QR codes](../components/drawing.md#svg-view) |
+| `dev.goldberry.spell.*`, `dev.goldberry.text.spell.*` | [Spell checking](../components/forms.md#spell-checking) |
+| `dev.goldberry.text.hyphen` | [Wrapping and hyphenation](../components/content.md#wrapping-and-hyphenation) |
 | `dev.goldberry.gpu.*` | [The GPU canvas](../components/gpu.md) |
 | `dev.goldberry.natives.*` | [Architecture](../overview/architecture.md#the-native-boundary), [Native image](../native.md) |
 | `dev.goldberry.weaver` | [Ahead-of-time binding](../ahead-of-time-binding.md) |

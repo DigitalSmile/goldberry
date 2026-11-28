@@ -32,7 +32,7 @@ import dev.goldberry.mic.backend.SdlCaptureBackend;
 /// `Microphones` keeps the system's audio up; closing it does not end the
 /// recordings made through it.
 ///
-/// Read more: [Media](https://goldberry.dev/docs/components/media.html).
+/// Read more: [Microphone](https://goldberry.dev/docs/components/microphone.html).
 public final class Microphones implements AutoCloseable {
 
     private static final Logger LOG = Logs.of(Microphones.class);

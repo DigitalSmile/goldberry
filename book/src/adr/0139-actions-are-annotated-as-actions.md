@@ -4,7 +4,7 @@ Date: 2026-08-19
 
 ## Status
 
-Accepted. Finishes [ADR-0138](0138-a-window-s-actions-are-a-model-of-their-own.md),
+Accepted. Finishes [ADR-0138](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0138-a-window-s-actions-are-a-model-of-their-own.md),
 which moved the window's actions off the `Application` and left them still calling
 themselves a model.
 

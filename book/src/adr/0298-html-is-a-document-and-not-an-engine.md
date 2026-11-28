@@ -9,7 +9,7 @@ it that asked for litehtml with **no, not for this**.
 
 Builds on [ADR-0295](0295-a-document-is-a-value-and-a-paragraph-is-a-row-of-words.md),
 whose shape this copies exactly, and on
-[ADR-0293](0293-a-button-that-reads-as-a-link.md), whose `button.link` is what an
+[ADR-0293](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0293-a-button-that-reads-as-a-link.md), whose `button.link` is what an
 anchor becomes. Supersedes `docs/content-widgets.md` §1.1's architecture for
 `html-view` and leaves §1.2's — Markdown *through* litehtml — dead where ADR-0295
 left it.

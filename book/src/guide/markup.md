@@ -128,6 +128,25 @@ or a golden image wants, and `Widgets.inflater()` with no arguments binds
 nothing at all. A bound node then draws its argument as the fallback, so
 `text bind="user.name" "Name here"` reads *Name here* in a preview.
 
+A property is held to the same rule. A widget's factory asks its node for the
+properties it understands. Once the whole document is built, the inflater
+compares what was asked for with what the document wrote, and a property
+nothing asked for is refused. The message names the node, where it is, and
+what that node does read:
+
+```text
+row at 2:3 ignores gap=8; it reads id, class, tooltip, context-menu, name (line 2, column 3)
+```
+
+`gap` is a stylesheet property, so that row wants `#toolbar { gap: 8px }`. A
+parent may read its children's properties as well as its own: `line-chart`
+reads the `x` and `y` of each `point`, and those count.
+
+This holds for a lenient inflater too. An unbound name is something a preview
+expects, and a property no widget reads is not. A document that cannot be fixed
+at once is built with `inflater.unread(UnreadPolicy.WARN)`, which logs one line
+per property, or `UnreadPolicy.IGNORE`, which does not look.
+
 ### `bind=` is a path and nothing else
 
 ```kdl,ignore
@@ -140,8 +159,7 @@ at inflation:
 
 ```text
 "!prefs.frost" is not a binding path. A path is a name, or names joined by
-dots — `frost`, `prefs.frost`. Expressions are not part of the markup contract
-(ADR-0062).
+dots — `frost`, `prefs.frost`. Expressions are not part of the markup contract.
 ```
 
 Negation, formatting and arithmetic stay in Java, where they are already
@@ -159,6 +177,8 @@ name against one registry.
 | `tooltip="…"` | text the toolkit shows after a delay, on hover and on keyboard focus |
 | `context-menu="rows"` | the name of a menu a right-click opens. See [Input and focus](input.md#context-menus) |
 | `name="…"` | the accessible name, for an icon-only control whose label is empty |
+| `lang="en-US"` | inherited locale for spelling and document hyphenation |
+| `spellcheck=#true` | opt in to spelling for editable descendant fields |
 | `disabled=#true` | on every control: refuses its action, leaves the Tab order, matches `:disabled` |
 
 There is no `key=` attribute. In markup the `id` is the key, and the two

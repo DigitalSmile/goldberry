@@ -1,6 +1,6 @@
 # ADR-0512: The log is read on GitHub, and the book is the guide
 
-- **Status:** Accepted. Amends [ADR-0511](0511-the-book-is-a-guide-first-and-the-log-is-its-last-part.md)
+- **Status:** Accepted. Amends [ADR-0511](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0511-the-book-is-a-guide-first-and-the-log-is-its-last-part.md)
 - **Date:** 2026-10-01
 - **Relates to:** [ADR-0509](0509-goldberry-dev-is-the-landing-page-and-the-book-is-its-docs.md),
   [ADR-0001](0001-record-architecture-decisions.md), `docs/book.md`

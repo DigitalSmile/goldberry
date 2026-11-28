@@ -36,7 +36,7 @@ import dev.goldberry.mic.source.SampleSource;
 /// which is heard while the window loop runs; one from the system's choice
 /// follows that choice instead.
 ///
-/// Read more: [Media](https://goldberry.dev/docs/components/media.html).
+/// Read more: [Microphone](https://goldberry.dev/docs/components/microphone.html).
 public final class Recording implements SampleSource, AutoCloseable {
 
     private static final Logger LOG = Logs.of(Recording.class);

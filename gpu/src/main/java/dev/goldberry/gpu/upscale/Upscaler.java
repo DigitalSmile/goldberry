@@ -50,7 +50,7 @@ import dev.goldberry.render.model.PhysicalSize;
 ///
 /// Made for one device, on its thread, like everything it makes.
 ///
-/// Read more: [`canvas3d`](https://goldberry.dev/docs/components/gpu.html#canvas3d).
+/// Read more: [Render scale and upscaling](https://goldberry.dev/docs/components/gpu.html#render-scale-and-upscaling).
 public final class Upscaler implements AutoCloseable {
 
     /// Where the toolkit's shaders are, in this module.

@@ -8,7 +8,7 @@ set the properties that change the toolkit's behaviour at run time, and
 recognise the failure messages that come up most.
 
 ```groovy
-runtimeOnly 'ch.qos.logback:logback-classic:1.6.3'
+runtimeOnly 'ch.qos.logback:logback-classic:1.6.5'
 ```
 
 Add nothing and you get silence, including from SLF4J itself, which would
@@ -128,13 +128,17 @@ starts.
 | `goldberry.gpu.composite` | `never`, `auto`, `always` | whether a window presents through the GPU: never, while it shows GPU layers, or from its first frame. `always` is the default |
 | `goldberry.gpu.driver` | `metal`, `vulkan`, `direct3d12` | names the GPU driver, with `goldberry-gpu` on the path |
 | `goldberry.gpu.debug` | `true` | the GPU driver's validation layer |
+| `goldberry.gpu.power` | `low`, `high` | which GPU the device prefers on a machine with an integrated and a discrete one; `low` by default |
+| `goldberry.gpu.inPlace` | `auto`, `on`, `off` | whether a composited window paints its frame in memory the GPU copies from, skipping a copy on the CPU; `auto` by default, which measures the device's upload memory once at start-up and stays staged where it reads slower than ordinary memory |
 | `goldberry.input.primary` | `ctrl`, `meta` | what `Primary` resolves to, instead of reading `os.name` |
 | `goldberry.motion.reduced` | `reduce`, `full` | overrides the desktop's reduced-motion answer; anything else asks the desktop |
 | `goldberry.popup.settle` | milliseconds | how long to disbelieve a focus-lost after a popup opens |
 | `goldberry.native.library` | a path | loads `libgoldberry` from there instead of the natives jar |
 | `goldberry.webview.library` | a path | the same for `libgoldberry-webview` |
-| `goldberry.media.libdir` | a directory | loads the media engine's libraries from there, with `goldberry-media` on the path |
-| `goldberry.media.ffmpegLog` | `true` | lets the media engine's own warnings through to stderr |
+| `goldberry.media.libdir` | a directory | use a local media library and its `media-layout.properties` |
+| `goldberry.media.mediaFoundation` | `false` | disable the Windows system decoders |
+| `goldberry.media.ffmpeg` | executable path | enable an external decoder as a fallback |
+| `goldberry.vector.libdir` | a directory | use a local vector library and its layout stamp |
 | `goldberry.log.native` | `false` | no bridge: native libraries write to stderr again |
 | `goldberry.log.glib.writer` | `true` | also catches GLib's structured messages |
 | `goldberry.trace.frames` | `true`, `all` | counts what each frame did to the element tree |

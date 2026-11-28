@@ -26,7 +26,7 @@ import dev.goldberry.media.picture.YuvConverter;
 /// CPU present's is.
 ///
 /// **A benchmark, so `check` compiles it and never runs it.** Run with
-/// `./gradlew :media:benchmark --tests '*PlaneCopyBenchmark'`. Needs FFmpeg.
+/// `./gradlew :media:benchmark --tests '*PlaneCopyBenchmark'`. Needs `libgoldberry-media`.
 class PlaneCopyBenchmark {
 
     private static final int WIDTH = 3840;

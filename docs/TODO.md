@@ -20,9 +20,9 @@ primary modifier is a modifier you can name
 ([ADR-0378](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0378-the-desktops-own-modifier-has-a-name.md)), a disabled
 container reaches the cascade
 ([ADR-0379](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0379-a-disabled-container-reaches-the-cascade.md)), `text style=`
-is built ([ADR-0381](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0381-a-rank-has-two-spellings-and-one-meaning.md)), the
+is built ([ADR-0381](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0381-a-rank-has-two-spellings-and-one-meaning.md)), the
 `tooltip` row's radius and rank are what ships
-([ADR-0380](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0380-the-tooltip-row-is-what-ships.md)), and "one module or two"
+([ADR-0380](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0380-the-tooltip-row-is-what-ships.md)), and "one module or two"
 had been settled in `core-widgets.md` itself a month before anyone noticed. What
 is left is where the emoji font lives and who owes its attribution, whether
 `goldberry-charts` is an artifact, what "zero new natives" costs (see [Content
@@ -105,7 +105,7 @@ on, which in four cases is the same thing.
     application reads the file and passes the text.
   - **HTML author styles cover a subset of CSS.** `html-view` applies supported
     declarations from `<style>` and `style=`, including paragraph alignment.
-    Scripts stay inert ([ADR-0710](snapshot/adr/0710-a-page-s-own-styles-in-a-scope-of-their-own.md)).
+    Scripts stay inert ([ADR-0710](../book/src/adr/0710-a-page-s-own-styles-in-a-scope-of-their-own.md)).
   - **A keystroke re-parses the whole preview** (ADR-0296). The rebuild is no
     longer whole: blocks the edit did not touch keep their widgets (`BlockMemo`,
     [ADR-0389](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0389-a-block-nobody-typed-in-keeps-its-widget.md)).
@@ -116,7 +116,7 @@ on, which in four cases is the same thing.
   Markdown screen's editor is a `text-area` in the code face: a caret, a selection,
   undo, the clipboard and an input method. It has **line numbers** now
   (`gutter=#true`,
-  [ADR-0331](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0331-a-gutter-numbers-hard-lines-at-soft-positions.md)) and a
+  [ADR-0331](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0331-a-gutter-numbers-hard-lines-at-soft-positions.md)) and a
   seam an application can write shortcuts against (`onEdit`/`edit`,
   [ADR-0332](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0332-an-editor-is-handed-the-caret.md)), so `Ctrl+B`,
   list continuation and `Tab`-indent are an application's to write rather than
@@ -148,7 +148,7 @@ on, which in four cases is the same thing.
   gradients are exported (`bl_gradient_*` and `bl_context_set_fill_style`,
   [ADR-0207](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0207-a-fill-may-be-a-ramp.md)), and so are `bl_context_save` and
   `restore`, whose comment in the symbol file now says a second clip depth is
-  needed ([ADR-0193](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0193-a-canvas-is-a-second-clip-depth.md)). There are 25
+  needed ([ADR-0193](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0193-a-canvas-is-a-second-clip-depth.md)). There are 25
   `bl_context_*` entries rather than twenty. Rounded geometry is cubic paths plus
   `bl_path_elliptic_arc_to`, with no round-rectangle primitive. Whether what is
   exported now is enough for `document_container` has not been checked against
@@ -256,34 +256,22 @@ closed as decisions under [Answered](#answered).
   MoltenVK's ray tracing on macOS when it ships), and running
   `:example:gpuTest` in CI's GPU lane.
 ## Platform, compositor and CI
-- **The 60 fps claim is measured on one machine, and closing M1 is a CI job.**
-  §16's M1 asks for a styled wrapped paragraph *resized* at 60 fps on Linux,
-  macOS and Windows. The budget half is met with 3.9× of headroom
-  ([ADR-0047](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0047-a-frame-nobody-sees-costs-full-price.md)); the breadth half
-  is one VirtualBox VM. **Scheduled at M5** — see [status.md](status.md#m5--hardening) for
-  the shape of it. The three things that were missing are **all built**
-  ([ADR-0342](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0342-a-window-is-resized-from-outside-and-the-run-says-what-it-cost.md)):
-  `Window.resize` and `--resize=WxH` walk a window's size from outside,
-  `FrameSummary` prints what a run cost at exit, and `showcase.yml` paints 300
-  frames while resizing on each runner. **It asserts no budget, on any platform**
-  ([ADR-0452](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0452-a-refresh-budget-needs-a-display-somebody-chose.md)): Xvfb
-  reports no refresh rate, so "late" on a runner counts missed ticks of a
-  software timer. The first run was made by hand and all three legs report what
-  they cost — `linux-x64` 302 frames and 75 late, `macos-aarch64` 300 and 200 —
-  which are the first numbers any leg has produced, and two samples locate a
-  ceiling no better than none. What is missing now is a **budget somebody
-  measured**, on a display somebody chose. The caveat travels with the numbers: GitHub's runners are GPU-less VMs,
-  so what this can prove is that three platforms' *drivers* hold the budget, not
-  that hardware does. —
-  [ADR-0045](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0045-a-frame-is-not-a-benchmark-iteration.md),
-  [ADR-0147](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0147-a-frame-has-a-budget-and-the-build-checks-it.md)
+- **M1's 60 fps resize target is open.** The native Showcase completed the
+  Text screen resize on Linux, macOS and Windows on 2026-11-28. Estimated
+  cadence was 45.2, 49.9 and 54.9 fps on displays reporting 99.9, 120 and
+  144 Hz respectively. Repeat the same run at 60 Hz on each desktop.
+  [Desktop resize measurements](status.md#desktop-resize-measurements)
+
+  Showcase CI also runs a 300-frame resize and reports timings. Its frame gate
+  checks completion. [ADR-0342](../book/src/adr/0342-a-window-is-resized-from-outside-and-the-run-says-what-it-cost.md),
+  [ADR-0452](../book/src/adr/0452-a-refresh-budget-needs-a-display-somebody-chose.md)
 - **A like-for-like Wayland frame measurement is still owed.** ADR-0037's numbers
   — paint 5.10 ms, present 1.92 ms, 7.86 ms median — were taken on **X11**, after
   the Wayland run crashed the compositor, and they are compared against ADR-0031's
   Wayland ones. Nothing in that work made present faster; the driver changed. The
   two rows should not be read against each other until the same frame has been
   measured twice on the same session type. —
-  [ADR-0037](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0037-what-the-text-path-costs.md),
+  [ADR-0037](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0037-what-the-text-path-costs.md),
   [ADR-0031](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0031-blend2d-and-the-borrowed-buffer.md)
 - **The Wayland preference is evidence from one compositor.** SDL chooses X11 on a
   Wayland session unless the compositor advertises `wp_fifo_manager_v1`, which GNOME's
@@ -353,13 +341,13 @@ closed as decisions under [Answered](#answered).
   entirely when it ships, and the ecosystem's own answer on GNOME/Wayland is that every
   non-GTK toolkit — Qt, Firefox, Chromium — draws its own decorations in-process, which
   is the `SdlWindowFlag.BORDERLESS` design Goldberry has reserved but not built. —
-  [ADR-0084](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0084-the-gtk-plugin-cannot-decorate-a-jvms-window.md)
+  [ADR-0084](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0084-the-gtk-plugin-cannot-decorate-a-jvms-window.md)
 - **A window on GNOME/Wayland needs two packages from two different phases.**
   `libdecor-0-dev` at build time, or SDL compiles no libdecor support at all
-  ([ADR-0083](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0083-on-gnome-wayland-libdecor-is-not-a-fallback.md)), and
+  ([ADR-0083](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0083-on-gnome-wayland-libdecor-is-not-a-fallback.md)), and
   `libdecor-0-plugin-1-cairo` at run time, because the GTK plugin that libdecor pulls in
   by default refuses to start off the process's initial thread and a JVM is never on it
-  ([ADR-0084](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0084-the-gtk-plugin-cannot-decorate-a-jvms-window.md)). Installing
+  ([ADR-0084](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0084-the-gtk-plugin-cannot-decorate-a-jvms-window.md)). Installing
   either alone leaves the window bare. Whether Goldberry should carry its own
   decorations instead — `SdlWindowFlag.BORDERLESS` already describes the design — is the
   standing question behind both records. Since
@@ -377,7 +365,7 @@ closed as decisions under [Answered](#answered).
   [ADR-0454](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0454-a-symbol-list-belongs-in-a-file-on-every-platform.md)).
   Then Snapshot runs 32 and 33 were red on every OS in `:natives:gpuTest`, whose
   teardowns called SDL after a missing library had skipped their setup. That fix
-  ([ADR-0495](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0495-media-is-published-and-snapshots-publish-again.md)) passes
+  ([ADR-0495](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0495-media-is-published-and-snapshots-publish-again.md)) passes
   here and has been through CI since: the Snapshots after it and the `v2026.2`
   release ran on it (checked 2026-10-18).
 - **Media on Windows decodes on the CPU in every run anybody has made.** All four
@@ -502,7 +490,7 @@ way back is a consumer asking, not a date.
   and no per-cell channel** for any widget. So this is the AccessKit bridge's
   entry rather than any of theirs, and the four are named because they are the
   controls whose specifications spent a sentence on what they would say. M5. —
-  [ADR-0276](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0276-a-plane-is-hsv-and-the-hex-is-the-value.md),
+  [ADR-0276](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0276-a-plane-is-hsv-and-the-hex-is-the-value.md),
   [ADR-0274](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0274-a-calendar-is-told-what-day-it-is.md),
   [ADR-0273](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0273-a-code-is-a-string-and-the-boxes-are-a-drawing.md)
 - **A trail is not a landmark, and a crumb is not a link.** §6 gives
@@ -515,7 +503,7 @@ way back is a consumer asking, not a date.
   Filed rather than guessed at, for the reason the two entries below are: a role
   nothing can consume is a constant written for a bridge that does not exist, and
   adding `LINK` and a landmark now would make this gap look closed. M5. —
-  [ADR-0306](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0306-the-last-crumb-is-where-you-are.md)
+  [ADR-0306](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0306-the-last-crumb-is-where-you-are.md)
 - **A slider with two axes has no role, here or in ARIA.** `color-picker`'s plane
   answers `Role.SLIDER`, which is true as far as it goes — a control whose value
   you move continuously — and says nothing about the second axis. `GROUP` is "a
@@ -524,7 +512,7 @@ way back is a consumer asking, not a date.
   Filed rather than guessed at: the answer is probably a role *and* a second value
   channel, and the shape of that depends on the AccessKit bridge nothing has
   built. M5. —
-  [ADR-0276](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0276-a-plane-is-hsv-and-the-hex-is-the-value.md)
+  [ADR-0276](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0276-a-plane-is-hsv-and-the-hex-is-the-value.md)
 
 ## Answered
 
@@ -533,7 +521,7 @@ out of it is usually worth more than the fact that it is fixed.
 
 - **Document hyphenation.** HTML and Markdown wrap English prose with
   `hyphens: auto` and an English `lang`. Both views also honor an explicit
-  soft hyphen. [ADR-0749](snapshot/adr/0749-document-hyphenation-preserves-source-offsets.md)
+  soft hyphen. [ADR-0749](../book/src/adr/0749-document-hyphenation-preserves-source-offsets.md)
 
 - ~~**Windows and macOS are unverified.**~~ The Linux path ran for real — in
   `SdlTrayTest` against this machine's session and in the showcase — and the other
@@ -562,7 +550,7 @@ out of it is usually worth more than the fact that it is fixed.
   is never reached — which is why two consecutive decoration bugs shipped without a
   single red tick. A Wayland leg needs a headless compositor in CI (`weston
   --backend=headless` or `sway --headless`), which is a job nobody has written yet. —
-  [ADR-0084](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0084-the-gtk-plugin-cannot-decorate-a-jvms-window.md)
+  [ADR-0084](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0084-the-gtk-plugin-cannot-decorate-a-jvms-window.md)
 
   **Written, not yet run (2026-10-18).** `linux.yml`'s verify job starts
   weston's headless backend and runs the showcase on the JVM for 120 frames
@@ -581,7 +569,7 @@ out of it is usually worth more than the fact that it is fixed.
   Windows and macOS. Without one the flag is ignored and the corners are whatever
   the platform leaves there. The fallback that always works — filling the frame
   with the panel's own colour, for square corners — is kept in reserve. —
-  [ADR-0111](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0111-a-text-box-is-painted-inside-its-padding.md)
+  [ADR-0111](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0111-a-text-box-is-painted-inside-its-padding.md)
 
   **X11 was broken even with a compositor, and is fixed.** SDL's X11 driver gives
   a transparent window a 32-bit visual only for OpenGL. The popups present through
@@ -821,7 +809,7 @@ out of it is usually worth more than the fact that it is fixed.
   tested in `:core` against bare widgets rather than through `dialog`, so the
   second one finds a mechanism rather than a dialog-shaped hole. —
   [ADR-0176](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0176-a-dialog-is-a-widget-and-showing-one-is-not.md),
-  [ADR-0356](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0356-a-connector-grows-from-where-you-were-and-an-entry-has-a-marker-slot.md)
+  [ADR-0356](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0356-a-connector-grows-from-where-you-were-and-an-entry-has-a-marker-slot.md)
 
   **Read again on 2026-09-30, and it stands.** `DialogPanel` is still the only
   widget that answers `isModal`. What is new is a *reader*: `web-view` asks
@@ -860,7 +848,7 @@ out of it is usually worth more than the fact that it is fixed.
   a known limit, recorded here so that nobody files it as a bug.
 - ~~**`Measured` has several consumers whose reason is a *sibling's* geometry**~~, which is new:
   a toast stack banks how tall each toast came out so that it can move the survivors
-  by the height of the hole when one goes ([ADR-0178](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0178-a-stack-closes-its-own-hole.md)).
+  by the height of the hole when one goes ([ADR-0178](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0178-a-stack-closes-its-own-hole.md)).
   Every other consumer reads its own box. It obeys the third rule by construction for
   the same reason the scrollbar does — a reflow is a `transform`, so the box it moves
   is laid out where it always was.
@@ -1016,12 +1004,12 @@ out of it is usually worth more than the fact that it is fixed.
   the styling of the thing it describes, and the answer there is to pass the
   anchor's resolved style in" — and `tooltip` **pins** its typography for a stated
   reason, §1.4's `caption` rank being the one departure in its row that somebody
-  had thought about ([ADR-0263](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0263-three-numbers-in-one-row-and-nothing-watching.md)).
+  had thought about ([ADR-0263](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0263-three-numbers-in-one-row-and-nothing-watching.md)).
   Inheriting the anchor's `font-size` would draw a tooltip on a `display`-ranked
   heading at 28px. So the subject stands and the example does not: what is left is
   a `popover` or a `menu` whose *application* wanted a descendant selector to
   reach in, which nothing has asked for. —
-  [ADR-0263](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0263-three-numbers-in-one-row-and-nothing-watching.md),
+  [ADR-0263](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0263-three-numbers-in-one-row-and-nothing-watching.md),
   [ADR-0103](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0103-a-popup-is-a-second-tree-in-a-second-window.md)
 
   **Closed (2026-10-18): selectors reach in from the opener** (ADR-0637, parked
@@ -1103,7 +1091,7 @@ out of it is usually worth more than the fact that it is fixed.
   `ContextBase`. The image is stripped, so the stack did not say whose it is; a
   build with symbols, or an `InetAddressResolverProvider` that prints its caller
   (which found nothing on the JVM), would. —
-  [ADR-0506](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0506-start-up-is-timed-from-the-kernels-clock-and-a-native-window-is-up-in-a-tenth-of-a-second.md)
+  [ADR-0506](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0506-start-up-is-timed-from-the-kernels-clock-and-a-native-window-is-up-in-a-tenth-of-a-second.md)
 
   **Closed (2026-10-18): it was logback, by another door** (ADR-0634, parked in
   `docs/snapshot/adr`). An strace named the host: `dev.goldberry.example`, the
@@ -1116,7 +1104,7 @@ out of it is usually worth more than the fact that it is fixed.
   resolved, and under strace the time before the first line went from 146 ms
   to 14 ms.
 - ~~**Nothing in the catalog wears an elevation yet.**~~ **Five surfaces do**
-  ([ADR-0312](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0312-the-catalog-puts-the-two-new-properties-on.md)): `card` at
+  ([ADR-0312](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0312-the-catalog-puts-the-two-new-properties-on.md)): `card` at
   §1.5's level 1 and lifting to level 2 on `card.interactive:hover`, `dialog`,
   `tour-card` and `toast` at level 2, and `affix:affixed` at level 1 with the
   `transition: box-shadow` §1.7's motion table has asked for since before there
@@ -1139,8 +1127,8 @@ out of it is usually worth more than the fact that it is fixed.
   as large as the panel plus the shadow's reach.
   `--gb-elevation-3` is unused and stays so: it is the level for a thing the
   pointer is dragging, and nothing here is dragged. —
-  [ADR-0312](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0312-the-catalog-puts-the-two-new-properties-on.md),
-  [ADR-0166](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0166-a-raised-thing-is-told-apart-by-its-edge.md)
+  [ADR-0312](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0312-the-catalog-puts-the-two-new-properties-on.md),
+  [ADR-0166](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0166-a-raised-thing-is-told-apart-by-its-edge.md)
 
   **Closed (2026-10-18): the three popup panels wear one too** (ADR-0632,
   parked in `docs/snapshot/adr`). A popup window is now its panel plus the room
@@ -1172,7 +1160,7 @@ out of it is usually worth more than the fact that it is fixed.
   ADR-0443 routes into the logger everywhere else. An upcall the image's
   foreign-call registrations do not cover, which ADR-0339's rule says cannot
   happen: every upcall owner is registered from the bindings. —
-  [ADR-0506](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0506-start-up-is-timed-from-the-kernels-clock-and-a-native-window-is-up-in-a-tenth-of-a-second.md),
+  [ADR-0506](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0506-start-up-is-timed-from-the-kernels-clock-and-a-native-window-is-up-in-a-tenth-of-a-second.md),
   [ADR-0339](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0339-a-foreign-call-is-registered-because-it-exists-not-because-a-run-reached-it.md)
 
   **Closed (2026-10-18).** ADR-0339's rule held for the stubs and not for the
@@ -1197,7 +1185,7 @@ out of it is usually worth more than the fact that it is fixed.
   for. `docs/content-widgets.md` §11 calls the library "opened on demand"; the
   capability question is the demand. Answering it without the library — a build
   fact, like ADR-0422's — or on first use would take it off every start. —
-  [ADR-0506](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0506-start-up-is-timed-from-the-kernels-clock-and-a-native-window-is-up-in-a-tenth-of-a-second.md),
+  [ADR-0506](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0506-start-up-is-timed-from-the-kernels-clock-and-a-native-window-is-up-in-a-tenth-of-a-second.md),
   [ADR-0441](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0441-a-web-page-is-a-window-not-a-box.md)
 
   **Closed (2026-10-18), on first use.** `PlatformCapabilities` hands out a
@@ -1247,7 +1235,7 @@ out of it is usually worth more than the fact that it is fixed.
   `BookMarkupTest` inflates every `kdl` sample and therefore cannot catch a
   misspelt attribute either. What it would take is a node that records which
   properties were read and an inflater that warns, or refuses, on the rest. —
-  [ADR-0511](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0511-the-book-is-a-guide-first-and-the-log-is-its-last-part.md)
+  [ADR-0511](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0511-the-book-is-a-guide-first-and-the-log-is-its-last-part.md)
 
   **Closed — ADR-0587 (parked in `docs/snapshot/adr`), commit e93b8f83.** The
   entry's fix, and stricter than it allowed: the inflater refuses rather than
@@ -1338,7 +1326,7 @@ out of it is usually worth more than the fact that it is fixed.
   until the lane went with the last clock bound; `docs/flaky-tests.md` is where
   a recurrence is written down. —
   [ADR-0463](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0463-video-is-converted-as-it-is-decoded-and-paced-by-the-picture.md),
-  [ADR-0559](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0559-the-tests-that-read-a-wall-clock-run-in-a-lane-of-their-own.md)
+  [ADR-0559](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0559-the-tests-that-read-a-wall-clock-run-in-a-lane-of-their-own.md)
 - ~~**A release has never run against Central.**~~ ~~The publishing chain has never
   run against Central.~~ Central's side is done — the namespace, snapshots enabled
   for it, the token, the key and the secrets — and snapshots have gone out since
@@ -1367,7 +1355,7 @@ out of it is usually worth more than the fact that it is fixed.
   snapshot carries those two `ffmpeg-<target>` classifiers, and the release path
   requires `windows-x64` and `linux-aarch64` as well. Both are written in the
   superbuild and neither has been built. —
-  [ADR-0495](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0495-media-is-published-and-snapshots-publish-again.md)
+  [ADR-0495](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0495-media-is-published-and-snapshots-publish-again.md)
 
   **Closed — e84aba8f (2026-10-02).** `media.yml` builds all four targets.
   `linux-aarch64` passed on its first run and `windows-x64` after four fixes (the
@@ -1385,7 +1373,7 @@ out of it is usually worth more than the fact that it is fixed.
   (`docs/gpu-plan.md`, 2026-09-24). Which runners can host a GPU device at all is
   still the open question in `gpu-plan.md`'s measurements table. Both are
   answered by a push. —
-  [ADR-0495](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0495-media-is-published-and-snapshots-publish-again.md),
+  [ADR-0495](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0495-media-is-published-and-snapshots-publish-again.md),
   [ADR-0480](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0480-windows-present-through-the-gpu-by-default-and-on-the-cpu-where-it-cannot.md)
 
   **The GPU lane had run, twice, and is repaired —
@@ -1409,11 +1397,11 @@ out of it is usually worth more than the fact that it is fixed.
   LGPL-2.1 §6 also asks of a binary distributor — the source itself, or a written
   offer of it — is not settled, and it gates FFmpeg's first appearance on Central
   in a release. —
-  [ADR-0495](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0495-media-is-published-and-snapshots-publish-again.md),
-  [ADR-0490](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0490-goldberrys-ffmpeg-has-sonames-of-its-own.md)
+  [ADR-0495](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0495-media-is-published-and-snapshots-publish-again.md),
+  [ADR-0490](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0490-goldberrys-ffmpeg-has-sonames-of-its-own.md)
 
   **Closed —
-  [ADR-0508](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0508-ffmpegs-source-is-published-beside-its-binaries-from-the-same-place.md).**
+  [ADR-0508](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0508-ffmpegs-source-is-published-beside-its-binaries-from-the-same-place.md).**
   The binaries are FFmpeg itself in object form, so the clause is LGPL-2.1 §4 and
   not §6, as this entry had it: the complete corresponding source goes with
   them, or is offered from the same place. `goldberry-media` publishes it as its
@@ -1431,7 +1419,7 @@ out of it is usually worth more than the fact that it is fixed.
   launcher and its own JVM. The headline claim needs the example launched directly. —
   [ADR-0028](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0028-the-start-up-timeline.md)
 
-  **Closed — [ADR-0506](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0506-start-up-is-timed-from-the-kernels-clock-and-a-native-window-is-up-in-a-tenth-of-a-second.md).** Launched directly, timed from `exec`
+  **Closed — [ADR-0506](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0506-start-up-is-timed-from-the-kernels-clock-and-a-native-window-is-up-in-a-tenth-of-a-second.md).** Launched directly, timed from `exec`
   by an outside clock: the native image opens its window in about 120 ms and
   presents its first frame in about 520 ms (365 ms with the GPU off); the JVM
   takes about 2 s, 1.3 s with a JDK 25 AOT cache. The entry's premise was the
@@ -1470,7 +1458,7 @@ out of it is usually worth more than the fact that it is fixed.
   set — a caller that is *not* a count — has not been read against those nine.
 
   **Closed —
-  [ADR-0499](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0499-every-way-through-restyle-is-listed-with-its-reason.md).**
+  [ADR-0499](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0499-every-way-through-restyle-is-listed-with-its-reason.md).**
   Read against the rule, seven of the nine write a number no stylesheet could
   have: from a count, the application's data, a measurement, input, or a sum §8
   has no `calc()` for. Two wrote something a stylesheet could have.
@@ -1488,7 +1476,7 @@ out of it is usually worth more than the fact that it is fixed.
   application that supplied none.
 
   **Closed —
-  [ADR-0501](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0501-a-tray-icon-follows-the-desktops-theme-and-stops-when-it-closes.md).**
+  [ADR-0501](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0501-a-tray-icon-follows-the-desktops-theme-and-stops-when-it-closes.md).**
   `TrayIcon.icons(forLightShell, forDarkShell)` carries §9's two variants, each
   named for the panel it sits on rather than for its ink, and `Trays.show` swaps
   the icon in place through `BackendTray.icon` on every theme change, leaving the
@@ -1531,11 +1519,11 @@ out of it is usually worth more than the fact that it is fixed.
   question, and one the tree offers no way to ask. ADR-0120 avoided the same wall
   by turning the question around; here there is nothing to turn around, because
   the tour is not the thing being revealed. —
-  [ADR-0268](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0268-a-tour-card-says-how-tall-it-came-out.md),
+  [ADR-0268](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0268-a-tour-card-says-how-tall-it-came-out.md),
   [ADR-0121](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0121-a-tour-is-a-veil-and-a-sequence.md)
 
   **Closed —
-  [ADR-0439](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0439-a-viewport-is-found-by-walking-up-from-the-target.md).**
+  [ADR-0439](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0439-a-viewport-is-found-by-walking-up-from-the-target.md).**
   Both premises are true and the conclusion is false, which is why re-reading it
   twice did not catch it. `Element` **implements** `BuildContext`, so
   `findAncestorState` walks up from whatever element it is called on rather than
@@ -1567,7 +1555,7 @@ out of it is usually worth more than the fact that it is fixed.
   be small. ~~and nothing warns when a
   declaration is dropped.~~ **Something does now, for the toolkit's own sheets:**
   `border-bottom` was written a fourth time, in `table-head`, and drew nothing
-  ([ADR-0215](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0215-a-property-the-engine-drops-is-a-rule-that-does-nothing.md)).
+  ([ADR-0215](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0215-a-property-the-engine-drops-is-a-rule-that-does-nothing.md)).
   `SupportedPropertyTest` resolves every rule the catalog and the showcase ship
   through the real cascade and fails on anything reported as unsupported — so a
   dead declaration is one failure with the property in it rather than a debug
@@ -1579,8 +1567,8 @@ out of it is usually worth more than the fact that it is fixed.
   sentence said `box-shadow` until ADR-0310 built it; `backdrop-filter` and
   `letter-spacing` are what is left of §8's unimplemented list.) —
   [ADR-0216](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0216-a-corner-is-four-numbers-and-a-lint-reads-values-too.md),
-  [ADR-0215](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0215-a-property-the-engine-drops-is-a-rule-that-does-nothing.md),
-  [ADR-0109](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0109-a-tab-arrives-and-departs-on-the-frame-clock.md)
+  [ADR-0215](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0215-a-property-the-engine-drops-is-a-rule-that-does-nothing.md),
+  [ADR-0109](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0109-a-tab-arrives-and-departs-on-the-frame-clock.md)
 - ~~**The catalog's specified surface roughly tripled, and most of it is built now.**~~
   `docs/core-widgets.md` gained twenty-one widgets and four options in one pass —
   `link`, `affix`, `segmented`, `date-picker`, `time-picker`, `color-picker`,
@@ -1597,10 +1585,10 @@ out of it is usually worth more than the fact that it is fixed.
   went in on 2026-09-17: `link`
   ([ADR-0346](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0346-a-link-is-a-word-and-the-desktop-opens-the-rest.md)),
   `steps` and `wizard`
-  ([ADR-0344](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0344-a-list-of-steps-writes-where-each-one-stands.md)),
-  `timeline` ([ADR-0345](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0345-a-timeline-is-a-list-whose-line-goes-on.md)),
+  ([ADR-0344](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0344-a-list-of-steps-writes-where-each-one-stands.md)),
+  `timeline` ([ADR-0345](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0345-a-timeline-is-a-list-whose-line-goes-on.md)),
   and `button`'s `outlined` / `square` / `circle` / `float`
-  ([ADR-0347](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0347-an-icon-only-button-is-a-circle-and-float-is-a-place.md)).
+  ([ADR-0347](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0347-an-icon-only-button-is-a-circle-and-float-is-a-place.md)).
   What each left behind is its own entry under *The catalog* below.
 
   Everything else on it went in: `segmented` first, then `affix`, the three
@@ -1685,13 +1673,13 @@ out of it is usually worth more than the fact that it is fixed.
   drives FFmpeg from Java
   ([ADR-0460](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0460-media-is-ffmpeg-driven-from-java-not-libvlc.md)) and binds
   its own libraries outside `:natives`
-  ([ADR-0461](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0461-a-media-engine-binds-its-own-libraries.md)), so the
+  ([ADR-0461](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0461-a-media-engine-binds-its-own-libraries.md)), so the
   one-library rule is untouched and there is no plugin tree. FFmpeg ships as
   shared objects under sonames of its own
-  ([ADR-0490](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0490-goldberrys-ffmpeg-has-sonames-of-its-own.md)) in
+  ([ADR-0490](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0490-goldberrys-ffmpeg-has-sonames-of-its-own.md)) in
   `ffmpeg-<target>` classifier jars, and `-Dgoldberry.media.libdir` is the
   relinking path
-  ([ADR-0495](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0495-media-is-published-and-snapshots-publish-again.md)). The
+  ([ADR-0495](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0495-media-is-published-and-snapshots-publish-again.md)). The
   codec note was written before the code: royalty-free codecs only, with the
   `Decoder` SPI for the patented ones (`docs/goldberry-media.md`). What is still
   open about shipping it is under *Build, artifacts and release*.
@@ -1736,13 +1724,13 @@ out of it is usually worth more than the fact that it is fixed.
   ([ADR-0491](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0491-a-page-under-x11-keeps-its-window-on-the-gpu.md)). On
   macOS it is a subview
   ([ADR-0458](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0458-a-page-on-macos-is-a-view-not-a-window.md)),
-  and SDL places its Metal view underneath it ([ADR-0751](snapshot/adr/0751-embedded-pages-stay-above-metal.md)).
+  and SDL places its Metal view underneath it ([ADR-0751](../book/src/adr/0751-embedded-pages-stay-above-metal.md)).
   On Windows
   `SetParent` is written and unverified. On Wayland it opens nothing and paints
   why, rather than a loose window. `WebViews.open` stays as the separate-window
   form.
 - ~~**Nothing in the catalog uses a margin yet.**~~ **It does**
-  ([ADR-0312](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0312-the-catalog-puts-the-two-new-properties-on.md)):
+  ([ADR-0312](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0312-the-catalog-puts-the-two-new-properties-on.md)):
   `dialog-actions` writes the top margin §2 asked for instead of the
   `padding-top` that stood in for it, and `tour-card`'s footer lost the `Spacer`
   that pushed Skip away from Back and Next — `margin-right: auto`, pixel for
@@ -1760,7 +1748,7 @@ out of it is usually worth more than the fact that it is fixed.
   taken now, because they are not aliases but **CSS** — Box Alignment Level 3
   defines them and Yoga has only the `flex-` pair, so the toolkit had been
   dropping a declaration the specification allows
-  ([ADR-0247](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0247-start-is-css-and-flex-start-is-yoga.md)). `left` and
+  ([ADR-0247](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0247-start-is-css-and-flex-start-is-yoga.md)). `left` and
   `right` are still refused, and for a reason rather than an omission: they are
   not the same as `start`/`end` under RTL.
 - ~~**A segment's focus ring lands exactly on the bar's edge.**~~ §2.2's ring is 2px at a
@@ -1769,7 +1757,7 @@ out of it is usually worth more than the fact that it is fixed.
   thing anyone chose. If either moves, look at the image.
 
   **Answered —
-  [ADR-0217](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0217-a-segmented-control-is-joined-again.md).** One of them
+  [ADR-0217](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0217-a-segmented-control-is-joined-again.md).** One of them
   moved: the bar's inset is 1px now, and the ring sits off its edge. Answered on
   2026-08-30 and found still open by the 2026-09-30 sweep.
 - ~~**A generated registry can fail at class-init time now, and only for private
@@ -1822,7 +1810,7 @@ out of it is usually worth more than the fact that it is fixed.
   `SDL_VIDEO_DRIVER_WAYLAND` and `HAVE_LIBDECOR_H` out of a container build's
   `SDL_build_config.h` — not another look at the table. —
   [ADR-0082](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0082-a-preflight-check-that-cannot-fail-is-not-a-check.md),
-  [ADR-0083](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0083-on-gnome-wayland-libdecor-is-not-a-fallback.md)
+  [ADR-0083](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0083-on-gnome-wayland-libdecor-is-not-a-fallback.md)
 
   **Half of this moved while G32 was being closed**
   ([ADR-0325](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0325-a-build-says-what-it-can-ask-the-desktop.md)), and what is left is
@@ -1889,7 +1877,7 @@ out of it is usually worth more than the fact that it is fixed.
   of work and nothing has asked for it: a dropdown is dismissed by a press
   elsewhere, and the wheel over an open one scrolls its own list. —
   [ADR-0270](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0270-a-popup-is-placed-again-when-its-window-moves.md),
-  [ADR-0145](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0145-a-dropdown-is-as-wide-as-what-it-drops-from.md)
+  [ADR-0145](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0145-a-dropdown-is-as-wide-as-what-it-drops-from.md)
 
   **Closed —
   [ADR-0432](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0432-a-menu-is-anchored-by-the-name-it-was-opened-with.md).**
@@ -1947,11 +1935,11 @@ out of it is usually worth more than the fact that it is fixed.
   `masonry` **has no row in `docs/core-widgets.md` at all** — it is named once,
   as what the showcase's screens are made of — so §5's spec-then-metrics-then-
   gallery gate has nothing to have passed. —
-  [ADR-0222](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0222-a-showcase-is-a-window-a-bar-and-seven-screens.md),
+  [ADR-0222](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0222-a-showcase-is-a-window-a-bar-and-seven-screens.md),
   [ADR-0196](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0196-a-masonry-is-a-layout-that-reads-last-frame.md)
 
   **Closed —
-  [ADR-0436](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0436-a-column-count-is-a-width-the-window-does.md).**
+  [ADR-0436](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0436-a-column-count-is-a-width-the-window-does.md).**
   `min-column-width` is built, exclusive with `columns`, defaulting to 320,
   with the wall's own width read through `Measured` from `MasonryBox` — and
   the resolved `gap` read with it, because `n` columns need `n` minimums
@@ -1987,10 +1975,10 @@ out of it is usually worth more than the fact that it is fixed.
   would pin every one of those decisions at once in a picture before anybody had
   taken them. —
   [ADR-0267](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0267-a-text-scale-scales-the-text-and-not-the-layout.md),
-  [ADR-0118](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0118-a-popup-that-does-not-fit-scrolls.md)
+  [ADR-0118](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0118-a-popup-that-does-not-fit-scrolls.md)
 
   **Closed —
-  [ADR-0435](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0435-a-150-percent-check-is-a-rule-not-a-picture.md).** The
+  [ADR-0435](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0435-a-150-percent-check-is-a-rule-not-a-picture.md).** The
   assertion is a **rule**, not a picture, and it is differential between 100%
   and 150%: no line is cut without something asking for the cut, and no box
   overruns its container. Three candidates were rejected, one of them by
@@ -2019,7 +2007,7 @@ out of it is usually worth more than the fact that it is fixed.
   [ADR-0117](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0117-a-widget-may-be-told-what-it-measured.md)
 
   **Closed —
-  [ADR-0420](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0420-the-measured-rule-is-checked-by-a-fixed-point.md).**
+  [ADR-0420](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0420-the-measured-rule-is-checked-by-a-fixed-point.md).**
   `Settled`, a harness that drives the real frame loop to a fixed point and
   fails on oscillation, now holds six consumers to the rule. A *runtime* check
   was considered and refused, because it cannot tell an oscillation from a
@@ -2060,7 +2048,7 @@ out of it is usually worth more than the fact that it is fixed.
   through `suggestions=` and `options=` (ADR-0367). —
   [ADR-0182](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0182-a-select-may-hold-more-than-one.md)
 
-  **Closed — [ADR-0417](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0417-a-css-type-is-a-string-not-a-package.md).**
+  **Closed — [ADR-0417](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0417-a-css-type-is-a-string-not-a-package.md).**
   **The reason this entry sat is false.** `cssType()` returns the string
   literal `"select-list"`; nothing derives a CSS type from a class's package
   or simple name, so the move renamed nothing in any stylesheet, golden or
@@ -2076,7 +2064,7 @@ out of it is usually worth more than the fact that it is fixed.
   monotonic and reaches both ends exactly. **The door this entry named is open and
   a different one is shut**: "a widget being told a resolved metric" is
   `Paints.Context.length` and has been since
-  [ADR-0251](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0251-a-widget-may-read-a-token-and-a-nested-scroller-is-named.md)
+  [ADR-0251](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0251-a-widget-may-read-a-token-and-a-nested-scroller-is-named.md)
   — but it is a **`render`-time** read, and the pointer arrives at `onPointer`
   where there is no context to ask. `scroll` solved exactly that by banking the
   number into its `State`; a `Slider` is a `record` with nowhere to bank one, so
@@ -2084,11 +2072,11 @@ out of it is usually worth more than the fact that it is fixed.
   8px, and it is now a different sentence. The **tick marks do not
   have this problem**: their inset is half a thumb, written in the stylesheet beside the
   thumb's own width, so a mark and the thumb agree exactly while the finger is the thing
-  that is up to 8px out. — [ADR-0080](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0080-a-value-is-measured-along-a-part.md),
-  [ADR-0079](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0079-a-continuous-value-is-placed-by-ratio.md)
+  that is up to 8px out. — [ADR-0080](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0080-a-value-is-measured-along-a-part.md),
+  [ADR-0079](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0079-a-continuous-value-is-placed-by-ratio.md)
 
   **Closed —
-  [ADR-0430](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0430-a-slider-maps-the-pointer-over-its-travel.md).**
+  [ADR-0430](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0430-a-slider-maps-the-pointer-over-its-travel.md).**
   `slider` is stateful on `scroll`'s arrangement — `Slider` (record) builds
   `SliderControl` (the CSS type), and `SliderState` banks
   `--gb-slider-thumb-size` read at `render` for `onPointer` to use. The
@@ -2106,10 +2094,10 @@ out of it is usually worth more than the fact that it is fixed.
   available. What is left is a design decision about a shipped animation rather
   than a missing mechanism — and it is the **only** thing left on ADR-0235's list,
   now that the label half has been built ([ADR-0255](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0255-a-label-that-does-not-fit-is-cut-not-wrapped.md)). —
-  [ADR-0235](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0235-a-cut-label-needs-nowrap-not-text-overflow.md)
+  [ADR-0235](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0235-a-cut-label-needs-nowrap-not-text-overflow.md)
 
   **Closed —
-  [ADR-0418](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0418-the-indeterminate-bar-runs-off-both-edges.md).** The
+  [ADR-0418](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0418-the-indeterminate-bar-runs-off-both-edges.md).** The
   sweep crosses and leaves — −100% to 333% of the bar's own width — with
   `overflow: hidden` written in `controls.css` rather than forced in Java, so
   the clip stays the stylesheet's. Two goldens moved and were re-blessed;
@@ -2198,7 +2186,7 @@ out of it is usually worth more than the fact that it is fixed.
   because an editor drawn on a canvas has no viewport to measure. A caller that
   knows its own height moves the caret itself.
 
-  **Closed — [ADR-0410](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0410-a-page-is-the-callers-height.md).**
+  **Closed — [ADR-0410](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0410-a-page-is-the-callers-height.md).**
   `Editor.viewportHeight(double)` makes a page `max(1, floor(height /
   lineHeight))`, counted in **visual** lines, with ten kept as the fallback
   and defended against the four alternatives. A page is the screenful rather
@@ -2233,12 +2221,12 @@ out of it is usually worth more than the fact that it is fixed.
 - ~~**A `text-input` holding a long value shows its end, not its beginning.**~~
   `TextEdit.of` puts the caret at the end and the field keeps the caret in view
   from its first layout, which is what `text-area` did until
-  [ADR-0297](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0297-an-editor-fills-its-pane-and-a-split-knows-its-own-width.md).
+  [ADR-0297](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0297-an-editor-fills-its-pane-and-a-split-knows-its-own-width.md).
   The fix is the same flag and the same argument; it is not done here because a
   field is not a document and changing two controls on one screen's evidence is how
   a fix becomes a regression somewhere nobody looked.
 
-  **Closed — [ADR-0412](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0412-a-field-shows-its-beginning.md).** An
+  **Closed — [ADR-0412](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0412-a-field-shows-its-beginning.md).** An
   untouched field shows the head; the caret stays at the end; a press, key,
   edit, composition or focus makes it chase again. No markup attribute — the
   default *is* the decision, and ADR-0326's own argument applies, that a call
@@ -2255,10 +2243,10 @@ out of it is usually worth more than the fact that it is fixed.
   which is the difference between "large" and "misaligned", but still larger than
   the column. An application that wants them to fit builds them at 16, and
   nothing says so at the door. —
-  [ADR-0143](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0143-a-strip-keeps-its-height-and-an-icon-its-centre.md)
+  [ADR-0143](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0143-a-strip-keeps-its-height-and-an-icon-its-centre.md)
 
   **Closed —
-  [ADR-0419](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0419-the-slot-size-is-named-where-the-icon-is-built.md).**
+  [ADR-0419](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0419-the-slot-size-is-named-where-the-icon-is-built.md).**
   `Icons.SLOT` and `Icons.bind(String)` name the size at the door, and
   `ItemLead` reports an overhang at **debug**, deduplicated by name, size and
   column — ADR-0394's rule, since a warning firing on every legitimately
@@ -2305,7 +2293,7 @@ out of it is usually worth more than the fact that it is fixed.
   entry said sixteen, and filed them as one thing waiting for one decision.
   Measured against the arithmetic rather than against the sentence they were
   three, and fifteen are fixed
-  ([ADR-0258](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0258-the-edge-a-measurement-chose.md)). The **twelve control
+  ([ADR-0258](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0258-the-edge-a-measurement-chose.md)). The **twelve control
   boundaries** were a gap in the palette nobody had put anything in: Nord stops
   between `--nord3` and `--nord4`, which measure 1.17:1 and 6.39:1 against
   `--gb-surface-2`, so a palette edge is either invisible or a white ring around
@@ -2320,13 +2308,13 @@ out of it is usually worth more than the fact that it is fixed.
   border round it, or a fill that is not white — which is a sentence
   `docs/design-system.md` §3 does not contain and is the one genuine decision in
   the original sixteen. Twenty-two goldens moved, which is why this had waited. —
-  [ADR-0258](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0258-the-edge-a-measurement-chose.md),
-  [ADR-0240](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0240-the-ring-follows-the-accent.md),
-  [ADR-0239](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0239-a-mark-is-measured-against-the-box-it-is-drawn-in.md),
-  [ADR-0088](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0088-a-fill-that-carries-text-moves-away-from-it.md)
+  [ADR-0258](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0258-the-edge-a-measurement-chose.md),
+  [ADR-0240](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0240-the-ring-follows-the-accent.md),
+  [ADR-0239](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0239-a-mark-is-measured-against-the-box-it-is-drawn-in.md),
+  [ADR-0088](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0088-a-fill-that-carries-text-moves-away-from-it.md)
 
   **Closed —
-  [ADR-0429](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0429-a-light-themes-thumb-is-a-disc-with-an-edge.md).** The
+  [ADR-0429](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0429-a-light-themes-thumb-is-a-disc-with-an-edge.md).** The
   entry called this "the one genuine decision" and framed it as a choice
   between a border and a fill that is not white. **It is not a choice**: the
   groove needs a thumb at luminance ≤ 0.209 to clear 3:1, and the light accent
@@ -2353,7 +2341,7 @@ out of it is usually worth more than the fact that it is fixed.
   [ADR-0087](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0087-a-semantic-fill-brings-its-own-foreground.md)
 
   **Closed —
-  [ADR-0431](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0431-a-translucent-fill-is-measured-on-the-frame.md).**
+  [ADR-0431](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0431-a-translucent-fill-is-measured-on-the-frame.md).**
   `BackdropContrastTest` renders real trees with the real rasterizer and reads
   the pixels back — five surfaces × four probes × two themes, forty pairs. It
   deliberately does not reimplement `src-over`: a hand-rolled compositor is a
@@ -2393,7 +2381,7 @@ out of it is usually worth more than the fact that it is fixed.
   [ADR-0066](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0066-a-weight-is-a-face-and-color-inherits.md)
 
   **Closed —
-  [ADR-0415](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0415-the-root-has-no-colour-is-a-fact-about-the-sheets.md).**
+  [ADR-0415](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0415-the-root-has-no-colour-is-a-fact-about-the-sheets.md).**
   `StyleLint.uncolouredRoot(root)` answers it as a lint asked for rather than
   a warning logged, which is ADR-0257's shape and avoids ADR-0394's trap of
   firing sixty times a second on a correct application. **The entry implies
@@ -2429,10 +2417,10 @@ out of it is usually worth more than the fact that it is fixed.
   28px. Renamed, and nothing prevents the next one: there is no prefix
   convention, no check, and the two sets of names are written in different files
   by different people. —
-  [ADR-0153](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0153-a-rate-is-counted-a-refresh-is-asked-for.md)
+  [ADR-0153](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0153-a-rate-is-counted-a-refresh-is-asked-for.md)
 
   **Closed —
-  [ADR-0414](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0414-a-rank-applies-to-anything-so-its-name-is-reserved.md).**
+  [ADR-0414](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0414-a-rank-applies-to-anything-so-its-name-is-reserved.md).**
   The convention is **not** a prefix, which is what the entry guessed: both
   namespaces are published vocabulary, and a widget's class is already
   namespaced by its type, so the seven §1.4 rank names are **reserved**
@@ -2473,10 +2461,10 @@ out of it is usually worth more than the fact that it is fixed.
   covers is a **fractional scale other than 1.5** — 1.25 and 1.75 are ordinary
   Windows settings and neither is exercised. —
   [ADR-0162](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0162-a-golden-is-checked-at-every-scale.md),
-  [ADR-0157](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0157-a-layer-is-blitted-into-its-own-size.md)
+  [ADR-0157](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0157-a-layer-is-blitted-into-its-own-size.md)
 
   **Closed —
-  [ADR-0434](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0434-every-check-sweeps-1-25-and-nothing-sweeps-1-75.md).**
+  [ADR-0434](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0434-every-check-sweeps-1-25-and-nothing-sweeps-1-75.md).**
   1.25 is in every `check`'s sweep and **1.75 goes nowhere**, which is the
   opposite of what the entry asked for and is arithmetic rather than thrift: a
   multiplier exercises Yoga's rounding, so what matters is the offsets `k·m
@@ -2500,10 +2488,10 @@ out of it is usually worth more than the fact that it is fixed.
   under Wayland. Whatever that time is, the explanation on record is wrong, and present
   is the largest single term in a frame. —
   [ADR-0031](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0031-blend2d-and-the-borrowed-buffer.md),
-  [ADR-0045](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0045-a-frame-is-not-a-benchmark-iteration.md)
+  [ADR-0045](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0045-a-frame-is-not-a-benchmark-iteration.md)
 
   **Closed —
-  [ADR-0409](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0409-present-costs-a-tenth-of-a-millisecond-and-the-wait-is-the-rasterizers.md).**
+  [ADR-0409](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0409-present-costs-a-tenth-of-a-millisecond-and-the-wait-is-the-rasterizers.md).**
   The entry was right that the explanation on record was wrong and wrong about
   everything else, its own number included. Measured over 300 frames under the
   driver it names, present's median is **0.127 ms** and its p95 0.319 ms — off
@@ -2574,7 +2562,7 @@ out of it is usually worth more than the fact that it is fixed.
 - ~~**`text` has no `style="body"` attribute.**~~ **It has, 2026-09-17**, and it is
   the same class the stylesheet already had a rule for: `style=` names a closed
   vocabulary and is checked, `class=` is the open one and is not. —
-  [ADR-0381](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0381-a-rank-has-two-spellings-and-one-meaning.md)
+  [ADR-0381](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0381-a-rank-has-two-spellings-and-one-meaning.md)
 - ~~**One frame only.**~~ **Every frame of a GIF, 2026-09-17**, composited under
   the file's own disposal rules, with its delays and its loop count;
   `image.anim.Animation` says which one is showing and holds no clock. An
@@ -2586,7 +2574,7 @@ out of it is usually worth more than the fact that it is fixed.
   travels, 2026-09-17**, by being displaced onto the header it is leaving and then
   let go of — a difference between two painted rectangles rather than a position,
   so a strip painted with no router behind it draws exactly what it drew before. —
-  [ADR-0377](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0377-an-underline-travels-by-being-let-go-of.md)
+  [ADR-0377](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0377-an-underline-travels-by-being-let-go-of.md)
 - ~~**Two key maps.**~~ **One, 2026-09-17**, and there were three by the time it was
   read again. `text.edit.keys` is the table; each editor keeps its own text and
   answers a sealed `EditCommand`, so a key added tomorrow fails to compile in the
@@ -2602,14 +2590,14 @@ out of it is usually worth more than the fact that it is fixed.
   defaulting to `stretch`, which is what every box in the catalog already did. It
   also gives `SPACE_BETWEEN` and its two neighbours a property that means them:
   they were constants the enum advertised and no declaration could reach. —
-  [ADR-0374](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0374-wrapped-lines-share-a-cross-axis.md)
+  [ADR-0374](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0374-wrapped-lines-share-a-cross-axis.md)
 - ~~**`flex-basis` is one of two layout properties §8 names and nothing
   resolves.**~~ **It resolves, 2026-09-17**, and `masonry` is the consumer that
   wanted it: `flex-basis: 0` with `flex-grow: 1` is 1/n of a row after its gaps,
   where the inline `width: 100/n %` it replaces was 1/n before them. The collapse
   that took it out in the first place is still real and is now the author's to
   avoid. —
-  [ADR-0373](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0373-a-column-starts-from-nothing-and-grows.md)
+  [ADR-0373](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0373-a-column-starts-from-nothing-and-grows.md)
 - ~~**`statistic`'s sparkline waits on `canvas`.**~~ **Built on 2026-08-23**, and
   the entry outlived it: `canvas` is in the catalog and the sparkline is the last
   child of the column, exactly as this said it would be.
@@ -2627,20 +2615,20 @@ out of it is usually worth more than the fact that it is fixed.
 - ~~**An `affix` pins on one axis.**~~ **On one per axis, 2026-09-17**:
   `edge="top left"`. There was no rule to write about which wins, because each
   axis is its own subtraction. —
-  [ADR-0371](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0371-an-affix-pins-to-one-edge-per-axis.md)
+  [ADR-0371](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0371-an-affix-pins-to-one-edge-per-axis.md)
 - ~~**A reveal moves both axes at once.**~~ **By default, still, 2026-09-17**, and
   a caller that means one axis says so with `reveal(self, clip, axes)`. —
-  [ADR-0370](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0370-a-reveal-can-keep-to-one-axis.md)
+  [ADR-0370](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0370-a-reveal-can-keep-to-one-axis.md)
 - ~~**The circular drag is not built, and §3 offers it.**~~ **It is, opt-in,
   2026-09-17**, with no accumulated angle: a jump across the gap is recognised
   from the knob's current value, and held at the nearer end. —
-  [ADR-0369](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0369-a-knob-turns-round-its-dial-from-its-own-value.md)
+  [ADR-0369](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0369-a-knob-turns-round-its-dial-from-its-own-value.md)
 - ~~**A `select tree=#true` has no typeahead.**~~ **It has the tree's own,
   2026-09-17.** The design question was answered by ADR-0209 (visible rows only).
   The defect was elsewhere: a tree moves its typeahead with `host.focus(id)`, and
   a popup's host asked only the window. Focus by name now tries the open popups,
   topmost first. —
-  [ADR-0368](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0368-a-focus-by-name-reaches-the-popup-it-came-from.md)
+  [ADR-0368](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0368-a-focus-by-name-reaches-the-popup-it-came-from.md)
 - ~~**A `list` is Java, like `canvas` and like autocomplete.**~~ **A document
   places one, 2026-09-17**, and `table` and `tree` the same way: `bind=` names the
   widget the model built, since its factory is code. Autocomplete names the bound
@@ -2654,13 +2642,13 @@ out of it is usually worth more than the fact that it is fixed.
 - ~~**A tab strip scrolls, and has no chevrons at either end.**~~ **It has them,
   2026-09-17**, while it overflows: a `ScrollController` can now say where its
   viewport is and when that changes, which was the missing question. —
-  [ADR-0365](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0365-an-overflowing-tab-strip-pages-from-its-ends.md)
+  [ADR-0365](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0365-an-overflowing-tab-strip-pages-from-its-ends.md)
 - ~~**The "always show scroll bars" gutter is not built, and nothing switches
   it.**~~ **Both, 2026-09-17**, in density's shape rather than a settings
   mechanism: `Scrollbars.ALWAYS` is a token stylesheet an application passes to
   `Controls.stylesheets`, and a viewport that finds a gutter pads its content by it
   and stops fading its bars. —
-  [ADR-0364](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0364-always-shown-scroll-bars-are-a-token-sheet.md)
+  [ADR-0364](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0364-always-shown-scroll-bars-are-a-token-sheet.md)
 - ~~**A revealed row lands rather than glides.**~~ **It glides, 2026-09-17**, over
   the overlay duration. The offset goes to the target at once and the viewport
   draws the way there on the frame clock, so direct input never waits; a reveal
@@ -2669,22 +2657,22 @@ out of it is usually worth more than the fact that it is fixed.
 - ~~**A `text-area` has no visible scrollbar.**~~ **It has `scroll`'s, 2026-09-17**:
   neither a `scroll` around the text nor a second bar. `ScrollBar` is three numbers
   and two callbacks, and a text area knows all three. —
-  [ADR-0362](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0362-a-text-area-draws-scrolls-bar.md)
+  [ADR-0362](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0362-a-text-area-draws-scrolls-bar.md)
 - ~~**A `table` has no column resizing.**~~ **It has, 2026-09-17**, by asking: a
   resizable column's header carries a grip, and a drag asks the application for a
   width in pixels anchored at the width the header last came out as. Not a
   `split-pane` between the headers, which divides one box between two panes. —
-  [ADR-0361](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0361-a-column-is-resized-by-asking.md)
+  [ADR-0361](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0361-a-column-is-resized-by-asking.md)
 - ~~**A pinned `affix` is not pushed out by the next one.**~~ **It is, 2026-09-17**,
   without knowing its sibling: an affix stays inside the box it is in, which is
   CSS's rule for `sticky`, so a section's header leaves with its section. The same
   change gave `table` a sticky header, which this entry was blocking. —
-  [ADR-0360](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0360-an-affix-stays-inside-its-container.md)
+  [ADR-0360](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0360-an-affix-stays-inside-its-container.md)
 - ~~**A `select`'s *field* is as wide as its current value.**~~ **As wide as its
   widest option, 2026-09-17.** The value cell's preferred width is the widest of
   the option labels and the placeholder, shaped in `render`; a stylesheet's width
   still wins. —
-  [ADR-0359](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0359-a-select-is-as-wide-as-its-widest-option.md)
+  [ADR-0359](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0359-a-select-is-as-wide-as-its-widest-option.md)
 - ~~**There is no `img` widget.**~~ **There is, 2026-09-17**: `image`, with the
   `object-fit` modes, a natural size that takes part in layout, loading and error
   states and a decode that does not run on the UI thread, which is the list this
@@ -2695,12 +2683,12 @@ out of it is usually worth more than the fact that it is fixed.
   and it has had one since ADR-0068. The sentence was copied from an older note
   and never checked against `TransformTest`. The connector is now a track with a
   fill scaled about its start edge. —
-  [ADR-0356](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0356-a-connector-grows-from-where-you-were-and-an-entry-has-a-marker-slot.md)
+  [ADR-0356](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0356-a-connector-grows-from-where-you-were-and-an-entry-has-a-marker-slot.md)
 - ~~**A `badge` cannot be a timeline's marker.**~~ **It can, 2026-09-17**, from a
   `marker` child that `entry` lifts onto the axis. The slot is named rather than
   inferred, so a badge written as content stays content. The rail keeps its
   width and a wide marker overhangs it. —
-  [ADR-0356](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0356-a-connector-grows-from-where-you-were-and-an-entry-has-a-marker-slot.md)
+  [ADR-0356](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0356-a-connector-grows-from-where-you-were-and-an-entry-has-a-marker-slot.md)
 - ~~**A floating button does not scale in.**~~ **It does, 2026-09-17**, from an
   `@starting-style`: the entering state the overlay layer had no way to give
   it, and CSS's own answer to "what does an element transition from on its first
@@ -2709,10 +2697,10 @@ out of it is usually worth more than the fact that it is fixed.
   the overlay after it. A general closing phase for overlays is still not built,
   and nothing else has asked for one. —
   [ADR-0352](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0352-an-element-enters-from-its-starting-style.md),
-  [ADR-0355](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0355-a-button-leaves-a-field-counts-both-paddings-and-a-floor-starts-on-its-first-frame.md)
+  [ADR-0355](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0355-a-button-leaves-a-field-counts-both-paddings-and-a-floor-starts-on-its-first-frame.md)
 - ~~**A field's room is `width - 2 × left padding`.**~~ **Each edge comes off
   once, 2026-09-17**, in `text-input` as in `text-area`. —
-  [ADR-0355](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0355-a-button-leaves-a-field-counts-both-paddings-and-a-floor-starts-on-its-first-frame.md)
+  [ADR-0355](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0355-a-button-leaves-a-field-counts-both-paddings-and-a-floor-starts-on-its-first-frame.md)
 - ~~**§8's subset has no `@keyframes` and is not going to grow one.**~~ **It has
   one, 2026-09-17.** ADR-0081's argument was about loops that must stay in phase,
   and those stay clock functions. What it did not cover is authored motion
@@ -2817,8 +2805,8 @@ out of it is usually worth more than the fact that it is fixed.
   every box nothing transformed — which is why it took a scrolling anchor to show
   it. —
   [ADR-0270](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0270-a-popup-is-placed-again-when-its-window-moves.md),
-  [ADR-0231](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0231-a-popup-is-placed-again-when-its-anchor-moves.md),
-  [ADR-0123](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0123-a-pinned-box-paints-after-its-siblings.md)
+  [ADR-0231](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0231-a-popup-is-placed-again-when-its-anchor-moves.md),
+  [ADR-0123](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0123-a-pinned-box-paints-after-its-siblings.md)
 - ~~**Nothing reports a dropped frame.**~~ **`late` is a reading now, and the
   pacer is what can count it.** Both halves the entry named are in one number:
   the frames the loop never reached, which leave no record in a ring that only
@@ -2833,8 +2821,8 @@ out of it is usually worth more than the fact that it is fixed.
   **window** rather than a total, like every other number on `FrameStats`: a total
   only ever goes up, and somebody watching a HUD while they work would never see
   it come back to zero. —
-  [ADR-0271](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0271-a-frame-that-never-happened-is-counted.md),
-  [ADR-0146](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0146-a-hud-shows-where-the-frame-went.md),
+  [ADR-0271](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0271-a-frame-that-never-happened-is-counted.md),
+  [ADR-0146](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0146-a-hud-shows-where-the-frame-went.md),
   [ADR-0101](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0101-a-diagnostic-must-not-be-the-thing-it-measures.md)
 - ~~**"Pixel-precise wheel deltas" is not reachable through SDL.**~~ **A
   difference rather than an agreement**, and the entry that outlived its own
@@ -2875,8 +2863,8 @@ out of it is usually worth more than the fact that it is fixed.
   guard still fires backwards against a value that now looks deliberate. All nine
   `button()` reads in the toolkit are already inside a kind check, so it fires on
   the mistake and on nothing else. —
-  [ADR-0266](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0266-a-null-button-is-unequal-to-everything.md),
-  [ADR-0168](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0168-a-field-is-a-well-and-a-drag-is-a-selection.md)
+  [ADR-0266](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0266-a-null-button-is-unequal-to-everything.md),
+  [ADR-0168](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0168-a-field-is-a-well-and-a-drag-is-a-selection.md)
 - ~~**A widget can reach its window, and the in-window overlay layer is still the
   application's.**~~ **`Toasts.of(context)` is the door, and it is a map.** The
   entry had already shrunk once — `BuildContext.host()` answered the popup half —
@@ -2892,14 +2880,14 @@ out of it is usually worth more than the fact that it is fixed.
   three methods on the window. A general `host.service(Class)` is the shape to
   reach for **if `Menus` or `Dialogs` ever want the same thing**, which is
   ADR-0140's own rule about one consumer not being enough. —
-  [ADR-0264](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0264-a-widget-may-find-the-toast-stack.md),
+  [ADR-0264](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0264-a-widget-may-find-the-toast-stack.md),
   [ADR-0140](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0140-a-widget-may-reach-its-window.md),
   [ADR-0100](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0100-a-window-has-a-layer-above-its-application.md)
 - ~~**The enter/exit lifecycle is a tab's own, not the toolkit's.**~~ ~~**A tour
   has no arrival or exit.**~~ **The promotion happened two records ago, and the
   tour uses it now.** The first entry asked for `TabPhase` to be promoted "when
   the second consumer arrives"; it is `widgets.core.Phase`, moved there by
-  [ADR-0166](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0166-a-raised-thing-is-told-apart-by-its-edge.md) — whose own
+  [ADR-0166](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0166-a-raised-thing-is-told-apart-by-its-edge.md) — whose own
   javadoc says "there was never anything tab-shaped in it" — with the
   `closing → removed` half extracted into `Departure` by
   [ADR-0234](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0234-the-overlay-lifecycle-is-a-departure-and-a-phase.md). Six
@@ -2915,9 +2903,9 @@ out of it is usually worth more than the fact that it is fixed.
   with no test naming it — neither of which an image would have shown. **The
   goldens did not move**: `TourGoldenTest` has a virtual clock now, so the
   settled tour is the picture it always was. —
-  [ADR-0269](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0269-a-tour-arrives-and-its-cut-out-travels.md),
-  [ADR-0166](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0166-a-raised-thing-is-told-apart-by-its-edge.md),
-  [ADR-0109](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0109-a-tab-arrives-and-departs-on-the-frame-clock.md)
+  [ADR-0269](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0269-a-tour-arrives-and-its-cut-out-travels.md),
+  [ADR-0166](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0166-a-raised-thing-is-told-apart-by-its-edge.md),
+  [ADR-0109](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0109-a-tab-arrives-and-departs-on-the-frame-clock.md)
 - ~~**A tour card's height is estimated, not measured.**~~ **It is measured, and
   the mechanism was already in the file.** The entry said measuring "needs the
   measure-then-place machinery ADR-0104 built, which works on *windows* rather
@@ -2929,7 +2917,7 @@ out of it is usually worth more than the fact that it is fixed.
   the card's width is fixed and its content is the stop's own text, so the height
   does not depend on whether it was placed above or below — which is `masonry`'s
   argument rather than the scrollbar's, and is asserted rather than claimed. —
-  [ADR-0268](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0268-a-tour-card-says-how-tall-it-came-out.md),
+  [ADR-0268](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0268-a-tour-card-says-how-tall-it-came-out.md),
   [ADR-0121](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0121-a-tour-is-a-veil-and-a-sequence.md)
 - ~~**A tooltip's 500ms delay is a constant, and the token that would replace it
   cannot be read.**~~ **Both blockers expired, and one was never true.** The
@@ -2947,7 +2935,7 @@ out of it is usually worth more than the fact that it is fixed.
   sibling with the cascade's own `ms`/`s` parser where its length parser is —
   made public rather than written twice, because two readers for one syntax
   disagree the day either grows a unit. —
-  [ADR-0262](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0262-a-delay-is-a-metric-and-metrics-are-tokens.md),
+  [ADR-0262](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0262-a-delay-is-a-metric-and-metrics-are-tokens.md),
   [ADR-0105](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0105-a-tooltip-is-an-attribute-not-a-widget.md)
 - ~~**A focus ring is only ever pictured on the dark theme, apart from one.**~~
   **There is a rule now, and it is a test.** The entry asked for "a rule about
@@ -2962,8 +2950,8 @@ out of it is usually worth more than the fact that it is fixed.
   passing by seeing nothing. Three images came with it — `menu-focus-light`,
   `menubar-focus-light`, `tabs-focus-light` — and doubling the whole corpus was
   the alternative and is not a rule so much as the absence of one. —
-  [ADR-0261](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0261-a-ring-is-photographed-on-both-themes.md),
-  [ADR-0240](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0240-the-ring-follows-the-accent.md)
+  [ADR-0261](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0261-a-ring-is-photographed-on-both-themes.md),
+  [ADR-0240](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0240-the-ring-follows-the-accent.md)
 - ~~**An icon-only segment has no accessible name, and neither does an icon-only
   button.**~~ **`name=` is on `Attributes` now, so every widget has one.** The
   entry separated two things that had drifted together: "§13's semantics are
@@ -3000,7 +2988,7 @@ out of it is usually worth more than the fact that it is fixed.
   `RuntimeBindingTest.staticAction` are the two tests. Nothing was built to close
   this; it had been closed and the entry was not updated, which is the argument
   for reading an entry against the code before believing it. —
-  [ADR-0098](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0098-a-private-member-is-reached-by-a-handle.md)
+  [ADR-0098](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0098-a-private-member-is-reached-by-a-handle.md)
 - ~~**Nothing warns when a declaration is dropped for being unsupported, in an
   application's stylesheet.**~~ ~~**An application's stylesheet can still be all
   classes, and nothing says so.**~~ **Both are asked for now, which is what both
@@ -3022,9 +3010,9 @@ out of it is usually worth more than the fact that it is fixed.
   light theme and the compact density, either of which can resolve a `var()` the
   other does not. —
   [ADR-0257](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0257-a-diagnostic-is-asked-for-not-logged.md),
-  [ADR-0249](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0249-a-rule-that-can-name-a-type-does.md),
+  [ADR-0249](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0249-a-rule-that-can-name-a-type-does.md),
   [ADR-0216](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0216-a-corner-is-four-numbers-and-a-lint-reads-values-too.md),
-  [ADR-0215](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0215-a-property-the-engine-drops-is-a-rule-that-does-nothing.md)
+  [ADR-0215](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0215-a-property-the-engine-drops-is-a-rule-that-does-nothing.md)
 - ~~**`flex-grow` means nothing inside a `scroll`, and nothing says so.**~~ **It
   says so now, once per axis.** The entry expected this to be hard — "a
   diagnostic would have to know that a `grow` resolved against an unbounded main
@@ -3036,7 +3024,7 @@ out of it is usually worth more than the fact that it is fixed.
   ADR-0251's `warnIfNestedOnTheSameAxis` is the shape, down to the static set
   that keeps it a message rather than a stream. —
   [ADR-0257](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0257-a-diagnostic-is-asked-for-not-logged.md),
-  [ADR-0251](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0251-a-widget-may-read-a-token-and-a-nested-scroller-is-named.md),
+  [ADR-0251](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0251-a-widget-may-read-a-token-and-a-nested-scroller-is-named.md),
   [ADR-0116](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0116-a-scroll-view-is-a-clip-an-offset-and-two-extents.md)
 - ~~**A row height that disagrees with the stylesheet is a silent layout
   error.**~~ **It is reported now, and by a simpler mechanism than the entry
@@ -3074,13 +3062,13 @@ out of it is usually worth more than the fact that it is fixed.
   `slider-value.png` plus the showcase's Basic screen in its three variants,
   with `9%`, `50%` and `100%` finally lining up on their trailing edge. `left` and
   `right` are **refused**, for
-  [ADR-0247](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0247-start-is-css-and-flex-start-is-yoga.md)'s reason: they are
+  [ADR-0247](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0247-start-is-css-and-flex-start-is-yoga.md)'s reason: they are
   not the same as `start`/`end` under RTL. `justify` is refused for a different
   one — it is a respacing rather than a placement, and a paragraph shaped once
   has nowhere to put the extra advance. —
   [ADR-0256](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0256-a-line-is-placed-by-the-paint-not-by-the-box.md),
   [ADR-0255](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0255-a-label-that-does-not-fit-is-cut-not-wrapped.md),
-  [ADR-0080](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0080-a-value-is-measured-along-a-part.md)
+  [ADR-0080](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0080-a-value-is-measured-along-a-part.md)
 - ~~**A menu row overflows rather than ellipsising, and the missing property is
   `white-space: nowrap`.**~~ ~~**A segment's label overflows its cell when it is
   longer than 1/n of the bar.**~~ **Both are cut now, and so are `option` and
@@ -3107,8 +3095,8 @@ out of it is usually worth more than the fact that it is fixed.
   `progress`'s indeterminate sweep, which is a design decision about a shipped
   animation. —
   [ADR-0255](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0255-a-label-that-does-not-fit-is-cut-not-wrapped.md),
-  [ADR-0235](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0235-a-cut-label-needs-nowrap-not-text-overflow.md),
-  [ADR-0148](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0148-a-menu-row-does-not-wrap.md)
+  [ADR-0235](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0235-a-cut-label-needs-nowrap-not-text-overflow.md),
+  [ADR-0148](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0148-a-menu-row-does-not-wrap.md)
 - ~~**`--gb-list-row-height` has no consumer, and no widget can read a resolved
   custom property at build time.**~~ **`BuildContext.token` is the other door,
   and it was three lines.** `Element` already implemented **both**
@@ -3128,14 +3116,14 @@ out of it is usually worth more than the fact that it is fixed.
   node whose state builds the `list` element — which is where it ships, on
   `:root`. —
   [ADR-0254](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0254-a-build-may-ask-the-cascade-for-a-number.md),
-  [ADR-0251](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0251-a-widget-may-read-a-token-and-a-nested-scroller-is-named.md),
+  [ADR-0251](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0251-a-widget-may-read-a-token-and-a-nested-scroller-is-named.md),
   [ADR-0213](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0213-a-virtual-list-is-two-spacers-and-a-window.md)
 - ~~**`--gb-caret-width` is not a token and the caret is one logical pixel.**~~
   **It is a token now, and it was an accessibility gap rather than a styling
   question.** The entry's diagnosis was right — a `caret { width: 3px }` is
   *overwritten* rather than honoured, because the caret's box is set after the
   cascade — and the token was not shipped only because nothing could read one,
-  which [ADR-0251](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0251-a-widget-may-read-a-token-and-a-nested-scroller-is-named.md)
+  which [ADR-0251](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0251-a-widget-may-read-a-token-and-a-nested-scroller-is-named.md)
   changed. A thicker caret is a **low-vision aid**, which is why §13 lists that
   kind of switch. Two things the entry did not mention. `text-input` and
   `text-area` each had their own `CARET_WIDTH = 1`, the second's comment saying
@@ -3145,8 +3133,8 @@ out of it is usually worth more than the fact that it is fixed.
   does not scroll short of showing it, hard-coded to 1 — a three-pixel caret
   against a one-pixel reserve is a caret clipped at the end of the text, which is
   the failure that would have looked like a text-rendering bug. —
-  [ADR-0253](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0253-a-caret-is-as-wide-as-the-theme-says.md),
-  [ADR-0251](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0251-a-widget-may-read-a-token-and-a-nested-scroller-is-named.md),
+  [ADR-0253](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0253-a-caret-is-as-wide-as-the-theme-says.md),
+  [ADR-0251](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0251-a-widget-may-read-a-token-and-a-nested-scroller-is-named.md),
   [ADR-0167](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0167-a-field-owns-its-caret-and-the-model-is-told.md)
 - ~~**A window's maximized state is write-once and cannot be read back.**~~
   **All three are built, and the question the entry left open has an answer that
@@ -3176,8 +3164,8 @@ out of it is usually worth more than the fact that it is fixed.
   is ADR-0117's bargain unchanged — a paint always precedes an input. What is
   left is `list`, and it needs a different door; it is
   [above](#the-catalog-specified-and-unbuilt). —
-  [ADR-0251](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0251-a-widget-may-read-a-token-and-a-nested-scroller-is-named.md),
-  [ADR-0195](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0195-a-painter-reads-the-theme-through-a-custom-property.md),
+  [ADR-0251](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0251-a-widget-may-read-a-token-and-a-nested-scroller-is-named.md),
+  [ADR-0195](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0195-a-painter-reads-the-theme-through-a-custom-property.md),
   [ADR-0116](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0116-a-scroll-view-is-a-clip-an-offset-and-two-extents.md)
 - ~~**Nested same-axis scrollers are banned in the canon and nothing enforces
   it.**~~ **A nested pair says so now, once.**
@@ -3189,8 +3177,8 @@ out of it is usually worth more than the fact that it is fixed.
   the rule going unheard — the author's problem was that nobody told them.
   Deduplicated by axis for ADR-0243's reason, because `build` runs per element
   per invalidation and a document that nests in four places has one mistake. —
-  [ADR-0251](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0251-a-widget-may-read-a-token-and-a-nested-scroller-is-named.md),
-  [ADR-0243](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0243-a-missing-token-is-a-message-not-a-stream.md),
+  [ADR-0251](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0251-a-widget-may-read-a-token-and-a-nested-scroller-is-named.md),
+  [ADR-0243](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0243-a-missing-token-is-a-message-not-a-stream.md),
   [ADR-0116](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0116-a-scroll-view-is-a-clip-an-offset-and-two-extents.md)
 - ~~**`stack` is still owed.**~~ **It is built, and it positions nothing.**
   The entry's own last sentence had become "what `stack` still wants is `stack`"
@@ -3237,7 +3225,7 @@ out of it is usually worth more than the fact that it is fixed.
   on whatever it likes, and `:root` is the theme's token layer. `RuleBucketTest`
   holds those eight as an **exact set** — a threshold is a number somebody
   raises. —
-  [ADR-0249](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0249-a-rule-that-can-name-a-type-does.md),
+  [ADR-0249](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0249-a-rule-that-can-name-a-type-does.md),
   [ADR-0152](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0152-the-cascade-looks-at-rules-that-could-match.md)
 - ~~**`--gb-surface-2` has been mistaken for an elevation three times, and it is
   unresolved whether it should keep existing.**~~ **It stays, and the trap is an
@@ -3253,8 +3241,8 @@ out of it is usually worth more than the fact that it is fixed.
   files**, a step up on dark and down on light, which is exactly why each
   consumer looked right to whoever wrote it and wrong to everybody on the other
   theme. The theme files carry the same sentence at the definition. —
-  [ADR-0245](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0245-the-second-surface-stays-and-says-so.md),
-  [ADR-0168](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0168-a-field-is-a-well-and-a-drag-is-a-selection.md)
+  [ADR-0245](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0245-the-second-surface-stays-and-says-so.md),
+  [ADR-0168](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0168-a-field-is-a-well-and-a-drag-is-a-selection.md)
 - ~~**A `select`'s typeahead works closed and not open.**~~ **It works open, and
   the condition the entry set for adding a capture phase was met.** The entry
   named the fix — `Handles` had an `onKeyCapture` and no `onTextCapture` — and
@@ -3267,7 +3255,7 @@ out of it is usually worth more than the fact that it is fixed.
   `n`, `n`, `n` cycles the same options in the same order either way. It consumes
   what it acted on, leaves blank text alone — a space means "pick this one"
   everywhere else — and a `tree` gets none, which is [above](#the-catalog-specified-and-unbuilt). —
-  [ADR-0246](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0246-text-has-a-capture-phase-now-that-something-wants-one.md),
+  [ADR-0246](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0246-text-has-a-capture-phase-now-that-something-wants-one.md),
   [ADR-0141](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0141-a-select-is-a-closed-control-and-a-list.md)
 - ~~**Whether to accept CSS's alignment aliases is open.**~~ **They are taken,
   because they are not aliases.** `align-items: start` is **CSS** — Box Alignment
@@ -3281,7 +3269,7 @@ out of it is usually worth more than the fact that it is fixed.
   so §2.4's bidi support means the toolkit cannot promise they stay equivalent.
   Two tests that encoded the old decision were rewritten, both in the group that
   exists because of this typo. —
-  [ADR-0247](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0247-start-is-css-and-flex-start-is-yoga.md),
+  [ADR-0247](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0247-start-is-css-and-flex-start-is-yoga.md),
   [ADR-0216](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0216-a-corner-is-four-numbers-and-a-lint-reads-values-too.md)
 - ~~**`align-self` is not in §8's subset.**~~ **It is built, and the entry was
   wrong twice in the toolkit's favour.** §8 had listed
@@ -3300,7 +3288,7 @@ out of it is usually worth more than the fact that it is fixed.
   wants is `stack` itself. —
   [ADR-0244](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0244-a-child-may-say-where-it-sits.md),
   [ADR-0181](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0181-a-box-may-say-how-small-and-how-large.md),
-  [ADR-0111](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0111-a-text-box-is-painted-inside-its-padding.md)
+  [ADR-0111](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0111-a-text-box-is-painted-inside-its-padding.md)
 - ~~**Nothing warns that a `var()` resolved to nothing — it logs, per node, per
   frame.**~~ **It says it once, and the field is the resolver's rather than a
   static.** The entry named the fix — "once per property per stylesheet would
@@ -3319,7 +3307,7 @@ out of it is usually worth more than the fact that it is fixed.
   debugging it wants. A cycle is keyed by the property alone, because that is a
   fact about the property. The **drop** is unchanged and still happens every
   time; only the report is once. —
-  [ADR-0243](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0243-a-missing-token-is-a-message-not-a-stream.md),
+  [ADR-0243](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0243-a-missing-token-is-a-message-not-a-stream.md),
   [ADR-0216](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0216-a-corner-is-four-numbers-and-a-lint-reads-values-too.md),
   [ADR-0121](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0121-a-tour-is-a-veil-and-a-sequence.md)
 - ~~**`em` and `rem` do not resolve against the node's own `font-size`.**~~
@@ -3358,11 +3346,11 @@ out of it is usually worth more than the fact that it is fixed.
   token is a *mark* is not something a naming convention can tell, and those
   sixteen are [above](#style-colour-and-motion). —
   [ADR-0241](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0241-a-theme-can-be-audited-by-whoever-wrote-it.md),
-  [ADR-0239](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0239-a-mark-is-measured-against-the-box-it-is-drawn-in.md),
+  [ADR-0239](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0239-a-mark-is-measured-against-the-box-it-is-drawn-in.md),
   [ADR-0087](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0087-a-semantic-fill-brings-its-own-foreground.md)
 - ~~**§2.2's focus ring is below §1.2's floor on every surface of the light
   theme.**~~ **It follows the accent now, which is what the dark theme always
-  did.** Opened by [ADR-0239](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0239-a-mark-is-measured-against-the-box-it-is-drawn-in.md)
+  did.** Opened by [ADR-0239](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0239-a-mark-is-measured-against-the-box-it-is-drawn-in.md)
   the moment the non-text floor was first measured, and the cause was a **ramp
   left behind** rather than a colour anyone chose: both themes set the ring to
   their accent, except that the light theme's accent had moved down the Frost
@@ -3371,8 +3359,8 @@ out of it is usually worth more than the fact that it is fixed.
   one. What it exposed is the more useful half and is [above](#style-colour-and-motion):
   changing a shipped colour moved **no golden**, because every focus golden in
   the catalog was `NORD_DARK`. —
-  [ADR-0240](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0240-the-ring-follows-the-accent.md),
-  [ADR-0239](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0239-a-mark-is-measured-against-the-box-it-is-drawn-in.md)
+  [ADR-0240](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0240-the-ring-follows-the-accent.md),
+  [ADR-0239](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0239-a-mark-is-measured-against-the-box-it-is-drawn-in.md)
 - ~~**Non-text contrast is not checked at all.**~~ **It is measured now, and the
   question the entry could not answer had a simpler answer than it looked.** What
   counts as the background of a mark drawn onto its own box is **its own box**: a
@@ -3387,8 +3375,8 @@ out of it is usually worth more than the fact that it is fixed.
   identifies a component, and measuring separately reported `--gb-border` failing
   everywhere when a decorative divider is supposed to be subtle. What the sweeps
   find is [above](#style-colour-and-motion) and is not this entry's any more. —
-  [ADR-0239](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0239-a-mark-is-measured-against-the-box-it-is-drawn-in.md),
-  [ADR-0088](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0088-a-fill-that-carries-text-moves-away-from-it.md)
+  [ADR-0239](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0239-a-mark-is-measured-against-the-box-it-is-drawn-in.md),
+  [ADR-0088](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0088-a-fill-that-carries-text-moves-away-from-it.md)
 - ~~**A wheel over a *disabled* control is swallowed outright, and the scroll
   view above it never gets a turn.**~~ **It chains now, and the answer was "per
   event kind" — for one kind.** The entry stated the question correctly and the
@@ -3459,7 +3447,7 @@ out of it is usually worth more than the fact that it is fixed.
   queue says so and a tab's ends inside `render` — which is ADR-0092's rule about
   generalising from examples that already agree. —
   [ADR-0234](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0234-the-overlay-lifecycle-is-a-departure-and-a-phase.md),
-  [ADR-0178](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0178-a-stack-closes-its-own-hole.md),
+  [ADR-0178](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0178-a-stack-closes-its-own-hole.md),
   [ADR-0081](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0081-a-perpetual-loop-has-no-state.md)
 - ~~**Overlays do not animate in or out.**~~ **They do, and this was fixed by the
   widgets rather than by the layer — which is what the entry itself predicted.**
@@ -3482,7 +3470,7 @@ out of it is usually worth more than the fact that it is fixed.
   keyboard and the key reaches the **owner**. One more thing the entry did not
   say: the innermost popup is not always the one that goes, because a tooltip
   refuses light dismissal — so the walk looks past it rather than stopping. —
-  [ADR-0233](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0233-escape-steps-out-of-one-menu.md),
+  [ADR-0233](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0233-escape-steps-out-of-one-menu.md),
   [ADR-0103](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0103-a-popup-is-a-second-tree-in-a-second-window.md)
 - ~~**A tooltip is plain text, has no maximum width of its own and does not
   follow the pointer.**~~ **All three are what §7 specifies for v1, so they are
@@ -3504,7 +3492,7 @@ out of it is usually worth more than the fact that it is fixed.
   division of responsibility rather than a shortfall. —
   [ADR-0179](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0179-a-popup-says-what-it-measured.md),
   [ADR-0104](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0104-a-popup-is-measured-then-placed.md),
-  [ADR-0118](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0118-a-popup-that-does-not-fit-scrolls.md)
+  [ADR-0118](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0118-a-popup-that-does-not-fit-scrolls.md)
 - ~~**Nothing hit-tests an overlay by rule.**~~ **Both halves are rules now, and
   the second was two mechanisms pretending to be one.** The topmost painted region
   taking the pointer was already true — the capture is in paint order and is
@@ -3530,7 +3518,7 @@ out of it is usually worth more than the fact that it is fixed.
   reads like a registration and behaved like an assignment, so a second caller
   silently dropped the first and a tooltip simply stopped appearing. It hands back
   a `Subscription` now, which the slot could not express at all. —
-  [ADR-0230](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0230-a-notification-has-listeners-and-an-event-has-one.md)
+  [ADR-0230](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0230-a-notification-has-listeners-and-an-event-has-one.md)
 - ~~**`--gb-*-line` has one consumer, and the widgets that should be next have
   not been looked at.**~~ **The survey is done, and it found a rank missing rather
   than a rank unused.** Six rules drew ink in a bare semantic hue and only **one**
@@ -3546,8 +3534,8 @@ out of it is usually worth more than the fact that it is fixed.
   been recording a colour below §1.2's floor. And the survey is a **lint** now —
   `noBareHueDrawsInk` reads the stylesheet, which is the one question a contrast
   measurement cannot answer. —
-  [ADR-0229](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0229-a-hue-has-a-rank-for-words-as-well-as-for-lines.md),
-  [ADR-0175](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0175-a-banner-says-its-kind-twice.md)
+  [ADR-0229](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0229-a-hue-has-a-rank-for-words-as-well-as-for-lines.md),
+  [ADR-0175](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0175-a-banner-says-its-kind-twice.md)
 - ~~**`collapse` and `carousel` never stop asking for frames.**~~ **They ask
   their `Phase` now, and it was the same three lines the entry predicted.** The
   question the frame loop asks is *are you still moving*, and both were answering
@@ -3559,7 +3547,7 @@ out of it is usually worth more than the fact that it is fixed.
   will ever settle, so `CollapseSection` guards on `open`; and `CarouselTest`'s own
   `animating()` case asserted the bug, because it had been written against the
   implementation rather than against §1.7. —
-  [ADR-0228](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0228-a-phase-is-asked-whether-it-is-still-running.md)
+  [ADR-0228](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0228-a-phase-is-asked-whether-it-is-still-running.md)
 - ~~**Every clock-driven arrival costs one wasted frame.**~~ **It does not, and
   "harmless and worth writing down" was one line short.** The entry had the
   diagnosis exactly right — the renderer asked whether a node was animating
@@ -3568,7 +3556,7 @@ out of it is usually worth more than the fact that it is fixed.
   clock is `render`. Asked afterwards, the answer is current. One line moved, and
   it is worth one frame of every animation in the toolkit. `TabMotionTest`
   documented the waste in a comment and now asserts its absence. —
-  [ADR-0228](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0228-a-phase-is-asked-whether-it-is-still-running.md)
+  [ADR-0228](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0228-a-phase-is-asked-whether-it-is-still-running.md)
 - ~~**A `message` takes no `bind=`, so a banner whose text comes from a model has
   to be described away rather than emptied.**~~ **It takes one, and the thing that
   was missing was a *name* rather than a mechanism.** The entry had already named
@@ -3585,7 +3573,7 @@ out of it is usually worth more than the fact that it is fixed.
   images say is a design decision about §4's "message slot" rather than a bug fix.
   —
   [ADR-0227](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0227-a-widget-may-describe-nothing.md),
-  [ADR-0175](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0175-a-banner-says-its-kind-twice.md)
+  [ADR-0175](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0175-a-banner-says-its-kind-twice.md)
 - ~~**A closing overlay used not to animate at all**, and every golden
   passed.~~ **The lesson has somewhere to live now, and it is a test rather than a
   paragraph.** The entry was right twice — the corpus cannot catch this by
@@ -3598,7 +3586,7 @@ out of it is usually worth more than the fact that it is fixed.
   beside it that names the method (which catches the animations a `Phase` does not
   describe — a tab's number, a scrollbar's idle clock). It found a real gap on its
   first run: `ScrollViewport` and `ScrollFade` had no such assertion anywhere. —
-  [ADR-0226](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0226-a-golden-cannot-see-an-animation-that-never-ran.md),
+  [ADR-0226](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0226-a-golden-cannot-see-an-animation-that-never-ran.md),
   [ADR-0176](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0176-a-dialog-is-a-widget-and-showing-one-is-not.md)
 - ~~**A right-click does not select what it is over.**~~ **It does, and the
   premise was half right.** The toolkit still has no notion of what "select"
@@ -3610,7 +3598,7 @@ out of it is usually worth more than the fact that it is fixed.
   asks it, once, immediately before opening. The rule the entry did not state is
   the one that makes it worth having: a row already **in** the selection leaves it
   alone, so right-clicking one of five chosen files opens a menu about the five. —
-  [ADR-0224](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0224-a-right-click-selects-what-it-is-over.md)
+  [ADR-0224](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0224-a-right-click-selects-what-it-is-over.md)
 - ~~**A bare `Alt` tap does not activate the menu bar, and `F10` does.**~~ **It
   does, and the entry had already written the design.** "Key-release tracking with
   a nothing-happened-in-between rule, at the window level" is exactly what shipped
@@ -3639,7 +3627,7 @@ out of it is usually worth more than the fact that it is fixed.
   the two arrows that leave it mean — wrapping at the ends and skipping a
   separator or a disabled heading. A submenu gets none, which is what keeps
   `Left` in one going back a level rather than leaping along the bar. —
-  [ADR-0219](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0219-an-item-tells-its-menu-what-the-keyboard-did.md),
+  [ADR-0219](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0219-an-item-tells-its-menu-what-the-keyboard-did.md),
   [ADR-0163](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0163-a-menu-bar-owns-its-menus.md)
 - ~~**An accelerator is unbound by key, so a `menubar` going away can take
   somebody else's binding with it.**~~ **The map remembers owners now, and
@@ -3661,22 +3649,22 @@ out of it is usually worth more than the fact that it is fixed.
   named the menu is now one method both halves call, because "a right-click on a
   label is a right-click on the button" and "the menu key on a focused button is
   that button's menu" are the same rule. —
-  [ADR-0208](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0208-a-context-menu-answers-the-keyboard.md),
+  [ADR-0208](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0208-a-context-menu-answers-the-keyboard.md),
   [ADR-0108](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0108-a-context-menu-is-a-name-on-a-widget.md)
 - ~~**A keyboard `Right` into a submenu waits 150ms.**~~ **It opens in the same
   frame.** `Item` can tell a hover from a keypress now: `hovered()` is what the
   pointer did and `open()` is what a key did, and the delay is for the pointer —
   it stops a submenu dropping out of one travelling past three rows, and a
   keypress has travelled past nothing. —
-  [ADR-0219](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0219-an-item-tells-its-menu-what-the-keyboard-did.md),
-  [ADR-0112](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0112-a-menu-follows-the-pointer-and-lights-for-the-keyboard.md)
+  [ADR-0219](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0219-an-item-tells-its-menu-what-the-keyboard-did.md),
+  [ADR-0112](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0112-a-menu-follows-the-pointer-and-lights-for-the-keyboard.md)
 - ~~**`Left` does not close a submenu.**~~ **It does, and it is the arrow that
   opened it, undone.** In a submenu it closes back to the menu above; at the root
   of a bar's menu it moves along the bar; at the root of a context menu it does
   nothing, deliberately — a menu that vanished on an arrow key would be a menu
   nobody could navigate, and `Escape` is the key that means "put this away". —
-  [ADR-0219](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0219-an-item-tells-its-menu-what-the-keyboard-did.md),
-  [ADR-0112](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0112-a-menu-follows-the-pointer-and-lights-for-the-keyboard.md)
+  [ADR-0219](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0219-an-item-tells-its-menu-what-the-keyboard-did.md),
+  [ADR-0112](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0112-a-menu-follows-the-pointer-and-lights-for-the-keyboard.md)
 - ~~**Nothing marks the row whose submenu is showing.**~~ **`item.open` does.**
   The row keeps `:hover`'s wash for as long as its branch is on screen, which is
   what the pointer moving *into* the submenu made visible: the row it came from
@@ -3684,7 +3672,7 @@ out of it is usually worth more than the fact that it is fixed.
   pseudo-class, because "the branch that is showing" is a menu's own bookkeeping
   and not a state the element tree tracks — the shape `menu-title.open` already
   used. —
-  [ADR-0219](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0219-an-item-tells-its-menu-what-the-keyboard-did.md),
+  [ADR-0219](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0219-an-item-tells-its-menu-what-the-keyboard-did.md),
   [ADR-0113](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0113-a-submenu-is-placed-beside-its-menu.md)
 - ~~**A `message` cannot go away with a fade.**~~ **It can, by reversing the
   order**: the × fades the banner while it is still described and tells the
@@ -3702,7 +3690,7 @@ out of it is usually worth more than the fact that it is fixed.
   wanted, and the gap comes from `toaster { gap }` through the channel ADR-0177
   opened for the frame clock. A column of `message`es still cannot have it, for
   ADR-0175's unchanged reason: a banner has no owner to hold the list. —
-  [ADR-0178](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0178-a-stack-closes-its-own-hole.md)
+  [ADR-0178](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0178-a-stack-closes-its-own-hole.md)
 - ~~**A toast cannot be dismissed by clicking it**~~ **The plate is the
   affordance now.** What §7's omission of a × meant is that a toast does not need
   a *second* affordance competing with its action for a 360×40 plate — not that a
@@ -3733,7 +3721,7 @@ out of it is usually worth more than the fact that it is fixed.
   second element tree, which is the right way round because nearly every popup
   fits. —
   [ADR-0179](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0179-a-popup-says-what-it-measured.md),
-  [ADR-0118](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0118-a-popup-that-does-not-fit-scrolls.md)
+  [ADR-0118](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0118-a-popup-that-does-not-fit-scrolls.md)
 - ~~**A field refuses right-to-left text outright.**~~ **It takes it, and draws
   it mirrored.** The interim this entry asked for is chosen: a paragraph shapes
   bidi text with the direction forced to `LTR`, so the glyphs are right, their
@@ -3801,12 +3789,12 @@ out of it is usually worth more than the fact that it is fixed.
   `max-width` of 320 — a judgement rather than a specified number, because §2's
   metrics row gives it no width at all, and 320 so a label cannot reach a
   `dialog`'s minimum. `text-area`'s max rows shipped with the widget
-  ([ADR-0171](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0171-a-column-is-an-x-and-a-width-arrives-late.md)). `toast`
+  ([ADR-0171](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0171-a-column-is-an-x-and-a-width-arrives-late.md)). `toast`
   **stays a width**: giving every toast the same width is what makes a stack of
   three read as a stack, and a maximum would size each one to its own string,
   which is the ragged pile. And `popover`'s `minimumWidth` is not a `min-width`
   consumer at all — it is "at least as wide as the control this dropped from"
-  ([ADR-0145](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0145-a-dropdown-is-as-wide-as-what-it-drops-from.md)), a
+  ([ADR-0145](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0145-a-dropdown-is-as-wide-as-what-it-drops-from.md)), a
   runtime measurement of a *different node*, which no stylesheet can state. —
   [ADR-0181](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0181-a-box-may-say-how-small-and-how-large.md)
 - ~~**A `field`'s error summary is a list and not a widget.**~~ **`message` is
@@ -3820,7 +3808,7 @@ out of it is usually worth more than the fact that it is fixed.
   which is a notification from `Validated` to `FormAccess` that nothing else
   needs. **What is still open is a `form summary=#true`** that does exactly that,
   and it is waiting on that notification rather than on the banner. —
-  [ADR-0175](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0175-a-banner-says-its-kind-twice.md),
+  [ADR-0175](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0175-a-banner-says-its-kind-twice.md),
   [ADR-0169](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0169-a-field-is-silent-until-you-leave-it.md)
 - ~~**A golden of a `text-area` is a golden of its first frame.**~~ **Both halves
   are fixed now.** The first was the gallery rendering twice and asserting on the
@@ -3835,13 +3823,13 @@ out of it is usually worth more than the fact that it is fixed.
   router the regions, twice, which is what a window does — and the Forms image is
   now the one the running application shows, with its `text-area` wrapped at the
   width it actually has. —
-  [ADR-0175](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0175-a-banner-says-its-kind-twice.md),
-  [ADR-0171](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0171-a-column-is-an-x-and-a-width-arrives-late.md)
+  [ADR-0175](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0175-a-banner-says-its-kind-twice.md),
+  [ADR-0171](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0171-a-column-is-an-x-and-a-width-arrives-late.md)
 - ~~**`tree` is built in a first cut, and §3 asks for more.**~~ **All five of the
   leftovers are built, and one of them was never actually blocked.** The keyboard
   three — `Home`/`End`, `*`, type-to-select — needed rows the focused one cannot
   see, which is why they waited and why each is a callback the tree hands down
-  ([ADR-0209](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0209-a-tree-finishes-its-keyboard.md)). The other two are
+  ([ADR-0209](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0209-a-tree-finishes-its-keyboard.md)). The other two are
   `checkable=` and the selection models
   ([ADR-0210](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0210-a-tree-checks-and-selects-two-different-things.md)).
   **Multi-selection was recorded here as blocked on `list` and that reading was
@@ -3858,7 +3846,7 @@ out of it is usually worth more than the fact that it is fixed.
   `transform` on a mark — the wall `select`'s chevron hit — so a closed row draws
   `>` and an open one `v`, and the cost is the animation. —
   [ADR-0210](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0210-a-tree-checks-and-selects-two-different-things.md),
-  [ADR-0209](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0209-a-tree-finishes-its-keyboard.md),
+  [ADR-0209](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0209-a-tree-finishes-its-keyboard.md),
   [ADR-0184](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0184-a-tree-is-a-list-that-remembers-what-is-open.md)
 - ~~**`list` renders every row, and `table` is still waiting on the recycler
   neither has.**~~ **Both are built, and the promise held.** The item-factory
@@ -3949,7 +3937,7 @@ out of it is usually worth more than the fact that it is fixed.
   every document a `State` it never uses. `column accordion=#true` inflates to an
   `Accordion` that reports `column` as its own CSS type, so the document writes
   what §5 says and an ordinary column pays nothing. —
-  [ADR-0166](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0166-a-raised-thing-is-told-apart-by-its-edge.md)
+  [ADR-0166](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0166-a-raised-thing-is-told-apart-by-its-edge.md)
 
 - ~~**Per-corner radii do not exist, and `segmented` is the second control that
   wanted one.**~~ **They exist, `segmented` uses them, and the fourth asking is
@@ -3965,9 +3953,9 @@ out of it is usually worth more than the fact that it is fixed.
   bar is drawn joined again, with §3's hairline between its cells, and the design
   system's row is amended back. `button.square`'s joined buttons and `tabs` are
   the two callers of `Corners.inRow` that have not arrived yet. —
-  [ADR-0217](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0217-a-segmented-control-is-joined-again.md),
+  [ADR-0217](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0217-a-segmented-control-is-joined-again.md),
   [ADR-0216](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0216-a-corner-is-four-numbers-and-a-lint-reads-values-too.md),
-  [ADR-0097](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0097-a-selection-that-travels-needs-a-geometry.md)
+  [ADR-0097](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0097-a-selection-that-travels-needs-a-geometry.md)
 - ~~**`WaylandDecorationsTest` asserted `/proc` exists.**~~ **It asserts the
   platform's own half of the contract now.** One test read the real
   `/proc/thread-self` and asserted `Optional.of(false)` unconditionally — true on
@@ -3980,20 +3968,20 @@ out of it is usually worth more than the fact that it is fixed.
   branch macOS and Windows actually take. Gating with `@EnabledOnOs(LINUX)` would
   have left two of the three platforms asserting nothing about the call that runs
   on them. —
-  [ADR-0084](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0084-the-gtk-plugin-cannot-decorate-a-jvms-window.md)
+  [ADR-0084](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0084-the-gtk-plugin-cannot-decorate-a-jvms-window.md)
 - ~~**A popup hangs on screen when the application loses focus to another
   window**~~ **No popup of any kind holds the platform keyboard now**, so
   `anyWindowFocused` means what it says: the application is focused exactly when
   one of its own real windows is. A popup never relied on focus anyway — the owner
   has forwarded keys to whatever popup is open since ADR-0104, precisely because
   SDL focuses `POPUP_MENU` windows on some drivers and not others. —
-  [ADR-0189](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0189-no-popup-holds-the-keyboard.md)
+  [ADR-0189](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0189-no-popup-holds-the-keyboard.md)
 - **(was)** —
   **still open, and one candidate is eliminated.** `anyWindowFocused()` counts
   popup windows, so a popup holding platform focus keeps the whole check true. A
   `MENU`-kind popup is focusable and is the likely culprit; the suggestion panels
   are `TOOLTIP`-kind and `NOT_FOCUSABLE` since
-  [ADR-0186](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0186-a-panel-that-hangs-off-a-field-is-not-a-menu.md), so they
+  [ADR-0186](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0186-a-panel-that-hangs-off-a-field-is-not-a-menu.md), so they
   can no longer be it. The next step is a real window and a log of `FocusChanged`
   per window id, which the headless backend cannot produce.
   **(earlier)**
@@ -4006,14 +3994,14 @@ out of it is usually worth more than the fact that it is fixed.
   or the platform not sending `FocusChanged` at all when the owner is hidden
   rather than deactivated. Diagnosing it needs a real window and a real
   compositor. —
-  [ADR-0185](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0185-a-list-that-hangs-off-a-field-does-not-take-the-keyboard.md)
+  [ADR-0185](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0185-a-list-that-hangs-off-a-field-does-not-take-the-keyboard.md)
 - ~~**`flex-wrap` is not in §8's subset.**~~ **It is, and it took the shape this
   entry predicted** — one component on `Box`, one on `ComputedStyle`, one line in
   the render tree, and 48 positional reconstructions. What it did not predict is
   the half that mattered: putting the property on the *field* wraps the chevron
   onto a second line under the chips, so the chips needed a box of their own. A
   golden image is what said so; nothing in the CSS looked wrong. —
-  [ADR-0192](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0192-a-row-of-chips-wraps-and-the-chevron-does-not.md)
+  [ADR-0192](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0192-a-row-of-chips-wraps-and-the-chevron-does-not.md)
 - ~~**Nothing drives §3's select family through the real loop.**~~ **`SelectLoopTest`
   does**, and found a seventh defect on its first run: a click opened the list and
   closed it again in the same gesture, because the press focused the editor (which
@@ -4021,7 +4009,7 @@ out of it is usually worth more than the fact that it is fixed.
   an editable control now, and the signal is focus. What the harness still cannot
   reach is the platform's window flags — reverting `NOT_FOCUSABLE` fails nothing,
   because the headless backend has none. —
-  [ADR-0188](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0188-a-control-opens-on-one-signal.md)
+  [ADR-0188](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0188-a-control-opens-on-one-signal.md)
 - **(was) Nothing drives §3's select family through the real loop.** All three defects
   ADR-0185 fixed were found by running the application and were green in CI,
   because every test drives the widget by hand and each fault lives in the seam
@@ -4029,14 +4017,14 @@ out of it is usually worth more than the fact that it is fixed.
   platform's focus, the pointer. `MenusTest` does drive the real launcher against
   the headless backend and is the shape that would have caught them. Closing this
   is worth more than the three bugs were. —
-  [ADR-0185](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0185-a-list-that-hangs-off-a-field-does-not-take-the-keyboard.md)
+  [ADR-0185](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0185-a-list-that-hangs-off-a-field-does-not-take-the-keyboard.md)
 
 - ~~**The HUD's budgets assume a 60 Hz display.**~~ **They are shares of the
   display's own frame now.** `SDL_GetCurrentDisplayMode`'s refresh rate was
   already bound for the frame pacer; it reaches a `hud` through
   `FrameStats.displayHertz()`, and a platform that will not say falls back to 60
   with the reading showing dashes rather than a number it does not have. —
-  [ADR-0153](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0153-a-rate-is-counted-a-refresh-is-asked-for.md)
+  [ADR-0153](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0153-a-rate-is-counted-a-refresh-is-asked-for.md)
 - ~~**A click costs one node's style.**~~ **It cost the whole tree's, and the
   HUD is what found it.** Hover and active apply to the ancestor chain, and every
   node in that chain invalidated its entire subtree in case a descendant
@@ -4114,7 +4102,7 @@ out of it is usually worth more than the fact that it is fixed.
   at exactly that offset. Under SDL's `dummy` video driver, so it needs no display and
   runs on all three platforms. The **cursor** half was already answered: the showcase
   sets `Cursor.CROSSHAIR` at start-up, so `SDL_CreateSystemCursor` and `SDL_SetCursor`
-  really run. — [ADR-0061](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0061-the-events-a-test-cannot-produce-are-pushed.md),
+  really run. — [ADR-0061](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0061-the-events-a-test-cannot-produce-are-pushed.md),
   [ADR-0056](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0056-the-wheel-is-lines-and-the-sign-is-ours.md),
   [ADR-0057](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0057-the-cursor-rides-on-the-painted-box.md)
 - ~~**Group opacity is a multiply, not a layer.**~~ **Answered: it is a layer.** A node
@@ -4140,7 +4128,7 @@ out of it is usually worth more than the fact that it is fixed.
   files rather than one.** `docs/gaps.md` G27 wanted italic beside underline and
   strikethrough; the other two came with
   [ADR-0321](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0321-a-rule-under-text-belongs-to-the-face.md) and the faces with
-  [ADR-0323](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0323-an-italic-is-a-face-and-the-matrix-closes.md). It was ADR-0066's
+  [ADR-0323](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0323-an-italic-is-a-face-and-the-matrix-closes.md). It was ADR-0066's
   question one step on — an italic is a *face*, because Inter's italic is drawn rather
   than slanted, and shearing the upright glyphs is a type-design decision rather than a
   workaround. **Two faces, so the matrix closes**: one would have left semibold italic
@@ -4148,7 +4136,7 @@ out of it is usually worth more than the fact that it is fixed.
   nobody chose. Matching is CSS's order (family, style, weight), so italic code stays
   upright code; `oblique` is dropped with a warning. The variable-axis answer ADR-0066
   deferred stays deferred, and stays the right change the day an *intermediate weight* is
-  specified — which is still nothing. — [ADR-0323](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0323-an-italic-is-a-face-and-the-matrix-closes.md)
+  specified — which is still nothing. — [ADR-0323](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0323-an-italic-is-a-face-and-the-matrix-closes.md)
 - ~~**Seven shipped `button` colour pairs are below §1.2's 4.5:1 floor.**~~ **Fixed, and
   the worst of them was a rule applied where it does not hold.** §1.2 had always said
   "every text/surface pair meets **WCAG 4.5:1** […] validated in CI against both
@@ -4179,7 +4167,7 @@ out of it is usually worth more than the fact that it is fixed.
   `KNOWN_FAILURES` is now empty and *stays*, asserted equal to the measured failures and
   asserted empty by name: nothing is exempt, and re-exempting a pair fails a test that
   says what happened —
-  [ADR-0088](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0088-a-fill-that-carries-text-moves-away-from-it.md),
+  [ADR-0088](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0088-a-fill-that-carries-text-moves-away-from-it.md),
   [ADR-0087](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0087-a-semantic-fill-brings-its-own-foreground.md),
   [ADR-0082](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0082-a-preflight-check-that-cannot-fail-is-not-a-check.md)
 - ~~**Nothing animates.**~~ **Answered for the properties that can.** The frame clock,
@@ -4290,7 +4278,7 @@ out of it is usually worth more than the fact that it is fixed.
   asserts every entry in `Controls.controlTypes()` is in that scene, with `button`
   exempt and saying why, and the scene is one helper the golden and the guard share.
   Verified by deleting the slider from the scene and watching it fail by name. —
-  [ADR-0079](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0079-a-continuous-value-is-placed-by-ratio.md),
+  [ADR-0079](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0079-a-continuous-value-is-placed-by-ratio.md),
   [ADR-0073](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0073-a-composite-is-one-tab-stop.md)
 - ~~**A slider has no tick marks and no value label.**~~ **Both ship, and the label
   needed exactly the mechanism this entry predicted.** A widget can name the **part**
@@ -4299,8 +4287,8 @@ out of it is usually worth more than the fact that it is fixed.
   and a value mapped along the *control* is short by that width at every position, drawn
   correctly and reported nowhere. The marks hang out of a zero-height row, moved clear
   of the thumb by a `transform` so that adding a scale does not move the groove. —
-  [ADR-0080](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0080-a-value-is-measured-along-a-part.md),
-  [ADR-0079](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0079-a-continuous-value-is-placed-by-ratio.md)
+  [ADR-0080](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0080-a-value-is-measured-along-a-part.md),
+  [ADR-0079](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0079-a-continuous-value-is-placed-by-ratio.md)
 - ~~**`fader`'s dB scale is not implemented.**~~ **It ships, as a value rather than a
   function.** `Scale` is a sealed interface with two inverse methods and two records —
   the obvious `DoubleUnaryOperator` spelling is the wrong one, because §11's parity
@@ -4308,7 +4296,7 @@ out of it is usually worth more than the fact that it is fixed.
   arithmetic never are. `knob`'s taper is what it was built general for. What it does
   *not* have is a second curve: §3 names dB and nothing else, and inventing a `log` or
   an `exp` for symmetry would be inventing a scale the design system does not have
-  (Principle 3). — [ADR-0080](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0080-a-value-is-measured-along-a-part.md)
+  (Principle 3). — [ADR-0080](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0080-a-value-is-measured-along-a-part.md)
 - ~~**Arrow-key group navigation inside composites does not exist.**~~ **Answered, as a
   mechanism rather than as a radio group.** `Handles.focusScope()` makes a subtree one
   Tab stop with the arrows roving inside it, and `tabs`, `menu`, `select`'s popup list
@@ -4436,7 +4424,7 @@ out of it is usually worth more than the fact that it is fixed.
   creates, and asserts that the resize *and* a frame come out of the watch re-entrantly.
   What is left is that Windows' and macOS' loops really do pump during a drag — SDL's
   own documented behaviour, and a human with a mouse is what would confirm it. —
-  [ADR-0060](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0060-a-resize-draws-from-inside-sdls-event-watch.md),
+  [ADR-0060](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0060-a-resize-draws-from-inside-sdls-event-watch.md),
   [ADR-0024](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0024-a-repaint-must-wake-the-loop.md)
 - ~~**Blend2D and AsmJit have no release tags.**~~ **Answered.** Neither upstream has
   ever cut one, so both are pinned by **commit SHA** instead — Blend2D at `6dbc2ce` and
@@ -4471,7 +4459,7 @@ out of it is usually worth more than the fact that it is fixed.
   objects are thread-confined and a per-thread cache of native memory has no hook that
   would ever free it. What remains is the two copies themselves: each library owns its
   own memory, and neither takes a borrowed buffer for font data. —
-  [ADR-0044](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0044-one-face-many-sizes.md)
+  [ADR-0044](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0044-one-face-many-sizes.md)
 - ~~**Nothing measures text for layout yet.**~~ **It does.** A `Paragraph` shapes once
   and wraps with arithmetic, and its measure function reports a height to Yoga through
   the `YGSize` upcall. Bidi run splitting is built too (2026-10-11, CSS-50,
@@ -4495,7 +4483,7 @@ out of it is usually worth more than the fact that it is fixed.
   rebuilds a widget tree; it exists because the measurement says it will be needed the
   moment something does. §6's third key component, the width bucket, is the
   per-paragraph memo, and the "resolved text style" is a `Font` until the CSS engine has
-  something better. — [ADR-0037](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0037-what-the-text-path-costs.md)
+  something better. — [ADR-0037](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0037-what-the-text-path-costs.md)
 - ~~**A fresh upcall stub per text box per frame is the largest cost of text in a layout
   pass.**~~ **Answered: the render tree is retained.** `RenderObject` owns a `YGNode`
   that survives the frame and keeps its measure callback for as long as the paragraph
@@ -4511,7 +4499,7 @@ out of it is usually worth more than the fact that it is fixed.
   function is replaced**, so a paragraph swapped for longer text reported the height
   cached for the old one — six lines of prose laid out as one, with no error anywhere. —
   [ADR-0069](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0069-the-render-tree-is-retained.md),
-  [ADR-0037](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0037-what-the-text-path-costs.md),
+  [ADR-0037](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0037-what-the-text-path-costs.md),
   [ADR-0004](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0004-three-tree-retained-declarative-model.md)
 - ~~**The cascade is now the largest term in a frame.**~~ **Answered: it resolves
   invalidated nodes, which is what §5 always said it did.** A node's resolved style is
@@ -4540,7 +4528,7 @@ out of it is usually worth more than the fact that it is fixed.
   live application between two real frames, came out at 0.49 ms while those frames cost
   2.06 and 2.25. The mechanism is cache and TLB pollution; a synthetic 96 MB eviction
   between iterations reproduces 1.6× of the 3.8×. —
-  [ADR-0045](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0045-a-frame-is-not-a-benchmark-iteration.md)
+  [ADR-0045](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0045-a-frame-is-not-a-benchmark-iteration.md)
 - ~~**Every frame damages the whole window.**~~ **Answered for the upload.** Something
   now knows which parts changed: the retained render tree remembers each node's
   rectangle and reports the union of old and new for whatever moved. What is still true
@@ -4565,14 +4553,14 @@ out of it is usually worth more than the fact that it is fixed.
   because the GTK plugin is *guaranteed* to fail in a JVM. The verdict is three-valued
   and stays silent when it cannot locate a plugin directory: a warning that is sometimes
   wrong is worse than none. —
-  [ADR-0084](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0084-the-gtk-plugin-cannot-decorate-a-jvms-window.md)
+  [ADR-0084](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0084-the-gtk-plugin-cannot-decorate-a-jvms-window.md)
 - ~~**A Goldberry window on GNOME/Wayland has no titlebar out of the box.**~~
   **Answered: X11 is the Linux default now.** On a Wayland session the backend asks SDL
   for `x11,wayland`, unconditionally — under XWayland the window manager decorates the
   window itself, which is the only configuration today that produces a titlebar matching
   the desktop. Wayland stays behind X11 rather than being dropped, so a session without
   XWayland still gets a window, and the
-  [ADR-0084](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0084-the-gtk-plugin-cannot-decorate-a-jvms-window.md) warning still
+  [ADR-0084](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0084-the-gtk-plugin-cannot-decorate-a-jvms-window.md) warning still
   fires there. `-Dgoldberry.backend.videoDriver=wayland` asks for Wayland anyway. The
   cost is [ADR-0027](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0027-prefer-wayland-fall-back-to-x11.md)'s resize quality and
   fractional scaling, given up for as long as decorations are unobtainable on the better
@@ -4586,7 +4574,7 @@ out of it is usually worth more than the fact that it is fixed.
   header removes resizing too. The Java side was never involved: `WindowSpec.of` asks
   for decorated and resizable and `Sdl3Backend.createWindow` passes exactly that. It
   only became visible when ADR-0082 added `egl` and the Wayland driver started being
-  built at all. — [ADR-0083](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0083-on-gnome-wayland-libdecor-is-not-a-fallback.md)
+  built at all. — [ADR-0083](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0083-on-gnome-wayland-libdecor-is-not-a-fallback.md)
 - ~~**`checkToolchain` passed and the build died two minutes later.**~~ **Answered: the
   table it checked had drifted from what SDL demands.** It probed `pkg-config --exists
   xss`, a module no distribution ships — SDL's own spec is `xscrnsaver` — so the row

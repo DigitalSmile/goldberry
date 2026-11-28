@@ -81,7 +81,7 @@ is **false by default**: a backend that says nothing gets a full repaint, exactl
 as every backend did before this existed. `sdl3` answers true, on both branches
 of `SDL_GetWindowSurface` — where the platform lends mapped memory it is the
 platform's own surface, and where SDL falls back to a heap buffer and copies into
-a texture on present ([ADR-0046](0046-what-present-actually-does.md)) that heap
+a texture on present ([ADR-0046](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0046-what-present-actually-does.md)) that heap
 buffer is equally persistent.
 
 `Window` then checks **three** things, because they fail independently:

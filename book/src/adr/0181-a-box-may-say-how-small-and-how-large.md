@@ -106,7 +106,7 @@ block that happens to be one.
   - **`popover`'s `minimumWidth` cannot become a declaration.** It is
     `field.size().width()` — what the control it drops from turned out to be —
     and no stylesheet can know a runtime measurement
-    ([ADR-0145](0145-a-dropdown-is-as-wide-as-what-it-drops-from.md) says so).
+    ([ADR-0145](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0145-a-dropdown-is-as-wide-as-what-it-drops-from.md) says so).
     It was listed as waiting on this and never was.
   - **`text-area`'s max rows is built**, and is a row *count* rather than a
     length: it grows between `rows` and `max-rows` and scrolls past that. Also

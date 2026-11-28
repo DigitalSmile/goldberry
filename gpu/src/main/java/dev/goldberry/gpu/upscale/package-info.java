@@ -7,6 +7,6 @@
 /// - [Upscaler] runs the passes on the GPU, for a `canvas3d` and for a renderer
 ///   that upscales a texture of its own.
 ///
-/// Read more: [`canvas3d`](https://goldberry.dev/docs/components/gpu.html#canvas3d).
+/// Read more: [Render scale and upscaling](https://goldberry.dev/docs/components/gpu.html#render-scale-and-upscaling).
 @org.jspecify.annotations.NullMarked
 package dev.goldberry.gpu.upscale;

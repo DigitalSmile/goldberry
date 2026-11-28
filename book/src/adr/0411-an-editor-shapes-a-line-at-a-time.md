@@ -151,7 +151,7 @@ told to draw, under a transform it never sees; the rows on screen are the
 caller's arithmetic, and a class that guessed at them would clip a board's sticky
 at a zoom it knew nothing about. So the raster is still proportional to the text,
 the caller clips as it already must, and `viewportHeight`
-([ADR-0410](0410-a-page-is-the-callers-height.md)) is deliberately **not** read
+([ADR-0410](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0410-a-page-is-the-callers-height.md)) is deliberately **not** read
 here: it is how tall the viewport is, not where it is.
 
 ## Consequences

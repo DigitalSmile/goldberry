@@ -7,7 +7,7 @@ import java.util.Arrays;
 ///
 /// A full-scale sine at a bin's centre reads 0 dB in that bin.
 ///
-/// Read more: [Media](https://goldberry.dev/docs/components/media.html).
+/// Read more: [Microphone](https://goldberry.dev/docs/components/microphone.html).
 public final class Spectrum {
 
     private final double[] decibels;

@@ -4,6 +4,6 @@
 ///
 /// Not exported. [dev.goldberry.gpu.raytrace.RayTracer] is its one caller.
 ///
-/// Read more: [The GPU canvas](https://goldberry.dev/docs/components/gpu.html).
+/// Read more: [Ray tracing](https://goldberry.dev/docs/components/gpu.html#ray-tracing).
 @org.jspecify.annotations.NullMarked
 package dev.goldberry.gpu.raytrace.tier;

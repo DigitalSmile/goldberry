@@ -5,7 +5,7 @@ Date: 2026-09-05
 ## Status
 
 Accepted. Closes the `TODO.md` entry opened by
-[ADR-0111](0111-a-text-box-is-painted-inside-its-padding.md), and takes one of the
+[ADR-0111](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0111-a-text-box-is-painted-inside-its-padding.md), and takes one of the
 two things `stack` is blocked on.
 
 ## Context

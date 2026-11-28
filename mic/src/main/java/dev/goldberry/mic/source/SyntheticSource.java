@@ -19,7 +19,8 @@ import dev.goldberry.log.Logs;
 /// block's [SampleBlock#nanoTime()] is the source's own clock, counted from
 /// zero by the frames delivered.
 ///
-/// Read more: [Media](https://goldberry.dev/docs/components/media.html).
+/// Read more:
+/// [Testing without a microphone](https://goldberry.dev/docs/components/microphone.html#testing-without-a-microphone).
 public final class SyntheticSource implements SampleSource {
 
     private static final Logger LOG = Logs.of(SyntheticSource.class);

@@ -36,6 +36,11 @@ TABBABLE = {"kdl", "java", "css"}
 # What each widget's picture shows, in the light shade; the dark one is the
 # same scene. Keyed by the markup name. The caption follows the alt text.
 ALT = {
+    "camera-view": ("Two camera previews displaying No camera", "The fallback while a camera source is unavailable."),
+    "rich-input": ("A rich input field with a Message placeholder", "An empty rich input ready for a message."),
+    "svg-view": ("A leaf silhouette drawn from an inline SVG", "An inline SVG whose fill follows the view's text colour."),
+    "rich-text": ("Two lines showing styled Bleeding and Order keywords", "Styled runs inside a paragraph."),
+
     "button": ("Five buttons in a row: Save, New with a plus icon in the accent, Delete in red, Later greyed out, and What is this? as a link", "The five variants. Each is a class, not a constructor argument."),
     "badge": ("Three badges: a count of 3, offline in red, and passing in green", "A count, a danger badge and a success badge bound to a value."),
     "chip": ("Four chips: Unread filled because it is selected, Live outlined with a green dot, java with a tag icon and a dismiss cross, and Sealed greyed out", "A selected chip, an outlined one with a dot, one with an icon and a dismiss, and a disabled one."),

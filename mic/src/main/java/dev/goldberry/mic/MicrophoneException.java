@@ -7,7 +7,7 @@ import org.jspecify.annotations.Nullable;
 /// A microphone could not be listed or opened: no audio driver, a device that
 /// went away between the list and the open, a format it refuses.
 ///
-/// Read more: [Media](https://goldberry.dev/docs/components/media.html).
+/// Read more: [Microphone](https://goldberry.dev/docs/components/microphone.html).
 public final class MicrophoneException extends RuntimeException {
 
     @Serial

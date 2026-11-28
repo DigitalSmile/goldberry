@@ -22,7 +22,7 @@ then gave it to exactly one caller. Its own last-but-one consequence says so:
 
 `Host` had five popup overloads. Four of them take a `LogicalRect`, and they are
 the ones that accumulated the parameters: a floor under the width for a dropdown
-([ADR-0145](0145-a-dropdown-is-as-wide-as-what-it-drops-from.md)), a `Fit` so
+([ADR-0145](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0145-a-dropdown-is-as-wide-as-what-it-drops-from.md)), a `Fit` so
 content taller than the screen can be handed back wrapped in a viewport
 ([ADR-0179](0179-a-popup-says-what-it-measured.md)). The fifth takes a `String`
 and takes nothing else. So a caller with a name and a viewport had to choose, and

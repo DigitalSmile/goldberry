@@ -5,7 +5,7 @@ Date: 2026-08-24
 ## Status
 
 Accepted. Corrects the second half of
-[ADR-0193](0193-a-canvas-is-a-second-clip-depth.md), which got the clip right and
+[ADR-0193](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0193-a-canvas-is-a-second-clip-depth.md), which got the clip right and
 was silent about the matrix.
 
 ## Context

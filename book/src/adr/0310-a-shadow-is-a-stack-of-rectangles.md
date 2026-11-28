@@ -5,8 +5,8 @@ Date: 2026-09-14
 ## Status
 
 Accepted. Reverses the "no `box-shadow`" half of
-[ADR-0164](0164-elevation-is-an-edge-and-a-closed-section-is-absent.md) and
-[ADR-0166](0166-a-raised-thing-is-told-apart-by-its-edge.md), both of which named
+[ADR-0164](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0164-elevation-is-an-edge-and-a-closed-section-is-absent.md) and
+[ADR-0166](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0166-a-raised-thing-is-told-apart-by-its-edge.md), both of which named
 adding it as an alternative and turned it down. The edge those records built stays
 — `--gb-border-strong` is still what tells a card apart — and it is now an edge
 *and* a shadow rather than an edge standing in for one.
@@ -114,7 +114,7 @@ depends entirely on how light that is. `rgba(0, 0, 0, 0.16)` is a clear soft edg
 on nord-light's `#eceff4` and very nearly nothing on nord-0. An application
 picking the number would pick one number and be wrong on one theme — which is
 precisely the mistake `--gb-surface-2` cost three widgets
-([ADR-0245](0245-the-second-surface-stays-and-says-so.md)).
+([ADR-0245](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0245-the-second-surface-stays-and-says-so.md)).
 
 So the **alpha** differs between the two files, by roughly two and a half times.
 The **geometry** does not: an object 8px off the page throws the same shape

@@ -34,7 +34,7 @@ import dev.goldberry.text.spell.SpellChecker;
 /// checker keeps scratch buffers. A check takes microseconds, and the fields ask
 /// from one background thread at a time.
 ///
-/// Read more: [Fields and forms](https://goldberry.dev/docs/components/forms.html#text-input).
+/// Read more: [Spell checking](https://goldberry.dev/docs/components/forms.html#spell-checking).
 public final class HunspellChecker implements SpellChecker {
 
     /// How long a suggestion may search, in milliseconds.

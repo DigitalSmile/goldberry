@@ -262,7 +262,7 @@ where pictures change. Tests are written with the code, not after it.
 | `docs/gaps/goldberry-gaps-plan.md` §8, §10 | T-25's row and the log | plan written |
 | `docs/gaps/answers-tessera.md` | T-25's answer when it lands | done |
 | `docs/snapshot/adr/` | ADR-0733 (D1–D9), ADR-0734 (phase 1), ADR-0735 (phase 2), ADR-0736 (phase 3), ADR-0737 (phase 4), ADR-0738 (phase 5), ADR-0739 (phase 6) | done |
-| `docs/snapshot/changelog-breaking-changes.md` | `ComputedStyle.textDecoration()`'s type, one more component on `TextFlow`, `SpanPaint` and `MarkStyle` | done (phase 1) |
+| [`docs/snapshot/changelog-breaking-changes.md`](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/docs/snapshot/changelog-breaking-changes.md) | `ComputedStyle.textDecoration()`'s type, one more component on `TextFlow`, `SpanPaint` and `MarkStyle` | done (phase 1) |
 | `docs/snapshot/` guide pieces | styling (`guide-styling-text-decoration.md`), forms (`components-forms-spelling.md`) | done |
 | `docs/status.md` | a line per phase | done |
 
@@ -301,7 +301,7 @@ where pictures change. Tests are written with the code, not after it.
   Tests are at 1x only. The painter works in logical units and the frame
   scales it, so the 2x and right-to-left goldens wait for phase 3's fields.
   ADR-0733 (the decisions) and ADR-0734 (phase 1) are parked, and the guide
-  piece is `docs/snapshot/guide-styling-text-decoration.md`. Next: phase 2,
+  piece is [`docs/snapshot/guide-styling-text-decoration.md`](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/docs/snapshot/guide-styling-text-decoration.md). Next: phase 2,
   the SPI.
 - **2026-11-22, phase 1 committed** as `7c131331`.
 - **2026-11-22, phase 2 done.** `dev.goldberry.text.spell` is exported from
@@ -382,7 +382,7 @@ where pictures change. Tests are written with the code, not after it.
   to 93 ms warm, a check 0.6 to 10 µs a word, a suggestion 12 to 38 ms. The
   search index and 57 pictures (the sidebar's and Home's counts) were
   retaken. The guide section is parked as
-  `docs/snapshot/components-forms-spelling.md`, and its `kdl` inflates.
+  [`docs/snapshot/components-forms-spelling.md`](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/docs/snapshot/components-forms-spelling.md), and its `kdl` inflates.
   Tessera's answer is written. ADR-0739 is parked. **Open:** a hand check of
   the right-click menu on each desktop, and a native-image run of the
   Spelling card.
@@ -408,7 +408,7 @@ dictionary. A right-click on the title corrected `jorney` and one undo
 restored it. After scrolling to the card, Shift+F10 opened the popup at
 y=1688 on a 1250-pixel-high X11 display.
 `HostedWindow` now anchors the popup to the field's painted bounds, as
-specified in [ADR-0208](../book/src/adr/0208-a-context-menu-answers-the-keyboard.md).
+specified in [ADR-0208](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0208-a-context-menu-answers-the-keyboard.md).
 
 The rebuilt GraalVM CE 25.4 native image passed the same check under Xvfb.
 Shift+F10 opened the title menu at y=539, and the Menu key opened the note

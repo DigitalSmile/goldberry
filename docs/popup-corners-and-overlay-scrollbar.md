@@ -17,7 +17,7 @@ and the tab strip's bar are unchanged.
 
 - `ScrollGutterTest.overlaySize` pins 8px and 4px.
 - `docs/design-system.md` §2.4 updated. The guide's numbers are parked in
-  `docs/snapshot/layout-scroll-overlay-size.md`.
+  [`docs/snapshot/layout-scroll-overlay-size.md`](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/docs/snapshot/layout-scroll-overlay-size.md).
 
 ## 2. Black corners on popups
 

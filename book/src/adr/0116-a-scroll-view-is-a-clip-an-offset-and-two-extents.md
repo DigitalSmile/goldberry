@@ -8,8 +8,8 @@ Accepted. Builds on [ADR-0114](0114-a-clip-is-a-rectangle-the-painter-carries.md
 (the clip), [ADR-0115](0115-a-wheel-reports-a-fraction-and-a-detent.md) (the
 wheel) and [ADR-0068](0068-the-transform-stack-is-java-side.md) (the transform
 stack). Answers the geometry question
-[ADR-0080](0080-a-value-is-measured-along-a-part.md) and
-[ADR-0097](0097-a-selection-that-travels-needs-a-geometry.md) both stopped at.
+[ADR-0080](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0080-a-value-is-measured-along-a-part.md) and
+[ADR-0097](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0097-a-selection-that-travels-needs-a-geometry.md) both stopped at.
 
 ## Context
 
@@ -44,7 +44,7 @@ scroll               the viewport. Clips, takes the wheel and the keys
 
 `scroll` itself is a **composition node**: stateful, styling nothing, holding
 the offset. `scroll` as a CSS type is the viewport it builds, for exactly
-[ADR-0109](0109-a-tab-arrives-and-departs-on-the-frame-clock.md)'s reason — a
+[ADR-0109](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0109-a-tab-arrives-and-departs-on-the-frame-clock.md)'s reason — a
 stateful widget that was also styled would put two `scroll` nodes in the cascade,
 one inside the other, and every rule would apply to both.
 

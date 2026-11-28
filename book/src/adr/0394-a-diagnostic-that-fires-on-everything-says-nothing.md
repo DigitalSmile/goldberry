@@ -6,7 +6,7 @@ Date: 2026-09-18
 
 Accepted. Re-scopes the overflow watch of
 [ADR-0375](0375-a-box-that-does-not-fit-says-so.md) and the nested-viewport
-notice of [ADR-0251](0251-a-widget-may-read-a-token-and-a-nested-scroller-is-named.md), and moves
+notice of [ADR-0251](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0251-a-widget-may-read-a-token-and-a-nested-scroller-is-named.md), and moves
 the resize and popup chatter of the window layer down a level.
 
 ## Context

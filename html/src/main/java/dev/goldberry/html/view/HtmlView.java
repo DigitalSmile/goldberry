@@ -94,6 +94,10 @@ import dev.goldberry.widgets.markup.Wiring;
 /// already exists — wrapping one in the other here would take away the choice of
 /// whether the scrollbar belongs round the page or round the pane it sits in.
 ///
+/// Styles can justify wrapped prose and enable automatic hyphenation with
+/// `hyphens: auto` and an English `lang`. Soft hyphens provide explicit
+/// breaks in any language. Copying a selection preserves its source text.
+///
 /// Read more: [HTML view](https://goldberry.dev/docs/components/content.html#html-view).
 ///
 /// @param document what to render when nothing is bound — and what a bound view falls

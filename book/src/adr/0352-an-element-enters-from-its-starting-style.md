@@ -6,9 +6,9 @@ Date: 2026-09-17
 
 Accepted. Extends [ADR-0067](0067-motion-is-an-overlay-on-a-frame-clock.md).
 Builds `design-system.md` §3.1's `button[float]` entrance, which
-[ADR-0347](0347-an-icon-only-button-is-a-circle-and-float-is-a-place.md) left
+[ADR-0347](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0347-an-icon-only-button-is-a-circle-and-float-is-a-place.md) left
 unbuilt. The way out it left unbuilt is built by
-[ADR-0355](0355-a-button-leaves-a-field-counts-both-paddings-and-a-floor-starts-on-its-first-frame.md).
+[ADR-0355](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0355-a-button-leaves-a-field-counts-both-paddings-and-a-floor-starts-on-its-first-frame.md).
 
 ## Context
 

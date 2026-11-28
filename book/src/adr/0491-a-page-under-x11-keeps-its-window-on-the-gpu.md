@@ -9,7 +9,7 @@ Accepted. Amends
 rule that a window with an embedded page stays on the CPU. Relates to
 [ADR-0442](0442-a-page-is-a-child-window-where-the-window-system-allows-one.md),
 [ADR-0445](0445-a-page-is-not-shown-before-it-can-be-seen.md)
-and [ADR-0046](0046-what-present-actually-does.md).
+and [ADR-0046](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0046-what-present-actually-does.md).
 
 ## Context
 

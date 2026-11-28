@@ -32,6 +32,25 @@ chooses `START`, `CENTER` or `END` along the anchor, and `.gap(float)` the
 distance. A popup is light-dismissed by default: a press in the owner window
 or `Escape` closes it, and `popup.close()` does from Java.
 
+A popup's contents are the root of a tree of their own, so nothing inherits
+into them. Selectors still reach in from where the popup was opened: a
+descendant or child combinator in an application's stylesheet steps out of the
+popup's root into the widget that opened it, and on up the window. A popup
+opened against an id is opened from the widget with that id, a context menu
+from the widget that was right-clicked, a tooltip from the widget it describes,
+a submenu from its row, and a `select`'s list or a picker's panel from the
+control itself.
+
+```css
+.toolbar > popover { padding: 4px }
+.sidebar menu item { min-height: 32px }
+```
+
+A popup opened against a rectangle names no widget. `OpenedFrom.call(context,
+() -> host.popup(...))` names one. The rules follow the opener while the popup
+is open, so a class added to the toolbar restyles a popover already showing.
+The toolkit's own stylesheet does not reach in.
+
 ## `dialog`
 
 A modal: a veil over the window, a panel with a title and buttons, and a focus
@@ -311,9 +330,8 @@ something else paints.
 | `id`, `class` | string | | The usual. Children are ignored. |
 
 The readings are `fps`, `refresh`, `late`, `paint`, `build`, `style`, `layout`,
-`raster`, `upload`, `acquire` and `submit`. `stages` is the first eight, which
-is what `Hud.stages()` builds. `present` is the GPU canvas's set. A word that
-is not one of them is refused.
+`raster`, `upload`, `acquire`, `submit`, `layers` and `pacing`. `layers` is the GPU
+layers' own rendering time, judged against a quarter of a frame. `pacing` shows the present mode and effective frame cap.
 
 **Styling**
 

@@ -5,7 +5,7 @@ Date: 2026-08-20
 ## Status
 
 Accepted. Finishes `docs/core-widgets.md` §5 with `split-pane` and `carousel`,
-the two containers [ADR-0164](0164-elevation-is-an-edge-and-a-closed-section-is-absent.md)
+the two containers [ADR-0164](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0164-elevation-is-an-edge-and-a-closed-section-is-absent.md)
 left.
 
 ## Context
@@ -28,7 +28,7 @@ predict from the description.
 
 **The gesture is a translation, not a position.** A slider reads its value
 straight off the pointer, because the value *is* a position along a track
-([ADR-0079](0079-a-continuous-value-is-placed-by-ratio.md)). A divider cannot: the pointer is
+([ADR-0079](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0079-a-continuous-value-is-placed-by-ratio.md)). A divider cannot: the pointer is
 somewhere inside a six-point bar, and mapping that to a fraction of the pane would
 snap the divider so its centre jumped under the finger on every press — by up to
 three points, which is visible and feels broken.

@@ -4,7 +4,7 @@ package dev.goldberry.mic.source;
 /// [SyntheticSource] that makes them, which is what a test and a golden image
 /// draw from. The analysis and the widgets read this, and do not know which.
 ///
-/// Read more: [Media](https://goldberry.dev/docs/components/media.html).
+/// Read more: [Microphone](https://goldberry.dev/docs/components/microphone.html).
 public interface SampleSource {
 
     /// The rate and channel count of every block.

@@ -57,7 +57,7 @@ import dev.goldberry.widgets.panel.masonry.Masonry;
 /// everything else here is Java. The player is the application's, so the widgets
 /// and the cards share it and none of them owns it.
 ///
-/// FFmpeg may be absent, since the natives are a build of their own. Then the
+/// The Showcase can run without `libgoldberry-media`. Then the
 /// This build card says so, and picking a source says the loader's reason.
 ///
 /// Read more: [Audio and video](https://goldberry.dev/docs/components/media.html).

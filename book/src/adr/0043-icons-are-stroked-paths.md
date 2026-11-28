@@ -132,4 +132,4 @@ into whatever drew next — a bug that manifests as a hairline somewhere else.
   showcase does it. A cache keyed by `(name, size)` is the obvious follow-up and
   is deliberately not built until something rebuilds a widget tree, which is the
   same reason `ParagraphCache` has no consumer
-  ([ADR-0037](0037-what-the-text-path-costs.md)).
+  ([ADR-0037](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0037-what-the-text-path-costs.md)).

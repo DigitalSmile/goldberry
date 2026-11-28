@@ -10,7 +10,7 @@ import dev.goldberry.mic.source.SampleListener;
 /// Fed on the source's thread; [#spectrum()] is safe from any thread and
 /// transforms only when something new has been heard since the last call.
 ///
-/// Read more: [Media](https://goldberry.dev/docs/components/media.html).
+/// Read more: [Microphone](https://goldberry.dev/docs/components/microphone.html).
 public final class SpectrumAnalyzer implements SampleListener {
 
     private final SampleFormat format;

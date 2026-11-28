@@ -306,7 +306,7 @@ tooltip, a picture and an ordinary `Menu`, and the desktop's shell themes it,
 spaces it and clicks it. There is no markup node for it.
 
 ```java
-private Optional<BackendTray> tray = Optional.empty();
+private Optional<ShownTray> tray = Optional.empty();
 
 @Override public void start(Host host) {
     var menu = new Menu(
@@ -323,7 +323,7 @@ private Optional<BackendTray> tray = Optional.empty();
 }
 
 @Override public void stop() {
-    tray.ifPresent(BackendTray::close);
+    tray.ifPresent(ShownTray::close);
 }
 ```
 
@@ -334,7 +334,8 @@ private Optional<BackendTray> tray = Optional.empty();
 | `.icons(forLightShell, forDarkShell)` | Two pictures, named for the panel each sits on. The tray follows the desktop's theme while it is up, and shows the light-shell one where the desktop says nothing. |
 | `.tooltip(String)` | The hover text. |
 | `Trays.show(host, tray)` | Puts it up. Empty when this session has no notification area. |
-| `BackendTray.close()` | Takes it down. The tray outlives the process if you forget, so close it in `stop()`. |
+| `ShownTray.menu(Menu)` | Gives the menu new rows while the icon is up. The same shape changes in place; another shape replaces the rows under the same icon. |
+| `ShownTray.close()` | Takes it down and gives its accelerators back. The tray outlives the process if you forget, so close it in `stop()`. |
 
 Rows map as a desktop expects: a checkable `item` is a checkbox row, a nested
 `item` is a submenu, a disabled one is disabled. Icons and accelerators on rows

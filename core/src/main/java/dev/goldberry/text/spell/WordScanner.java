@@ -27,7 +27,7 @@ import java.util.Set;
 ///
 /// A piece of text here is what lies between two spaces.
 ///
-/// Read more: [Fields and forms](https://goldberry.dev/docs/components/forms.html#text-input).
+/// Read more: [Spell checking](https://goldberry.dev/docs/components/forms.html#spell-checking).
 public final class WordScanner {
 
     private WordScanner() {}

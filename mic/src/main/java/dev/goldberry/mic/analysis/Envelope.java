@@ -8,7 +8,7 @@ import java.util.Objects;
 /// An [EnvelopeTracker] keeps one of the last stretch heard; [#of] makes one
 /// of a whole clip, a voice message's say.
 ///
-/// Read more: [Media](https://goldberry.dev/docs/components/media.html).
+/// Read more: [Microphone](https://goldberry.dev/docs/components/microphone.html).
 public final class Envelope {
 
     private final float[] lowest;

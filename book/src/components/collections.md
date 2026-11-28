@@ -54,8 +54,24 @@ powers type-to-select.
 `--gb-list-row-height` from the cascade, so a compact density gets the right
 pitch. `virtualized(double)` names one. The list then builds only the rows a
 viewport can see, plus four either side, with a spacer above and below sized
-from the rest, so the showcase scrolls ten thousand rows. A list that is not
-virtualized builds every row.
+from the rest, so the showcase scrolls ten thousand rows. A list that is not virtualized builds every row.
+
+The row the keyboard is on is built too, however far the list is scrolled from
+it, so the next arrow key carries on from where the focus was.
+
+**Rows that are not one height are virtualized by measuring them.**
+`virtualized(RowHeights.estimating(64))` builds the same window, measures each
+row as it is laid out, and counts every row it has not built at the estimate,
+so a timeline of five thousand messages costs a window per frame. Heights are
+remembered by each item's identity, so rows prepended above keep theirs, and a
+change of width forgets them. When a row above the line being read turns out
+taller or shorter than it was counted, the enclosing `scroll` moves by the
+difference and the line stays where it was. A `scroll` with `anchor="end"` or
+`preserve-on-prepend` does that correcting itself. `Home`, `End` and
+type-to-select scroll the row they reach to the top. The rows carry the class
+`measured` and are as tall as their content, never shorter than
+`--gb-list-row-height`. Space rows with padding, because a row's height is its
+border box and a `margin` or a `gap` between rows is not counted.
 
 > [!WARNING]
 > A virtualized list's `list-row` height must be the pitch it was told. When a
@@ -82,6 +98,8 @@ Nothing else is read, and children are ignored.
 | `selected(String, Consumer<String>)` | The same for a single selection. |
 | `text(Function<T, String>)` | What type-to-select matches. |
 | `virtualized()`, `virtualized(double)` | Build only the visible window. |
+| `virtualized(RowHeights)` | Build only the visible window of rows that vary in height, measured as they are built. |
+| `sections(Function<T, String>, Function<String, Widget>)` | Headed runs of items, with the top one pinned. |
 | `itemMenu(Function<T, String>)` | A context-menu name per item. |
 
 In `MULTIPLE`, a plain press replaces the selection, `Ctrl` toggles the row,
@@ -99,9 +117,9 @@ class `selected` rather than a pseudo-class. The row height is
 
 | Key | Does |
 |---|---|
-| `Up`, `Down` | move focus between rows, without selecting |
+| `Up`, `Down` | move focus between rows, without selecting, and scroll the row into view. They wrap at the ends |
 | `Enter` | selects the focused row. `Ctrl+Enter` toggles, `Shift+Enter` ranges |
-| `Home`, `End` | the first and last item, widening the virtual window to reach them |
+| `Home`, `End` | the first and last item, scrolled into view |
 | letters | type-to-select, when `text` is set. One second between letters, repeat a letter to cycle |
 
 A right-click selects the row it is over before the context menu opens, unless

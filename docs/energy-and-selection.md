@@ -2,8 +2,8 @@
 
 Working notes and status for three fixes asked for together before going on.
 The records are ADR-0728 to ADR-0730, parked in `docs/snapshot/adr/`; the
-guide pieces are parked in `docs/snapshot/guide-styling-css-subset.md` and
-`docs/snapshot/guide-windows-activity.md`. Next free ADR: 0731.
+guide pieces are parked in [`docs/snapshot/guide-styling-css-subset.md`](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/docs/snapshot/guide-styling-css-subset.md) and
+[`docs/snapshot/guide-windows-activity.md`](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/docs/snapshot/guide-windows-activity.md). Next free ADR: 0731.
 
 ## Status
 

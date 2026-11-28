@@ -6,7 +6,7 @@ Date: 2026-09-23
 
 Accepted. Refines `docs/goldberry-media.md` §3, whose audio decode thread
 wrote to `SDL_PutAudioStreamData` directly. Adds one package to `:natives`'
-qualified exports, alongside [ADR-0461](0461-a-media-engine-binds-its-own-libraries.md).
+qualified exports, alongside [ADR-0461](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0461-a-media-engine-binds-its-own-libraries.md).
 
 ## Context
 

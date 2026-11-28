@@ -89,6 +89,10 @@ import dev.goldberry.widgets.markup.Wiring;
 /// and not a destination. Following one needs hover state per run, which is
 /// `html-view`'s work and is recorded in `docs/TODO.md`.
 ///
+/// Styles can justify wrapped prose and enable automatic hyphenation with
+/// `hyphens: auto` and an English `lang`. Soft hyphens provide explicit
+/// breaks in any language. Copying a selection preserves its source text.
+///
 /// Read more: [Markdown view](https://goldberry.dev/docs/components/content.html#markdown-view).
 ///
 /// @param document what to render when nothing is bound — and what a bound view

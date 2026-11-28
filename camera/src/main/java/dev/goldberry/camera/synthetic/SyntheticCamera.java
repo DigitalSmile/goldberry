@@ -33,7 +33,7 @@ import dev.goldberry.media.picture.Picture;
 /// [CameraStatus.Asking], from [#asking]), and [#approve], [#deny] and [#lose]
 /// move it as a person or a cable would. Only an active camera takes pictures.
 ///
-/// Read more: [Media](https://goldberry.dev/docs/components/media.html).
+/// Read more: [Testing without a camera](https://goldberry.dev/docs/components/camera.html#testing-without-a-camera).
 public final class SyntheticCamera implements Camera {
 
     /// The bars, left to right: white, yellow, cyan, green, magenta, red, blue,

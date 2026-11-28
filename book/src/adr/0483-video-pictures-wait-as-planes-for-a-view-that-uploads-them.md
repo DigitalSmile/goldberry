@@ -8,7 +8,7 @@ Accepted. `docs/gpu-plan.md`'s D8 and the first item of phase 6 (media phase
 4, GPU present). It refines
 [ADR-0463](0463-video-is-converted-as-it-is-decoded-and-paced-by-the-picture.md),
 whose consequences said the queue's slots are what GPU present changes, and it
-uses [ADR-0469](0469-a-video-track-is-switched-over-the-same-frame-queue.md)'s
+uses [ADR-0469](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0469-a-video-track-is-switched-over-the-same-frame-queue.md)'s
 seek.
 
 ## Context

@@ -9,8 +9,8 @@
 `knob` is the tenth control and the last of §3's rotary/linear family. On the
 face of it a slider bent into a circle: same `min`/`max`/`step`, same keyboard
 map, same `bind` and `change`. Every piece of machinery it needs looked like
-something [ADR-0079](0079-a-continuous-value-is-placed-by-ratio.md) and
-[ADR-0080](0080-a-value-is-measured-along-a-part.md) had already built.
+something [ADR-0079](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0079-a-continuous-value-is-placed-by-ratio.md) and
+[ADR-0080](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0080-a-value-is-measured-along-a-part.md) had already built.
 
 None of it was.
 
@@ -36,7 +36,7 @@ Three more gaps turned up behind it:
 - **Pointer events carried no modifiers**, anywhere — not in `PointerEvent`, not
   in the backend SPI, not from SDL. §3 asks for "×0.1 with fine modifier".
 - **Nothing had ever handled `Kind.WHEEL`.** The route had been live and tested
-  since [ADR-0061](0061-the-events-a-test-cannot-produce-are-pushed.md) and no
+  since [ADR-0061](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0061-the-events-a-test-cannot-produce-are-pushed.md) and no
   widget consumed it.
 
 ## Decision

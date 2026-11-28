@@ -11,7 +11,7 @@
 | On Linux | glibc 2.28 or newer. The Linux libraries are built in a `manylinux_2_28` container, so RHEL 8 and anything younger loads them |
 | A writable temporary directory | `libgoldberry` travels inside a jar and is unpacked to a temporary file on first use, because a shared object has to be a real file to be loaded. `-Dgoldberry.native.library=<path>` points at one already on disk, for a read-only or `noexec` temp |
 | No GPU | Frames are rasterized on the CPU. With `goldberry-gpu` on the module path a window presents through the GPU where a device exists and on the CPU where it does not |
-| No third-party Java libraries | The toolkit depends on nothing outside the JDK. SLF4J is the one API it logs through, and it binds no implementation |
+| Logging and optional engines | The toolkit uses SLF4J. Add a logging provider to see diagnostics. Optional modules can bring dependencies of their own |
 
 > [!IMPORTANT]
 > **On macOS the UI thread must be the process's first thread.** Launch with

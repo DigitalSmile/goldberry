@@ -3,7 +3,7 @@
 /// pictures, with JPEG's standard Huffman tables put in where a camera leaves
 /// them out. Not exported; the camera's capture thread is the one caller.
 ///
-/// Read more: [Media](https://goldberry.dev/docs/components/media.html).
+/// Read more: [Camera](https://goldberry.dev/docs/components/camera.html).
 @NullMarked
 package dev.goldberry.camera.mjpeg;
 

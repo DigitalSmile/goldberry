@@ -10,7 +10,7 @@ import java.util.Locale;
 /// A service, provided by an engine module and found by [SpellCheckers#load].
 /// `goldberry-spell` is the toolkit's own.
 ///
-/// Read more: [Fields and forms](https://goldberry.dev/docs/components/forms.html#text-input).
+/// Read more: [Spell checking](https://goldberry.dev/docs/components/forms.html#spell-checking).
 public interface SpellCheckerProvider {
 
     /// What the engine is called, for a log line.

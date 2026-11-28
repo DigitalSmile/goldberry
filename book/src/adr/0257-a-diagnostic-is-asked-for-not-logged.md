@@ -87,7 +87,7 @@ list in either case. What was invisible is that the rule does nothing.
 
 A `var()` naming a token nothing defines takes the whole declaration with it
 before the engine ever sees one, and the resolver already says so **once**, which
-is the shape [ADR-0243](0243-a-missing-token-is-a-message-not-a-stream.md)
+is the shape [ADR-0243](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0243-a-missing-token-is-a-message-not-a-stream.md)
 settled on. Saying it again here would be a second mechanism for one fault,
 disagreeing with the first the day either changes. A test asserts the silence so
 that the next reader finds the reason rather than the gap.

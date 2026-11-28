@@ -35,8 +35,7 @@ enum Framework {
     private static final Linker LINKER = Linker.nativeLinker();
 
     /// Every descriptor linked so far, in the order linked, for the native-image
-    /// metadata `MediaForeignMetadata` writes, as `FfmpegDowncalls` records
-    /// `:media`'s.
+    /// metadata written by `MediaForeignMetadata`.
     private static final Set<FunctionDescriptor> LINKED = new LinkedHashSet<>();
 
     private final String name;

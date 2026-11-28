@@ -59,7 +59,7 @@ import dev.goldberry.widgets.markup.Wiring;
 /// `rich-text-selection` part's `background`. The selection is this
 /// paragraph's alone, and a press anywhere in it starts a new one.
 ///
-/// Read more: [Text and links](https://goldberry.dev/docs/components/text.html#text).
+/// Read more: [`rich-text`](https://goldberry.dev/docs/components/text.html#rich-text).
 ///
 /// @param runs       the stretches, in reading order
 /// @param selectable whether the words can be selected and copied

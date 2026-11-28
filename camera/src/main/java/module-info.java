@@ -4,7 +4,7 @@
 /// `dev.goldberry.camera.backend` is not exported: SDL's vocabulary stops
 /// there.
 ///
-/// Read more: [Media](https://goldberry.dev/docs/components/media.html).
+/// Read more: [Camera](https://goldberry.dev/docs/components/camera.html).
 module dev.goldberry.camera {
 
     requires dev.goldberry.common;

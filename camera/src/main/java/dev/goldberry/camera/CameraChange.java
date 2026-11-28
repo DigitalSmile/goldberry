@@ -2,7 +2,7 @@ package dev.goldberry.camera;
 
 /// A camera plugged in or taken away, as [Cameras#onChange] tells it.
 ///
-/// Read more: [Media](https://goldberry.dev/docs/components/media.html).
+/// Read more: [Camera](https://goldberry.dev/docs/components/camera.html).
 public sealed interface CameraChange {
 
     /// The camera that came or went.

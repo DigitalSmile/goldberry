@@ -5,7 +5,7 @@ Date: 2026-08-23
 ## Status
 
 Accepted. Closes two entries in `book/src/TODO.md` — the menu that capped itself
-by estimate ([ADR-0118](0118-a-popup-that-does-not-fit-scrolls.md)) and the
+by estimate ([ADR-0118](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0118-a-popup-that-does-not-fit-scrolls.md)) and the
 `select` whose list was clamped rather than scrolled
 ([ADR-0141](0141-a-select-is-a-closed-control-and-a-list.md)).
 

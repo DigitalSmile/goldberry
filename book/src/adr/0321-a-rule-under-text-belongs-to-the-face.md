@@ -74,7 +74,7 @@ response that is certainly wrong.
 
 **The rule follows the glyphs, not the box.** It is as long as the line, indented
 with it under `text-align` (`TextAlign.indentOf`, one implementation —
-[ADR-0318](0318-a-line-starts-where-the-paint-says-it-does.md)), and absent from a
+[ADR-0318](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0318-a-line-starts-where-the-paint-says-it-does.md)), and absent from a
 blank line, which has no glyphs to mark. An **ellipsised** line is ruled across its
 mark, because the mark is part of the line: a rule that stopped short of its own `…`
 reads as two words, one of them underlined.

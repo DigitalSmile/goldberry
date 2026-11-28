@@ -188,7 +188,9 @@ stack id="portrait" {
 
 </div>
 
-An absolute child is placed against the nearest ancestor that is not `static`, from its border box. `inset` takes the same one-to-four shorthand as `padding`. `overflow: hidden` clips. `scroll` and `auto` size the same as `hidden` and differ only in whether a `scroll` viewport offers bars. A `stack` sets `position: absolute` on its later children itself.
+An absolute child is placed against the nearest ancestor that is not `static`, from its border box. `inset` takes the same one-to-four shorthand as `padding`. `overflow: hidden` clips the children to the content box. With a
+`border-radius`, it also cuts them to the curve inside the border, so a picture
+in a 34px box with `border-radius: 17px` is a circle. `scroll` and `auto` size the same as `hidden` and differ only in whether a `scroll` viewport offers bars. A `stack` sets `position: absolute` on its later children itself.
 
 ## Density and the size tokens
 
@@ -213,7 +215,7 @@ The other size tokens a layout reads do not move with density.
 | `--gb-field-label-width` | `120px` | A `field`'s label column |
 | `--gb-scroll-line` | `20px` | A `scroll`, as one wheel line and one arrow key |
 | `--gb-scrollbar-gutter` | `0px`, `12px` with `Scrollbars.ALWAYS` | The room a `scroll` reserves beside its content |
-| `--gb-scrollbar-size` | `10px`, `12px` with `Scrollbars.ALWAYS` | The bar's thickness |
+| `--gb-scrollbar-size` | `6px`, `12px` with `Scrollbars.ALWAYS` | The bar's thickness |
 
 A widget of your own that reads `var(--gb-control-height)` is compact-aware with no code. One that writes `32px` cannot be made so by anything in the density sheet.
 

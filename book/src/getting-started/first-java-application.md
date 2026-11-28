@@ -41,7 +41,7 @@ repositories {
 }
 
 dependencies {
-    implementation platform('dev.goldberry:goldberry-bom:2026.2')
+    implementation platform('dev.goldberry:goldberry-bom:2026.3')
     implementation 'dev.goldberry:goldberry'
     runtimeOnly 'dev.goldberry:goldberry-natives::linux-x64'
     runtimeOnly 'dev.goldberry:goldberry-natives::linux-aarch64'

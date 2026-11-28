@@ -108,6 +108,15 @@ class SiteTest {
     class Book {
 
         @Test
+        @DisplayName("loads the theme with the wider documentation pane")
+        void hasWideContentPane() {
+            assertAll(
+                    () -> assertTrue(Repository.read("book/book.toml").contains("theme/goldberry.css")),
+                    () -> assertTrue(Repository.read("book/theme/goldberry.css")
+                            .contains("--content-max-width: 1120px;")));
+        }
+
+        @Test
         @DisplayName("lists no record: the log is read on GitHub, not built into the book")
         void theLogIsNotInTheBook() {
             var summary = Repository.read("book/src/SUMMARY.md");
@@ -209,17 +218,16 @@ class SiteTest {
         @Test
         @DisplayName("rebuilds on every input the page is made from")
         void watchesItsInputs() {
-            assertAll(Stream.of("\"site/**\"", "\"book/**\"", "\"gradle.properties\"", "\".github/workflows/pages.yml\"")
+            assertAll(Stream.of("\"site/**\"", "\"book/**\"", "\"CHANGELOG.md\"", "\".github/workflows/pages.yml\"")
                     .map(path -> () -> assertTrue(text.contains("- " + path), "pages.yml does not watch " + path)));
         }
 
         @Test
-        @DisplayName("stamps the version gradle.properties declares, so it is typed once")
+        @DisplayName("uses the release version selected by the site build")
         void readsTheVersion() {
-            var declared = Pattern.compile("(?m)^goldberryVersion=\\S+$");
             assertAll(
-                    () -> assertTrue(text.contains("s/^goldberryVersion=//p' gradle.properties")),
-                    () -> assertTrue(declared.matcher(Repository.read("gradle.properties")).find()));
+                    () -> assertTrue(text.contains("node site/build.mjs _site \"\"")),
+                    () -> assertTrue(Repository.read("site/build.mjs").contains("\"CHANGELOG.md\"")));
         }
 
         @Test

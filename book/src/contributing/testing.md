@@ -74,6 +74,14 @@ The web view library, `libgoldberry-webview`, may be missing from a local build 
 
 GPU tests are tagged `gpu`, left out of `test`, and run by `:natives:gpuTest`, `:gpu:gpuTest`, `:media:gpuTest` and `:example:gpuTest` on the JVM's first thread, which macOS's Cocoa needs for a GPU device. They need a video driver with a Metal view or a Vulkan surface: the desktop's default, or `-Pgoldberry.gpu.videoDriver=offscreen` for lavapipe on a runner with no display, and never `dummy`. They skip without a device, and `-Pgoldberry.gpu.required=true` makes that a failure.
 
+Ray-tracing tests that use the independently opened Vulkan device run
+under `:gpu:test`. Select the software Vulkan device with
+`-Pgoldberry.raytracing.device=llvmpipe`. Use
+`-Pgoldberry.raytracing.required=true` on a runner that supports the test.
+
+The live tray suite opens and drives a desktop tray on macOS and Windows.
+Use `-Pgoldberry.tray.required=true` in a suitable desktop session.
+
 ## Goldens
 
 A golden compares a rendered frame against a committed PNG. **One** reference set serves every platform, compared with a per-channel tolerance of 2 of 256 and a cap of 2% of pixels allowed to differ at all. Both gates must pass. The rasterizer compiles its pipelines at run time for the CPU it finds, AVX2 on one runner and NEON on another, and the pipelines are not required to agree on the last bit of a blended subpixel. The tolerance absorbs antialiased edges and nothing else: a colour that changed or a box in the wrong place moves thousands of pixels by tens of levels.
@@ -155,19 +163,23 @@ No bridge exports the semantics tree to the platform, and the sweep does not nee
 
 | Workflow | Trigger | What it does |
 |---|---|---|
-| `linux.yml` | Pull request, and every push through `snapshot.yml` | The Java job: `build checkLicenses checkMarkdown` without the library, then the suite bound ahead of time, then the coverage report. The natives job builds `libgoldberry` inside a `manylinux_2_28` container, and the web view job its library on Ubuntu 22.04. The verify job runs `:natives:test`, the `:core`, `:widgets`, `:html` and `:emoji` suites with every golden, then the GPU tests on lavapipe, and `:example`'s tests, against the libraries it downloaded |
-| `macos.yml`, `windows.yml` | Pull request, and every push through `snapshot.yml` | One job: `:natives:cmakeBuild`, then `./gradlew build` against the library it made with `native.required` and `webview.required`, then the upload `publish.yml` packages. The GPU lanes run on macOS, not required |
+| `linux.yml` | Pull request, and every push through `snapshot.yml` | The Java job: `build checkLicenses checkMarkdown` without the library, then the suite bound ahead of time, then the coverage report. The natives job builds `libgoldberry` inside a `manylinux_2_28` container, and the web view job its library on Ubuntu 22.04. The verify job runs `:natives:test`, the `:core`, `:widgets`, `:html` and `:emoji` suites with every golden, then the GPU tests on lavapipe, and the Showcase tests against the downloaded libraries. The Showcase also runs for 120 frames under a headless Wayland compositor |
+| `macos.yml`, `windows.yml` | Pull request, and every push through `snapshot.yml` | One job: `:natives:cmakeBuild`, then `./gradlew build` against the library it made with `native.required` and `webview.required`, then the upload `publish.yml` packages. The live tray tests are required on Windows and on the macOS GPU lane |
 | `snapshot.yml` | Push to `master` | Calls `publish.yml`, which calls all three per-OS workflows and then uploads one `-SNAPSHOT` of every module to Central |
 | `release.yml` | A `v*` tag. A manual run rehearses into `mavenLocal` | The same chain as a signed release to a Central Portal deployment, after the licence check, then a pull request that bumps the version |
-| `showcase.yml` | A `v*` tag, or by hand | The GraalVM native image on three platforms, each run for 300 frames with its window resized a pixel a frame. On a tag, attached to a draft GitHub Release |
-| `media.yml` | A pull request touching `media/`, and the publish chain | The media engine's superbuild on macOS and Linux, and `:media`'s tests against what it built |
+| `showcase.yml` | A `v*` tag, or by hand | The native Showcase verifies its packaged libraries and presents 300 frames while resizing on Linux, macOS and Windows. On a tag, the executables are attached to the draft Release |
+| `media.yml` | A pull request touching `media/`, and the publish chain | Builds the media library for four targets and runs `:media` against the resulting libraries |
+| `vector.yml` | A pull request touching vector sources, and the publish chain | Builds SVG support for four targets and verifies the matching library on each |
 | `nightly.yml` | 03:40 UTC, when master has moved since the last nightly | PIT mutation testing and SpotBugs, and the Benchmarks workflow. Numbers to read, not gates to pass |
 | `benchmarks.yml` | Called by `nightly.yml`, or by hand with an optional `--tests` filter | Every module's benchmarks, one module at a time, and JMH on `:core` |
 | `codeql.yml` | Pull request, and weekly | The security and quality query suite |
 | `qodana.yml` | Pull request and push | IntelliJ's inspections, new findings against the baseline |
-| `pages.yml` | Push touching `site/` or `book/` | The landing page and this book |
+| `pages.yml` | Changes to the site, book or changelog, plus scheduled refreshes | Checks the landing page and builds it with this book |
 
 The per-OS workflows have no `push` trigger of their own. A commit builds each library once, through `publish.yml`, and the library that passed verification is the one published. `PublishWorkflowsTest` holds every workflow to it.
+
+A change to `site/` alone runs the Pages workflow. Changes to the book
+also run the tests that compare examples and screenshots with the code.
 
 **A failure names itself.** On a runner, every failed test and the build's own failure become check-run annotations, which the public API serves where a job log needs a login.
 

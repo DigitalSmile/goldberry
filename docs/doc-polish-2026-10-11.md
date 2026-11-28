@@ -52,5 +52,5 @@ site to change. This file is the working notes and the status.
 
 - Retake the four remaining 1× pictures at 2× in both shades.
 - The CSS batch in the tree at the same time (ADR-0600 to 0604) parks
-  `docs/snapshot/guide-styling-css-subset.md` for `guide/styling.md`, which
+  [`docs/snapshot/guide-styling-css-subset.md`](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/docs/snapshot/guide-styling-css-subset.md) for `guide/styling.md`, which
   this pass edited; merge by heading at release.

@@ -104,7 +104,7 @@ which is exactly the cost §1.7's whitelist is a closed enum to refuse.
 The percentage is a proportion of the **moving box** — CSS's rule, and here it is
 the convenient one: the bar's own width is the natural unit for its travel. That
 is the same rule that made `translate` *unable* to place a slider's thumb
-([ADR-0079](0079-a-continuous-value-is-placed-by-ratio.md)). Two controls, one
+([ADR-0079](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0079-a-continuous-value-is-placed-by-ratio.md)). Two controls, one
 rule, opposite conclusions, and the difference is only that one of them has a
 thumb sharing its track.
 

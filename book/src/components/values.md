@@ -64,6 +64,10 @@ each key step, for work that should not run per drag step, such as a media
 seek. In Java, `spans(List<Slider.Span>)` marks stretches of the range in the
 groove, such as a seek bar's buffered ranges. A document cannot write them.
 
+`marks(List<Double>)` notches points of the range across the groove, over the
+fill and under the thumb (`slider-mark`, `--gb-slider-mark-bg`), such as where
+a seek bar's chapters start. A document cannot write them either.
+
 ### Attributes
 
 | Attribute | Type | Default | What it does |

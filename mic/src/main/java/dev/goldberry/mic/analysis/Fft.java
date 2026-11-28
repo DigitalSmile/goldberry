@@ -6,7 +6,7 @@ package dev.goldberry.mic.analysis;
 /// Not thread-safe: one transform at a time. Allocation-free after
 /// construction, so it can run once a block on a source's thread.
 ///
-/// Read more: [Media](https://goldberry.dev/docs/components/media.html).
+/// Read more: [Microphone](https://goldberry.dev/docs/components/microphone.html).
 public final class Fft {
 
     private final int size;

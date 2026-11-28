@@ -11,8 +11,8 @@
 
 :root {
     /* mdBook sets html to 62.5%, so 1rem is 10px. Sizes below are in px. */
-    /* A reading column: about 80 characters of body text. */
-    --content-max-width: 860px;
+    /* A cap for the reading pane. mdBook shrinks it to the room available. */
+    --content-max-width: 1120px;
     --sidebar-target-width: 320px;
     --mono-font: "JetBrains Mono", ui-monospace, "Cascadia Code", Menlo, "DejaVu Sans Mono", monospace;
     --sans-font: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;

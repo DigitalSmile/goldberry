@@ -8,7 +8,7 @@ Accepted. Answers the TODO.md entry "`customPropertiesFor` still walks to the
 root", which cited [ADR-0070](0070-the-cascade-resolves-invalidated-nodes.md).
 Keeps [ADR-0152](0152-the-cascade-looks-at-rules-that-could-match.md)'s cache
 and changes only what a node does on a miss. Measured first, per
-[ADR-0045](0045-a-frame-is-not-a-benchmark-iteration.md).
+[ADR-0045](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0045-a-frame-is-not-a-benchmark-iteration.md).
 
 ## Context
 

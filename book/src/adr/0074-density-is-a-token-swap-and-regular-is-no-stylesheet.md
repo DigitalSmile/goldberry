@@ -181,7 +181,7 @@ Two things bound the trade:
   because the density a `list` will have to honour is decided here rather than
   there, and an application building its own rows today has the token it would
   otherwise hard-code. That is the same argument
-  [ADR-0037](0037-what-the-text-path-costs.md) made for `ParagraphCache`, which
+  [ADR-0037](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0037-what-the-text-path-costs.md) made for `ParagraphCache`, which
   shipped a year of frames before anything called it.
 - **Open: nothing detects the user's preference.** An application that knows sets
   it, exactly as with reduced motion

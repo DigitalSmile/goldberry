@@ -6,8 +6,8 @@
   [ADR-0216](0216-a-corner-is-four-numbers-and-a-lint-reads-values-too.md)
   for the unknown property and the lint nobody ran.
 - **Date:** 2026-10-02
-- **Relates to:** [ADR-0215](0215-a-property-the-engine-drops-is-a-rule-that-does-nothing.md),
-  [ADR-0243](0243-a-missing-token-is-a-message-not-a-stream.md),
+- **Relates to:** [ADR-0215](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0215-a-property-the-engine-drops-is-a-rule-that-does-nothing.md),
+  [ADR-0243](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0243-a-missing-token-is-a-message-not-a-stream.md),
   [ADR-0526](0526-a-media-query-is-asked-of-the-window.md),
   [ADR-0528](0528-a-node-knows-its-place-among-its-siblings.md),
   `docs/goldberry-gaps.md` #4 and #17

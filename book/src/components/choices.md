@@ -338,9 +338,10 @@ The children are `option` nodes.
 - Pseudo-classes on the bar: `:disabled`.
 
 Height 32, segment padding 12, radius 8 on the outer corners and 0 between,
-in `body-strong`. Segments are equal, each exactly `1/n` of the bar, so the
-indicator travels by a percentage and the bar takes the width it is given. A
-label that does not fit its segment is cut with an ellipsis.
+in `body-strong`. Segments are equal, each exactly `1/n` of the bar, so the indicator travels by a
+percentage. Each is as wide as the widest segment's label, so a bar that nothing
+sizes is as wide as its segments. A column that stretches it, or a `width`,
+still sizes it, and the segments share what they are given equally.
 
 ### Keyboard
 

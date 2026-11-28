@@ -1,6 +1,6 @@
 # Text, fonts and icons
 
-<p class="gb-lede">Two embedded typefaces, an optional emoji face, 1544 stroked icons, and an image that is a value: what an application needs from the text and picture stack, one sample each.</p>
+<p class="gb-lede">Two embedded typefaces, an optional emoji face, bundled stroked icons, and an image that is a value: what an application needs from the text and picture stack, one sample each.</p>
 
 By the end of this chapter you can open a font and measure a string, ship a
 face of your own, name an icon from markup, draw emoji, put a caret on a
@@ -112,25 +112,95 @@ face. `fonts.unreadable()` lists them, for an application that would rather
 refuse to start.
 `FontSource.of(family, weight, style, bytes)` takes bytes already in hand.
 
-## Paragraphs
+A stylesheet may ship a face too, with `@font-face`:
 
-```java
-var prose = Paragraph.of(font, "Prose that has to fit somewhere.");
-TextLayout lines = prose.layout(240);                 // wrapped at 240 logical px
-prose.paint(frame, 16, 16, 240, 0xFFECEFF4);
+```css
+@font-face {
+  font-family: "Forum";
+  src: url("fonts/Forum-Regular.ttf") format("truetype");
+  font-weight: 400;
+}
 ```
 
-A `Paragraph` is shaped once. Every re-wrap after that is arithmetic over the
-glyphs shaping produced, which is what makes it affordable to answer a layout
-pass from inside it.
-A widget never calls `Paragraph.of` itself: `Paints.Context.paragraph(style,
-text)` shapes through a cache and returns the same instance each frame for
-the same text, which the retained render tree relies on.
+A renderer adds the faces its sheets name to the window's book when it is
+built, as if `Application.fonts()` had answered them, and `font-family:
+Forum` then finds them. In a sheet read with `Stylesheet.resource`, `src` is a
+file beside the sheet; otherwise it is a `classpath:` address or a file path.
+TrueType and OpenType files are read; `local()` and WOFF are passed over for
+the next source in the list. `font-weight` is a number, `normal` or `bold`,
+and `font-style` is `normal` or `italic`.
 
-Right-to-left text is shaped in logical order and therefore drawn mirrored.
-`isBidiApproximate()` says when that happened. It is an approximation that
-says so rather than a refusal.
-Style runs within one paragraph are not built.
+### Fallback faces
+
+```java
+@Override public List<FallbackSource> fallbacks() {
+    return List.of(
+            FallbackSource.of(face("Noto Sans SC", "fonts/NotoSansSC-Regular.otf"),
+                    UnicodeScript.HAN, UnicodeScript.HIRAGANA, UnicodeScript.KATAKANA
+            ),
+            FallbackSource.of(face("Noto Sans Arabic", "fonts/NotoSansArabic-Regular.ttf"),
+                    UnicodeScript.ARABIC
+            ),
+            FallbackSource.of(face("Noto Sans Math", "fonts/NotoSansMath-Regular.ttf"))
+    );
+}
+
+private static FontSource face(String family, String file) {
+    return FontSource.stream(family, 400, BundledFont.Style.UPRIGHT, () -> MyApp.class.getResourceAsStream(file));
+}
+```
+
+A name typed in a script the design system's faces lack is drawn in the
+first fallback that has its characters, at the size and on the line of the
+text around it. Without one it is a row of `.notdef` boxes. A fallback is not
+a family a stylesheet names: `font-family: Inter` stays Inter for every
+character Inter has, and only the characters it lacks look further.
+
+**The face's own `cmap` decides.** Every face's characters are read once, when
+it opens, and a paragraph checks its text against them before shaping. Text
+the face covers is shaped exactly as it was, and a paragraph with no
+uncovered character never opens a fallback. The scripts after the source are
+a hint read before the face is opened, so an Arabic name does not open a Han
+face to learn that it has no Arabic. Characters in no script of their own,
+such as punctuation, digits and the mathematical letters, are never ruled out
+by a hint, and a source with no scripts is opened for anything.
+
+**A run stays whole.** A letter and the marks on it go to one face, and a word
+of Arabic or a name in Han is shaped as one run, spaces included, so it joins
+and spaces as it should. Right-to-left text is still shaped in logical order
+and drawn mirrored, as in any other face.
+
+**The line is the font's.** Line height, ascent and underlines are the
+font's that the stylesheet chose. A fallback glyph that is taller may reach
+past the line box, as it can in a browser. Carets, selection and clicks work
+across a fallback run as across any other.
+
+**Order, weight and style.** Fallbacks are searched in the order given. Several
+sources with one family name are one fallback at several weights, and bold
+text takes the nearest weight by the rule `font-family` uses. Nothing is
+emboldened or slanted by the toolkit: a family shipped only in regular draws
+bold text in regular. An artifact can bring fallback faces as a
+`dev.goldberry.assets.FallbackFont` provider, searched after the
+application's. A font collection (`.ttc`) is not read: ship one face of it.
+A book opened by hand takes the list as `Fonts.bundled(shipped, fallbacks)`.
+
+## Paragraphs
+
+A paragraph has a base direction, and text in a right-to-left script is split
+into runs that each read their own way, placed in reading order on every
+line. `Paragraph.of(font, text)` takes each paragraph's direction from its
+first letter that has one; a widget's paragraph takes its style's `direction`
+and `unicode-bidi`.
+
+```java
+var label = Paragraph.of(font, "שלום, world", 0, 0, Directionality.RTL);
+double x = label.caretX(line.start(), line.end(), offset);   // where the caret is drawn
+List<Stretch> lit = label.stretchesOf(line.start(), line.end(), from, to);
+```
+
+A width is the same whichever way the runs are placed, so `widthBetween`
+sizes a box; where a caret or a highlight goes on a line is `caretX` and
+`stretchesOf`, and `offsetAt` is the caret nearest a click.
 
 ## Text scale
 
@@ -161,7 +231,7 @@ row {
 }
 ```
 
-The bundled icon set's 1544 icons ship in `goldberry-core` as path data on a 24 by 24 grid.
+The bundled icon set's 1,870 icons ship in `goldberry-core` as path data on a 24 by 24 grid.
 They are strokes, not fills: 2 px round-capped outlines, so an `Icon` carries
 a stroke width as well as a shape, and it is built pre-scaled to one size so
 nothing is transformed at draw time.
@@ -241,6 +311,21 @@ A `text-area` is also an editor. `gutter=#true` numbers the hard lines at
 the positions the wrap put them, and `.onEdit(...)` and `.edit(...)` hand a
 shortcut the caret as well as the text.
 
+Tell an editor how tall its box is with `viewportHeight` and it scrolls: a
+keystroke, a click or a drag that carries the caret past the box's edge moves the
+text by the least that shows the caret's line, and `paint` draws from there,
+clipped to the box. A wheel is `scrollBy(dy)`, which answers whether anything
+moved. Points stay in the text's own space, so a pointer handler adds
+`scrollTop()` to the pointer's y before calling `pointerAt`.
+
+*(For `book/src/guide/text.md`, `## Selection and editing`.)*
+
+Text can carry marks. A `MarkedText` is a string and its marks, each a kind
+over a range; `MarkedEdit` is the same value with a caret, the marked twin of
+`TextEdit`. Hand the canvas `Editor` a `MarkStyles` and it shapes marked words
+in their own fonts and takes the formatting keys; without one it keeps the
+marks and draws them as plain text.
+
 ## Images
 
 ```java
@@ -267,6 +352,17 @@ through the native library.
 In markup an `image` node takes `src=`, `srcset=`, `alt=`, `decorative=` and
 `fit=`, and is in [Canvas, images and QR codes](../components/drawing.md).
 
+`Image.decodeInto` decodes into memory the caller owns instead, such as a GPU
+transfer buffer or an atlas page being built, and returns the size. The
+function is asked for the memory once the size is known. `ChannelOrder.RGBA`
+swaps red and blue in the same pass; `BGRA` is an image's own order. Both are
+premultiplied.
+
+```java
+var size = Image.decodeInto(bytes, ChannelOrder.RGBA,
+        decoded -> PixelTarget.packed(transfer.map(decoded), decoded.width()));
+```
+
 ### The clipboard
 
 ```java
@@ -279,6 +375,14 @@ MIME type. One write offers several types in order, so pasting into your
 own application keeps a document's format and pasting into a chat gets a
 picture. A write is an offer: the platform asks for the bytes when somebody
 pastes.
+
+```java
+Subscription watching = host.clipboard().onChange(() -> paste.disabled(!host.clipboard().hasText()));
+```
+
+`onChange` says that the clipboard changed, whoever changed it, your own
+copies included. It does not say what to: ask `hasText()` or `types()`. A
+platform that cannot tell never calls it.
 
 ### A picture with no window
 
@@ -295,6 +399,38 @@ layer and no compositor: mount, lay out, tell each widget what size it came out 
 advance a virtual clock past the arrival transitions, and paint what settled.
 Two renders of one document are the same bytes. It is what
 [Testing an application](testing.md) builds on.
+
+## Words in the user's language
+
+`dev.goldberry.i18n` has CLDR's plural rules for every locale and ICU's
+message syntax, so a count reads right in any language:
+
+```java
+var files = IcuMessage.parse(
+        "{count, plural, one {# файл} few {# файла} many {# файлов} other {# файла}}"
+);
+files.format(Locale.forLanguageTag("ru"), Map.of("count", 21));   // "21 файл"
+
+PluralRules.of(Locale.ENGLISH, PluralType.ORDINAL).select(22);   // TWO: "22nd"
+```
+
+A message takes `{name}`, `{name, number}`, `plural` and `selectordinal`
+with `=0` cases, `offset:` and `#`, and `select`. Every plural and select
+needs an `other` case, and a message without one is refused when it is
+parsed.
+
+The toolkit's own words, a text field's Cut, Copy and Paste and the names a
+screen reader hears for close and dismiss buttons, are English until an
+application gives it a translation:
+
+```java
+Labels.use(ResourceBundle.getBundle("app.messages", locale));
+// app/messages_ru.properties:  goldberry.copy=Копировать
+```
+
+Each `ToolkitLabel` names its key. A word the bundle lacks stays English.
+Call it again when the user switches language, and restyle so open menus
+are rebuilt.
 
 ## Read more
 

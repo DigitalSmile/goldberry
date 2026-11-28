@@ -14,7 +14,7 @@ import dev.goldberry.mic.source.SampleFormat;
 /// @param buffer      how much recorded sound [Recording#read] can still take
 ///                    when the caller falls behind; older sound is dropped
 ///
-/// Read more: [Media](https://goldberry.dev/docs/components/media.html).
+/// Read more: [Microphone](https://goldberry.dev/docs/components/microphone.html).
 public record RecordingSpec(SampleFormat format, int blockFrames, Duration buffer) {
 
     /// How long a block lasts by default.

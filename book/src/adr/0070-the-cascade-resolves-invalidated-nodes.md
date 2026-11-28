@@ -35,7 +35,7 @@ Split three ways on the same showcase-shaped tree (15 elements, linux-x64):
 | `ComputedStyle.of` — tokens to typed values | ~48 µs |
 
 (Measured in a tight loop, so the absolute numbers run high against the same work
-inside a frame — [ADR-0045](0045-a-frame-is-not-a-benchmark-iteration.md)'s
+inside a frame — [ADR-0045](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0045-a-frame-is-not-a-benchmark-iteration.md)'s
 effect. The *split* is what they are for: matching dominates, and the walk to the
 root is a large part of it.)
 

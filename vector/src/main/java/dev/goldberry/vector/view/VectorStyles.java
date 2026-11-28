@@ -10,7 +10,7 @@ import dev.goldberry.css.cascade.CascadeLayer;
 /// `MediaStyles.stylesheet()` for the media widgets. It is written in the
 /// theme's `var(--gb-*)` tokens, so it follows whichever theme is on.
 ///
-/// Read more: [Images](https://goldberry.dev/docs/components/drawing.html#image).
+/// Read more: [`svg-view`](https://goldberry.dev/docs/components/drawing.html#svg-view).
 public final class VectorStyles {
 
     /// The sheet's resource name, beside this class.

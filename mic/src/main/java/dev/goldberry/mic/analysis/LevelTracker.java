@@ -13,7 +13,7 @@ import dev.goldberry.mic.source.SampleListener;
 /// own ([SampleBlock#nanoTime()]), so a synthetic source gives the same hold
 /// and fall every run.
 ///
-/// Read more: [Media](https://goldberry.dev/docs/components/media.html).
+/// Read more: [Microphone](https://goldberry.dev/docs/components/microphone.html).
 public final class LevelTracker implements SampleListener {
 
     /// How long a peak stands before it falls, by default.

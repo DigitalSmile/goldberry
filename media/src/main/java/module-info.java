@@ -8,7 +8,7 @@
 /// native is the decoding: dav1d, libvpx, libtheora, Opus, Vorbis, FLAC and
 /// minimp3, with libyuv for the CPU's colour conversion, linked into one
 /// `libgoldberry-media` per target and called through the Foreign Function and
-/// Memory API. There is no libVLC, no FFmpeg and no JNI.
+/// Memory API. A separate fallback can run an application-supplied FFmpeg executable.
 ///
 /// **This module binds native code itself**, which only `:natives` otherwise does.
 /// Its library is its own so that an application which plays no media carries

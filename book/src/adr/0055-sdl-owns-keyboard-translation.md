@@ -2,14 +2,14 @@
 
 - **Status:** Accepted
 - **Date:** 2026-08-16
-- **Relates to:** `docs/ARCHITECTURE.md` §3, §7.1, §15; [ADR-0008](0008-superbuild-before-the-vertical-slice.md), [ADR-0010](0010-hand-written-ffm-bindings.md), [ADR-0015](0015-licensing-and-third-party-disclosure.md), [ADR-0035](0035-the-catalog-is-the-only-place-a-ref-lives.md), [ADR-0040](0040-find-the-native-tools-by-absolute-path.md)
-- **Amends:** [ADR-0008](0008-superbuild-before-the-vertical-slice.md) (drops one of the five pinned upstreams)
+- **Relates to:** `docs/ARCHITECTURE.md` §3, §7.1, §15; [ADR-0008](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0008-superbuild-before-the-vertical-slice.md), [ADR-0010](0010-hand-written-ffm-bindings.md), [ADR-0015](0015-licensing-and-third-party-disclosure.md), [ADR-0035](0035-the-catalog-is-the-only-place-a-ref-lives.md), [ADR-0040](0040-find-the-native-tools-by-absolute-path.md)
+- **Amends:** [ADR-0008](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0008-superbuild-before-the-vertical-slice.md) (drops one of the five pinned upstreams)
 
 ## Context
 
 §7.1 specified that on Linux "the translation is libxkbcommon (`xkb_state` +
 `xkb_compose` for dead keys)", and the superbuild has built and pinned
-libxkbcommon since [ADR-0008](0008-superbuild-before-the-vertical-slice.md).
+libxkbcommon since [ADR-0008](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0008-superbuild-before-the-vertical-slice.md).
 When keyboard input was actually implemented, it was built on SDL's
 `SDL_EVENT_TEXT_INPUT` instead — which already carries the layout, dead keys,
 compose sequences and IME conversion, applied by the platform.

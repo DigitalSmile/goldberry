@@ -9,6 +9,27 @@ How Goldberry is versioned, published and released. The reasoning is in
 [ADR-0340](../book/src/adr/0340-the-showcase-is-a-release-artifact-not-a-package.md)
 (the native showcase on the GitHub Release); this page is the checklist.
 
+## Preparing a release
+
+Use the [release checklist](../AGENTS.md#preparing-a-release) to compact the
+decision log, promote staged guide text, write the changelog and migration
+notes, update the landing page, and review source documentation.
+
+Use JDK 25 for doclint and run the book, repository and site checks:
+
+```sh
+./gradlew :build-logic:test checkMarkdown javadoc
+./gradlew :example:test --tests 'dev.goldberry.example.book.*'
+node --test "site/test/*.test.mjs" "book/test/*.test.mjs"
+MDBOOK_OUTPUT__HTML__SITE_URL=/docs/ mdbook build book -d /tmp/goldberry-site/docs
+```
+
+Keep the changelog section under `Unreleased` while preparing the release.
+When cutting the release, promote the section to its version and date,
+update the install coordinates and the preview announcement, and verify
+the generated notes. The landing page reads its version from the numbered
+changelog heading.
+
 ## Status
 
 | Piece | State |
@@ -16,12 +37,13 @@ How Goldberry is versioned, published and released. The reasoning is in
 | Calendar versions, resolved in Gradle | **built**, tested (`CalendarVersionTest`, `BuildVersionTest`) |
 | `goldberry.publish` — POMs, sources, javadoc, signing, classifier jars | **built**, rehearsed locally into a throwaway repository |
 | `goldberry-bom` and the `goldberry` umbrella, `html`/`emoji`/`gpu`/`media` optional | **built**, resolved by a local consumer build; `media` and its `ffmpeg-linux-x64` classifier published into `mavenLocal` on 2026-09-30 (ADR-0495) |
-| `snapshot.yml` → `publish.yml` → Central snapshots | **the secrets are set and the first run went out** (run 17, 2026-09-19) — and failed partway: `:widgets:javadoc` refused a broken `[link]` after seven of the nine modules had uploaded, leaving `:widgets` and `:html` off that snapshot. The next green snapshot overwrites it. `check` generates javadoc now, so the same mistake fails on Linux four minutes in ([ADR-0405](../book/src/adr/0405-check-generates-the-published-javadoc.md)). **Runs 32 and 33 (2026-09-27, 2026-09-30) never reached the upload**: every per-OS Java job failed in `:natives:gpuTest`, where GPU test classes called SDL from their teardown after the missing library had skipped their setup. The teardowns now return when setup was skipped ([ADR-0495](../book/src/adr/0495-media-is-published-and-snapshots-publish-again.md)) |
+| `snapshot.yml` → `publish.yml` → Central snapshots | **the secrets are set and the first run went out** (run 17, 2026-09-19) — and failed partway: `:widgets:javadoc` refused a broken `[link]` after seven of the nine modules had uploaded, leaving `:widgets` and `:html` off that snapshot. The next green snapshot overwrites it. `check` generates javadoc now, so the same mistake fails on Linux four minutes in ([ADR-0405](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0405-check-generates-the-published-javadoc.md)). **Runs 32 and 33 (2026-09-27, 2026-09-30) never reached the upload**: every per-OS Java job failed in `:natives:gpuTest`, where GPU test classes called SDL from their teardown after the missing library had skipped their setup. The teardowns now return when setup was skipped ([ADR-0495](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0495-media-is-published-and-snapshots-publish-again.md)) |
 | The `dev.goldberry` namespace on Central (ADR-0510) | **verified**: `v2026.2` and every snapshot since 2026-10-01 are published under it. Snapshots before 2026-10-01 are under `io.github.digitalsmile` |
 | `release.yml` → `publish.yml` → Central Portal deployment | **done**: `v2026.2` (`d3eacfdc`) is on Central since 2026-10-02. The first run (36985188261) put nothing there: a flaky `HttpIOTest` on Windows, then, re-run, Central refused all ten POMs for a missing description, which the plugin had read before the build scripts set it. Both were fixed (`36dbf9bf`, `a5db7eec`), `CentralPom` now refuses such a POM before anything uploads, and the tag moved to the fix |
-| `goldberry-media` FFmpeg for all four targets | `media.yml` builds `windows-x64` (MSVC under MSYS2) and `linux-aarch64` as well as `macos-aarch64` and `linux-x64` since 2026-10-02; a release refuses with one missing. Windows took four rounds (C runtime, the d3d11va hwaccels, `AVIOContext`'s C `long`, a GPU-less Direct3D), and its Media Foundation decoders are held back from 2026.2 ([ADR-0520](../book/src/adr/0520-media-foundation-is-held-back-from-2026-2.md)) |
+| Native media and vector libraries | `media.yml` and `vector.yml` build Linux x64, Linux arm64, Windows x64 and macOS arm64. Publication requires all classifiers. See [the media engine decision](../book/src/adr/0651-media-decodes-with-the-reference-codecs-bound-directly-and-ffmpeg-leaves.md) and [vector packaging](../book/src/adr/0746-goldberry-vector-is-built-on-four-targets-and-carried-in-the-native-image.md) |
 | Release notes: `CHANGELOG.md` → `.github/release-notes.md` → the draft GitHub Release | **built** (2026-10-02): `:core:releaseNotes` writes the body, `release.yml`'s `notes` job opens the draft with it. `ReleaseNotesTest` and `ReleaseNotesRepositoryTest` hold the changelog, the template, the job and the documented coordinates |
 | `showcase.yml` → native images on the tag's draft GitHub Release | **built; the images work** — a manual run built them on all three platforms and the html, canvas and Markdown screens were checked by hand (2026-09-17). The release upload ran on `v2026.2` (showcase run #26): the published release carries the linux-x64, macos-aarch64 and windows-x64 images (checked 2026-10-18) |
+| Manual Showcase verification of recent changes | **passed** on macOS, Linux and Windows, reported on 2026-11-28. [Project status](status.md) |
 | Licence texts vendored (`checkLicenses -Pgoldberry.releaseCheck=true`) | **done** (2026-09-17) — all seven upstream files copied verbatim from the pinned checkouts; the check passes with eleven components |
 
 ## Versions
@@ -29,13 +51,13 @@ How Goldberry is versioned, published and released. The reasoning is in
 `YEAR.RELEASE[.PATCH]`: `2026.1`, `2026.2`, `2026.2.1`. The release count starts at
 1 each year. There is no `.0` patch.
 
-`gradle.properties` holds the line being worked towards — `goldberryVersion=2026.2`
+`gradle.properties` holds the line being worked towards — `goldberryVersion=2026.3`
 — and **never** `-SNAPSHOT`:
 
 ```sh
-./gradlew -q :core:printVersion                    # 2026.1-SNAPSHOT
+./gradlew -q :core:printVersion                    # 2026.3-SNAPSHOT
 ./gradlew -q :core:printVersion \
-    -Pgoldberry.release=true -Pgoldberry.releaseTag=v2026.1   # 2026.1
+    -Pgoldberry.release=true -Pgoldberry.releaseTag=v2026.3   # 2026.3
 ```
 
 A release tag that does not match the property fails the build before anything is
@@ -45,11 +67,11 @@ compiled.
 
 | What | Where | When |
 |---|---|---|
-| `goldberry-{common,natives,core,widgets,html,emoji,gpu,media}`, `goldberry-bom`, `goldberry` — `-SNAPSHOT` | `https://central.sonatype.com/repository/maven-snapshots/` | every push to master (`snapshot.yml`) |
+| `goldberry-{common,natives,core,widgets,html,emoji,gpu,media,vector,camera,mic,spell,weaver}`, `goldberry-bom`, `goldberry` — `-SNAPSHOT` | `https://central.sonatype.com/repository/maven-snapshots/` | every push to master (`snapshot.yml`) |
 | the same, released | Maven Central | a `v*` tag (`release.yml`) |
 | `goldberry-natives` classifiers `linux-x64`, `linux-aarch64`, `macos-aarch64`, `windows-x64` | beside `goldberry-natives` | with it |
-| `goldberry-media` classifiers `ffmpeg-<target>`: FFmpeg for each target the Media workflow built (`macos-aarch64` and `linux-x64` today). A release needs all four and refuses without them (ADR-0495) | beside `goldberry-media` | with it |
-| `goldberry-media` classifier `ffmpeg-sources`: FFmpeg's and dav1d's complete source at the pinned tags, the superbuild, and how to rebuild and relink — LGPL-2.1 §4's corresponding source. One per version, about 24 MB. Every publication that carries an `ffmpeg-<target>` refuses to go without it, snapshots too (ADR-0508) | beside `goldberry-media` | with the `ffmpeg-<target>` classifiers |
+| `goldberry-media` classifiers `natives-<target>` | beside `goldberry-media` | with it |
+| `goldberry-vector` classifiers `natives-<target>` | beside `goldberry-vector` | with it |
 | `goldberry-showcase-native-{linux-x64,macos-aarch64}.tar.gz`, `goldberry-showcase-native-windows-x64.exe` — the showcase as a GraalVM native image | the tag's GitHub Release, created as a draft; also the run's artifacts | a `v*` tag (`showcase.yml`); a manual run builds them as artifacts only |
 
 Consuming it — the BOM for the version, the umbrella for the toolkit, and the
@@ -67,7 +89,7 @@ dependencies {
     implementation 'dev.goldberry:goldberry-emoji'          // optional: the Noto Color Emoji face (OFL)
     implementation 'dev.goldberry:goldberry-gpu'            // optional: canvas3d and GPU composition
     implementation 'dev.goldberry:goldberry-media'          // optional: audio and video
-    runtimeOnly 'dev.goldberry:goldberry-media::ffmpeg-linux-x64'   // FFmpeg, per target, as below
+    runtimeOnly 'dev.goldberry:goldberry-media::natives-linux-x64'   // one per supported target
     // All four: `NativeLibrary` picks the right one at run time by `os.name` and
     // `os.arch`, so this works on every machine the application is built or run
     // on. Slim it to one line for a single target deliberately -- see below.
@@ -171,23 +193,21 @@ summary instead of failing.
 2. **Check the licences**: `./gradlew checkLicenses -Pgoldberry.releaseCheck=true`
    must pass. The release run enforces it. A bumped upstream pin in
    `libs.versions.toml` means re-copying that component's file from the new
-   checkout, since the copyright lines are the upstream's. A bumped `ffmpeg` or
-   `dav1d` tag means its `ffmpegCommit` or `dav1dCommit` too
-   (`git ls-remote <repository> 'refs/tags/<tag>^{}'`): the superbuild and
-   `:media:ffmpegSourcesJar` both refuse a tag that does not name the pinned
-   commit, and publication refuses the FFmpeg binaries without that jar
-   (ADR-0508).
+   checkout, since the copyright lines are the upstream's. Verify all matching
+   native classifier jars and layout stamps.
 3. **Write the release's section of `CHANGELOG.md`**: rename `## Unreleased` to
-   `## 2026.2 — <date>`, or write the section if there is none. It is the body of
+   `## 2026.3 — <date>`, or write the section if there is none. It is the body of
    the GitHub Release, through `.github/release-notes.md`, and
    `./gradlew -q :core:releaseNotes` shows what it will be. Move the coordinates
    in the README and in the guide's *Installing* and *Your first Java
    application* to the version in the same commit; `ReleaseNotesRepositoryTest`
    holds them to the changelog's newest section.
-4. **Tag the commit that declares the version**:
+4. **Tag the commit that declares the version.** Put the release commit on the
+   default branch before pushing its tag so the version-bump job sees the
+   same release line.
    ```sh
-   git tag -a v2026.1 -m "Goldberry 2026.1"
-   git push origin v2026.1
+   git tag -a v2026.3 -m "Goldberry 2026.3"
+   git push origin v2026.3
    ```
    `release.yml` publishes to a Portal deployment and opens the tag's GitHub
    Release as a **draft** with the notes; `showcase.yml` builds the native images
@@ -196,10 +216,10 @@ summary instead of failing.
    `CENTRAL_AUTO_RELEASE` is on. Central takes a few minutes to an hour to sync.
    Then **publish the draft GitHub Release**, so the binaries and the artifacts
    appear together.
-6. **Merge the bump.** `release.yml` opens it as a pull request — `bump/2026.2`,
-   moving `goldberryVersion` to `2026.2`
+6. **Merge the bump.** `release.yml` opens it as a pull request — `bump/2026.4`,
+   moving `goldberryVersion` to `2026.4`
    ([ADR-0421](../book/src/adr/0421-the-release-line-moves-on-by-itself.md)).
-   Until it is merged master publishes `2026.1-SNAPSHOT`, which Maven orders
+   Until it is merged master publishes `2026.3-SNAPSHOT`, which Maven orders
    *below* the release it follows. If the job could not open it, the branch is
    pushed and `./gradlew -q :core:bumpVersion` is what it ran.
 
@@ -227,13 +247,14 @@ done
     -Pgoldberry.skipNative=true -Pgoldberry.artifactsDir=/tmp/art -x test
 ```
 
-With FFmpeg too, from a local `./gradlew :media:ffmpegBuild`: hand the install
-over as one target's build, and `goldberry-media` publishes `ffmpeg-linux-x64`
-with `ffmpeg-sources` beside it. The source jar fetches FFmpeg and dav1d from
-git the first time, into `media/.deps/sources`.
+To rehearse with the codec and SVG classifiers, build the libraries
+locally with `:media:nativesBuild :vector:nativesBuild`. Stage each library
+and layout stamp under its target directory, for example `linux-x64/`.
+Pass the two roots to publication:
 
 ```sh
-mkdir -p /tmp/ffmpeg && cp -r media/build/ffmpeg/linux-x64/install/lib /tmp/ffmpeg/linux-x64
-./gradlew :media:publishToMavenLocal -Dmaven.repo.local=/tmp/m2 \
-    -Pgoldberry.skipNative=true -Pgoldberry.media.artifactsDir=/tmp/ffmpeg -x test
+./gradlew :media:publishToMavenLocal :vector:publishToMavenLocal \
+    -Dmaven.repo.local=/tmp/m2 -Pgoldberry.skipNative=true \
+    -Pgoldberry.media.artifactsDir=/path/to/media-artifacts \
+    -Pgoldberry.vector.artifactsDir=/path/to/vector-artifacts -x test
 ```

@@ -2,7 +2,7 @@
 /// around it and sharp at every size, with [dev.goldberry.vector.view.VectorStyles]'
 /// sheet for its loading and error looks.
 ///
-/// Read more: [Images](https://goldberry.dev/docs/components/drawing.html#image).
+/// Read more: [`svg-view`](https://goldberry.dev/docs/components/drawing.html#svg-view).
 @NullMarked
 package dev.goldberry.vector.view;
 

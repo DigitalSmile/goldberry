@@ -2,11 +2,11 @@
 
 - **Status:** Accepted
 - **Date:** 2026-08-16
-- **Relates to:** `docs/ARCHITECTURE.md` §5; [ADR-0024](0024-a-repaint-must-wake-the-loop.md), [ADR-0031](0031-blend2d-and-the-borrowed-buffer.md), [ADR-0045](0045-a-frame-is-not-a-benchmark-iteration.md), [ADR-0046](0046-what-present-actually-does.md)
+- **Relates to:** `docs/ARCHITECTURE.md` §5; [ADR-0024](0024-a-repaint-must-wake-the-loop.md), [ADR-0031](0031-blend2d-and-the-borrowed-buffer.md), [ADR-0045](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0045-a-frame-is-not-a-benchmark-iteration.md), [ADR-0046](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0046-what-present-actually-does.md)
 
 ## Context
 
-[ADR-0046](0046-what-present-actually-does.md) took `present` apart and found
+[ADR-0046](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0046-what-present-actually-does.md) took `present` apart and found
 nothing in it worth tuning: 43 µs of Goldberry's code, ~1 ms of SDL copying the
 frame into a texture, and ~4.8 ms blocked on the swapchain. It also found the
 thing that was worth fixing, one level up — the loop was producing frames faster
@@ -35,7 +35,7 @@ cannot be relied on.
 renderer, so `SDL_HINT_RENDER_VSYNC` looks like somebody else's setting. It is
 not: where the video driver implements no window surface — Wayland is one —
 `SDL_GetWindowSurface` falls back to a hidden `SDL_Renderer`, and every present
-ends in *that* renderer's `SDL_RenderPresent` ([ADR-0046](0046-what-present-actually-does.md)).
+ends in *that* renderer's `SDL_RenderPresent` ([ADR-0046](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0046-what-present-actually-does.md)).
 The hint is the only channel that reaches it. Set before `SDL_Init`, on by
 default, and `-Dgoldberry.backend.vsync=false` turns it off.
 
@@ -91,12 +91,12 @@ is 16.67 ms and a frame costs a shade under 3 ms, so each one lands just past it
 deadline and takes the next.
 
 **`present` fell 4.6×**, from 5.51 ms to 1.20 ms, and that is the result worth
-reading twice: [ADR-0046](0046-what-present-actually-does.md) measured 1.61 ms of
+reading twice: [ADR-0046](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0046-what-present-actually-does.md) measured 1.61 ms of
 *CPU* inside a present whose wall time was 6.43 ms. The block did not shrink. It
 disappeared, because there was no longer a queue to wait behind.
 
 Paint fell too — 2.25 ms to 1.61 ms — which
-[ADR-0045](0045-a-frame-is-not-a-benchmark-iteration.md) predicts and this record
+[ADR-0045](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0045-a-frame-is-not-a-benchmark-iteration.md) predicts and this record
 did not: a present that is not thrashing cache leaves less of a mess for the next
 paint. The two costs really do compound, in both directions.
 
@@ -152,9 +152,9 @@ that vanished were never scanned out.
   never makes the loop draw faster, and it does not smooth jitter. A window that
   cannot paint in 16.7 ms still misses.
 - **Damage tracking got smaller again.** It buys ~1 ms of present's CPU
-  ([ADR-0046](0046-what-present-actually-does.md)); paced, present is 1.63 ms
+  ([ADR-0046](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0046-what-present-actually-does.md)); paced, present is 1.63 ms
   total. The remaining prize there is under a millisecond a frame.
 - **`PaintBenchmark` is unaffected**, and should be: it has no window and paces
-  nothing. [ADR-0045](0045-a-frame-is-not-a-benchmark-iteration.md)'s rule still
+  nothing. [ADR-0045](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0045-a-frame-is-not-a-benchmark-iteration.md)'s rule still
   holds — that number is for comparing options, and a frame's cost comes from a
   frame.

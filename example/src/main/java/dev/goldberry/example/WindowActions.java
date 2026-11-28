@@ -15,9 +15,8 @@ import dev.goldberry.bind.Action;
 /// ## Why this exists when the menu bar does not need it
 ///
 /// Because `overlays.kdl` does. The window's own menu bar is built in Java and
-/// holds [AppMenu.Handlers] directly — a `Runnable` passed to a constructor needs
-/// no name at all. A **document** cannot do that: `press="app.open-menu"` is a
-/// string, and the only thing that can turn a string into a call is a registry.
+/// passes its handlers directly. A document resolves a string such as
+/// `press="app.open-menu"` through the action registry.
 ///
 /// That the registry is *strict* is the point rather than a detail: a `press=`
 /// typo is otherwise a button that silently does nothing, and this record is what

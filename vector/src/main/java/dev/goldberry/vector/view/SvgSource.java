@@ -20,7 +20,7 @@ import org.jspecify.annotations.Nullable;
 /// `currentColor` is the view's CSS `color` and a colour that changes (a theme,
 /// `:hover`) is the document parsed again with it.
 ///
-/// Read more: [Images](https://goldberry.dev/docs/components/drawing.html#image).
+/// Read more: [`svg-view`](https://goldberry.dev/docs/components/drawing.html#svg-view).
 public sealed interface SvgSource {
 
     /// What the parsed documents are remembered by: equal keys are the same

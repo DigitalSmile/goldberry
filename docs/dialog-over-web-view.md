@@ -113,7 +113,7 @@ Worth stating before the options, because three of them turn on it:
   colour"*. Section 4 is about whether that is true on X11.
 - **No popup of any kind takes the platform keyboard**: `NOT_FOCUSABLE` is on
   all three kinds in `Sdl3Backend.createPopup`, deliberately
-  ([ADR-0189](../book/src/adr/0189-no-popup-holds-the-keyboard.md),
+  ([ADR-0189](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0189-no-popup-holds-the-keyboard.md),
   [ADR-0144](../book/src/adr/0144-a-popup-goes-away-when-the-application-does.md)),
   and the owner window forwards keys to whatever popup is open
   ([ADR-0104](../book/src/adr/0104-a-popup-is-measured-then-placed.md)).

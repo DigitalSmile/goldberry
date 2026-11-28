@@ -6,7 +6,7 @@ Date: 2026-08-19
 
 Accepted. Supersedes [ADR-0096](0096-a-registry-is-generated-not-reflected.md)
 (the annotation processor) and
-[ADR-0098](0098-a-private-member-is-reached-by-a-handle.md) (private members
+[ADR-0098](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0098-a-private-member-is-reached-by-a-handle.md) (private members
 reached by `VarHandle`). Both were solving problems that this removes rather than
 answers.
 

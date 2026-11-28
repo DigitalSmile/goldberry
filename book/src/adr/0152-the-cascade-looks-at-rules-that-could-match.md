@@ -4,8 +4,8 @@ Date: 2026-08-19
 
 ## Status
 
-Accepted. What [ADR-0146](0146-a-hud-shows-where-the-frame-went.md)'s breakdown
-and [ADR-0151](0151-a-frame-can-say-what-it-did.md)'s counters found once
+Accepted. What [ADR-0146](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0146-a-hud-shows-where-the-frame-went.md)'s breakdown
+and [ADR-0151](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0151-a-frame-can-say-what-it-did.md)'s counters found once
 [ADR-0149](0149-a-state-invalidates-what-it-can-reach.md) had stopped the tree
 re-resolving on every click.
 

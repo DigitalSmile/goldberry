@@ -7,7 +7,7 @@ Date: 2026-09-30
 Accepted. Closes the `goldberry-html` entry "dragging a selection past the edge
 of a viewport does not scroll on". Builds on
 [ADR-0301](0301-a-selection-is-geometry-the-frame-already-had.md)'s selection,
-[ADR-0439](0439-a-viewport-is-found-by-walking-up-from-the-target.md)'s
+[ADR-0439](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0439-a-viewport-is-found-by-walking-up-from-the-target.md)'s
 `ScrollScope` and [ADR-0081](0081-a-perpetual-loop-has-no-state.md)'s frame
 clock.
 

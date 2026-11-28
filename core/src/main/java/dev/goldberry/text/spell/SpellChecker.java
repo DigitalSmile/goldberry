@@ -19,7 +19,7 @@ import java.util.Locale;
 /// The checker decides what case means: Hunspell dictionaries accept "Paris"
 /// and "PARIS" and not "paris".
 ///
-/// Read more: [Fields and forms](https://goldberry.dev/docs/components/forms.html#text-input).
+/// Read more: [Spell checking](https://goldberry.dev/docs/components/forms.html#spell-checking).
 public interface SpellChecker {
 
     /// The language this checker's dictionary is for.

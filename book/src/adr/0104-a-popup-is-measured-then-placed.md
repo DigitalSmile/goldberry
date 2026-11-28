@@ -4,7 +4,7 @@
 - **Date:** 2026-08-18
 - **Relates to:** `docs/core-widgets.md` §7, `docs/ARCHITECTURE.md` §4 and §7.2,
   completes [ADR-0103](0103-a-popup-is-a-second-tree-in-a-second-window.md),
-  uses [ADR-0080](0080-a-value-is-measured-along-a-part.md)'s finding about where
+  uses [ADR-0080](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0080-a-value-is-measured-along-a-part.md)'s finding about where
   geometry lives
 
 ## Context

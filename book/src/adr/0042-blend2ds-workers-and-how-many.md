@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-08-16
-- **Relates to:** `docs/ARCHITECTURE.md` §5; [ADR-0002](0002-cpu-rasterization-with-blend2d.md), [ADR-0031](0031-blend2d-and-the-borrowed-buffer.md), [ADR-0037](0037-what-the-text-path-costs.md)
+- **Relates to:** `docs/ARCHITECTURE.md` §5; [ADR-0002](0002-cpu-rasterization-with-blend2d.md), [ADR-0031](0031-blend2d-and-the-borrowed-buffer.md), [ADR-0037](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0037-what-the-text-path-costs.md)
 
 ## Context
 
@@ -11,7 +11,7 @@ it can rasterize across threads. Nothing has ever used that.
 [ADR-0031](0031-blend2d-and-the-borrowed-buffer.md) measured a frame at
 960×640 — paint ~1.3 ms, present ~10 ms — concluded present dominated by an order
 of magnitude, and parked `thread_count` as "only matters if paint ever becomes
-the bottleneck". [ADR-0037](0037-what-the-text-path-costs.md) then measured a
+the bottleneck". [ADR-0037](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0037-what-the-text-path-costs.md) then measured a
 frame with text in it: buffer 0.18 ms, **paint 5.10 ms**, present 1.92 ms, total
 7.86 ms median and 14.18 ms at p95 against a 16.67 ms budget. On those numbers it
 had.
@@ -87,7 +87,7 @@ ADR-0037 measured paint at **5.10 ms** for a 960×640 frame with text. The same
 size and scene here is **0.473 ms**. That gap was left open when this record was
 first written, with the borrowed compositor buffer as the suspect.
 
-**It was not the buffer.** [ADR-0045](0045-a-frame-is-not-a-benchmark-iteration.md)
+**It was not the buffer.** [ADR-0045](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0045-a-frame-is-not-a-benchmark-iteration.md)
 chased it down: the cause is `present`, which leaves the *next* paint about four
 times more expensive, and the benchmark never presents. The policy above is
 unaffected — the in-app sweep reproduces the same shape, one worker losing to
@@ -153,4 +153,4 @@ benchmark. The decision stands and the claim is now measured rather than argued.
   synchronous painting only competed for one core.
 - ~~**The in-app measurement is owed.**~~ Taken, and it moved the whole frame of
   reference rather than just this number —
-  [ADR-0045](0045-a-frame-is-not-a-benchmark-iteration.md).
+  [ADR-0045](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0045-a-frame-is-not-a-benchmark-iteration.md).

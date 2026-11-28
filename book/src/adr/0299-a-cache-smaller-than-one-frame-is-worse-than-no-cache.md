@@ -28,7 +28,7 @@ the frame path:
 Two hundred and eighty-seven paragraphs shaped on a frame where **nothing had
 changed** — no build, no style resolution, no invalidation, on a tree the previous
 frame had already drawn. Each one is 56 µs of HarfBuzz
-([ADR-0037](0037-the-text-cache-and-what-it-is-for.md)) to arrive at glyphs the
+([ADR-0037](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0037-what-the-text-path-costs.md)) to arrive at glyphs the
 cache had held moments earlier.
 
 The cause is arithmetic rather than a subtle interaction:

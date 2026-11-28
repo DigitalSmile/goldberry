@@ -6,7 +6,7 @@ import org.jspecify.annotations.Nullable;
 
 /// Which way a level meter fills: left to right, or bottom to top.
 ///
-/// Read more: [Media](https://goldberry.dev/docs/components/media.html).
+/// Read more: [Microphone](https://goldberry.dev/docs/components/microphone.html).
 public enum MeterOrientation {
 
     /// Fills from the left edge to the right.

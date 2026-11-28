@@ -35,7 +35,7 @@ import dev.goldberry.log.Logs;
 /// A camera opens in the mode nearest to what was asked ([CameraSpec#choose]),
 /// uncompressed where that is as near, and its Motion JPEG otherwise.
 ///
-/// Read more: [Media](https://goldberry.dev/docs/components/media.html).
+/// Read more: [Camera](https://goldberry.dev/docs/components/camera.html).
 public final class Cameras implements AutoCloseable {
 
     private static final Logger LOG = Logs.of(Cameras.class);

@@ -9,50 +9,44 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.regex.Pattern;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
-/**
- * The decision log, held to the three rules {@code book/src/adr/index.md} states
- * about itself: one file per decision, numbered and named; every record says what
- * its status is; and every record is reachable from the book.
- *
- * <p>A drift guard rather than a style check. The 2026-09-18 review read all 397
- * records by hand to find out whether any of them had lost its status line -- the
- * answer was no, and two of them say it in italics rather than in a bullet, which
- * is what the review reported as missing. Reading 400 files to answer a question
- * a test can answer is the cost this class removes; the next record added without
- * a line in the log's {@code README.md} is the failure it is really for.
- */
+/// The decision log keeps each assigned number unique across the active log,
+/// release staging and the retirement register. Every published record also
+/// has a status and one entry in the index.
+///
+/// Read more: [Recording a decision](https://goldberry.dev/docs/contributing/decisions.html).
+@DisplayName("the decision log")
 class DecisionLogTest {
 
-    /** The number at the front of a record's file name. */
     private static final Pattern NUMBERED = Pattern.compile("^(\\d{4})-[a-z0-9-]+\\.md$");
-
-    /**
-     * The three spellings in use. A bullet (`- **Status:** Accepted`) in the early
-     * records, a `## Status` section in the later ones, and an italic line in
-     * ADR-0080 and ADR-0081. All three say the same thing, so all three pass: this
-     * is a test about whether a reader can find the status, not about which of the
-     * house styles a record was written in.
-     */
+    private static final Pattern INDEX_ENTRY = Pattern.compile("(?m)^- \\[ADR-(\\d{4}) .*?]\\((\\d{4}-[a-z0-9-]+\\.md)\\)");
+    private static final Pattern RETIRED_RANGE = Pattern.compile("(?m)^\\| (\\d{4})(?:–(\\d{4}))? \\|");
+    private static final Pattern LOCAL_RECORD_LINK = Pattern.compile("\\]\\((\\d{4}-[a-z0-9-]+\\.md)(?:#[^)]*)?\\)");
     private static final Pattern STATUS =
             Pattern.compile("(\\*\\*Status:\\*\\*|^## Status|^\\*(Accepted|Proposed|Superseded))", Pattern.MULTILINE);
 
-    private static final Path RECORDS = Path.of("book", "src", "adr");
+    private static final Path RECORDS = Repository.root().resolve("book/src/adr");
+    private static final Path STAGED = Repository.root().resolve("docs/snapshot/adr");
 
-    private static List<Path> records() {
-        try (Stream<Path> files = Files.list(Repository.root().resolve(RECORDS))) {
+    private static List<Path> records(Path directory) {
+        if (Files.notExists(directory)) {
+            return List.of();
+        }
+        try (var files = Files.list(directory)) {
             return files.filter(path -> NUMBERED.matcher(path.getFileName().toString()).matches())
                     .filter(path -> !path.getFileName().toString().startsWith("0000-"))
                     .sorted()
                     .toList();
         } catch (IOException e) {
-            throw new UncheckedIOException("cannot read " + RECORDS, e);
+            throw new UncheckedIOException("cannot read " + directory, e);
         }
     }
 
@@ -64,74 +58,65 @@ class DecisionLogTest {
         }
     }
 
-    @Nested
-    @DisplayName("every record")
-    class EveryRecord {
-
-        @Test
-        @DisplayName("says what its status is, in one of the three spellings the log uses")
-        void statesItsStatus() {
-            var silent = new ArrayList<String>();
-            for (var record : records()) {
-                var head = read(record).lines().limit(14).reduce("", (a, b) -> a + "\n" + b);
-                if (!STATUS.matcher(head).find()) {
-                    silent.add(record.getFileName().toString());
-                }
-            }
-            assertTrue(
-                    silent.isEmpty(),
-                    () -> "a record with no status is a decision nobody can tell the standing of: " + silent);
-        }
-
-        @Test
-        @DisplayName("is listed in the log's README, so it is reachable from the directory GitHub shows")
-        void isInTheIndex() {
-            var index = read(Repository.root().resolve(RECORDS.resolve("README.md")));
-            var unlisted = records().stream()
-                    .map(record -> record.getFileName().toString())
-                    .filter(name -> !index.contains("](" + name + ")"))
-                    .toList();
-            assertTrue(unlisted.isEmpty(), () -> "records written and never linked from adr/README.md: " + unlisted);
-        }
-
-        @Test
-        @DisplayName("is numbered in its heading the way it is numbered in its name")
-        void agreesWithItsOwnNumber() {
-            var disagreeing = new ArrayList<String>();
-            for (var record : records()) {
-                var name = record.getFileName().toString();
-                var matcher = NUMBERED.matcher(name);
-                if (!matcher.matches()) {
-                    continue;
-                }
-                var number = matcher.group(1);
-                var heading = read(record).lines().findFirst().orElse("");
-                // Both house styles: `# ADR-0019: ...` and `# 396. ...`.
-                if (!heading.contains("ADR-" + number) && !heading.startsWith("# " + Integer.parseInt(number) + ".")) {
-                    disagreeing.add(name + " -> " + heading);
-                }
-            }
-            assertTrue(disagreeing.isEmpty(), () -> "a record whose heading and file name disagree: " + disagreeing);
+    @Test
+    @DisplayName("each record states its status and has the same number in its filename and title")
+    void recordsIdentifyThemselves() {
+        for (var record : Stream.concat(records(RECORDS).stream(), records(STAGED).stream()).toList()) {
+            var file = record.getFileName().toString();
+            var number = file.substring(0, 4);
+            var lines = read(record).lines().limit(14).toList();
+            var heading = lines.isEmpty() ? "" : lines.getFirst();
+            assertTrue(heading.contains("ADR-" + number) || heading.startsWith("# " + Integer.parseInt(number) + "."),
+                    () -> file + " has the wrong heading: " + heading);
+            assertTrue(STATUS.matcher(String.join("\n", lines)).find(), () -> file + " has no status");
         }
     }
 
     @Test
-    @DisplayName("the numbers run without a gap, so a citation resolves to exactly one record")
-    void theNumbersAreContiguous() {
-        var numbers = records().stream()
-                .map(record -> NUMBERED.matcher(record.getFileName().toString()))
-                .filter(java.util.regex.Matcher::matches)
-                .map(matcher -> Integer.parseInt(matcher.group(1)))
-                .sorted()
-                .toList();
+    @DisplayName("the index lists each published record once with its assigned number")
+    void indexMatchesPublishedRecords() {
+        var indexed = INDEX_ENTRY.matcher(read(RECORDS.resolve("README.md"))).results().map(match -> {
+            assertEquals(match.group(2).substring(0, 4), match.group(1), match.group());
+            return match.group(2);
+        }).sorted().toList();
+        var published = records(RECORDS).stream().map(path -> path.getFileName().toString()).toList();
+        assertEquals(published, indexed);
+    }
 
-        assertEquals(1, numbers.getFirst(), "the log starts at ADR-0001");
-        var missing = new ArrayList<Integer>();
-        for (var expected = numbers.getFirst(); expected <= numbers.getLast(); expected++) {
-            if (!numbers.contains(expected)) {
-                missing.add(expected);
-            }
+    @Test
+    @DisplayName("every allocated number belongs to one active, staged or retired record")
+    void numbersStayReserved() {
+        var allocated = new TreeSet<Integer>();
+        var allFiles = Stream.concat(records(RECORDS).stream(), records(STAGED).stream());
+        allFiles.forEach(file -> reserve(allocated, Integer.parseInt(file.getFileName().toString().substring(0, 4))));
+        var ranges = RETIRED_RANGE.matcher(read(RECORDS.resolve("retired.md"))).results().toList();
+        for (var entry : ranges) {
+            var first = Integer.parseInt(entry.group(1));
+            var last = entry.group(2) == null ? first : Integer.parseInt(entry.group(2));
+            assertTrue(first <= last, () -> "invalid retired range " + entry.group());
+            IntStream.rangeClosed(first, last).forEach(number -> reserve(allocated, number));
         }
-        assertTrue(missing.isEmpty(), () -> "numbers nothing was recorded under: " + missing);
+        var missing = IntStream.rangeClosed(1, allocated.getLast())
+                .filter(number -> !allocated.contains(number))
+                .boxed()
+                .toList();
+        assertTrue(missing.isEmpty(), () -> "unallocated numbers below the end of the log: " + missing);
+    }
+
+    @Test
+    @DisplayName("local record links in the published log resolve")
+    void recordLinksResolve() {
+        var broken = new ArrayList<String>();
+        for (var record : records(RECORDS)) {
+            LOCAL_RECORD_LINK.matcher(read(record)).results()
+                    .map(match -> match.group(1))
+                    .filter(target -> Files.notExists(RECORDS.resolve(target)))
+                    .forEach(target -> broken.add(record.getFileName() + " -> " + target));
+        }
+        assertTrue(broken.isEmpty(), () -> "missing records; link retired decisions to their history: " + broken);
+    }
+
+    private static void reserve(Set<Integer> allocated, int number) {
+        assertTrue(number > 0 && allocated.add(number), () -> "invalid or reused decision number " + number);
     }
 }

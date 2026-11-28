@@ -40,7 +40,7 @@ import dev.goldberry.log.Logs;
 /// One registry per process, safe from any thread. A field already showing is
 /// told when a checker comes or goes, and checks again.
 ///
-/// Read more: [Fields and forms](https://goldberry.dev/docs/components/forms.html#text-input).
+/// Read more: [Spell checking](https://goldberry.dev/docs/components/forms.html#spell-checking).
 public final class SpellCheckers {
 
     private static final Logger LOG = Logs.of(SpellCheckers.class);

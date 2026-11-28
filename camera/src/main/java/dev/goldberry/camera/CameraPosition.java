@@ -5,7 +5,7 @@ package dev.goldberry.camera;
 /// Desktop cameras almost always say [#UNKNOWN]; phones and some laptops say
 /// front or back.
 ///
-/// Read more: [Media](https://goldberry.dev/docs/components/media.html).
+/// Read more: [Camera](https://goldberry.dev/docs/components/camera.html).
 public enum CameraPosition {
 
     /// The system does not say, which is what a USB camera does.

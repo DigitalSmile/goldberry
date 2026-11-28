@@ -5,7 +5,7 @@ Date: 2026-09-30
 ## Status
 
 Accepted. Adds per-side borders to `docs/ARCHITECTURE.md` §8's CSS subset — the
-change [ADR-0215](0215-a-property-the-engine-drops-is-a-rule-that-does-nothing.md)
+change [ADR-0215](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0215-a-property-the-engine-drops-is-a-rule-that-does-nothing.md)
 declined for one table's underline and said was "worth doing when something
 needs an edge the subset cannot fake". Closes the table-rules half of
 `book/src/TODO.md`'s `goldberry-html` entry.

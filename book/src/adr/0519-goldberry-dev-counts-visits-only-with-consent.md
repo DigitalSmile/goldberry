@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-10-02
 - **Relates to:** [ADR-0509](0509-goldberry-dev-is-the-landing-page-and-the-book-is-its-docs.md),
-  [ADR-0511](0511-the-book-is-a-guide-first-and-the-log-is-its-last-part.md),
+  [ADR-0511](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0511-the-book-is-a-guide-first-and-the-log-is-its-last-part.md),
   `site/privacy.html`, `site/assets/consent.js`, `docs/site.md`, `site/README.md`
 
 ## Context

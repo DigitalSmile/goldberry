@@ -35,7 +35,7 @@ import dev.goldberry.widgets.markup.Wiring;
 /// that is lower), each as loud as its loudest bin. Drawn by [SpectrumPlot],
 /// 90 dB tall.
 ///
-/// Read more: [Media](https://goldberry.dev/docs/components/media.html).
+/// Read more: [spectrum-view](https://goldberry.dev/docs/components/microphone.html#spectrum-view).
 ///
 /// @param source     what to analyse
 /// @param bands      how many bands, one at least

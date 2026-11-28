@@ -32,7 +32,7 @@ import dev.goldberry.widget.style.Styled;
 /// a third as many buckets as the box has pixels, or fewer, is drawn a bar
 /// a bucket with gaps between, as a voice message's usually is.
 ///
-/// Read more: [Media](https://goldberry.dev/docs/components/media.html).
+/// Read more: [Microphone](https://goldberry.dev/docs/components/microphone.html).
 ///
 /// @param envelope   the outline to draw, oldest bucket on the left
 /// @param played     how much of it, from the left, is played: 0 to 1

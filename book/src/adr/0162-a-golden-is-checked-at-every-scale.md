@@ -5,7 +5,7 @@ Date: 2026-08-20
 ## Status
 
 Accepted. Closes the gap
-[ADR-0157](0157-a-layer-is-blitted-into-its-own-size.md) left open.
+[ADR-0157](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0157-a-layer-is-blitted-into-its-own-size.md) left open.
 
 ## Context
 

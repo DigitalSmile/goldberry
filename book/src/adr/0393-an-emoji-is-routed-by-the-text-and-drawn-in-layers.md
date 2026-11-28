@@ -10,7 +10,7 @@ modifiers) detected during itemization and routed to the emoji slot"*.
 
 Follows [ADR-0384](0384-the-emoji-face-is-an-artifact-an-application-opts-into.md),
 which moved the face into its own artifact, and
-[ADR-0386](0386-a-sheet-of-emoji-is-the-fonts-own-contents.md), which put a
+[ADR-0386](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0386-a-sheet-of-emoji-is-the-fonts-own-contents.md), which put a
 sheet of it on screen.
 
 ## Context

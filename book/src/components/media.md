@@ -8,12 +8,10 @@ codecs a build decodes.
 
 ## The module
 
-The widgets are in `goldberry-media`. Its native media engine is driven from
-Java through the Foreign Function and Memory API, with no JNI. The natives are
-published as classifier jars of the same artifact, one per target:
-`ffmpeg-linux-x64`, `ffmpeg-linux-aarch64`, `ffmpeg-windows-x64` and
-`ffmpeg-macos-aarch64`. An application names the ones it ships, and the natives'
-source is published beside them as the `ffmpeg-sources` classifier.
+The widgets are in `goldberry-media`. Java demuxers read Matroska and WebM,
+MP4, Ogg, FLAC, WAV and MP3 through `MediaIO`. The bundled decoders and pixel conversion
+ship in `libgoldberry-media`, one library for each target. Add the
+`natives-<target>` classifier for each platform your application supports.
 
 Add the stylesheet beside the controls' own:
 
@@ -22,7 +20,7 @@ var sheets = new ArrayList<>(Controls.stylesheets(theme));
 sheets.add(MediaStyles.stylesheet());
 ```
 
-The published natives decode royalty-free codecs only: VP8, VP9 and AV1 for
+The published natives decode royalty-free codecs only: VP8, VP9, AV1 and Theora for
 video, and Opus, Vorbis, FLAC, MP3 and PCM for audio. `MediaCapabilities.current()`
 answers what a build decodes and demuxes, read from the loaded libraries.
 
@@ -68,6 +66,15 @@ or `30000/1001`, and the `Track` has its `frameCount()` where the container
 records one. MP4 does. Matroska and WebM do not, so for them the count is
 `frameRate.framesIn(duration)`.
 
+A source's chapters are on its `MediaInfo`: `chapters()` lists them in order,
+each a `Chapter` with its start, its end and its title, and
+`chapterAt(position)` is the one playing. They are read from Matroska's
+chapters, an MP4's chapter track or `chpl` list, an MP3's ID3 `CHAP` frames,
+and the `CHAPTER001=` comments of Ogg and FLAC. `nextChapter()` seeks to the
+next one's start; `previousChapter()` seeks to the start of the one playing
+once it has played three seconds, and to the one before it until then. Both
+return false when there is nowhere to go.
+
 In markup a player is a named object. The application registers it and a node
 names it with `player=`:
 
@@ -80,6 +87,16 @@ A node with no player to resolve against does not inflate, so the samples below
 are fragments and the showcase's `video.kdl` and `audio.kdl` are the complete
 documents.
 
+> **HDR and wide gamut.** A picture in HDR (PQ, as HDR10 is, or HLG) or in
+> BT.2020's or P3's primaries is tone-mapped to the window's SDR as it is
+> drawn, on the GPU and on the CPU alike: its light from the stream's own
+> transfer function, its colours into BT.709's, its highlights rolled off from
+> the brightness it was mastered to (1000 nits when it does not say) down to
+> SDR's white, with hue kept. What a stream says of its colour comes from the
+> codec and the container both; `VideoPlanes.colour()` hands it to a view that
+> converts planes itself, and `ColorDescription` is what a decoder an
+> application brings reports.
+
 ### Tracks, subtitles and the network
 
 A source with two voices or two angles offers a track menu, and
@@ -90,9 +107,10 @@ from a SubRip or WebVTT file through `player.loadSubtitles(source)`.
 `hideSubtitles()` turns them off and `currentSubtitles()` is what shows at the
 clock. The player does not read bitmap subtitles.
 
-A URL is read through a cache and buffered to a high-water mark, which the seek
-bar shades, and a live stream's ICY title is the player's `nowPlaying` line.
-With no audio device, media plays silently.
+A URL is read through a cache and buffered to a high-water mark, which the
+seek bar shades. Once the source is open, the cache reads up to half a minute
+ahead at its bitrate when it has room. A live stream's ICY title appears in
+the player's `nowPlaying` line. With no audio device, media plays silently.
 
 ### Bringing a codec
 
@@ -104,7 +122,8 @@ found by `ServiceLoader` and consulted before the built-in ones:
 |---|---|---|
 | `videotoolbox`, `audiotoolbox` | H.264, HEVC; AAC, AC-3, E-AC-3 | macOS |
 | `gstreamer-video`, `gstreamer-audio` | The same, with the decoders installed | Linux |
-| `mediafoundation-video`, `mediafoundation-audio` | The same | Windows, off unless `-Dgoldberry.media.mediaFoundation=true` |
+| `mediafoundation-video`, `mediafoundation-audio` | The same | Windows. Set `-Dgoldberry.media.mediaFoundation=false` to disable |
+| `vulkan-video` | H.264, HEVC, VP9 and AV1 as supported by the driver | Supported Vulkan devices |
 
 An application brings its own codec the same way: implement `DecoderProvider`
 with `name`, `supports(request)` and `open(request)`, and declare
@@ -117,9 +136,47 @@ The probe names such a track's pixel format even so: the published natives
 neither decode nor parse H.264 or HEVC, so the name is read from the parameter
 sets in the track's `avcC` or `hvcC` record.
 
-Hardware decoding is a rung of the built-in decoder: on by default on macOS and
-Windows, switched with `setHardwareDecoding(HardwareDecoding.AUTO)` or `OFF`,
-and applied from the next source opened.
+The bundled decoders run in software. `setHardwareDecoding(HardwareDecoding.OFF)`
+asks system providers to use software and bypasses providers requiring hardware.
+The setting applies from the next source opened and is passed to custom providers
+in each `DecoderRequest`. To use an external decoder as a last resort, set
+`-Dgoldberry.media.ffmpeg=/absolute/path/to/ffmpeg` to an executable installed on
+the machine.
+
+> Nothing larger than 8K is decoded: no side longer than 8192 and no more
+> pixels than 8192 × 4352, the largest picture AV1 and VP9 define. A source
+> whose video states more, or whose decoder hands over more, fails with
+> `InvalidData` naming the size. `PictureLimit` holds the two numbers, and a
+> provider an application brings can hold its decoder to them too.
+
+### A video sticker
+
+A WebM sticker is a short VP9 video with an alpha channel: each picture's alpha
+travels beside it as a second VP9 stream, and the track says so with
+`AlphaMode`. The built-in decoder decodes both, so the pictures are transparent
+where the sticker is, and half transparent where it fades.
+
+`VideoAnimation` plays one as a picture rather than as a player. It reads the
+bytes from memory, decodes no sound, holds no thread, and is drawn by the same
+`AnimationView` that plays a Lottie sticker:
+
+```java
+var sticker = VideoAnimation.of(bytes);
+return new AnimationView(sticker, "🎉");
+```
+
+The view plays it on the frame loop, loops it until `loops(n)` says otherwise,
+stands on its first picture with `autoplay(false)` or when the user asks for
+less movement, and draws it over whatever is beneath it. Each picture is
+decoded when the frame asks for it, on the UI thread, which costs about a
+millisecond and a half for a 512×512 sticker. `close()` frees the decoders, and
+an animation nothing refers to frees them by itself.
+
+A `MediaPlayer` plays the same file with its alpha too. `video-view` draws a
+picture with alpha on the CPU, over its own background, which `media.css` makes
+black: a stylesheet that wants the page to show through sets
+`background-color: transparent` on it. The GPU's video layer draws opaque
+pictures only, and leaves these to the CPU.
 
 ## `media-player`
 
@@ -174,6 +231,9 @@ bar is held, `.is-pointer-idle` while the controls hide, and `.is-fullscreen` on
 the full-window copy. The tokens are `--gb-media-*`, and `media.css` fades the
 overlay on `.is-pointer-idle`.
 
+A source with chapters notches the seek bar where each starts, and
+`.media-chapter` is the title of the one playing, after the elapsed time.
+
 ### Keyboard
 
 Once the player has focus: `Space` or `K` plays and pauses, `Left` and `Right`
@@ -181,6 +241,8 @@ seek five seconds, `Up` and `Down` change the volume by five percent, `M` mutes,
 `L` loops the source and stops looping it, `Home` goes to the start, `,` and `.`
 step a picture back and on, `<` and `>` slow down and speed up through 0.25 to
 2, and `F` and `Escape` enter and leave fullscreen.
+
+`Page Up` goes to the previous chapter and `Page Down` to the next.
 
 ## `video-view`
 
@@ -226,9 +288,34 @@ The CSS type is `video-view`. It has no size of its own and grows into what it
 is given, with `flex-grow: 1` and `--gb-media-backdrop` where the picture does
 not reach.
 
+> On the GPU, a picture's planes are copied once: the video thread writes
+> them straight into the view's upload memory, and the window's thread
+> uploads them as they are, so a 4K picture costs the UI thread half a
+> millisecond. This happens by itself for `video-view`. An application that
+> draws a player's pictures with `PictureRenderer` gets the same by offering
+> the renderer's memory: `player.attachView(PictureForm.PLANES)` and then
+> `setPlaneStore(renderer.planeStore())` on what it returns.
+
 ### Keyboard
 
 None of its own. Put a `media-controls` beside it.
+
+A picture that does not come from a player, such as a call's video decoded
+by the application, is shown by `PictureView` over a `PictureSource`. A
+`PushedPictures` takes pictures from any thread, and the view draws the newest
+once a frame, as a `video-view` with the same styling.
+
+```java
+var tile = new PushedPictures();
+row.add(new PictureView(tile, Fit.COVER));
+tile.push(new VideoPlanes(...));   // from the thread that decoded it
+```
+
+A pushed picture's bytes must stay as they are until two more have been
+pushed after it. A `VideoPicture` is drawn as it is. `VideoPlanes` are shown
+by the GPU where the window has one, and converted to BGRA on the CPU where it
+has not, which takes the module's natives; a picture is converted once however
+many frames draw it.
 
 ## `audio-player`
 
@@ -272,9 +359,13 @@ The root carries the class `audio-player`, and its pieces `media-play`,
 `media-volume`, `media-now-playing` and `media-error`. The state is on the root
 as `is-playing`, `is-paused`, `is-buffering`, `is-ended` or `is-error`.
 
+`media-chapter` shows the current chapter title when available.
+
 ### Keyboard
 
 As `media-controls`, without the picture keys.
+
+`Page Up` goes to the previous chapter and `Page Down` to the next.
 
 ## `media-controls`
 
@@ -325,8 +416,12 @@ the loop. The state is on the bar as
 `is-playing`, `is-paused`, `is-buffering`, `is-ended` or `is-error`, and
 `is-scrubbing` while the seek bar is held.
 
+`media-chapter` shows the current chapter title when available.
+
 ### Keyboard
 
 The bar is a focus stop. `Space` or `K`, `Left` and `Right`, `Up` and `Down`,
 `M`, `L`, `Home`, `,` and `.`, and `<` and `>`, as on `media-player`. A key bubbles
 to the bar from a control inside it that does not want it.
+
+`Page Up` goes to the previous chapter and `Page Down` to the next.

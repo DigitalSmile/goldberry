@@ -7,8 +7,8 @@ Date: 2026-08-18
 Accepted. Completes
 [ADR-0116](0116-a-scroll-view-is-a-clip-an-offset-and-two-extents.md), and
 opens from the other side the door
-[ADR-0080](0080-a-value-is-measured-along-a-part.md) and
-[ADR-0097](0097-a-selection-that-travels-needs-a-geometry.md) both stopped at.
+[ADR-0080](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0080-a-value-is-measured-along-a-part.md) and
+[ADR-0097](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0097-a-selection-that-travels-needs-a-geometry.md) both stopped at.
 
 ## Context
 

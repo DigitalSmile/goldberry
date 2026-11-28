@@ -25,7 +25,7 @@ away. A `fillRect` outside the clip is cheap. A stroked icon path and a shaped
 glyph run are not, and neither is doing it 1504 times.
 
 The screen that made this unignorable is the icon sheet
-([ADR-0309](0309-a-sheet-of-icons-reflows-and-pays-for-it.md)), which is 1544
+([ADR-0309](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0309-a-sheet-of-icons-reflows-and-pays-for-it.md)), which is 1544
 tiles and 4709 elements because a masonry cannot virtualize. That record measured
 what the trade costs and published the numbers — build, style, layout — and
 measured **no raster at all**, which is where the cost actually was:
@@ -56,7 +56,7 @@ sight — a new `paint.cull` package, for `paint.geom`'s reason:
   drop shadow's four asymmetric outsets
   ([ADR-0310](0310-a-shadow-is-a-stack-of-rectangles.md)), and an icon larger
   than the slot the painter centres it in
-  ([ADR-0143](0143-a-strip-keeps-its-height-and-an-icon-its-centre.md)).
+  ([ADR-0143](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0143-a-strip-keeps-its-height-and-an-icon-its-centre.md)).
 - **`RenderObject.settle()`** — reads where Yoga put this subtree and unions its
   ink, bottom-up, once per layout pass.
 

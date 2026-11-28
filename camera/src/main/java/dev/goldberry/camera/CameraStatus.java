@@ -4,7 +4,7 @@ import java.util.Objects;
 
 /// Where a [Camera] is.
 ///
-/// Read more: [Media](https://goldberry.dev/docs/components/media.html).
+/// Read more: [Camera](https://goldberry.dev/docs/components/camera.html).
 public sealed interface CameraStatus {
 
     /// Waiting for the user to let the application use the camera: what macOS

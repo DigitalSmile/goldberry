@@ -33,16 +33,16 @@ The group is `dev.goldberry`, and the artifact ids are `goldberry-<module>`.
 
 | What | Where | When |
 |---|---|---|
-| `goldberry-{common,natives,core,widgets,html,emoji,gpu,media}`, `goldberry-bom`, `goldberry`, as `-SNAPSHOT` | The Central Portal's snapshot repository | Every push to `master` |
+| `goldberry-{common,natives,core,widgets,html,emoji,gpu,media,vector,camera,mic,spell,weaver}`, `goldberry-bom`, `goldberry`, as `-SNAPSHOT` | The Central Portal's snapshot repository | Every push to `master` |
 | The same, released | Maven Central | A `v*` tag |
 | `goldberry-natives` classifiers `linux-x64`, `linux-aarch64`, `macos-aarch64`, `windows-x64` | Beside `goldberry-natives` | With it |
-| `goldberry-media` classifiers `ffmpeg-<target>`, one per target the Media workflow built | Beside `goldberry-media` | With it |
-| `goldberry-media` classifier `ffmpeg-sources`: the media engine's complete source at the pinned tags, the superbuild, and how to rebuild | Beside `goldberry-media` | With the `ffmpeg-<target>` classifiers |
+| `goldberry-media` classifiers `natives-<target>`, one per target the Media workflow built | Beside `goldberry-media` | With it |
+| `goldberry-vector` classifiers `natives-<target>` | Beside `goldberry-vector` | With it |
 | `goldberry-showcase-native-{linux-x64,macos-aarch64}.tar.gz`, `goldberry-showcase-native-windows-x64.exe` | The tag's GitHub Release, created as a draft | A `v*` tag. A manual run leaves them as the run's artifacts |
 
 The BOM knows versions and not platforms, so an application adds the `goldberry-natives` classifier jars itself. All four is the default worth writing, because `NativeLibrary` picks the right one at run time. [Installing](../getting-started/installing.md) has the dependency block.
 
-**The media engine's binaries do not go without their source.** The `ffmpeg-<target>` jars carry an LGPL library in object form, so the same publication carries `ffmpeg-sources` beside them. Every publication that carries a target refuses to go without it, snapshots too, and both the superbuild and the sources jar refuse a tag that does not name the pinned commit. A release needs the media engine for all four targets and refuses without it.
+A release needs the media and vector libraries for all four targets.
 
 ## Snapshots
 
@@ -52,12 +52,21 @@ So a snapshot appears only after all three platforms are green. One broken platf
 
 Without the Central secrets, a snapshot run rehearses into `mavenLocal` and says so in the run's summary instead of failing.
 
+## Preparing the documentation
+
+Review and compact the decision log, promote staged documentation into
+the guide, and write an `Unreleased` changelog with upgrade steps. Update
+the site's news, links and downloads. Build Javadoc across the modules,
+and check the guide's examples and screenshots with the renderer.
+
+[Repository release checklist](https://github.com/DigitalSmile/goldberry/blob/master/AGENTS.md#preparing-a-release)
+
 ## Cutting a release
 
 <div class="gb-steps">
 <div><b>1</b><p>Rehearse. Actions, Release, Run workflow on master. It builds every platform and runs the whole chain into mavenLocal, uploading nothing. Fix anything red before tagging.</p></div>
 <div><b>2</b><p>Check the licences. The release run enforces it, and a bumped upstream pin means re-copying that component's file from the new checkout.</p></div>
-<div><b>3</b><p>Write the release's section of CHANGELOG.md, and move the coordinates in the README and the guide to the version. The section is the body of the GitHub Release.</p></div>
+<div><b>3</b><p>Write the release's section of CHANGELOG.md, and update the install coordinates and the site announcement to the release version. The section is the body of the GitHub Release.</p></div>
 <div><b>4</b><p>Tag the commit that declares the version. release.yml publishes to a Portal deployment and opens the tag's GitHub Release as a draft with the notes, and showcase.yml builds the native images and attaches them to it.</p></div>
 <div><b>5</b><p>Publish in the Portal, then publish the draft GitHub Release, so the binaries and the artifacts appear together. Central takes a few minutes to an hour to sync.</p></div>
 <div><b>6</b><p>Merge the bump. release.yml opens it as a pull request moving goldberryVersion to the next line.</p></div>
@@ -75,16 +84,17 @@ Step 3 is a section of `CHANGELOG.md`, newest first: rename `## Unreleased` to t
 ./gradlew -q :core:releaseNotes     # prints the file it wrote, core/build/release-notes.md
 ```
 
-Step 4 is a tag:
+Put the release commit on the default branch before pushing its tag. The
+version-bump job reads that branch after publication.
 
 ```sh
-git tag -a v2026.2 -m "Goldberry 2026.2"
-git push origin v2026.2
+git tag -a v2026.3 -m "Goldberry 2026.3"
+git push origin v2026.3
 ```
 
 A release stops in the Portal for a person to press Publish, unless the repository variable `CENTRAL_AUTO_RELEASE` is `true`. A release on Central is permanent.
 
-Step 6 matters more than it looks. Until the bump is merged, `master` publishes `2026.2-SNAPSHOT`, which Maven orders *below* the release it follows, so a consumer on the snapshot silently goes backwards. That is why the release workflow opens the pull request itself. If the job could not open it, the branch is pushed and this is what it ran:
+Merge the version-bump pull request so `master` publishes snapshots of the next line. Maven orders a snapshot before the release with the same number. If the job could only push the branch, this is the command it ran:
 
 ```sh
 ./gradlew -q :core:bumpVersion

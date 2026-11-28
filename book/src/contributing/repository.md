@@ -15,11 +15,15 @@
 | `:html` | `goldberry-html` | Markdown through the native library, and HTML in Java | Optional |
 | `:emoji` | `goldberry-emoji` | The Noto Color Emoji face and nothing else, 5 MB of paint graphs | Optional |
 | `:gpu` | `goldberry-gpu` | `canvas3d` and the GPU composition path | Optional |
-| `:media` | `goldberry-media`, plus `ffmpeg-<target>` and `ffmpeg-sources` classifiers | Audio and video over the bundled media engine, and the operating system's own decoders behind the same SPI | Optional |
+| `:media` | `goldberry-media`, plus `natives-<target>` classifiers | Audio and video over the bundled media engine, and the operating system's own decoders behind the same SPI | Optional |
+| `:vector` | `goldberry-vector` and `natives-<target>` classifiers | SVG rendering and a themed SVG widget | Optional |
+| `:mic`, `:camera` | `goldberry-mic`, `goldberry-camera` | Audio and video capture | Optional |
+| `:spell` | `goldberry-spell` | Optional Hunspell provider | Optional |
 | `:bom` | `goldberry-bom` | A `java-platform` pinning every published artifact | Yes |
 | `:toolkit` | `goldberry` | The umbrella: no code, the required modules as dependencies, the optional ones listed `<optional>` | Yes |
 | `:assets` | none | A build-time tool that fetches the pinned fonts and icon set and compiles them into resources `:core` packages | No |
-| `:weaver` | none | A build-time tool that runs over compiled classes: it collects `@Markup` widgets into a catalog, and binds `@Bind` and `@Action` ahead of time for a native image | No |
+| `:weaver` | `goldberry-weaver` | A build-time tool that runs over compiled classes: it collects `@Markup` widgets into a catalog, and binds `@Bind` and `@Action` ahead of time for a native image | Yes |
+| `:gradle-plugin` | `dev.goldberry.weave` | Gradle support for ahead-of-time binding | Yes |
 | `:example` | none | The showcase. A subproject so Gradle and every IDE see it | No. A native image of it is attached to each release |
 
 A new optional module is one line in `PublishedModules` in build-logic plus `id 'goldberry.publish'` in its build script. The BOM and the umbrella pick it up, and `PublishedModulesTest` holds each module's build script to the list.

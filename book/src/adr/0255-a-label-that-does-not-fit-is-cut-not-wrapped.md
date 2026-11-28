@@ -5,7 +5,7 @@ Date: 2026-09-05
 ## Status
 
 Accepted. Builds what
-[ADR-0235](0235-a-cut-label-needs-nowrap-not-text-overflow.md) diagnosed and
+[ADR-0235](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0235-a-cut-label-needs-nowrap-not-text-overflow.md) diagnosed and
 declined to build, and closes the four `TODO.md` entries that were waiting on it:
 the menu row, `option`, `select-value` and the segment label.
 

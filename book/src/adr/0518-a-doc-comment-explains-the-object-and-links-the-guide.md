@@ -6,10 +6,10 @@
 - **Date:** 2026-10-01
 - **Relates to:** [ADR-0001](0001-record-architecture-decisions.md),
   [ADR-0343](0343-the-published-javadoc-is-linted.md),
-  [ADR-0405](0405-check-generates-the-published-javadoc.md),
+  [ADR-0405](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0405-check-generates-the-published-javadoc.md),
   [ADR-0497](0497-every-package-says-what-it-is-and-is-null-marked.md),
   [ADR-0512](0512-the-log-is-read-on-github-and-the-book-is-the-guide.md),
-  [ADR-0516](0516-the-readme-is-a-front-door-and-the-guide-is-the-rest.md),
+  [ADR-0516](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0516-the-readme-is-a-front-door-and-the-guide-is-the-rest.md),
   `book/src/contributing/doc-comments.md`, `docs/doc-comments-2026-10-01.md`
 
 ## Context

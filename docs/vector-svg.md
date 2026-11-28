@@ -290,7 +290,7 @@ As built (ADR-0745, ADR-0746):
 
 - A card on the showcase: a few documents of the project's own drawing at
   three sizes, one tinted by the theme, one broken.
-- The guide section, parked in `docs/snapshot/components-vector.md`, and the
+- The guide section, parked in [`docs/snapshot/components-vector.md`](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/docs/snapshot/components-vector.md), and the
   catalogue line. In the same change, `vector` joins `MarkupNames.MODULES`
   (build-logic), so `BookTest` holds `svg-view` to its heading and catalogue
   row; it is left out until then because `BookMarkupTest`, in `:example`,

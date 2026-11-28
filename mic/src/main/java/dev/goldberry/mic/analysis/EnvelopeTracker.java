@@ -9,7 +9,7 @@ import dev.goldberry.mic.source.SampleListener;
 /// Fed on the source's thread and read from any other. Buckets not yet heard
 /// read as silence.
 ///
-/// Read more: [Media](https://goldberry.dev/docs/components/media.html).
+/// Read more: [Microphone](https://goldberry.dev/docs/components/microphone.html).
 public final class EnvelopeTracker implements SampleListener {
 
     private final int framesPerBucket;

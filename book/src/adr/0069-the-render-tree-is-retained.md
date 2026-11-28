@@ -5,8 +5,8 @@
 - **Relates to:** `docs/ARCHITECTURE.md` §5, §11; supersedes the "for now" in
   [ADR-0053](0053-the-render-tree-is-a-box-tree-for-now.md); completes
   [ADR-0004](0004-three-tree-retained-declarative-model.md); acts on the
-  measurements in [ADR-0037](0037-what-the-text-path-costs.md); follows the
-  method of [ADR-0045](0045-a-frame-is-not-a-benchmark-iteration.md)
+  measurements in [ADR-0037](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0037-what-the-text-path-costs.md); follows the
+  method of [ADR-0045](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0045-a-frame-is-not-a-benchmark-iteration.md)
 
 ## Context
 
@@ -37,7 +37,7 @@ dilute the thing this record is about by a constant nobody touched. The
 whole-frame figures with it included are in the consequences.
 
 Two things were being thrown away and rebuilt every frame, and both had already
-been measured in isolation by [ADR-0037](0037-what-the-text-path-costs.md)
+been measured in isolation by [ADR-0037](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0037-what-the-text-path-costs.md)
 without anything acting on the numbers:
 
 - **Shaping.** `Widgets.Text.render` called `Paragraph.of` per frame — 56 µs
@@ -155,7 +155,7 @@ the tenth frame) is the first test in the file rather than an afterthought.
   on one measures submitting a frame rather than drawing it — 6.8 µs for a
   960×640 window, which is not a number to believe. The whole-frame rows are
   taken with the worker count pinned to zero for that reason. This is
-  [ADR-0045](0045-a-frame-is-not-a-benchmark-iteration.md)'s lesson arriving for
+  [ADR-0045](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0045-a-frame-is-not-a-benchmark-iteration.md)'s lesson arriving for
   the second time, from a different direction.
 - **`BoxPainter.paint` still works and is still what the goldens use.** It builds
   a throwaway `RenderTree`, uses it once and closes it — one implementation, two

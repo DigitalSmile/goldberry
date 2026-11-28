@@ -54,8 +54,8 @@ row class="setting" {
 
 The last three are the same on every layout widget in this part, and the tables after this one list only `id` and `class`.
 
-> [!WARNING]
-> `row gap=8` parses and does nothing. The inflater refuses an unknown node name and not an unknown attribute, and `gap` is a stylesheet property. Write `#toolbar { gap: 8px }` instead.
+> [!NOTE]
+> Set gaps in CSS, for example `#toolbar { gap: 8px }`. The inflater rejects `row gap=8` because no factory reads it.
 
 ### Styling
 

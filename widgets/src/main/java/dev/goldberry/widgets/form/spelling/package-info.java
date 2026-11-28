@@ -7,7 +7,7 @@
 ///
 /// Every reference is non-null unless it says `@Nullable`.
 ///
-/// Read more: [Fields and forms](https://goldberry.dev/docs/components/forms.html#text-input).
+/// Read more: [Spell checking](https://goldberry.dev/docs/components/forms.html#spell-checking).
 @NullMarked
 package dev.goldberry.widgets.form.spelling;
 

@@ -1,17 +1,18 @@
 // Prerenders the landing page for crawlers and link previews, and writes
 // sitemap.xml and robots.txt. Plain Node, no dependencies. CI runs it as
 //
-//     node site/build.mjs _site <version> [stars]
+//     node site/build.mjs _site "" [stars]
 //
 // after `site/` has been copied to `_site/` and the book built into `_site/docs/`.
 // A local preview does not need it: site.js renders the same HTML in the browser.
 import { readFileSync, writeFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
+import { fileURLToPath } from "node:url";
 import vm from "node:vm";
 
 const [out = "_site", version = "", starsArg = ""] = process.argv.slice(2);
 const stars = parseInt(starsArg, 10) || 0;
-const here = new URL(".", import.meta.url).pathname;
+const here = fileURLToPath(new URL(".", import.meta.url));
 
 const ctx = { window: {} };
 ctx.globalThis = ctx.window;
@@ -20,7 +21,10 @@ for (const f of ["content.js", "news.js", "assets/icons.js", "assets/render.js"]
   vm.runInContext(readFileSync(join(here, f), "utf8"), ctx, { filename: f });
 }
 const S = ctx.window.SITE, R = ctx.window.GoldberryRender;
-const seo = S.seo, v = version || S.version;
+const changelog = readFileSync(join(here, "..", "CHANGELOG.md"), "utf8");
+const releasedVersion = changelog.match(/^## (\d{4}\.\d+(?:\.\d+)?) — \d{4}-\d{2}-\d{2}$/m)?.[1];
+const seo = S.seo, v = version || releasedVersion;
+if (!v) throw new Error("CHANGELOG.md has no numbered release");
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
 
 let html = readFileSync(join(out, "index.html"), "utf8");

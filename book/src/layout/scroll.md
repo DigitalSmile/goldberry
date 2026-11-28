@@ -64,7 +64,9 @@ var log = new Scroll(List.of(lines), ScrollAxis.VERTICAL, Attributes.NONE)
 
 ### Scrollbars
 
-The default bar is an overlay. A 6 px thumb floats on the content, the track is transparent, and nothing costs the content any width. When the pointer is over the viewport the thumb widens to 10 px and the track takes `--gb-surface-2`. The bar fades out after 800 ms without movement and takes 160 ms to go. While it is being dragged the thumb takes `--gb-accent`.
+The default bar overlays its content. Its thumb is 4 px wide with a transparent
+track. Hovering over the viewport widens the thumb to 6 px and colours the
+track with `--gb-surface-2`.
 
 A click on the track pages by a whole viewport towards the side the click landed on. The thumb's length is the viewport's share of the content, floored at 24 px so a very long document still has something to grab.
 
@@ -75,6 +77,12 @@ var sheets = Controls.stylesheets(Theme.NORD_DARK, Density.REGULAR, Scrollbars.A
 ```
 
 Edges are hard. There is no overscroll bounce.
+
+| Token | Overlay | Always |
+|---|---|---|
+| `--gb-scrollbar-size` | `6px` | `12px` |
+| `--gb-scroll-thumb-size` | `4px` | `8px` |
+| `--gb-scroll-thumb-hover-size` | `6px` | `8px` |
 
 ### The wheel
 

@@ -434,7 +434,7 @@ chapter, parked in `docs/snapshot/` until release.
 - `gaps/goldberry-gaps-plan.md` §8 (T-20 row) and §10.
 - `gaps/answers-tessera.md`, G-20's "Landed." paragraph.
 - `docs/snapshot/README.md` and `adr/README-lines.md` for each ADR.
-- `docs/snapshot/changelog-breaking-changes.md` if `Attributes` grows a
+- [`docs/snapshot/changelog-breaking-changes.md`](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/docs/snapshot/changelog-breaking-changes.md) if `Attributes` grows a
   component (it does, under D3 (a)).
 
 ## 7. Status and log
@@ -584,7 +584,7 @@ chapter, parked in `docs/snapshot/` until release.
   refuses the hand-off, as a backend without a drag does, and the drag goes
   on in-app; a test that drives `router()` itself still plays the platform
   with `takeDragOut()`. The guide's section, `## Dragging out of the window`,
-  is parked as `docs/snapshot/guide-input-drag-out.md`, and the parked
+  is parked as [`docs/snapshot/guide-input-drag-out.md`](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/docs/snapshot/guide-input-drag-out.md), and the parked
   `guide-input-dragging.md` no longer says a drag cannot leave the window.
   No ADR: nothing here is a decision. Tests: `DragOutCardTest` (11), a session
   case in `WidgetDragTest`, the card in `InputChapterTest`, and the search

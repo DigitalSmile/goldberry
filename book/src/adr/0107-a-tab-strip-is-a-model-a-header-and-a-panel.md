@@ -5,7 +5,7 @@
 - **Relates to:** `docs/core-widgets.md` §5, applies
   [ADR-0063](0063-data-flows-down-events-flow-up.md) and
   [ADR-0073](0073-a-composite-is-one-tab-stop.md) to a set whose *membership*
-  changes, confirms [ADR-0097](0097-a-selection-that-travels-needs-a-geometry.md)'s
+  changes, confirms [ADR-0097](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0097-a-selection-that-travels-needs-a-geometry.md)'s
   finding about §8's border properties
 
 ## Context
@@ -74,7 +74,7 @@ rather than in the subtree. Cheap to rebuild is what the widget tree is for
 The first version wrote `border-bottom: 2px solid transparent` on a tab and
 `border-bottom-color: currentColor` on the selected one. Both were **silently
 dropped**: §8's subset has one `border` property covering all four edges and no
-`currentColor` at all — which is [ADR-0097](0097-a-selection-that-travels-needs-a-geometry.md)'s
+`currentColor` at all — which is [ADR-0097](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0097-a-selection-that-travels-needs-a-geometry.md)'s
 finding about per-corner radii, in a second corner of the same subset.
 
 Every number in the layout was correct and the underline was simply not there.

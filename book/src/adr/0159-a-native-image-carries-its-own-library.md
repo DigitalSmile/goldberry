@@ -67,7 +67,7 @@ native image. Revisit if native-image grows a way to extend its export list, or
 if the bindings ever stop resolving by name.
 
 **Ship the library beside the binary, as before.** Works, and is what the jlink
-image does ([ADR-0048](0048-the-showcase-ships-as-a-runtime-image.md)) — but a jlink
+image does ([ADR-0048](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0048-the-showcase-ships-as-a-runtime-image.md)) — but a jlink
 image is a *directory* by nature and a native image is a file. Two files with a
 launcher between them gives up most of what the format is for.
 

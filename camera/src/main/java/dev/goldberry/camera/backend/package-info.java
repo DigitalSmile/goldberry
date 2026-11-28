@@ -2,7 +2,7 @@
 /// Not exported. Also the pool of plane buffers both kinds of camera copy
 /// their pictures into.
 ///
-/// Read more: [Media](https://goldberry.dev/docs/components/media.html).
+/// Read more: [Camera](https://goldberry.dev/docs/components/camera.html).
 @NullMarked
 package dev.goldberry.camera.backend;
 

@@ -5,7 +5,7 @@ Date: 2026-08-30
 ## Status
 
 Accepted. Closes a `TODO.md` entry opened by
-[ADR-0178](0178-a-stack-closes-its-own-hole.md), and settles the last of the case
+[ADR-0178](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0178-a-stack-closes-its-own-hole.md), and settles the last of the case
 for the `AnimationController` that [ADR-0081](0081-a-perpetual-loop-has-no-state.md)
 first refused.
 

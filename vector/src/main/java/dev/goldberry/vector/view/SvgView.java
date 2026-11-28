@@ -23,8 +23,7 @@ import dev.goldberry.widgets.markup.Wiring;
 /// ```kdl
 /// svg-view src="classpath:/icons/logo.svg" alt="Goldberry"
 /// svg-view src="art/harbour.svg" alt="The harbour at dusk" fit="cover"
-/// svg-view decorative=#true "<svg viewBox='0 0 24 24'><path d='M5 12l5 5 9-10' stroke='currentColor'
-/// fill='none'/></svg>"
+/// svg-view decorative=#true "<svg viewBox='0 0 24 24'><path fill='currentColor' d='M0 0h24v24Z'/></svg>"
 /// ```
 ///
 /// ```java
@@ -58,7 +57,7 @@ import dev.goldberry.widgets.markup.Wiring;
 ///
 /// Alt text is required unless the picture is decorative, for `image`'s reason.
 ///
-/// Read more: [Images](https://goldberry.dev/docs/components/drawing.html#image).
+/// Read more: [`svg-view`](https://goldberry.dev/docs/components/drawing.html#svg-view).
 ///
 /// @param source     where the document comes from
 /// @param alt        what it shows, for a reader who cannot see it

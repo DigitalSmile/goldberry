@@ -6,7 +6,7 @@ package dev.goldberry.mic.view.draw;
 /// @param floorDecibels   what reads as nothing at all
 /// @param ceilingDecibels what reads as full
 ///
-/// Read more: [Media](https://goldberry.dev/docs/components/media.html).
+/// Read more: [Microphone](https://goldberry.dev/docs/components/microphone.html).
 public record DecibelScale(double floorDecibels, double ceilingDecibels) {
 
     public DecibelScale {

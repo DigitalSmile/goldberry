@@ -6,8 +6,8 @@
   [ADR-0019](0019-the-backend-spis-first-cut.md),
   [ADR-0338](0338-a-red-run-says-why-in-public.md),
   [ADR-0357](0357-a-test-that-paints-asks-for-the-library-and-a-download-asks-twice.md),
-  [ADR-0495](0495-media-is-published-and-snapshots-publish-again.md),
-  [ADR-0508](0508-ffmpegs-source-is-published-beside-its-binaries-from-the-same-place.md),
+  [ADR-0495](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0495-media-is-published-and-snapshots-publish-again.md),
+  [ADR-0508](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0508-ffmpegs-source-is-published-beside-its-binaries-from-the-same-place.md),
   `docs/testing.md` §1.2, §4 and §5, `docs/snapshot-2026-10-01.md`
 
 ## Context

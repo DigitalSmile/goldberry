@@ -63,9 +63,9 @@ The libraries are statically linked into one `libgoldberry` per platform by a
 CMake superbuild. Four artifacts exist: `linux-x64`, `linux-aarch64`,
 `macos-aarch64` and `windows-x64`.
 
-`goldberry-media` is the one exception. FFmpeg is LGPL and must stay a set of
-replaceable shared libraries, so the media module binds it itself, under the
-same rules.
+The optional media and vector modules load separate libraries,
+`libgoldberry-media` and `libgoldberry-vector`. Both use FFM and ship a
+classifier for each supported target.
 
 ## The backend SPI
 
@@ -108,7 +108,10 @@ The same model, the same paths and the same refusals both ways.
 | `:widgets` | `goldberry-widgets` | the widget catalogue, charts included |
 | `:html` | `goldberry-html` | optional: Markdown and HTML as widgets |
 | `:emoji` | `goldberry-emoji` | optional: the Noto Color Emoji face |
-| `:media` | `goldberry-media` and `ffmpeg-<target>` classifiers | optional: audio and video |
+| `:media` | `goldberry-media` and `natives-<target>` classifiers | optional: audio and video |
+| `:mic`, `:camera` | `goldberry-mic`, `goldberry-camera` | optional: capture and monitoring |
+| `:vector` | `goldberry-vector` and `natives-<target>` classifiers | optional: SVG |
+| `:spell` | `goldberry-spell` | optional: Hunspell dictionaries |
 | `:gpu` | `goldberry-gpu` | optional: `canvas3d` and GPU composition |
 | `:toolkit` | `goldberry` | the umbrella an application depends on |
 | `:bom` | `goldberry-bom` | the version table |

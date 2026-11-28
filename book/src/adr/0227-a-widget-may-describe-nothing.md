@@ -5,7 +5,7 @@ Date: 2026-08-30
 ## Status
 
 Accepted. Closes a `TODO.md` entry opened by
-[ADR-0175](0175-a-banner-says-its-kind-twice.md).
+[ADR-0175](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0175-a-banner-says-its-kind-twice.md).
 
 ## Context
 

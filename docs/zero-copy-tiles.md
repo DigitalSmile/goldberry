@@ -412,7 +412,7 @@ starts.
 
 ### Phase 4 — `RasterTexture` for applications (done 2026-11-22)
 
-D5's API, its guide section parked in `docs/snapshot/components-gpu.md`, and a
+D5's API, its guide section parked in [`docs/snapshot/components-gpu.md`](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/docs/snapshot/components-gpu.md), and a
 showcase card on the GPU screen: a board of tiles painted by Blend2D and drawn
 by a `Canvas3dRenderer`, with the path it took shown. Exit: tests on both paths
 (in place on lavapipe, staged with the in-place path off), the card's golden,
@@ -464,7 +464,7 @@ and Tessera's G-30 answer in `answers-tessera.md`.
 - `gaps/goldberry-gaps-plan.md` §8 and §10, and `gaps/answers-tessera.md` G-30,
   whenever a phase lands.
 - `docs/snapshot/adr/` for D1–D6 as they are taken, with the README lines.
-- `docs/snapshot/components-gpu.md` for the guide section (phase 4).
+- [`docs/snapshot/components-gpu.md`](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/docs/snapshot/components-gpu.md) for the guide section (phase 4).
 - `gpu-gaming-plan.md` §1's native-handles row, if SDL#10876 moves.
 
 ## 7. Status and log
@@ -632,7 +632,7 @@ and Tessera's G-30 answer in `answers-tessera.md`.
   - `InPlaceGate` and `InPlaceProbe`, run by `SdlCompositor` at device
     creation and logged.
   - `goldberry.gpu.inPlace` (its guide row parked in
-    `docs/snapshot/guide-gpu-in-place.md`).
+    [`docs/snapshot/guide-gpu-in-place.md`](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/docs/snapshot/guide-gpu-in-place.md)).
 
   In `:natives`, `SdlGpuTransferBuffer.mapPersistently` maps a buffer a copy
   pass may record from while it is mapped; an ordinary mapping is still
@@ -696,6 +696,6 @@ and Tessera's G-30 answer in `answers-tessera.md`.
     `shell-home`, `screen-forms-{light,dark}.webp` (the sidebar's GPU count),
     and the new `gpu-board`.
 
-  The guide section is parked in `docs/snapshot/components-gpu.md`
+  The guide section is parked in [`docs/snapshot/components-gpu.md`](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/docs/snapshot/components-gpu.md)
   (`## Raster textures`). W3.10 is done. Not run: Metal and Direct3D 12 as a
   window (their in-place shape is the benchmark lane's). Next ADR 0733.

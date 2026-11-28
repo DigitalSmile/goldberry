@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-08-18
-- **Relates to:** `docs/ARCHITECTURE.md` §15; [ADR-0008](0008-superbuild-before-the-vertical-slice.md), [ADR-0012](0012-native-ci-runners-with-a-pinned-glibc.md), [ADR-0040](0040-find-the-native-tools-by-absolute-path.md), [ADR-0055](0055-sdl-owns-keyboard-translation.md)
+- **Relates to:** `docs/ARCHITECTURE.md` §15; [ADR-0008](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0008-superbuild-before-the-vertical-slice.md), [ADR-0012](0012-native-ci-runners-with-a-pinned-glibc.md), [ADR-0040](0040-find-the-native-tools-by-absolute-path.md), [ADR-0055](0055-sdl-owns-keyboard-translation.md)
 
 ## Context
 

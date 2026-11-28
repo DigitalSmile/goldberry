@@ -2,7 +2,7 @@
 /// [SampleBlock]s to its listeners, a microphone's recording or a
 /// [SyntheticSource] that makes them from a [Signal].
 ///
-/// Read more: [Media](https://goldberry.dev/docs/components/media.html).
+/// Read more: [Microphone](https://goldberry.dev/docs/components/microphone.html).
 @NullMarked
 package dev.goldberry.mic.source;
 

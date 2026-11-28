@@ -14,8 +14,8 @@ import java.util.Locale;
 /// It handles exactly what Lucide uses. Lucide is uniform by construction: a
 /// 24×24 viewBox of 2px round strokes, no transforms, no fills, no gradients, no
 /// nested groups. An icon set that used any of those would need a real SVG
-/// renderer, and [IconCompiler] refuses rather than emitting an icon that is
-/// almost right.
+/// renderer, and `IconCompiler` rejects unsupported shapes before emitting an icon
+/// with missing geometry.
 public final class SvgShapes {
 
     private SvgShapes() {

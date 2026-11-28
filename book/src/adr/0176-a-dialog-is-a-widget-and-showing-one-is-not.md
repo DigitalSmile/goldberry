@@ -122,7 +122,7 @@ Every route out — a button, `Esc`, the scrim — goes through one method that
 starts the exit, stops taking input, and runs the application's handler when the
 animation ends. So a handler that removes the overlay immediately still gets the
 fade, and an application never writes a line about the animation.
-[ADR-0175](0175-a-banner-says-its-kind-twice.md) reversed the same order for
+[ADR-0175](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0175-a-banner-says-its-kind-twice.md) reversed the same order for
 `message` on the same day and for the same reason: nothing outside holds a
 closing overlay, so it has to outlive its own dismissal itself.
 

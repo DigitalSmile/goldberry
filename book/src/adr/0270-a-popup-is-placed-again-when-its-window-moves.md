@@ -4,7 +4,7 @@ Date: 2026-09-05
 
 ## Status
 
-Accepted. Finishes [ADR-0231](0231-a-popup-is-placed-again-when-its-anchor-moves.md), whose
+Accepted. Finishes [ADR-0231](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0231-a-popup-is-placed-again-when-its-anchor-moves.md), whose
 resize half shipped and whose other two halves were left as a TODO entry naming
 what each of them needed.
 
@@ -108,7 +108,7 @@ So `Launcher.anchor`, `Popup.anchor` and `Menus.open` all read `painted()`. **Fo
 every box nothing transformed the two rectangles are identical**, which is nearly
 every anchor there has ever been and the reason this was not a visible bug
 sooner. `tour` had already reached the same conclusion for its veil
-([ADR-0123](0123-a-pinned-box-paints-after-its-siblings.md)) and named the popup rule as
+([ADR-0123](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0123-a-pinned-box-paints-after-its-siblings.md)) and named the popup rule as
 its contrast; that note now says the two agree.
 
 ## Alternatives considered
@@ -137,7 +137,7 @@ its contrast; that note now says the two agree.
 - **The headless backend can produce one.** `HeadlessWindow.moveTo` now posts the
   event a window manager would send, so the whole path is reachable in CI, and
   the SDL translation has a fabricated-event test of
-  [ADR-0061](0061-the-events-a-test-cannot-produce-are-pushed.md)'s shape under the `dummy`
+  [ADR-0061](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0061-the-events-a-test-cannot-produce-are-pushed.md)'s shape under the `dummy`
   driver.
 - **A `popover` follows; a `menu` and a `select` do not.** Following is a
   property of having been opened **by id**, and `Popover` is the widget that is —

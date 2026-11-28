@@ -42,7 +42,7 @@ import dev.goldberry.log.Logs;
 /// Used from the UI thread. The checker and the personal dictionary are read
 /// from the background.
 ///
-/// Read more: [Fields and forms](https://goldberry.dev/docs/components/forms.html#text-input).
+/// Read more: [Spell checking](https://goldberry.dev/docs/components/forms.html#spell-checking).
 public final class SpellCheck implements AutoCloseable {
 
     private static final Logger LOG = Logs.of(SpellCheck.class);
