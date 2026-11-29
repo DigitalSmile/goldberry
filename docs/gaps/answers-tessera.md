@@ -11,40 +11,43 @@ the "Today in Goldberry" column was still accurate on every row.
 The dropped rows (G-11, G-21, G-27) and the closed ones (G-14, G-28) need
 nothing.
 
+The table reflects 2026.3. The entries below keep the context from when the
+changes landed. [Release](https://github.com/DigitalSmile/goldberry/releases/tag/v2026.3)
+
 | # | Gap | Answer | Status |
 |---|-----|--------|--------|
-| G-01 | Weaver not published | Weaver jar and a `dev.goldberry.weave` Gradle plugin | on master, not yet in a snapshot |
-| G-02 | Rich-text input | `rich-input` over marked text, with the formatting bar, links, mentions, and Markdown and HTML conversions; the showcase's Rich input screen shows every option | on master; guide at release |
-| G-03 | Rich-text display with entities | Hit-testing, run clicks, selection, spoilers on `RichText` | on master, not yet in a snapshot |
-| G-04 | Sticky section headers | Sections in `ListView` | on master, not yet in a snapshot |
-| G-05 | Camera and microphone | `goldberry-camera` and `goldberry-mic` | landed, Motion JPEG and Linux's PipeWire cameras included |
+| G-01 | Weaver not published | Weaver JAR and `dev.goldberry.weave` Gradle plugin on Maven Central | 2026.3 |
+| G-02 | Rich-text input | `rich-input` over marked text, with the formatting bar, links, mentions and Markdown and HTML conversions | 2026.3, with [guide](../../book/src/components/forms.md#rich-input) |
+| G-03 | Rich-text display with entities | Hit-testing, run clicks, selection, spoilers on `RichText` | 2026.3 |
+| G-04 | Sticky section headers | Sections in `ListView` | 2026.3 |
+| G-05 | Camera and microphone | `goldberry-camera` and `goldberry-mic`, including Motion JPEG and PipeWire cameras | 2026.3. Desktop hardware checks open. Flatpak camera portal deferred |
 | G-06 | Encoders | **Declined**: bring your own | declined, ADR-0689 |
-| G-07 | Video tile from pushed frames | Works today through `PictureRenderer`; `PictureView` over a `PictureSource` | answered; on master, not yet in a snapshot |
-| G-08 | Web view JS bridge | Init script, `eval`, `postMessage` | on master, not yet in a snapshot |
-| G-09 | Secure credential storage | `Keychain` over the three OS stores | on master, not yet in a snapshot |
-| G-10 | Deep links, single instance | macOS URL delivery and `SingleInstance`; registration stays packaging | on master, not yet in a snapshot |
-| G-12 | Gestures, `Path.contains`, tile cache | Pinch, `Path.contains`; the tile cache is Tessera's | on master, not yet in a snapshot |
-| G-13 | `font-feature-settings` | Built | on master, not yet in a snapshot |
-| G-15 | `backdrop-filter` | Built on CPU frames | planned |
-| G-16 | Layout animation | `view-transition-name` | on master, not yet in a snapshot |
+| G-07 | Video tile from pushed frames | `PictureView` over a `PictureSource` | 2026.3 |
+| G-08 | Web view JS bridge | Init script, `eval`, `postMessage` | 2026.3. WKWebView and WebView2 checks open |
+| G-09 | Secure credential storage | `Keychain` over the three OS stores | 2026.3. macOS and Windows checks open |
+| G-10 | Deep links, single instance | macOS URL delivery and `SingleInstance`. The application installer registers the URL scheme | 2026.3. macOS URL delivery check open |
+| G-12 | Gestures, `Path.contains`, tile cache | Pinch and `Path.contains`. Tessera owns its tile cache | 2026.3 |
+| G-13 | `font-feature-settings` | OpenType features and `font-variant-numeric` | 2026.3 |
+| G-15 | `backdrop-filter` | Blur on CPU frames, opaque fallback over GPU layers | 2026.3 |
+| G-16 | Layout animation | `view-transition-name` | 2026.3. GPU video resize check open |
 | G-17 | Screen-reader bridge | Still on hold | on hold |
-| G-18 | Text scaling | `Host.textScale` | on master, not yet in a snapshot |
-| G-19 | Windows notifications | Click and badge | on master, not yet in a snapshot |
-| G-20 | Drag out to the OS | All four platforms | X11 and Wayland built, Windows and macOS written |
-| G-22 | SVG | `goldberry-vector` on ThorVG | implemented locally |
+| G-18 | Text scaling | `Host.textScale` | 2026.3 |
+| G-19 | Windows notifications | Click and badge | 2026.3. Windows desktop check open |
+| G-20 | Drag out to the OS | Drag sources for all four desktops | 2026.3. Linux limitations and desktop drag checks remain |
+| G-22 | SVG | `goldberry-vector` on ThorVG, with all four native classifiers | 2026.3 |
 | G-23 | PDF | Still parked | parked, ADR-0690 |
-| G-24 | HTML mail styles | A subset of `style=` and `<style>` | planned |
-| G-25 | Spellcheck | `goldberry-spell` and `spellcheck=` on the three prose fields | on master, not yet in a snapshot |
-| G-26 | Pluralization | `dev.goldberry.i18n` with CLDR plurals | on master, not yet in a snapshot |
-| G-29 | Global hotkeys | `GlobalShortcuts` on all four platforms | planned |
-| G-30 | Shared GPU memory for Board tiles | `RasterTexture`: tiles painted where the GPU copies from | on master, not yet in a snapshot |
-| G-31 | Goldberry on the web | A plan document (TeaVM or a compiler of our own) | planned |
-| G-32 | Web view store, cookies, user agent | Delete, clear and user agent built; the private store still planned | partly on master, not yet in a snapshot |
+| G-24 | HTML mail styles | A scoped subset of `style=` and `<style>` | 2026.3 |
+| G-25 | Spellcheck | `goldberry-spell` and `spellcheck=` on the three prose fields | 2026.3. Windows and macOS desktop checks open |
+| G-26 | Pluralization | `dev.goldberry.i18n` with CLDR plurals | 2026.3 |
+| G-29 | Global hotkeys | `GlobalShortcuts` on all four platforms | 2026.3. Windows and macOS checks open |
+| G-30 | Shared GPU memory for Board tiles | `RasterTexture` paints into memory the GPU copies from | 2026.3. Metal and Direct3D 12 window checks open |
+| G-31 | Goldberry on the web | [Browser port plan](../web-target.md) | Phase 0 awaits owner review |
+| G-32 | Web view store, cookies, user agent | Cookie deletion, cookie clearing and user-agent override are in 2026.3 | Private store open. WKWebView and WebView2 checks open |
 
 ## G-01. The weaver is not published
 
-**Goldberry's fix.** `goldberry-weaver` is published to the snapshot repository,
-in the BOM but not in the umbrella. Beside it comes a Gradle plugin,
+**Goldberry's fix.** The BOM lists `goldberry-weaver` for applications that
+run it at build time. Beside it comes a Gradle plugin,
 `dev.goldberry.weave`, which does for an application what Goldberry's own
 build does:
 
@@ -57,7 +60,11 @@ path.
 
 **Today.** Run on the JVM with the AOT cache, as ADR 0007 does.
 
-**Landed.** Built on Goldberry's master (not yet in a snapshot), ADR-0685. `dev.goldberry:goldberry-weaver` (pinned by the BOM) and `plugins { id 'dev.goldberry.weave' version '…' }` from Maven Central (add `mavenCentral()` to `pluginManagement.repositories`). `goldberry { nativeImage = true }` weaves the models for the image build. Both appear on the next snapshot once a snapshot is published from master.
+**Released in 2026.3.** The BOM pins `dev.goldberry:goldberry-weaver`.
+Use `plugins { id 'dev.goldberry.weave' version '2026.3' }` with
+`mavenCentral()` in `pluginManagement.repositories`. The
+`goldberry { nativeImage = true }` setting weaves the models for the image
+build. [Setup guide](../../book/src/ahead-of-time-binding.md#gradle)
 
 ## G-02. Rich-text input
 
@@ -218,25 +225,23 @@ sees no camera. The portal is a later item. The camera permission on macOS
 (the `Info.plist` usage string) stays packaging, which is Tessera's, and so is
 the microphone's (`NSMicrophoneUsageDescription`).
 
-**Landed, in part** (2026-11-22, on Goldberry's master, not yet in a
-snapshot): `goldberry-mic`. `Microphones.open()` lists the recording devices
-and hears them come and go; `record(RecordingSpec.voice())` is 48 kHz mono
+**Released in 2026.3.** In `goldberry-mic`, `Microphones.open()` lists the
+recording devices and hears them come and go. `record(RecordingSpec.voice())` is 48 kHz mono
 float in 10 ms blocks, to listeners on a thread of its own or pulled with
 `read`. `level-meter`, `waveform-view` and `spectrum-view` draw any
 `SampleSource`, and a voice message's bubble draws its clip with
 `new WaveformPlot(Envelope.of(samples, 1, 48), played, true, Attributes.NONE)`.
 ADR-0719, ADR-0720, ADR-0721.
 
-Then `goldberry-camera` (2026-11-22, same state): `Cameras.open()` lists the
-cameras and hears them come and go; `open(CameraSpec.CALL)` opens the
-preferred one in its nearest uncompressed mode, and the `Camera` is a
-`PictureSource` of NV12 planes, so it goes into G-07's tile as any source
-does. `new CameraView(camera)` draws it with its states (asking, refused,
+In `goldberry-camera`, `Cameras.open()` lists the cameras and hears them come
+and go. `open(CameraSpec.CALL)` opens the preferred camera in the mode
+closest to the call spec. A `Camera` implements `PictureSource` and can
+feed G-07's video tile. `new CameraView(camera)` draws it with its states (asking, refused,
 stopped, off, none) and a self-view mirror that leaves the sent pictures
 alone. Pushed planes now draw in a window with no GPU as well: `PictureView`
 converts them on the CPU. ADR-0722.
 
-Then Motion JPEG and PipeWire (2026-11-22, same state). A camera opens its
+The release also supports Motion JPEG and PipeWire. A camera opens its
 compressed modes too, so `CameraSpec.CALL` gets a USB 2 camera's 1280×720 at
 30, not 640×480. Each frame is decoded on the camera's thread by the JPEG
 decoder already inside `libgoldberry`, about 5 ms a 720p frame, and frames
@@ -457,7 +462,7 @@ drag source, so this is platform code of Goldberry's own.
 
 ## G-22. SVG rendering
 
-**Implemented locally.** Tessera can supply the library shapes as SVG files
+**Released in 2026.3.** Tessera can supply the library shapes as SVG files
 with `goldberry-vector` and the matching platform natives. An ordinary image
 draws an SVG at device resolution. Use `svg-view` for inline artwork and for
 icons whose `currentColor` follows the theme. Convert text to outlines and
@@ -606,18 +611,20 @@ JavaScript/Wasm) against a GWT-like compiler of Goldberry's own. Either way,
 the native drawing and text layers need a browser replacement. Nothing is
 built until that plan has been read.
 
-**Landed.** —
+**Plan written.** The compiler spike awaits owner review.
+[Status](../web-target.md#8-status-and-log)
 
 ## G-32. Web view: private store, cookies, user agent
 
 **Goldberry's plan.**
 
-- `WebViewController.deleteCookies(...)` and `clearData()`.
+- `WebViewController.deleteCookies(...)` and `clearCookies()`.
 - A user agent on `WebViewSpec`.
 - An ephemeral (private) store on `WebViewSpec`, on all three engines, so a
   sign-out leaves no IdP session behind.
 
-**Landed.** The first two:
+**Released in 2026.3.** Cookie deletion, cookie clearing and the user-agent
+override are available.
 
 ```java
 controller.deleteCookies(URI.create("https://idp.example.org/"), null);   // all of the IdP's
@@ -629,7 +636,6 @@ WebViewSpec.of(login).userAgent("Tessera/1.5 (Desktop)");                 // fro
 Each change completes on the UI thread with how many cookies went. The jar is
 the engine's: on Linux and macOS a sign-out through one page signs every page
 out. Verified on WebKitGTK; the macOS and Windows code is written and not yet
-run. The private store is not done: it is set when a view is created, and
-webview/webview creates every view on the default context, so it needs the
-shim to make its own views (or a patch). Until then, `clearCookies()` after
-sign-out is the way to leave no session behind. ADR-0699.
+run. The private store is selected when a view is created.
+The shim needs to construct the view or patch webview/webview to select it.
+`clearCookies()` clears the engine's cookie jar. [ADR-0699](../../book/src/adr/0699-a-page-signs-out-and-names-its-user-agent.md)

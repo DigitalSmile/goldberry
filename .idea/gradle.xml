@@ -22,15 +22,20 @@
             <option value="$PROJECT_DIR$/assets" />
             <option value="$PROJECT_DIR$/bom" />
             <option value="$PROJECT_DIR$/build-logic" />
+            <option value="$PROJECT_DIR$/camera" />
             <option value="$PROJECT_DIR$/common" />
             <option value="$PROJECT_DIR$/core" />
             <option value="$PROJECT_DIR$/emoji" />
             <option value="$PROJECT_DIR$/example" />
             <option value="$PROJECT_DIR$/gpu" />
+            <option value="$PROJECT_DIR$/gradle-plugin" />
             <option value="$PROJECT_DIR$/html" />
             <option value="$PROJECT_DIR$/media" />
+            <option value="$PROJECT_DIR$/mic" />
             <option value="$PROJECT_DIR$/natives" />
+            <option value="$PROJECT_DIR$/spell" />
             <option value="$PROJECT_DIR$/toolkit" />
+            <option value="$PROJECT_DIR$/vector" />
             <option value="$PROJECT_DIR$/weaver" />
             <option value="$PROJECT_DIR$/widgets" />
           </set>

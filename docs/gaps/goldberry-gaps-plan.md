@@ -36,9 +36,8 @@ They are written as the work lands, not at the end.
 change in progress in the main tree, touching 380 files. This batch is built
 in a worktree, `../goldberry-gaps` on the branch `gaps-lantern-tessera` from
 `992c8c21`, and moved into the main tree as staged patches once the other
-change has landed. ADR numbers are settled at that point. That happened on 2026-11-13:
-the whole batch is staged in the main tree, uncommitted, and the worktree is
-no longer where the work is.
+change landed. The batch moved into the main tree on 2026-11-13.
+See §10 for the subsequent commits, releases and verification.
 
 ## 1. What the entries are today
 
@@ -240,15 +239,38 @@ then with code.
 Written as decisions, the way ADR-0291 and ADR-0440 were. Since 2026-11-08:
 **L-12** is declined (D14), **T-06** is declined, with "bring your own encoder"
 documented (D9), and **T-23** stays parked until the PDFium provenance record
-(D11). T-17 needs no new record (ADR-0440). Everything else is built. The
+(D11). T-17 needs no new record (ADR-0440). See §8 for the remaining work. The
 three records are ADR-0688 (L-12), ADR-0689 (T-06) and ADR-0690 (T-23),
 written on 2026-11-09.
 
 ## 8. Status
 
 Status: `todo`, `asked` (waiting for the owner or an application), `doing`,
-`done`, `declined`, `parked`, `answered` (no code; §2). Update the row and the
-log in the same commit as the work.
+`done`, `partial` (some of the implementation is still open),
+`declined`, `parked`, `answered` (no code; §2). Update the row and the log
+in the same commit as the work.
+
+The 2026-11-28 audit is against `v2026.3` (`b029f732`). Lantern has ten
+implemented items, one packaging answer (L-6), and one declined item (L-12).
+Tessera's remaining work is below. The original reports and the earlier
+planning sections record what the applications saw on their old pins.
+
+| Entry | What remains |
+|-------|--------------|
+| T-32 | Add a private, ephemeral web-view data store on WebKitGTK, WKWebView and WebView2. The store must be selected when the engine creates the view. The shim needs to construct the views or patch its upstream wrapper. 2026.3 ships cookie deletion, cookie clearing and the user-agent override. [ADR-0699](../../book/src/adr/0699-a-page-signs-out-and-names-its-user-agent.md) |
+| T-20 | Test real drags into other apps and back into Goldberry on X11, Wayland, Windows and macOS. X11 still needs a drag image, cursor feedback and incremental transfer for data above the server's single-request limit. On Wayland, Goldberry's own targets miss custom-MIME-only offers during the drag. [Drag-out plan](../drag-out.md#phase-2--x11), [guide limits](../../book/src/guide/input.md#dragging-out-of-the-window) |
+| T-05, T-16, T-25, T-30 | Run the Capture screen's camera and microphone hot-plug checks on all four desktops. Check a GPU video tile resized by a layout transition. Check Spelling menu placement, keyboard selection and undo on Windows and macOS. Exercise a real in-place composited window on Metal and Direct3D 12, beyond the upload-path benchmarks. [Capture checks](../camera-and-mic.md#phase-6--the-showcase-the-platforms-the-guide-done-hand-checks-left), [spelling checks](../spell-checking.md#native-showcase-verification), [raster texture results](../zero-copy-tiles.md#7-status-and-log) |
+| T-08, T-09, T-10, T-19, T-29, T-32 | Verify the JS bridge and sign-out operations on WKWebView and WebView2, keychain operations and unfocused hotkey press and release on macOS and Windows, delivery of a registered URL from macOS to the app, and notification activation and badge reset on Windows. [Tessera's answers](answers-tessera.md) |
+| T-31 | The browser plan is written. Phase 0 waits for owner review. The compiler choice follows the spike. [Web target plan](../web-target.md#8-status-and-log) |
+| T-05, Flatpak | Camera access through the Flatpak portal is deferred. SDL's PipeWire backend connects directly to the session's PipeWire server. [Capture plan](../camera-and-mic.md#5-risks) |
+| T-17, T-23 | The screen-reader bridge is on hold and the semantics tree stays. PDF rendering is parked until a decision records where PDFium will come from and how it will be verified. [ADR-0440](../../book/src/adr/0440-the-accessibility-bridge-is-on-hold-and-the-semantics-tree-stays.md), [ADR-0690](../../book/src/adr/0690-pdf-stays-parked-until-pdfiums-provenance-is-decided.md) |
+
+Weaver and its Gradle plugin (T-01), capture (T-05), SVG (T-22) and
+spell checking (T-25) are available in 2026.3. The Vector builds and tests
+passed on all four release targets, and all four Vector classifiers are
+available on Maven Central. [Release](https://github.com/DigitalSmile/goldberry/releases/tag/v2026.3),
+[release CI](https://github.com/DigitalSmile/goldberry/actions/runs/46150791495),
+[Maven Central](https://repo.maven.apache.org/maven2/dev/goldberry/).
 
 | Entry | Item | Status | ADR | Commit |
 |-------|------|--------|-----|--------|
@@ -264,33 +286,33 @@ log in the same commit as the work.
 | L-10 | W1.3 | done | 0676 | |
 | L-11 | W1.4 | done | 0677 | |
 | L-12 | — | declined (D14) | 0688 | |
-| T-01 | W1.8 | done | 0685 | |
-| T-02 | W3.1 | done: phases 1–7 (marks, `Editor` with marks, `rich-input`, the formatting bar and link editor, mentions, Markdown and HTML, the showcase's Rich input screen); the guide is parked until release (`docs/rich-text-input.md` §5) | 0703–0708 | |
+| T-01 | W1.8 | done: the Weaver JAR and `dev.goldberry.weave` plugin marker are on Maven Central with 2026.3 | 0685 | |
+| T-02 | W3.1 | done: phases 1–7 and the Showcase's Rich input screen. The [guide](../../book/src/components/forms.md#rich-input) is in 2026.3 | 0703–0708 | |
 | T-03 | W2.6 | done | 0697 | |
 | T-04 | W2.5 | done | 0696 | |
-| T-05 | W3.4 | in progress (`docs/camera-and-mic.md`): D1–D9 taken (a), D8 on a measurement; phase 1 (the SDL surface, native ABI 29), phase 2 (`goldberry-mic`: recording, the synthetic source, levels and spectra) and phase 3 (`level-meter`, `waveform-view`, `spectrum-view`) and phase 4 (`goldberry-camera`, `camera-view`, planes drawn on the CPU), phase 4b (Motion JPEG through the rasterizer's decoder) and phase 5 (PipeWire compiled in and checked, SDL's PipeWire camera patched, cameras try it first) and phase 6 (the showcase's Capture screen, the parked guide with the macOS usage strings, the lanes) done. Open: hand checks on all four desktops | 0719, 0720, 0721, 0722, 0723, 0724, 0725 | |
+| T-05 | W3.4 | done: `goldberry-camera` and `goldberry-mic` in 2026.3, including Motion JPEG, PipeWire and the Capture screen. Hardware checks remain open and Flatpak camera portal support is deferred | 0719–0725 | |
 | T-06 | — | declined (D9) | 0689 | |
 | T-07 | W2.7 | done | 0698 | |
-| T-08 | W1.11 | done | 0684 | |
+| T-08 | W1.11 | done: JS bridge verified on WebKitGTK. WKWebView and WebView2 behavior still needs a check | 0684 | |
 | T-09 | W2.11 | done (macOS and Windows unverified) | 0700 | |
-| T-10 | W1.10 | done | 0683 | |
+| T-10 | W1.10 | done: single-instance handoff tested. macOS delivery from the OS still needs a check. Scheme registration is packaging | 0683 | |
 | T-12 | W2.9 | done: `Path.contains` and pinch; the tile cache stays Tessera's | 0687, 0692 | |
 | T-13 | W2.4 | done | 0695 | |
 | T-15 | W3.2 | done: `backdrop-filter` on CPU frames, the opaque background over GPU layers | 0709 | |
-| T-16 | W2.10 | done (`view-transition-name`; the opt-in is the implementer's choice, see the ADR) | 0702 | |
+| T-16 | W2.10 | done: `view-transition-name`. Resizing a GPU video tile needs a check | 0702 | |
 | T-17 | — | parked (ADR-0440) | | |
 | T-18 | W1.7 | done | 0678 | |
 | T-19 | W2.12 | done (Win32 half unverified) | 0701 | |
-| T-20 | W3.9 | in progress (`docs/drag-out.md`): decided D1 (b) the platform's drag from the threshold, D2–D8 as recommended. Phase 1 (API, router, window, headless), phase 2 (X11, XDND over SDL's hook, native ABI 27; no picture yet) and phase 3 (Wayland, `start_drag` on SDL's own data device with SDL's serial, native ABI 28; hand check on GNOME open) done; phase 4 (Windows, OLE `DoDragDrop` with COM objects in Java and a loop turn inside it) and phase 5 (macOS, an `NSDraggingSession` on SDL's view with a source class of the toolkit's own) built, not yet run on Windows or a Mac; phase 6 (the showcase's drag-out card, the guide section parked in `docs/snapshot/`) done. The Windows and macOS lanes are green on it (Snapshot #86). Open: hand drags on all four | 0714, 0716, 0717, 0718 | |
-| T-22 | W3.6 | implemented locally (`docs/vector-svg.md`), including the Drawing card and parked guide. First CI run on the other targets pending | 0740–0747 | |
+| T-20 | W3.9 | partial: drag sources for all four desktops and the Showcase card are in 2026.3. Linux limitations and the desktop drag checks are listed above | 0714, 0716, 0717, 0718 | |
+| T-22 | W3.6 | done: `goldberry-vector`, the Drawing card and guide are in 2026.3. All four classifier builds and Vector test jobs passed | 0740–0747 | |
 | T-23 | — | parked (D11) | 0690 | |
 | T-24 | W3.3 | done: a page's `<style>`, `style=`, `bgcolor` and `<font color>` in a `StyleScope` of the view's own; `AuthorStyles` with `ADAPTED` the default (a text colour with no background of the mail's under it takes the theme's) | 0710 | |
 | T-25 | W3.7 | done (`docs/spell-checking.md`): CSS text decoration in full, the `dev.goldberry.text.spell` SPI and line service, `spellcheck`/`lang` passed down and `::spelling-error` on `text-input`, `text-area` and `rich-input`, the suggestion menu, `goldberry-spell` on Lucene's Hunspell (D1 (a)), and the showcase's Spelling card over SCOWL `en_US`. Linux X11 and Wayland native-image menus, keyboard selection and undo verified. Open: desktop checks on Windows and macOS | 0733–0739 | |
 | T-26 | W2.13 | done | 0686 | |
 | T-29 | W3.8 | done: `GlobalShortcuts` (portal, X11 grab, `RegisterHotKey`, Carbon); Windows and macOS written, not run; the Windows release is polled while held, not hooked | 0711 | |
 | T-30 | W3.10 | done (`docs/zero-copy-tiles.md`): D1 (a), D2 (a), D3 D6 decides per driver, D4 (a), D5 `RasterTexture`, D6 the gate, run-time check at 1.5×. Phases 0–4 done: Direct3D 12 staging without SDL's hidden copy, the in-place raster, the composited window painting in place (4K upload 6.8 → 0.25 ms on the 1660 Ti), and `RasterTexture` in the exported `dev.goldberry.gpu.raster` with a showcase card; Metal and Direct3D 12 in place written, measured by the benchmark lane, not run as a window | 0712, 0731, 0732 | |
-| T-31 | W3.11 | done: plan written (`docs/web-target.md`, D1–D8 asked); no code until it is read | | |
-| T-32 | W2.8 | done: delete, clear, user agent; the private store waits for the shim to build its own views | 0699 | |
+| T-31 | W3.11 | done: plan written. The browser port is awaiting owner review before the Phase 0 compiler spike | | |
+| T-32 | W2.8 | partial: delete, clear and user agent are in 2026.3, verified on WebKitGTK. The private store is an open implementation item | 0699 | |
 
 ## 9. Risks
 
@@ -709,3 +731,7 @@ log in the same commit as the work.
   anchored to the field's layout position after scrolling. Both displays now
   open it at the painted position. The [spelling plan](../spell-checking.md)
   records the corrections and undo checks on each display.
+- **2026-11-28, gap audit.** Reviewed both reports, the implementation plans,
+  the tagged source and the public 2026.3 artifacts. The open work is in
+  [§8](#8-status). The release CI passed, including Vector on all four
+  targets. [Release CI](https://github.com/DigitalSmile/goldberry/actions/runs/46150791495)

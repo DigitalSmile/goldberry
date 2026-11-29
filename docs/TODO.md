@@ -36,6 +36,26 @@ the mechanism the sentence named — while the entry itself sat on under
 *Input, focus and the pointer* for two milestones. That section is **gone**: its
 other entry was a cost nobody had measured, and measuring it was the answer.
 
+## Downstream gaps
+
+- **T-32. Private web-view storage.** Select an ephemeral store when the
+  native view is created on WebKitGTK, WKWebView and WebView2. Cookie deletion,
+  cookie clearing and the user-agent override shipped in 2026.3.
+  [ADR-0699](../book/src/adr/0699-a-page-signs-out-and-names-its-user-agent.md)
+- **T-20. OS drag-out follow-ups.** X11 needs a drag image, cursor feedback
+  and incremental transfer above the server's single-request limit.
+  Wayland still misses custom-MIME-only offers on the app's own targets.
+  Real drags into other apps and back into Goldberry need a check on all four
+  desktops. [Drag-out plan](drag-out.md#7-status-and-log)
+- **T-31. Browser target.** Owner review of the browser plan precedes the
+  compiler spike. [Web target plan](web-target.md#8-status-and-log)
+- **T-05. Flatpak camera portal.** Access to cameras through the portal is
+  deferred. [Capture plan](camera-and-mic.md#5-risks)
+
+Desktop and hardware checks include capture, spelling, web views, keychain,
+deep-link delivery, notifications, global shortcuts and GPU windows.
+[Gap checklist](gaps/goldberry-gaps-plan.md#8-status)
+
 ## Overlays, popups and windows
 
 Nothing open since 2026-10-18. The platform's focus after a popup, the focus
@@ -83,15 +103,10 @@ Nothing open since 2026-10-18. An `Editor` scrolls now; see
 [Answered](#answered) (ADR-0647).
 ## Content modules
 
-`docs/content-widgets.md`'s table has thirteen rows, and **four of them are
-artifacts now**: `:html`, whole, with no engine under either half; `:emoji`;
-`:gpu`, built in part; and `:media`, in progress. `goldberry-charts` merged into
-`:widgets` and `goldberry-web` became a widget rather than a module. None of the
-other seven is scheduled while M3 still owes client-side decorations and the rest
-of §4. The shape they share is
-[ADR-0190](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0190-a-content-module-brings-its-own-natives.md) and the summary
-is `docs/ARCHITECTURE.md` §11.1. What follows is what each is actually waiting
-on, which in four cases is the same thing.
+Charts and the embedded web view live in `:widgets`.
+[Component guide](../book/src/components/index.md),
+[ADR-0190](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0190-a-content-module-brings-its-own-natives.md).
+
 - **Both halves of `goldberry-html` are built, and neither has an engine under
   it.** `:html` ships `Markdown.parse`, `MarkdownHtml`, `markdown-view`, `Html.parse`
   and `html-view`
@@ -155,35 +170,18 @@ on, which in four cases is the same thing.
   its virtuals, and that check is the first commit of an engine-backed module.
   Text selection is not something an engine would add any more: ADR-0301 built
   it.
-- **No SDL audio or camera symbol is exported**, so `goldberry-camera`,
-  `goldberry-mic` and the core `Sound` API that `content-widgets.md` §8 hands to
-  SDL audio for UI effect sounds all begin at the same file. This is no longer a
-  guess about what that costs: `tray-icon` began there too and paid eleven
-  symbols, two binding classes and five probe constants for it
-  ([ADR-0191](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0191-a-tray-is-a-menu-somebody-else-draws.md)). The modules'
-  "zero new natives" claim is true of the binary and not of the surface.
-
-  **Half of it moved, for `:media` — corrected 2026-09-30.** Audio *output* is
-  exported now: nine `SDL_*` audio-stream symbols, which `:media`'s `AudioSink`
-  writes through
-  ([ADR-0462](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0462-media-audio-leaves-through-a-sink-and-sdl.md)), with SDL's
-  ALSA and PulseAudio drivers required on Linux
-  ([ADR-0488](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0488-the-linux-build-fails-without-the-audio-headers.md)). Of
-  the 176 `SDL_*` entries on the list (counted 2026-10-18), 71 are `SDL_GPU` and 9 are audio. Still
-  missing: every camera and recording symbol, and the core `Sound` API, so
-  `goldberry-camera` and `goldberry-mic` begin at the same file as before.
+- **Core UI sound effects.** The `Sound` API proposed in
+  `content-widgets.md` §8 is still open. Media playback already uses the
+  SDL audio output bindings. [ADR-0462](../book/src/adr/0462-media-audio-leaves-through-a-sink-and-sdl.md)
 - **The backend SPI has no PTY.** `goldberry-terminal` needs
   `Optional<Pty> openPty(cmd, env, size)` — `forkpty`/`openpty` on Linux and
   macOS, **ConPTY** on Windows — which is the same optional-capability shape as
   `gpuSurface()` and is the real platform work in that module. libvterm itself is
   a state machine and a cell grid, which is the part the text stack is already
   good at.
-- **`goldberry-pdf` is the only module that vendors a prebuilt.** PDFium's own
-  build wants gn/depot_tools, so `:natives-pdf` consumes pinned,
-  checksum-verified community binaries — which is a different supply-chain
-  posture from every other native in the toolkit, where the superbuild compiles
-  from a pinned commit ([ADR-0030](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0030-pin-blend2d-and-asmjit-by-commit-sha.md)).
-  Worth an ADR of its own before the first jar.
+- **T-23. PDF rendering is parked.** Decide between checksum-pinned
+  community PDFium binaries and a source build with gn in CI before
+  implementing `goldberry-pdf`. [ADR-0690](../book/src/adr/0690-pdf-stays-parked-until-pdfiums-provenance-is-decided.md)
 - **`goldberry-code` has a consumer before it has a widget, and the consumer now
   exists.** md4c's code fences want a highlighter; `markdown-view` renders a fence
   as plain monospace lines with the language shown above them, which is the
@@ -198,8 +196,8 @@ on, which in four cases is the same thing.
   ([ADR-0479](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0479-a-window-is-composited-through-a-seam-core-declares-and-gpu-provides.md)),
   and `video-view` draws through a GPU layer when `:gpu` is present
   ([ADR-0484](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0484-video-view-shows-its-pictures-through-a-gpu-layer-when-gpu-is-present.md)).
-  So `goldberry-html` → `goldberry-code` and `goldberry-vector` → `image/svg+xml`
-  are two more services of a known shape, and what is missing is the module.
+  A highlighter provider could use the same service mechanism.
+  The SVG decoder already uses it in `goldberry-vector`.
 - **`goldberry-plot`'s colormaps are data with a provenance.** viridis-class
   tables are public domain, which is a claim the licence tooling has never had to
   check for something that is neither a font nor a library.
@@ -519,9 +517,24 @@ way back is a consumer asking, not a date.
 Kept rather than deleted: each is a trap somebody hit, and the reasoning that got
 out of it is usually worth more than the fact that it is fixed.
 
+- **Landing page release and layout.** The 2026.3 page links install commands
+  and Showcase executables to the same version. The gallery and code tabs support
+  keyboard navigation, and the mobile header fits at 320 px. The feature cards
+  group related tools and link to working examples. Node tests cover the release
+  fallback, tabs and feature links. Chromium exercised the built and source pages.
+  [Website status](status.md#website)
+
 - **Document hyphenation.** HTML and Markdown wrap English prose with
   `hyphens: auto` and an English `lang`. Both views also honor an explicit
   soft hyphen. [ADR-0749](../book/src/adr/0749-document-hyphenation-preserves-source-offsets.md)
+
+- **T-05. SDL camera and microphone capture.** Media playback first added the
+  audio output bindings. ABI 29 added camera and recording, which back the
+  released `goldberry-camera` and `goldberry-mic` modules. The capture plan
+  records the Linux hardware results and the remaining desktop checks.
+  [Capture plan](camera-and-mic.md#7-status-and-log),
+  [ADR-0462](../book/src/adr/0462-media-audio-leaves-through-a-sink-and-sdl.md),
+  [ADR-0719](../book/src/adr/0719-camera-and-microphone-are-two-modules-over-sdl.md)
 
 - ~~**Windows and macOS are unverified.**~~ The Linux path ran for real — in
   `SdlTrayTest` against this machine's session and in the showcase — and the other

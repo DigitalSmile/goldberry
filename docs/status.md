@@ -23,7 +23,7 @@ page is the other half: it says what works and what it cost to find out.
 
 The release documentation is in the book, with an
 [upgrade guide in the changelog](../CHANGELOG.md#breaking-changes) and
-a preview on the landing page. The [decision log](../book/src/adr/README.md)
+release notes on the landing page. The [decision log](../book/src/adr/README.md)
 has a topic index and a register for the 244 retired numbers. The
 [release checklist](releasing.md#preparing-a-release) covers promotion,
 verification and tagging. The [2026.3 notes](../CHANGELOG.md#20263--2026-11-28)
@@ -121,6 +121,37 @@ The spelling menu handles suggestions that arrive after its first frame. Enter
 takes the first suggestion, and a user who has moved to another command keeps
 that selection when the new rows arrive.
 [ADR-0737](../book/src/adr/0737-a-misspelled-words-menu-opens-at-once-and-fills-in.md)
+
+## Website
+
+The landing page covers the 2026.3 release. Its feature cards lead with live
+KDL and CSS, offscreen JUnit tests and build-time model binding. The other
+cards group GPU layers, editors and document views, and playback and capture.
+The hero and gallery use Showcase golden images. The deployment section
+explains the JVM and native-image packages, and the download buttons use the
+tag that matches the install version. [Site maintenance](../site/README.md),
+[ADR-0757](snapshot/adr/0757-the-site-pins-showcase-downloads-to-the-release.md)
+
+The Pages build and mdBook rendered locally. All 38 local landing-page links
+and anchors resolve. The 23 Node tests and 27 JDK 25 site and decision-log checks
+passed. Chromium verified widths from 320 to 1440 px, both themes, gallery and
+code tab keys, the source preview, and the prerendered content with JavaScript
+disabled. The Java quick-start example compiled on JDK 25.
+
+## Downstream gaps
+
+The 2026.3 audit found ten implemented Lantern requests, one packaging
+answer and one declined request. Tessera can use the Weaver and its Gradle
+plugin, rich input, capture, SVG and spell checking in the public 2026.3
+release. Vector builds and tests passed on all four release targets, and
+all four classifiers are on Maven Central. The gap plan lists the
+remaining Tessera work. [Gap plan](gaps/goldberry-gaps-plan.md#8-status),
+[release](https://github.com/DigitalSmile/goldberry/releases/tag/v2026.3),
+[release CI](https://github.com/DigitalSmile/goldberry/actions/runs/46150791495)
+
+The audit passed 144 focused JDK 25 tests covering the book, publishing,
+the Weaver plugin, capture, desktop APIs, embedded web views, spelling and
+SVG rendering with the Linux libraries.
 
 ## Foundation
 

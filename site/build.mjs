@@ -42,22 +42,20 @@ const head = `<title>${esc(seo.title)}</title>
   <meta property="og:image" content="${esc(seo.url)}assets/og-card.jpg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="Goldberry, a modern Java UI toolkit">
+  <meta property="og:image:alt" content="The Goldberry wordmark over the project illustration">
   <meta name="twitter:card" content="summary_large_image">
   <script type="application/ld+json">${R.jsonLd(S, v).replace(/</g, "\\u003c")}</script>`;
 html = html.replace(/<!-- seo:start -->[\s\S]*?<!-- seo:end -->/, head);
 
-// <body>: the same slots site.js fills.
-const text = R.text(S, v);
-html = html.replace(/(<[a-z0-9]+\b[^>]*\bdata-text="([a-zA-Z]+)"[^>]*>)([^<]*)(<\/)/g,
-  (m, open, key, _old, close) => (text[key] ? open + esc(text[key]) + close : m));
+// The browser fills these slots only when serving the source as a local preview.
+html = html.replace("<body>", "<body data-prerendered>");
 html = html.replace(/(<[a-z0-9]+\b[^>]*\bdata-slot="([a-zA-Z]+)"[^>]*>)(<\/)/g,
   (m, open, key, close) => (R[key] ? open + R[key](S, v, stars) + close : m));
 // the GitHub mark in the header button, and the star count the build was given
 html = html.replace(/(<svg[^>]*data-icon="github"[^>]*>)(<\/svg>)/, (m, open, close) => open + (ctx.window.GB_ICONS.github || "") + close);
 if (stars) {
   const txt = stars >= 1000 ? (stars / 1000).toFixed(stars >= 10000 ? 0 : 1).replace(/\.0$/, "") + "k" : String(stars);
-  html = html.replace(/<em class="stars" data-stars hidden><\/em>/g, '<em class="stars" data-stars><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ctx.window.GB_ICONS.star || "") + "</svg>" + txt + "</em>");
+  html = html.replace(/<span class="stars" data-stars hidden><\/span>/g, '<span class="stars" data-stars><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ctx.window.GB_ICONS.star || "") + "</svg>" + txt + "</span>");
 }
 html = html.replace(/(<a\b[^>]*?)href="[^"]*"([^>]*\bdata-link="([a-z]+)")/g,
   (m, a, b, key) => (S.links[key] ? `${a}href="${esc(S.links[key])}"${b}` : m));

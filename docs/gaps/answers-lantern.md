@@ -9,19 +9,22 @@ Checked against Goldberry master `992c8c21` on 2026-11-08. Lantern pins
 `2026.2-20261011.204446-14`, so some of this already existed in the snapshot
 Lantern builds on, and the entry says so.
 
+The table reflects 2026.3. The entries below keep the context from when the
+changes landed. [Release](https://github.com/DigitalSmile/goldberry/releases/tag/v2026.3)
+
 | # | Gap | Answer | Status |
 |---|-----|--------|--------|
-| G-1 | Continuous `Canvas3d` re-uploads the UI layer | Fixed in Goldberry | on master, not yet in a snapshot |
-| G-2 | Computed style value | Typed division in `calc()`; a workaround today | on master, not yet in a snapshot |
-| G-3 | Frame statistics are means only | Per-frame records, percentiles, a layer stage | on master, not yet in a snapshot |
-| G-4 | Filmstrip repaints whole | `Offscreen.measure(...)`, a measuring strip | on master, not yet in a snapshot |
-| G-5 | No capture of a running window | **Already there**; a while-running flag added | answered; on master, not yet in a snapshot |
-| G-6 | Natives jar not a module | **Automatic module already**; a question back | question |
-| G-7 | Click for primary only | `AUX_CLICKED` for the other buttons | on master, not yet in a snapshot |
-| G-8 | No click handler on a widget | `Attributes.onClick` | on master, not yet in a snapshot |
-| G-9 | Decode only into BGRA | `Image.decodeInto` with a channel order | on master, not yet in a snapshot |
-| G-10 | GPU adapter | `adapter()` exists; a power preference added | on master, not yet in a snapshot |
-| G-11 | Empty tree throws | An empty tree renders as nothing | on master, not yet in a snapshot |
+| G-1 | Continuous `Canvas3d` re-uploads the UI layer | The continuous layer redraws independently in a composited window | 2026.3 |
+| G-2 | Computed style value | Typed division in `calc()` | 2026.3 |
+| G-3 | Frame statistics are means only | Per-frame records, percentiles, a layer stage | 2026.3 |
+| G-4 | Filmstrip repaints whole | `Offscreen.measure(...)`, a measuring strip | 2026.3 |
+| G-5 | No capture of a running window | `--capture-at=N` and `Host.capture(Path)` | 2026.3 |
+| G-6 | Natives jar not a module | GraalVM Native Image embeds the library from the classifier JAR | answered |
+| G-7 | Click for primary only | `AUX_CLICKED` for the other buttons | 2026.3 |
+| G-8 | No click handler on a widget | `Attributes.onClick` | 2026.3 |
+| G-9 | Decode only into BGRA | `Image.decodeInto` with a channel order | 2026.3 |
+| G-10 | GPU adapter | Adapter reporting and a power preference | 2026.3 |
+| G-11 | Empty tree throws | An empty tree renders as nothing | 2026.3 |
 | G-12 | Text needs the natives | Declined | declined, ADR-0688 |
 
 ## G-1. A continuous `Canvas3d` re-uploads the whole UI layer every frame
@@ -157,7 +160,7 @@ keep running, and `host.capture(Path)` is the one-line form.
 `dev.goldberry.natives.linux_x64`). It can sit on the module path, and
 Goldberry finds the library there.
 
-**Question back.** An automatic module cannot go into a `jlink` image. Is that
+**Original question.** An automatic module cannot go into a `jlink` image. Is that
 what keeps Lantern's class-path part? If it is, Goldberry will compile a real
 descriptor into each classifier jar.
 
