@@ -90,6 +90,10 @@ loads spelling as a runtime service. The BOM manages each artifact's version,
 and the toolkit POM marks each of the eight libraries as optional.
 [ADR-0758](snapshot/adr/0758-optional-libraries-share-a-gradle-parent.md)
 
+The planned `:optional:pdf` project will interpret PDF pages in Java and
+use Goldberry's existing rasterizer. It is still at the design stage.
+[PDF engine plan](pdf-engine-plan.md)
+
 ### 2.1 Package map
 
 A package names the responsibility its types share. Each package's

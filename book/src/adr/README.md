@@ -562,5 +562,5 @@ superseded decisions that explain a change of direction.
 - [ADR-0624 The showcase is a sidebar of sections, not a strip of tabs](0624-the-showcase-is-a-sidebar-of-sections-not-a-strip-of-tabs.md)
 - [ADR-0625 Showcase search runs over an index a test writes](0625-showcase-search-runs-over-an-index-a-test-writes.md)
 - [ADR-0626 The showcase reads at 15px, and the reader picks the size](0626-the-showcase-reads-at-15px-and-the-reader-picks-the-size.md)
-- [ADR-0690 PDF stays parked until PDFium's provenance is decided](0690-pdf-stays-parked-until-pdfiums-provenance-is-decided.md)
+- [ADR-0690 PDF stays parked until PDFium's provenance is decided](0690-pdf-stays-parked-until-pdfiums-provenance-is-decided.md) · Superseded
 - [ADR-0756 Decision numbers survive compaction](0756-decision-numbers-survive-compaction.md)

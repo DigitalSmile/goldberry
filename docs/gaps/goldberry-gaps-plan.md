@@ -17,7 +17,8 @@ are listed in its reply. [Lantern handoff](https://github.com/DigitalSmile/goldb
 | T-20 | Finish X11 drag images, cursor feedback and incremental transfers. Handle Wayland offers that contain only custom MIME data when the target is another Goldberry window. [Drag-out follow-ups](../drag-out.md) |
 | T-31 | Review the browser plan before selecting a compiler for the Phase 0 spike. [Browser target](../web-target.md#8-status-and-log) |
 | T-32 | Select a private, ephemeral data store when the native web view is created on WebKitGTK, WKWebView and WebView2. Cookie deletion, cookie clearing and a user-agent override shipped in 2026.3. [Web view sign-in](../../book/src/components/content.md#signing-in-through-a-page) |
-| T-17, T-23 | The platform screen-reader bridge is on hold. PDF rendering awaits a decision on PDFium provenance and verification. [Semantics](../../book/src/adr/0440-the-accessibility-bridge-is-on-hold-and-the-semantics-tree-stays.md), [PDFium](../../book/src/adr/0690-pdf-stays-parked-until-pdfiums-provenance-is-decided.md) |
+| T-17 | The platform screen-reader bridge is on hold. [Semantics](../../book/src/adr/0440-the-accessibility-bridge-is-on-hold-and-the-semantics-tree-stays.md) |
+| T-23 | Build a first-page thumbnail for a Tessera attachment with the optional AWT-free Java PDF engine. Use the same page API for whiteboard previews. [PDF engine plan](../pdf-engine-plan.md) |
 
 ### Desktop verification
 

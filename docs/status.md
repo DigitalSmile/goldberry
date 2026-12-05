@@ -12,6 +12,7 @@ lists guide changes and decisions queued for the next release.
 | Widgets, style and desktop shell | KDL and CSS, keyboard and pointer input, menus, overlays, forms, charts and data views | [component guide](../book/src/components/index.md) |
 | GPU | GPU composition on supported devices, canvas rendering, ray tracing and upscaling | [GPU guide](../book/src/components/gpu.md), [remaining checks](gpu-gaming-plan.md) |
 | Optional content | HTML and Markdown, emoji, media, capture, SVG and spelling | [Module map](ARCHITECTURE.md#optional-modules), [component guide](../book/src/components/index.md) |
+| PDF viewer | Design accepted. The first implementation milestone is an attachment thumbnail from the optional AWT-free Java engine. | [Engine plan](pdf-engine-plan.md), [ADR-0765](snapshot/adr/0765-pdf-pages-are-interpreted-in-java.md) |
 | Accessibility | Semantics tree used by widgets and application tests. Platform screen-reader bridge on hold. | [ADR-0440](../book/src/adr/0440-the-accessibility-bridge-is-on-hold-and-the-semantics-tree-stays.md) |
 
 The earlier milestone log records implementation history and the original

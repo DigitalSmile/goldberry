@@ -66,8 +66,10 @@ notifications, global shortcuts and GPU windows. [Desktop verification](gaps/gol
 - **Terminal and plotting.** A terminal needs a PTY capability backed by
   `forkpty` or `openpty` on Unix and ConPTY on Windows. If a plotting module
   bundles colormap tables, record the data provenance in the licence tooling.
-- **T-23. PDF rendering.** Decide on checksum-pinned PDFium binaries or a
-  source build before implementing `goldberry-pdf`. [ADR-0690](../book/src/adr/0690-pdf-stays-parked-until-pdfiums-provenance-is-decided.md)
+- **T-23. PDF rendering.** Implement the optional AWT-free Java engine.
+  Start with a cropped, rotated attachment thumbnail at two sizes. Add
+  positioned text and links before wiring `pdf-view`.
+  [PDF engine plan](pdf-engine-plan.md)
 - **Media playback.** Follow the codec coverage, hardware decode, frame
   transfer and streaming gaps in the [Media worklist](goldberry-media.md).
 
@@ -150,6 +152,11 @@ picker. [ADR-0440](../book/src/adr/0440-the-accessibility-bridge-is-on-hold-and-
 
 Kept rather than deleted: each is a trap somebody hit, and the reasoning that got
 out of it is usually worth more than the fact that it is fixed.
+
+- **T-23 engine choice.** Goldberry chose a Java PDF interpreter using
+  its existing rasterizer. This closes the PDFium sourcing question.
+  Implementation remains in the [content worklist](#content-modules).
+  [ADR-0765](snapshot/adr/0765-pdf-pages-are-interpreted-in-java.md)
 
 - **Local CodeQL findings.** The CI-equivalent scan reproduced 109 tracked
   alerts. The follow-up scan reported 92, with 17 alerts cleared and zero

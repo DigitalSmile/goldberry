@@ -1,6 +1,6 @@
 # ADR-0690: PDF stays parked until PDFium's provenance is decided
 
-- **Status:** Accepted
+- **Status:** Superseded by [ADR-0765](../../../docs/snapshot/adr/0765-pdf-pages-are-interpreted-in-java.md). Goldberry chose an optional AWT-free Java PDF engine.
 - **Date:** 2026-11-09
 - **Relates to:** ADR-0030 (natives pinned by commit and built from source)
 

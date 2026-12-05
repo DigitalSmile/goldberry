@@ -6,6 +6,8 @@ rendering. The guide is the current reference for node names, attributes,
 examples, and keyboard and pointer behavior.
 [Widget catalogue](../book/src/components/index.md), [Design system](design-system.md)
 
+The [widget expansion plan](widget-expansion-plan.md) gives the proposed controls, their delivery order and acceptance examples.
+
 Published widget packages sit under `dev.goldberry.widgets`. Keep the widget
 and its private parts together. Export an API package when applications
 construct or configure its controls. Java code owns composition and persistent

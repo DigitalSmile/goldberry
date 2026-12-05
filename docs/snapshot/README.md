@@ -67,6 +67,11 @@ records its original fragments and destinations.
     inspection profile and gates new Critical and High findings against its
     baseline. Link the [CodeQL reproduction](../testing.md#codeql-and-github-code-scanning)
     and [Qodana reproduction](../testing.md#reproduce-a-hosted-run-locally) instructions.
+17. Move [ADR-0765](adr/0765-pdf-pages-are-interpreted-in-java.md) to
+    `book/src/adr/` and index it under **Text, documents and spelling**.
+    Make its link to [ADR-0690](../../book/src/adr/0690-pdf-stays-parked-until-pdfiums-provenance-is-decided.md)
+    and the reverse link local to the published log. Update the working
+    notes that link to the staged decision.
 
 When staging a new widget, include its guide heading, catalogue row and a
 working example. Place upgrade steps in `changelog-breaking-changes.md`.

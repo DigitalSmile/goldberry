@@ -36,7 +36,7 @@ own**: it drives WebKitGTK on Linux, WebView2 on Windows and WKWebView on macOS
 — libraries the desktop already has. So the two arguments that quarantine a
 content module under ADR-0190, a heavy native payload and an attribution or
 copyleft obligation, do not apply to it. Nothing is vendored, nothing is
-shipped, and the licence question PDFium is parked on does not arise.
+shipped, and the earlier PDFium proposal's sourcing question does not arise.
 
 That is what takes it out of `content-widgets.md`. What decides its *shape* is a
 different argument, and it is entirely about Wayland.

@@ -5,6 +5,8 @@ modules for content features. Media and Vector supply native libraries through
 their own platform classifiers. Capture and GPU use SDL in the core native
 library. [Module layout](ARCHITECTURE.md), [Installation](../book/src/getting-started/installing.md)
 
+For proposed additions, start with the [content module implementation plan](content-modules-plan.md).
+
 ## 1. HTML and Markdown
 
 `goldberry-html` provides `html-view` and `markdown-view`. HTML and md4c's
@@ -16,10 +18,12 @@ Markdown conversions for marked text.
 
 ## 2. PDF
 
-The PDF viewer is parked until Goldberry selects and verifies a source for
-PDFium. The proposed scope is virtualized page rendering, zoom, links, search,
-text selection and thumbnails. Page rasters would be produced away from the
-UI thread and cached by byte size. [PDFium decision](../book/src/adr/0690-pdf-stays-parked-until-pdfiums-provenance-is-decided.md)
+The planned `goldberry-pdf` module will interpret a documented PDF subset in
+Java and draw pages with Goldberry's existing rasterizer. The first target
+is a first-page attachment thumbnail. The proposed `pdf-view` adds virtualized
+pages, zoom, links, search and text selection. Workers will render visible
+pages or tiles and cache them by byte size. [PDF engine plan](pdf-engine-plan.md) ·
+[Engine decision](snapshot/adr/0765-pdf-pages-are-interpreted-in-java.md)
 
 ## 3. Charts
 

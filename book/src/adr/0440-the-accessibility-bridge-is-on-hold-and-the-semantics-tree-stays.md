@@ -57,7 +57,7 @@ rather than a delay:
 - **The cost is permanent and it is in `:natives`.** Either a Rust toolchain in
   the superbuild on four platforms and in CI, or four platforms of vendored
   prebuilt binaries in the release — which is the same licence-and-provenance
-  question `TODO.md` has open and unanswered for PDFium. Neither is wrong; both
+  question the PDFium proposal raised at the time. Neither is wrong; both
   are a standing obligation taken on for something with no consumer.
 
 ### What stays, and why it is not dead weight

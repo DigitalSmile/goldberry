@@ -84,8 +84,8 @@ before any of litehtml is compiled.
 `anchorClicked` — and keeps the thousands of per-page draw calls native. That is
 the rule for every content module, not a fact about HTML: **the hot path does
 not cross FFM, and everything that touches the network, the filesystem or a
-policy decision does.** libVLC's frame delivery, PDFium's page raster and
-ThorVG's scene traversal each get the same treatment.
+policy decision does.** The original candidates for this treatment included
+libVLC's frame delivery, PDFium's page raster and ThorVG's scene traversal.
 
 ### What already departs from the document, and stays departed
 
