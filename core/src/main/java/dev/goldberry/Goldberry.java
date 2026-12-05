@@ -120,7 +120,8 @@ public final class Goldberry {
     /// Every callback chained onto the returned future is therefore already
     /// somewhere it may touch a window: no hand-off to write, and no rule to
     /// remember about which thread a callback runs on. The work itself runs on a
-    /// virtual thread.
+    /// virtual thread. Shutting down the runtime cancels results that have yet
+    /// to be delivered.
     ///
     ///
     /// ```java

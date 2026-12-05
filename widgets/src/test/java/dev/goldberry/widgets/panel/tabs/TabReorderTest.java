@@ -112,6 +112,8 @@ class TabReorderTest {
         router.pointerMoved(x + 20, y);
         frame();
         var dragged = tab("t0")[0];
+        router.pointerPressed(x + 20, y, PointerEvent.Button.SECONDARY, 1);
+        router.pointerReleased(x + 20, y, PointerEvent.Button.SECONDARY, 1);
         router.pointerMoved(target, y);
         frame();
         router.pointerReleased(target, y, PointerEvent.Button.PRIMARY, 1);

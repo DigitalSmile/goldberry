@@ -1,5 +1,6 @@
 package dev.goldberry.bind;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -50,8 +51,11 @@ import org.jspecify.annotations.Nullable;
 public final class Property<T extends @Nullable Object> implements Observable<T> {
 
     private final List<Consumer<? super T>> listeners = new ArrayList<>();
+    private final ArrayDeque<Change<T>> changes = new ArrayDeque<>();
 
     private T value;
+
+    private record Change<T extends @Nullable Object>(T value, List<Consumer<? super T>> listeners) {}
 
     private Property(T initial) {
         this.value = initial;
@@ -76,9 +80,8 @@ public final class Property<T extends @Nullable Object> implements Observable<T>
     ///
     /// Listeners are notified over a snapshot of the list, so one that
     /// unsubscribes — or subscribes — while being called does not disturb the
-    /// notification in progress. A listener that sets this property again is
-    /// notified in turn, and terminates because the second set finds nothing to
-    /// change.
+    /// notification in progress. A nested set changes the value immediately
+    /// and notifies its own snapshot after the earlier change is delivered.
     ///
     /// @return whether anything changed
     public boolean set(T next) {
@@ -86,8 +89,23 @@ public final class Property<T extends @Nullable Object> implements Observable<T>
             return false;
         }
         value = next;
-        for (var listener : List.copyOf(listeners)) {
-            listener.accept(next);
+        if (listeners.isEmpty()) {
+            return true;
+        }
+        var notifying = !changes.isEmpty();
+        changes.addLast(new Change<>(next, List.copyOf(listeners)));
+        if (!notifying) {
+            try {
+                while (!changes.isEmpty()) {
+                    var change = changes.getFirst();
+                    for (var listener : change.listeners()) {
+                        listener.accept(change.value());
+                    }
+                    changes.removeFirst();
+                }
+            } finally {
+                changes.clear();
+            }
         }
         return true;
     }

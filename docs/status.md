@@ -159,6 +159,26 @@ The audit passed 144 focused JDK 25 tests covering the book, publishing,
 the Weaver plugin, capture, desktop APIs, embedded web views, spelling and
 SVG rendering with the Linux libraries.
 
+## Reliability audit
+
+The December audit fixes cover resource cleanup after partial startup and
+shutdown, SDL subsystem ownership, Windows keychain identity, input geometry
+and multiple mouse buttons. They also cover ordered model notifications,
+retained list measurements, form validation, inherited styles and KDL node
+separators. Media bounds retained seek data by allocated memory, and new SVG
+views read replaced files. The weaver reconciles generated registrations on
+incremental builds, and workflow uploads include nested project outputs.
+
+Focused JDK 25 probes cover the original failure cases. The Linux Gradle
+run with the installed desktop, media and vector libraries recorded 12,697
+passing tests and 64 skips. The module-path Showcase presented three frames
+with SDL's dummy driver. All 122 guide markup tests and the final input suite
+passed. Renderer-dependent tests skipped with the library path set to a
+missing file. The Windows credential tests used a fake native store with
+case-insensitive target lookup.
+[Window lifetime decision](snapshot/adr/0762-the-window-runtime-releases-its-own-resources.md),
+[Windows credential decision](snapshot/adr/0761-windows-credential-targets-preserve-key-identity.md)
+
 ## Foundation
 
 **Done.**

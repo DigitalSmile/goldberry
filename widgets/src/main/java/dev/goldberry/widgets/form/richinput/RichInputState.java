@@ -122,10 +122,6 @@ final class RichInputState extends State<RichInput> implements RichInputBox.Inpu
     /// The menu's rows for a misspelled word.
     private final SpellingMenu spellingMenu = new SpellingMenu(this::refreshMenu);
 
-    /// Whether the press began with the middle button: a paste, so the drag
-    /// after it selects nothing.
-    private boolean pasting;
-
     private @Nullable Subscription following;
 
     private @Nullable Host host;
@@ -137,9 +133,9 @@ final class RichInputState extends State<RichInput> implements RichInputBox.Inpu
 
     private EventLoop.@Nullable Timer blink;
 
-    /// Whether a button is down over the text: a selection being dragged is not
-    /// settled, and gets no bar until it is let go.
-    private boolean pointerDown;
+    /// What button started the gesture over the text. A drag gets its bar on
+    /// release. A middle-button paste does not start selecting.
+    private PointerEvent.@Nullable Button pointerButton;
 
     /// Where the last frame drew the field, in the window, or null before it
     /// was drawn.
@@ -432,9 +428,13 @@ final class RichInputState extends State<RichInput> implements RichInputBox.Inpu
         var y = at.y() + current.scrollTop();
         switch (event.kind()) {
             case PRESSED -> {
-                pointerDown = true;
-                pasting = event.button() == PointerEvent.Button.MIDDLE;
-                if (pasting) {
+                var button = event.button();
+                if ((button != PointerEvent.Button.PRIMARY && button != PointerEvent.Button.MIDDLE)
+                        || (pointerButton != null && pointerButton != button)) {
+                    return;
+                }
+                pointerButton = button;
+                if (button == PointerEvent.Button.MIDDLE) {
                     current.pastePrimaryAt(x, y);
                 } else {
                     current.pointerAt(x, y, event.modifiers().shift(), event.clickCount());
@@ -442,14 +442,18 @@ final class RichInputState extends State<RichInput> implements RichInputBox.Inpu
                 changed();
             }
             case MOVED -> {
-                if (!pasting && !Float.isNaN(event.pressX())) {
+                if (pointerButton == PointerEvent.Button.PRIMARY && !Float.isNaN(event.pressX())) {
                     current.pointerAt(x, y, true, 1);
                     changed();
                 }
             }
             case RELEASED -> {
-                pointerDown = false;
-                if (!pasting) {
+                var button = pointerButton;
+                if (button == null || event.button() != button) {
+                    return;
+                }
+                pointerButton = null;
+                if (button == PointerEvent.Button.PRIMARY) {
                     current.pointerReleased();
                 }
                 // The selection has settled: the bar's moment.
@@ -675,7 +679,7 @@ final class RichInputState extends State<RichInput> implements RichInputBox.Inpu
                 || input.disabled()
                 || input.readOnly()
                 || !focused
-                || pointerDown
+                || pointerButton != null
                 || current.isComposing()
                 || !current.edit().hasSelection()
                 || popups.linkShown()) {

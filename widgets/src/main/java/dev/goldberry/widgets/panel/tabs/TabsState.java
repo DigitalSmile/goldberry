@@ -79,6 +79,7 @@ final class TabsState extends State<Tabs> {
 
     /// The tab being dragged to a new place, how far it has travelled, and where
     /// the pointer is — or null while nothing is.
+    private @Nullable String pressedTab;
     private @Nullable String dragging;
 
     private double dragOffset;
@@ -185,6 +186,16 @@ final class TabsState extends State<Tabs> {
     private final TabDrag.Listener dragListener = new TabDrag.Listener() {
 
         @Override
+        public void pressed(String value) {
+            pressedTab = value;
+        }
+
+        @Override
+        public boolean isPressed(String value) {
+            return value.equals(pressedTab);
+        }
+
+        @Override
         public void moved(String value, double dx, double pointerX) {
             setState(() -> {
                 dragging = value;
@@ -195,6 +206,12 @@ final class TabsState extends State<Tabs> {
 
         @Override
         public void dropped(String value) {
+            if (isPressed(value)) {
+                pressedTab = null;
+            }
+            if (!isDragging(value)) {
+                return;
+            }
             var index = dropIndex(value, dragPointer);
             var from = List.copyOf(headerRects.keySet()).indexOf(value);
             setState(() -> {

@@ -170,7 +170,7 @@ public record ScrollBar(
                 event.consume();
             }
             case RELEASED -> {
-                if (dragging) {
+                if (event.button() == PointerEvent.Button.PRIMARY && dragging) {
                     onDrag.accept(false);
                     event.consume();
                 }

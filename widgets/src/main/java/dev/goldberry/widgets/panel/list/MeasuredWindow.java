@@ -69,9 +69,10 @@ final class MeasuredWindow {
     /// the row estimate before any has been.
     private double leadEstimate = Double.NaN;
 
-    /// The model the arrays below describe — compared by identity, since a
-    /// `ListView` copies its items once and a new list is a new model.
+    /// The model and functions the arrays below describe.
     private List<?> items = List.of();
+    private @Nullable Function<?, String> identity;
+    private @Nullable Function<?, String> sectionOf;
 
     private double estimate = Double.NaN;
     private String[] ids = new String[0];
@@ -104,22 +105,21 @@ final class MeasuredWindow {
     private double width = Double.NaN;
 
     /// Takes the current model and estimate, keeping the window on the same
-    /// **items** when rows were inserted or removed around it.
-    <T> void sync(List<T> model, Function<T, String> identity, double guess) {
-        sync(model, identity, guess, null);
-    }
-
-    /// [#sync(List, Function, double)] for a list in sections: `sectionOf` gives
-    /// each item's section key, or is null for none.
+    /// items when rows are inserted or removed around it. `sectionOf` gives
+    /// each item's section key, or is null for an unsectioned list.
     <T> void sync(List<T> model, Function<T, String> identity, double guess, @Nullable Function<T, String> sectionOf) {
-        if (model == items && guess == estimate && (sectionOf == null) == (sections == null)) {
+        var rowsChanged = model != items || identity != this.identity;
+        var sectionsChanged = rowsChanged || sectionOf != this.sectionOf;
+        if (!sectionsChanged && guess == estimate) {
             return;
         }
         var firstId = first < ids.length ? ids[first] : null;
         var span = last - first;
         var line = reader == null ? -1 : index(reader);
         var lineWas = line < 0 ? Double.NaN : tops()[line];
-        if (model != items) {
+        var previousIndex = indexOf;
+        var previousSections = sections;
+        if (rowsChanged) {
             var next = new String[model.size()];
             var index = new HashMap<String, Integer>(Math.max(16, model.size() * 2));
             for (var i = 0; i < next.length; i++) {
@@ -129,21 +129,36 @@ final class MeasuredWindow {
             ids = next;
             indexOf = index;
             items = model;
-            sections = null;
+            this.identity = identity;
+            heights.keySet().retainAll(index.keySet());
             var moved = firstId == null ? null : indexOf.get(firstId);
             if (moved != null) {
                 first = moved;
                 last = moved + span;
             }
         }
-        if (sectionOf == null) {
-            sections = null;
-        } else if (sections == null) {
-            var keys = new String[model.size()];
-            for (var i = 0; i < keys.length; i++) {
-                keys[i] = Objects.requireNonNull(sectionOf.apply(model.get(i)), "a section key");
+        if (sectionsChanged) {
+            this.sectionOf = sectionOf;
+            if (sectionOf == null) {
+                sections = null;
+                leads.clear();
+                leadEstimate = Double.NaN;
+            } else {
+                var keys = new String[model.size()];
+                for (var i = 0; i < keys.length; i++) {
+                    keys[i] = Objects.requireNonNull(sectionOf.apply(model.get(i)), "a section key");
+                }
+                sections = keys;
+                leads.keySet().removeIf(id -> {
+                    var was = previousIndex.get(id);
+                    var now = indexOf.get(id);
+                    return was == null
+                            || now == null
+                            || !leads(now)
+                            || previousSections == null
+                            || !keys[now].equals(previousSections[was]);
+                });
             }
-            sections = keys;
         }
         estimate = guess;
         stale = true;

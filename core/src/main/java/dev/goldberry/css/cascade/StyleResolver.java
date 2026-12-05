@@ -406,11 +406,17 @@ public final class StyleResolver {
                         && Viewport.isUnit(token.unit().toLowerCase(Locale.ROOT)));
     }
 
-    /// `property: inherit`, where `property` has a longhand that does not
-    /// inherit on its own.
+    /// An explicit `inherit` for a property that does not inherit on its own.
+    /// Variable substitution can supply the keyword from a fallback or a custom property.
     private static boolean readsParentBeyondInheritance(Declaration declaration) {
-        if (GlobalKeyword.of(declaration.value()) != GlobalKeyword.INHERIT) {
+        var inherits = declaration.value().stream()
+                .anyMatch(token ->
+                        token.is(TokenType.IDENT) && token.text().equalsIgnoreCase(GlobalKeyword.INHERIT.cssName()));
+        if (!inherits) {
             return false;
+        }
+        if (declaration.isCustomProperty()) {
+            return true;
         }
         if (Properties.find(declaration.property()).isEmpty()) {
             return false;

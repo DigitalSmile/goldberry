@@ -1,10 +1,15 @@
 package dev.goldberry.render.event;
 
 import java.time.Duration;
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.function.LongSupplier;
 import java.util.function.Supplier;
 
@@ -70,6 +75,7 @@ public final class EventLoop implements AutoCloseable {
     private final Backend backend;
     private final UiExecutor ui;
     private final ExecutorService background;
+    private final Set<CompletableFuture<?>> pending = Collections.newSetFromMap(new IdentityHashMap<>());
 
     /// What [#after] has scheduled, timed against a clock in nanoseconds on an
     /// arbitrary origin — the same contract as [System#nanoTime()], which is
@@ -369,18 +375,37 @@ public final class EventLoop implements AutoCloseable {
     ///
     /// The returned future's callbacks therefore run where they can touch
     /// windows. Failures arrive the same way, as an exceptional completion rather
-    /// than a stack trace on a thread nobody is watching.
+    /// than a stack trace on a thread nobody is watching. Closing the loop
+    /// cancels any future whose result has yet to be delivered.
+    @SuppressWarnings("UndefinedEquals") // The pending set compares futures by identity.
     public <T extends @Nullable Object> CompletableFuture<T> supplyAsync(Supplier<T> work) {
         Objects.requireNonNull(work, "work");
         var future = new CompletableFuture<T>();
-        background.execute(() -> {
-            try {
-                var value = work.get();
-                ui.execute(() -> future.complete(value));
-            } catch (Throwable t) {
-                ui.execute(() -> future.completeExceptionally(t));
+        synchronized (pending) {
+            if (closed) {
+                throw new RejectedExecutionException("the event loop is closed");
             }
-        });
+            pending.add(future);
+            var _ = future.whenComplete((_, _) -> {
+                synchronized (pending) {
+                    pending.remove(future);
+                }
+            });
+            background.execute(() -> {
+                Runnable complete;
+                try {
+                    var value = work.get();
+                    complete = () -> future.complete(value);
+                } catch (Throwable t) {
+                    complete = () -> future.completeExceptionally(t);
+                }
+                synchronized (pending) {
+                    if (!closed && !future.isDone()) {
+                        ui.execute(complete);
+                    }
+                }
+            });
+        }
         return future;
     }
 
@@ -397,16 +422,23 @@ public final class EventLoop implements AutoCloseable {
 
     /// Stops the loop and shuts down the background threads. Idempotent.
     ///
-    /// Does not wait for background work: a task still running when the UI is
-    /// gone has nowhere to deliver its result, and blocking shutdown on it is how
-    /// an application fails to exit.
+    /// Cancels pending futures on the calling thread without waiting for the
+    /// workers to finish. The UI can no longer deliver their results.
     @Override
     public void close() {
-        if (closed) {
-            return;
+        List<CompletableFuture<?>> unfinished;
+        synchronized (pending) {
+            if (closed) {
+                return;
+            }
+            closed = true;
+            running = false;
+            unfinished = List.copyOf(pending);
+            pending.clear();
+            background.shutdownNow();
         }
-        closed = true;
-        running = false;
-        background.shutdownNow();
+        for (var future : unfinished) {
+            future.cancel(false);
+        }
     }
 }

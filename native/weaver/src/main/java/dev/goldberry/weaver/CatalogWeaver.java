@@ -11,11 +11,13 @@ import java.lang.constant.DirectMethodHandleDesc;
 import java.lang.constant.DynamicCallSiteDesc;
 import java.lang.constant.MethodHandleDesc;
 import java.lang.constant.MethodTypeDesc;
+import java.lang.reflect.AccessFlag;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Predicate;
 
 /// Collects a module's `@Markup` widgets into one generated `WidgetCatalog`.
 ///
@@ -79,6 +81,11 @@ public final class CatalogWeaver {
             MethodTypeDesc.of(CD_WIDGET, CD_KDL_NODE, CD_LIST, CD_WIRING);
 
     private CatalogWeaver() {
+    }
+
+    static boolean isGeneratedCatalog(ClassModel model) {
+        return model.flags().has(AccessFlag.SYNTHETIC)
+                && model.interfaces().stream().anyMatch(type -> type.asSymbol().equals(CD_CATALOG));
     }
 
     /// The node name `bytes` claims, or null if it is not a `@Markup` widget.
@@ -180,19 +187,32 @@ public final class CatalogWeaver {
     ///
     /// @return the patched descriptor, or null when it already provides one
     public static byte[] provideCatalog(byte[] moduleInfo, ClassDesc catalog) {
+        return reconcileCatalog(moduleInfo, catalog, _ -> false);
+    }
+
+    /// Replaces the generated provider, or removes it when `catalog` is null.
+    /// A declaration the author supplied keeps precedence on the module path.
+    static byte[] reconcileCatalog(byte[] moduleInfo, ClassDesc catalog, Predicate<ClassDesc> wasGenerated) {
         var classFile = ClassFile.of();
         var model = classFile.parse(moduleInfo);
         var module = model.findAttribute(java.lang.classfile.Attributes.module()).orElse(null);
         if (module == null) {
             return null;
         }
-        for (var existing : module.provides()) {
-            if (existing.provides().asSymbol().equals(CD_CATALOG)) {
-                return null;
-            }
+        var existing = module.provides().stream()
+                .filter(entry -> entry.provides().asSymbol().equals(CD_CATALOG)).findFirst().orElse(null);
+        var before = existing == null ? List.<ClassDesc>of()
+                : existing.providesWith().stream().map(entry -> entry.asSymbol()).toList();
+        var manual = before.stream().filter(wasGenerated.negate()).toList();
+        var after = manual.isEmpty() && catalog != null ? List.of(catalog) : manual;
+        if (before.equals(after)) {
+            return null;
         }
         var provides = new ArrayList<>(module.provides());
-        provides.add(ModuleProvideInfo.of(CD_CATALOG, List.of(catalog)));
+        provides.remove(existing);
+        if (!after.isEmpty()) {
+            provides.add(ModuleProvideInfo.of(CD_CATALOG, after));
+        }
 
         var patched = ModuleAttribute.of(module.moduleName(), module.moduleFlagsMask(),
                 module.moduleVersion().orElse(null), module.requires(), module.exports(),

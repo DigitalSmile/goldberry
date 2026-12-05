@@ -239,6 +239,8 @@ jobs:
         with:
           name: goldberry-maven
           path: |
-            */build/libs/goldberry-*.jar
-            */build/publications/maven/pom-default.xml
+            **/build/libs/goldberry-*.jar
+            native/weaver/build/libs/weaver-*.jar
+            native/gradle-plugin/build/libs/gradle-plugin-*.jar
+            **/build/publications/*/pom-default.xml
           if-no-files-found: error

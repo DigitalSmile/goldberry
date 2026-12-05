@@ -1,22 +1,32 @@
 package dev.goldberry.weaver;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.IOException;
+import java.lang.classfile.Annotation;
+import java.lang.classfile.AnnotationElement;
 import java.lang.classfile.Attributes;
 import java.lang.classfile.ClassFile;
 import java.lang.classfile.attribute.ModuleAttribute;
+import java.lang.classfile.attribute.RuntimeVisibleAnnotationsAttribute;
 import java.lang.constant.ClassDesc;
 import java.lang.constant.ModuleDesc;
 import java.lang.constant.PackageDesc;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
-import java.util.Set;
 import java.util.Map;
+import java.util.Set;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 /// The half of the catalog weaver that `:widgets` cannot test: the module-path registration.
 ///
@@ -43,6 +53,66 @@ class CatalogWeaverTest {
 
     private static ModuleAttribute moduleOf(byte[] bytes) {
         return ClassFile.of().parse(bytes).findAttribute(Attributes.module()).orElseThrow();
+    }
+
+    @Test
+    @DisplayName("an incremental catalog follows a moved widget and disappears when the last markup is removed")
+    void reconcilesIncrementalOutputs(@TempDir Path root) throws IOException {
+        var descriptor = root.resolve("module-info.class");
+        Files.write(descriptor, moduleInfo());
+        var services = root.resolve("META-INF/services/dev.goldberry.widgets.markup.WidgetCatalog");
+        var first = writeWidget(root, "com.example.widgets.control.Control", "control");
+        var firstCatalog = first.resolveSibling("GoldberryCatalog.class");
+        var woven = new ArrayList<String>();
+
+        WeaverMain.weaveTree(root, woven, false, true);
+        assertTrue(Files.isRegularFile(firstCatalog));
+        assertEquals(List.of("com.example.widgets.control.GoldberryCatalog"), Files.readAllLines(services));
+
+        Files.delete(first);
+        var second = writeWidget(root, "com.example.widgets.text.Text", "text");
+        var secondCatalog = second.resolveSibling("GoldberryCatalog.class");
+        WeaverMain.weaveTree(root, woven, false, true);
+        assertFalse(Files.exists(firstCatalog));
+        assertTrue(Files.isRegularFile(secondCatalog));
+        assertEquals(List.of("com.example.widgets.text.GoldberryCatalog"), Files.readAllLines(services));
+        assertEquals(ClassDesc.of("com.example.widgets.text.GoldberryCatalog"),
+                moduleOf(Files.readAllBytes(descriptor)).provides().getFirst().providesWith().getFirst().asSymbol());
+
+        writeWidget(root, "com.example.widgets.text.Text", null);
+        WeaverMain.weaveTree(root, woven, false, true);
+        assertFalse(Files.exists(secondCatalog));
+        assertFalse(Files.exists(services));
+        assertTrue(moduleOf(Files.readAllBytes(descriptor)).provides().isEmpty());
+    }
+
+    @Test
+    @DisplayName("a hand-written classpath registration takes precedence over generation")
+    void preservesManualClasspathRegistration(@TempDir Path root) throws IOException {
+        var services = root.resolve("META-INF/services/dev.goldberry.widgets.markup.WidgetCatalog");
+        writeWidget(root, "com.example.widgets.Control", "control");
+        WeaverMain.weaveTree(root, new ArrayList<>(), false, true);
+        var manual = "com.example.widgets.HandWritten # registers the control itself";
+        Files.writeString(services, Files.readString(services) + manual + "\n");
+
+        WeaverMain.weaveTree(root, new ArrayList<>(), false, true);
+
+        assertEquals(List.of(manual), Files.readAllLines(services));
+    }
+
+    private static Path writeWidget(Path root, String type, String markup) throws IOException {
+        var path = root.resolve(type.replace('.', '/') + ".class");
+        Files.createDirectories(path.getParent());
+        Files.write(path, ClassFile.of().build(ClassDesc.of(type), builder -> {
+            if (markup != null) {
+                builder.with(RuntimeVisibleAnnotationsAttribute.of(Annotation.of(
+                        ClassDesc.of("dev.goldberry.widgets.markup.Markup"),
+                        AnnotationElement.ofString("value", markup))));
+                builder.withMethodBody("inflate", CatalogWeaver.INFLATE, ClassFile.ACC_PUBLIC | ClassFile.ACC_STATIC,
+                        code -> code.aconst_null().areturn());
+            }
+        }));
+        return path;
     }
 
     @Nested
@@ -87,6 +157,17 @@ class CatalogWeaverTest {
             var once = CatalogWeaver.provideCatalog(moduleInfo(), catalog);
 
             assertNull(CatalogWeaver.provideCatalog(once, catalog));
+        }
+
+        @Test
+        @DisplayName("a hand-written provider stays when generation is disabled or moved")
+        void preservesManualRegistration() {
+            var manual = ClassDesc.of("com.example.widgets.HandWritten");
+            var generated = ClassDesc.of("com.example.widgets.GoldberryCatalog");
+            var declared = CatalogWeaver.provideCatalog(moduleInfo(), manual);
+
+            assertNull(CatalogWeaver.reconcileCatalog(declared, generated, generated::equals));
+            assertNull(CatalogWeaver.reconcileCatalog(declared, null, generated::equals));
         }
 
         @Test

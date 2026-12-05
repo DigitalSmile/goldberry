@@ -10,8 +10,11 @@ import java.lang.foreign.MemorySegment;
 import java.lang.foreign.SymbolLookup;
 import java.lang.invoke.MethodHandle;
 import java.nio.charset.StandardCharsets;
+import java.util.HexFormat;
 import java.util.Locale;
 import java.util.Optional;
+
+import org.jspecify.annotations.Nullable;
 
 import dev.goldberry.natives.Downcalls;
 import dev.goldberry.natives.desktop.keychain.SecretStoreException.Reason;
@@ -24,10 +27,9 @@ import dev.goldberry.natives.desktop.keychain.SecretStoreException.Reason;
 /// because no lane drives a Windows credential store. The structure's offsets
 /// are checked against the SDK's layout by a test that runs anywhere.
 ///
-/// The credential's target is `service:account` and its user name is the
-/// account, which is what Credential Manager shows and what other libraries'
-/// keyrings write. A credential read back whose user name is not the account
-/// is somebody else's under a colliding target, and is not answered.
+/// A versioned target encodes the service and account exactly. Credential
+/// Manager shows the account as the user name. An older `service:account`
+/// entry is readable when its stored name, user and label all match.
 ///
 /// ## What Windows does not say
 ///
@@ -43,6 +45,7 @@ public final class WindowsCredentials implements SecretStore {
 
     private static final int CRED_TYPE_GENERIC = 1;
     private static final int CRED_PERSIST_LOCAL_MACHINE = 2;
+    private static final HexFormat HEX = HexFormat.of();
 
     // CREDENTIALW, 64-bit.
     static final long SIZE = 80;
@@ -74,7 +77,7 @@ public final class WindowsCredentials implements SecretStore {
     private final MethodHandle delete;
     private final MethodHandle free;
 
-    private WindowsCredentials(MethodHandle write, MethodHandle read, MethodHandle delete, MethodHandle free) {
+    WindowsCredentials(MethodHandle write, MethodHandle read, MethodHandle delete, MethodHandle free) {
         this.write = write;
         this.read = read;
         this.delete = delete;
@@ -99,9 +102,18 @@ public final class WindowsCredentials implements SecretStore {
         }
     }
 
-    /// The target a credential is filed under.
+    /// Hex encodes each UTF-16 code unit. Windows folds case in targets, and
+    /// the encoded namespace must also stay disjoint from colon-based targets.
     static String target(String service, String account) {
-        return service + ":" + account;
+        return "Goldberry/v2/" + encode(service) + "/" + encode(account);
+    }
+
+    private static String encode(String text) {
+        var encoded = new StringBuilder();
+        for (var index = 0; index < text.length(); index++) {
+            encoded.append(HEX.toHexDigits(text.charAt(index)));
+        }
+        return encoded.toString();
     }
 
     @Override
@@ -138,19 +150,26 @@ public final class WindowsCredentials implements SecretStore {
     }
 
     @Override
-    @SuppressWarnings("restricted")
     public Optional<byte[]> load(String service, String account) {
+        return read(target(service, account), account, null)
+                .or(() -> read(legacyTarget(service, account), account, legacyLabel(service, account)));
+    }
+
+    @SuppressWarnings("restricted")
+    private Optional<byte[]> read(String target, String account, @Nullable String expectedLegacyLabel) {
         try (var arena = Arena.ofConfined()) {
             var out = arena.allocate(ADDRESS);
-            if ((int) call(read, wide(arena, target(service, account)), CRED_TYPE_GENERIC, 0, out) == 0) {
+            if ((int) call(read, wide(arena, target), CRED_TYPE_GENERIC, 0, out) == 0) {
                 return Optional.empty();
             }
             var credential = out.get(ADDRESS, 0).reinterpret(SIZE);
             try {
-                var user = credential.get(ADDRESS, USER_NAME);
-                if (user.address() == 0
-                        || !account.equals(
-                                user.reinterpret(Integer.MAX_VALUE).getString(0, StandardCharsets.UTF_16LE))) {
+                if (!account.equals(readWide(credential, USER_NAME))) {
+                    return Optional.empty();
+                }
+                if (expectedLegacyLabel != null
+                        && (!target.equals(readWide(credential, TARGET_NAME))
+                                || !expectedLegacyLabel.equals(readWide(credential, COMMENT)))) {
                     return Optional.empty();
                 }
                 var size = Integer.toUnsignedLong(credential.get(JAVA_INT, BLOB_SIZE));
@@ -165,12 +184,29 @@ public final class WindowsCredentials implements SecretStore {
 
     @Override
     public boolean delete(String service, String account) {
-        if (load(service, account).isEmpty()) {
+        var legacy = legacyTarget(service, account);
+        var hasLegacy = read(legacy, account, legacyLabel(service, account)).isPresent();
+        // Remove the verified legacy entry first so it cannot resurface after
+        // removing the current credential.
+        if (hasLegacy && !deleteTarget(legacy)) {
             return false;
         }
+        var current = target(service, account);
+        return read(current, account, null).isPresent() ? deleteTarget(current) : hasLegacy;
+    }
+
+    private boolean deleteTarget(String target) {
         try (var arena = Arena.ofConfined()) {
-            return (int) call(delete, wide(arena, target(service, account)), CRED_TYPE_GENERIC, 0) != 0;
+            return (int) call(delete, wide(arena, target), CRED_TYPE_GENERIC, 0) != 0;
         }
+    }
+
+    private static String legacyTarget(String service, String account) {
+        return service + ":" + account;
+    }
+
+    private static String legacyLabel(String service, String account) {
+        return service + " (" + account + ")";
     }
 
     @Override
@@ -180,6 +216,14 @@ public final class WindowsCredentials implements SecretStore {
 
     private static MemorySegment wide(Arena arena, String text) {
         return arena.allocateFrom(text, StandardCharsets.UTF_16LE);
+    }
+
+    @SuppressWarnings("restricted")
+    private static @Nullable String readWide(MemorySegment credential, long field) {
+        var address = credential.get(ADDRESS, field);
+        return address.address() == 0
+                ? null
+                : address.reinterpret(Integer.MAX_VALUE).getString(0, StandardCharsets.UTF_16LE);
     }
 
     private static Object call(MethodHandle handle, Object... arguments) {

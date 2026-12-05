@@ -20,7 +20,8 @@ import java.util.Optional;
 /// | Linux    | the Secret Service over D-Bus: gnome-keyring, KWallet, KeePassXC | an item in the login keyring with
 /// the attributes `service` and `username` |
 /// | macOS    | the login Keychain, through `Security.framework` | a generic password with the service and account |
-/// | Windows  | the Credential Manager, through `advapi32` | a generic credential `service:account`, at most 2560 bytes
+/// | Windows  | the Credential Manager, through `advapi32` | a generic credential with an encoded target and an account
+/// name, at most 2560 bytes
 /// |
 ///
 /// Nothing is bundled: each store is a library the system already has.

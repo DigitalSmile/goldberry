@@ -25,6 +25,7 @@ final class FakeBackend implements CaptureBackend {
     final List<FakeStream> opened = new CopyOnWriteArrayList<>();
     private final List<Consumer<DeviceEvent>> watchers = new CopyOnWriteArrayList<>();
     boolean closed;
+    boolean resumeFails;
 
     FakeBackend(CaptureDevice... devices) {
         this.devices.addAll(List.of(devices));
@@ -56,7 +57,7 @@ final class FakeBackend implements CaptureBackend {
         if (id != DEFAULT && devices.stream().noneMatch(d -> d.id() == id)) {
             throw new CaptureLostException("no device " + id, new IllegalStateException());
         }
-        var stream = new FakeStream(id, format);
+        var stream = new FakeStream(id, format, resumeFails);
         opened.add(stream);
         return stream;
     }
@@ -91,15 +92,17 @@ final class FakeBackend implements CaptureBackend {
 
         final int device;
         final SampleFormat format;
+        private final boolean resumeFails;
         private final ConcurrentLinkedQueue<Float> pending = new ConcurrentLinkedQueue<>();
         volatile boolean paused = true;
         volatile boolean closed;
         volatile boolean failing;
         final List<String> calls = new CopyOnWriteArrayList<>();
 
-        FakeStream(int device, SampleFormat format) {
+        FakeStream(int device, SampleFormat format, boolean resumeFails) {
             this.device = device;
             this.format = format;
+            this.resumeFails = resumeFails;
         }
 
         /// Samples the device "records", interleaved.
@@ -140,6 +143,9 @@ final class FakeBackend implements CaptureBackend {
         @Override
         public void resume() {
             calls.add("resume");
+            if (resumeFails) {
+                throw new CaptureLostException("the fake device failed on resume", new IllegalStateException());
+            }
             paused = false;
         }
 

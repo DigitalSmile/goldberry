@@ -54,7 +54,7 @@ final class SvgDocument {
     ///                                       available here
     static SvgDocument read(SvgSource source) {
         var bytes = source.read();
-        var key = source.key();
+        var key = SvgSource.Bytes.digest(bytes);
         var black = draw(key, bytes, Svg.DEFAULT_CURRENT_COLOR);
         var natural = black.scalable().orElseThrow().naturalSize();
         return new SvgDocument(bytes, key, natural);
@@ -63,11 +63,6 @@ final class SvgDocument {
     /// The size the document gives itself, in logical pixels.
     LogicalSize naturalSize() {
         return naturalSize;
-    }
-
-    /// What the parsed drawings are remembered by.
-    String key() {
-        return key;
     }
 
     /// The document with `currentColor` the colour `argb`: its natural raster,

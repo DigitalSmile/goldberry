@@ -109,9 +109,20 @@ public final class Microphones implements AutoCloseable {
         Objects.requireNonNull(spec, "spec");
         ensureOpen();
         try {
-            var stream = backend.open(microphone.id(), spec.format());
             var holder = new Recording[1];
-            holder[0] = new Recording(microphone, spec, stream, () -> recordings.remove(holder[0]));
+            var stream = backend.open(microphone.id(), spec.format());
+            try {
+                holder[0] = new Recording(microphone, spec, stream, () -> recordings.remove(holder[0]));
+            } catch (RuntimeException | Error failure) {
+                try {
+                    stream.close();
+                } catch (RuntimeException | Error cleanup) {
+                    if (cleanup != failure) {
+                        failure.addSuppressed(cleanup);
+                    }
+                }
+                throw failure;
+            }
             recordings.add(holder[0]);
             return holder[0];
         } catch (CaptureLostException e) {

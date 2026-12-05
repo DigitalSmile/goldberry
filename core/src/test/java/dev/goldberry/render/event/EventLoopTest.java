@@ -264,11 +264,11 @@ class EventLoopTest {
 
     @Test
     @Timeout(10)
-    @DisplayName("close() does not wait for background work to finish")
+    @DisplayName("close() cancels the future without waiting for background work")
     void closeDoesNotWait() throws Exception {
         var release = new CountDownLatch(1);
         var started = new CountDownLatch(1);
-        loop.runAsync(() -> {
+        var future = loop.runAsync(() -> {
             started.countDown();
             try {
                 release.await(30, TimeUnit.SECONDS);
@@ -282,6 +282,7 @@ class EventLoopTest {
         // the failure this avoids.
         loop.close();
         release.countDown();
+        assertTrue(future.isCancelled());
     }
 
     @Test

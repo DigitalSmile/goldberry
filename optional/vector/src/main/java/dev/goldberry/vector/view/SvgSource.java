@@ -23,8 +23,7 @@ import org.jspecify.annotations.Nullable;
 /// Read more: [`svg-view`](https://goldberry.dev/docs/components/drawing.html#svg-view).
 public sealed interface SvgSource {
 
-    /// What the parsed documents are remembered by: equal keys are the same
-    /// document.
+    /// A readable name for the source, used in load diagnostics.
     String key();
 
     /// Reads the bytes, blocking. Called off the UI thread while the toolkit is
@@ -138,7 +137,7 @@ public sealed interface SvgSource {
 
         @Override
         public String key() {
-            return "svg-text:" + digest(document.getBytes(StandardCharsets.UTF_8));
+            return "svg-text:" + Bytes.digest(document.getBytes(StandardCharsets.UTF_8));
         }
 
         @Override
@@ -181,14 +180,15 @@ public sealed interface SvgSource {
         public String toString() {
             return "SvgSource.Bytes[" + data.length + " bytes]";
         }
-    }
 
-    /// The SHA-256 of `bytes`, in hex: a key for a document held in memory.
-    private static String digest(byte[] bytes) {
-        try {
-            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("every Java has SHA-256", e);
+        /// The SHA-256 of `bytes`, in hex: the identity of the encoded drawing.
+        static String digest(byte[] bytes) {
+            try {
+                return HexFormat.of()
+                        .formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
+            } catch (NoSuchAlgorithmException e) {
+                throw new IllegalStateException("every Java has SHA-256", e);
+            }
         }
     }
 }

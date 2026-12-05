@@ -155,8 +155,13 @@ public final class KdlParser {
                 // Nothing may follow a child block on the same line except the
                 // end of the node.
                 skipTrivia(false);
-                if (!atEnd() && (peek() == ';' || peek() == '\n')) {
-                    advance();
+                if (!atEnd()) {
+                    switch (peek()) {
+                        case ';', '\n' -> advance();
+                        case '}' -> {}
+                        default ->
+                            throw error("expected the end of a node after its child block, found " + describeHere());
+                    }
                 }
                 break;
             }

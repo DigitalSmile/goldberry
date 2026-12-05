@@ -96,6 +96,22 @@ class PictureViewTest {
         }
 
         @Test
+        @DisplayName("tells later listeners when an earlier listener throws on push or clear")
+        void throwingListener() {
+            var source = new PushedPictures();
+            var heard = new ArrayList<Boolean>();
+            source.onPicture(() -> {
+                throw new IllegalStateException("a listener's own bug");
+            });
+            source.onPicture(() -> heard.add(source.shownPicture().isPresent()));
+
+            source.push(solid(1, 1, 0xFF00FF00, 0));
+            source.clear();
+
+            assertEquals(List.of(true, false), heard);
+        }
+
+        @Test
         @DisplayName("a player is a source, which knows when its pictures fall due")
         void playerIsASource() {
             try (var player = MediaPlayer.builder().build()) {

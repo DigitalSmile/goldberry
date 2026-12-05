@@ -6,6 +6,9 @@ import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+
+import dev.goldberry.log.Logs;
 
 /// A [PictureSource] an application pushes pictures into: a call's tiles, a
 /// camera, frames decoded by a codec of its own.
@@ -29,6 +32,8 @@ import org.jspecify.annotations.Nullable;
 /// Read more: [`video-view`](https://goldberry.dev/docs/components/media.html#video-view).
 public final class PushedPictures implements PictureSource {
 
+    private static final Logger LOG = Logs.of(PushedPictures.class);
+
     private volatile @Nullable Picture shown;
 
     private final List<Runnable> listeners = new CopyOnWriteArrayList<>();
@@ -39,16 +44,22 @@ public final class PushedPictures implements PictureSource {
     /// Makes `picture` the one to show, and tells every view.
     public void push(Picture picture) {
         shown = Objects.requireNonNull(picture, "picture");
-        for (var listener : listeners) {
-            listener.run();
-        }
+        notifyListeners();
     }
 
     /// Shows nothing again: a call's tile whose camera was turned off.
     public void clear() {
         shown = null;
+        notifyListeners();
+    }
+
+    private void notifyListeners() {
         for (var listener : listeners) {
-            listener.run();
+            try {
+                listener.run();
+            } catch (RuntimeException e) {
+                LOG.warn("a picture listener failed", e);
+            }
         }
     }
 

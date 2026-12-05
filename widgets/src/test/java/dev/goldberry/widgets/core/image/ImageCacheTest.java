@@ -11,12 +11,17 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 
 import dev.goldberry.image.Image;
+import dev.goldberry.junit.DrivenRuntime;
 import dev.goldberry.render.model.PhysicalRect;
 import dev.goldberry.render.model.PhysicalSize;
 
@@ -70,6 +75,42 @@ class ImageCacheTest {
         assertTrue(first.isCompletedExceptionally());
         assertNotSame(first, second);
         assertEquals(List.of("missing", "missing"), started);
+    }
+
+    @Test
+    @Timeout(10)
+    void runtimeShutdownLetsTheSharedLoaderRetryAnUnfinishedImage() throws InterruptedException {
+        var started = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        var calls = new AtomicInteger();
+        var source = ImageSource.supplied("unfinished-at-shutdown", () -> {
+            if (calls.incrementAndGet() == 1) {
+                started.countDown();
+                try {
+                    release.await();
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            }
+            return square(1);
+        });
+        var loader = ImageLoader.shared();
+        var runtime = DrivenRuntime.install();
+        CompletableFuture<Image> first;
+        try {
+            first = loader.load(source);
+            assertTrue(started.await(5, TimeUnit.SECONDS));
+        } finally {
+            runtime.shutdown();
+            release.countDown();
+        }
+
+        assertTrue(first.isCompletedExceptionally());
+        var next = loader.load(source);
+        assertNotSame(first, next);
+        assertTrue(next.isDone());
+        assertEquals(new PhysicalSize(1, 1), next.join().size());
+        assertEquals(2, calls.get());
     }
 
     @Test

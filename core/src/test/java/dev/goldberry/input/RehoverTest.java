@@ -311,11 +311,30 @@ class RehoverTest {
         removeThePanel();
 
         // `keeper` is reconciled in place, so nothing entered and nothing exited.
-        // A frame hook that re-hit-tested unconditionally would emit a pair of
-        // events here for a pointer that has not moved.
+        // The hit test still finds the same target, so listeners stay quiet.
         assertSame(keeper, router.hovered());
         assertEquals(List.of(), pointings);
         assertEquals(List.of(), LOG);
+    }
+
+    @Test
+    void movingMountedRowsUnderAStillPointerUpdatesHover() {
+        router.pointerMoved(75, 50);
+        var old = router.hovered();
+        var next = find("keeper");
+        pointings.clear();
+
+        router.updateRegions(List.of(
+                HitTest.Region.of(find("window"), 0, 0, 100, 100),
+                HitTest.Region.of(next, 50, 0, 50, 100),
+                HitTest.Region.of(find("panel"), 100, 0, 50, 100),
+                HitTest.Region.of(old, 100, 0, 50, 100)));
+
+        assertTrue(old.isMounted());
+        assertFalse(old.hasState(PseudoClass.HOVER));
+        assertSame(next, router.hovered());
+        assertTrue(next.hasState(PseudoClass.HOVER));
+        assertEquals(List.of("keeper"), pointings);
     }
 
     /// The crash that was ruled out, and the reason its "safe by construction"

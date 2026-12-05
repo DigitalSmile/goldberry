@@ -309,8 +309,9 @@ public interface Application {
     /// opened here and not in a build.
     default void start(Host host) {}
 
-    /// Called once after the event loop ends, in the reverse order of [#start] —
-    /// after the widget tree is unmounted and before the toolkit shuts down.
+    /// Called once after the event loop ends or startup fails after [#start]
+    /// begins. Any mounted widget trees are taken down before this call, and the
+    /// toolkit shuts down after it.
     ///
     /// Whatever `start` opened is closed here. The launcher closes what the
     /// launcher opened, and nothing else: it cannot know that an `Icon` in a

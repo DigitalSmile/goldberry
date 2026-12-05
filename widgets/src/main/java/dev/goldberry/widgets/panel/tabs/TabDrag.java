@@ -27,6 +27,10 @@ record TabDrag(Tab tab, String value, Listener drag) implements Widget.Stateless
     /// What the strip hears.
     interface Listener {
 
+        void pressed(String value);
+
+        boolean isPressed(String value);
+
         /// The pointer, `dx` along the row from where this tab was pressed, is at
         /// `pointerX` in the window.
         void moved(String value, double dx, double pointerX);
@@ -51,16 +55,21 @@ record TabDrag(Tab tab, String value, Listener drag) implements Widget.Stateless
     @Override
     public void onPointer(PointerEvent event) {
         switch (event.kind()) {
+            case PRESSED -> {
+                if (event.button() == PointerEvent.Button.PRIMARY) {
+                    drag.pressed(value);
+                }
+            }
             case MOVED -> {
                 var dx = event.dragX();
-                if (Double.isNaN(dx) || (!drag.isDragging(value) && Math.abs(dx) < SLOP)) {
+                if (!drag.isPressed(value) || Double.isNaN(dx) || (!drag.isDragging(value) && Math.abs(dx) < SLOP)) {
                     return;
                 }
                 drag.moved(value, dx, event.x());
                 event.consume();
             }
             case RELEASED -> {
-                if (drag.isDragging(value)) {
+                if (event.button() == PointerEvent.Button.PRIMARY) {
                     drag.dropped(value);
                 }
             }

@@ -4,6 +4,7 @@ import static java.lang.foreign.ValueLayout.ADDRESS;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -115,9 +116,15 @@ class SecretStoreReasonsTest {
         }
 
         @Test
-        @DisplayName("files a credential under service:account")
+        @DisplayName("credential targets are distinct under Windows case folding")
         void target() {
-            assertEquals("tessera:me@example.org", WindowsCredentials.target("tessera", "me@example.org"));
+            assertFalse(WindowsCredentials.target("Notes", "owner")
+                    .equalsIgnoreCase(WindowsCredentials.target("notes", "owner")));
+            assertFalse(WindowsCredentials.target("notes", "Owner")
+                    .equalsIgnoreCase(WindowsCredentials.target("notes", "owner")));
+            assertFalse(WindowsCredentials.target("notes:work", "owner")
+                    .equalsIgnoreCase(WindowsCredentials.target("notes", "work:owner")));
+            assertFalse(WindowsCredentials.target("notes", "owner").contains(":"));
         }
     }
 }

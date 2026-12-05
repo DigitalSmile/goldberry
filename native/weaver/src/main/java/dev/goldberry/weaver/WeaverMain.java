@@ -2,11 +2,18 @@ package dev.goldberry.weaver;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.lang.classfile.ClassFile;
+import java.lang.constant.ClassDesc;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 /// Weaves a directory of compiled classes, in place.
 ///
@@ -127,14 +134,15 @@ public final class WeaverMain {
         try (var tree = Files.walk(root)) {
             classes = tree.filter(p -> p.toString().endsWith(".class")).toList();
         }
-        var rewired = new java.util.LinkedHashMap<String, ModelWeaver.Rewired>();
-        var widgets = new java.util.LinkedHashMap<String, java.lang.constant.ClassDesc>();
+        var rewired = new LinkedHashMap<String, ModelWeaver.Rewired>();
+        var widgets = new LinkedHashMap<String, ClassDesc>();
+        var generated = new HashMap<String, Path>();
         // Every package this module has a class in, which is what decides where the
         // catalog may be written: a package two modules share is a
         // LayerInstantiationException rather than a warning (see
         // `CatalogWeaver.rootPackage`).
-        var owned = new java.util.HashSet<String>();
-        java.nio.file.Path descriptor = null;
+        var owned = new HashSet<String>();
+        Path descriptor = null;
         for (var file : classes) {
             var bytes = Files.readAllBytes(file);
             if (file.getFileName().toString().equals("module-info.class")) {
@@ -146,28 +154,29 @@ public final class WeaverMain {
                 rewired.put(model.owner().descriptorString()
                         .substring(1, model.owner().descriptorString().length() - 1), model);
             }
-            if (catalog && !file.getFileName().toString().equals(CatalogWeaver.CATALOG_CLASS + ".class")) {
-                // Every package but the one a *previous* weave put a catalog in. The
-                // weaver rewrites in place, so counting its own output would keep the
-                // first answer alive for ever -- including the one this rule exists to
-                // stop, a catalog in a package `:core` owns.
-                owned.add(java.lang.classfile.ClassFile.of().parse(bytes).thisClass().asSymbol().packageName());
+            if (!catalog) {
+                continue;
             }
-            var node = catalog ? CatalogWeaver.markupName(bytes) : null;
-            if (node != null) {
-                var widget = java.lang.classfile.ClassFile.of().parse(bytes).thisClass().asSymbol();
-                var clash = widgets.put(node, widget);
-                if (clash != null) {
-                    throw new WeaveException("both " + clash.displayName() + " and "
-                            + widget.displayName() + " claim the markup name \"" + node + "\";"
-                            + " a document writing it would get whichever the build saw last");
-                }
+            var compiled = ClassFile.of().parse(bytes);
+            var type = compiled.thisClass().asSymbol();
+            if (file.getFileName().toString().equals(CatalogWeaver.CATALOG_CLASS + ".class")
+                    && CatalogWeaver.isGeneratedCatalog(compiled)) {
+                generated.put(binaryName(type), file);
+                continue;
+            }
+            owned.add(type.packageName());
+            var node = CatalogWeaver.markupName(bytes);
+            var clash = node == null ? null : widgets.put(node, type);
+            if (clash != null) {
+                throw new WeaveException("both " + clash.displayName() + " and "
+                        + type.displayName() + " claim the markup name \"" + node + "\";"
+                        + " a document writing it would get whichever the build saw last");
             }
         }
         // Which models are written to from outside their own nest, so their
         // setters -- and only theirs -- have to open up to the package. A model
         // whose actions are a nested class keeps everything private.
-        var open = new java.util.HashSet<String>();
+        var open = new HashSet<String>();
         if (models) {
             for (var file : classes) {
                 var bytes = Files.readAllBytes(file);
@@ -184,50 +193,76 @@ public final class WeaverMain {
             }
         }
         if (catalog) {
-            writeCatalog(root, descriptor, widgets, owned, woven);
+            writeCatalog(root, descriptor, widgets, owned, generated, woven);
         }
     }
 
-    /// Writes the module's [WidgetCatalog] and declares it.
+    /// Reconciles the module's generated [WidgetCatalog] and its registrations.
     ///
     /// Three artefacts, because a jar has to work in both worlds: the catalog
     /// class itself, a `provides` patched into `module-info.class` for the module
     /// path, and a `META-INF/services` entry for the class path. A module with no
     /// `@Markup` widget gets none of them.
     private static void writeCatalog(Path root, Path descriptor,
-            java.util.Map<String, java.lang.constant.ClassDesc> widgets,
-            java.util.Set<String> owned, List<String> woven)
+            Map<String, ClassDesc> widgets, Set<String> owned,
+            Map<String, Path> generated, List<String> woven)
             throws IOException {
-
-        if (widgets.isEmpty()) {
-            return;
-        }
-        var ordered = CatalogWeaver.sorted(widgets);
-        var pkg = CatalogWeaver.rootPackage(List.copyOf(ordered.values()), owned);
-        // Never null here: the catalog is null only for no widgets, returned above.
-        var bytes = Objects.requireNonNull(CatalogWeaver.catalog(pkg, ordered), "a catalog for widgets");
-        var name = pkg.isEmpty() ? CatalogWeaver.CATALOG_CLASS : pkg + "." + CatalogWeaver.CATALOG_CLASS;
-
-        var target = root.resolve(name.replace('.', '/') + ".class");
-        Files.createDirectories(target.getParent());
-        Files.write(target, bytes);
-        woven.add(name + " (" + ordered.size() + " widgets)");
-
-        // The class path half. Harmless on the module path, where the module
-        // system reads the descriptor instead and ignores this file.
-        var services = root.resolve("META-INF/services/"
-                + "dev.goldberry.widgets.markup.WidgetCatalog");
-        Files.createDirectories(services.getParent());
-        Files.writeString(services, name + "\n");
-
-        if (descriptor != null) {
-            var patched = CatalogWeaver.provideCatalog(
-                    Files.readAllBytes(descriptor), java.lang.constant.ClassDesc.of(name));
-            if (patched != null) {
-                Files.write(descriptor, patched);
-                woven.add("module-info (provides WidgetCatalog)");
+        var services = root.resolve("META-INF/services/dev.goldberry.widgets.markup.WidgetCatalog");
+        var before = Files.isRegularFile(services) ? Files.readAllLines(services) : List.<String>of();
+        var after = new ArrayList<>(before);
+        after.removeIf(line -> wasGenerated(root, generated, serviceProvider(line)));
+        String name = null;
+        if (!widgets.isEmpty()) {
+            var ordered = CatalogWeaver.sorted(widgets);
+            var pkg = CatalogWeaver.rootPackage(List.copyOf(ordered.values()), owned);
+            var bytes = Objects.requireNonNull(CatalogWeaver.catalog(pkg, ordered), "a catalog for widgets");
+            name = pkg.isEmpty() ? CatalogWeaver.CATALOG_CLASS : pkg + "." + CatalogWeaver.CATALOG_CLASS;
+            var target = fileOf(root, name.replace('.', '/'));
+            if (Files.exists(target) && !generated.containsKey(name)) {
+                throw new WeaveException("the generated catalog would replace the existing class " + name);
+            }
+            Files.createDirectories(target.getParent());
+            Files.write(target, bytes);
+            woven.add(name + " (" + ordered.size() + " widgets)");
+            if (after.stream().map(WeaverMain::serviceProvider).allMatch(String::isEmpty)) {
+                after.add(name);
             }
         }
+        if (descriptor != null) {
+            var patched = CatalogWeaver.reconcileCatalog(Files.readAllBytes(descriptor),
+                    name == null ? null : ClassDesc.of(name),
+                    type -> wasGenerated(root, generated, binaryName(type)));
+            if (patched != null) {
+                Files.write(descriptor, patched);
+                woven.add("module-info (WidgetCatalog registration)");
+            }
+        }
+        if (after.isEmpty()) {
+            Files.deleteIfExists(services);
+        } else if (!before.equals(after)) {
+            Files.createDirectories(services.getParent());
+            Files.write(services, after);
+        }
+        for (var old : generated.entrySet()) {
+            if (!old.getKey().equals(name)) {
+                Files.deleteIfExists(old.getValue());
+            }
+        }
+    }
+
+    private static boolean wasGenerated(Path root, Map<String, Path> generated, String name) {
+        return generated.containsKey(name)
+                || ((name.equals(CatalogWeaver.CATALOG_CLASS) || name.endsWith("." + CatalogWeaver.CATALOG_CLASS))
+                        && !Files.exists(fileOf(root, name.replace('.', '/'))));
+    }
+
+    private static String serviceProvider(String line) {
+        var comment = line.indexOf('#');
+        return (comment < 0 ? line : line.substring(0, comment)).strip();
+    }
+
+    private static String binaryName(ClassDesc type) {
+        return type.descriptorString().substring(1, type.descriptorString().length() - 1).replace('/', '.');
     }
 
     /// Where a class with this internal name was compiled to.
@@ -235,8 +270,8 @@ public final class WeaverMain {
         return root.resolve(internalName + ".class");
     }
 
-    private static void weaveFile(Path file, java.util.Map<String, ModelWeaver.Rewired> models,
-            java.util.Set<String> open, List<String> woven)
+    private static void weaveFile(Path file, Map<String, ModelWeaver.Rewired> models,
+            Set<String> open, List<String> woven)
             throws IOException {
 
         byte[] result;

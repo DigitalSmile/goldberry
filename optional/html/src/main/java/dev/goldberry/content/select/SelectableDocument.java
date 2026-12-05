@@ -173,6 +173,9 @@ public record SelectableDocument(Fold fold) implements Widget.Stateful {
             }
             switch (event.kind()) {
                 case PRESSED -> {
+                    if (event.button() != PointerEvent.Button.PRIMARY) {
+                        return;
+                    }
                     if (userSelect == Presence.UserSelect.ALL) {
                         selection.select(new Caret(0, 0), geometry.end());
                         selecting = true;
@@ -221,6 +224,9 @@ public record SelectableDocument(Fold fold) implements Widget.Stateful {
                     }
                 }
                 case RELEASED -> {
+                    if (event.button() != PointerEvent.Button.PRIMARY) {
+                        return;
+                    }
                     dragging = false;
                     edge.release();
                     // The selection is finished, so it goes on the primary selection

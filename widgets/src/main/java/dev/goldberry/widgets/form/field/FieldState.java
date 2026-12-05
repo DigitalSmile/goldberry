@@ -1,5 +1,7 @@
 package dev.goldberry.widgets.form.field;
 
+import java.util.Objects;
+
 import org.jspecify.annotations.Nullable;
 
 import dev.goldberry.bind.Observable;
@@ -7,6 +9,8 @@ import dev.goldberry.bind.Subscription;
 import dev.goldberry.widget.BuildContext;
 import dev.goldberry.widget.State;
 import dev.goldberry.widget.Widget;
+import dev.goldberry.widgets.form.Validator;
+import dev.goldberry.widgets.form.form.FormAccess;
 
 /// What a [Field] holds: whether it has complained, and what about.
 ///
@@ -57,13 +61,29 @@ final class FieldState extends State<Field> implements Validated {
     /// form, a form knows however many fields the document wrote, and looking
     /// *up* is the direction that needs no subtree walk and no knowledge of what
     /// to skip.
-    private dev.goldberry.widgets.form.form.@Nullable FormAccess form;
+    private @Nullable FormAccess form;
     private boolean looked;
+
+    @Override
+    protected void initState() {
+        follow();
+    }
+
+    @Override
+    protected void didUpdateWidget(Field previous) {
+        var bindingChanged = follow();
+        var current = widget();
+        if (complained
+                && (bindingChanged
+                        || current.required() != previous.required()
+                        || !Objects.equals(current.validator(), previous.validator()))) {
+            message = Objects.requireNonNullElse(result().message(), "");
+        }
+    }
 
     @Override
     public Widget build(BuildContext context) {
         joinForm(context);
-        follow();
         var field = widget();
         return new FieldBox(
                 field.label(), field.children(), field.required(), message, field.attributes(), this::blurred);
@@ -92,7 +112,7 @@ final class FieldState extends State<Field> implements Validated {
             return;
         }
         looked = true;
-        form = dev.goldberry.widgets.form.form.FormAccess.of(context);
+        form = FormAccess.of(context);
         if (form != null) {
             form.register(this);
         }
@@ -100,13 +120,12 @@ final class FieldState extends State<Field> implements Validated {
 
     /// Subscribes to whatever the control inside this field is bound to.
     ///
-    /// Re-checked on every build rather than only on mount, because the children
-    /// are the widget's and a rebuild can carry different ones — a `field` whose
-    /// control is chosen by the application is a `field` whose binding changes.
-    private void follow() {
+    /// Returns whether the binding changed. The application can replace a
+    /// field's control while keeping the field mounted.
+    private boolean follow() {
         var found = boundChild();
         if (found == source) {
-            return;
+            return false;
         }
         unwatch();
         source = found;
@@ -116,6 +135,7 @@ final class FieldState extends State<Field> implements Validated {
             // trap `Screen` documents.
             watching = source.subscribe(_ -> revalidate());
         }
+        return true;
     }
 
     private void unwatch() {
@@ -176,18 +196,11 @@ final class FieldState extends State<Field> implements Validated {
     /// with an untouched required field empty would be a form that lost data.
     @Override
     public boolean check() {
-        if (source == null) {
-            // Nothing to validate against. A field learns its value from its
-            // control's `bind=`, so one wrapping something unbound cannot see a
-            // value at all -- and the alternative to passing is failing forever,
-            // which would gate a form on a control the user can type into and
-            // never satisfy. See [Field] for why this is not an error.
-            return true;
+        if (source != null) {
+            complained = true;
         }
-        complained = true;
-        var result = widget().rule().check(value());
-        var failure = result.message();
-        var next = failure == null ? "" : failure;
+        var result = result();
+        var next = Objects.requireNonNullElse(result.message(), "");
         if (!next.equals(message)) {
             setState(() -> message = next);
         }
@@ -202,7 +215,11 @@ final class FieldState extends State<Field> implements Validated {
     /// anything.
     @Override
     public boolean isValid() {
-        return source == null || widget().rule().check(value()).isValid();
+        return result().isValid();
+    }
+
+    private Validator.Result result() {
+        return source == null ? Validator.Result.VALID : widget().rule().check(value());
     }
 
     /// Forgets that the user has been here, and clears the message.

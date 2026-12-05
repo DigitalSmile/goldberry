@@ -74,4 +74,15 @@ class MicrophonesTest {
                 () -> assertEquals(0, backend.watchers()),
                 () -> assertThrows(IllegalStateException.class, microphones::list));
     }
+
+    @Test
+    @DisplayName("closes the stream when the device opens and then fails to start recording")
+    void closesWhenResumeFails() {
+        var backend = new FakeBackend();
+        backend.resumeFails = true;
+        try (var microphones = new Microphones(backend)) {
+            assertThrows(MicrophoneException.class, () -> microphones.record(RecordingSpec.voice()));
+            assertEquals(List.of("resume", "close"), backend.opened.getFirst().calls);
+        }
+    }
 }

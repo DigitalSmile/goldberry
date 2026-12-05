@@ -154,6 +154,6 @@ jobs:
         with:
           name: golden-failures-macos-aarch64
           path: |
-            */build/golden-failures
-            */build/reports/tests
+            **/build/golden-failures
+            **/build/reports/tests
           if-no-files-found: ignore

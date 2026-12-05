@@ -177,9 +177,8 @@ public final class HitTest {
         ///
         /// A region stores the **inverse** of its matrix, because undoing a
         /// transform is what hit testing needs and inverting once while painting
-        /// is what stops two inversions disagreeing. Going forwards
-        /// means inverting it back, which is exact for the translations this is
-        /// ever asked about.
+        /// is what stops two inversions disagreeing. The four corners of the
+        /// transformed box give its bounds for popup placement and visibility.
         public LogicalRect painted() {
             if (inverse == null) {
                 return bounds();
@@ -188,11 +187,9 @@ public final class HitTest {
             if (forward == null) {
                 return bounds();
             }
+            var painted = Clip.of(left, top, width, height).map(forward);
             return LogicalRect.of(
-                    (float) (forward.a() * left + forward.c() * top + forward.e()),
-                    (float) (forward.b() * left + forward.d() * top + forward.f()),
-                    (float) (forward.a() * width),
-                    (float) (forward.d() * height));
+                    (float) painted.left(), (float) painted.top(), (float) painted.width(), (float) painted.height());
         }
 
         /// Whether **any** of this box survived the clip above it.
@@ -210,9 +207,12 @@ public final class HitTest {
         /// scroll does to an anchor, and says nothing about a box that left the
         /// window by some other route. The window is the caller's to know.
         ///
-        /// A box of no area is not visible either, which falls out of the
-        /// half-open arithmetic rather than being a case.
+        /// A box of no area stays invisible even if rotation gives its
+        /// bounding rectangle an area.
         public boolean isVisible() {
+            if (width == 0 || height == 0) {
+                return false;
+            }
             var rect = painted();
             return !clip.intersect(Clip.of(rect.left(), rect.top(), rect.width(), rect.height()))
                     .isEmpty();

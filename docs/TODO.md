@@ -520,6 +520,13 @@ way back is a consumer asking, not a date.
 Kept rather than deleted: each is a trap somebody hit, and the reasoning that got
 out of it is usually worth more than the fact that it is fixed.
 
+- **December reliability audit.** Startup and shutdown clean up owned resources.
+  Windows credential targets keep distinct keys separate. Input, style, form,
+  list and markup fixes have targeted regressions. Optional media, capture and
+  SVG fixes cover bounded memory, startup failure and fresh content. Incremental
+  catalogues and workflow artifact paths have build tests.
+  [Status and verification](status.md#reliability-audit)
+
 - **Repository tooling layout.** The asset compiler, BOM and toolkit
   projects are under `:tooling`, alongside the included build,
   configuration and scripts on disk. Repository checks cover the

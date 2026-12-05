@@ -221,7 +221,11 @@ record TextField(
                     event.consume();
                 }
             }
-            case RELEASED -> editor.released();
+            case RELEASED -> {
+                if (event.button() == PointerEvent.Button.PRIMARY) {
+                    editor.released();
+                }
+            }
             default -> {}
         }
     }

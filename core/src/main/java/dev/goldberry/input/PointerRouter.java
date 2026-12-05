@@ -2,6 +2,7 @@ package dev.goldberry.input;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -140,23 +141,15 @@ public final class PointerRouter {
     /// when its gesture is over.
     private boolean capturedImplicitly;
 
-    /// Where the button went down, or `NaN` between presses.
-    ///
-    /// A drag gesture needs its origin and a widget cannot hold one: widgets are
-    /// values rebuilt every frame, so there is nowhere on a `toggle` for "the
-    /// press started here" to live. The router already spans exactly that
-    /// interval — it takes an implicit capture on the press and drops it on the
-    /// release — so it is both the only thing that can know and the
-    /// thing whose lifetime already matches. Read through
-    /// [PointerEvent#dragX()].
-    private float pressOriginX = Float.NaN;
-    private float pressOriginY = Float.NaN;
+    /// Each button pairs its own clicks. The first held press owns movement and
+    /// implicit capture until its release.
+    private final Map<PointerEvent.@Nullable Button, Press> presses = new HashMap<>();
+    private @Nullable Press gesture;
+
+    private record Press(Element target, float x, float y, double anchor, Modifiers modifiers) {}
 
     /// Where the pointer was last seen, or `NaN` when it is not in this window.
     ///
-    /// A **fourth** position field, and it is the only one that outlives a
-    /// gesture: the two above span a press-to-release and are `NaN` outside one,
-    /// which is precisely what makes them useless for the question this answers.
     /// [#updateRegions] needs a point to ask [#updateCursor] about, and "where the
     /// pointer is right now" is a fact about the window rather than about a drag.
     ///
@@ -165,24 +158,6 @@ public final class PointerRouter {
     /// window's pointer or none at all, and either way not a place to ask about.
     private float pointerX = Float.NaN;
     private float pointerY = Float.NaN;
-
-    /// What the pressed control's value was when the gesture began, or `NaN`.
-    ///
-    /// The third gesture-origin field, and it exists because two of the origins a
-    /// drag can have are not points. A slider reads a *position* off the pointer
-    /// and needs no history; a knob's drag is a **rate** — 200 logical pixels of
-    /// travel is its whole range — so where it lands depends on where it
-    /// started, and by the second frame the value has already moved.
-    ///
-    /// The router does not know or care what the number means: it asks
-    /// [Handles#gestureAnchor()] once on the press and hands the answer back on
-    /// every event of the gesture. Read through
-    /// [PointerEvent#anchor()].
-    private double pressOriginValue = Double.NaN;
-
-    /// The modifiers held when the button went down — see
-    /// [PointerEvent#gestureModifiers()].
-    private Modifiers pressOriginModifiers = Modifiers.NONE;
 
     /// Whether anything changed that a stylesheet could react to.
     private boolean stylesDirty;
@@ -246,46 +221,9 @@ public final class PointerRouter {
         }
     }
 
-    /// Lets go of a hovered element that has left the tree, and finds what the
-    /// pointer is over now.
-    ///
-    /// [#refocus]'s twin, for the same reason and by the same rule: **the router
-    /// never holds an element that is not in the tree.** The keyboard half was
-    /// fixed when a closing dialog left the router holding a dead element; the
-    /// pointer half had exactly the same hole and a different symptom.
-    ///
-    /// ## The symptom, which is a tooltip that will not go away
-    ///
-    /// [#updateHover] is the only thing that clears `hovered` or tells
-    /// [#onPointingChanged] anything, and it runs on pointer **motion**. So a
-    /// click that rebuilds the tree — a tab that switches, a row that deletes
-    /// itself, a dialog that opens — unmounts the element under the pointer and
-    /// nothing says so. A tooltip would stay open, anchored to a rectangle
-    /// nothing paints any more, until the user moved the mouse.
-    ///
-    /// [#restate] is not the place for it and says so in its own words: it
-    /// re-asserts what the pointer is over and deliberately emits no `ENTERED` or
-    /// `EXITED`, "the pointer has not moved and the element under it is the one
-    /// that was there". That sentence is exactly the case this handles and its
-    /// negation — the element under the pointer is **gone**, so something did
-    /// enter and exit, and a listener that is told nothing is a listener that is
-    /// wrong.
-    ///
-    /// ## Only when the element is gone, and not every frame
-    ///
-    /// The wider rule — re-hit-test every frame, so hover follows content that
-    /// scrolls under a still pointer — is a different decision with its own
-    /// costs, and this is not it. The check is `isMounted` on one field, which is
-    /// a field read on the frame path, and the re-hit-test happens only in the
-    /// frame where something really was unmounted.
-    ///
-    /// The new element is resolved against the regions of the frame **just
-    /// painted**, which is why this runs from [#updateRegions] after they are
-    /// replaced: the answer has to come from the tree the user is looking at.
+    /// Hover follows the latest frame even if scrolling moves mounted content
+    /// under a stationary pointer. An unchanged target keeps the frame quiet.
     private void rehover() {
-        if (hovered == null || hovered.isMounted()) {
-            return;
-        }
         // NaN is "the pointer is not in this window", and there is nothing under
         // a pointer that is not here -- so the hover is dropped rather than
         // hit-tested against a position that means nothing.
@@ -644,9 +582,8 @@ public final class PointerRouter {
     /// A region stores the layout rectangle and the **inverse** of the matrix,
     /// because undoing a transform is what hit testing needs and inverting once
     /// while painting is what stops two inversions disagreeing. Going
-    /// forwards means inverting it back, which is exact for the translations this
-    /// is ever asked about and is only done for the handful of nodes that asked
-    /// to be told where they are.
+    /// forwards means inverting it back for the nodes that asked to be told
+    /// where they are.
     private LogicalRect paintedRect(HitTest.Region region) {
         return reported(region.painted());
     }
@@ -934,11 +871,16 @@ public final class PointerRouter {
         var under = elementAt(x, y);
         updateHover(under, x, y);
         updateCursor(x, y);
-        if (pickable != null && drag == null && captured != null && travelled(x, y) >= DRAG_THRESHOLD) {
+        var origin = gesture;
+        if (pickable != null
+                && drag == null
+                && captured != null
+                && origin != null
+                && Math.hypot(x - origin.x(), y - origin.y()) >= DRAG_THRESHOLD) {
             if (pickOut != null) {
-                handOff();
+                handOff(origin);
             } else {
-                beginDrag();
+                beginDrag(origin);
             }
         }
         if (handedOff) {
@@ -959,8 +901,7 @@ public final class PointerRouter {
         }
         var target = captured != null ? captured : under;
         if (target != null) {
-            dispatch(new PointerEvent(
-                    PointerEvent.Kind.MOVED, x, y, null, 0, pressOriginX, pressOriginY, modifiers, target));
+            dispatch(gestureEvent(PointerEvent.Kind.MOVED, x, y, null, 0, modifiers, target, origin), origin);
         }
         textSelecting.moved(x, y);
     }
@@ -1010,11 +951,16 @@ public final class PointerRouter {
         if (drag != null && drag.fromKeyboard) {
             cancelDrag();
         }
-        swallowRelease = false;
+        if (button == PointerEvent.Button.PRIMARY) {
+            swallowRelease = false;
+        }
         pointerAt(x, y);
         var target = elementAt(x, y);
         updateHover(target, x, y);
         if (target == null) {
+            if (gesture != null && presses.get(button) != gesture) {
+                return;
+            }
             // A press on nothing still moves focus off whatever had it, which is
             // what clicking the background is for -- **unless a modal is in
             // force**, where "nothing" is the application behind the dialog and
@@ -1027,26 +973,26 @@ public final class PointerRouter {
             return;
         }
 
+        var start = new Press(target, x, y, anchorFor(target), modifiers);
+        var previous = presses.put(button, start);
+        var press = gestureEvent(PointerEvent.Kind.PRESSED, x, y, button, clickCount, modifiers, target, start);
+        if (gesture != null && gesture != previous) {
+            dispatch(press, start);
+            return;
+        }
+
+        gesture = start;
         setPressed(target);
-        // Recorded before the dispatch, so the PRESSED event itself already
-        // reports a zero drag rather than NaN -- a handler that reads dragX on
-        // every pointer event should not have to special-case the first one.
-        pressOriginX = x;
-        pressOriginY = y;
-        pressOriginValue = anchorFor(target);
-        pressOriginModifiers = modifiers;
         if (captured == null) {
             // Implicit capture: from here until the button comes up, this
             // element gets the pointer wherever it goes.
             capture(target, true);
         }
         focusFromPress(target);
-        var press = new PointerEvent(
-                PointerEvent.Kind.PRESSED, x, y, button, clickCount, pressOriginX, pressOriginY, modifiers, target);
-        dispatch(press);
+        dispatch(press, start);
         // After dispatch, on what it left: a press a widget took is the widget's.
         textSelecting.pressed(target, press, x, y, clickCount, onAControl(target));
-        if (button == PointerEvent.Button.PRIMARY && drag == null) {
+        if (button == PointerEvent.Button.PRIMARY && gesture == start && drag == null) {
             arm(target);
         }
     }
@@ -1064,7 +1010,7 @@ public final class PointerRouter {
     /// The same, with modifiers.
     public void pointerReleased(
             float x, float y, PointerEvent.@Nullable Button button, int clickCount, Modifiers modifiers) {
-        if (swallowRelease) {
+        if (button == PointerEvent.Button.PRIMARY && swallowRelease) {
             // The release of a press a platform drag already finished: the
             // platform reported the end before the button came up here, and
             // the gesture was closed then. Nothing is left to tell anyone.
@@ -1075,56 +1021,42 @@ public final class PointerRouter {
         }
         pointerAt(x, y);
         var under = elementAt(x, y);
-        // A drag ends before anything else is said about the release, so the
-        // source hears its release with the drag already over and the target's
-        // hooks run last, against a router that has finished with the gesture.
-        // A press that became a drag is not a click wherever it is let go, back
-        // on the source included.
-        // A drag the platform carries is let go by the platform's report, not by
-        // this release, which may not even be the window's to hear.
-        var landed = drag != null && !drag.fromKeyboard && !drag.platform ? land(under, x, y) : null;
-        textSelecting.released();
-        var dragged = dragSpent;
-        pickable = null;
-        pickOut = null;
-        dragSpent = false;
+        var start = presses.remove(button);
+        var endsGesture = start != null && start == gesture;
         var target = captured != null ? captured : under;
-        // Read before `setPressed(null)` clears it: whether this was a click is a
-        // question about who the press went to.
-        var wasPressed = pressed;
-        updateHover(under, x, y);
-        setPressed(null);
-        if (capturedImplicitly) {
-            releasePointer();
+        if (start != null && !endsGesture) {
+            target = start.target().isMounted() ? start.target() : null;
         }
-        updateCursor(x, y);
-        // Read into locals and cleared at the end: the release and the click are
-        // the last two events of the gesture and both want its origin, and a
-        // handler that fires another press from inside one -- which
-        // `ActionRegistry`-driven code does -- must not have this overwritten under it.
-        var originX = pressOriginX;
-        var originY = pressOriginY;
-        pressOriginX = Float.NaN;
-        pressOriginY = Float.NaN;
-        // Deliberately *not* cleared beside them. The release and the click are
-        // the last two events of the gesture and both are dispatched below, and a
-        // knob reads its anchor on the release to decide whether the drag moved
-        // at all -- from the field, which `dispatch` reads for every event it
-        // sends. So it is cleared after them, on **both** ways out of here.
-        if (target == null) {
-            // Nobody to tell, and the gesture is over all the same. Returning
-            // without this left the anchor and the press's modifiers behind, so
-            // the next MOVED carried the anchor of a button nobody is holding --
-            // where `PointerEvent.anchor()` promises NaN when none is. A widget
-            // that let go of the capture mid-drag and a release over nothing is
-            // the sequence: the press recorded an anchor and no event will ever
-            // spend it.
-            endGesture();
-            runLanded(landed);
+        updateHover(under, x, y);
+        if (start == null && gesture != null) {
             return;
         }
-        dispatch(new PointerEvent(
-                PointerEvent.Kind.RELEASED, x, y, button, clickCount, originX, originY, modifiers, target));
+        Runnable landed = null;
+        var dragged = endsGesture && dragSpent;
+        if (endsGesture) {
+            // End the drag before dispatching its release. The platform reports
+            // the end of a drag it carries, and the drop callback runs last.
+            if (drag != null && !drag.fromKeyboard && !drag.platform) {
+                landed = land(under, x, y);
+            }
+            textSelecting.released();
+            pickable = null;
+            pickPayload = null;
+            pickFrom = null;
+            pickOut = null;
+            dragSpent = false;
+            gesture = null;
+            setPressed(null);
+            if (capturedImplicitly) {
+                releasePointer();
+            }
+        }
+        updateCursor(x, y);
+        if (target != null) {
+            dispatch(
+                    gestureEvent(PointerEvent.Kind.RELEASED, x, y, button, clickCount, modifiers, target, start),
+                    start);
+        }
 
         // A click is a press and a release on the same node, which is not the
         // same thing as a release: dragging off a button and letting go is how a
@@ -1139,12 +1071,11 @@ public final class PointerRouter {
         // The secondary and middle buttons click by the same rule, as a kind of
         // their own, so a control that acts on CLICKED never acts on a right
         // click it did not ask for.
-        if (button != null && !dragged && wasPressed != null && chain(under).contains(wasPressed)) {
+        if (button != null && !dragged && start != null && chain(under).contains(start.target())) {
             var kind =
                     button == PointerEvent.Button.PRIMARY ? PointerEvent.Kind.CLICKED : PointerEvent.Kind.AUX_CLICKED;
-            dispatch(new PointerEvent(kind, x, y, button, clickCount, originX, originY, modifiers, wasPressed));
+            dispatch(gestureEvent(kind, x, y, button, clickCount, modifiers, start.target(), start), start);
         }
-        endGesture();
         runLanded(landed);
     }
 
@@ -1159,15 +1090,18 @@ public final class PointerRouter {
         return false;
     }
 
-    /// Forgets what the press sampled, now that the last event of the gesture has
-    /// been sent.
-    ///
-    /// The anchor and the modifiers outlive the release and the click on purpose
-    /// — both events carry them — so they are dropped here rather than beside the
-    /// point origins, which are read into locals instead.
-    private void endGesture() {
-        pressOriginValue = Double.NaN;
-        pressOriginModifiers = Modifiers.NONE;
+    private static PointerEvent gestureEvent(
+            PointerEvent.Kind kind,
+            float x,
+            float y,
+            PointerEvent.@Nullable Button button,
+            int clickCount,
+            Modifiers modifiers,
+            Element target,
+            @Nullable Press origin) {
+        var originX = origin == null ? Float.NaN : origin.x();
+        var originY = origin == null ? Float.NaN : origin.y();
+        return new PointerEvent(kind, x, y, button, clickCount, originX, originY, modifiers, target);
     }
 
     /// The first non-`NaN` [Handles#gestureAnchor()] on `target`'s chain.
@@ -1216,7 +1150,7 @@ public final class PointerRouter {
             return false;
         }
         var event = PointerEvent.wheel(x, y, deltaX, deltaY, ticksX, ticksY, modifiers, target);
-        dispatch(event);
+        dispatch(event, gesture);
         return event.isConsumed();
     }
 
@@ -1238,7 +1172,7 @@ public final class PointerRouter {
             return false;
         }
         var event = PointerEvent.pinch(pointerX, pointerY, phase, scale, modifiers, target);
-        dispatch(event);
+        dispatch(event, gesture);
         return event.isConsumed();
     }
 
@@ -2226,18 +2160,13 @@ public final class PointerRouter {
         pickOut = dragOutOf(source);
     }
 
-    /// How far the pointer is from where the button went down.
-    private double travelled(float x, float y) {
-        return Math.hypot(x - pressOriginX, y - pressOriginY);
-    }
-
     /// Turns the armed press into a drag.
-    private void beginDrag() {
+    private void beginDrag(Press start) {
         var source = Objects.requireNonNull(pickable, "a drag begins from an armed press");
         var from = Objects.requireNonNull(pickFrom, "armed with the rectangle it was painted in");
         var payload = Objects.requireNonNull(pickPayload, "armed with a payload");
         drag = new Drag(
-                source, payload, from, new LogicalPoint(pressOriginX - from.left(), pressOriginY - from.top()), false);
+                source, payload, from, new LogicalPoint(start.x() - from.left(), start.y() - from.top()), false);
         pickable = null;
         pickPayload = null;
         pickFrom = null;
@@ -2248,7 +2177,7 @@ public final class PointerRouter {
 
     /// Turns the armed press into a drag for the platform to carry, to be taken
     /// by the window with [#takeDragOut] once this event is over.
-    private void handOff() {
+    private void handOff(Press start) {
         var source = Objects.requireNonNull(pickable, "a drag begins from an armed press");
         var from = Objects.requireNonNull(pickFrom, "armed with the rectangle it was painted in");
         var payload = Objects.requireNonNull(pickPayload, "armed with a payload");
@@ -2258,7 +2187,7 @@ public final class PointerRouter {
                 payload,
                 out,
                 from,
-                new LogicalPoint(pressOriginX - from.left(), pressOriginY - from.top()),
+                new LogicalPoint(start.x() - from.left(), start.y() - from.top()),
                 new LogicalPoint(pointerX, pointerY));
         pickable = null;
         pickPayload = null;
@@ -2325,9 +2254,8 @@ public final class PointerRouter {
         if (capturedImplicitly) {
             releasePointer();
         }
-        pressOriginX = Float.NaN;
-        pressOriginY = Float.NaN;
-        endGesture();
+        presses.remove(PointerEvent.Button.PRIMARY);
+        gesture = null;
         dragSpent = false;
         swallowRelease = true;
         if (!Float.isNaN(pointerX)) {
@@ -3131,7 +3059,7 @@ public final class PointerRouter {
     }
 
     /// Capture down the chain, then bubble back up.
-    private void dispatch(PointerEvent event) {
+    private void dispatch(PointerEvent event, @Nullable Press origin) {
         // One choke point for every control, present and future -- the same
         // argument that put the `:hover` refusal in `mark` rather than in each
         // widget. A control's own `disabled` check is then a second line of
@@ -3161,8 +3089,10 @@ public final class PointerRouter {
         // Every event of a gesture carries its origin, exactly as `dragX` does.
         // Set here rather than at each call site so a kind added later cannot
         // forget -- including CLICKED, which is synthesized after the release.
-        event.anchoredAt(pressOriginValue);
-        event.gestureStartedWith(pressOriginModifiers);
+        if (origin != null) {
+            event.anchoredAt(origin.anchor());
+            event.gestureStartedWith(origin.modifiers());
+        }
 
         // Capture is root-first, so the chain -- which is deepest-first -- is
         // walked backwards.

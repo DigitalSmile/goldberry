@@ -88,6 +88,32 @@ class PublishWorkflowsTest {
     }
 
     @Test
+    @DisplayName("the Maven artifact includes packages and POMs from grouped projects")
+    void uploadIncludesNestedPublications() {
+        var text = Repository.workflow("publish.yml");
+        assertAll(
+                () -> assertTrue(text.contains("**/build/libs/goldberry-*.jar")),
+                () -> assertTrue(text.contains("native/weaver/build/libs/weaver-*.jar")),
+                () -> assertTrue(text.contains("native/gradle-plugin/build/libs/gradle-plugin-*.jar")),
+                () -> assertTrue(text.contains("**/build/publications/*/pom-default.xml")));
+    }
+
+    @ParameterizedTest(name = "{0} uploads nested diagnostics")
+    @ValueSource(strings = {"macos.yml", "windows.yml"})
+    void uploadIncludesNestedTestReports(String name) {
+        var text = Repository.workflow(name);
+        assertAll(
+                () -> assertTrue(text.contains("**/build/golden-failures")),
+                () -> assertTrue(text.contains("**/build/reports/tests")));
+    }
+
+    @Test
+    @DisplayName("the benchmark upload includes grouped projects")
+    void uploadIncludesNestedBenchmarks() {
+        assertTrue(Repository.workflow("benchmarks.yml").contains("**/build/reports/tests/benchmark"));
+    }
+
+    @Test
     @DisplayName("the shared Media build fetches the pinned Theora tag from Xiph's mirror")
     void mediaFetchesTheoraFromTheMirror() {
         var superbuild = Repository.read("optional/media/src/main/cmake/CMakeLists.txt");

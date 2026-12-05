@@ -418,6 +418,18 @@ class PointerRouterTest {
         }
 
         @Test
+        @DisplayName("a second button on the background preserves focus during the first button's gesture")
+        void pressingNothingWithAnotherButtonPreservesFocus() {
+            router.pointerPressed(30, 30, PointerEvent.Button.PRIMARY, 1);
+            router.updateRegions(List.of());
+
+            router.pointerPressed(90, 90, PointerEvent.Button.SECONDARY, 1);
+            router.pointerReleased(90, 90, PointerEvent.Button.SECONDARY, 1);
+
+            assertSame(inner, router.focused());
+        }
+
+        @Test
         @DisplayName("focusing an unfocusable node is refused rather than silently losing focus")
         void refusesUnfocusable() {
             router.focus(inner, true);

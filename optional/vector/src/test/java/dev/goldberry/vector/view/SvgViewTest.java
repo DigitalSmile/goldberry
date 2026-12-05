@@ -8,6 +8,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
+import java.net.URL;
+import java.net.URLClassLoader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -128,6 +130,50 @@ class SvgViewTest {
                     List.of(SvgView.decorative(source), SvgView.decorative(source), SvgView.decorative(source)),
                     Attributes.NONE));
             assertEquals(1, SvgDocument.remembered());
+        }
+
+        @Test
+        @DisplayName("a new view reads the replacement at the same path")
+        void reopensReplacedFile(@TempDir Path directory) throws IOException {
+            var file = directory.resolve("logo.svg");
+            var source = SvgSource.file(file);
+            Files.writeString(file, SQUARE);
+            var first = new ElementTree(SvgView.decorative(source));
+            assertEquals(10.0, loadedWidth(first));
+
+            Files.writeString(file, SQUARE.replace("width=\"10\"", "width=\"20\""));
+            var second = new ElementTree(SvgView.decorative(source));
+
+            assertEquals(20.0, loadedWidth(second));
+        }
+
+        @Test
+        @DisplayName("loads the new document when a resource name stays the same and its loader changes")
+        void followsResourceLoader(@TempDir Path directory) throws IOException {
+            var first = Files.createDirectory(directory.resolve("first"));
+            var second = Files.createDirectory(directory.resolve("second"));
+            Files.writeString(first.resolve("logo.svg"), SQUARE);
+            Files.writeString(second.resolve("logo.svg"), SQUARE.replace("width=\"10\"", "width=\"20\""));
+            try (var firstLoader = new URLClassLoader(new URL[] {first.toUri().toURL()}, null);
+                    var secondLoader =
+                            new URLClassLoader(new URL[] {second.toUri().toURL()}, null)) {
+                var name = "classpath:logo.svg";
+                var tree = new ElementTree(SvgView.decorative(SvgSource.parse(name, firstLoader)));
+                assertEquals(10.0, loadedWidth(tree));
+
+                tree.update(SvgView.decorative(SvgSource.parse(name, secondLoader)));
+                tree.flush();
+
+                assertEquals(20.0, loadedWidth(tree));
+            }
+        }
+
+        private static double loadedWidth(ElementTree tree) {
+            var box = assertInstanceOf(SvgBox.class, part(tree).widget());
+            return assertInstanceOf(SvgLoad.Ready.class, box.load())
+                    .document()
+                    .naturalSize()
+                    .width();
         }
     }
 

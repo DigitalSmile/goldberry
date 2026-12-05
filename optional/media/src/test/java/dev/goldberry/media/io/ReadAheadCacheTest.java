@@ -107,6 +107,33 @@ class ReadAheadCacheTest {
     }
 
     @Test
+    @DisplayName("counts the allocated chunk for each partial run")
+    void evictsPartialRuns() {
+        var cache = new ReadAheadCache(2L * CHUNK);
+        put(cache, 0, 1_000);
+        put(cache, 5L * CHUNK, 5L * CHUNK + 1_000);
+        put(cache, 9L * CHUNK, 9L * CHUNK + 1_000);
+        cache.evict(5L * CHUNK);
+
+        assertEquals(
+                List.of(new ByteRange(5L * CHUNK, 5L * CHUNK + 1_000), new ByteRange(9L * CHUNK, 9L * CHUNK + 1_000)),
+                cache.ranges());
+    }
+
+    @Test
+    @DisplayName("a merged run only counts the chunks it still needs")
+    void releasesChunksAfterMerging() {
+        var cache = new ReadAheadCache(2L * CHUNK);
+        put(cache, 0, 1_000);
+        put(cache, 5_000, 9_000);
+        put(cache, 1_000, 5_000);
+        put(cache, CHUNK, CHUNK + 1_000);
+        cache.evict(0);
+
+        assertEquals(List.of(new ByteRange(0, 9_000), new ByteRange(CHUNK, CHUNK + 1_000)), cache.ranges());
+    }
+
+    @Test
     @DisplayName("then gives up what the reader has read of its own run, a chunk at a time, and never what is ahead")
     void trimsBehindTheReader() {
         var cache = new ReadAheadCache(2L * CHUNK);

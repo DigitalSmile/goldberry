@@ -32,7 +32,7 @@ final class SvgViewState extends State<SvgView> {
     private static final int REPORT_LIMIT = 256;
 
     private SvgLoad load = new SvgLoad.Loading();
-    private @Nullable String requested;
+    private @Nullable SvgSource requested;
     private int generation;
     private double measuredWidth;
     private @Nullable Icon errorIcon;
@@ -52,8 +52,7 @@ final class SvgViewState extends State<SvgView> {
     public Widget build(BuildContext context) {
         host = context.host().orElse(null);
         var view = widget();
-        var key = view.source().key();
-        if (!key.equals(requested)) {
+        if (!view.source().equals(requested)) {
             request(view.source());
         }
         if (load instanceof SvgLoad.Failed && errorIcon == null) {
@@ -71,7 +70,7 @@ final class SvgViewState extends State<SvgView> {
     }
 
     private void request(SvgSource source) {
-        requested = source.key();
+        requested = source;
         var mine = ++generation;
         var future = start(source);
         if (future.isDone()) {

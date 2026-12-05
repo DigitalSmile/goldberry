@@ -1,6 +1,9 @@
 package dev.goldberry;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
@@ -35,6 +38,8 @@ import dev.goldberry.widget.style.Styled;
 ///
 /// Read more: [The flags](https://goldberry.dev/docs/performance/measuring.html#the-flags).
 class LauncherEvidenceTest {
+
+    private HeadlessBackend backend;
 
     private record Plate(Attributes attributes) implements Widget.Leaf, Styled, Paints {
 
@@ -91,7 +96,8 @@ class LauncherEvidenceTest {
     @BeforeEach
     void installBackend() {
         RendererRequirement.enforce();
-        GoldberryRuntime.install(new HeadlessBackend());
+        backend = new HeadlessBackend();
+        GoldberryRuntime.install(backend);
     }
 
     @AfterEach
@@ -142,5 +148,51 @@ class LauncherEvidenceTest {
         Goldberry.launch(app, new String[] {"--frames=4", "--resize=410x310", "--late-budget=0"});
 
         assertTrue(app.resizes.size() >= 1, () -> "saw " + app.resizes);
+    }
+
+    @Test
+    @Timeout(10)
+    void failingRootStillStopsTheApplicationAndClosesWindows() {
+        var rootFailure = new IllegalStateException("root failed");
+        var stopFailure = new IllegalStateException("stop failed");
+        var app = new Application() {
+            @Override
+            public Widget root() {
+                throw rootFailure;
+            }
+
+            @Override
+            public void stop() {
+                throw stopFailure;
+            }
+        };
+
+        assertSame(rootFailure, assertThrows(IllegalStateException.class, () -> Goldberry.launch(app)));
+        assertEquals(List.of(stopFailure), List.of(rootFailure.getSuppressed()));
+        assertFalse(GoldberryRuntime.isStarted());
+        assertTrue(backend.windows().isEmpty());
+    }
+
+    @Test
+    @Timeout(10)
+    void throwingStopStillClosesTheRuntime() {
+        var failure = new IllegalStateException("stop failed");
+        var app = new Application() {
+            @Override
+            public Widget root() {
+                return new Plate("content");
+            }
+
+            @Override
+            public void stop() {
+                throw failure;
+            }
+        };
+
+        assertSame(
+                failure,
+                assertThrows(IllegalStateException.class, () -> Goldberry.launch(app, new String[] {"--frames=1"})));
+        assertFalse(GoldberryRuntime.isStarted());
+        assertTrue(backend.windows().isEmpty());
     }
 }

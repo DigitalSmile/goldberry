@@ -116,7 +116,7 @@ jobs:
           name: benchmarks
           path: |
             core/build/results/jmh
-            */build/reports/tests/benchmark
+            **/build/reports/tests/benchmark
           if-no-files-found: ignore
 
   # The same probe where the plan cannot run it here: Direct3D 12 on Windows,

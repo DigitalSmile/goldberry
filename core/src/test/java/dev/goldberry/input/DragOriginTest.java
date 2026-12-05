@@ -123,6 +123,26 @@ class DragOriginTest {
             // has been cleared from the router's own field.
             assertEquals(List.of("RELEASED drag 8.0,0.0", "CLICKED drag 8.0,0.0"), log);
         }
+
+        @Test
+        void eachButtonUsesItsOwnOriginAndOnlyTheOwnerEndsTheGesture() {
+            router.pointerPressed(30, 40, PointerEvent.Button.PRIMARY, 1);
+            router.pointerPressed(38, 40, PointerEvent.Button.SECONDARY, 1);
+            log.clear();
+
+            router.pointerReleased(40, 40, PointerEvent.Button.SECONDARY, 1);
+            router.pointerMoved(42, 40);
+            router.pointerReleased(45, 40, PointerEvent.Button.PRIMARY, 1);
+
+            assertEquals(
+                    List.of(
+                            "RELEASED drag 2.0,0.0",
+                            "AUX_CLICKED drag 2.0,0.0",
+                            "MOVED drag 12.0,0.0",
+                            "RELEASED drag 15.0,0.0",
+                            "CLICKED drag 15.0,0.0"),
+                    log);
+        }
     }
 
     @Nested

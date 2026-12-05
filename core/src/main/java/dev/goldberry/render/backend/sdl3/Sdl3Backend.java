@@ -1667,7 +1667,7 @@ public final class Sdl3Backend implements Backend {
         }
         windowsById.clear();
         undelivered.clear();
-        // Before SDL_Quit, and for the same reason the watch is: a tray holds
+        // Before video shuts down, for the same reason as the watch: a tray holds
         // upcall stubs the shell can still call, and the arena holding them is
         // released by closing the tray.
         // Before the windows, for `closeEmbeddedPagesOf`'s reason.
@@ -1683,13 +1683,13 @@ public final class Sdl3Backend implements Backend {
             cursors = null;
         }
         // After the windows, which gave their claims back as they closed, and
-        // before SDL_Quit, which the device has to be destroyed ahead of.
+        // before releasing the video subsystem the device uses.
         if (compositor != null) {
             compositor.close();
             compositor = null;
         }
         eventBuffer.close();
-        Sdl.get().quit();
+        Sdl.get().quitSubsystems(EnumSet.of(SdlSubsystem.VIDEO));
     }
 
     /// Whether `window` should present through the GPU from its next frame: the

@@ -101,7 +101,11 @@ public final class SdlCaptureBackend implements CaptureBackend {
 
         @Override
         public void resume() {
-            stream.resume();
+            try {
+                stream.resume();
+            } catch (SdlException e) {
+                throw new CaptureLostException("the device could not start recording: " + e.getMessage(), e);
+            }
         }
 
         @Override

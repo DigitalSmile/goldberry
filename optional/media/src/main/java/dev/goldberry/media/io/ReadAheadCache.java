@@ -100,15 +100,15 @@ final class ReadAheadCache {
     }
 
     private final TreeMap<Long, Extent> extents = new TreeMap<>();
-    private final long capacity;
-    private long size;
+    private final long chunkBudget;
+    private long allocatedChunks;
 
-    /// A cache that [#evict]s down to `capacity` bytes.
+    /// A cache that [#evict]s toward `capacity` bytes of allocated chunks.
     ReadAheadCache(long capacity) {
         if (capacity < 2L * CHUNK) {
             throw new IllegalArgumentException("capacity " + capacity + " is under two chunks");
         }
-        this.capacity = capacity;
+        this.chunkBudget = capacity / CHUNK;
     }
 
     /// Records `length` bytes of `source` from `offset` as the resource's bytes at
@@ -138,19 +138,19 @@ final class ReadAheadCache {
         // An extent may not grow over the next one: it absorbs it instead.
         var next = extents.higherEntry(extent.start);
         var room = next == null ? remaining : (int) Math.min(remaining, next.getKey() - at);
+        var previousChunks = (long) extent.chunks.size();
         extent.append(source, from, room);
-        size += room;
         if (next != null && extent.end() == next.getKey()) {
-            // Moved, not counted twice: the absorbed bytes leave `size` and come
-            // back as the merged extent's.
             var absorbed = next.getValue();
             extents.remove(next.getKey());
+            previousChunks += absorbed.chunks.size();
             extent.absorb(absorbed, absorbed.start);
-            // The rest of `source` overlaps what was absorbed; written again, the
-            // held part is skipped and anything past it appended.
-            if (room < remaining) {
-                write(at + room, source, from + room, remaining - room);
-            }
+        }
+        allocatedChunks += extent.chunks.size() - previousChunks;
+        // The rest of `source` overlaps what was absorbed; written again, the
+        // held part is skipped and anything past it appended.
+        if (room < remaining) {
+            write(at + room, source, from + room, remaining - room);
         }
     }
 
@@ -183,13 +183,13 @@ final class ReadAheadCache {
 
     /// How many bytes the cache holds.
     long size() {
-        return size;
+        return extents.values().stream().mapToLong(extent -> extent.length).sum();
     }
 
-    /// Gives up bytes until the cache is within its capacity, keeping those the
-    /// reader at `reader` is likeliest to want (see the class comment).
+    /// Gives up allocated chunks, keeping bytes the reader at `reader` is
+    /// likeliest to want (see the class comment).
     void evict(long reader) {
-        if (size <= capacity) {
+        if (allocatedChunks <= chunkBudget) {
             return;
         }
         var own = extentAt(reader);
@@ -198,23 +198,23 @@ final class ReadAheadCache {
         others.sort(Comparator.comparingLong((Extent extent) -> distance(extent, reader))
                 .reversed());
         for (var extent : others) {
-            if (size <= capacity) {
+            if (allocatedChunks <= chunkBudget) {
                 return;
             }
             extents.remove(extent.start);
-            size -= extent.length;
+            allocatedChunks -= extent.chunks.size();
         }
         if (own == null) {
             return;
         }
         // The part of the reader's extent already read, a chunk at a time.
-        while (size > capacity && own.start + CHUNK <= reader) {
+        while (allocatedChunks > chunkBudget && own.start + CHUNK <= reader) {
             extents.remove(own.start);
             if (!own.dropFirstChunk()) {
                 extents.put(own.start, own);
                 return;
             }
-            size -= CHUNK;
+            allocatedChunks--;
             extents.put(own.start, own);
         }
     }
@@ -222,7 +222,7 @@ final class ReadAheadCache {
     /// Forgets everything.
     void clear() {
         extents.clear();
-        size = 0;
+        allocatedChunks = 0;
     }
 
     /// The extent that holds `position`, or ends exactly at it, or null.

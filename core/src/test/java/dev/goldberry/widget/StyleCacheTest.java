@@ -13,6 +13,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import dev.goldberry.RendererRequirement;
 import dev.goldberry.assets.BundledFont;
@@ -118,6 +120,22 @@ class StyleCacheTest {
 
     private static Box innerBox(Box root) {
         return root.children().getFirst();
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {"background: var(--missing, inherit)", "--copy: var(--missing, inherit); background: var(--copy)"
+            })
+    @DisplayName("a variable resolving to inherit follows changes to a parent's background")
+    void inheritedBackgroundThroughVariable(String declarations) {
+        var renderer = renderer("group.outer { background: red } group.outer:hover { background: blue } "
+                + "group.inner { " + declarations + " }");
+        var tree = new ElementTree(nested());
+        assertEquals(RED, innerBox(renderer.render(tree)).background());
+
+        tree.root().setPseudoClass(PseudoClass.HOVER, true);
+
+        assertEquals(BLUE, innerBox(renderer.render(tree)).background());
     }
 
     @Nested

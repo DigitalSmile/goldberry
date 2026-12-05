@@ -115,7 +115,11 @@ final class RichTextState extends State<RichText> implements RichTextBox.Input {
             case MOVED -> moved(event);
             case EXITED -> hover(-1);
             case PRESSED -> pressed(event);
-            case RELEASED -> dragging = false;
+            case RELEASED -> {
+                if (event.button() == PointerEvent.Button.PRIMARY) {
+                    dragging = false;
+                }
+            }
             case CLICKED -> clicked(event);
             default -> {}
         }

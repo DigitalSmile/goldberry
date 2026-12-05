@@ -102,6 +102,30 @@ class FormTest {
         return find(tree, "field").widget() instanceof Styled styled && styled.isInvalid();
     }
 
+    @Test
+    @DisplayName("a visited field updates its errors when its binding or validation changes")
+    void revalidatesWhenTheFieldChanges() {
+        var controller = new FormController();
+        var blank = Property.of("");
+        var filled = Property.of("Jane");
+        var tree = new ElementTree(new Form(required("Name", blank)).controller(controller));
+        assertFalse(controller.submit());
+        assertFalse(controller.errors().isEmpty());
+
+        tree.update(new Form(required("Name", filled)).controller(controller));
+        assertTrue(controller.isValid());
+        assertTrue(controller.errors().isEmpty());
+
+        var rejected = required("Name", filled).validate(_ -> Validator.Result.invalid("Choose another name"));
+        tree.update(new Form(rejected).controller(controller));
+        assertFalse(controller.isValid());
+        assertEquals(List.of("Choose another name"), controller.errors());
+
+        tree.update(new Form(new Field("Name", new TextInput())).controller(controller));
+        assertTrue(controller.isValid());
+        assertTrue(controller.errors().isEmpty());
+    }
+
     @Nested
     @DisplayName("when a field speaks")
     class Timing {

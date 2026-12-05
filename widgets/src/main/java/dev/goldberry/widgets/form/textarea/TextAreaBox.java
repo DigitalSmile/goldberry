@@ -309,7 +309,11 @@ record TextAreaBox(
                     event.consume();
                 }
             }
-            case RELEASED -> editor.released();
+            case RELEASED -> {
+                if (event.button() == PointerEvent.Button.PRIMARY) {
+                    editor.released();
+                }
+            }
             case WHEEL -> {
                 // Only when there is somewhere to go. A control that swallowed
                 // every wheel would trap the page's scroll the moment the pointer

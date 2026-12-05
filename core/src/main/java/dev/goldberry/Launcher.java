@@ -96,7 +96,7 @@ final class Launcher {
     private List<Object> models = List.of();
 
     /// The application's models' restyle and repaint subscriptions, given back
-    /// in [#shutDown()].
+    /// in [#disposeWindows()].
     private final List<Subscription> modelSubscriptions = new ArrayList<>();
 
     /// Whether the frame limit has already been reached and [Goldberry#stop]
@@ -288,6 +288,36 @@ final class Launcher {
             instance = claim.get();
         }
 
+        Window window;
+        // The trees and fonts go before the backend. Each stage still runs when
+        // an earlier stage fails, and any cleanup failure follows the original.
+        try (Cleanup _ = Goldberry::shutdown;
+                Cleanup _ = this::closeFonts;
+                Cleanup _ = this::stopApplication;
+                Cleanup _ = this::disposeWindows) {
+            window = startMain();
+            GoldberryRuntime.get().run();
+        }
+        LOG.info("{} finished after {} frame(s)", application.getClass().getSimpleName(), main.painted());
+        // The whole run in one line, after the window has gone: the ring kept
+        // the totals, and this is the number a frame-rate claim is.
+        var summary = window.frames().summary();
+        LOG.info("frames: {}", summary.describe());
+        // Where they went: every presented frame, a still one included, so a
+        // window that sat on the GPU says so even when it had nothing to upload.
+        // A line of its own, for the reason the next one is.
+        LOG.info("on screen: {}", window.presentations().describe());
+        // A second line rather than more of the first, which a workflow greps.
+        var presents = window.frames().presentSummary();
+        if (presents.frames() > 0) {
+            LOG.info("presents: {}", presents.describe());
+        }
+        if (summary.exceeds(options.lateBudget())) {
+            throw new FrameBudgetException(summary, options.lateBudget());
+        }
+    }
+
+    private Window startMain() {
         var size = options.size() == null ? application.size() : options.size();
         // `--size=` un-maximizes as well as resizing, because an explicit size on
         // the command line and a window that ignores it is the one combination
@@ -348,30 +378,7 @@ final class Launcher {
         // this application's windows is a focus-lost and a focus-gained.
         GoldberryRuntime.get().onFocusChange(this::focusMayHaveLeft);
 
-        // The runtime's loop and not `Goldberry.run()`, which shuts the backend
-        // down as it returns: the trees and the fonts have to go first.
-        try {
-            GoldberryRuntime.get().run();
-        } finally {
-            shutDown();
-        }
-        LOG.info("{} finished after {} frame(s)", application.getClass().getSimpleName(), main.painted());
-        // The whole run in one line, after the window has gone: the ring kept
-        // the totals, and this is the number a frame-rate claim is.
-        var summary = window.frames().summary();
-        LOG.info("frames: {}", summary.describe());
-        // Where they went: every presented frame, a still one included, so a
-        // window that sat on the GPU says so even when it had nothing to upload.
-        // A line of its own, for the reason the next one is.
-        LOG.info("on screen: {}", window.presentations().describe());
-        // A second line rather than more of the first, which a workflow greps.
-        var presents = window.frames().presentSummary();
-        if (presents.frames() > 0) {
-            LOG.info("presents: {}", presents.describe());
-        }
-        if (summary.exceeds(options.lateBudget())) {
-            throw new FrameBudgetException(summary, options.lateBudget());
-        }
+        return window;
     }
 
     /// The application's icon on `window`, for the taskbar entry every window
@@ -674,7 +681,7 @@ final class Launcher {
     /// application does not ask for one.
     private @Nullable SingleInstance instance;
 
-    private void shutDown() {
+    private void disposeWindows() {
         var claimed = instance;
         instance = null;
         if (claimed != null) {
@@ -697,16 +704,27 @@ final class Launcher {
         if (main != null) {
             main.dispose();
         }
-        // After the trees, so a widget still holding an icon has already gone.
-        application.stop();
+    }
+
+    private void stopApplication() {
+        // If start was attempted, it may already own resources.
+        //noinspection ConstantValue
+        if (main != null) {
+            application.stop();
+        }
+    }
+
+    private void closeFonts() {
         //noinspection ConstantValue
         if (fonts != null) {
             fonts.close();
         }
-        // And hand the window back before the process goes away. Not tidiness:
-        // `Goldberry.stop()` ends the loop with the window still open, so without
-        // this the process exits with a live Wayland surface and SDL never quit --
-        // which GNOME 46's Mutter does not always survive.
-        Goldberry.shutdown();
+    }
+
+    @FunctionalInterface
+    private interface Cleanup extends AutoCloseable {
+
+        @Override
+        void close();
     }
 }

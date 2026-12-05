@@ -43,6 +43,14 @@ records its original fragments and destinations.
    files in the included build, analysis configuration and scripts start
    with `tooling/build-logic/`, `tooling/config/` and `tooling/tools/`.
    Keep the included build task prefix `:build-logic:`.
+8. Move [ADR-0761](adr/0761-windows-credential-targets-preserve-key-identity.md)
+   to `book/src/adr/` and index it with the platform integration decisions.
+9. Move [ADR-0762](adr/0762-the-window-runtime-releases-its-own-resources.md)
+   to `book/src/adr/` and index it with the desktop runtime decisions.
+10. Add [the Windows credential paragraph](guide/windows.md#secrets) to
+    `book/src/guide/windows.md` under **Secrets**.
+11. Add [the capture and hover paragraphs](guide/input.md#a-press-captures-the-pointer)
+    to `book/src/guide/input.md` under **A press captures the pointer**.
 
 When staging a new widget, include its guide heading, catalogue row and a
 working example. Place upgrade steps in `changelog-breaking-changes.md`.

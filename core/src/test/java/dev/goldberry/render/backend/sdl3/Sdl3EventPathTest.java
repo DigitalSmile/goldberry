@@ -23,6 +23,7 @@ import org.junit.jupiter.api.Test;
 import dev.goldberry.RendererRequirement;
 import dev.goldberry.natives.sdl.Sdl;
 import dev.goldberry.natives.sdl.SdlEventBuffer;
+import dev.goldberry.natives.sdl.SdlSubsystem;
 import dev.goldberry.natives.sdl.SdlVideo;
 import dev.goldberry.natives.sdl.event.SdlEventType;
 import dev.goldberry.natives.sdl.event.SdlWheelDirection;
@@ -476,6 +477,24 @@ class Sdl3EventPathTest {
                     count(after, BackendEvent.PointerMoved.class),
                     () -> names(after).toString());
         });
+    }
+
+    @Test
+    @DisplayName("closing video leaves an independently initialized SDL subsystem running")
+    void closesOnlyItsVideoReference() {
+        var sdl = Sdl.get();
+        var events = List.of(SdlSubsystem.EVENTS);
+        sdl.initializeSubsystems(events);
+        try {
+            try (var backend = openBackend()) {
+                assertEquals("sdl3", backend.name());
+                assertTrue(sdl.wasInit().contains(SdlSubsystem.VIDEO));
+            }
+            assertFalse(sdl.wasInit().contains(SdlSubsystem.VIDEO));
+            assertTrue(sdl.wasInit().contains(SdlSubsystem.EVENTS));
+        } finally {
+            sdl.quitSubsystems(events);
+        }
     }
 
     /// **The one call the SPI lets another thread make, against the one field

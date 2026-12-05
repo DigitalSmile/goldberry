@@ -77,6 +77,14 @@ class KdlParserTest {
         }
 
         @Test
+        @DisplayName("a child block still needs a separator before the next node")
+        void separatorAfterChildren() {
+            assertEquals(2, KdlParser.parse("a { b }; c").size());
+            assertEquals(2, KdlParser.parse("a { b }\nc").size());
+            assertThrows(KdlSyntaxException.class, () -> KdlParser.parse("a { b } c"));
+        }
+
+        @Test
         @DisplayName("a backslash continues a node across a newline")
         void escline() {
             var node = one("""

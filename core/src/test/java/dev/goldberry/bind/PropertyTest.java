@@ -136,5 +136,25 @@ class PropertyTest {
             assertEquals("b", left.get());
             assertEquals("b", right.get());
         }
+
+        @Test
+        @DisplayName("a nested set notifies listeners after the change that caused it")
+        void nestedChangesKeepTheirOrder() {
+            var value = Property.of(0);
+            var mirror = Property.of(0);
+            var seen = new ArrayList<Integer>();
+            value.subscribe(next -> {
+                if (next > 10) {
+                    value.set(10);
+                }
+            });
+            value.subscribe(mirror::set);
+            value.subscribe(seen::add);
+
+            value.set(11);
+
+            assertEquals(List.of(11, 10), seen);
+            assertEquals(value.get(), mirror.get());
+        }
     }
 }
