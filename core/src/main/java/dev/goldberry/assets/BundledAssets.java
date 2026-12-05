@@ -115,7 +115,7 @@ public final class BundledAssets {
         try (var in = BundledAssets.class.getResourceAsStream(resource)) {
             if (in == null) {
                 throw new UncheckedIOException(new IOException("bundled asset " + resource + " is missing from the jar."
-                        + " It is produced by :assets — a build that skipped"
+                        + " It is produced by :tooling:assets — a build that skipped"
                         + " prepareAssets produces a goldberry-core that cannot"
                         + " render text."));
             }

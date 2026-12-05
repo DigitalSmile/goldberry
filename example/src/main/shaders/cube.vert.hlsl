@@ -1,7 +1,7 @@
 // The showcase's cube (docs/gpu-plan.md, phase 5): a position, a normal and a
 // colour per vertex, placed by one matrix and lit by one directional light, as
-// an application's own shader would be. Compiled by :gpu:compileShaders into
-// this module's resources, where ShaderCode.load finds it.
+// an application's own shader would be. Compiled by :optional:gpu:compileShaders
+// into this module's resources, where ShaderCode.load finds it.
 //
 // SDL_GPU's bindings: a vertex shader's uniform buffers are (b[n], space1), and
 // a vertex input's location is its TEXCOORD index.

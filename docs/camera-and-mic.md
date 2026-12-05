@@ -20,7 +20,7 @@ a measurement. **Phases 1–6 and 4b are done**; the hand checks on the four des
 ## 1. Where things stand
 
 Read from the tree on 2026-11-21 (master at `258b836f`) and from the SDL
-3.4.18 sources the superbuild unpacks into `natives/.deps/linux-x64/sdl3-src`.
+3.4.18 sources the superbuild unpacks into `native/libgoldberry/.deps/linux-x64/sdl3-src`.
 
 | Area | State |
 |------|-------|
@@ -220,7 +220,7 @@ microphones all work without it. Recording goes through Pulse's API, which
   together with the portal (a remote handed to SDL), when there is a reason
   that needs both. Recommended before the measurement.
 
-**Measured, 2026-11-21** (`:media:audioDriverProbe`, PipeWire 1.6.2, the
+**Measured, 2026-11-21** (`:optional:media:audioDriverProbe`, PipeWire 1.6.2, the
 built-in S/PDIF sink; a second process records the sink's monitor through
 PulseAudio and times a click every half second against the sink's clock):
 
@@ -326,7 +326,7 @@ Taken by the owner on 2026-11-22. As built (the log has what changed):
   K.3) inserted before its scan, as a UVC camera that omits them expects.
 - Planned: `SyntheticCamera` gains a JPEG mode. Built instead: the decode path
   is tested with no device through the fake backend, on `DeviceCamera`'s own capture thread, over
-  frames Pillow (libjpeg) encoded (`tools/media/mjpeg_fixtures.py`); the live
+  frames Pillow (libjpeg) encoded (`tooling/tools/media/mjpeg_fixtures.py`); the live
   test opens the C922 for a call, which picks 1280×720 in MJPG.
 - ADR-0723 for D4 (d); the parked camera chapter, `answers-tessera.md` G-05
   and §5's risk rewritten.
@@ -524,7 +524,7 @@ Taken by the owner on 2026-11-22. As built (the log has what changed):
   (`Camera.droppedFrames()`). `JpegHeader` finds the first scan, and
   `StandardHuffmanTables` (Annex K.3) goes in before it where there is no DHT.
   `MirroredPictures` flips BGRA too. The fixtures come from Pillow
-  (`tools/media/mjpeg_fixtures.py`). The inserted tables equal libjpeg's byte
+  (`tooling/tools/media/mjpeg_fixtures.py`). The inserted tables equal libjpeg's byte
   for byte, and a frame stripped of them decodes to the same pixels while the
   rasterizer alone refuses it. 16 new camera tests, `CamerasLiveTest` taking MJPG
   pictures from the C922 with none dropped. ADR-0723. **5:** `libpipewire-0.3`

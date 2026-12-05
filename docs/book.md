@@ -12,17 +12,17 @@ runbook, the style guide and the status of the documentation itself.
 | `book/src/adr/` | The decision log. Not listed in `SUMMARY.md`, so not built: it is read on GitHub, and `adr/README.md` is its index (ADR-0512) |
 | `book/src/images/` | Pictures the guide shows: `<name>-light.webp` and `-dark.webp` per widget, `screen-<name>-*` per showcase screen, `diagram-<name>-*` per scheme, each at 2×. Taken by the tests below, not drawn by hand (ADR-0513, ADR-0515) |
 | `book/diagrams/` | The schemes: `diagrams.py` describes each as notes and arrows, `draw.py` renders both themes with Pillow |
-| `tools/book/visuals.py` | Places a widget's pictures under its heading and wraps a sample pair in `gb-tabs`; safe to run twice |
+| `tooling/tools/book/visuals.py` | Places a widget's pictures under its heading and wraps a sample pair in `gb-tabs`; safe to run twice |
 | `book/theme/goldberry.css` | The landing page's tokens over mdBook's `light` and `navy` themes, the header, and the few HTML blocks the guide uses. Sizes are in px: mdBook scales the root to 10 px, so a `rem` here is a tenth of what it looks |
 | `book/theme/goldberry.js` | Builds the landing page's header into mdBook's menu bar at load: the leaf, the six parts, GitHub. Turns every `gb-tabs` block into tabs and remembers the reader's language (ADR-0514) |
 | `book/theme/lightbox.js` | Opens a `gb-shot` picture at full size on a click, Enter or Space; Escape, a click or the close button puts it away (ADR-0605) |
 | `book/test/lightbox.test.mjs` | `lightbox.js` against a fake document: `node --test "book/test/*.test.mjs"`, run by `pages.yml` |
 | `book/theme/favicon.{svg,png}` | The leaf mark |
 | `book/book.toml` | mdBook 0.5, which refuses an unknown key |
-| `build-logic/.../site/BookTest.java` | The drift guards, in `./gradlew :build-logic:test` |
+| `tooling/build-logic/src/test/java/dev/goldberry/build/book/BookTest.java` | The drift guards, in `./gradlew :build-logic:test` |
 | `example/src/test/.../BookMarkupTest.java` | Every `kdl` sample in the guide inflates against the real catalogue |
 | `example/src/test/.../book/pictures/` | `BookPicturesTest` renders every widget's sample in both themes and holds the pictures to the code; `ScreenPicturesTest` does the same for nine showcase screens. `-Dgoldberry.golden.update=true` retakes them |
-| `media/src/test/.../view/pictures/MediaPicturesTest.java` | The `media-player` and `audio-player` pictures, from `guide-clip.mkv` (`media/src/test/fixtures/make-guide-clip.sh`), which a sample cannot render alone |
+| `optional/media/src/test/.../view/pictures/MediaPicturesTest.java` | The `media-player` and `audio-player` pictures, from `guide-clip.mkv` (`optional/media/src/test/fixtures/make-guide-clip.sh`), which a sample cannot render alone |
 | `docs/status.md`, `docs/TODO.md` | The development record: what is built, and what is not and why. Read on GitHub, not published (ADR-0605) |
 
 ## Preview locally
@@ -170,7 +170,7 @@ The page shows the one that matches the theme. The pictures are renders of
 the section's own `kdl` sample at 2×, taken by `BookPicturesTest`
 (ADR-0513), and `width` is the logical width, half the file's pixels, so the
 widget is drawn at its own size. The alt text says what is in the picture,
-not that it is a picture; `tools/book/visuals.py` carries one per widget and
+not that it is a picture; `tooling/tools/book/visuals.py` carries one per widget and
 writes the block. A whole screen has no `width` and shrinks to the column; no
 picture is stretched past its own pixels. Four pictures stay in one theme at
 1× because they are states no sample reaches; `BookTest` names them and
@@ -185,8 +185,8 @@ To retake every picture after a change to a stylesheet or a sample:
 
 ```bash
 ./gradlew :example:test --tests '*PicturesTest*' -Dgoldberry.golden.update=true
-./gradlew :media:test --tests 'dev.goldberry.media.view.pictures.*' -Dgoldberry.golden.update=true
-python3 tools/book/visuals.py        # places the pictures of any new widget
+./gradlew :optional:media:test --tests 'dev.goldberry.media.view.pictures.*' -Dgoldberry.golden.update=true
+python3 tooling/tools/book/visuals.py        # places the pictures of any new widget
 ```
 
 **Schemes are drawn pictures**, not box characters in a fence (ADR-0515).

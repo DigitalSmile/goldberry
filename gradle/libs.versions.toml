@@ -65,8 +65,8 @@ logback = "1.6.5"
 #
 # Whoever moves them: update this file and nothing else -- CMakeLists.txt reads
 # it directly and the CI workflows pass no refs -- then rebuild from a
-# clean _deps (`./gradlew :natives:cleanNativeDeps`). `./gradlew
-# :natives:checkPinnedRefs` fails if a second copy of any ref reappears.
+# clean _deps (`./gradlew :native:libgoldberry:cleanNativeDeps`). `./gradlew
+# :native:libgoldberry:checkPinnedRefs` fails if a second copy of any ref reappears.
 #
 # Blend2D master @ 2026-09-05 -- "[ver] Blend2D v0.21.3" ("Adapted to a new AsmJit
 # version"), the only commit past the previous pin.
@@ -125,7 +125,7 @@ webview2 = "1.0.1150.38"
 pipewire = "1.6.2"
 # `goldberry-media`'s engine: the reference decoders, bound directly,
 # https://goldberry.dev/docs/components/media.html#the-module.
-# Built by the media superbuild in media/src/main/cmake, NOT by the
+# Built by the media superbuild in optional/media/src/main/cmake, NOT by the
 # libgoldberry one: a shared library of its own, `libgoldberry-media`, shipped
 # in a natives jar of its own, so that an application which plays no media
 # carries none of it. Every one of these is BSD or CC0, linked statically into
@@ -151,7 +151,7 @@ minimp3 = "ea99364f61c14656440e8d77e9c233ccf3124633"
 # because a tag can be moved. Moving the tag above means moving this too.
 dav1dCommit = "54706fc6bc0cdecab7e9593974a4039cc038fca7"
 # `goldberry-vector`'s engine: ThorVG, which draws SVG. Built by the vector
-# superbuild in vector/src/main/cmake into `libgoldberry-vector`, a shared
+# superbuild in optional/vector/src/main/cmake into `libgoldberry-vector`, a shared
 # library of its own shipped as goldberry-vector's `natives-<target>`, so an
 # application that draws no SVG carries none of it. MIT; its bundled lodepng
 # (zlib) and jpgd (public domain) decode the PNG and JPEG a document embeds.

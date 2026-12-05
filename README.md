@@ -103,11 +103,15 @@ dependencies {
 
 </details>
 
-Optional modules add Markdown and HTML, audio and video, the GPU canvas,
-SVG, spell checking, and camera and microphone capture. Add a
+Optional modules add Markdown and HTML, color emoji, audio and video, the
+GPU canvas, SVG, spell checking, and camera and microphone capture. Add a
 `natives-<target>` classifier for each platform using `goldberry-media` or
 `goldberry-vector`. See [Installing](https://goldberry.dev/docs/getting-started/installing.html)
 and the [upgrade notes](CHANGELOG.md#breaking-changes).
+
+In a source checkout, the opt-in libraries live under [`optional/`](optional).
+Use paths such as `:optional:mic:test` and `:optional:media:nativesBuild`
+when running Gradle tasks for these libraries.
 
 ## Hello, Goldberry
 
@@ -211,6 +215,9 @@ to icons, `Alt+←` and `Alt+→` go back and forward, and `Ctrl+=` and `Ctrl+-`
 change the text size.
 
 Building from source needs CMake 3.28 or newer, Ninja and a C/C++ toolchain.
+The CMake superbuild lives in [`native/libgoldberry/`](native/libgoldberry).
+Run `./gradlew :native:libgoldberry:cmakeBuild` to build it directly.
+Build and release tooling lives in [`tooling/`](tooling).
 [Building from source](https://goldberry.dev/docs/contributing/building.html)
 has the details, including a Java-only build.
 

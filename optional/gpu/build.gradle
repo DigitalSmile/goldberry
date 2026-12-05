@@ -1,0 +1,247 @@
+import dev.goldberry.build.shaders.MetalBindings
+import dev.goldberry.build.toolchain.ToolLookup
+
+import java.security.MessageDigest
+
+plugins {
+    id 'goldberry.java-conventions'
+    // Published to Maven Central as goldberry-gpu.
+    id 'goldberry.publish'
+    // `canvas3d` is a markup widget: the weaver collects it into this module's
+    // catalog, which the markup finds through a `uses`.
+    id 'goldberry.weave'
+    // `canvas3d` with no GPU is a widget tree painted by Blend2D, and a golden of
+    // it, so even the tests that need no device need libgoldberry.
+    id 'goldberry.native-tests'
+    // The compositing harness, which :optional:media's GPU lane draws video through.
+    id 'java-test-fixtures'
+}
+
+description = 'Goldberry GPU: the canvas3d widget and the GPU composition path'
+
+dependencies {
+    api project(':core')
+
+    // `canvas3d` is a widget, and its notice is `:widgets`' `message`; `api`
+    // because Canvas3d's markup signature names `Wiring`.
+    api project(':widgets')
+
+    // SDL_GPU's wrappers, which :native:libgoldberry exports to this module and to :core
+    // alone. Not `api`: no type of :native:libgoldberry is in this module's
+    // public surface.
+    implementation project(':native:libgoldberry')
+
+    // :native:libgoldberry' GPU test fixtures: the device requirement and the launcher that
+    // runs the tests on the first thread (`gpuTest` below).
+    testImplementation testFixtures(project(':native:libgoldberry'))
+    testImplementation libs.junit.platform.launcher
+    // GoldenImage, for the GPU layers' z-order goldens, which live in
+    // src/test/resources/golden like every module's.
+    testImplementation testFixtures(project(':core'))
+
+    // The harness asks for a device and fails a test through JUnit.
+    testFixturesImplementation testFixtures(project(':native:libgoldberry'))
+    testFixturesImplementation platform(libs.junit.bom)
+    testFixturesImplementation libs.junit.jupiter
+}
+
+// ============================================================================
+// Shaders
+// https://goldberry.dev/docs/components/gpu.html#shaders
+//
+// Authored once in HLSL under src/main/shaders, and compiled on purpose -- not
+// as part of `build` -- into the three formats SDL_GPU takes: SPIR-V (Vulkan)
+// and DXIL (Direct3D 12) by DXC, and MSL (Metal) by SPIRV-Cross from the
+// SPIR-V. They are the two engines SDL_shadercross wraps, called directly.
+//
+//   ./gradlew :optional:gpu:compileShaders
+//
+// The output is committed under src/main/resources, with shaders.properties
+// recording each source's SHA-256 and the tools' versions. ShaderManifestTest
+// fails when a source and its bytecode disagree, so a stale shader cannot ship,
+// and a machine with no DXC can still build, test and publish.
+//
+// DXC and SPIRV-Cross come with the Vulkan SDK (1.4.328 made the committed
+// files). DXC signs DXIL itself since 1.8, so DXIL made off Windows is signed.
+// ============================================================================
+// The toolkit's shaders, which ship; the tests' own (a mesh with vertex
+// buffers, for the public API's tests), which do not; and the showcase's, which
+// are an application's own, loaded through ShaderCode.load as any application's
+// would be (the GPU tab's cube, phase 5). Each set is compiled into its own
+// resources with its own manifest, and each module checks its own is fresh.
+def shaderSets = [
+        [sources: layout.projectDirectory.dir('src/main/shaders'),
+         output : layout.projectDirectory.dir('src/main/resources/dev/goldberry/gpu/shaders')],
+        [sources: layout.projectDirectory.dir('src/test/shaders'),
+         output : layout.projectDirectory.dir('src/test/resources/dev/goldberry/gpu/testshaders')],
+        [sources: rootProject.layout.projectDirectory.dir('example/src/main/shaders'),
+         output : rootProject.layout.projectDirectory.dir(
+                 'example/src/main/resources/dev/goldberry/example/gpu')],
+]
+
+// DXC and SPIRV-Cross by absolute path, or named with -Pgoldberry.dxc=<path>.
+def tools = ToolLookup.from(providers)
+
+tasks.register('compileShaders') {
+    group = 'build'
+    description = 'Compiles src/main/shaders and src/test/shaders (vertex, fragment and compute) to SPIR-V, DXIL and MSL, and records their sources\' hashes.'
+    shaderSets.each { set ->
+        inputs.dir(set.sources)
+        outputs.dir(set.output)
+    }
+
+    doLast {
+        def dxc = tools.fileOrNull('dxc')
+        def spirvCross = tools.fileOrNull('spirv-cross')
+        if (dxc == null || spirvCross == null) {
+            throw new GradleException("""\
+                compileShaders needs DXC and SPIRV-Cross, which the Vulkan SDK installs
+                (https://vulkan.lunarg.com). Missing: ${[dxc == null ? 'dxc' : null, spirvCross == null ? 'spirv-cross' : null].findAll().join(', ')}.
+                Either can be named directly, e.g. -Pgoldberry.dxc=/path/to/dxc.""".stripIndent())
+        }
+        def run = { List<String> command ->
+            def result = providers.exec {
+                commandLine command
+                ignoreExitValue = true
+            }
+            if (result.result.get().exitValue != 0) {
+                throw new GradleException("${command.join(' ')} failed:\n${result.standardError.asText.get()}")
+            }
+            // DXC prints its version on stderr, SPIRV-Cross on stdout.
+            return result.standardOutput.asText.get() + result.standardError.asText.get()
+        }
+        def dxcVersion = run([dxc.absolutePath, '--version']).readLines().first().trim()
+        def spirvCrossVersion = run([spirvCross.absolutePath, '--revision']).readLines().first().trim()
+
+        shaderSets.each { set ->
+            def out = set.output.asFile
+            out.mkdirs()
+            out.listFiles().each { it.delete() }
+
+            def manifest = new TreeMap<String, String>()
+            def sources = set.sources.asFile.listFiles().findAll { it.name.endsWith('.hlsl') }.sort { it.name }
+            sources.each { source ->
+                def name = source.name - '.hlsl'
+                def profile = name.endsWith('.vert') ? 'vs_6_0'
+                        : name.endsWith('.frag') ? 'ps_6_0'
+                        : name.endsWith('.comp') ? 'cs_6_0' : null
+                if (profile == null) {
+                    throw new GradleException("${source.name}: a shader is named <name>.vert.hlsl, <name>.frag.hlsl or <name>.comp.hlsl")
+                }
+                def spirv = new File(out, "${name}.spv")
+                run([dxc.absolutePath, '-T', profile, '-E', 'main', '-spirv', '-Fo', spirv.absolutePath, source.absolutePath])
+                run([dxc.absolutePath, '-T', profile, '-E', 'main', '-Fo', new File(out, "${name}.dxil").absolutePath,
+                     source.absolutePath])
+                // Metal binds by SDL's order, not by descriptor set, so the SPIR-V that
+                // feeds SPIRV-Cross carries each resource's Metal index as its binding,
+                // worked out from the registers, and is not the SPIR-V that ships.
+                def metalSpirv = new File(temporaryDir, "${name}.metal.spv")
+                run([dxc.absolutePath, '-T', profile, '-E', 'main', '-spirv'] + MetalBindings.dxcArguments(source.toPath())
+                        + ['-Fo', metalSpirv.absolutePath, source.absolutePath])
+                run([spirvCross.absolutePath, metalSpirv.absolutePath, '--msl', '--msl-version', '20100',
+                     '--msl-decoration-binding', '--output', new File(out, "${name}.msl").absolutePath])
+                manifest["${name}.sha256"] = MessageDigest.getInstance('SHA-256').digest(source.bytes).encodeHex().toString()
+            }
+            // What the shaders include is part of what they were compiled from.
+            set.sources.asFile.listFiles().findAll { it.name.endsWith('.hlsli') }.sort { it.name }.each { include ->
+                manifest["${include.name}.sha256"] = MessageDigest.getInstance('SHA-256').digest(include.bytes)
+                        .encodeHex().toString()
+            }
+            new File(out, 'shaders.properties').text = (
+                    ["# Written by :optional:gpu:compileShaders. Each source's SHA-256, checked by ShaderManifestTest.",
+                     "tools=${dxcVersion}; spirv-cross ${spirvCrossVersion}"] +
+                            manifest.collect { key, value -> "${key}=${value}" }).join('\n') + '\n'
+            logger.lifecycle("Compiled ${sources.size()} shaders in ${set.sources.asFile.name} with ${dxcVersion} and SPIRV-Cross ${spirvCrossVersion}")
+        }
+    }
+}
+
+// The ray tracer's shader libraries, which run on its own Vulkan device and
+// never on SDL's: SPIR-V alone, from `<name>.lib.hlsl` (shader model 6.3, every
+// entry point of the library in one module). A task of its own, so a change to
+// them does not recompile, and rewrite, the shipped DXIL of the sets above.
+// RayShaderManifestTest holds the bytecode to its source, as ShaderManifestTest
+// does for the rest.
+def rayShaders = [
+        sources: layout.projectDirectory.dir('src/main/raytrace'),
+        output : layout.projectDirectory.dir('src/main/resources/dev/goldberry/gpu/raytrace/shaders'),
+]
+
+tasks.register('compileRayShaders') {
+    group = 'build'
+    description = 'Compiles src/main/raytrace (ray-tracing shader libraries) to SPIR-V, and records their sources\' hashes.'
+    inputs.dir(rayShaders.sources)
+    outputs.dir(rayShaders.output)
+
+    doLast {
+        def dxc = tools.fileOrNull('dxc')
+        if (dxc == null) {
+            throw new GradleException("""\
+                compileRayShaders needs DXC, which the Vulkan SDK installs (https://vulkan.lunarg.com).
+                It can be named directly, e.g. -Pgoldberry.dxc=/path/to/dxc.""".stripIndent())
+        }
+        def run = { List<String> command ->
+            def result = providers.exec {
+                commandLine command
+                ignoreExitValue = true
+            }
+            if (result.result.get().exitValue != 0) {
+                throw new GradleException("${command.join(' ')} failed:\n${result.standardError.asText.get()}")
+            }
+            return result.standardOutput.asText.get() + result.standardError.asText.get()
+        }
+        def dxcVersion = run([dxc.absolutePath, '--version']).readLines().first().trim()
+        def out = rayShaders.output.asFile
+        out.mkdirs()
+        out.listFiles().each { it.delete() }
+        def manifest = new TreeMap<String, String>()
+        def sources = rayShaders.sources.asFile.listFiles().findAll { it.name.endsWith('.lib.hlsl') }.sort { it.name }
+        sources.each { source ->
+            def name = source.name - '.lib.hlsl'
+            run([dxc.absolutePath, '-T', 'lib_6_3', '-spirv', '-fspv-target-env=vulkan1.2',
+                 '-Fo', new File(out, "${name}.spv").absolutePath, source.absolutePath])
+            manifest["${name}.sha256"] = MessageDigest.getInstance('SHA-256').digest(source.bytes).encodeHex().toString()
+        }
+        new File(out, 'shaders.properties').text = (
+                ["# Written by :optional:gpu:compileRayShaders. Each source's SHA-256, checked by RayShaderManifestTest.",
+                 "tools=${dxcVersion}"] +
+                        manifest.collect { key, value -> "${key}=${value}" }).join('\n') + '\n'
+        logger.lifecycle("Compiled ${sources.size()} ray-tracing shader libraries with ${dxcVersion}")
+    }
+}
+
+// ============================================================================
+// Tests
+//
+// What needs a GPU device is tagged `gpu` and runs in `gpuTest`, on the JVM's
+// first thread, as :native:libgoldberry' do and for the same reason: macOS's Cocoa, which a
+// Metal device needs, refuses every other thread. The rest runs in
+// `test` with no device at all.
+// https://goldberry.dev/docs/contributing/testing.html#the-gpu-tests
+// ============================================================================
+nativeTests.gpuTests('dev.goldberry.gpu')
+
+// The video measurement: a 4K picture's planes uploaded, converted and
+// composited under the UI every frame, on a real window. Run on purpose and
+// read by a person; not part of `check`.
+// https://goldberry.dev/docs/components/gpu.html#what-it-costs
+nativeTests.probe('gpuVideoProbe', 'dev.goldberry.gpu.render.GpuVideoProbe',
+        'Measures a composited frame with a 4K video layer on a real window.')
+
+// The video layer's measurement: what it costs the UI thread to show a new 4K
+// picture every frame.
+nativeTests.probe('videoLayerProbe', 'dev.goldberry.gpu.video.VideoLayerProbe',
+        'Measures the video layer\'s upload of a 4K picture each frame.')
+
+// The zero-copy plan's phase 0: painting into heap and mapped upload memory,
+// and a frame's damage uploaded staged and in place, 1080p and 4K, with D6's
+// gate for the driver it ran on.
+// https://goldberry.dev/docs/components/gpu.html#what-it-costs
+nativeTests.probe('uploadPathProbe', 'dev.goldberry.gpu.render.staging.UploadPathProbe',
+        'Measures painting into mapped upload memory and uploading damage staged and in place.')
+
+// The ray tracer's measurement: a 130,000-triangle scene built, and traced
+// with shadows at 1080p and 4K with the records copied out. Takes
+// -Pgoldberry.raytracing.device=llvmpipe for lavapipe.
+nativeTests.probe('rayTraceProbe', 'dev.goldberry.gpu.raytrace.RayTraceProbe',
+        'Measures building a ray-tracing scene and tracing it with shadows at 1080p and 4K.')

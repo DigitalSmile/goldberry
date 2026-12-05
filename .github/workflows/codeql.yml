@@ -52,7 +52,7 @@ jobs:
           # positives here, whose real cases a blocking check already catches;
           # the suite file says which and why, and the local recipe in
           # docs/testing.md runs the same file.
-          queries: ./config/codeql/goldberry.qls
+          queries: ./tooling/config/codeql/goldberry.qls
 
       - uses: gradle/actions/setup-gradle@v5
 

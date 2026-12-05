@@ -49,12 +49,14 @@ bin/
 
 # The superbuild's cloned upstream sources. Outside build/ on purpose, so that
 # `clean` does not throw away a 330 MB download.
-natives/.deps/
-# The media superbuild's FFmpeg and dav1d checkouts, kept outside build/ for the
-# reason natives/.deps is.
-media/.deps/
-# The vector superbuild's ThorVG checkout, for the same reason.
-vector/.deps/
+native/libgoldberry/.deps/
+# Upstream source caches for the media and vector superbuilds.
+optional/media/.deps/
+optional/vector/.deps/
+# Cache directories left by builds from before the project moves.
+/natives/.deps/
+/media/.deps/
+/vector/.deps/
 
 # The example is a separate build with its own outputs.
 example/build/

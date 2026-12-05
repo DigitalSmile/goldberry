@@ -77,7 +77,7 @@ jobs:
         if: steps.gate.outputs.connected == 'true'
         with:
           pr-mode: ${{ github.event_name == 'pull_request' }}
-          args: --baseline config/qodana/baseline.sarif.json
+          args: --baseline tooling/config/qodana/baseline.sarif.json
         env:
           QODANA_TOKEN: ${{ secrets.QODANA_TOKEN_2096098759 || secrets.QODANA_TOKEN }}
           QODANA_ENDPOINT: https://qodana.cloud

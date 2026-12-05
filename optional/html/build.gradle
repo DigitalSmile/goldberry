@@ -1,0 +1,54 @@
+plugins {
+    id 'goldberry.java-conventions'
+    // Published to Maven Central as goldberry-html.
+    id 'goldberry.publish'
+    // `markdown-view` is a @Markup widget, so this module declares a catalog of
+    // its own and an application that puts one in a KDL document finds it through
+    // the module path rather than by naming it.
+    id 'goldberry.weave'
+    // Every test here parses, and parsing is md4c inside libgoldberry.
+    id 'goldberry.native-tests'
+}
+
+description = 'Goldberry HTML: Markdown through md4c, and the content widgets that render it'
+
+// ============================================================================
+// The first content module
+// https://goldberry.dev/docs/components/content.html
+//
+// A content module quarantines anything with a heavy native dependency or an
+// attribution obligation into its own artifact, so an application opts in.
+// This one is the first, and the quarantine is thinner than that rule assumed:
+// md4c is one C file under MIT, and it is compiled into `libgoldberry` rather
+// than standing up a second native artifact for a parser measured in
+// kilobytes. There is therefore no `goldberry-natives-html` jar, and this
+// module ships Java only.
+//
+// What is still quarantined is the *dependency direction*: nothing in :core or
+// :widgets knows Markdown exists, and `:native:libgoldberry` exports md4c's wrapper to this
+// module by name and to nobody else.
+// ============================================================================
+dependencies {
+    // `markdown-view` builds `column`, `row` and `text` widgets, which are the
+    // catalog's. `api` because those types appear in this module's own surface --
+    // a `MarkdownView` is a `Widget`.
+    api project(':widgets')
+
+    // md4c's wrapper, exported to this module alone. Not `api`: a `MarkdownEvent`
+    // appears nowhere in what this module exports, which is the seam -- md4c's
+    // vocabulary stops at `MarkdownParser` and the model takes over.
+    implementation project(':native:libgoldberry')
+
+    // The golden comparator and the rasterizer guard, the same way :widgets takes
+    // them.
+    testImplementation testFixtures(project(':core'))
+
+    // jqwik, for the round-trip properties: a document's words survive the trip
+    // through the model and out into HTML.
+    testImplementation libs.jqwik
+}
+
+def skipNative = providers.gradleProperty('goldberry.skipNative')
+        .map { Boolean.parseBoolean(it) }
+        .getOrElse(false)
+

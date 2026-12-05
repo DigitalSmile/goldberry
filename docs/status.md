@@ -19,6 +19,12 @@ page is the other half: it says what works and what it cost to find out.
 | [M5 — Hardening](#m5--hardening) | **started** | Text editing depth, IME preedit, docs, the first release — **`v2026.2` is on Central since 2026-10-02, with the native showcase on its GitHub Release** — and the three-platform frame evidence M1 is waiting on. The AccessKit bridge was this milestone's last toolkit item and is **on hold** ([ADR-0440](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0440-the-accessibility-bridge-is-on-hold-and-the-semantics-tree-stays.md)) |
 | [Content modules](#content-modules) | **in progress** | Markdown and HTML, colour emoji, media, SVG, microphone and camera capture, and optional spelling support are built. The web view is in `:widgets` on desktops that can embed a child view. [Component guide](../book/src/components/index.md) |
 
+## IDE tooling
+
+The [IntelliJ IDEA and OpenIDE plugin plan](ide-plugin-plan.md) identifies
+the widget catalogue, Gradle weaver and offscreen renderer the plugin can use.
+Its first milestone is a two-IDE prototype using the guide's counter.
+
 ## Release preparation
 
 The release documentation is in the book, with an
@@ -8244,19 +8250,68 @@ decoder seams.
 
 ## Module layout
 
+The `:tooling` parent groups `:tooling:assets`, `:tooling:bom` and
+`:tooling:toolkit`. The `:build-logic` included build, analysis
+configuration and developer scripts also live under `tooling/`.
+The asset compiler has its own build classpath, the BOM publishes version
+constraints, and the toolkit publishes the umbrella dependencies.
+[Tooling map](ARCHITECTURE.md#distribution-and-assets),
+[ADR-0760](snapshot/adr/0760-repository-tooling-shares-a-gradle-parent.md)
+
+Verified on JDK 25. The included build's repository tests, its standalone
+Pages checks, the asset tool and icon tests, and the PMD and SpotBugs checks
+on common passed. Core, emoji and the Showcase regenerated their assets.
+The BOM and umbrella publication metadata matched the existing dependency
+contracts, and the Showcase painted three frames on the module path.
+
+The `:native` parent groups `:native:libgoldberry`, `:native:weaver` and
+`:native:gradle-plugin`. The library publishes as `goldberry-natives` and
+uses the `dev.goldberry.natives` JPMS name. The weaver and application
+plugin use their established publication identities. The distribution
+projects and the asset preparation tool keep distinct Gradle roles.
+[Native project map](ARCHITECTURE.md#native-projects),
+[ADR-0759](snapshot/adr/0759-native-bindings-and-build-tools-share-a-gradle-parent.md)
+
+Verified the native project move on JDK 25 and Linux x64. Publication
+checks resolved the main jar, the Linux classifier and the Gradle plugin
+marker. Fresh CMake configuration found the root version catalog and all
+392 exports. The repository, native bindings, weaver, Gradle plugin and
+microphone tests passed, and the Showcase painted three frames on the
+module path.
+
+The eight opt-in libraries live under `optional/` as `:optional:<name>`
+Gradle projects. The Showcase, publication, native and CI tasks use the
+new paths. Camera's API still exposes media, and the media test suite
+exercises playback with and without GPU on the classpath.
+[Dependency map](ARCHITECTURE.md#optional-modules),
+[ADR-0758](snapshot/adr/0758-optional-libraries-share-a-gradle-parent.md)
+
+Verified on JDK 25 and Linux x64. The repository guards and the optional
+library suites passed, including the media run with GPU absent and renderer
+tests with `libgoldberry`. The built Showcase painted three frames on the
+module path. Generated POMs and Gradle metadata kept the existing scopes.
+Media and vector built in fresh CMake work directories, and both classifier
+jars loaded their native libraries. Previously configured CMake work
+directories still record the former absolute paths.
+
 | Module | Artifact | Contents |
 |---|---|---|
 | `:common` | `goldberry-common` | What both halves need and neither owns: `Logs`, which every logger in the toolkit comes from so that SLF4J's own no-provider warning is quiet before the first one is created ([ADR-0023](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0023-logging-and-the-example-as-a-subproject.md)), and `Startup`, the timeline of what happened before the first pixel ([ADR-0028](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0028-the-start-up-timeline.md)). **The lowest module**: it requires nothing of Goldberry's, which is what lets `:natives` and `:core` both use it. It exists because they cannot both reach into the other — `:core` requires `:natives`, so shared code used to have to live inside the native layer and be exported from it ([ADR-0174](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0174-what-both-halves-need-is-its-own-module.md)) |
-| `:natives` | `goldberry-natives-{platform}-{arch}` | Hand-written FFM bindings, owning wrappers, and the CMake superbuild that produces `libgoldberry` — **and, where WebKit's headers were present, `libgoldberry-webview` beside it** ([ADR-0441](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0441-a-web-page-is-a-window-not-a-box.md)). The second library is linked into nothing and opened on demand, because GTK and WebKit in `libgoldberry`'s `NEEDED` would make them load-time dependencies of every application on Linux. It is the one artifact here an installation may legitimately not have |
+| `:native:libgoldberry` | `goldberry-natives`, plus platform classifiers | Hand-written FFM bindings, owning wrappers, and the CMake superbuild that produces `libgoldberry` — **and, where WebKit's headers were present, `libgoldberry-webview` beside it** ([ADR-0441](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0441-a-web-page-is-a-window-not-a-box.md)). The second library is linked into nothing and opened on demand, because GTK and WebKit in `libgoldberry`'s `NEEDED` would make them load-time dependencies of every application on Linux. It is the one artifact here an installation may legitimately not have |
 | `:core` | `goldberry-core` | The engines and the contracts — the widget/element/render trees, style, layout, text, icons, paint, the backend SPI, and the two backends `headless` and `sdl3` ([ADR-0041](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0041-three-platforms-four-artifacts-two-backends.md)). **No widgets**: `text`, `row`, `column`, `panel` and `spacer` lived here until they had a catalog to belong to ([ADR-0092](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0092-a-primitive-is-a-widget-like-any-other.md)) |
 | `:widgets` | `goldberry-widgets` | The widget catalog — controls, containers, menus, charts — plus the showcase screens that serve as the visual regression corpus. **One module, a package per control** — `docs/core-widgets.md`'s groups (`…widgets.controls` and `…widgets.overlay`, with `form`/`panel`/`nav`/`collection` as they are built) and one package inside each for every widget and its parts. Half a reversal of ADR-0014, and the second level is what makes ADR-0065's rule a boundary the compiler enforces rather than a convention: a `slider-thumb` is now invisible outside `…controls.slider`, where before "package-private" meant "visible to the whole catalog" ([ADR-0091](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0091-one-module-a-package-per-control.md)) |
-| `:weaver` | *not published* | The weaver, in two halves. **Catalog**: collects a module's `@Markup` widgets into a `WidgetCatalog` and declares it — every build runs this, because nothing finds annotated classes at run time ([ADR-0131](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0131-a-widget-package-announces-itself.md)). **Models**: rewires a `@Model`'s `@Bind` fields into bindings and writes its `@Action` call sites, with the JDK's class-file API — only a **GraalVM native image** runs this, since an ordinary jar binds the same annotations reflectively ([ADR-0155](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0155-a-jar-binds-at-run-time-an-image-is-woven.md)). Build-time only, like `:assets`: it runs between `compileJava` and `jar`, never reaches a runtime classpath and has no `module-info` ([ADR-0125](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0125-a-raw-field-is-woven-into-a-binding.md), [ADR-0126](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0126-actions-are-bound-by-lambdametafactory.md)) |
-| `:html` | `goldberry-html` | The first **optional** module, and the first widget outside `:widgets`: Markdown parsed through md4c into a sealed tree of records, written out as HTML, and rendered as `markdown-view` — `column`, `row` and `text` under the ordinary cascade rather than an engine ([ADR-0294](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0294-a-parser-crosses-the-boundary-once.md), [ADR-0295](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0295-a-document-is-a-value-and-a-paragraph-is-a-row-of-words.md)). An application opts in: it adds the dependency and `MarkdownStyles.stylesheet()`, and nothing in `:core` or `:widgets` depends on it. `html-view` and its litehtml engine are **not** here. **`html-view` is now** ([ADR-0298](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0298-html-is-a-document-and-not-an-engine.md)): a parser in Java, folded into the same widgets. litehtml is still not |
-| `:emoji` | `goldberry-emoji` | **Optional.** The Noto Color Emoji face and nothing else, 5 MB of paint graphs an application that never draws an emoji should not carry. It reaches `:core` through an `EmojiFont` service ([ADR-0384](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0384-the-emoji-face-is-an-artifact-an-application-opts-into.md), [ADR-0456](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0456-the-emoji-face-is-noto-drawn-from-its-paint-graphs.md)) |
-| `:media` | `goldberry-media`, with `ffmpeg-{platform}-{arch}` classifiers | **Optional.** Audio and video over FFmpeg driven from Java, the operating system's decoders behind the same Decoder SPI, and the four media widgets. The one module besides `:natives` that binds a native library itself, and its libraries are FFmpeg's own shared objects rather than `libgoldberry` ([ADR-0461](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0461-a-media-engine-binds-its-own-libraries.md), [ADR-0493](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0493-the-platform-decoders-are-part-of-media.md), [ADR-0495](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0495-media-is-published-and-snapshots-publish-again.md)). It `requires static` `:gpu`, and shows video through a GPU layer when `:gpu` is on the path ([ADR-0484](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0484-video-view-shows-its-pictures-through-a-gpu-layer-when-gpu-is-present.md)) |
-| `:gpu` | `goldberry-gpu` | **Optional.** `canvas3d` and the GPU composition path: the public API over `SDL_GPU`, the `Compositor` `:core` declares and this module provides, GPU layers and the video layer `:media` draws with ([ADR-0478](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0478-the-gpu-api-is-confined-scoped-and-checked-in-java.md), [ADR-0479](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0479-a-window-is-composited-through-a-seam-core-declares-and-gpu-provides.md), [ADR-0482](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0482-canvas3d-is-a-gpu-layer-an-application-renders-into.md)). With it on the module path a window presents through the GPU by default ([ADR-0480](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0480-windows-present-through-the-gpu-by-default-and-on-the-cpu-where-it-cannot.md)) |
+| `:native:weaver` | `goldberry-weaver` | The weaver, in two halves. **Catalog**: collects a module's `@Markup` widgets into a `WidgetCatalog` and declares it — every build runs this, because nothing finds annotated classes at run time ([ADR-0131](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0131-a-widget-package-announces-itself.md)). **Models**: rewires a `@Model`'s `@Bind` fields into bindings and writes its `@Action` call sites, with the JDK's class-file API — only a **GraalVM native image** runs this, since an ordinary jar binds the same annotations reflectively ([ADR-0155](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0155-a-jar-binds-at-run-time-an-image-is-woven.md)). Build-time only, like `:tooling:assets`: it runs between `compileJava` and `jar`, never reaches a runtime classpath and has no `module-info` ([ADR-0125](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0125-a-raw-field-is-woven-into-a-binding.md), [ADR-0126](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0126-actions-are-bound-by-lambdametafactory.md)) |
+| `:native:gradle-plugin` | `dev.goldberry.weave` | Gradle integration that invokes the published weaver in consumer builds |
+| `:optional:html` | `goldberry-html` | The first **optional** module, and the first widget outside `:widgets`: Markdown parsed through md4c into a sealed tree of records, written out as HTML, and rendered as `markdown-view` — `column`, `row` and `text` under the ordinary cascade rather than an engine ([ADR-0294](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0294-a-parser-crosses-the-boundary-once.md), [ADR-0295](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0295-a-document-is-a-value-and-a-paragraph-is-a-row-of-words.md)). An application opts in: it adds the dependency and `MarkdownStyles.stylesheet()`, and nothing in `:core` or `:widgets` depends on it. `html-view` and its litehtml engine are **not** here. **`html-view` is now** ([ADR-0298](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0298-html-is-a-document-and-not-an-engine.md)): a parser in Java, folded into the same widgets. litehtml is still not |
+| `:optional:emoji` | `goldberry-emoji` | **Optional.** The Noto Color Emoji face and nothing else, 5 MB of paint graphs an application that never draws an emoji should not carry. It reaches `:core` through an `EmojiFont` service ([ADR-0384](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0384-the-emoji-face-is-an-artifact-an-application-opts-into.md), [ADR-0456](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0456-the-emoji-face-is-noto-drawn-from-its-paint-graphs.md)) |
+| `:optional:media` | `goldberry-media`, plus `natives-<target>` classifiers | Audio and video playback through the bundled reference codecs and the platform decoder SPI. GPU presentation is available when `dev.goldberry.gpu` is resolved |
+| `:optional:gpu` | `goldberry-gpu` | **Optional.** `canvas3d` and the GPU composition path: the public API over `SDL_GPU`, the `Compositor` `:core` declares and this module provides, GPU layers and the video layer `:media` draws with ([ADR-0478](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0478-the-gpu-api-is-confined-scoped-and-checked-in-java.md), [ADR-0479](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0479-a-window-is-composited-through-a-seam-core-declares-and-gpu-provides.md), [ADR-0482](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0482-canvas3d-is-a-gpu-layer-an-application-renders-into.md)). With it on the module path a window presents through the GPU by default ([ADR-0480](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0480-windows-present-through-the-gpu-by-default-and-on-the-cpu-where-it-cannot.md)) |
+| `:optional:camera` | `goldberry-camera` | SDL camera capture through the media picture-source API |
+| `:optional:mic` | `goldberry-mic` | SDL audio capture and audio visualization widgets |
+| `:optional:spell` | `goldberry-spell` | Lucene’s Hunspell provider |
+| `:optional:vector` | `goldberry-vector`, plus `natives-<target>` classifiers | SVG rendering through ThorVG |
 
-`:assets` is not published: it is the build-time
+`:tooling:assets` is not published: it is the build-time
 tool that fetches the pinned fonts and icon set and compiles Lucide's 1544 SVGs
 into a path table, which `:core` packages
 ([ADR-0033](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0033-assets-are-fetched-and-compiled-not-committed.md)).
@@ -8265,7 +8320,7 @@ into a path table, which `:core` packages
 runs on the module path so that what the module graph exposes to an application is
 exercised rather than assumed ([ADR-0023](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0023-logging-and-the-example-as-a-subproject.md)).
 
-`:bom` and `:toolkit` are published and hold no code: `goldberry-bom` pins every
+`:tooling:bom` and `:tooling:toolkit` are published and hold no code: `goldberry-bom` pins every
 artifact's version, and `goldberry` is the umbrella an application starts from
 ([ADR-0336](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0336-one-dependency-to-start-from-and-a-bom-to-line-up-the-rest.md)).
 

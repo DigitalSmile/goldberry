@@ -24,7 +24,7 @@ Read from the tree on 2026-11-22 (master at `56c6f33a`).
 | Lottie | `core/image/lottie` is a pure-Java renderer over `Frame`. It handles fills, strokes, gradients, transforms, clips and masks. D10 keeps it |
 | Decoding | `Image.decode(ByteBuffer)` sniffs the format with `ImageFormat.of` (magic bytes, never a name). GIF is the toolkit's own decoder, WebP goes to libwebp, and the rest goes to Blend2D. There is **no decoder SPI**, and an `Image` is pixels at one size |
 | Where images come from | `widgets.core.image.ImageSource` (file, resource, bytes, decoded, supplied, region) behind `ImageLoader`/`ImageCache`, which decodes on a virtual thread. In CSS, `css.image.StyleImages` is a `ServiceLoader` provider with `@2x` variants. `html-view` and `markdown-view` use their own `content.ImageSource` |
-| A native library of its own | `:media` is the model: `media/src/main/cmake` (ExternalProjects, `meson` already driven for dav1d, `checkout.cmake` commit checks, an exports list, `package.cmake` writing a NOTICE), `natives-<target>` classifiers on the publication, its own loader, FFM bindings by hand, an ASan lane and a fuzz corpus (ADR-0656), a pixel cap (ADR-0658), and CI on four targets (Windows on MinGW-w64) |
+| A native library of its own | `:media` is the model: `optional/media/src/main/cmake` (ExternalProjects, `meson` already driven for dav1d, `checkout.cmake` commit checks, an exports list, `package.cmake` writing a NOTICE), `natives-<target>` classifiers on the publication, its own loader, FFM bindings by hand, an ASan lane and a fuzz corpus (ADR-0656), a pixel cap (ADR-0658), and CI on four targets (Windows on MinGW-w64) |
 | Native image | `NativeLibrary` carries `libgoldberry` as a resource and unpacks it on first use. `:media`'s library travels the same way |
 
 **ThorVG, checked and built here on 2026-11-22.**
@@ -153,7 +153,7 @@ FFM bindings, the library loader, the engine's one owner) and
 `:core` or `:widgets` requires it. It goes into the umbrella as optional, as
 `:html`, `:media` and `:spell` do.
 
-**The library.** `vector/src/main/cmake` builds ThorVG as an ExternalProject
+**The library.** `optional/vector/src/main/cmake` builds ThorVG as an ExternalProject
 (meson, static, options in §1), links it into `libgoldberry-vector` with an
 exports list of the `tvg_*` functions used and nothing else, writes
 `vector-NOTICE.txt`, and checks the commit as `:media`'s `checkout.cmake`
@@ -195,8 +195,8 @@ Exit: D1–D7 taken; ADR-0740 records them with the licence and the size.
 ### Phase 1. The library
 
 - `:vector` module skeleton, settings, BOM, the umbrella's optional list.
-- `vector/src/main/cmake`: ThorVG pinned to `47658a80`, the exports list,
-  NOTICE, size gate, `:vector:nativesBuild` for the host, the toolchain check.
+- `optional/vector/src/main/cmake`: ThorVG pinned to `47658a80`, the exports list,
+  NOTICE, size gate, `:optional:vector:nativesBuild` for the host, the toolchain check.
 - `natives-<target>` jars and their publication.
 - `licenses/thorvg.txt` (with lodepng's and jpgd's notices), a
   THIRD-PARTY-NOTICES row.
@@ -273,12 +273,12 @@ As built (ADR-0745, ADR-0746):
   documents, eleven kinds of damage, every cut of the first 256 bytes) found
   three ways a document took the process down, and the ASan build found that
   ThorVG mixes `malloc` and `delete` by design. Two patches in
-  `vector/src/main/cmake/patches/` answer the three (dashes bounded as Skia
+  `optional/vector/src/main/cmake/patches/` answer the three (dashes bounded as Skia
   bounds them, strokes only of finite paths, points clamped to 2^21 pixels);
   the lane runs with `alloc_dealloc_mismatch=0` for the fourth.
-- `:vector:sanitizerTest` (48 rounds, every test that draws through ThorVG,
+- `:optional:vector:sanitizerTest` (48 rounds, every test that draws through ThorVG,
   against the ASan build), the `sanitizer` job in `vector.yml`.
-- `vector.yml`, beside `media.yml`: the library on four targets, `:vector:check`
+- `vector.yml`, beside `media.yml`: the library on four targets, `:optional:vector:check`
   against each, the sanitizer job; `publish.yml` calls it and publishes the
   classifiers with the snapshot.
 - The module's own native-image metadata (foreign calls generated from the

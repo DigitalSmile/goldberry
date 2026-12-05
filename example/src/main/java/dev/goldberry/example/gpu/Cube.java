@@ -30,7 +30,7 @@ import dev.goldberry.gpu.view.Canvas3dTarget;
 /// writes one.
 ///
 /// Its shaders are the showcase's own HLSL, `src/main/shaders/cube.*.hlsl`,
-/// compiled by `:gpu:compileShaders` into this package's resources and loaded
+/// compiled by `:optional:gpu:compileShaders` into this package's resources and loaded
 /// with [ShaderCode#load]. The mesh -- a position, a normal and a colour per
 /// vertex -- goes up once, on the first frame, and the light is worked out in
 /// the vertex shader from one matrix for the place and one for the turn.

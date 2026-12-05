@@ -5,7 +5,7 @@
 # MSVC would cross-target it from this same runner if it ever comes back.
 #
 # **One job**, for macos.yml's reason: Gradle builds libgoldberry with the
-# arguments `natives/build.gradle` holds -- Ninja and MSVC, handed `cl` by
+# arguments `native/libgoldberry/build.gradle` holds -- Ninja and MSVC, handed `cl` by
 # absolute path -- and then runs the whole build against it. The library that
 # passed the tests is the one uploaded. This is the job that earns its keep for
 # the bindings: Win64's C `long` is 4 bytes where every other target has 8, and
@@ -68,19 +68,19 @@ jobs:
       - name: Cache the upstream sources
         uses: actions/cache@v4
         with:
-          path: natives/.deps/windows-x64/*-src
+          path: native/libgoldberry/.deps/windows-x64/*-src
           key: natives-sources-windows-x64-${{ hashFiles('gradle/libs.versions.toml') }}
           restore-keys: natives-sources-windows-x64-
 
       - name: Build libgoldberry
-        run: ./gradlew :natives:cmakeBuild --no-daemon
+        run: ./gradlew :native:libgoldberry:cmakeBuild --no-daemon
 
       # The web view library, which the superbuild makes here from the WebView2
       # SDK headers it fetches itself. A build without it is a lost file rather
       # than a reduced build, and stops here.
       - name: Check the web view library
         run: |
-          lib=natives/build/native/windows-x64/install/lib/goldberry-webview.dll
+          lib=native/libgoldberry/build/native/windows-x64/install/lib/goldberry-webview.dll
           test -f "$lib" || { echo "::error::no $lib: the Windows natives jar would ship without web-view"; exit 1; }
           ls -la "$lib"
 
@@ -118,14 +118,14 @@ jobs:
             -Pgoldberry.tray.required=true
 
       # Both libraries, into one artifact: publish.yml copies the directory into
-      # the layout :natives packages. After the tests, so what is published is
+      # the layout :native:libgoldberry packages. After the tests, so what is published is
       # what they passed against.
       - uses: actions/upload-artifact@v4
         with:
           name: native-windows-x64
           path: |
-            natives/build/native/windows-x64/install/lib/goldberry.dll
-            natives/build/native/windows-x64/install/lib/goldberry-webview.dll
+            native/libgoldberry/build/native/windows-x64/install/lib/goldberry.dll
+            native/libgoldberry/build/native/windows-x64/install/lib/goldberry-webview.dll
           if-no-files-found: error
 
       - uses: actions/upload-artifact@v4

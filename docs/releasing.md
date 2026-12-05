@@ -252,12 +252,12 @@ done
 ```
 
 To rehearse with the codec and SVG classifiers, build the libraries
-locally with `:media:nativesBuild :vector:nativesBuild`. Stage each library
+locally with `:optional:media:nativesBuild :optional:vector:nativesBuild`. Stage each library
 and layout stamp under its target directory, for example `linux-x64/`.
 Pass the two roots to publication:
 
 ```sh
-./gradlew :media:publishToMavenLocal :vector:publishToMavenLocal \
+./gradlew :optional:media:publishToMavenLocal :optional:vector:publishToMavenLocal \
     -Dmaven.repo.local=/tmp/m2 -Pgoldberry.skipNative=true \
     -Pgoldberry.media.artifactsDir=/path/to/media-artifacts \
     -Pgoldberry.vector.artifactsDir=/path/to/vector-artifacts -x test

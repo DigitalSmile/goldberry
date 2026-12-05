@@ -15,7 +15,7 @@ import java.util.TreeMap;
 /// The two category tables the build compiles for the Icons and Emoji sheets,
 /// read once.
 ///
-/// Compiled by `:assets`' `PrepareCatalogs` from Lucide's per-icon metadata and
+/// Compiled by `:tooling:assets`' `PrepareCatalogs` from Lucide's per-icon metadata and
 /// Unicode's `emoji-test.txt`, into this module's own `catalog` package.
 /// Read lazily and kept, through a holder per table: a showcase
 /// that never opens either sheet never parses either file.

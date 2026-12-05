@@ -27,40 +27,40 @@ dependencies {
     // mentioned anywhere in it -- the catalog arrives through a `uses`, which is
     // how any second widget module announces itself -- and the stylesheet
     // `Showcase.stylesheets()` adds beside the toolkit's own.
-    implementation project(':html')
+    implementation project(':optional:html')
 
     // The emoji face. An application adds this on
     // purpose; the Emoji screen names the face and its licence anyway, as an
     // About box would. Nothing here names a type of it: the face reaches `:core`
     // through a service, so this puts a provider on the module path and nothing
     // else.
-    implementation project(':emoji')
+    implementation project(':optional:emoji')
     // The Media screen uses the bundled codecs and the system's decoders.
-    implementation project(':media')
+    implementation project(':optional:media')
     // The Capture screen: a microphone and a camera, each with its widgets.
     // Both are Java over libgoldberry's SDL, so they bring no natives of
     // their own.
-    implementation project(':mic')
-    implementation project(':camera')
+    implementation project(':optional:mic')
+    implementation project(':optional:camera')
     // The Spelling card: the engine behind `spellcheck=`, found by :core as a
     // service, so nothing here names a class of it.
-    runtimeOnly project(':spell')
+    runtimeOnly project(':optional:spell')
     // The Drawing screen uses svg-view. Its native library is found at run time.
-    implementation project(':vector')
+    implementation project(':optional:vector')
     // The GPU: the GPU screen's
-    // `canvas3d` and its cube, whose shaders `:gpu:compileShaders` compiles
+    // `canvas3d` and its cube, whose shaders `:optional:gpu:compileShaders` compiles
     // into this module's resources. Being on the module path is also what lets
     // the sdl3 backend find its compositor, so the showcase's windows present
     // through the GPU, or on the CPU with `-Pgoldberry.gpu=off`.
-    implementation project(':gpu')
+    implementation project(':optional:gpu')
 
     // The golden-image harness and the renderer requirement, so the gallery can
     // be checked as pictures the way the catalog is.
     testImplementation testFixtures(project(':core'))
 
-    // :natives' GPU test fixtures: the device requirement and the launcher that
+    // :native:libgoldberry' GPU test fixtures: the device requirement and the launcher that
     // runs the GPU lane on the first thread (`gpuTest` below).
-    testImplementation testFixtures(project(':natives'))
+    testImplementation testFixtures(project(':native:libgoldberry'))
     testImplementation libs.junit.platform.launcher
 
     // On the *test* classpath as well as the runtime one, for
@@ -86,7 +86,7 @@ dependencies {
 // Lucide files each icon under its categories in a JSON file beside the SVG, and
 // Unicode files each emoji under a group in `emoji-test.txt`. Neither is worth
 // shipping as it comes -- 1870 JSON files and 650 KB of sequences the sheet never
-// shows -- so `:assets` compiles both into one line per entry, the way it
+// shows -- so `:tooling:assets` compiles both into one line per entry, the way it
 // compiles the icons themselves.
 //
 // Under this module's **own** package, and not for tidiness: a resource
@@ -160,7 +160,7 @@ def appModule = 'dev.goldberry.example'
 //
 // The GPU screen drawn with a real device: its cubes in the showcase's own
 // shaders, read back into a gallery picture. Tagged `gpu`, so `test` leaves it
-// out, and run by `gpuTest` on the JVM's first thread, as :natives' and :gpu's
+// out, and run by `gpuTest` on the JVM's first thread, as :native:libgoldberry' and :optional:gpu's
 // are and for their reason: macOS's Cocoa, which a Metal device needs, refuses
 // every other thread.
 // ============================================================================
@@ -204,7 +204,7 @@ tasks.withType(Test).configureEach {
 
     // No media natives either, for the same reason: the Media screen's
     // Capabilities card photographs whether this machine ran
-    // `:media:nativesBuild`. A directory that cannot exist is reported through
+    // `:optional:media:nativesBuild`. A directory that cannot exist is reported through
     // the loader's ordinary "not available" branch.
     systemProperty 'goldberry.media.libdir', layout.buildDirectory
             .dir('no-such-media-natives').get().asFile.absolutePath
@@ -218,7 +218,7 @@ tasks.withType(Test).configureEach {
 
 tasks.named('run') {
     // The media natives for the Media screen: an explicit directory wins, else
-    // what `:media:nativesBuild` produced on this machine. Without either the
+    // what `:optional:media:nativesBuild` produced on this machine. Without either the
     // screen says the natives are not available, which is a supported state.
     def mediaLibdir = providers.systemProperty('goldberry.media.libdir')
             .orElse(providers.gradleProperty('goldberry.media.libdir'))
@@ -230,7 +230,7 @@ tasks.named('run') {
     }
 
     // The same for the vector natives, which draw every SVG: an explicit
-    // directory, else what `:vector:nativesBuild` produced. Without either an
+    // directory, else what `:optional:vector:nativesBuild` produced. Without either an
     // SVG image is refused, as an application without them refuses one.
     def vectorLibdir = providers.systemProperty('goldberry.vector.libdir')
             .orElse(providers.gradleProperty('goldberry.vector.libdir'))
@@ -317,7 +317,7 @@ tasks.named('run') {
         if (!explicit.present && !hostLibrary.isFile()) {
             logger.warn("""
                 No libgoldberry found at ${hostLibrary}.
-                Build it first:  ./gradlew :natives:cmakeBuild
+                Build it first:  ./gradlew :native:libgoldberry:cmakeBuild
                 Or point at one: ./gradlew run -Pgoldberry.native.library=<path>
                 """.stripIndent())
         }
@@ -437,7 +437,7 @@ tasks.register('nativeImageMetadata', Exec) {
     doFirst {
         if (!hostLibrary.isFile()) {
             throw new GradleException(
-                    "no libgoldberry at ${hostLibrary}. Build it first: ./gradlew :natives:cmakeBuild")
+                    "no libgoldberry at ${hostLibrary}. Build it first: ./gradlew :native:libgoldberry:cmakeBuild")
         }
         metadataDir.asFile.mkdirs()
         def modulePath = (runtimeClasspath.files.toList() + [appJar.get().asFile])
@@ -490,20 +490,20 @@ def imageHasVector = providers.systemProperty('goldberry.vector.libdir')
         nativeTests.host.localVector(repositoryPath).resolve('vector.properties').toFile().isFile()
 
 dependencies {
-    hostNatives project(path: ':natives', configuration: 'hostNativesJar')
+    hostNatives project(path: ':native:libgoldberry', configuration: 'hostNativesJar')
     if (imageHasMedia) {
-        hostNatives project(path: ':media', configuration: 'hostNativesJar')
+        hostNatives project(path: ':optional:media', configuration: 'hostNativesJar')
     }
     if (imageHasVector) {
-        hostNatives project(path: ':vector', configuration: 'hostNativesJar')
+        hostNatives project(path: ':optional:vector', configuration: 'hostNativesJar')
     }
 }
 
-// The jar packages whatever is in :natives' artifacts directory, which CI fills
+// The jar packages whatever is in :native:libgoldberry' artifacts directory, which CI fills
 // by downloading each platform's build. Locally nothing fills it unless
 // `stageHostArtifact` runs, so an image built from a source tree asks for it;
-// :natives orders its jar after the staging.
-def nativesStageTask = ':natives:stageHostArtifact'
+// :native:libgoldberry orders its jar after the staging.
+def nativesStageTask = ':native:libgoldberry:stageHostArtifact'
 
 tasks.register('nativeImage', Exec) {
     group = 'distribution'
@@ -541,11 +541,11 @@ tasks.register('nativeImage', Exec) {
     doFirst {
         if (!mediaBuilt) {
             logger.warn('native image: no libgoldberry-media to carry. '
-                    + 'Run ./gradlew :media:nativesBuild, or pass -Pgoldberry.media.libdir=<dir>.')
+                    + 'Run ./gradlew :optional:media:nativesBuild, or pass -Pgoldberry.media.libdir=<dir>.')
         }
         if (!vectorBuilt) {
             logger.warn('native image: no libgoldberry-vector to carry, so this image refuses SVG images. '
-                    + 'Run ./gradlew :vector:nativesBuild, or pass -Pgoldberry.vector.libdir=<dir>.')
+                    + 'Run ./gradlew :optional:vector:nativesBuild, or pass -Pgoldberry.vector.libdir=<dir>.')
         }
         target.get().asFile.mkdirs()
         def modulePath = (runtimeClasspath.files.toList() + [appJar.get().asFile])
@@ -572,7 +572,7 @@ tasks.register('nativeImage', Exec) {
                 // stack in the builder.
                 '-H:+ReportExceptionStackTraces'
                 // Nothing about class initialisation is passed here any more.
-                // `:natives` ships its own META-INF/native-image/.../
+                // `:native:libgoldberry` ships its own META-INF/native-image/.../
                 // native-image.properties naming the two classes that have an
                 // opinion -- NativeLibrary, which dlopens and so must wait for
                 // run time, and Downcalls, which must NOT wait if the image is

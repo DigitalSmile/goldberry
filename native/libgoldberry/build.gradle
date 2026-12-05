@@ -1,0 +1,775 @@
+import dev.goldberry.build.LinuxDependencies
+import dev.goldberry.build.ToolResolver
+import dev.goldberry.build.natives.NativeTarget
+import dev.goldberry.build.publish.PublishedModules
+import dev.goldberry.build.testing.NativeTests
+import dev.goldberry.build.toolchain.ToolLookup
+import dev.goldberry.build.toolchain.WindowsToolchain
+
+plugins {
+    id 'goldberry.java-conventions'
+    // Published to Maven Central as goldberry-natives.
+    id 'goldberry.publish'
+    // The tests load the library this module builds, or the one CI hands over.
+    id 'goldberry.native-tests'
+    // The library and GPU requirements and the first-thread launcher, which
+    // :optional:gpu, :optional:media and :example run their own GPU lanes with.
+    id 'java-test-fixtures'
+}
+
+description = 'Goldberry native layer: hand-written FFM bindings and the libgoldberry superbuild'
+
+// Keep the jar and fixture archive names aligned with the published artifact.
+def nativeArtifact = PublishedModules.requireProjectPath(project.path).artifactId()
+base {
+    archivesName = nativeArtifact
+}
+
+// Logging and the start-up timeline, which this module uses and does not own.
+// `api` because module-info says `requires`, so it has to be on the module path
+// of anything compiling against :native:libgoldberry.
+dependencies {
+    api project(':common')
+
+    // GpuTestLauncher drives JUnit itself, on the first thread macOS needs for a
+    // GPU device (`gpuTest`), so the launcher API is compiled against here
+    // rather than only present at run time. The requirements abort a test, so
+    // the fixtures need JUnit as the tests do.
+    testFixturesImplementation platform(libs.junit.bom)
+    testFixturesImplementation libs.junit.jupiter
+    testFixturesImplementation libs.junit.platform.launcher
+}
+
+// ============================================================================
+// Native build
+// https://goldberry.dev/docs/contributing/building.html#the-native-superbuild
+//
+// Every artifact is built on a native runner; there is no cross-compilation.
+// The tasks here build libgoldberry for the HOST. They are the local
+// development path, and on macOS and Windows they are CI's path too: those
+// workflows run `cmakeBuild` and then the whole build against what it made, so
+// the configure line below is the only one there is for them. The Linux legs
+// still run CMake themselves, inside the manylinux container that pins the glibc
+// floor, because `checkToolchain` would refuse that container: it has no
+// libdecor, which a published library reports as a capability it lacks.
+//
+// Consequence worth remembering: a locally built Linux library links against
+// this machine's glibc, so it is NOT the published artifact. Only the container
+// build is shippable, because its glibc floor is pinned.
+//
+// `./gradlew build` runs `cmakeBuild` unless -Pgoldberry.skipNative=true asks
+// for a Java-only build: the native build needs CMake, Ninja, a C/C++
+// toolchain, and network access, and a Java-only contributor needs none of
+// them.
+// ============================================================================
+
+// The distribution matrix and the host's row of it. The table lives in
+// build-logic's `NativeTarget`, where every module reads the same copy; it used
+// to be here and reach the others through this project's `ext`, which made each
+// of them configure this one first. `webview` is the second library: linked into
+// nothing and opened on demand, so a LOCAL build without WebKitGTK's headers is a
+// supported build with one library instead of two, while a published jar for a
+// `webviewRequired` target refuses to be made without it.
+def nativeTargets = NativeTarget.ALL
+def hostTarget = NativeTarget.host()
+
+def nativeGroup = 'native'
+def cmakeSourceDir = layout.projectDirectory.dir('src/main/cmake')
+def cmakeWorkDir = layout.buildDirectory.dir("native/${hostTarget.id()}/cmake")
+// `NativeTarget.nativesInstallDir()`, so the path every other module's tests load
+// the library from is this one by construction.
+def installDir = layout.buildDirectory.dir(hostTarget.nativesInstallDir())
+
+// Where FetchContent clones the seven upstreams -- roughly 330 MB, and several
+// minutes on a cold cache.
+//
+// Deliberately OUTSIDE build/: `./gradlew clean` would otherwise discard every
+// byte of it, and the next build would re-clone from scratch. That is the whole
+// reason this is not just `build/native/<target>/cmake/_deps`, which is where
+// FetchContent puts it by default.
+//
+// Per target, because the base directory also holds the generator-specific
+// `<name>-build` and `<name>-subbuild` trees; two targets sharing one would
+// collide. `cleanNativeDeps` is the way to discard it on purpose.
+def depsDir = providers.gradleProperty('goldberry.depsDir')
+        .map { file(it) }
+        .orElse(layout.projectDirectory.dir(".deps/${hostTarget.id()}").asFile)
+
+// Where CI drops the libraries downloaded from every runner, so one job can
+// assemble all four classifier jars. Locally only the host's directory exists.
+def artifactsDir = providers.gradleProperty('goldberry.artifactsDir')
+        .map { file(it) }
+        .orElse(layout.buildDirectory.dir('native-artifacts').map { it.asFile })
+
+// --- Locating the tools ------------------------------------------------------
+//
+// Every tool below is invoked by ABSOLUTE path. Never by bare name, and this is
+// not tidiness -- `Exec` cannot be trusted to find one.
+//
+// Gradle passes an explicit environment map to every process it starts, which
+// makes the JDK resolve the executable through `execvpe` against a snapshot of
+// the JVM's *native* PATH taken at start-up, rather than through `execvp`
+// against the PATH the build can see. The Gradle daemon outlives the shell that
+// started it, so Gradle rewrites what `System.getenv()` reports to match the
+// current client -- but not the native environ underneath, and not the snapshot.
+//
+// A daemon first started by an IDE therefore carries launchd's
+// `PATH=/usr/bin:/bin:/usr/sbin:/sbin` forever. `checkToolchain` used to probe
+// with a plain ProcessBuilder, find cmake, and print "Native toolchain OK"; the
+// very next task then failed with `Exec failed, error: 2 (No such file or
+// directory)` naming the cmake it had just run. The check and the use were
+// asking different layers of the JDK. Now they both ask this.
+//
+// `-Pgoldberry.cmake=/path/to/cmake` (or `-D`) overrides the search, for a
+// toolchain in a place no convention covers, and is taken at its word.
+def tools = ToolLookup.from(providers)
+def resolveTool = { String name -> tools.fileOrNull(name) }
+
+// Resolved at configuration time because `Exec.commandLine` needs a value then.
+// A tool that is absent resolves to null rather than failing here -- checkToolchain
+// owns that error, and it says considerably more than a NullPointerException.
+// Builds a library without the desktop integrations whose headers are missing,
+// instead of stopping (`-Pgoldberry.allowDegradedPlatform=true`).
+//
+// The stop is the default because the alternative has happened: a
+// configure that quietly produced a libgoldberry which could not ask the desktop
+// whether it was set to dark, on any Linux machine, for as long as it was
+// shipped. The escape hatch exists because "cannot install a -dev package right
+// now" is a real situation and a toolkit that cannot be built at all in it is
+// worse -- and because a library built this way is no longer silent about it:
+// `Goldberry.capabilities()` reports what it has and the backend warns at
+// start-up.
+// https://goldberry.dev/docs/contributing/building.html#linux
+def allowDegradedPlatform = providers.gradleProperty('goldberry.allowDegradedPlatform')
+        .map { Boolean.parseBoolean(it) }
+        .getOrElse(false)
+
+def cmakeExecutable = resolveTool('cmake')
+def ninjaExecutable = resolveTool('ninja')
+
+// On Windows the compiler is resolved too, and handed to CMake by path. Left to
+// its own search, CMake's Ninja generator takes the first `cc` on the PATH --
+// which on a GitHub runner is MinGW's, because `cl` is only on the PATH inside a
+// Developer Command Prompt. That build configured without complaint and wrote a
+// `libgoldberry.dll` nothing here looks for. `checkToolchain` owns the
+// error when this is null.
+// https://goldberry.dev/docs/contributing/building.html#windows
+def onWindowsHost = hostTarget.system() == NativeTarget.OperatingSystem.WINDOWS
+def msvcExecutable = onWindowsHost ? resolveTool(WindowsToolchain.COMPILER) : null
+
+// --- Toolchain check ---------------------------------------------------------
+// Fails with instructions rather than with a cryptic CMake error 200 lines into
+// a configure run.
+def checkToolchain = tasks.register('checkToolchain') {
+    group = nativeGroup
+    description = 'Verifies that the native build tools are installed and usable.'
+
+    // Linux is where SDL has X11 and Wayland backends to satisfy; the header
+    // checks below are all about those.
+    def onLinux = hostTarget.system() == NativeTarget.OperatingSystem.LINUX
+
+    doLast {
+        def probe = { String tool, String... args ->
+            try {
+                def process = new ProcessBuilder([tool, *args])
+                        .redirectErrorStream(true)
+                        .start()
+                def output = process.inputStream.text.trim()
+                return process.waitFor() == 0 ? output.readLines().first().trim() : null
+            } catch (Exception ignored) {
+                return null
+            }
+        }
+
+        // Separate from `probe`: a successful `pkg-config --exists` prints
+        // nothing, so judging it by its output would report every package as
+        // absent. Exit status is the only signal here.
+        def succeeds = { String tool, String... args ->
+            try {
+                def process = new ProcessBuilder([tool, *args])
+                        .redirectErrorStream(true)
+                        .start()
+                process.inputStream.text
+                return process.waitFor() == 0
+            } catch (Exception ignored) {
+                return false
+            }
+        }
+
+        // Name -> resolved executable, or null if the search found nothing.
+        def required = [cmake: cmakeExecutable, ninja: ninjaExecutable]
+
+        // Absent, or present and not runnable -- a stale symlink into a Homebrew
+        // Cellar that `brew cleanup` removed passes an existence check and fails
+        // to exec, which is precisely the class of error this task exists to
+        // catch early.
+        def missing = required.findAll { name, executable ->
+            executable == null || probe(executable.absolutePath, '--version') == null
+        }.keySet()
+
+        if (!missing.isEmpty()) {
+            def hint = switch (ToolResolver.familyOf(System.getProperty('os.name', ''))) {
+                case ToolResolver.Family.MACOS -> 'brew install cmake ninja'
+                case ToolResolver.Family.WINDOWS -> 'winget install Kitware.CMake Ninja-build.Ninja'
+                default -> 'sudo apt install cmake ninja-build    (Debian/Ubuntu)'
+            }
+            // An override that points at nothing is a different problem from a
+            // tool that is not installed, and deserves a different sentence.
+            def overridden = missing.findAll { tools.override(it).present }
+            // Concatenated rather than interpolated: `stripIndent` runs after
+            // interpolation, so a multi-line insert would take the indentation
+            // of every other line down with it.
+            def where = overridden.isEmpty()
+                    ? 'Searched the PATH and the usual install directories. If it is installed\n' +
+                      'somewhere else, point at it directly:\n' +
+                      '  ./gradlew build -Pgoldberry.cmake=/path/to/cmake'
+                    : 'Not an executable file:\n' + overridden.collect {
+                        "  -Pgoldberry.${it}=${tools.override(it).get()}"
+                    }.join('\n')
+
+            throw new GradleException("""\
+                Missing native build tools: ${missing.join(', ')}
+
+                The superbuild needs CMake >= 3.28 and Ninja.
+                  ${hint}
+
+                """.stripIndent() + where)
+        }
+
+        // Version floors, not just presence. An upstream that needs a newer tool
+        // than the distribution ships is not hypothetical -- libxkbcommon used to
+        // force Meson >= 1.4 here, against the 1.3.2 Ubuntu 24.04 ships, and
+        // failed ninety seconds into the build from inside meson.
+        // That dependency is gone; the mechanism stays, because the next one
+        // will not announce itself either.
+        def versionOf = { String tool ->
+            // Through `required`, so this runs the same executable the build will,
+            // rather than whichever copy a bare-name lookup happens to reach.
+            def line = probe(required[tool].absolutePath, '--version')
+            def match = line =~ /(\d+)\.(\d+)(?:\.(\d+))?/
+            return match ? [match[0][1], match[0][2], match[0][3] ?: '0']*.toInteger() : null
+        }
+        def atLeast = { List actual, List floor ->
+            if (actual == null) {
+                return true    // unparseable: not this check's business to guess
+            }
+            for (var i = 0; i < 3; i++) {
+                if (actual[i] != floor[i]) {
+                    return actual[i] > floor[i]
+                }
+            }
+            return true
+        }
+
+        // tool, floor, why, how
+        def floors = [['cmake', [3, 28, 0], 'the superbuild', 'pip install --upgrade cmake']]
+
+        def tooOld = floors.findAll { !atLeast(versionOf(it[0]), it[1]) }
+        if (!tooOld.isEmpty()) {
+            // The `+` stays at the END of the line. Moved to the start of the
+            // next one, Groovy closes the statement at the first string and reads
+            // the continuation as unary plus -- `String.positive()`, which does
+            // not exist. It only fires when a tool really is too old, so it hides
+            // in exactly the path that was meant to produce a helpful message.
+            def detail = tooOld.collect { row ->
+                "  ${row[0]} ${versionOf(row[0]).join('.')} -- ${row[2]} needs" +
+                        " >= ${row[1].join('.')}\n    ${row[3]}"
+            }.join('\n')
+            throw new GradleException("Native build tools are too old:\n" + detail + "\n")
+        }
+
+        // Development headers. Without this check a missing one surfaces minutes
+        // into the build, from inside SDL3's CMake, naming a pkg-config
+        // module rather than a package -- so the error tells you what is absent
+        // but not what to install.
+        //
+        // The table itself lives in `LinuxDependencies`, in build-logic, and is
+        // unit-tested there against the packages CI installs. It used to be a
+        // literal here, and it drifted: XScrnSaver was listed under the module
+        // name `xss`, which nothing ships a .pc file for, and marked optional --
+        // while SDL's CheckX11 treats it as a hard stop. The check therefore
+        // passed, and the build died two minutes later inside SDL. A test now
+        // holds the table to what CI installs.
+        if (onLinux) {
+            def absent = LinuxDependencies.ALL.findAll {
+                !succeeds('pkg-config', '--exists', it.module())
+            }
+            def manager = LinuxDependencies.managerFor(succeeds('sh', '-c', 'command -v dnf'))
+
+            // A build made WITHOUT a desktop integration, on purpose. There is one
+            // legitimate reason to want it -- a machine that cannot install the
+            // headers -- and the library it produces is not broken, it is lesser:
+            // it reports the capability as absent and says so at start-up.
+            // The same flag reaches CMake below, so
+            // the two halves of the build cannot disagree about what was asked for.
+            def absentRequired = absent.findAll {
+                it.required() && !(allowDegradedPlatform && it.backsACapability())
+            }
+            if (!absentRequired.isEmpty()) {
+                throw new GradleException(
+                        LinuxDependencies.missingRequiredMessage(absentRequired, manager))
+            }
+
+            def absentOptional = absent.findAll {
+                !it.required() || (allowDegradedPlatform && it.backsACapability())
+            }
+            if (!absentOptional.isEmpty()) {
+                logger.warn(LinuxDependencies.missingOptionalMessage(absentOptional, manager))
+            }
+        }
+
+        // MSVC, and not whatever `cc` happens to be first on the PATH. The
+        // compiler CMake would have taken instead is named in the message, so
+        // the reader learns what the build would have quietly done.
+        if (onWindowsHost && msvcExecutable == null) {
+            def standIn = ['cc', 'gcc', 'clang'].collect { resolveTool(it) }.find { it != null }
+            throw new GradleException(
+                    WindowsToolchain.missingCompilerMessage(Optional.ofNullable(standIn?.toPath())))
+        }
+
+        // Naming the executables, not just saying OK. When a machine has two
+        // CMakes -- a system one and a Homebrew one, or a pip upgrade shadowing
+        // both -- "which one did it use" is the first question, and printing the
+        // answer costs a line.
+        logger.lifecycle("Native toolchain OK; host target is ${hostTarget.id()}.\n" +
+                required.collect { name, executable ->
+                    // `versionOf` returns null for output it cannot parse, which
+                    // is tolerated above and must not become an NPE here.
+                    def version = versionOf(name)?.join('.') ?: '?'
+                    "  ${name.padRight(6)} ${version.padRight(8)} ${executable}"
+                }.join('\n') +
+                (msvcExecutable != null ? "\n  ${WindowsToolchain.COMPILER.padRight(6)} ${'MSVC'.padRight(8)} ${msvcExecutable}" : ''))
+    }
+}
+
+// --- What a native image has to be told ---------------------------------------
+// https://goldberry.dev/docs/native.html#two-metadata-directories-traced-and-written
+//
+// The foreign-call registrations, generated from the bindings rather than
+// traced from a run. A holder's descriptor is a constant in its class, and the
+// five upcall owners declare theirs, so the whole surface can be listed by
+// initialising the classes -- which needs no libgoldberry. The file travels in
+// the jar under META-INF/native-image/, where native-image finds it for any
+// application that has this module on its module path; the showcase's traced
+// metadata used to be the only source, and it held what 120 headless frames
+// reached, which was not the Markdown parser.
+def foreignMetadataDir = layout.buildDirectory.dir('generated/foreign-metadata')
+def foreignMetadataFile = foreignMetadataDir.map {
+    it.file('META-INF/native-image/dev.goldberry/goldberry-natives/reachability-metadata.json')
+}
+
+def foreignMetadata = tasks.register('foreignMetadata', JavaExec) {
+    group = 'build'
+    description = 'Writes the foreign-call registrations an image of this module needs, from the bindings.'
+    classpath = sourceSets.main.runtimeClasspath
+    mainModule = 'dev.goldberry.natives'
+    mainClass = 'dev.goldberry.natives.metadata.ForeignMetadata'
+    modularity.inferModulePath = true
+    // Linking a descriptor is a restricted operation, and the generator links
+    // every one of them.
+    jvmArgs '--enable-native-access=dev.goldberry.natives'
+    inputs.files(sourceSets.main.output.classesDirs).withPathSensitivity(PathSensitivity.RELATIVE)
+    outputs.dir(foreignMetadataDir)
+    argumentProviders.add({ [foreignMetadataFile.get().asFile.absolutePath] } as CommandLineArgumentProvider)
+    doLast {
+        def file = foreignMetadataFile.get().asFile
+        def shapes = file.readLines().count { it.contains('"returnType"') }
+        logger.lifecycle("Foreign metadata: ${shapes} descriptors -> ${file}")
+    }
+}
+
+tasks.named('jar') {
+    from(foreignMetadata)
+}
+
+// --- Pinned upstream refs ----------------------------------------------------
+//
+// Every ref lives in gradle/libs.versions.toml and nowhere else. CMake reads it
+// directly, so nothing here passes refs to the superbuild and the CI
+// workflows do not either -- the manylinux container never needed a JDK to read
+// the catalog, only something that can parse a text file, and CMake can.
+//
+// The copies used to be four, and drifting was survivable only if something
+// noticed. Nothing did, which is how Blend2D stayed on a floating `master`
+// for months: every copy agreed, and all four were wrong together. This
+// check now guards the property that replaced them -- that there is no second
+// copy to drift.
+
+def catalogFile = rootProject.layout.projectDirectory.file('gradle/libs.versions.toml')
+def workflowsDir = rootProject.layout.projectDirectory.dir('.github/workflows')
+
+def refNames = ['BLEND2D', 'ASMJIT', 'YOGA', 'HARFBUZZ', 'SDL3', 'MD4C', 'LIBWEBP', 'PIPEWIRE']
+
+tasks.register('checkPinnedRefs') {
+    group = 'verification'
+    description = 'Fails if an upstream ref has been written down anywhere but the version catalog.'
+
+    def cmakeLists = cmakeSourceDir.file('CMakeLists.txt')
+    def workflows = workflowsDir.asFile.listFiles()
+            ?.findAll { it.name.endsWith('.yml') || it.name.endsWith('.yaml') }
+            ?.sort { it.name } ?: []
+
+    inputs.file cmakeLists
+    inputs.file catalogFile
+    inputs.files workflows
+
+    doLast {
+        def problems = []
+
+        // The catalog has to say something for each of them, since CMake now
+        // fails hard rather than falling back to a default.
+        def catalogText = catalogFile.asFile.text
+        refNames.each { name ->
+            def key = name.toLowerCase()
+            def match = catalogText =~ /(?m)^\s*${key}\s*=\s*"([^"]*)"/
+            if (!match) {
+                problems << "the catalog has no `${key} = \"...\"` under [versions]"
+            } else if (match[0][1] ==~ /master|main|HEAD|latest|trunk/) {
+                problems << "the catalog pins ${key} to '${match[0][1]}', which floats; pin a tag or a commit"
+            }
+        }
+
+        // `set(GOLDBERRY_YOGA_REF "v3.2.1" ...)` -- a default that came back.
+        def cmakeText = cmakeLists.asFile.text
+        refNames.each { name ->
+            if (cmakeText =~ /set\(GOLDBERRY_${name}_REF\s+"/) {
+                problems << "CMakeLists.txt hard-codes GOLDBERRY_${name}_REF;"
+                        + " it should read the catalog instead"
+            }
+        }
+
+        // Every workflow, not just the three that build natively: example.yml
+        // was pinning Blend2D to a floating `master` precisely because nothing
+        // looked at it.
+        workflows.each { workflow ->
+            def text = workflow.text
+            refNames.each { name ->
+                if (text =~ /(?m)^\s*${name}_REF:/) {
+                    problems << "${workflow.name} sets ${name}_REF; the superbuild reads the catalog"
+                }
+                if (text.contains("GOLDBERRY_${name}_REF")) {
+                    problems << "${workflow.name} passes -DGOLDBERRY_${name}_REF; it no longer needs to"
+                }
+            }
+        }
+
+        if (problems) {
+            throw new GradleException(
+                    "Upstream refs must live only in gradle/libs.versions.toml:\n  "
+                            + problems.unique().join('\n  ')
+                            + "\n\nA second copy is a copy that can drift, and a build that"
+                            + " fetches something other than what was tested.")
+        }
+        logger.lifecycle(
+                "Upstream refs live only in the catalog; checked CMake and ${workflows.size()} workflows.")
+    }
+}
+
+tasks.named('check') { dependsOn 'checkPinnedRefs' }
+
+// `ToolResolver` decides which cmake this module runs, and it lives in
+// build-logic -- a separate build, whose tests do not run just because this one
+// does. Wired in here rather than left to `./gradlew -p tooling/build-logic test`,
+// because a test nobody runs is a test that does not hold.
+tasks.named('check') { dependsOn gradle.includedBuild('build-logic').task(':test') }
+
+// --- Host build --------------------------------------------------------------
+
+def cmakeConfigure = tasks.register('cmakeConfigure', Exec) {
+    group = nativeGroup
+    description = "Configures the libgoldberry superbuild for ${hostTarget.id()}."
+
+    dependsOn checkToolchain
+    inputs.dir cmakeSourceDir
+    // The refs are not passed on the command line any more, so the catalog is
+    // an input in its own right: bumping a pin has to reconfigure, or CMake
+    // would keep building the last ref out of its cache. This is what the
+    // per-ref input properties used to do -- same guarantee, one input, and it
+    // covers a ref this build file does not know the name of.
+    inputs.file catalogFile
+    // These two change the generated configuration without changing a single
+    // input file, so without them a retarget would not re-configure.
+    inputs.property 'targetId', hostTarget.id
+    inputs.property 'depsDir', depsDir.map { it.absolutePath }
+    // Toggling this changes what the library can do without changing an input
+    // file, exactly like the two above.
+    inputs.property 'allowDegradedPlatform', allowDegradedPlatform
+    // A different compiler is a different configuration, cache and all.
+    inputs.property 'compiler', msvcExecutable?.absolutePath ?: ''
+
+    // Not `outputs.dir cmakeWorkDir`. That directory used to hold `_deps` as
+    // well -- 7,500-odd files and 350 MB -- and Gradle fingerprinted the lot on
+    // both sides of every run, which is its own several-second silent pause.
+    // These two files are what "configured" actually means.
+    outputs.file cmakeWorkDir.map { it.file('CMakeCache.txt') }
+    outputs.file cmakeWorkDir.map { it.file('build.ninja') }
+
+    // Absolute cmake, and an absolute CMAKE_MAKE_PROGRAM. Handing CMake the Ninja
+    // this build resolved keeps the two agreeing: `checkToolchain` would
+    // otherwise pass on a Ninja found in a conventional directory that CMake,
+    // searching only the PATH, then failed to find.
+    def configureArguments = [
+            '-S', cmakeSourceDir.asFile.absolutePath,
+            '-B', cmakeWorkDir.get().asFile.absolutePath,
+            '-G', 'Ninja',
+            '-DCMAKE_BUILD_TYPE=Release',
+            "-DCMAKE_INSTALL_PREFIX=${installDir.get().asFile.absolutePath}".toString(),
+            "-DGOLDBERRY_TARGET_ID=${hostTarget.id()}".toString(),
+            "-DFETCHCONTENT_BASE_DIR=${depsDir.get().absolutePath}".toString(),
+            // No -DGOLDBERRY_*_REF: the superbuild reads gradle/libs.versions.toml
+            // itself, so there is no second copy of a ref to drift.
+    ]
+    if (allowDegradedPlatform) {
+        // The other half of the property above. Without this the toolchain check
+        // would wave the missing headers through and CMake would stop on them a
+        // minute later, which is a worse version of the same error.
+        configureArguments << '-DGOLDBERRY_REQUIRE_PLATFORM_INTEGRATION=OFF'
+    }
+    if (ninjaExecutable != null) {
+        configureArguments << "-DCMAKE_MAKE_PROGRAM=${ninjaExecutable.absolutePath}".toString()
+    }
+    if (msvcExecutable != null) {
+        // By path, for the reason `msvcExecutable` exists at all: a search would
+        // find MinGW first on a machine that has both.
+        configureArguments.addAll(WindowsToolchain.cmakeArguments(msvcExecutable.toPath()))
+    }
+    // `?: 'cmake'` only to keep configuration from failing when no toolchain is
+    // installed at all -- checkToolchain runs first and reports it properly.
+    commandLine([cmakeExecutable?.absolutePath ?: 'cmake'] + configureArguments)
+
+    // The first configure clones seven repositories and prints nothing useful
+    // while it does. Say so before the silence rather than after it -- being
+    // told "this takes minutes" is the difference between waiting and killing
+    // the build.
+    doFirst {
+        def cache = depsDir.get()
+        if (!new File(cache, 'harfbuzz-src').isDirectory()) {
+            logger.lifecycle("""\
+                Goldberry: first native configure for ${hostTarget.id()}.
+
+                Cloning Blend2D, AsmJit, Yoga, HarfBuzz, SDL3, md4c and libwebp into
+                  ${cache}
+                -- about 330 MB, typically a few minutes on a warm connection.
+
+                The cache survives `./gradlew clean`; `./gradlew :native:libgoldberry:cleanNativeDeps`
+                is what discards it.""".stripIndent())
+        }
+    }
+}
+
+tasks.register('cleanNativeDeps', Delete) {
+    group = nativeGroup
+    description = 'Discards the cached upstream sources, forcing a fresh clone.'
+    delete depsDir
+}
+
+def cmakeBuild = tasks.register('cmakeBuild', Exec) {
+    group = nativeGroup
+    description = "Builds libgoldberry for ${hostTarget.id()}."
+
+    dependsOn cmakeConfigure
+    inputs.dir cmakeSourceDir
+    // The generated configuration, not just the CMake sources: a version bump
+    // re-configures, and re-configuring has to re-link.
+    inputs.files cmakeConfigure
+    outputs.dir installDir
+
+    commandLine cmakeExecutable?.absolutePath ?: 'cmake',
+            '--build', cmakeWorkDir.get().asFile.absolutePath,
+            '--target', 'install'
+}
+
+// --- Packaging (the classifier jars) ----------------------------------------
+// https://goldberry.dev/docs/contributing/releasing.html#where-things-go
+
+nativeTargets.each { target ->
+    tasks.register("nativeJar${target.taskSuffix()}", Jar) {
+        group = nativeGroup
+        description = "Packages libgoldberry for ${target.id()} as a classifier jar."
+
+        archiveBaseName = nativeArtifact
+        archiveClassifier = target.id()
+
+        // A module name of its own per platform, which NativePlatform.moduleName()
+        // spells the same way. Without one, a modular build either splits the
+        // jar onto the class path or derives `goldberry.natives` from all four
+        // file names at once. Nothing requires a platform's module, so it is
+        // read from the module path by ClassifierJar when it is not resolved.
+        manifest {
+            attributes('Automatic-Module-Name': "dev.goldberry.natives.${target.id().replace('-', '_')}")
+        }
+
+        def sourceDir = artifactsDir.map { new File(it, target.id()) }
+        // The layout here is what NativeLibrary.resourcePath() looks for;
+        // NativeLibraryTest asserts the same literal from the Java side.
+        from(sourceDir) {
+            // Both libraries, into one directory: WebviewLibrary.resourcePath()
+            // resolves against the same classifier jar NativeLibrary does,
+            // because one artifact per platform carries whatever that build
+            // produced.
+            include target.library()
+            include target.webview()
+            into "dev/goldberry/natives/${target.id()}"
+        }
+
+        // An empty natives jar is worse than a missing one: it fails at load time
+        // on a user's machine instead of here.
+        doFirst {
+            def library = new File(sourceDir.get(), target.library())
+            if (!library.isFile()) {
+                throw new GradleException(
+                        "No ${target.library()} for ${target.id()} in ${sourceDir.get()}.\n" +
+                                "Build it on a ${target.id()} runner and download it there, " +
+                                "or pass -Pgoldberry.artifactsDir=<dir>.")
+            }
+            // A failure for every target CI builds, because CI builds the web
+            // view for all of them and a jar without it is a lost file. The
+            // `webviewRequired: false` branch is kept for a target whose engine
+            // cannot be built yet: it says so out loud, so that "why has
+            // web-view stopped working" has an answer in the build log.
+            if (!new File(sourceDir.get(), target.webview()).isFile()) {
+                if (target.webviewRequired()) {
+                    throw new GradleException(
+                            "No ${target.webview()} for ${target.id()} in ${sourceDir.get()}.\n" +
+                                    "CI builds it for every target, so it was built and not handed over: " +
+                                    "see the ${target.id()} jobs in the platform workflow and publish.yml.")
+                }
+                logger.lifecycle(
+                        "no ${target.webview()} for ${target.id()}: this jar ships without web view support, " +
+                                "and Capability.WEB_VIEW will be absent for anything using it")
+            }
+        }
+    }
+}
+
+tasks.register('nativeJars') {
+    group = nativeGroup
+    description = 'Packages all four classifier jars from -Pgoldberry.artifactsDir.'
+    dependsOn nativeTargets.collect { "nativeJar${it.taskSuffix()}" }
+}
+
+// The classifier jars ride the `goldberry-natives` publication, but only when a
+// run hands over all four libraries with -Pgoldberry.artifactsDir -- which is
+// `publish.yml`, after every platform's job has uploaded one. Anywhere else there
+// is at most the host's library, and a publication missing three platforms is
+// not a smaller release but a broken one: every jar's `doFirst` above refuses it.
+//
+// All four in one upload, never one per runner. A snapshot's classifiers are
+// listed in the `maven-metadata.xml` its upload writes, so four uploads would
+// leave the metadata naming whichever platform finished last.
+// https://goldberry.dev/docs/contributing/releasing.html#snapshots
+if (providers.gradleProperty('goldberry.artifactsDir').isPresent()) {
+    publishing.publications.withType(MavenPublication).configureEach { publication ->
+        nativeTargets.each { target ->
+            publication.artifact(tasks.named("nativeJar${target.taskSuffix()}"))
+        }
+    }
+}
+
+// Staging step so a local `cmakeBuild` feeds the host's classifier jar without
+// a manual copy.
+def stageHostArtifact = tasks.register('stageHostArtifact', Copy) {
+    group = nativeGroup
+    description = 'Copies the locally built library into the artifacts directory.'
+
+    dependsOn cmakeBuild
+    from(installDir.map { it.dir('lib') }) {
+        include hostTarget.library()
+        // `include` of something the superbuild did not build matches nothing and
+        // copies nothing, which is exactly the behaviour wanted here.
+        include hostTarget.webview()
+    }
+    into artifactsDir.map { new File(it, hostTarget.id()) }
+}
+
+// The host's jar packages whatever is in the artifacts directory, which CI fills
+// by downloading each platform's build and which locally only `stageHostArtifact`
+// fills. Ordered rather than made a dependency: in CI the Linux legs build inside
+// the manylinux container and download the result, and a `cmakeBuild` on the
+// runner would produce a different binary against a different glibc.
+def hostJar = tasks.named("nativeJar${hostTarget.taskSuffix()}") {
+    mustRunAfter stageHostArtifact
+}
+
+// The host's classifier jar, for :example's native image to carry. A
+// configuration rather than a reach into this project's tasks: asking through
+// the dependency graph carries the build dependency, and needs this project to
+// have been configured by nobody.
+// https://goldberry.dev/docs/native.html#why-the-library-is-carried-rather-than-linked
+configurations {
+    hostNativesJar {
+        canBeConsumed = true
+        canBeResolved = false
+        description = 'libgoldberry for this machine, packaged as its classifier jar.'
+    }
+}
+artifacts {
+    hostNativesJar hostJar
+}
+
+// --- Tests -------------------------------------------------------------------
+//
+// `goldberry.native-tests` wires every test task: the library under test is the
+// one named by -Dgoldberry.native.library (or -P), which is how CI verifies the
+// *published* artifact built inside the manylinux container, and otherwise the
+// one `cmakeBuild` makes here. `goldberry.native.required=true` turns the "no
+// library, skip quietly" default into a failure, because a verification job that
+// skips is a green tick over an unverified artifact; `goldberry.webview.required`
+// does the same for the web view library.
+// https://goldberry.dev/docs/contributing/building.html#a-library-built-somewhere-else
+//
+// ALL-UNNAMED rather than the module name for JEP 472, because Gradle runs
+// whitebox tests on the classpath. Consumers of the published artifact use
+// --enable-native-access=dev.goldberry.natives, which is why the module
+// descriptor exists.
+
+// The SDL_GPU tests, on the JVM's first thread, which macOS's Cocoa needs for a
+// GPU device. Without one they skip, as the library's tests do without the
+// library; -Pgoldberry.gpu.required=true makes that a failure on the GPU lane.
+// https://goldberry.dev/docs/contributing/testing.html#the-gpu-tests
+nativeTests.gpuTests('dev.goldberry.natives')
+
+// The present measurements: a real window on the screen, the window-surface path,
+// the switch to a swapchain and back, and a composited frame stage by stage. The
+// numbers are the machine's and the display's.
+nativeTests.probe('gpuPresentProbe', 'dev.goldberry.natives.sdl.gpu.GpuPresentProbe',
+        'Measures window-surface and composited present on a real window.')
+
+// --- Wiring into the root build ----------------------------------------------
+//
+// `./gradlew build` builds libgoldberry for this machine too. "If not already
+// built" comes free: cmakeBuild declares the install directory as its output, so
+// Gradle skips it when it is up to date. `-Pgoldberry.skipNative=true` restores
+// the Java-only build, which the CI Java jobs ask for: a separate job builds the
+// natives properly on each platform, and the Java job exists for fast feedback.
+def skipNative = providers.gradleProperty(NativeTests.SKIP_PROPERTY)
+        .map { Boolean.parseBoolean(it) }
+        .getOrElse(false)
+
+if (skipNative) {
+    logger.info('Goldberry: skipping the native build (-Pgoldberry.skipNative=true)')
+} else {
+    tasks.named('assemble') { dependsOn cmakeBuild }
+}
+
+// ============================================================================
+// No Error Prone here
+// https://goldberry.dev/docs/contributing/testing.html#static-analysis
+//
+// Two reasons, and the second is the one that settles it:
+//
+//  - This module is hand-written FFM bindings -- downcall handles, layout
+//    tables, `@SuppressWarnings("restricted")` and pointers resized against a
+//    verified extent. Almost every check Error Prone has either does not apply
+//    or fires on the idiom the whole module is made of.
+//  - It crashes. `Blend2dContext.contextTransform` makes the plugin throw an
+//    unhandled exception rather than report a finding, and a static analyser
+//    that cannot analyse the file is not a gate.
+//
+// The module is not unchecked: its contract is the layout probe agreeing across
+// four platforms, which is a stronger statement than any of these checks make --
+// the same argument that keeps :native:libgoldberry out of the coverage gates.
+// ============================================================================
+tasks.withType(JavaCompile).configureEach {
+    options.errorprone.enabled = false
+}

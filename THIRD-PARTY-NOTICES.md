@@ -25,7 +25,7 @@ permission notices to travel with it.
 |---|---|---|---|
 | [Blend2D](licenses/blend2d.txt) | Zlib | <https://blend2d.com> | 2D rasterization |
 | [AsmJit](licenses/asmjit.txt) | Zlib | <https://asmjit.com> | JIT backend, pulled in by Blend2D |
-| [SDL3](licenses/sdl3.txt) | Zlib | <https://www.libsdl.org> | Windowing, input, DPI, GPU. **Altered on Linux**: one patch to the PipeWire camera driver, `natives/src/main/cmake/patches/sdl3-pipewire-camera.patch`, marked in the source it changes |
+| [SDL3](licenses/sdl3.txt) | Zlib | <https://www.libsdl.org> | Windowing, input, DPI, GPU. **Altered on Linux**: one patch to the PipeWire camera driver, `native/libgoldberry/src/main/cmake/patches/sdl3-pipewire-camera.patch`, marked in the source it changes |
 | [Yoga](licenses/yoga.txt) | MIT | <https://www.yogalayout.dev> | Flexbox layout |
 | [HarfBuzz](licenses/harfbuzz.txt) | MIT ("Old MIT") | <https://harfbuzz.github.io> | Text shaping |
 | [md4c](licenses/md4c.txt) | MIT | <https://github.com/mity/md4c> | Markdown parser and the HTML5 entity table, behind `goldberry-html` |
@@ -162,7 +162,7 @@ checks the spelling on its Forms screen against one dictionary:
 | Lucide icon metadata | ISC | <https://lucide.dev> | Each icon's categories, from the same pinned archive as the icons ([licence](licenses/lucide.txt)) |
 | [Unicode emoji data](licenses/unicode.txt) | Unicode License v3 | <https://unicode.org/Public/18.0.0/emoji/emoji-test.txt> | Each emoji's group, compiled from `emoji-test.txt` 18.0 |
 | [SCOWL `en_US` Hunspell dictionary](licenses/scowl.txt) | SCOWL permission notice; BSD (affix file) | <https://github.com/en-wl/wordlist/releases/tag/rel-2026.02.25> | The Forms screen's Spelling card checks against it; bundled into the showcase alone, under `dev/goldberry/example/spelling`. No toolkit artifact ships a dictionary |
-| [Unicode CLDR plural rules](licenses/unicode.txt) | Unicode License v3 | <https://github.com/unicode-org/cldr-json/tree/49.0.0> | Every locale's cardinal and ordinal plural rules, extracted from CLDR 49 `plurals.json` and `ordinals.json` into `dev/goldberry/i18n/plurals.txt` by `tools/i18n/extract_plurals.py` |
+| [Unicode CLDR plural rules](licenses/unicode.txt) | Unicode License v3 | <https://github.com/unicode-org/cldr-json/tree/49.0.0> | Every locale's cardinal and ordinal plural rules, extracted from CLDR 49 `plurals.json` and `ordinals.json` into `dev/goldberry/i18n/plurals.txt` by `tooling/tools/i18n/extract_plurals.py` |
 
 ## Not distributed
 
@@ -174,8 +174,8 @@ for completeness, not obligation.
 | JUnit 5/6 | EPL 2.0 | Tests |
 | Gradle | Apache 2.0 | Build |
 | CMake, Ninja | BSD 3-Clause / Apache 2.0 | Native build |
-| DirectXShaderCompiler (DXC) | University of Illinois/NCSA | Compiling `:gpu`'s HLSL to SPIR-V and DXIL (`:gpu:compileShaders`, `docs/gpu-plan.md` D7) |
-| SPIRV-Cross | Apache 2.0 | Translating `:gpu`'s SPIR-V to MSL (the same task) |
+| DirectXShaderCompiler (DXC) | University of Illinois/NCSA | Compiling HLSL to SPIR-V and DXIL (`:optional:gpu:compileShaders`, `docs/gpu-plan.md` D7) |
+| SPIRV-Cross | Apache 2.0 | Translating SPIR-V to MSL (`:optional:gpu:compileShaders`) |
 
 ## Adding a dependency
 

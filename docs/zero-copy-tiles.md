@@ -215,7 +215,7 @@ judges a driver by.
 
 ### Phase 0 — measurements (done 2026-11-22)
 
-- A benchmark in `gpu/src/benchmark`, beside `GpuVideoProbe`, run by the
+- A benchmark in `optional/gpu/src/benchmark`, beside `GpuVideoProbe`, run by the
   benchmark lane: (i) Blend2D paints a fixed UI scene into heap memory and into
   a mapped SDL upload transfer buffer, single- and multi-threaded; (ii)
   `present`'s upload stage at 1080p and 4K with 1%, 10% and 100% of the frame
@@ -229,8 +229,8 @@ judges a driver by.
 
 Exit: the numbers in this document, and D6 answered per driver.
 
-**Results, 2026-11-22.** `UploadPathProbe` (`:gpu:uploadPathProbe`, in
-`gpu/src/benchmark`), run here on the GTX 1660 Ti (driver 610.57, x11) and on
+**Results, 2026-11-22.** `UploadPathProbe` (`:optional:gpu:uploadPathProbe`, in
+`optional/gpu/src/benchmark`), run here on the GTX 1660 Ti (driver 610.57, x11) and on
 lavapipe (Mesa 26.0.8, LLVM 21), 8 processors, 100 samples after 20. Medians in
 ms; "stage" is the UI thread's part, "copied" runs until the GPU's fence
 signalled.
@@ -690,7 +690,7 @@ and Tessera's G-30 answer in `answers-tessera.md`.
     `RasterTextureTest` (both paths, the same bytes, painting before the
     submit, damage bounds, refusals, no leaks) and `TiledBoardGpuTest` (the
     `gpu-board` golden, and a move sends two tiles).
-  - `:gpu:gpuTest` and `:example:gpuTest` are green on the 1660 Ti (x11) and
+  - `:optional:gpu:gpuTest` and `:example:gpuTest` are green on the 1660 Ti (x11) and
     on lavapipe.
   - Goldens retaken for the new card: `gallery-gpu`, `gallery-gpu-drawn`,
     `shell-home`, `screen-forms-{light,dark}.webp` (the sidebar's GPU count),

@@ -47,14 +47,14 @@ sourceSets {
     }
 }
 
-// :core requires :natives for the sdl3 backend. The module graph is what keeps
-// that honest: :natives exports only its wrapper packages, so nothing here can
+// :core requires :native:libgoldberry for the sdl3 backend. The module graph is what keeps
+// that honest: :native:libgoldberry exports only its wrapper packages, so nothing here can
 // reach a MemorySegment even by accident.
 // https://goldberry.dev/docs/overview/architecture.html#the-native-boundary
 dependencies {
-    api project(':natives')
+    api project(':native:libgoldberry')
 
-    // Named here rather than taken through :natives. Logging is not the native
+    // Named here rather than taken through :native:libgoldberry. Logging is not the native
     // layer's to lend, and the build should say so as plainly as module-info
     // does.
     api project(':common')
@@ -67,7 +67,7 @@ dependencies {
 // Inter and JetBrains Mono are the embedded UI and code faces, and Lucide is the
 // icon set. The emoji face is **not** here: Noto Color Emoji ships as
 // `goldberry-emoji`, because an application that never draws an emoji should not
-// carry five megabytes of them. The work is done by :assets — an ordinary Java
+// carry five megabytes of them. The work is done by :tooling:assets — an ordinary Java
 // tool with its own tests — and only invoked here.
 //
 // The archives are cached under ~/.gradle rather than in the project's build

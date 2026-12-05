@@ -24,7 +24,7 @@
 #
 #   docker run --rm -v "$PWD:/src:ro" -w /tmp quay.io/pypa/manylinux_2_28_x86_64 \
 #     bash -c 'dnf install -y <list> && /opt/python/cp312-cp312/bin/pip install cmake ninja \
-#       && PATH=/opt/python/cp312-cp312/bin:$PATH cmake -S /src/natives/src/main/cmake \
+#       && PATH=/opt/python/cp312-cp312/bin:$PATH cmake -S /src/native/libgoldberry/src/main/cmake \
 #          -B /tmp/b -G Ninja -DGOLDBERRY_TARGET_ID=linux-x64'
 #
 # The verify jobs failed on the first run and were reworked: they now download
@@ -206,7 +206,7 @@ jobs:
 
       - name: Configure
         run: |
-          cmake -S natives/src/main/cmake -B build/native \
+          cmake -S native/libgoldberry/src/main/cmake -B build/native \
             -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_INSTALL_PREFIX=$PWD/build/install \
@@ -286,7 +286,7 @@ jobs:
       - name: Configure
         run: |
           set -o pipefail
-          cmake -S natives/src/main/cmake -B build/native \
+          cmake -S native/libgoldberry/src/main/cmake -B build/native \
             -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
             -DGOLDBERRY_TARGET_ID=${{ matrix.target }} \
@@ -374,13 +374,13 @@ jobs:
       # library, checks its ABI and binds every call, and fails rather than
       # skips if it cannot.
       - run: |
-          ./gradlew :natives:test --no-daemon \
+          ./gradlew :native:libgoldberry:test --no-daemon \
             -Dgoldberry.native.library="$PWD/native-lib/libgoldberry.so" \
             -Dgoldberry.native.required=true \
             -Dgoldberry.webview.required=true
 
-      # The whole `:core`, `:widgets` and `:html` suites against the real library, not
-      # just the golden images. Everything that needs a rasterizer skips in the
+      # The complete core, widget and Markdown suites against the real library.
+      # Everything that needs a rasterizer skips in the
       # `java` job by design -- it builds no native library -- so this is the
       # only place those tests run at all: the frame loop, pointer plumbing,
       # damage, text metrics, and every golden image including the controls'.
@@ -391,7 +391,7 @@ jobs:
       # by more than a rounding step, this is where it surfaces.
       - name: Core, widget, Markdown and emoji tests, and the golden images
         run: |
-          ./gradlew :core:test :widgets:test :html:test :emoji:test --no-daemon \
+          ./gradlew :core:test :widgets:test :optional:html:test :optional:emoji:test --no-daemon \
             -Dgoldberry.native.library="$PWD/native-lib/libgoldberry.so" \
             -Dgoldberry.native.required=true
 
@@ -419,15 +419,15 @@ jobs:
           test -n "$icd" || { echo "::error::no lavapipe ICD in /usr/share/vulkan/icd.d"; exit 1; }
           export VK_DRIVER_FILES="$icd" VK_ICD_FILENAMES="$icd"
           vulkaninfo --summary
-          ./gradlew :natives:gpuTest :gpu:gpuTest --no-daemon \
+          ./gradlew :native:libgoldberry:gpuTest :optional:gpu:gpuTest --no-daemon \
             -Dgoldberry.native.library="$PWD/native-lib/libgoldberry.so" \
             -Dgoldberry.native.required=true \
             -Dgoldberry.gpu.required=true \
             -Dgoldberry.gpu.videoDriver=offscreen
 
-      # The ray tracer, on lavapipe too. It makes a Vulkan device of its own
-      # rather than SDL's, so its tests are in `:gpu:test`, not the GPU lane,
-      # and skip wherever no device has the ray-tracing extensions. Lavapipe
+      # The ray tracer makes its own Vulkan device on lavapipe. Its tests run
+      # in `:optional:gpu:test` and skip when no device has the ray-tracing
+      # extensions. Lavapipe
       # has them since Mesa 24.1, and noble's updates carry 25.2, so the step
       # prints what this runner's lavapipe has and requires the tests where it
       # has both. Where it lacks one, the tests skip with a notice that says
@@ -461,7 +461,7 @@ jobs:
             echo "::notice::$device on ${{ matrix.target }} crashes building acceleration structures, and the ray tracer refuses it; the ray-tracing tests skip"
             required=false
           fi
-          ./gradlew :gpu:test --tests 'dev.goldberry.gpu.raytrace.*' --no-daemon \
+          ./gradlew :optional:gpu:test --tests 'dev.goldberry.gpu.raytrace.*' --no-daemon \
             -Dgoldberry.native.library="$PWD/native-lib/libgoldberry.so" \
             -Dgoldberry.raytracing.device=llvmpipe \
             -Dgoldberry.raytracing.required=$required
@@ -472,10 +472,10 @@ jobs:
           name: gpu-test-summary-${{ matrix.target }}
           # A JVM that dies in a driver leaves its stack in hs_err_pid*.log.
           path: |
-            natives/build/gpu-test/summary.txt
-            gpu/build/gpu-test/summary.txt
-            natives/hs_err_pid*.log
-            gpu/hs_err_pid*.log
+            native/libgoldberry/build/gpu-test/summary.txt
+            optional/gpu/build/gpu-test/summary.txt
+            native/libgoldberry/hs_err_pid*.log
+            optional/gpu/hs_err_pid*.log
           if-no-files-found: ignore
 
       # The example's own tests -- its goldens, its gallery order, its screen
@@ -535,8 +535,8 @@ jobs:
           path: |
             core/build/golden-failures
             widgets/build/golden-failures
-            html/build/golden-failures
-            emoji/build/golden-failures
+            optional/html/build/golden-failures
+            optional/emoji/build/golden-failures
             example/build/golden-failures
           if-no-files-found: ignore
 

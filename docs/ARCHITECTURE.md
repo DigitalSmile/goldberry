@@ -69,6 +69,65 @@ Non-goals for v1: mobile/touch profiles, embedded HTML, RTL text layout, full IM
 └────────────────────────────┴───────────────────────────┘
 ```
 
+### Native projects
+
+The `:native` Gradle project groups three children under `native/`.
+
+| Gradle project | Role | Published identity |
+|---|---|---|
+| `:native:libgoldberry` | FFM bindings and the CMake build of the desktop and raster libraries | `dev.goldberry:goldberry-natives`, platform classifiers and the `dev.goldberry.natives` JPMS module |
+| `:native:weaver` | Bytecode generation for widget catalogs and ahead-of-time model binding | `dev.goldberry:goldberry-weaver` |
+| `:native:gradle-plugin` | Gradle integration that resolves and runs the weaver | `dev.goldberry.weave` plugin ID |
+
+Core and native-backed widgets depend on the bindings project. Goldberry's
+build invokes the weaver from a dedicated build configuration. The published
+plugin resolves the weaver by Maven coordinate in application builds.
+[ADR-0759](snapshot/adr/0759-native-bindings-and-build-tools-share-a-gradle-parent.md)
+
+### Distribution and assets
+
+The `:tooling` parent groups the build and release support under `tooling/`.
+
+| Checkout directory | Role |
+|---|---|
+| `tooling/assets/` | `:tooling:assets` prepares resources for core, emoji and the Showcase on a dedicated tool classpath |
+| `tooling/bom/` | `:tooling:bom` publishes `goldberry-bom` as a Java platform of version constraints |
+| `tooling/toolkit/` | `:tooling:toolkit` publishes the `goldberry` umbrella with base dependencies and optional POM entries |
+| `tooling/build-logic/` | The `:build-logic` included build provides the convention plugins and repository checks |
+| `tooling/config/` | Configuration for PMD, SpotBugs, Qodana and CodeQL |
+| `tooling/tools/` | Generators, contributor scripts and their documentation |
+
+Gradle's platform and Java library plugins require separate projects.
+The asset tool has its own classpath because core uses it during resource
+processing and toolkit depends on core. The conventions stay in an
+included build so Gradle can resolve them during plugin management.
+[ADR-0760](snapshot/adr/0760-repository-tooling-shares-a-gradle-parent.md)
+
+### Optional modules
+
+The `:optional` Gradle project groups eight opt-in libraries under `optional/`.
+The base runtime follows `:widgets` → `:core` → `:native:libgoldberry` → `:common`,
+with a direct `:core` → `:common` edge. The base projects have no production
+dependency on the opt-in libraries.
+
+| Optional Gradle project | Goldberry API dependencies | Other Goldberry dependencies |
+|---|---|---|
+| `:optional:camera` | `:optional:media` | `:common` and `:native:libgoldberry` as `implementation`, `:optional:gpu` as `compileOnly` |
+| `:optional:emoji` | `:core` | |
+| `:optional:gpu` | `:core` and `:widgets` | `:native:libgoldberry` as `implementation` |
+| `:optional:html` | `:widgets` | `:native:libgoldberry` as `implementation` |
+| `:optional:media` | `:widgets` | `:common` and `:native:libgoldberry` as `implementation`, `:optional:gpu` as `compileOnly` |
+| `:optional:mic` | `:widgets` | `:common` and `:native:libgoldberry` as `implementation` |
+| `:optional:spell` | `:core` | `:common` as `implementation` |
+| `:optional:vector` | `:core` and `:widgets` | `:common` as `implementation` |
+
+Media declares `requires transitive static dev.goldberry.gpu` so clients can
+use its GPU-facing API when the GPU module is resolved. Media playback and
+camera capture can run with GPU absent. `:example` uses all eight opt-ins and
+loads spelling as a runtime service. The BOM manages each artifact's version,
+and the toolkit POM marks each of the eight libraries as optional.
+[ADR-0758](snapshot/adr/0758-optional-libraries-share-a-gradle-parent.md)
+
 ### 2.1 Package map
 
 A package is named for the **part its contents play**, not for the library or

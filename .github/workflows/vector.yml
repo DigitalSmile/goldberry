@@ -10,10 +10,10 @@
 # the Linux targets inside the manylinux_2_28 container that pins the glibc
 # floor, as media.yml does; macOS on the arm64 runner; Windows with MinGW-w64
 # from MSYS2's UCRT64 environment, the toolchain the media library shares.
-# `test` then runs :vector's check on a plain runner with a JDK against the
+# `test` runs :optional:vector:check on a plain runner with a JDK against the
 # artifact. All four targets, which a release of goldberry-vector needs: the
 # library for each rides it as a `natives-<target>` classifier, and a release
-# refuses to go with one missing (vector/build.gradle).
+# refuses to go with one missing (optional/vector/build.gradle).
 #
 # And `sanitizer`: the library built again with AddressSanitizer compiled into
 # ThorVG, and every test that hands it a document -- the robustness tests'
@@ -29,7 +29,7 @@ name: Vector
 on:
   pull_request:
     paths:
-      - 'vector/**'
+      - 'optional/vector/**'
       - 'gradle/libs.versions.toml'
       - '.github/workflows/vector.yml'
   workflow_call:
@@ -68,8 +68,8 @@ jobs:
 
       - uses: actions/cache@v4
         with:
-          path: vector/.deps/${{ matrix.target }}
-          key: vector-deps-${{ matrix.target }}-${{ hashFiles('gradle/libs.versions.toml', 'vector/src/main/cmake/**') }}
+          path: optional/vector/.deps/${{ matrix.target }}
+          key: vector-deps-${{ matrix.target }}-${{ hashFiles('gradle/libs.versions.toml', 'optional/vector/src/main/cmake/**') }}
 
       # AlmaLinux 8's cmake is older than the 3.28 the superbuild requires, so
       # cmake, ninja and meson come from pip; git from dnf, with media.yml's
@@ -113,12 +113,12 @@ jobs:
       - name: Configure and build (Linux, macOS)
         if: runner.os != 'Windows'
         run: |
-          cmake -S vector/src/main/cmake -B build/vector \
+          cmake -S optional/vector/src/main/cmake -B build/vector \
             -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_INSTALL_PREFIX=$PWD/build/vector-install \
             -DGOLDBERRY_TARGET_ID=${{ matrix.target }} \
-            -DGOLDBERRY_VECTOR_DEPS_DIR=$PWD/vector/.deps/${{ matrix.target }}
+            -DGOLDBERRY_VECTOR_DEPS_DIR=$PWD/optional/vector/.deps/${{ matrix.target }}
           cmake --build build/vector --target install
 
       - name: Configure and build (Windows)
@@ -126,19 +126,19 @@ jobs:
         shell: msys2 {0}
         run: |
           git config --global core.autocrlf false
-          cmake -S vector/src/main/cmake -B build/vector \
+          cmake -S optional/vector/src/main/cmake -B build/vector \
             -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++ \
             -DCMAKE_INSTALL_PREFIX=$PWD/build/vector-install \
             -DGOLDBERRY_TARGET_ID=${{ matrix.target }} \
-            -DGOLDBERRY_VECTOR_DEPS_DIR=$PWD/vector/.deps/${{ matrix.target }}
+            -DGOLDBERRY_VECTOR_DEPS_DIR=$PWD/optional/vector/.deps/${{ matrix.target }}
           cmake --build build/vector --target install
 
       # When ThorVG's meson setup stops, the reason is in its log.
       - name: What meson saw
         if: failure()
-        run: tail -n 80 vector/.deps/${{ matrix.target }}/thorvg-build/meson-logs/meson-log.txt 2>/dev/null || true
+        run: tail -n 80 optional/vector/.deps/${{ matrix.target }}/thorvg-build/meson-logs/meson-log.txt 2>/dev/null || true
 
       - name: Check the glibc floor
         if: runner.os == 'Linux'
@@ -189,9 +189,9 @@ jobs:
       # skips: a verification job that skips is a green tick over nothing.
       # `check` includes the natives-jar test, which packages this directory,
       # and the robustness tests at their default rounds.
-      - name: Test :vector against it
+      - name: Test :optional:vector against it
         run: >-
-          ./gradlew :vector:check
+          ./gradlew :optional:vector:check
           -Pgoldberry.skipNative=true -Pgoldberry.vector.required=true
           -Pgoldberry.vector.libdir="${{ github.workspace }}/vector-natives" --no-daemon
 
@@ -228,8 +228,8 @@ jobs:
       # never be linked from it.
       - uses: actions/cache@v4
         with:
-          path: vector/.deps/linux-x64-asan
-          key: vector-deps-linux-x64-asan-${{ hashFiles('gradle/libs.versions.toml', 'vector/src/main/cmake/**') }}
+          path: optional/vector/.deps/linux-x64-asan
+          key: vector-deps-linux-x64-asan-${{ hashFiles('gradle/libs.versions.toml', 'optional/vector/src/main/cmake/**') }}
 
       - name: Install the tools
         run: sudo apt-get update && sudo apt-get install -y ninja-build meson
@@ -238,7 +238,7 @@ jobs:
       # the sanitized build. `sanitizerReport` runs after it either way.
       - name: Build the sanitizer library and run the lane
         run: >-
-          ./gradlew :vector:nativesBuildAsan :vector:sanitizerTest
+          ./gradlew :optional:vector:nativesBuildAsan :optional:vector:sanitizerTest
           -Pgoldberry.skipNative=true --no-daemon
 
       - name: Keep the sanitizer's reports
@@ -246,5 +246,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: vector-sanitizer-reports
-          path: vector/build/sanitizer/
+          path: optional/vector/build/sanitizer/
           if-no-files-found: ignore

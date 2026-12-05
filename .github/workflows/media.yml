@@ -12,8 +12,8 @@
 # Linux targets inside the manylinux_2_28 container that pins the glibc floor,
 # as linux.yml builds libgoldberry; macOS on the arm64 runner; Windows with
 # MinGW-w64 from MSYS2's UCRT64 environment, the one toolchain libvpx's
-# configure and the rest all accept. `test` then runs :media's check on a plain
-# runner with a JDK against the artifact. All four targets, which a release of
+# configure and the rest all accept. `test` runs :optional:media:check on a
+# plain runner with a JDK against the artifact. All four targets, which a release of
 # goldberry-media needs: the library for each rides it as a `natives-<target>`
 # classifier, and a release refuses to go with one missing.
 #
@@ -31,7 +31,7 @@ name: Media
 on:
   pull_request:
     paths:
-      - 'media/**'
+      - 'optional/media/**'
       - 'gradle/libs.versions.toml'
       - '.github/workflows/media.yml'
   workflow_call:
@@ -74,8 +74,8 @@ jobs:
 
       - uses: actions/cache@v4
         with:
-          path: media/.deps/${{ matrix.target }}
-          key: media-deps-${{ matrix.target }}-${{ hashFiles('gradle/libs.versions.toml', 'media/src/main/cmake/**') }}
+          path: optional/media/.deps/${{ matrix.target }}
+          key: media-deps-${{ matrix.target }}-${{ hashFiles('gradle/libs.versions.toml', 'optional/media/src/main/cmake/**') }}
 
       # AlmaLinux 8's cmake is older than the 3.28 the superbuild requires, so
       # cmake, ninja and meson come from pip; nasm, make and git from dnf.
@@ -123,12 +123,12 @@ jobs:
       - name: Configure and build (Linux, macOS)
         if: runner.os != 'Windows'
         run: |
-          cmake -S media/src/main/cmake -B build/media \
+          cmake -S optional/media/src/main/cmake -B build/media \
             -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_INSTALL_PREFIX=$PWD/build/media-install \
             -DGOLDBERRY_TARGET_ID=${{ matrix.target }} \
-            -DGOLDBERRY_MEDIA_DEPS_DIR=$PWD/media/.deps/${{ matrix.target }}
+            -DGOLDBERRY_MEDIA_DEPS_DIR=$PWD/optional/media/.deps/${{ matrix.target }}
           cmake --build build/media --target install
 
       - name: Configure and build (Windows)
@@ -138,13 +138,13 @@ jobs:
           # libvpx's configure is a shell script, and with CRLF checkouts it is
           # not one sh can run.
           git config --global core.autocrlf false
-          cmake -S media/src/main/cmake -B build/media \
+          cmake -S optional/media/src/main/cmake -B build/media \
             -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++ \
             -DCMAKE_INSTALL_PREFIX=$PWD/build/media-install \
             -DGOLDBERRY_TARGET_ID=${{ matrix.target }} \
-            -DGOLDBERRY_MEDIA_DEPS_DIR=$PWD/media/.deps/${{ matrix.target }} \
+            -DGOLDBERRY_MEDIA_DEPS_DIR=$PWD/optional/media/.deps/${{ matrix.target }} \
             -DGOLDBERRY_SH=/usr/bin/sh -DGOLDBERRY_MAKE=/usr/bin/make
           cmake --build build/media --target install
 
@@ -152,8 +152,8 @@ jobs:
       - name: What the configure steps saw
         if: failure()
         run: |
-          tail -n 60 media/.deps/${{ matrix.target }}/libvpx-build/config.log 2>/dev/null || true
-          tail -n 60 media/.deps/${{ matrix.target }}/dav1d-build/meson-logs/meson-log.txt 2>/dev/null || true
+          tail -n 60 optional/media/.deps/${{ matrix.target }}/libvpx-build/config.log 2>/dev/null || true
+          tail -n 60 optional/media/.deps/${{ matrix.target }}/dav1d-build/meson-logs/meson-log.txt 2>/dev/null || true
 
       - name: Check the glibc floor
         if: runner.os == 'Linux'
@@ -228,9 +228,9 @@ jobs:
       # A codec the system has no decoder for skips (Windows Server has none for
       # HEVC, AC-3 or E-AC-3), and so does a test for another system's decoders,
       # since the flag fails a test only on its own system.
-      - name: Test :media against it
+      - name: Test :optional:media against it
         run: >-
-          ./gradlew :media:check
+          ./gradlew :optional:media:check
           -Pgoldberry.skipNative=true -Pgoldberry.media.required=true
           -Pgoldberry.media.libdir="${{ github.workspace }}/media-natives"
           -Pgoldberry.platform.required=${{ matrix.platform-required }} --no-daemon
@@ -253,8 +253,8 @@ jobs:
       # must never be linked from them or they from it.
       - uses: actions/cache@v4
         with:
-          path: media/.deps/linux-x64-asan
-          key: media-deps-linux-x64-asan-${{ hashFiles('gradle/libs.versions.toml', 'media/src/main/cmake/**') }}
+          path: optional/media/.deps/linux-x64-asan
+          key: media-deps-linux-x64-asan-${{ hashFiles('gradle/libs.versions.toml', 'optional/media/src/main/cmake/**') }}
 
       # The runner has CMake and GCC with its libasan; the rest of the
       # superbuild's tools come from apt.
@@ -267,7 +267,7 @@ jobs:
       # whatever the sanitizer wrote.
       - name: Build the sanitizer library and run the lane
         run: >-
-          ./gradlew :media:nativesBuildAsan :media:sanitizerTest
+          ./gradlew :optional:media:nativesBuildAsan :optional:media:sanitizerTest
           -Pgoldberry.skipNative=true --no-daemon
 
       - name: Keep the sanitizer's reports
@@ -275,5 +275,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: media-sanitizer-reports
-          path: media/build/sanitizer/
+          path: optional/media/build/sanitizer/
           if-no-files-found: ignore

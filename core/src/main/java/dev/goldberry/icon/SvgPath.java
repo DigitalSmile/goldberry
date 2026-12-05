@@ -34,7 +34,7 @@ import dev.goldberry.paint.Path;
 ///
 /// Malformed input is refused with an `IllegalArgumentException` rather than
 /// half-drawn. The icon set is a pinned, checksummed archive compiled by
-/// `:assets`, so a parse failure means the compiler emitted something this
+/// `:tooling:assets`, so a parse failure means the compiler emitted something this
 /// cannot read, which is a build problem worth hearing about, not a glyph to
 /// skip. Stateless and safe to call from any thread.
 ///

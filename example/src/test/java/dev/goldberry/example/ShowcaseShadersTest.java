@@ -33,7 +33,7 @@ class ShowcaseShadersTest {
     void compiledFromTheseSources() throws IOException, NoSuchAlgorithmException {
         var manifest = new Properties();
         try (var in = Cube.class.getResourceAsStream("shaders.properties")) {
-            assertNotNull(in, "shaders.properties is missing: run ./gradlew :gpu:compileShaders");
+            assertNotNull(in, "shaders.properties is missing: run ./gradlew :optional:gpu:compileShaders");
             manifest.load(in);
         }
         var sources = new TreeSet<String>();
@@ -47,7 +47,7 @@ class ShowcaseShadersTest {
                 assertEquals(
                         manifest.getProperty(name + ".sha256"),
                         digest,
-                        file + " changed since it was compiled: run ./gradlew :gpu:compileShaders");
+                        file + " changed since it was compiled: run ./gradlew :optional:gpu:compileShaders");
                 for (var format : new String[] {".spv", ".dxil", ".msl"}) {
                     assertNotNull(Cube.class.getResource(name + format), name + format + " is missing");
                 }

@@ -1,0 +1,26 @@
+{
+  "comment": [
+    "What :optional:media ships that is read as a resource, declared by glob rather than",
+    "traced.",
+    "",
+    "`media/view/media.css`, the four widgets' stylesheet, which :core reads out",
+    "of the package module-info opens to it. Declared by hand here, beside the",
+    "file `:optional:media:foreignMetadata` generates from the bindings into",
+    "goldberry-media/: that one owns the foreign calls and the natives jar's",
+    "glob, and two files at one path would collide in the jar.",
+    "",
+    "The showcase traces a run that opens the Audio and Video tabs, so its image",
+    "had the stylesheet anyway -- luck, which is not to be built on.",
+    "",
+    "And the one class `GpuVideo` looks up by name to learn whether :optional:gpu is",
+    "here: unregistered, an image would always answer no, and draw",
+    "video on the CPU. An image built without :optional:gpu has no such class, and the",
+    "lookup fails as it should."
+  ],
+  "reflection": [
+    { "type": "dev.goldberry.gpu.video.VideoLayer" }
+  ],
+  "resources": [
+    { "module": "dev.goldberry.media", "glob": "dev/goldberry/media/view/*.css" }
+  ]
+}

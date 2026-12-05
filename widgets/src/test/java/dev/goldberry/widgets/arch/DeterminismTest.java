@@ -154,7 +154,7 @@ class DeterminismTest {
                 .orShould()
                 .callMethod(Throwable.class, "printStackTrace")
                 .because("a library that writes to stdout has taken a decision"
-                        + " belonging to the application. :assets is a build-time tool"
+                        + " belonging to the application. :tooling:assets is a build-time tool"
                         + " whose console output IS its product")
                 .check(classes);
     }

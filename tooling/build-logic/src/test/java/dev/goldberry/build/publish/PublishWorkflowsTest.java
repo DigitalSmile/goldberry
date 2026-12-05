@@ -1,0 +1,185 @@
+package dev.goldberry.build.publish;
+
+import dev.goldberry.build.repository.Repository;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
+
+import java.util.regex.Pattern;
+
+import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * The shape of the publishing workflows -- Central is fed once per run, by
+ * {@code publish.yml} alone -- held as text.
+ *
+ * <p>Each rule here is one that fails quietly when broken. A per-OS workflow that
+ * regains its {@code push} trigger builds every native library twice per commit
+ * and turns nothing red. A second publisher of snapshots races the first and
+ * leaves Central's {@code maven-metadata.xml} listing one platform's classifier
+ * jar -- which is a resolution failure on a consumer's machine, days later.
+ */
+@DisplayName("the publishing workflows")
+class PublishWorkflowsTest {
+
+    /** A top-level {@code push:} trigger, indented under {@code on:}. */
+    private static final Pattern PUSH_TRIGGER = Pattern.compile("(?m)^  push:");
+
+    @ParameterizedTest(name = "{0} is not triggered by a push")
+    @ValueSource(strings = {"linux.yml", "macos.yml", "windows.yml"})
+    @DisplayName("the per-OS workflows run on a push only through snapshot.yml")
+    void perOsWorkflowsHaveNoPushTrigger(String name) {
+        var text = Repository.workflow(name);
+        assertAll(
+                () -> assertFalse(PUSH_TRIGGER.matcher(text).find(),
+                        name + " has a push trigger; snapshot.yml already runs it on every push to master"),
+                () -> assertTrue(text.contains("workflow_call:"), name + " must stay callable"),
+                () -> assertTrue(text.contains("pull_request:"), name + " must still gate pull requests"));
+    }
+
+    @ParameterizedTest(name = "{0} builds and tests its library in one Gradle job")
+    @CsvSource({"macos.yml, macos-aarch64", "windows.yml, windows-x64"})
+    @DisplayName("macOS and Windows build libgoldberry through Gradle and upload the one the tests passed against")
+    void platformsBuildThroughGradle(String name, String target) {
+        var text = Repository.workflow(name);
+        var build = text.indexOf("./gradlew :native:libgoldberry:cmakeBuild");
+        var tests = text.indexOf("./gradlew build");
+        var upload = text.indexOf("name: native-" + target);
+        assertAll(
+                () -> assertTrue(build >= 0, name + " needs :native:libgoldberry:cmakeBuild"),
+                () -> assertFalse(text.contains("cmake -S"), name + " configures CMake itself again"),
+                () -> assertFalse(text.contains("download-artifact"), name + " tests a library it downloaded"),
+                () -> assertTrue(text.contains("-Pgoldberry.native.required=true"), name + " lets a test skip"),
+                () -> assertTrue(build < tests && tests < upload,
+                        name + " must build, then test, then upload native-" + target + " for publish.yml"));
+    }
+
+    @ParameterizedTest(name = "{0} calls publish.yml")
+    @ValueSource(strings = {"snapshot.yml", "release.yml"})
+    @DisplayName("snapshots and releases go through the one publishing workflow")
+    void callersUseTheReusableWorkflow(String name) {
+        var text = Repository.workflow(name);
+        assertAll(
+                () -> assertTrue(text.contains("uses: ./.github/workflows/publish.yml"), name),
+                () -> assertTrue(text.contains("secrets: inherit"),
+                        name + " must hand its secrets to publish.yml, or Central sees no credentials"));
+    }
+
+    @Test
+    @DisplayName("publish.yml builds every platform before it publishes anything")
+    void publishBuildsEveryPlatform() {
+        var text = Repository.workflow("publish.yml");
+        assertAll(
+                () -> assertTrue(text.contains("uses: ./.github/workflows/linux.yml")),
+                () -> assertTrue(text.contains("uses: ./.github/workflows/macos.yml")),
+                () -> assertTrue(text.contains("uses: ./.github/workflows/windows.yml")),
+                // libgoldberry-media for goldberry-media's classifiers.
+                () -> assertTrue(text.contains("uses: ./.github/workflows/media.yml")),
+                // libgoldberry-vector for goldberry-vector's.
+                () -> assertTrue(text.contains("uses: ./.github/workflows/vector.yml")),
+                () -> assertTrue(text.contains("needs: [linux, windows, macos, media, vector]")),
+                () -> assertTrue(text.contains("-Pgoldberry.media.artifactsDir=")),
+                () -> assertTrue(text.contains("-Pgoldberry.vector.artifactsDir=")),
+                () -> assertTrue(text.contains("publishToMavenCentral")));
+    }
+
+    @Test
+    @DisplayName("the shared Media build fetches the pinned Theora tag from Xiph's mirror")
+    void mediaFetchesTheoraFromTheMirror() {
+        var superbuild = Repository.read("optional/media/src/main/cmake/CMakeLists.txt");
+        var theora = Pattern.compile(
+                "(?s)FetchContent_Declare\\(theora\\b(.*?)\\)");
+        assertTrue(theora.matcher(superbuild).results().anyMatch(source ->
+                        source.group(1).contains("GIT_REPOSITORY https://github.com/xiph/theora.git")
+                                && source.group(1).contains("GIT_TAG ${GOLDBERRY_THEORA_REF}")),
+                "the Theora checkout must use the verified Xiph mirror and the catalog pin");
+    }
+
+    @ParameterizedTest(name = "{0} is fetched from Xiph's mirror")
+    @CsvSource({"opus, OPUS", "ogg, OGG", "vorbis, VORBIS", "flac, FLAC"})
+    @DisplayName("the shared Media build uses Xiph's mirrors for the pinned codec archives")
+    void mediaFetchesXiphCodecsFromMirrors(String codec, String pin) {
+        var superbuild = Repository.read("optional/media/src/main/cmake/CMakeLists.txt");
+        var checkout = "goldberry_source(%s https://github.com/xiph/%s.git ${GOLDBERRY_%s_REF}"
+                .formatted(codec, codec, pin);
+        assertTrue(superbuild.contains(checkout), () -> codec + " must use the verified Xiph mirror and catalog pin");
+    }
+
+    @Test
+    @DisplayName("exactly one workflow publishes to Maven Central")
+    void oneCentralPublisher() {
+        for (var name : new String[]{"linux.yml", "macos.yml", "windows.yml", "showcase.yml",
+                "snapshot.yml", "release.yml", "nightly.yml", "benchmarks.yml", "codeql.yml", "qodana.yml"}) {
+            assertFalse(Repository.workflow(name).contains("publishToMavenCentral"),
+                    name + " publishes to Central; only publish.yml may");
+        }
+    }
+
+    @Test
+    @DisplayName("the showcase is a release artifact: built on a tag or by hand, attached to the release")
+    void showcaseIsAReleaseArtifact() {
+        var text = Repository.workflow("showcase.yml");
+        assertAll(
+                () -> assertTrue(text.contains("tags: ['v*']"), "a v* tag builds it"),
+                () -> assertTrue(text.contains("workflow_dispatch:"), "and so does a manual run"),
+                () -> assertFalse(text.contains("branches:"), "a push to a branch does not"),
+                () -> assertFalse(text.contains("pull_request:"), "nor does a pull request"),
+                () -> assertTrue(text.contains("gh release upload"), "the binaries go on the GitHub Release"),
+                () -> assertTrue(text.contains("startsWith(github.ref, 'refs/tags/v')"),
+                        "and only a tag has a release to attach them to"));
+    }
+
+    @ParameterizedTest(name = "the native showcase embeds {0}")
+    @ValueSource(strings = {"media", "vector"})
+    @DisplayName("the showcase builds and downloads the same-run library for its target")
+    void showcaseEmbedsNativeLibraries(String library) {
+        var workflow = Repository.workflow("showcase.yml");
+        assertAll(
+                () -> assertTrue(workflow.contains("uses: ./.github/workflows/" + library + ".yml")),
+                () -> assertTrue(workflow.contains("needs: [media, vector]")),
+                () -> assertTrue(workflow.contains("name: " + library + "-natives-${{ matrix.target }}")),
+                () -> assertTrue(workflow.contains("-Pgoldberry." + library + ".libdir=")));
+    }
+
+    @Test
+    @DisplayName("the showcase verifies the executable can load the embedded libraries before uploading it")
+    void showcaseVerifiesItsEmbeddedLibraries() {
+        var workflow = Repository.workflow("showcase.yml");
+        var build = workflow.indexOf("./gradlew :example:nativeImage --");
+        var verify = workflow.indexOf("run: ./\"$IMAGE\" --verify-native-libraries");
+        var upload = workflow.indexOf("uses: actions/upload-artifact");
+
+        assertTrue(build >= 0 && build < verify && verify < upload,
+                "The showcase must build, verify and upload in that order");
+    }
+
+    @Test
+    @DisplayName("nothing goes to GitHub Packages, and no jlink image is built")
+    void noPackagesAndNoJlink() {
+        var showcase = Repository.workflow("showcase.yml");
+        var example = Repository.read("example/build.gradle");
+        assertAll(
+                () -> assertFalse(showcase.contains("packages: write"), "showcase.yml asks to write packages"),
+                () -> assertFalse(showcase.contains("maven.pkg.github.com")),
+                () -> assertFalse(showcase.contains("showcaseImage") || showcase.contains("jlinkImage")),
+                () -> assertFalse(example.contains("maven-publish"), "the example applies maven-publish"),
+                () -> assertFalse(example.contains("maven.pkg.github.com")),
+                () -> assertFalse(example.contains("jlinkImage")));
+    }
+
+    @Test
+    @DisplayName("example.yml stays retired: the Linux verify leg runs the example's tests instead")
+    void exampleIsFolded() {
+        assertAll(
+                () -> assertFalse(Repository.exists(".github/workflows/example.yml"),
+                        "example.yml is back; it was folded into showcase.yml, and then into linux.yml"),
+                () -> assertTrue(Repository.workflow("linux.yml").contains(":example:build"),
+                        "linux.yml's verify leg must run the example's tests against the library"),
+                () -> assertFalse(Repository.workflow("showcase.yml").contains(":example:build"),
+                        "showcase.yml runs only on a tag now, so the example's tests cannot live there"));
+    }
+}

@@ -11,7 +11,7 @@
 # hardware. On a real macOS runner the question does not arise.
 #
 # **One job.** Gradle builds libgoldberry the way it does on a laptop --
-# `:natives:cmakeBuild`, with the arguments `natives/build.gradle` holds and
+# `:native:libgoldberry:cmakeBuild`, with the arguments `native/libgoldberry/build.gradle` holds and
 # nowhere else -- and then runs the whole build against it. There used to be
 # three jobs here: a Java build without the library, a CMake build with the
 # arguments written out a second time, and a verify job that downloaded the
@@ -68,12 +68,12 @@ jobs:
       - name: Cache the upstream sources
         uses: actions/cache@v4
         with:
-          path: natives/.deps/macos-aarch64/*-src
+          path: native/libgoldberry/.deps/macos-aarch64/*-src
           key: natives-sources-macos-aarch64-${{ hashFiles('gradle/libs.versions.toml') }}
           restore-keys: natives-sources-macos-aarch64-
 
       - name: Build libgoldberry
-        run: ./gradlew :natives:cmakeBuild --no-daemon
+        run: ./gradlew :native:libgoldberry:cmakeBuild --no-daemon
 
       # Every published natives jar carries the web view. Here it costs nothing
       # to build: WKWebView is a system framework, and CMake builds
@@ -82,7 +82,7 @@ jobs:
       # which `WebViews.isAvailable()` is false.
       - name: Check the web view library
         run: |
-          lib=natives/build/native/macos-aarch64/install/lib/libgoldberry-webview.dylib
+          lib=native/libgoldberry/build/native/macos-aarch64/install/lib/libgoldberry-webview.dylib
           test -f "$lib" || { echo "::error::no $lib: the macOS natives jar would ship without web-view"; exit 1; }
           nm -gU "$lib" | grep -q ' _goldberry_webview_create$' \
             || { echo "::error::$lib does not export goldberry_webview_create"; exit 1; }
@@ -94,7 +94,7 @@ jobs:
       # environment would raise it for the whole dylib, and nothing else would say.
       - name: Check the oldest macOS the libraries load on
         run: |
-          for lib in natives/build/native/macos-aarch64/install/lib/*.dylib; do
+          for lib in native/libgoldberry/build/native/macos-aarch64/install/lib/*.dylib; do
             minos=$(otool -l "$lib" | awk '/LC_BUILD_VERSION/ { found = 1 } found && $1 == "minos" { print $2; exit }')
             echo "$lib: minos $minos"
             test "$minos" = "$MACOSX_DEPLOYMENT_TARGET" \
@@ -132,21 +132,21 @@ jobs:
       # macOS session always has a menu bar to put an icon in.
       - name: GPU tests, on Metal if the runner has it
         run: |
-          ./gradlew :natives:gpuTest :gpu:gpuTest --no-daemon \
+          ./gradlew :native:libgoldberry:gpuTest :optional:gpu:gpuTest --no-daemon \
             -Pgoldberry.native.required=true \
             -Pgoldberry.webview.required=true \
             -Pgoldberry.tray.required=true
-          cat natives/build/gpu-test/summary.txt gpu/build/gpu-test/summary.txt
+          cat native/libgoldberry/build/gpu-test/summary.txt optional/gpu/build/gpu-test/summary.txt
 
       # Both libraries, into one artifact: publish.yml copies the directory into
-      # the layout :natives packages. After the tests, so what is published is
+      # the layout :native:libgoldberry packages. After the tests, so what is published is
       # what they passed against.
       - uses: actions/upload-artifact@v4
         with:
           name: native-macos-aarch64
           path: |
-            natives/build/native/macos-aarch64/install/lib/libgoldberry.dylib
-            natives/build/native/macos-aarch64/install/lib/libgoldberry-webview.dylib
+            native/libgoldberry/build/native/macos-aarch64/install/lib/libgoldberry.dylib
+            native/libgoldberry/build/native/macos-aarch64/install/lib/libgoldberry-webview.dylib
           if-no-files-found: error
 
       - uses: actions/upload-artifact@v4

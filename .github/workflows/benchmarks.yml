@@ -68,7 +68,7 @@ jobs:
       # frame needs a rasterizer -- without it they skip quietly, which looks
       # exactly like passing.
       - name: Build libgoldberry
-        run: ./gradlew :natives:cmakeBuild --no-daemon
+        run: ./gradlew :native:libgoldberry:cmakeBuild --no-daemon
 
       # Compiled first and on its own, so the step that measures runs nothing but
       # the measurements: a compiler beside a benchmark is a benchmark of both.
@@ -107,7 +107,7 @@ jobs:
         run: |
           icd=$(ls /usr/share/vulkan/icd.d/lvp_icd.json /usr/share/vulkan/icd.d/lvp_icd.*.json 2>/dev/null | head -n 1)
           export VK_DRIVER_FILES="$icd" VK_ICD_FILENAMES="$icd"
-          ./gradlew :gpu:uploadPathProbe --no-daemon -q -Dgoldberry.gpu.videoDriver=offscreen | sed '/^goldberry: wove/d' | tee upload-paths.md
+          ./gradlew :optional:gpu:uploadPathProbe --no-daemon -q -Dgoldberry.gpu.videoDriver=offscreen | sed '/^goldberry: wove/d' | tee upload-paths.md
           { echo "## Upload paths, linux-x64 (lavapipe)"; echo; cat upload-paths.md; } >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@v4
@@ -162,14 +162,14 @@ jobs:
       - name: Cache the upstream sources
         uses: actions/cache@v4
         with:
-          path: natives/.deps/${{ matrix.target }}/*-src
+          path: native/libgoldberry/.deps/${{ matrix.target }}/*-src
           key: natives-sources-${{ matrix.target }}-${{ hashFiles('gradle/libs.versions.toml') }}
           restore-keys: natives-sources-${{ matrix.target }}-
 
       - name: Build libgoldberry
-        run: ./gradlew :natives:cmakeBuild --no-daemon
+        run: ./gradlew :native:libgoldberry:cmakeBuild --no-daemon
 
       - name: Upload paths
         run: |
-          ./gradlew :gpu:uploadPathProbe --no-daemon -q | sed '/^goldberry: wove/d' | tee upload-paths.md
+          ./gradlew :optional:gpu:uploadPathProbe --no-daemon -q | sed '/^goldberry: wove/d' | tee upload-paths.md
           { echo "## Upload paths, ${{ matrix.target }}"; echo; cat upload-paths.md; } >> "$GITHUB_STEP_SUMMARY"

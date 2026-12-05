@@ -7,7 +7,7 @@ plugins {
 }
 
 // The root project is a container only. Shared configuration lives in the
-// `goldberry.java-conventions` precompiled script plugin under `build-logic/`,
+// `goldberry.java-conventions` precompiled script plugin under `tooling/build-logic/`,
 // which each module applies explicitly -- no cross-project `subprojects {}`
 // configuration, so modules stay independently understandable and the build
 // stays compatible with Gradle's project-isolation direction.
@@ -100,16 +100,16 @@ tasks.register('checkLicenses') {
 // anything" is a question with a single answer -- a line covered by :widgets'
 // tests and not by :core's is covered.
 //
-// `:natives` is deliberately absent. Its module is generated FFM bindings whose
+// `:native:libgoldberry` is deliberately absent. Its module is generated FFM bindings whose
 // real test is the layout probe agreeing across four platforms, not a line
 // count; including it would put thousands of trivially-uncovered accessor lines
 // into the denominator and make every other module's figure meaningless.
 //
-// `:assets` and `:weaver` are build-time tools rather than shipped modules. The
+// `:tooling:assets` and `:native:weaver` are build-time tools. The
 // weaver is included anyway -- the weaver *itself* is covered normally, and only
 // its *output* classes are excluded, those having no source to map back to.
 //
-// `:emoji` is a shipped module with a suite and a floor of its own and belongs
+// `:optional:emoji` is a shipped module with a suite and a floor of its own and belongs
 // here; it was missing until the 2026-09-18 review counted the rows against the
 // settings file.
 // ============================================================================
@@ -117,14 +117,14 @@ dependencies {
     jacocoAggregation project(':common')
     jacocoAggregation project(':core')
     jacocoAggregation project(':widgets')
-    jacocoAggregation project(':html')
-    jacocoAggregation project(':mic')
-    jacocoAggregation project(':camera')
-    jacocoAggregation project(':spell')
-    jacocoAggregation project(':vector')
-    jacocoAggregation project(':emoji')
-    jacocoAggregation project(':gpu')
-    jacocoAggregation project(':weaver')
+    jacocoAggregation project(':optional:html')
+    jacocoAggregation project(':optional:mic')
+    jacocoAggregation project(':optional:camera')
+    jacocoAggregation project(':optional:spell')
+    jacocoAggregation project(':optional:vector')
+    jacocoAggregation project(':optional:emoji')
+    jacocoAggregation project(':optional:gpu')
+    jacocoAggregation project(':native:weaver')
     jacocoAggregation project(':example')
 }
 
@@ -157,9 +157,9 @@ tasks.register('blessGoldens') {
     group = 'verification'
     description = 'Rewrites every golden image in the project from what the code draws.'
     // Only the modules that *have* the task. `blessGoldens` is registered by the
-    // conventions plugin, and `:assets`, `:weaver` and `:bom` do not apply it --
+    // conventions plugin, and `:tooling:assets`, `:native:weaver` and `:tooling:bom` do not apply it --
     // naming their task by string made `./gradlew blessGoldens` fail with
-    // "Task with name 'blessGoldens' not found in project ':assets'", which is
+    // "Task with name 'blessGoldens' not found in project ':tooling:assets'", which is
     // the one command the guide tells a contributor to run after a deliberate
     // visual change. `tasks.matching` is a live view, so a module
     // that gains the plugin later is picked up with no edit here.
@@ -197,7 +197,7 @@ def markdownSources = { ->
     fileTree(projectDir) {
         include 'docs/**/*.md', 'book/**/*.md', '*.md'
         // Fetched, generated, or a working tree that is not this one.
-        exclude 'natives/.deps/**', '**/build/**', '.claude/**'
+        exclude 'native/libgoldberry/.deps/**', '**/build/**', '.claude/**'
     }
 }
 

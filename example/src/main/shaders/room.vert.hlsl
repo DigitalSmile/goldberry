@@ -1,6 +1,6 @@
 // The ray-traced room's solids: a position and a normal per vertex, placed in
 // the world by one matrix and seen through another. Compiled by
-// :gpu:compileShaders into this module's resources, where ShaderCode.load
+// :optional:gpu:compileShaders into this module's resources, where ShaderCode.load
 // finds it.
 //
 // SDL_GPU's bindings: a vertex shader's uniform buffers are (b[n], space1), and

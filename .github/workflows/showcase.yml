@@ -124,7 +124,7 @@ jobs:
           arch: x64
 
       - name: Build libgoldberry
-        run: ./gradlew :natives:cmakeBuild --no-daemon
+        run: ./gradlew :native:libgoldberry:cmakeBuild --no-daemon
 
       # GraalVM CE 25.4, pinned by *GraalVM* version rather than Java version.
       # Since 25.1 the community builds are tagged `graal-25.x`; `java-version:

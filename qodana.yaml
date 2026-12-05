@@ -31,7 +31,7 @@ profile:
   # the smaller set, which leaves the findings that are actually IntelliJ's own.
   # The file is that profile with the changes docs/static-analysis-plan.md's
   # triage asked for: `unused` on, owned resources off, one style opinion off.
-  path: config/qodana/profile.yaml
+  path: tooling/config/qodana/profile.yaml
 
 # Fail the job on new problems of high severity, and only new ones. An existing
 # finding is a thing to schedule; a new one arrived with a pull request and has
@@ -49,15 +49,15 @@ exclude:
       - "**/build"
       # The native superbuild's checkouts: SDL, Blend2D, webview and the rest,
       # tens of thousands of files nobody here edits.
-      - natives/.deps
-      - media/.deps
+      - native/libgoldberry/.deps
+      - optional/media/.deps
       # jextract-shaped FFM bindings: layout tables, downcall handles and
       # restricted calls. Every inspection either does not apply or fires on the
-      # idiom the whole package is made of -- the same reason :natives has Error
+      # idiom the whole package is made of -- the same reason :native:libgoldberry has Error
       # Prone disabled and sits outside the coverage gates. `media.ffi` is
       # FFmpeg's, written the same way.
-      - natives/src/main/java/dev/goldberry/natives
-      - media/src/main/java/dev/goldberry/media/ffi
+      - native/libgoldberry/src/main/java/dev/goldberry/natives
+      - optional/media/src/main/java/dev/goldberry/media/ffi
       # Benchmarks and probes: measurement code, which this dashboard leaves out
       # the way it leaves out the tests they were moved from. A source set of
       # their own is imported as production code, so each is named here, and
@@ -68,9 +68,9 @@ exclude:
       - core/src/benchmark
       - core/src/jmh
       - example/src/benchmark
-      - gpu/src/benchmark
-      - html/src/benchmark
-      - media/src/benchmark
-      - natives/src/benchmark
-      - weaver/src/benchmark
+      - optional/gpu/src/benchmark
+      - optional/html/src/benchmark
+      - optional/media/src/benchmark
+      - native/libgoldberry/src/benchmark
+      - native/weaver/src/benchmark
       - widgets/src/benchmark

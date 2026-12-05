@@ -1,5 +1,7 @@
 pluginManagement {
-    includeBuild 'build-logic'
+    includeBuild('tooling/build-logic') {
+        name = 'build-logic'
+    }
     repositories {
         gradlePluginPortal()
         mavenCentral()
@@ -19,70 +21,64 @@ rootProject.name = 'goldberry'
 // https://goldberry.dev/docs/contributing/repository.html#the-modules
 //   :common   what both halves need and neither owns -- logging, the start-up
 //             timeline. The lowest module: it requires nothing of Goldberry's,
-//             which is what lets :natives and :core both use it
-//   :natives  FFM bindings + the CMake superbuild that produces libgoldberry
+//             which is what lets :native:libgoldberry and :core both use it
+//   :native   groups the native library and ahead-of-time build tools
+//   :native:libgoldberry  FFM bindings and the CMake superbuild
+//   :native:weaver       widget catalogs and ahead-of-time model bindings
+//   :native:gradle-plugin  the published Gradle plugin that runs the weaver
 //   :core     widgets, style, layout, text, paint, backend SPI
 //   :widgets  the widget catalog, charts included
-//   :gpu      canvas3d and the GPU composition path
+//   :optional groups the opt-in libraries below
 //
-//   :bom      goldberry-bom, a java-platform pinning every published artifact
-//   :toolkit  `goldberry`, the umbrella: no code, the required modules as
-//             dependencies and the optional ones (:html, :gpu) listed as
-//             <optional>
+//   :tooling groups packaging and asset preparation alongside the included
+//            build, analysis configuration and developer scripts
+//   :tooling:bom      goldberry-bom, a java-platform pinning every published artifact
+//   :tooling:toolkit  `goldberry`, the umbrella: the required modules as
+//             dependencies and the opt-in libraries listed as <optional>
 //
-// :assets is a build-time tool, not a published module: it fetches the pinned
+// :tooling:assets is a build-time tool that fetches the pinned
 // fonts and icon set and prepares them into resources :core packages. It is
 // ordinary Java rather than build-script code because compiling 1870 SVGs into
 // path data is real logic that deserves real tests.
 //
-// :emoji is the Noto Color Emoji face and nothing else. It is its own artifact
+// :optional:emoji is the Noto Color Emoji face and nothing else. It is its own artifact
 // because it is 5 MB of paint graphs that an application which never draws an
 // emoji should not carry; it became one when the face was OpenMoji, whose CC
 // BY-SA asked for credit on screen. The face reaches :core through an
 // `EmojiFont` service.
 //
-// :html is the first of the optional content modules, each of which brings its
-// own natives. Markdown is what it ships today -- md4c, through the four
-// `goldberry_md_*` symbols on the export list -- and `html-view` is not built:
-// litehtml needs a paint surface the export list does not have yet, and
-// `docs/TODO.md` says which symbols. An application opts in; nothing in
-// :core or :widgets depends on it.
+// :optional:html renders Markdown and HTML. It parses Markdown with md4c
+// through libgoldberry and HTML in Java.
 //
-// :mic is `goldberry-mic`: microphone capture over SDL's recording streams,
-// which libgoldberry already links, so it ships Java only, as :html does. Its
-// analysis (levels, spectra, envelopes) is plain Java; its widgets read a
-// SampleSource, so a synthetic one makes them golden-testable.
+// :optional:mic is `goldberry-mic`: microphone capture over SDL's recording streams,
+// which libgoldberry already links. Its widgets draw levels, spectra and
+// envelopes from a SampleSource.
 //
-// :spell is `goldberry-spell`: the spell checking engine, Hunspell dictionaries
+// :optional:spell is `goldberry-spell`: the spell checking engine, Hunspell dictionaries
 // read by Lucene's pure-Java Hunspell, provided to :core's
 // `dev.goldberry.text.spell` as a service. Java only; it ships no dictionary,
 // because their licences differ per language.
 //
-// :vector is `goldberry-vector`: SVG, drawn by ThorVG. Like :media it binds a
-// native library of its own, libgoldberry-vector, built by a superbuild in
-// vector/src/main/cmake and shipped as its `natives-<target>` classifiers, so
-// an application that draws no SVG carries none of it.
+// :optional:vector is `goldberry-vector`: SVG, drawn by ThorVG. Like :optional:media it binds a
+// native library of its own, libgoldberry-vector, shipped as its
+// `natives-<target>` classifiers.
 //
-// :camera is `goldberry-camera`: SDL's cameras, also Java only. A camera is a
-// PictureSource of :media's, so `camera-view` draws through `video-view`'s
-// surface and :camera requires :media. A synthetic camera paints a test
+// :optional:camera is `goldberry-camera`: SDL's cameras, also Java only. A camera is a
+// PictureSource of :optional:media's, so `camera-view` draws through `video-view`'s
+// surface and :optional:camera requires :optional:media. A synthetic camera paints a test
 // pattern, which is what its goldens draw.
 //
-// :media is `goldberry-media`: audio and video, demuxed in Java and decoded by
-// the reference codecs bound directly,
-// https://goldberry.dev/docs/components/media.html#the-module. It is the one module
-// besides :natives that binds a native library itself, and its library is
-// libgoldberry-media rather than libgoldberry -- dav1d, libvpx, Opus, Vorbis,
-// FLAC, minimp3 and libyuv in one shared object, built by a superbuild of its
-// own in media/src/main/cmake. The operating system's own decoders --
-// VideoToolbox and AudioToolbox, GStreamer, Media Foundation -- are part of it
-// too, behind the same Decoder SPI.
+// :optional:media is `goldberry-media`: playback through libgoldberry-media
+// and the operating system's decoders, all behind the same Decoder SPI.
+// https://goldberry.dev/docs/components/media.html#the-module
+//
+// :optional:gpu provides canvas3d and the GPU composition path. Media uses it
+// when it is available.
 //
 // :example is the showcase. It is a subproject rather than a separate build so
 // that Gradle and every IDE see it. It is not published either.
-// :weaver is a build-time tool too, and the same kind of thing :assets is: it
-// runs over compiled classes and never ships. Two halves: it collects a module's
-// @Markup widgets into a WidgetCatalog and declares it, which every build needs
+// :native:weaver runs over compiled classes at build time. It collects a
+// module's @Markup widgets into a WidgetCatalog and declares it, which every build needs
 // because nothing finds annotated classes at run time; and it rewires
 // a model's @Bind fields into bindings and writes the @Action call sites, which
 // only a GraalVM native image needs -- an ordinary jar binds the same annotations
@@ -90,20 +86,20 @@ rootProject.name = 'goldberry'
 // consumer a build step.
 // https://goldberry.dev/docs/ahead-of-time-binding.html#widget-catalogues
 include ':common',
-        ':natives',
+        ':native:libgoldberry',
         ':core',
         ':widgets',
-        ':html',
-        ':media',
-        ':mic',
-        ':camera',
-        ':spell',
-        ':vector',
-        ':emoji',
-        ':gpu',
-        ':bom',
-        ':toolkit',
-        ':assets',
-        ':weaver',
-        ':gradle-plugin',
+        ':optional:html',
+        ':optional:media',
+        ':optional:mic',
+        ':optional:camera',
+        ':optional:spell',
+        ':optional:vector',
+        ':optional:emoji',
+        ':optional:gpu',
+        ':tooling:bom',
+        ':tooling:toolkit',
+        ':tooling:assets',
+        ':native:weaver',
+        ':native:gradle-plugin',
         ':example'

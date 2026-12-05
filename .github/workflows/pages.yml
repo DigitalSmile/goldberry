@@ -75,7 +75,7 @@ jobs:
           java-version: '25'
       - uses: gradle/actions/setup-gradle@v5
       - name: Check the landing page against the book
-        run: ./gradlew -p build-logic test --tests 'dev.goldberry.build.site.*' --no-daemon
+        run: ./gradlew -p tooling/build-logic test --tests 'dev.goldberry.build.site.*' --no-daemon
 
       - name: Assemble the site
         env:

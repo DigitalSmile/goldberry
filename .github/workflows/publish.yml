@@ -134,7 +134,7 @@ jobs:
 
       # One directory per target, both libraries in it: what `nativeJar*` packs,
       # and refuses to pack without the web view.
-      - name: Flatten into the layout :natives expects
+      - name: Flatten into the layout :native:libgoldberry expects
         run: |
           mkdir -p artifacts
           for dir in native-artifacts/native-*; do
@@ -154,10 +154,10 @@ jobs:
           pattern: media-natives-*
           path: media-downloads
 
-      # `<target>/`, which :media's `nativesJar*` tasks read. A snapshot
+      # `<target>/`, which :optional:media's `nativesJar*` tasks read. A snapshot
       # carries the targets the Media workflow built; a release refuses to
-      # publish without all four (media/build.gradle).
-      - name: Flatten into the layout :media expects
+      # publish without all four (optional/media/build.gradle).
+      - name: Flatten into the layout :optional:media expects
         run: |
           mkdir -p media-artifacts
           for dir in media-downloads/media-natives-*; do
@@ -172,9 +172,9 @@ jobs:
           pattern: vector-natives-*
           path: vector-downloads
 
-      # `<target>/`, which :vector's `nativesJar*` tasks read; a release
-      # refuses to publish without all four (vector/build.gradle).
-      - name: Flatten into the layout :vector expects
+      # `<target>/`, which :optional:vector's `nativesJar*` tasks read; a release
+      # refuses to publish without all four (optional/vector/build.gradle).
+      - name: Flatten into the layout :optional:vector expects
         run: |
           mkdir -p vector-artifacts
           for dir in vector-downloads/vector-natives-*; do
@@ -186,7 +186,7 @@ jobs:
 
       - name: Verify SVG widgets with the packaged renderer and vector library
         run: >-
-          ./gradlew :vector:test
+          ./gradlew :optional:vector:test
           --tests 'dev.goldberry.vector.SvgWhereImagesAreTest'
           --tests 'dev.goldberry.vector.view.SvgViewTest*'
           --tests 'dev.goldberry.vector.view.SvgViewGoldenTest'

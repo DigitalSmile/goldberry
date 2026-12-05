@@ -7,9 +7,9 @@
         <compositeConfiguration>
           <compositeBuild compositeDefinitionSource="SCRIPT">
             <builds>
-              <build path="$PROJECT_DIR$/build-logic" name="build-logic">
+              <build path="$PROJECT_DIR$/tooling/build-logic" name="build-logic">
                 <projects>
-                  <project path="$PROJECT_DIR$/build-logic" />
+                  <project path="$PROJECT_DIR$/tooling/build-logic" />
                 </projects>
               </build>
             </builds>
@@ -19,24 +19,27 @@
         <option name="modules">
           <set>
             <option value="$PROJECT_DIR$" />
-            <option value="$PROJECT_DIR$/assets" />
-            <option value="$PROJECT_DIR$/bom" />
-            <option value="$PROJECT_DIR$/build-logic" />
-            <option value="$PROJECT_DIR$/camera" />
             <option value="$PROJECT_DIR$/common" />
             <option value="$PROJECT_DIR$/core" />
-            <option value="$PROJECT_DIR$/emoji" />
             <option value="$PROJECT_DIR$/example" />
-            <option value="$PROJECT_DIR$/gpu" />
-            <option value="$PROJECT_DIR$/gradle-plugin" />
-            <option value="$PROJECT_DIR$/html" />
-            <option value="$PROJECT_DIR$/media" />
-            <option value="$PROJECT_DIR$/mic" />
-            <option value="$PROJECT_DIR$/natives" />
-            <option value="$PROJECT_DIR$/spell" />
-            <option value="$PROJECT_DIR$/toolkit" />
-            <option value="$PROJECT_DIR$/vector" />
-            <option value="$PROJECT_DIR$/weaver" />
+            <option value="$PROJECT_DIR$/native" />
+            <option value="$PROJECT_DIR$/native/gradle-plugin" />
+            <option value="$PROJECT_DIR$/native/libgoldberry" />
+            <option value="$PROJECT_DIR$/native/weaver" />
+            <option value="$PROJECT_DIR$/optional" />
+            <option value="$PROJECT_DIR$/optional/camera" />
+            <option value="$PROJECT_DIR$/optional/emoji" />
+            <option value="$PROJECT_DIR$/optional/gpu" />
+            <option value="$PROJECT_DIR$/optional/html" />
+            <option value="$PROJECT_DIR$/optional/media" />
+            <option value="$PROJECT_DIR$/optional/mic" />
+            <option value="$PROJECT_DIR$/optional/spell" />
+            <option value="$PROJECT_DIR$/optional/vector" />
+            <option value="$PROJECT_DIR$/tooling" />
+            <option value="$PROJECT_DIR$/tooling/assets" />
+            <option value="$PROJECT_DIR$/tooling/bom" />
+            <option value="$PROJECT_DIR$/tooling/build-logic" />
+            <option value="$PROJECT_DIR$/tooling/toolkit" />
             <option value="$PROJECT_DIR$/widgets" />
           </set>
         </option>

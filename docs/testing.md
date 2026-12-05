@@ -42,16 +42,16 @@ The `headless` backend renders to `BLImage` and pumps synthetic events through t
 - **Layout agreement:** jextract bindings are generated per platform in CI; a check asserts struct layouts/offsets agree across platforms (guards Win64 `long` and alignment surprises).
 - Superbuild smoke: `libgoldberry` loads, version symbols match pinned dependency versions.
 - FFM lifecycle tests: arena closure invalidates wrappers with `IllegalStateException`, `Cleaner` safety net fires under leak simulation.
-- **GPU tests (M4, ADR-0475):** tagged `gpu`, left out of `test`, and run by `:natives:gpuTest` (part of `check`) on the JVM's first thread, which macOS's Cocoa needs for a GPU device and a `Test` task cannot give. They need a video driver with a Metal view or a Vulkan surface: the default on a desktop, `-Pgoldberry.gpu.videoDriver=offscreen` for lavapipe on a runner with no display, never `dummy`. They skip without a device; `-Pgoldberry.gpu.required=true` makes that a failure (ADR-0016). `:gpu:gpuTest` and `:media:gpuTest` run the same way; `:media`'s draws decoded video through the GPU layer against CPU present's goldens (ADR-0484). `:media:testWithoutGpu` runs `:media`'s suite again with `:gpu` off the class path, as an application that ships no GPU module (`requires static`). **The ray tracer's tests** (`dev.goldberry.gpu.raytrace`, ADR-0666) need no SDL and run in `:gpu:test`: a Vulkan device with the ray-tracing extensions is found on its own, `-Pgoldberry.raytracing.device=llvmpipe` (or `nvidia`) picks one by name, and they skip without one unless `-Pgoldberry.raytracing.required=true`. Three probes measure what a test cannot assert on shared hardware, and are run on purpose: `:gpu:rayTraceProbe` (a ray-traced scene built and traced with shadows at 1080p and 4K), `:gpu:videoLayerProbe` (the video layer's upload of a 4K picture) and `:media:videoPresentProbe` (a minute of 4K60, made by `media/src/test/fixtures/make-4k60.sh`, in a real window, with the pictures dropped and each thread's CPU time; ADR-0485).
+- **GPU tests (M4, ADR-0475):** tagged `gpu`, left out of `test`, and run by `:native:libgoldberry:gpuTest` (part of `check`) on the JVM's first thread, which macOS's Cocoa needs for a GPU device and a `Test` task cannot give. They need a video driver with a Metal view or a Vulkan surface: the default on a desktop, `-Pgoldberry.gpu.videoDriver=offscreen` for lavapipe on a runner with no display, never `dummy`. They skip without a device; `-Pgoldberry.gpu.required=true` makes that a failure (ADR-0016). `:optional:gpu:gpuTest` and `:optional:media:gpuTest` run the same way; `:media`'s draws decoded video through the GPU layer against CPU present's goldens (ADR-0484). `:optional:media:testWithoutGpu` runs `:media`'s suite again with `:gpu` off the class path, as an application that ships no GPU module (`requires static`). **The ray tracer's tests** (`dev.goldberry.gpu.raytrace`, ADR-0666) need no SDL and run in `:optional:gpu:test`: a Vulkan device with the ray-tracing extensions is found on its own, `-Pgoldberry.raytracing.device=llvmpipe` (or `nvidia`) picks one by name, and they skip without one unless `-Pgoldberry.raytracing.required=true`. Three probes measure what a test cannot assert on shared hardware, and are run on purpose: `:optional:gpu:rayTraceProbe` (a ray-traced scene built and traced with shadows at 1080p and 4K), `:optional:gpu:videoLayerProbe` (the video layer's upload of a 4K picture) and `:optional:media:videoPresentProbe` (a minute of 4K60, made by `optional/media/src/test/fixtures/make-4k60.sh`, in a real window, with the pictures dropped and each thread's CPU time; ADR-0485).
 
 - **Damaged media, and the sanitizer lane (ADR-0656):** `dev.goldberry.media.robustness` feeds every container damaged fixture files (bit flips, overwrites, size fields, shifts, truncation at every header length, noise) and every built-in decoder damaged packets (the same, plus emptied, reordered, repeated and dropped packets, a damaged codec configuration, nonsense timing, flushes between), and holds each to "frames, or a `MediaException`; nothing else, and the reading ends". Deterministic: every round is seeded, and a failure prints its seed. `-Pgoldberry.media.fuzz.rounds=<n>` raises the rounds (8 in `test`), `-Pgoldberry.media.fuzz.seed=<n>` moves the start; tagged `robustness`, so `testWithoutGpu` leaves them out. The **sanitizer lane** runs them, the decoders' tests and the `ffm` tests against `libgoldberry-media` built with AddressSanitizer in every upstream, 48 rounds, as `media.yml`'s `sanitizer` job does on linux-x64:
 
   ```sh
-  ./gradlew :media:nativesBuildAsan            # ~2.5 min the first time, into media/build/media-natives/linux-x64-asan
-  ./gradlew :media:sanitizerTest -Pgoldberry.skipNative=true [-Pgoldberry.media.fuzz.rounds=200]
+  ./gradlew :optional:media:nativesBuildAsan            # ~2.5 min the first time, into optional/media/build/media-natives/linux-x64-asan
+  ./gradlew :optional:media:sanitizerTest -Pgoldberry.skipNative=true [-Pgoldberry.media.fuzz.rounds=200]
   ```
 
-  The test JVM gets `LD_PRELOAD=$(gcc -print-file-name=libasan.so)` and `ASAN_OPTIONS=detect_leaks=0:handle_segv=0:handle_sigbus=0:handle_sigfpe=0:handle_sigill=0:allow_user_segv_handler=1:detect_stack_use_after_return=0:allocator_may_return_null=1:halt_on_error=1:log_path=media/build/sanitizer/asan` — HotSpot keeps the signals it uses itself, and leak detection would report the JVM. A finding ends the JVM; `sanitizerReport` prints the report from `media/build/sanitizer/` and fails. `SanitizerLaneTest` checks that libasan and the sanitized library are what the process mapped. `-Pgoldberry.media.sanitize=address,undefined` (on both commands) builds and tests a UBSan variant beside it (`linux-x64-asan-ubsan`), every report fatal but the upstreams' own in `media/src/test/sanitizer/ubsan.supp`; GCC's UBSan beside ASan ignores `log_path`, so its report is in the task's output, not under `build/sanitizer/`.
+  The test JVM gets `LD_PRELOAD=$(gcc -print-file-name=libasan.so)` and `ASAN_OPTIONS=detect_leaks=0:handle_segv=0:handle_sigbus=0:handle_sigfpe=0:handle_sigill=0:allow_user_segv_handler=1:detect_stack_use_after_return=0:allocator_may_return_null=1:halt_on_error=1:log_path=optional/media/build/sanitizer/asan` — HotSpot keeps the signals it uses itself, and leak detection would report the JVM. A finding ends the JVM; `sanitizerReport` prints the report from `optional/media/build/sanitizer/` and fails. `SanitizerLaneTest` checks that libasan and the sanitized library are what the process mapped. `-Pgoldberry.media.sanitize=address,undefined` (on both commands) builds and tests a UBSan variant beside it (`linux-x64-asan-ubsan`), every report fatal but the upstreams' own in `optional/media/src/test/sanitizer/ubsan.supp`; GCC's UBSan beside ASan ignores `log_path`, so its report is in the task's output, not under `build/sanitizer/`.
 
 ### 1.5 Performance (JMH + frame budget)
 - **Benchmarks are a source set of their own**, `src/benchmark/java` in each module, run by `./gradlew benchmark` (or `:<module>:benchmark`) and never by `check`, which only compiles them. They print measurements and assert almost nothing, deliberately: a timing assertion on shared CI hardware fails for reasons that have nothing to do with the code, and ADR-0028 and ADR-0031 both took their numbers this way — measured, written down, and argued about in prose. They used to be test classes tagged `benchmark`; [ADR-0551](../book/src/adr/0551-benchmarks-are-a-source-set-run-one-at-a-time-by-their-own-workflow.md) moved them out of the test tree, so no tag can be forgotten and no test task can run one.
@@ -87,13 +87,13 @@ The `headless` backend renders to `BLImage` and pumps synthetic events through t
 
   | Probe | Task | What it measures |
   |---|---|---|
-  | `GpuPresentProbe` | `:natives:gpuPresentProbe` | Window-surface and composited present, and the swapchain switch |
-  | `GpuVideoProbe` | `:gpu:gpuVideoProbe` | A composited frame with a 4K video layer under the UI |
-  | `VideoLayerProbe` | `:gpu:videoLayerProbe` | The video layer's upload of a new 4K picture each frame |
-  | `UploadPathProbe` | `:gpu:uploadPathProbe` | Painting into heap and mapped upload memory, and 1%, 10% and 100% of a 1080p and a 4K frame uploaded staged and in place, with the in-place gate for the driver (`docs/zero-copy-tiles.md`, phase 0); the benchmark lane runs it on lavapipe, Windows and macOS |
-  | `RayTraceProbe` | `:gpu:rayTraceProbe` | Building a 132,000-triangle ray-tracing scene, and tracing it with shadows at 1080p and 4K, records copied out; `-Pgoldberry.raytracing.device=llvmpipe` for lavapipe |
-  | `VideoPresentProbe` | `:media:videoPresentProbe` | A minute of 4K60 video in a window: dropped pictures and CPU time |
-  | `AudioDriverProbe` | `:media:audioDriverProbe` | Playback through SDL's PulseAudio and PipeWire drivers: pull sizes, the sink's clock against the wall clock, and with `-Pgoldberry.probe.monitor=<sink>` a click loopback through the sink's monitor (a `LoopbackRecorder` process that always records through PulseAudio), which says how late each click is heard after the sink's clock. Needs a `libgoldberry` built with PipeWire (`docs/camera-and-mic.md`, D8) |
+  | `GpuPresentProbe` | `:native:libgoldberry:gpuPresentProbe` | Window-surface and composited present, and the swapchain switch |
+  | `GpuVideoProbe` | `:optional:gpu:gpuVideoProbe` | A composited frame with a 4K video layer under the UI |
+  | `VideoLayerProbe` | `:optional:gpu:videoLayerProbe` | The video layer's upload of a new 4K picture each frame |
+  | `UploadPathProbe` | `:optional:gpu:uploadPathProbe` | Painting into heap and mapped upload memory, and 1%, 10% and 100% of a 1080p and a 4K frame uploaded staged and in place, with the in-place gate for the driver (`docs/zero-copy-tiles.md`, phase 0); the benchmark lane runs it on lavapipe, Windows and macOS |
+  | `RayTraceProbe` | `:optional:gpu:rayTraceProbe` | Building a 132,000-triangle ray-tracing scene, and tracing it with shadows at 1080p and 4K, records copied out; `-Pgoldberry.raytracing.device=llvmpipe` for lavapipe |
+  | `VideoPresentProbe` | `:optional:media:videoPresentProbe` | A minute of 4K60 video in a window: dropped pictures and CPU time |
+  | `AudioDriverProbe` | `:optional:media:audioDriverProbe` | Playback through SDL's PulseAudio and PipeWire drivers: pull sizes, the sink's clock against the wall clock, and with `-Pgoldberry.probe.monitor=<sink>` a click loopback through the sink's monitor (a `LoopbackRecorder` process that always records through PulseAudio), which says how late each click is heard after the sink's clock. Needs a `libgoldberry` built with PipeWire (`docs/camera-and-mic.md`, D8) |
 
   `FrameBudgetBenchmark` was `FrameBudgetTest` until 2026-10-03, and joined this table on 2026-09-18 rather than being written for it. It asserted per-stage wall-clock budgets under `check` — against the rule three paragraphs up, and against its own history: 3.6 ms for the style row alone and 20 ms for the same row under a parallel Gradle. Its budgets now have room and are written against the defect each one guards ([ADR-0552](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0552-a-clock-bound-has-room-and-stops-short-of-the-defect.md)). What `check` is owed in its place is the counting pair, the way `TextAreaKeystrokeCostTest` is the pair to `TextAreaFrameBenchmark`; the class doc says so.
 
@@ -118,20 +118,20 @@ The `headless` backend renders to `BLImage` and pumps synthetic events through t
 
   Not built: "nothing outside `theme` references raw Nord constants". The colours live in `nord-dark.css` and `nord-light.css` and reach code only through `var(--gb-*)`, so there is no constant to reference and nothing for a rule to catch. The equivalent check — no literal colour in a painter — needs to read int literals, which ArchUnit does not do.
 - **Blocking at compile:** Spotless (palantir-java-format, all 919 files), Error Prone, NullAway. JSpecify is adopted everywhere NullAway runs: NullAway is in `OnlyNullMarked` mode, so an unannotated package would be invisible to it, and since [ADR-0497](../book/src/adr/0497-every-package-says-what-it-is-and-is-null-marked.md) every package of every module under the conventions is `@NullMarked`. `PackageInfoTest` (build-logic) fails on a package with no `package-info.java`, one with no doc comment, or one NullAway cannot see. The build-time tools (`:assets`, `:weaver`, `build-logic`) run no Error Prone, and their `package-info` files document without marking.
-- **Blocking after triage:** PMD, with a hand-picked ruleset in `config/pmd/ruleset.xml` — PMD's defaults are a style guide, and this codebase's comments are prose and its painters are long because a rasterizer step is long. SpotBugs is not wired: two overlapping bytecode analysers is a second report to triage for the same findings.
+- **Blocking after triage:** PMD, with a hand-picked ruleset in `tooling/config/pmd/ruleset.xml` — PMD's defaults are a style guide, and this codebase's comments are prose and its painters are long because a rasterizer step is long. SpotBugs is not wired: two overlapping bytecode analysers is a second report to triage for the same findings.
 
   **`module-info.java` is excluded from PMD on purpose.** PMD's Java grammar takes at most one modifier on a `requires` directive, and every module here declares `requires transitive static org.jspecify` — both, which the JLS has allowed in either order since Java 9. PMD 7.19 and 7.20 both stop at the second one, so every module descriptor was reported as a `ParseException` and analysed by nothing. A descriptor has no resource to leak and no string built in a loop, so the ruleset has nothing to say about it; the exclusion says that where a stack trace in every report did not ([ADR-0398](../book/src/adr/0398-the-build-declares-what-it-actually-writes.md)).
 - **The published javadoc is a gate, not a release step.** `check` depends on `javadoc` in every module `goldberry.publish` applies to, with doclint on less the `missing` group ([ADR-0343](../book/src/adr/0343-the-published-javadoc-is-linted.md)), so a rotted `[link]` fails the Linux, macOS and Windows Java jobs about four minutes in. It used to fail nowhere until `publish.yml`'s last step — thirteen minutes in, and partway through an upload that had already put three modules on Central ([ADR-0405](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0405-check-generates-the-published-javadoc.md)). `:assets` and `:weaver` are build-time modules, are not published, and are not linted; both have `reference not found` errors that a decision to publish either would have to clear.
 
   A link to a member of the type the comment sits on is `[#member]`. A link that names a type must spell a member that type really declares — the failure that prompted this was `[ChartSpec#fill]` on `line-chart`, whose `fill` is declared on the chart precisely because `ChartSpec` has none.
 - **The prose is formatted too.** `./gradlew checkMarkdown` fails on trailing whitespace or a missing final newline under `docs/`, `book/` and the top level, and `./gradlew formatMarkdown` fixes it. Two root tasks rather than a spotless step, for the reasons in ADR-0398 — a spotless `target` resolves against the project that declares it, and the step that used to live in the conventions plugin had never matched a single file.
-- **Advisory dashboards:** CodeQL runs on pull requests, default-branch pushes and a weekly schedule. Qodana Community for JVM (`qodana.yaml`, `qodana.yml`) has been connected to Qodana Cloud since 2026-09-30. Its gate checks new critical and high-severity findings against `config/qodana/baseline.sarif.json`. The Codecov step in `linux.yml` runs when its secret is set. See §7.
+- **Advisory dashboards:** CodeQL runs on pull requests, default-branch pushes and a weekly schedule. Qodana Community for JVM (`qodana.yaml`, `qodana.yml`) has been connected to Qodana Cloud since 2026-09-30. Its gate checks new critical and high-severity findings against `tooling/config/qodana/baseline.sarif.json`. The Codecov step in `linux.yml` runs when its secret is set. See §7.
 
   **CodeQL's first triage is ADR-0341.** The first scheduled scan (2026-09-14, CodeQL 2.27.0) found 184 things; the 4 security and 12 real correctness ones are fixed, the `ignored` bindings became JDK 22's `_` (which CodeQL does not read yet, so those 68 stay), and every finding that stays is in the ADR's table with its reason. The second triage (2026-09-30, `docs/static-analysis-plan.md`) fixed what was new and real and added the rest to the same table: a local re-run then had 308, every one a kind the table answers. The third (2026-10-03, `docs/codeql-2026-10-03.md`) fixed three and left 352.
 
-  **Four queries are excluded since 2026-10-03** ([ADR-0548](../book/src/adr/0548-four-codeql-queries-that-only-report-false-positives-are-excluded.md)). `config/codeql/goldberry.qls` is `security-and-quality` less `local-variable-is-never-read`, `unused-parameter`, `internal-representation-exposure` and `missing-case-in-switch`: 315 of the 352, every one a false positive three triages read site by site, and each query's real case caught by a blocking check (Error Prone's `UnusedVariable` and `MissingCasesInEnumSwitch`, `ImmutabilityTest`). That triage left 37 findings, each answered in ADR-0341's table. Tests stay in the scan.
+  **Four queries are excluded since 2026-10-03** ([ADR-0548](../book/src/adr/0548-four-codeql-queries-that-only-report-false-positives-are-excluded.md)). `tooling/config/codeql/goldberry.qls` is `security-and-quality` less `local-variable-is-never-read`, `unused-parameter`, `internal-representation-exposure` and `missing-case-in-switch`: 315 of the 352, every one a false positive three triages read site by site, and each query's real case caught by a blocking check (Error Prone's `UnusedVariable` and `MissingCasesInEnumSwitch`, `ImmutabilityTest`). That triage left 37 findings, each answered in ADR-0341's table. Tests stay in the scan.
 
-  **Reading the alerts needs a token, so the scan is reproducible without one.** The code-scanning API refuses anonymous reads even on a public repository and the job log does not list findings. The same CLI and suite file (`config/codeql/goldberry.qls`, which `codeql.yml` names too) run locally in about six minutes:
+  **Reading the alerts needs a token, so the scan is reproducible without one.** The code-scanning API refuses anonymous reads even on a public repository and the job log does not list findings. The same CLI and suite file (`tooling/config/codeql/goldberry.qls`, which `codeql.yml` names too) run locally in about six minutes:
 
   ```sh
   # Run in a clean checkout with JDK 25. Match the bundle version in the CI job log.
@@ -139,11 +139,11 @@ The `headless` backend renders to `BLImage` and pumps synthetic events through t
   tar --zstd -xf codeql.tar.zst      # -> ./codeql/codeql
   codeql/codeql database create /tmp/gb-db --language=java-kotlin --source-root=. \
       --command="./gradlew compileJava compileTestJava -Pgoldberry.skipNative=true --no-daemon --no-build-cache"
-  codeql/codeql database analyze /tmp/gb-db config/codeql/goldberry.qls \
+  codeql/codeql database analyze /tmp/gb-db tooling/config/codeql/goldberry.qls \
       --format=sarif-latest --output=/tmp/gb.sarif
   ```
 
-  The SARIF's `runs[0].results[]` is what the dashboard shows; filter `locations[0].physicalLocation.artifactLocation.uri` to `git ls-files`, since a local tree also holds `natives/.deps`.
+  The SARIF's `runs[0].results[]` is what the dashboard shows; filter `locations[0].physicalLocation.artifactLocation.uri` to `git ls-files`, since a local tree also holds `native/libgoldberry/.deps`.
 
 ## 3. Coverage
 
@@ -211,7 +211,7 @@ status beside it reads as a description of what exists.
   `OnlyNullMarked` mode, and **34 of 93 packages** have opted in, carrying 240
   `@Nullable` annotations that document nullness the code already had. A `return
   null` added to a marked package fails the build.
-- **§2 PMD**, eight hand-picked rules in `config/pmd/ruleset.xml`, on `src/main`
+- **§2 PMD**, eight hand-picked rules in `tooling/config/pmd/ruleset.xml`, on `src/main`
   only.
 - **§2 SpotBugs**, on `src/main`, at max effort. **Reports, does not gate**: the
   triage §2 asks for has not happened, and 146 findings appearing as a red build
@@ -301,7 +301,7 @@ status beside it reads as a description of what exists.
   left is not more of the same work: the mechanical half is done — a method that
   already returned null now says so — and every package still unmarked has at
   least one finding that is *behavioural*. A dereference that needs a real null
-  check, or a parameter contract somebody has to decide. `tools/nullness/` is the
+  check, or a parameter contract somebody has to decide. `tooling/tools/nullness/` is the
   machinery: `adopt.py` marks a module, annotates what the compiler can prove,
   and unmarks whatever still has a finding, so re-running it after a package is
   fixed by hand costs nothing.
@@ -418,7 +418,7 @@ free and needs no licence.
   licence audit, `CheckDependencyLicenses`, which CE does not have) and adds a
   second workflow. Both were undone: the file here is the reviewed one, and
   `qodana.yml` is the only workflow.
-- **The profile** is `config/qodana/profile.yaml`: `qodana.starter` with
+- **The profile** is `tooling/config/qodana/profile.yaml`: `qodana.starter` with
   `unused` on at weak-warning severity, a list of owned resource types
   `AutoCloseableResource` leaves alone, and one style opinion off. Each change
   says why beside it
@@ -431,7 +431,7 @@ free and needs no licence.
   The entry points in `.idea/misc.xml` stay for the IDE; CI stopped honouring
   them at the namespace move. A false positive is suppressed where it is, with
   the reason beside it, and never in the profile.
-- **The baseline** is `config/qodana/baseline.sarif.json`, passed as
+- **The baseline** is `tooling/config/qodana/baseline.sarif.json`, passed as
   `--baseline`. It is the SARIF of the run after the 2026-09-30 sweep
   (`docs/static-analysis-plan.md`), with the rule catalogue dropped (Qodana
   matches findings by fingerprint). That run had 249 findings, none of them
@@ -446,7 +446,7 @@ free and needs no licence.
 ```sh
 git ls-files -co --exclude-standard -z | tar --null -T - -cf - | tar -x -C /tmp/qd-src
 docker run --rm -v /tmp/qd-src:/data/project -v /tmp/qd-results:/data/results \
-  jetbrains/qodana-jvm-community:2026.1 --baseline config/qodana/baseline.sarif.json
+  jetbrains/qodana-jvm-community:2026.1 --baseline tooling/config/qodana/baseline.sarif.json
 ```
 
 About ten minutes on eight cores. The report is `/tmp/qd-results/qodana.sarif.json`

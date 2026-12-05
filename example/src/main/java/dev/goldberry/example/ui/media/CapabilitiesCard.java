@@ -34,8 +34,9 @@ record CapabilitiesCard(MediaKind kind, @Nullable MediaCapabilities capabilities
                     new Text(
                             "The media natives are not loaded, so nothing but PCM can play.",
                             Attributes.NONE.classes("media-error")),
-                    MediaLines.caption("Build the natives with ./gradlew :media:nativesBuild and run again. Picking a"
-                            + " source shows the loader's own reason."));
+                    MediaLines.caption(
+                            "Build the natives with ./gradlew :optional:media:nativesBuild and run again. Picking a"
+                                    + " source shows the loader's own reason."));
         }
         var providers = PlatformDecoders.providers().stream()
                 .map(DecoderProvider::name)

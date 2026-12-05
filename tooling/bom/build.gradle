@@ -1,0 +1,26 @@
+import dev.goldberry.build.publish.PublishedModules
+
+plugins {
+    // A platform, not a library -- which is why the version comes from
+    // `goldberry.versioning` rather than the java conventions.
+    id 'java-platform'
+    // Published to Maven Central as goldberry-bom.
+    // https://goldberry.dev/docs/contributing/releasing.html#where-things-go
+    id 'goldberry.publish'
+}
+
+description = 'Goldberry BOM: one version for every Goldberry artifact'
+
+// Every library, required and optional, from the one list -- so a content module
+// added to `PublishedModules` is pinned here without anybody editing this file.
+// Constraints only: importing the BOM adds nothing to an application's graph, it
+// decides the version of what the application does add. The natives' classifier
+// jars share `goldberry-natives`' version and need no entry of their own.
+dependencies {
+    constraints {
+        PublishedModules.libraries().each { library ->
+            api project(library.projectPath())
+        }
+        api project(':tooling:toolkit')
+    }
+}

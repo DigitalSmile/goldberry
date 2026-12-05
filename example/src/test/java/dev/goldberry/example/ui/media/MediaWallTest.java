@@ -131,7 +131,7 @@ class MediaWallTest {
         }
         var capabilities = textsUnder(elements, "audio-capabilities");
         assertTrue(capabilities.contains("The media natives are not loaded"), capabilities);
-        assertTrue(capabilities.contains(":media:nativesBuild"), capabilities);
+        assertTrue(capabilities.contains(":optional:media:nativesBuild"), capabilities);
     }
 
     @Test

@@ -38,6 +38,9 @@ other entry was a cost nobody had measured, and measuring it was the answer.
 
 ## Downstream gaps
 
+- **IDE plugin for IntelliJ IDEA and OpenIDE.** Prove that one plugin ZIP can
+  navigate a KDL action into Java and render the counter in both IDEs, then
+  build out the editor, starter and launch modes. [Implementation plan](ide-plugin-plan.md)
 - **T-32. Private web-view storage.** Select an ephemeral store when the
   native view is created on WebKitGTK, WKWebView and WebView2. Cookie deletion,
   cookie clearing and the user-agent override shipped in 2026.3.
@@ -516,6 +519,21 @@ way back is a consumer asking, not a date.
 
 Kept rather than deleted: each is a trap somebody hit, and the reasoning that got
 out of it is usually worth more than the fact that it is fixed.
+
+- **Repository tooling layout.** The asset compiler, BOM and toolkit
+  projects are under `:tooling`, alongside the included build,
+  configuration and scripts on disk. Repository checks cover the
+  nested tooling paths and publication mappings. [Status](status.md#module-layout)
+
+- **Native project layout.** The bindings and CMake build are at
+  `:native:libgoldberry`. The weaver and Gradle plugin share the
+  `:native` parent. Repository tests cover the nested paths and
+  established publication identities. [Status](status.md#module-layout)
+
+- **Optional module layout.** The eight opt-in libraries are under
+  `optional/` and use `:optional:<name>` project paths. Build and
+  publication checks cover nested project discovery and the artifact
+  mapping. [Status](status.md#module-layout)
 
 - **Landing page release and layout.** The 2026.3 page links install commands
   and Showcase executables to the same version. The gallery and code tabs support

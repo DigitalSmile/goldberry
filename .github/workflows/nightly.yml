@@ -111,7 +111,7 @@ jobs:
       # nothing. Skipping it would report a mutation score for a suite that
       # barely ran.
       - name: Build libgoldberry
-        run: ./gradlew :natives:cmakeBuild --no-daemon
+        run: ./gradlew :native:libgoldberry:cmakeBuild --no-daemon
 
       - name: PIT over the logic packages
         run: ./gradlew pitest --no-daemon --continue

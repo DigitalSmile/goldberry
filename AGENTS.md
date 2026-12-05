@@ -19,9 +19,10 @@
   ADR, update the relevant README or documentation, and record progress in
   [status](docs/status.md) and [TODO](docs/TODO.md). Move resolved TODO entries
   to **Answered** with their evidence. Preserve existing uncommitted edits.
-- The package, Maven and module namespace is `dev.goldberry`. `:natives` owns
-  low-level desktop and raster bindings. The public API uses toolkit value
-  types. Keep native calls off the UI thread when their contract permits it.
+- The package, Maven and module namespace is `dev.goldberry`.
+  `:native:libgoldberry` owns low-level desktop and raster bindings. The public
+  API uses toolkit value types. Keep native calls off the UI thread when their
+  contract permits it.
   Each native ABI change needs matching layout checks and classifier builds.
 - The semantics tree remains in use for application tests and widget
   behavior. The platform screen-reader bridge is on hold.

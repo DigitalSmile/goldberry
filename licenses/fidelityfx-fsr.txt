@@ -6,9 +6,9 @@ Bundled as:    shaders compiled into goldberry-gpu (easu.frag, rcas.frag, fsr.hl
 
 Ported, not copied: EASU and RCAS from ffx-fsr/ffx_fsr1.h, and the three
 approximations they use from ffx-fsr/ffx_a.h, rewritten in HLSL in 32-bit
-floats and compiled by :gpu:compileShaders into SPIR-V, DXIL and MSL, which
-ship in the jar. The arithmetic is AMD's, which is the redistribution this
-notice is about.
+floats and compiled by :optional:gpu:compileShaders into SPIR-V, DXIL and MSL,
+which ship in the jar. The arithmetic is AMD's, which is the redistribution
+this notice is about.
 
 --- license.txt at a21ffb8f6c13233ba336352bdff293894c706575, verbatim ---
 

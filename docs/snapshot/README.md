@@ -14,6 +14,35 @@ records its original fragments and destinations.
 
 1. Move [ADR-0757](adr/0757-the-site-pins-showcase-downloads-to-the-release.md)
    to `book/src/adr/` and add it to the release topic in the decision index.
+2. Move [ADR-0758](adr/0758-optional-libraries-share-a-gradle-parent.md) to
+   `book/src/adr/` and index it with the build and module decisions. Update
+   its link to the architecture document for the published location.
+3. Move [ADR-0759](adr/0759-native-bindings-and-build-tools-share-a-gradle-parent.md)
+   to `book/src/adr/` and index it with the build and module decisions. Update
+   its link to the architecture document for the published location.
+4. Move [ADR-0760](adr/0760-repository-tooling-shares-a-gradle-parent.md)
+   to `book/src/adr/` and index it with the build and module decisions. Update
+   its link to the architecture document for the published location.
+5. Merge the [native, optional and tooling tables](contributing/repository.md#the-modules)
+   into `book/src/contributing/repository.md`. Replace the lede and the
+   rows for the moved projects, and add `native/`, `optional/` and `tooling/` to
+   **Where things are**. Add the `:optional:` prefix to Gradle paths and
+   the `optional/` prefix to checkout paths in these sections.
+   - [Tests as drift guards](../../book/src/contributing/repository.md#tests-as-drift-guards)
+   - [The GPU tests](../../book/src/contributing/testing.md#the-gpu-tests)
+   - [The two commands](../../book/src/native.md#the-two-commands)
+   - [Shaders](../../book/src/components/gpu.md#shaders)
+   - [The benchmark lane](../../book/src/performance/measuring.md#the-benchmark-lane)
+6. Apply the native project paths in the same sections and in
+   [Building from source](../../book/src/contributing/building.md).
+   Replace the former `:natives` Gradle path with `:native:libgoldberry`.
+   The filesystem paths start with `native/libgoldberry/`,
+   `native/weaver/` or `native/gradle-plugin/`.
+7. Update the distribution, testing and contributor chapters to use Gradle
+   paths `:tooling:assets`, `:tooling:bom` and `:tooling:toolkit`. Paths to
+   files in the included build, analysis configuration and scripts start
+   with `tooling/build-logic/`, `tooling/config/` and `tooling/tools/`.
+   Keep the included build task prefix `:build-logic:`.
 
 When staging a new widget, include its guide heading, catalogue row and a
 working example. Place upgrade steps in `changelog-breaking-changes.md`.

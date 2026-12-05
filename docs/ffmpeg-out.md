@@ -427,7 +427,7 @@ The items, each "done" when built, tested and green here:
       priority −10 (below the system decoders, above `ffmpeg-cli`), off under
       `HardwareDecoding.OFF`; `-Dgoldberry.media.vulkanVideo=off|auto|all`,
       `auto` claiming H.264 and HEVC. FFM bindings generated from the system's
-      Vulkan 1.4.341 headers (`tools/media/generate_vulkan.py`), one
+      Vulkan 1.4.341 headers (`tooling/tools/media/generate_vulkan.py`), one
       `VideoDevice` a process, one `VideoSession` a stream, decode → semaphore →
       copy-back.
   - [x] H.264 (`platform.vulkan.h264`): POC types 0–2, sliding window, MMCO

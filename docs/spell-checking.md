@@ -29,7 +29,7 @@ Read from the tree on 2026-11-22 (master at `67e807d7`).
 | The menu | `widgets.form.edit.TextMenu`: Cut, Copy, Paste, Select all, and a field's own rows after them (`Supplier<List<Widget>> more`, which a rich field uses for its Format submenu). No rows go above the stock ones, and that is where every platform puts suggestions |
 | The fields | `text-input` (`TextField`/`TextEditor`), `text-area` (`TextArea`), `rich-input` (`RichInputState` over `Editor` with marks), `code-input`. The last has its own highlighting and is no candidate |
 | Off the UI thread | `EventLoop.supplyAsync`/`runAsync` run on virtual threads and hand the result back to the UI thread. `ImageCache` decodes the same way |
-| Natives | `:media` shows how a library of its own is done: a superbuild in `media/src/main/cmake` (`goldberry_pin`, a `checkout.cmake` commit check, an exports list), `natives-<target>` classifiers, a loader (`MediaNatives`), FFM bindings written by hand, and CI on four targets |
+| Natives | `:media` shows how a library of its own is done: a superbuild in `optional/media/src/main/cmake` (`goldberry_pin`, a `checkout.cmake` commit check, an exports list), `natives-<target>` classifiers, a loader (`MediaNatives`), FFM bindings written by hand, and CI on four targets |
 | Word boundaries | `DocumentWordBreakTest` covers the editor's own word motion. `html`'s `content.inline.Words` splits for justification. Neither one is a spell checker's tokenizer, which has to skip URLs, addresses, numbers and code |
 
 **Engines, checked on 2026-11-22.**
@@ -366,7 +366,7 @@ where pictures change. Tests are written with the code, not after it.
   them. They cover affixes, capitals, proper nouns, `REP`-led suggestions, a
   transposition, limits, a broken file, 16 virtual threads at once, and
   `SpellCheckers.load` finding the provider with a field's `SpellCheck` over
-  it. `:spell:check` and `:build-logic:test` are green. The benchmark moves
+  it. `:optional:spell:check` and `:build-logic:test` are green. The benchmark moves
   to phase 6, where `en_US` gives meaningful numbers. ADR-0738 is parked.
   Next: phase 6, the showcase and the guide.
 - **2026-11-22, phase 5 committed** as `b526ab5e`.

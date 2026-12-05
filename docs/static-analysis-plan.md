@@ -13,7 +13,7 @@ correction to Q1, whose text contradicted its own decision.
 
 ## How the numbers were taken
 
-- **Qodana.** The committed baseline, `config/qodana/baseline.sarif.json`, has
+- **Qodana.** The committed baseline, `tooling/config/qodana/baseline.sarif.json`, has
   no rule catalogue. Qodana was therefore run locally by `docs/testing.md` §7's
   recipe, and the counts come from that run: 408 findings, 408 unchanged
   against the baseline, 0 new. The baseline matches HEAD.
@@ -382,7 +382,7 @@ The 249 are `unused` at weak-warning severity (247) and the two
    from item 5.
 7. **Configuration.** See [Configuration](#configuration) as written, and
    ADR-0498 for what changed:
-   - The profile is `config/qodana/profile.yaml`.
+   - The profile is `tooling/config/qodana/profile.yaml`.
    - `unused` is a weak warning, because a YAML profile cannot set its
      visibility limit.
    - Its entry points are in `.idea/misc.xml`.
