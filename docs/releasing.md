@@ -240,6 +240,11 @@ Patch branches publish no snapshots: `snapshot.yml` runs on master only.
 
 ## Rehearsing locally
 
+After updating the Gradle wrapper, check `./gradlew --version` with a fresh
+Gradle user home on JDK 25. Regenerate the wrapper with the published binary
+distribution SHA-256 and compare the wrapper JAR with the checksum for the
+same release. [Gradle release checksums](https://gradle.org/release-checksums/)
+
 The chain without any upload, with stand-in libraries:
 
 ```sh

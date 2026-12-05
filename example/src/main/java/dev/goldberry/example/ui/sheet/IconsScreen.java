@@ -5,6 +5,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.TreeMap;
 
 import org.jspecify.annotations.Nullable;
 
@@ -32,8 +33,8 @@ import dev.goldberry.widgets.panel.list.ListView;
 import dev.goldberry.widgets.panel.list.Selection;
 import dev.goldberry.widgets.text.Text;
 
-/// The **Icons** screen: all 1870 of them, grouped by category, a row of chips
-/// to choose one, a field to find one, and a dialog of any of them at five sizes.
+/// The **Icons** screen groups Lucide's canonical icons by category and shows
+/// each icon at five sizes in its specimen dialog.
 ///
 /// ## Grouped by Lucide's own categories
 ///
@@ -60,9 +61,7 @@ import dev.goldberry.widgets.text.Text;
 ///
 /// Every other screen answers "what does this widget do". This one answers a
 /// question a reader has while writing a *document*: `icon="…"` takes a name from
-/// a set of 1870, and until now the only way to find one was to read Lucide's
-/// website. A sheet of them beside the gallery is the difference between a
-/// bundled asset and a usable one.
+/// Lucide's bundled set. Readers can browse those names beside the gallery.
 ///
 /// ## It reflows, and the column count is last frame's
 ///
@@ -158,19 +157,22 @@ public record IconsScreen(SheetsModel model, SheetsModel.Actions actions) implem
     /// Every bundled icon in its categories — the sheet's groups before any
     /// chip or search narrows them.
     ///
-    /// An icon the category table does not know — a table from another Lucide
-    /// version, or a build that skipped the step — is filed under "other" rather
-    /// than left off the sheet: every name `BundledAssets` has is on it somewhere.
+    /// The category table lists canonical names. If a build omitted it, all
+    /// bundled names can still be browsed under `other`.
     private static final class Groups {
-        private static final List<CategorySheet.Group<String>> ALL = build();
+        private static final Map<String, List<String>> TABLE = catalog();
+        private static final List<CategorySheet.Group<String>> ALL = Catalogs.iconGroups(TABLE);
 
-        private static List<CategorySheet.Group<String>> build() {
+        private static Map<String, List<String>> catalog() {
             var table = Catalogs.iconCategories();
-            var filed = new java.util.TreeMap<String, List<String>>();
-            for (var name : BundledAssets.iconNames()) {
-                filed.put(name, table.getOrDefault(name, List.of("other")));
+            if (!table.isEmpty()) {
+                return table;
             }
-            return Catalogs.iconGroups(filed);
+            var fallback = new TreeMap<String, List<String>>();
+            for (var name : BundledAssets.iconNames()) {
+                fallback.put(name, List.of("other"));
+            }
+            return fallback;
         }
     }
 
@@ -226,17 +228,13 @@ public record IconsScreen(SheetsModel model, SheetsModel.Actions actions) implem
 
         /// One [Icon] per name, built the first frame a row needs it.
         ///
-        /// A plain `HashMap` and not a bounded cache: 1870 icons at 20 points is
-        /// a few hundred kilobytes of `double[]`, it is bounded by construction —
-        /// there are only 1870 names — and a sheet a reader has scrolled to the
-        /// bottom of has paid the whole cost once rather than once per visit.
-        /// Sized from the table, so it never rehashes while a reader scrolls.
-        private final Map<String, Icon> icons =
-                HashMap.newHashMap(BundledAssets.iconNames().size());
+        /// The table bounds and sizes this cache. Revisiting a row reuses its
+        /// outlines without reparsing them.
+        private final Map<String, Icon> icons = HashMap.newHashMap(Groups.TABLE.size());
 
         /// How many icons there are, for the count — each counted once, though
         /// most are under several headings.
-        private final int total = BundledAssets.iconNames().size();
+        private final int total = Groups.TABLE.size();
 
         /// The chosen category, or [CategorySheet#ALL].
         ///
@@ -318,7 +316,7 @@ public record IconsScreen(SheetsModel model, SheetsModel.Actions actions) implem
         /// The chips, the field and the count.
         ///
         /// The count is prose rather than a `badge`, because it is a sentence
-        /// about a search — "42 of 1870" — and a badge is a number beside the
+        /// about a search — "42 of 2181" — and a badge is a number beside the
         /// thing it counts. It counts **icons**, each once, not tiles: an icon
         /// under three headings is one icon.
         private Widget header(String query) {
@@ -350,7 +348,7 @@ public record IconsScreen(SheetsModel model, SheetsModel.Actions actions) implem
         /// A `masonry` would be the obvious widget — a count of equal-width
         /// columns is exactly a reflowing grid — and it cannot virtualize,
         /// because placing a card under the shortest column is a decision about
-        /// **every** card. A masonry of all 1870 tiles puts every one in the
+        /// **every** card. A masonry of the whole catalogue puts every one in the
         /// tree, and every frame pays 4709 elements' worth of box-building,
         /// layout and hit-test snapshot whether or not a reader can see them.
         ///
@@ -402,7 +400,7 @@ public record IconsScreen(SheetsModel model, SheetsModel.Actions actions) implem
                     Attributes.NONE.id("icon-viewport"));
         }
 
-        /// "1870 icons", "200 in Arrows", or "42 of 1870" — what the sheet is
+        /// A total, a category count, or a search count — what the sheet is
         /// showing, in the words a reader would use.
         private String count(String query, int found) {
             if (!query.isBlank()) {

@@ -74,6 +74,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
+          check-latest: true
       - uses: gradle/actions/setup-gradle@v5
 
       # Guarded on the secret, the way qodana.yml guards on its token: until
@@ -119,7 +120,7 @@ jobs:
           version=$(./gradlew -q :core:printVersion $VERSION_ARGS -Pgoldberry.skipNative=true --no-daemon)
           echo "Publishing **$version**" >> "$GITHUB_STEP_SUMMARY"
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8.0.2
         with:
           pattern: native-*
           path: native-artifacts
@@ -127,7 +128,7 @@ jobs:
       # Linux's web view library, which linux.yml builds in a job of its own
       # (the manylinux image has no WebKitGTK headers). macOS and Windows carry
       # theirs inside `native-<target>`.
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8.0.2
         with:
           pattern: webview-*
           path: webview-artifacts
@@ -149,7 +150,7 @@ jobs:
           done
           find artifacts -type f | sort
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8.0.2
         with:
           pattern: media-natives-*
           path: media-downloads
@@ -167,7 +168,7 @@ jobs:
           done
           find media-artifacts -type f | sort
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8.0.2
         with:
           pattern: vector-natives-*
           path: vector-downloads
@@ -235,7 +236,7 @@ jobs:
             -Pgoldberry.vector.artifactsDir="$PWD/vector-artifacts" \
             $VERSION_ARGS
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: goldberry-maven
           path: |

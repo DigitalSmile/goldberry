@@ -34,10 +34,8 @@ public final class BundledAssets {
 
     /// The icon table, parsed on first use and kept.
     ///
-    /// 1870 icons and roughly 300 KiB of path data. Parsing it eagerly at class
-    /// load would put that on the start-up path this toolkit makes claims about;
-    /// parsing it per icon would re-read the whole table for every checkbox. Once,
-    /// lazily, is the middle.
+    /// Parsing the catalogue once on first use keeps it off the start-up path
+    /// and reuses the result for every icon lookup.
     private static final class Icons {
         private static final Map<String, String> TABLE = loadIcons();
     }
@@ -84,7 +82,7 @@ public final class BundledAssets {
         return Optional.ofNullable(Icons.TABLE.get(name));
     }
 
-    /// Every icon name in the bundled set.
+    /// Every name in the bundled set, including Lucide aliases.
     public static Set<String> iconNames() {
         return Icons.TABLE.keySet();
     }

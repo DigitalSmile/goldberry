@@ -13,6 +13,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import dev.goldberry.media.MediaNativesRequirement;
 import dev.goldberry.media.codec.ColorDescription;
@@ -64,10 +66,10 @@ class Dav1dDecoderTest {
         }
     }
 
-    @Test
-    @DisplayName("a flush starts over: the first picture again after a seek to the start")
-    void flushes() {
-        var name = "clip-av1.mkv";
+    @ParameterizedTest
+    @ValueSource(strings = {"clip-av1.mkv", "clip-av1-pq.mkv"})
+    @DisplayName("the first picture repeats after seeking and flushing 8- and 10-bit AV1")
+    void flushes(String name) {
         try (var container = MatroskaContainer.open(ClipFixtures.source(name), ClipFixtures.io(name))) {
             var track = container.info().defaultTrack(MediaType.VIDEO).orElseThrow();
             container.select(Set.of(track.index()));

@@ -52,6 +52,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
+          check-latest: true
       - uses: gradle/actions/setup-gradle@v5
 
       # Windows carries MSVC, CMake and Ninja already, but `cl` is only on the
@@ -66,7 +67,7 @@ jobs:
       # The seven upstream clones, keyed on the catalog that pins them. Only the
       # sources, as on macOS.
       - name: Cache the upstream sources
-        uses: actions/cache@v4
+        uses: actions/cache@v6.1.0
         with:
           path: native/libgoldberry/.deps/windows-x64/*-src
           key: natives-sources-windows-x64-${{ hashFiles('gradle/libs.versions.toml') }}
@@ -120,7 +121,7 @@ jobs:
       # Both libraries, into one artifact: publish.yml copies the directory into
       # the layout :native:libgoldberry packages. After the tests, so what is published is
       # what they passed against.
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: native-windows-x64
           path: |
@@ -128,7 +129,7 @@ jobs:
             native/libgoldberry/build/native/windows-x64/install/lib/goldberry-webview.dll
           if-no-files-found: error
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7.0.2
         if: failure()
         with:
           name: golden-failures-windows-x64

@@ -46,9 +46,8 @@ int goldberry_media_abi(void) {
     return GOLDBERRY_MEDIA_ABI;
 }
 
-/* The upstream versions, as one line: `dav1d 1.5.4; libvpx v1.17.0; ...`. The
- * libraries that report a version at run time are asked; the ones that only
- * have a compile-time string give that. */
+/* A semicolon-separated list of codec names and versions. Use the runtime
+ * version when available, otherwise use the compile-time version string. */
 const char *goldberry_media_versions(void) {
     static char line[512];
     if (line[0] == '\0') {

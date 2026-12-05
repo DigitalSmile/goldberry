@@ -66,7 +66,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6.1.0
         with:
           path: optional/vector/.deps/${{ matrix.target }}
           key: vector-deps-${{ matrix.target }}-${{ hashFiles('gradle/libs.versions.toml', 'optional/vector/src/main/cmake/**') }}
@@ -147,7 +147,7 @@ jobs:
           objdump -T build/vector-install/lib/libgoldberry-vector.so \
             | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -5
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: vector-natives-${{ matrix.target }}
           path: build/vector-install/lib/
@@ -178,9 +178,10 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
+          check-latest: true
       - uses: gradle/actions/setup-gradle@v5
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8.0.2
         with:
           name: vector-natives-${{ matrix.target }}
           path: vector-natives
@@ -204,7 +205,7 @@ jobs:
 
       - name: Keep JVM crash reports
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: vector-crash-${{ matrix.target }}
           path: '**/hs_err_pid*.log'
@@ -222,11 +223,12 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
+          check-latest: true
       - uses: gradle/actions/setup-gradle@v5
 
       # Its own cache: this archive is instrumented, and the release build must
       # never be linked from it.
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6.1.0
         with:
           path: optional/vector/.deps/linux-x64-asan
           key: vector-deps-linux-x64-asan-${{ hashFiles('gradle/libs.versions.toml', 'optional/vector/src/main/cmake/**') }}
@@ -243,7 +245,7 @@ jobs:
 
       - name: Keep the sanitizer's reports
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: vector-sanitizer-reports
           path: optional/vector/build/sanitizer/

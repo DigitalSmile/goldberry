@@ -19,7 +19,7 @@ version: "1.0"
 # Qodana Cloud's onboarding switches on and CE does not have); neither is what
 # this is here for. Pinned to the release the workflow's action is, so a run
 # locally and a run in CI inspect with the same IntelliJ.
-linter: jetbrains/qodana-jvm-community:2026.1
+linter: jetbrains/qodana-jvm-community:2026.3
 
 # The Gradle build needs JDK 25 (it uses the language level), and the linter
 # imports the project with whichever JDK this names.

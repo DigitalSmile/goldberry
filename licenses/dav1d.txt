@@ -8,7 +8,7 @@ BSD-2-Clause asks that the copyright notice, the conditions and the disclaimer
 travel with a binary redistribution, which is why this file is verbatim and why
 the natives jar carries a notice naming it as well.
 
---- COPYING at 1.5.4 (54706fc6bc0cdecab7e9593974a4039cc038fca7), verbatim ---
+--- COPYING at 1.5.5 (6c7bee685677fd997a431302be4fea8ea4017606), verbatim ---
 
 Copyright © 2018-2025, VideoLAN and dav1d authors
 All rights reserved.

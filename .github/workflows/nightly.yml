@@ -6,10 +6,8 @@
 # should block a merge: a mutation score that dipped is a conversation, and a
 # benchmark on a shared runner is noise as often as it is signal.
 #
-# **Only when master has moved.** A scheduled run first asks for the commit the
-# last nightly that did any work ran on, and if master is still there, every job
-# below is skipped: the same commit measured twice is the same numbers, or two
-# readings of a busy runner. A run started by hand always runs.
+# A successful scheduled run is enough for the current commit. The next
+# schedule retries a failed run, and a manual dispatch always runs.
 #
 # Deliberately NOT here: the golden images, the unit suite and the static
 # analysis. Those gate every PR in linux.yml, macos.yml and windows.yml, and a
@@ -35,9 +33,8 @@ permissions:
   contents: read
 
 jobs:
-  # The commit the last scheduled nightly that did any work ran on: completed,
-  # and neither skipped by this job nor cancelled. This run itself is still in
-  # progress, so it is not its own answer.
+  # Skip a scheduled run only when the latest completed scheduled run succeeded
+  # on this commit. A failed or cancelled run can be retried on the next schedule.
   changes:
     name: Anything new since the last nightly
     runs-on: ubuntu-24.04
@@ -55,14 +52,14 @@ jobs:
             echo "changed=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          last=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/nightly.yml/runs?event=schedule&status=completed&per_page=30" \
-            --jq '[.workflow_runs[] | select(.conclusion == "success" or .conclusion == "failure")
-                   | select(.id != '"$GITHUB_RUN_ID"')][0].head_sha // ""')
+          last=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/nightly.yml/runs?event=schedule&status=completed&per_page=2" \
+            --jq '[.workflow_runs[] | select(.id != '"$GITHUB_RUN_ID"')][0]
+                   | select(.conclusion == "success").head_sha // ""')
           if [ "$last" = "$GITHUB_SHA" ]; then
             echo "::notice::master is still at ${GITHUB_SHA:0:12}, which the last nightly ran on; nothing to do"
             echo "changed=false" >> "$GITHUB_OUTPUT"
           else
-            echo "last nightly ran on ${last:-nothing}; master is at $GITHUB_SHA"
+            echo "the latest scheduled nightly has no successful result for $GITHUB_SHA"
             echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
 
@@ -85,6 +82,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
+          check-latest: true
       - uses: gradle/actions/setup-gradle@v5
 
       # The same list as showcase.yml, and for the same reason: this job builds
@@ -116,7 +114,7 @@ jobs:
       - name: PIT over the logic packages
         run: ./gradlew pitest --no-daemon --continue
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7.0.2
         if: always()
         with:
           name: pitest
@@ -127,9 +125,10 @@ jobs:
       # is the deliverable: 146 findings across the project at the time of
       # writing, most of them nullness in packages NullAway cannot see yet.
       - name: SpotBugs
-        run: ./gradlew spotbugsMain --no-daemon --continue
+        # Give Maven Central rate limiting time to clear between Gradle's existing retries.
+        run: ./gradlew spotbugsMain --no-daemon --continue -Dorg.gradle.internal.repository.initial.backoff=15000
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7.0.2
         if: always()
         with:
           name: spotbugs

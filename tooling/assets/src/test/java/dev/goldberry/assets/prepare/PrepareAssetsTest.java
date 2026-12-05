@@ -5,11 +5,16 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -33,6 +38,47 @@ class PrepareAssetsTest {
 
     private static Set<String> everyAsset() {
         return Asset.all().stream().map(Asset::name).collect(Collectors.toSet());
+    }
+
+    @Test
+    @DisplayName("Lucide's old names use the canonical SVG and stay out of the category table")
+    void lucideAliases(@TempDir Path directory) throws IOException {
+        var archive = directory.resolve("lucide.zip");
+        try (var zip = new ZipOutputStream(Files.newOutputStream(archive))) {
+            zip.putNextEntry(new ZipEntry("icons/letter-b.svg"));
+            zip.write("<svg><path d='M1 1L2 2'/></svg>".getBytes(StandardCharsets.UTF_8));
+            zip.closeEntry();
+            zip.putNextEntry(new ZipEntry("icons/letter-b.json"));
+            zip.write("""
+                    {
+                      "name": "metadata",
+                      "categories": ["letters-digits", "text"],
+                      "aliases": [{"name": "bold"}, {"deprecated": true, "name": "heavy-b"}]
+                    }
+                    """.getBytes(StandardCharsets.UTF_8));
+            zip.closeEntry();
+        }
+
+        PrepareAssets.compileIcons(archive, directory);
+
+        var paths = Files.readAllLines(directory.resolve("icons/lucide.txt")).stream()
+                .filter(line -> !line.startsWith("#"))
+                .toList();
+        assertEquals(List.of("bold\tM1 1L2 2", "heavy-b\tM1 1L2 2", "letter-b\tM1 1L2 2"), paths);
+        assertEquals(Map.of("letter-b", List.of("letters-digits", "text")),
+                CatalogCompiler.iconCategories(LucideArchive.read(archive, ".json")));
+    }
+
+    @Test
+    @DisplayName("Lucide aliases cannot replace a canonical path")
+    void lucideAliasCollision() {
+        var paths = new HashMap<>(Map.of("other", "M3 3L4 4", "letter-b", "M1 1L2 2"));
+        var metadata = Map.of(
+                "other", "{}".getBytes(StandardCharsets.UTF_8),
+                "letter-b", "{\"aliases\": [{\"name\": \"other\"}]}".getBytes(StandardCharsets.UTF_8));
+
+        assertThrows(IOException.class, () -> LucideArchive.addAliases(paths, metadata));
+        assertEquals("M3 3L4 4", paths.get("other"));
     }
 
     @Nested

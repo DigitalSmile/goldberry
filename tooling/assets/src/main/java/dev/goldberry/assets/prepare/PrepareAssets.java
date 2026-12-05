@@ -5,9 +5,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
-import java.util.LinkedHashMap;
 import java.util.Set;
-import java.util.TreeMap;
 import java.util.stream.Collectors;
 import java.util.zip.ZipFile;
 
@@ -155,28 +153,10 @@ public final class PrepareAssets {
         }
     }
 
-    /// Compiles Lucide's SVGs into the icon table.
-    private static void compileIcons(Path archive, Path resources) throws IOException {
-        var svgs = new LinkedHashMap<String, byte[]>();
-        try (var zip = new ZipFile(archive.toFile())) {
-            var entries = zip.entries();
-            while (entries.hasMoreElements()) {
-                var entry = entries.nextElement();
-                if (entry.isDirectory() || !entry.getName().endsWith(".svg")) {
-                    continue;
-                }
-                var file = entry.getName();
-                var name = file.substring(file.lastIndexOf('/') + 1, file.length() - ".svg".length());
-                try (var in = zip.getInputStream(entry)) {
-                    svgs.put(name, in.readAllBytes());
-                }
-            }
-        }
-        if (svgs.isEmpty()) {
-            throw new IOException("the Lucide archive contained no SVGs at all");
-        }
-
-        var table = new IconCompiler().compileAll(svgs);
+    /// Compiles Lucide's SVGs and lookup aliases into the icon table.
+    static void compileIcons(Path archive, Path resources) throws IOException {
+        var table = new IconCompiler().compileAll(LucideArchive.read(archive, ".svg"));
+        LucideArchive.addAliases(table, LucideArchive.read(archive, ".json"));
         var target = resources.resolve("icons/lucide.txt");
         Files.createDirectories(target.getParent());
 
@@ -186,14 +166,14 @@ public final class PrepareAssets {
                     + " licenses/lucide.txt\n");
             writer.write("# <name>\\t<path data>, in a 24x24 box,"
                     + " stroked at 2px with round caps and joins.\n");
-            for (var icon : new TreeMap<>(table).entrySet()) {
+            for (var icon : table.entrySet()) {
                 writer.write(icon.getKey());
                 writer.write('\t');
                 writer.write(icon.getValue());
                 writer.write('\n');
             }
         }
-        System.out.println("  lucide -> icons/lucide.txt (" + table.size() + " icons, "
+        System.out.println("  lucide -> icons/lucide.txt (" + table.size() + " lookup names, "
                 + Files.size(target) / 1024 + " KiB)");
     }
 

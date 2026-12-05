@@ -51,6 +51,16 @@ records its original fragments and destinations.
     `book/src/guide/windows.md` under **Secrets**.
 11. Add [the capture and hover paragraphs](guide/input.md#a-press-captures-the-pointer)
     to `book/src/guide/input.md` under **A press captures the pointer**.
+12. Move [ADR-0763](adr/0763-the-gradle-wrapper-verifies-its-distribution.md)
+    to `book/src/adr/` and index it with the build and module decisions.
+13. Move [ADR-0764](adr/0764-lucide-aliases-keep-existing-icon-names-valid.md)
+    to `book/src/adr/` and index it with the assets decisions.
+14. Merge [the Lucide update](guide/icons.md) into the **Icons** sections of
+    `book/src/guide/text.md` and `book/src/guide/design-system.md`. Update the
+    bundled count and describe name lookup before promoting the new guide text.
+15. In `book/src/contributing/testing.md`, describe Nightly's current schedule.
+    A successful scheduled run satisfies the current commit. A failed or
+    cancelled run can run again on the next schedule. Manual dispatch always runs.
 
 When staging a new widget, include its guide heading, catalogue row and a
 working example. Place upgrade steps in `changelog-breaking-changes.md`.

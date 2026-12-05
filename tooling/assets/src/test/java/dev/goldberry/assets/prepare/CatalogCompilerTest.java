@@ -77,6 +77,29 @@ class CatalogCompilerTest {
         }
 
         @Test
+        @DisplayName("expands inherited categories in place, keeping the first occurrence")
+        void inheritsCategories() {
+            var categories = CatalogCompiler.iconCategories(Map.of(
+                    "chart", json("{ \"categories\": [\"charts\", \"development\"] }"),
+                    "file", json("{ \"categories\": [\"files\", \"development\"] }"),
+                    "file-chart", json("{ \"categories\": [\"$extends:file\", \"$extends:chart\"] }"),
+                    "file-chart-off", json("{ \"categories\": [\"tools\", \"$extends:file-chart\", \"files\"] }")));
+
+            assertEquals(List.of("files", "development", "charts"), categories.get("file-chart"));
+            assertEquals(List.of("tools", "files", "development", "charts"), categories.get("file-chart-off"));
+        }
+
+        @Test
+        @DisplayName("rejects missing and cyclic category parents")
+        void invalidInheritance() {
+            assertThrows(IllegalArgumentException.class, () -> CatalogCompiler.iconCategories(Map.of(
+                    "file-chart", json("{ \"categories\": [\"$extends:missing\"] }"))));
+            assertThrows(IllegalArgumentException.class, () -> CatalogCompiler.iconCategories(Map.of(
+                    "file-chart", json("{ \"categories\": [\"$extends:file\"] }"),
+                    "file", json("{ \"categories\": [\"$extends:file-chart\"] }"))));
+        }
+
+        @Test
         @DisplayName("the table is one line per icon, in name order, after a comment")
         void table() {
             var table = CatalogCompiler.iconTable(CatalogCompiler.iconCategories(Map.of(
@@ -103,7 +126,7 @@ class CatalogCompilerTest {
                 zip.closeEntry();
             }
 
-            var found = PrepareCatalogs.lucideJson(archive);
+            var found = LucideArchive.read(archive, ".json");
 
             assertEquals(1, found.size());
             assertTrue(found.containsKey("anchor"));
@@ -119,7 +142,7 @@ class CatalogCompilerTest {
                 zip.closeEntry();
             }
 
-            assertThrows(IOException.class, () -> PrepareCatalogs.lucideJson(archive));
+            assertThrows(IOException.class, () -> LucideArchive.read(archive, ".json"));
         }
     }
 

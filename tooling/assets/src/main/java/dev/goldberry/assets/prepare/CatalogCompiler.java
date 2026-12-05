@@ -1,11 +1,14 @@
 package dev.goldberry.assets.prepare;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.SequencedMap;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.regex.Pattern;
 
@@ -13,8 +16,7 @@ import java.util.regex.Pattern;
 /// tables — what the showcase's sheets are grouped by.
 ///
 /// Neither upstream ships the answer in a shape worth shipping on. Lucide keeps
-/// an icon's categories in a JSON file beside each SVG — 1870 files, most of
-/// their bytes tags and contributors — and Unicode keeps an emoji's group in
+/// an icon's categories in a JSON file beside each SVG, and Unicode keeps an emoji's group in
 /// `emoji-test.txt`, 650 KB of sequences the sheet never shows. What a sheet
 /// needs is one line per entry saying where it goes, so that is what this
 /// writes, and the rule for the icons applies as it stands: compiled at build
@@ -24,7 +26,7 @@ import java.util.regex.Pattern;
 /// comment saying it works — which is why `:tooling:assets` is Java at all.
 public final class CatalogCompiler {
 
-    /// Where an icon with no categories at all goes. Lucide has four.
+    /// Where an icon with no categories goes.
     public static final String UNCATEGORIZED = "other";
 
     /// `"categories": [ … ]`, and the array's body.
@@ -38,6 +40,7 @@ public final class CatalogCompiler {
             Pattern.compile("\"categories\"\\s*:\\s*\\[([^\\]]*)]");
 
     private static final Pattern STRING = Pattern.compile("\"((?:[^\"\\\\]|\\\\.)*)\"");
+    private static final String EXTENDS = "$extends:";
 
     private CatalogCompiler() {}
 
@@ -55,7 +58,7 @@ public final class CatalogCompiler {
     /// @param json icon name → the bytes of its `.json` file
     public static SequencedMap<String, List<String>> iconCategories(Map<String, byte[]> json) {
         Objects.requireNonNull(json, "json");
-        var categories = new TreeMap<String, List<String>>();
+        var declared = new TreeMap<String, List<String>>();
         for (var icon : json.entrySet()) {
             var text = new String(icon.getValue(), java.nio.charset.StandardCharsets.UTF_8);
             var found = new ArrayList<String>();
@@ -64,14 +67,51 @@ public final class CatalogCompiler {
                 var strings = STRING.matcher(array.group(1));
                 while (strings.find()) {
                     var category = strings.group(1).strip();
-                    if (!category.isEmpty() && !found.contains(category)) {
+                    if (!category.isEmpty()) {
                         found.add(category);
                     }
                 }
             }
-            categories.put(icon.getKey(), found.isEmpty() ? List.of(UNCATEGORIZED) : List.copyOf(found));
+            declared.put(icon.getKey(), found);
         }
+        var categories = new TreeMap<String, List<String>>();
+        var resolving = new HashSet<String>();
+        for (var icon : declared.keySet()) {
+            expandCategories(icon, declared, categories, resolving);
+        }
+        categories.replaceAll((_, groups) -> groups.isEmpty() ? List.of(UNCATEGORIZED) : groups);
         return categories;
+    }
+
+    /// Expands inherited categories in place and keeps each first occurrence.
+    private static List<String> expandCategories(
+            String icon,
+            Map<String, List<String>> declared,
+            Map<String, List<String>> resolved,
+            Set<String> resolving) {
+        var known = resolved.get(icon);
+        if (known != null) {
+            return known;
+        }
+        var groups = declared.get(icon);
+        if (groups == null) {
+            throw new IllegalArgumentException("missing Lucide category parent: " + icon);
+        }
+        if (!resolving.add(icon)) {
+            throw new IllegalArgumentException("cyclic Lucide category inheritance at " + icon);
+        }
+        var expanded = new LinkedHashSet<String>();
+        for (var group : groups) {
+            if (group.startsWith(EXTENDS)) {
+                expanded.addAll(expandCategories(group.substring(EXTENDS.length()), declared, resolved, resolving));
+            } else {
+                expanded.add(group);
+            }
+        }
+        resolving.remove(icon);
+        var result = List.copyOf(expanded);
+        resolved.put(icon, result);
+        return result;
     }
 
     /// The icon table: `name<TAB>category,category`, one icon per line, after a

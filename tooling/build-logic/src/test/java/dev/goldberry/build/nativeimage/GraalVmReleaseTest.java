@@ -86,11 +86,11 @@ class GraalVmReleaseTest {
     class AgainstCi {
 
         @Test
-        @DisplayName("any 25.4 patch is on it, silently")
+        @DisplayName("the CI release and other 25.6 patches are on the same line")
         void patchesAreOnTheLine() {
             assertAll(
-                    () -> assertTrue(GraalVmRelease.parse("25.4.4.1.1").isCiLine()),
-                    () -> assertTrue(GraalVmRelease.parse("25.4.9").mismatchWarning().isEmpty()));
+                    () -> assertTrue(GraalVmRelease.parse("25.6.5.1").isCiLine()),
+                    () -> assertTrue(GraalVmRelease.parse("25.6.9").mismatchWarning().isEmpty()));
         }
 
         @Test
@@ -104,15 +104,17 @@ class GraalVmReleaseTest {
         }
 
         @Test
-        @DisplayName("showcase.yml installs exactly the CI line, by GraalVM version")
-        void workflowPinsTheLine() {
+        @DisplayName("showcase.yml installs the exact CI GraalVM version")
+        void workflowPinsTheVersion() {
             var workflow = Repository.workflow("showcase.yml");
             var setup = workflow.substring(workflow.indexOf("uses: graalvm/setup-graalvm@"));
             var block = setup.substring(0, setup.indexOf("\n\n"));
             assertAll(
-                    () -> assertTrue(Pattern.compile("version: '" + Pattern.quote(GraalVmRelease.CI_LINE) + "'")
-                                    .matcher(block).find(),
-                            "setup-graalvm must be pinned with version: '" + GraalVmRelease.CI_LINE
+                    () -> assertTrue(Pattern.compile("(?m)^\\h+version: '"
+                                            + Pattern.quote(GraalVmRelease.CI_VERSION) + "'\\h*$")
+                                    .matcher(block)
+                                    .find(),
+                            "setup-graalvm must be pinned with version: '" + GraalVmRelease.CI_VERSION
                                     + "' -- java-version alone resolves the old jdk-25.* tags"),
                     () -> assertTrue(block.contains("distribution: graalvm-community"), block));
         }

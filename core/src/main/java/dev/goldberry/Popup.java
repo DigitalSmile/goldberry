@@ -433,9 +433,9 @@ public final class Popup implements AutoCloseable {
 
     /// Closes the popup and takes its trees down with it. Idempotent.
     ///
-    /// The reverse of the order they were built in, for
-    /// [Launcher#shutDown]'s reason: the render tree holds Yoga measure callbacks
-    /// that close over paragraphs, and a paragraph over a font.
+    /// Unmounts the popup and releases its render tree before closing its window.
+    /// The render tree holds Yoga measure callbacks that can refer to fonts
+    /// through their paragraphs.
     @Override
     public void close() {
         if (closed) {

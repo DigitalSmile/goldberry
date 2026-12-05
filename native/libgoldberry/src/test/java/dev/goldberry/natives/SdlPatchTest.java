@@ -13,10 +13,10 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /// The patches the superbuild puts on SDL, read as text. The camera patch is declared for
-/// Linux, it does the three things it is there for, and the SDL this machine
-/// fetched has it applied.
+/// Linux, preserves buffer negotiation and permission approval, and combines
+/// with SDL's own bounded frame wait in the fetched source.
 ///
-/// SDL 3.4's PipeWire camera never sends PipeWire buffer parameters, so
+/// SDL's PipeWire camera does not send PipeWire buffer parameters, so
 /// PipeWire 1.6 refuses its stream and the camera's permission is never
 /// granted. Without the patch every camera on a PipeWire desktop would wait for
 /// ever, since cameras try PipeWire first; that is worth a guard a careless
@@ -72,7 +72,7 @@ class SdlPatchTest {
     }
 
     @Test
-    @DisplayName("sends buffer parameters, waits with a timeout, and approves a camera once")
+    @DisplayName("sends buffer parameters and approves a camera once")
     void content() {
         var patch = read(cmakeDir.resolve(PATCH));
         assertAll(
@@ -81,23 +81,26 @@ class SdlPatchTest {
                 () -> assertTrue(patch.contains("SPA_PARAM_Buffers")),
                 () -> assertTrue(
                         patch.contains("+    SDL_PIPEWIRE_SYM(pw_stream_update_params);"), "loaded at run time"),
-                () -> assertTrue(patch.contains("+    PIPEWIRE_pw_thread_loop_timed_wait(hotplug.loop, 1);")),
-                () -> assertTrue(patch.contains("+    SDL_PIPEWIRE_SYM(pw_thread_loop_timed_wait);")),
                 () -> assertTrue(patch.contains("device->permission == SDL_CAMERA_PERMISSION_STATE_PENDING")),
                 () -> assertTrue(
                         patch.contains("Goldberry patch"), "the zlib licence asks an altered source to say so"));
     }
 
     @Test
-    @DisplayName("is in the SDL this machine fetched for Linux")
+    @DisplayName("the fetched SDL camera negotiates buffers and bounds its frame wait")
     void applied() {
         var source = cmakeDir.resolve("../../../.deps")
                 .normalize()
                 .resolve("linux-x64/sdl3-src/src/camera/pipewire/SDL_camera_pipewire.c");
         assumeTrue(Files.isRegularFile(source), "no Linux SDL has been fetched here");
         var text = read(source);
-        assertTrue(
-                text.contains("PIPEWIRE_pw_stream_update_params(device->hidden->stream"),
-                source + " is not patched: configure again");
+        assertAll(
+                () -> assertTrue(
+                        text.contains("PIPEWIRE_pw_stream_update_params(device->hidden->stream"),
+                        source + " is not patched: configure again"),
+                () -> assertTrue(
+                        text.contains("PIPEWIRE_pw_thread_loop_timed_wait(hotplug.loop, 1);"),
+                        source + " may wait indefinitely for a frame"),
+                () -> assertTrue(text.contains("SDL_PIPEWIRE_SYM(pw_thread_loop_timed_wait);"), "loaded at run time"));
     }
 }

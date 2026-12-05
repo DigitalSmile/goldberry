@@ -113,6 +113,8 @@ class IconViewTest {
             var view = inflate("icon \"circle-alert\" name=\"Not signed in\" id=\"warn\"", Icons.none());
             var part = assertInstanceOf(Semantics.class, styled(view));
 
+            assertFalse(view.isMissing());
+            assertEquals("circle-alert", view.icon().name());
             assertEquals(Role.FIGURE, part.role());
             assertEquals("Not signed in", part.accessibleName());
             assertEquals("warn", styled(view).id());

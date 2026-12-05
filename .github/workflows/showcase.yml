@@ -68,6 +68,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
+          check-latest: true
 
       - uses: gradle/actions/setup-gradle@v5
 
@@ -126,21 +127,19 @@ jobs:
       - name: Build libgoldberry
         run: ./gradlew :native:libgoldberry:cmakeBuild --no-daemon
 
-      # GraalVM CE 25.4, pinned by *GraalVM* version rather than Java version.
-      # Since 25.1 the community builds are tagged `graal-25.x`; `java-version:
-      # '25'` alone still resolves through the old `jdk-25.*` tags and lands on
-      # jdk-25.0.2 from January -- three feature releases behind the 25.4.4.1.1 the
-      # image was built and run with locally. `version: '25.4'`
-      # takes the newest 25.4 patch.
+      # The GraalVM release tag selects the compiler built with OpenJDK 25.0.5.1.
       - uses: graalvm/setup-graalvm@v1
         with:
-          version: '25.4'
+          version: '25.6.5.1'
           java-version: '25'
           distribution: graalvm-community
           github-token: ${{ secrets.GITHUB_TOKEN }}
           # Also puts GRAALVM_HOME in the environment, which is where
           # `:example:nativeImage` looks, and on Windows sets up the MSVC
           # environment native-image links with.
+
+      - name: Report the Native Image compiler version
+        run: native-image --version
 
       # The checked-in trace was recorded on linux-x64 and is reviewed as source.
       # macOS and Windows get a fresh one for the reflection and
@@ -162,12 +161,12 @@ jobs:
         if: runner.os == 'macOS'
         run: ./gradlew :example:nativeImageMetadata -Pgoldberry.trace.videoDriver=cocoa --no-daemon --stacktrace
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8.0.2
         with:
           name: media-natives-${{ matrix.target }}
           path: media-natives
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8.0.2
         with:
           name: vector-natives-${{ matrix.target }}
           path: vector-natives
@@ -272,13 +271,13 @@ jobs:
           cp "example/build/native/goldberry-showcase-${{ matrix.target }}.exe" \
             "$GITHUB_WORKSPACE/goldberry-showcase-native-${{ matrix.target }}.exe"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: goldberry-showcase-native-${{ matrix.target }}
           path: goldberry-showcase-native-${{ matrix.target }}.*
           if-no-files-found: error
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7.0.2
         if: failure()
         with:
           name: showcase-run-log-${{ matrix.target }}
@@ -297,7 +296,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8.0.2
         with:
           pattern: goldberry-showcase-native-*
           path: packages

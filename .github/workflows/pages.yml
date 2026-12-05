@@ -73,6 +73,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
+          check-latest: true
       - uses: gradle/actions/setup-gradle@v5
       - name: Check the landing page against the book
         run: ./gradlew -p tooling/build-logic test --tests 'dev.goldberry.build.site.*' --no-daemon
@@ -112,9 +113,10 @@ jobs:
             done
           done
 
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5.0.0
         with:
           path: _site
+          include-hidden-files: true
 
   deploy:
     name: Deploy
@@ -130,4 +132,4 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5.0.1

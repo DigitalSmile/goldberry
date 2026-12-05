@@ -82,7 +82,7 @@ class MediaNativesTest {
         MediaNativesRequirement.enforce();
         var library = MediaNatives.get();
         assertEquals(MediaLibrary.ABI, library.media().abi().call());
-        assertTrue(library.versions().startsWith("dav1d 1.5.4"), library.versions());
+        assertTrue(library.versions().startsWith("dav1d 1.5.5"), library.versions());
         assertTrue(library.versions().contains("libvpx v1.17.0"), library.versions());
         assertTrue(library.versions().contains("opus"), library.versions());
         assertTrue(library.versions().contains("theora Xiph.Org libtheora 1.2.0"), library.versions());

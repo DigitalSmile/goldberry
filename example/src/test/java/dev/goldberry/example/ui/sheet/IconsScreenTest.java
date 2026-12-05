@@ -2,11 +2,13 @@ package dev.goldberry.example.ui.sheet;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -15,7 +17,6 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 import dev.goldberry.RendererRequirement;
-import dev.goldberry.assets.BundledAssets;
 import dev.goldberry.css.Stylesheet;
 import dev.goldberry.css.Theme;
 import dev.goldberry.example.Showcase;
@@ -58,7 +59,7 @@ class IconsScreenTest {
 
     /// Every bundled icon, which is what the sheet is a window onto. Read from
     /// the table rather than written down, so a new Lucide is not a test edit.
-    private static final int ICONS = BundledAssets.iconNames().size();
+    private static final int ICONS = Catalogs.iconCategories().size();
 
     private TestFrames.Target target;
     private RenderTree render;
@@ -432,11 +433,17 @@ class IconsScreenTest {
 
         var names = firstRow.stream()
                 .map(tile -> tile.children().getFirst())
-                .map(name -> name.widget().toString())
+                .map(name -> assertInstanceOf(IconTile.IconTileName.class, name.widget())
+                        .text())
+                .toList();
+        var expected = Catalogs.iconCategories().entrySet().stream()
+                .filter(icon -> icon.getValue().contains("accessibility"))
+                .map(Map.Entry::getKey)
+                .sorted()
+                .limit(names.size())
                 .toList();
         assertTrue(names.size() > 1, "only one tile on the first row");
-        assertEquals(names.stream().sorted().toList(), names, "a group reads alphabetically across the row");
-        assertTrue(names.getFirst().contains("text=accessibility"), "and starts at its top: " + names.getFirst());
+        assertEquals(expected, names, "the first row reads alphabetically from the start of the category");
     }
 
     @Nested

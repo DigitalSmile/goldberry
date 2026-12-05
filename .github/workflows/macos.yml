@@ -57,6 +57,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
+          check-latest: true
       - uses: gradle/actions/setup-gradle@v5
 
       - name: Install build tools
@@ -66,7 +67,7 @@ jobs:
       # them. Only the sources: what they compile to belongs to this run's
       # configure, and a stale object from another one is worse than a rebuild.
       - name: Cache the upstream sources
-        uses: actions/cache@v4
+        uses: actions/cache@v6.1.0
         with:
           path: native/libgoldberry/.deps/macos-aarch64/*-src
           key: natives-sources-macos-aarch64-${{ hashFiles('gradle/libs.versions.toml') }}
@@ -141,7 +142,7 @@ jobs:
       # Both libraries, into one artifact: publish.yml copies the directory into
       # the layout :native:libgoldberry packages. After the tests, so what is published is
       # what they passed against.
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: native-macos-aarch64
           path: |
@@ -149,7 +150,7 @@ jobs:
             native/libgoldberry/build/native/macos-aarch64/install/lib/libgoldberry-webview.dylib
           if-no-files-found: error
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7.0.2
         if: failure()
         with:
           name: golden-failures-macos-aarch64

@@ -1,5 +1,5 @@
 diff --git a/src/camera/pipewire/SDL_camera_pipewire.c b/src/camera/pipewire/SDL_camera_pipewire.c
-index 909aefab..ccb2d71d 100644
+index f47b0bc..60a8c92 100644
 --- a/src/camera/pipewire/SDL_camera_pipewire.c
 +++ b/src/camera/pipewire/SDL_camera_pipewire.c
 @@ -34,6 +34,7 @@
@@ -10,15 +10,7 @@ index 909aefab..ccb2d71d 100644
  #include <spa/utils/result.h>
  #include <spa/utils/json.h>
  
-@@ -80,6 +81,7 @@ static void (*PIPEWIRE_pw_thread_loop_lock)(struct pw_thread_loop *);
- static void (*PIPEWIRE_pw_thread_loop_unlock)(struct pw_thread_loop *);
- static void (*PIPEWIRE_pw_thread_loop_signal)(struct pw_thread_loop *, bool);
- static void (*PIPEWIRE_pw_thread_loop_wait)(struct pw_thread_loop *);
-+static int (*PIPEWIRE_pw_thread_loop_timed_wait)(struct pw_thread_loop *, int);
- static int (*PIPEWIRE_pw_thread_loop_start)(struct pw_thread_loop *);
- static struct pw_context *(*PIPEWIRE_pw_context_new)(struct pw_loop *, struct pw_properties *, size_t);
- static void (*PIPEWIRE_pw_context_destroy)(struct pw_context *);
-@@ -102,6 +104,7 @@ static int (*PIPEWIRE_pw_stream_connect)(struct pw_stream *, enum pw_direction,
+@@ -103,6 +104,7 @@ static int (*PIPEWIRE_pw_stream_connect)(struct pw_stream *, enum pw_direction,
  static enum pw_stream_state (*PIPEWIRE_pw_stream_get_state)(struct pw_stream *stream, const char **error);
  static struct pw_buffer *(*PIPEWIRE_pw_stream_dequeue_buffer)(struct pw_stream *);
  static int (*PIPEWIRE_pw_stream_queue_buffer)(struct pw_stream *, struct pw_buffer *);
@@ -26,15 +18,7 @@ index 909aefab..ccb2d71d 100644
  static struct pw_properties *(*PIPEWIRE_pw_properties_new)(const char *, ...)SPA_SENTINEL;
  static struct pw_properties *(*PIPEWIRE_pw_properties_new_dict)(const struct spa_dict *dict);
  static int (*PIPEWIRE_pw_properties_set)(struct pw_properties *, const char *, const char *);
-@@ -185,6 +188,7 @@ static bool load_pipewire_syms(void)
-     SDL_PIPEWIRE_SYM(pw_thread_loop_unlock);
-     SDL_PIPEWIRE_SYM(pw_thread_loop_signal);
-     SDL_PIPEWIRE_SYM(pw_thread_loop_wait);
-+    SDL_PIPEWIRE_SYM(pw_thread_loop_timed_wait);
-     SDL_PIPEWIRE_SYM(pw_thread_loop_start);
-     SDL_PIPEWIRE_SYM(pw_context_new);
-     SDL_PIPEWIRE_SYM(pw_context_destroy);
-@@ -206,6 +210,7 @@ static bool load_pipewire_syms(void)
+@@ -208,6 +210,7 @@ static bool load_pipewire_syms(void)
      SDL_PIPEWIRE_SYM(pw_stream_get_state);
      SDL_PIPEWIRE_SYM(pw_stream_dequeue_buffer);
      SDL_PIPEWIRE_SYM(pw_stream_queue_buffer);
@@ -42,7 +26,7 @@ index 909aefab..ccb2d71d 100644
      SDL_PIPEWIRE_SYM(pw_properties_new);
      SDL_PIPEWIRE_SYM(pw_properties_new_dict);
      SDL_PIPEWIRE_SYM(pw_properties_set);
-@@ -444,7 +449,13 @@ static void on_stream_state_changed(void *data, enum pw_stream_state old,
+@@ -446,7 +449,13 @@ static void on_stream_state_changed(void *data, enum pw_stream_state old,
      case PW_STREAM_STATE_UNCONNECTED:
          break;
      case PW_STREAM_STATE_STREAMING:
@@ -57,7 +41,7 @@ index 909aefab..ccb2d71d 100644
          break;
      default:
          break;
-@@ -453,6 +464,26 @@ static void on_stream_state_changed(void *data, enum pw_stream_state old,
+@@ -455,6 +464,26 @@ static void on_stream_state_changed(void *data, enum pw_stream_state old,
  
  static void on_stream_param_changed(void *data, uint32_t id, const struct spa_pod *param)
  {
@@ -84,16 +68,3 @@ index 909aefab..ccb2d71d 100644
  }
  
  static void on_add_buffer(void *data, struct pw_buffer *buffer)
-@@ -571,8 +602,11 @@ static void PIPEWIRECAMERA_CloseDevice(SDL_Camera *device)
- 
- static bool PIPEWIRECAMERA_WaitDevice(SDL_Camera *device)
- {
-+    // Goldberry patch, as upstream's main branch has it: wait at most a
-+    // second, so a stream that never delivers cannot hold SDL_CloseCamera,
-+    // which joins this thread, for ever.
-     PIPEWIRE_pw_thread_loop_lock(hotplug.loop);
--    PIPEWIRE_pw_thread_loop_wait(hotplug.loop);
-+    PIPEWIRE_pw_thread_loop_timed_wait(hotplug.loop, 1);
-     PIPEWIRE_pw_thread_loop_unlock(hotplug.loop);
-     return true;
- }

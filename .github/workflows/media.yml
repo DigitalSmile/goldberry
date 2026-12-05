@@ -72,7 +72,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6.1.0
         with:
           path: optional/media/.deps/${{ matrix.target }}
           key: media-deps-${{ matrix.target }}-${{ hashFiles('gradle/libs.versions.toml', 'optional/media/src/main/cmake/**') }}
@@ -163,7 +163,7 @@ jobs:
           objdump -T build/media-install/lib/libgoldberry-media.so \
             | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -5
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: media-natives-${{ matrix.target }}
           path: build/media-install/lib/
@@ -209,12 +209,13 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
+          check-latest: true
       - uses: gradle/actions/setup-gradle@v5
 
       - name: Install the system decoders
         run: ${{ matrix.tools }}
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8.0.2
         with:
           name: media-natives-${{ matrix.target }}
           path: media-natives
@@ -247,11 +248,12 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
+          check-latest: true
       - uses: gradle/actions/setup-gradle@v5
 
       # Its own cache: these archives are instrumented, and the release build's
       # must never be linked from them or they from it.
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6.1.0
         with:
           path: optional/media/.deps/linux-x64-asan
           key: media-deps-linux-x64-asan-${{ hashFiles('gradle/libs.versions.toml', 'optional/media/src/main/cmake/**') }}
@@ -272,7 +274,7 @@ jobs:
 
       - name: Keep the sanitizer's reports
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: media-sanitizer-reports
           path: optional/media/build/sanitizer/

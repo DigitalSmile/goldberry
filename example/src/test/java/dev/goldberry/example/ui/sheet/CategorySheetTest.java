@@ -1,6 +1,7 @@
 package dev.goldberry.example.ui.sheet;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -106,12 +107,14 @@ class CategorySheetTest {
     class Tables {
 
         @Test
-        @DisplayName("the icon table covers every bundled icon, so none falls under 'other' by accident")
+        @DisplayName("the Showcase can load every canonical icon and lists each alias under its canonical name")
         void iconsAreAllCategorized() {
             var table = Catalogs.iconCategories();
 
-            assertEquals(BundledAssets.iconNames().size(), table.size(), "one line per bundled icon");
-            assertTrue(table.keySet().containsAll(BundledAssets.iconNames()), "and the same names");
+            assertEquals(2181, table.size(), "one line per Lucide 1.88.0 SVG");
+            assertTrue(BundledAssets.iconNames().containsAll(table.keySet()), "every catalog icon is available");
+            assertTrue(table.containsKey("circle-exclamation-point"));
+            assertFalse(table.containsKey("circle-alert"));
             assertEquals(List.of("text", "design"), table.get("a-arrow-down"), "in Lucide's own order");
         }
 

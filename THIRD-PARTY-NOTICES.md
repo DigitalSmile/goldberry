@@ -128,7 +128,7 @@ commit that was built.
 | [Inter](licenses/inter.txt) | OFL 1.1 | <https://rsms.me/inter/> | Default UI font |
 | [American English hyphenation patterns](licenses/hyph-en-us.txt) | Kuiken permission notice | <https://github.com/hyphenation/tex-hyphen/blob/master/hyph-utf8/tex/generic/hyph-utf8/patterns/tex/hyph-en-us.tex> | Version 2005-05-30, embedded in `goldberry-core` as `hyphen.en` with the original notices and exceptions |
 | [JetBrains Mono](licenses/jetbrains-mono.txt) | OFL 1.1 | <https://www.jetbrains.com/lp/mono/> | Default monospace font |
-| [Lucide](licenses/lucide.txt) | ISC, with MIT for the icons derived from Feather | <https://lucide.dev> | Icon set, compiled to a binary path table. The licence file lists the Feather-derived icons by name |
+| [Lucide](licenses/lucide.txt) | ISC, with MIT for the icons derived from Feather | <https://lucide.dev> | Icon set compiled to a path table that includes Lucide's lookup aliases. The licence file lists the Feather-derived icons by name |
 | [Noto Color Emoji](licenses/noto-emoji.txt) | OFL 1.1 | <https://github.com/googlefonts/noto-emoji> | Emoji font — in **`goldberry-emoji`** and not in core, see below |
 | [FidelityFX Super Resolution 1](licenses/fidelityfx-fsr.txt) | MIT | <https://github.com/GPUOpen-Effects/FidelityFX-FSR> | EASU and RCAS, ported to HLSL and compiled into **`goldberry-gpu`**'s shaders: the `canvas3d` upscaler |
 
@@ -159,7 +159,7 @@ checks the spelling on its Forms screen against one dictionary:
 
 | Component | Licence | Upstream | Notes |
 |---|---|---|---|
-| Lucide icon metadata | ISC | <https://lucide.dev> | Each icon's categories, from the same pinned archive as the icons ([licence](licenses/lucide.txt)) |
+| Lucide icon metadata | ISC | <https://lucide.dev> | Categories and lookup aliases from the same pinned archive as the icons ([licence](licenses/lucide.txt)) |
 | [Unicode emoji data](licenses/unicode.txt) | Unicode License v3 | <https://unicode.org/Public/18.0.0/emoji/emoji-test.txt> | Each emoji's group, compiled from `emoji-test.txt` 18.0 |
 | [SCOWL `en_US` Hunspell dictionary](licenses/scowl.txt) | SCOWL permission notice; BSD (affix file) | <https://github.com/en-wl/wordlist/releases/tag/rel-2026.02.25> | The Forms screen's Spelling card checks against it; bundled into the showcase alone, under `dev/goldberry/example/spelling`. No toolkit artifact ships a dictionary |
 | [Unicode CLDR plural rules](licenses/unicode.txt) | Unicode License v3 | <https://github.com/unicode-org/cldr-json/tree/49.0.0> | Every locale's cardinal and ordinal plural rules, extracted from CLDR 49 `plurals.json` and `ordinals.json` into `dev/goldberry/i18n/plurals.txt` by `tooling/tools/i18n/extract_plurals.py` |

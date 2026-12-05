@@ -35,7 +35,7 @@ One shared library per target, **`libgoldberry-media`**, built by the media supe
 
 | Library | Role | Licence | Pin (`gradle/libs.versions.toml`) |
 |---|---|---|---|
-| dav1d | AV1 | BSD-2 | 1.5.4 |
+| dav1d | AV1 | BSD-2 | 1.5.5 |
 | libvpx | VP9, VP8 (decode only) | BSD-3 | v1.17.0 |
 | libopus | Opus | BSD-3 | v1.6.1 |
 | libogg + libvorbis | Vorbis | BSD-3 | 1.3.6, 1.3.7 |

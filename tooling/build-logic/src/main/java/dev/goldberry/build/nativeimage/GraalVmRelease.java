@@ -5,30 +5,26 @@ import java.util.List;
 import java.util.Optional;
 import java.util.regex.Pattern;
 
-/**
- * A GraalVM release, as its {@code release} file names it --
- * {@code GRAALVM_VERSION="25.4.4.1.1"} -- and the one line of them CI builds native
- * images with.
- *
- * <p>Since 25.1 GraalVM versions itself apart from the JDK it is built on:
- * GraalVM 25.4.4.1.1 is JDK 25.0.4.1.1, and 25.3.4.1 before it was JDK 25.0.4.1. The Java
- * version therefore says little about which native-image compiled a binary, and a
- * local build on one GraalVM line and a CI build on another can disagree about
- * what an image needs. {@link #CI_LINE} is the pin; {@code showcase.yml} is held to
- * it by test, and {@code :example:nativeImage} warns when a local GraalVM is not
- * on it.
- *
- * @param components the dotted numbers, at least a major and a minor
- */
+/// A GraalVM release, as its `release` file names it in `GRAALVM_VERSION`.
+///
+/// GraalVM 25.6.5.1 is based on JDK 25.0.5.1. A Java version alone cannot
+/// identify the Native Image compiler. [#CI_VERSION] records the release
+/// Showcase CI installs, and `:example:nativeImage` warns when a local
+/// compiler uses a different feature line.
+///
+/// @param components the dotted numbers, at least a major and a minor
 public record GraalVmRelease(List<Integer> components) {
 
-    /** The GraalVM line {@code showcase.yml} installs, as {@code setup-graalvm}'s {@code version}. */
-    public static final String CI_LINE = "25.4";
+    /// The release the Showcase workflow passes to `setup-graalvm`.
+    public static final String CI_VERSION = "25.6.5.1";
 
     private static final Pattern VERSION = Pattern.compile("\\d+(?:\\.\\d+)+");
 
     private static final Pattern RELEASE_FILE_ENTRY =
             Pattern.compile("(?m)^GRAALVM_VERSION=\"?(\\d+(?:\\.\\d+)+)\"?\\s*$");
+
+    /// The feature line of the pinned CI release.
+    public static final String CI_LINE = parse(CI_VERSION).line();
 
     public GraalVmRelease {
         components = List.copyOf(components);
@@ -60,7 +56,7 @@ public record GraalVmRelease(List<Integer> components) {
                 .map(match -> parse(match.group(1)));
     }
 
-    /** {@code 25.4} of {@code 25.4.4.1.1}: what {@code setup-graalvm} is pinned to. */
+    /// The feature line, such as `25.6` for `25.6.5.1`.
     public String line() {
         return components.get(0) + "." + components.get(1);
     }

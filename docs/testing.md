@@ -56,7 +56,7 @@ The `headless` backend renders to `BLImage` and pumps synthetic events through t
 ### 1.5 Performance (JMH + frame budget)
 - **Benchmarks are a source set of their own**, `src/benchmark/java` in each module, run by `./gradlew benchmark` (or `:<module>:benchmark`) and never by `check`, which only compiles them. They print measurements and assert almost nothing, deliberately: a timing assertion on shared CI hardware fails for reasons that have nothing to do with the code, and ADR-0028 and ADR-0031 both took their numbers this way — measured, written down, and argued about in prose. They used to be test classes tagged `benchmark`; [ADR-0551](../book/src/adr/0551-benchmarks-are-a-source-set-run-one-at-a-time-by-their-own-workflow.md) moved them out of the test tree, so no tag can be forgotten and no test task can run one.
 - **One at a time.** Every module's `benchmark` task holds one shared build service with a single slot, so two never run together whatever `org.gradle.parallel` says: two measured at once measure each other, which is how `FrameBudgetBenchmark`'s style row read 20 ms beside a parallel build and 3.6 ms alone.
-- **Their own workflow.** `.github/workflows/benchmarks.yml` runs the lane — compile first, then `benchmark`, then JMH — on request from the Actions tab (with an optional `--tests` filter) and when `nightly.yml` calls it. Nightly calls it only when master has moved since the last nightly that did any work; nothing else runs a benchmark (`BenchmarkLaneTest`).
+- **Their own workflow.** `.github/workflows/benchmarks.yml` runs the lane on request or through `nightly.yml`. It compiles first, then runs `benchmark` and JMH. Manual runs accept an optional `--tests` filter. Nightly skips a scheduled run after a successful scheduled run on the same commit. `BenchmarkLaneTest` guards where benchmarks can run.
 - Hot seams covered: shaping and the paragraph cache, Yoga measure upcalls, binding schemes (woven against reflective), and `FrameBudgetBenchmark`'s scripted scenarios on the headless backend.
 - **`TextAreaFrameBenchmark`** (`:widgets`) types one character per frame into a 2 kB, a 50 kB and a 500 kB note and reports each stage of the frame. It is the measurement `docs/gaps.md` G44 asked for, kept so the next person can re-run it: `./gradlew :widgets:benchmark --tests '*TextAreaFrameBenchmark*'`. Its numbers are in ADR-0388.
 - **A cost is guarded by a count, never by a clock.** `TextAreaKeystrokeCostTest` is the pair to that benchmark and runs in `check`: it asserts that typing into a 500 kB note shapes and draws about what typing into a 2 kB note does — in characters, which is the same number on every machine. A wall-clock budget is not; `FrameBudgetBenchmark`'s style row reads 3.6 ms alone and 20 ms under a parallel Gradle.
@@ -118,7 +118,7 @@ The `headless` backend renders to `BLImage` and pumps synthetic events through t
 
   Not built: "nothing outside `theme` references raw Nord constants". The colours live in `nord-dark.css` and `nord-light.css` and reach code only through `var(--gb-*)`, so there is no constant to reference and nothing for a rule to catch. The equivalent check — no literal colour in a painter — needs to read int literals, which ArchUnit does not do.
 - **Blocking at compile:** Spotless (palantir-java-format, all 919 files), Error Prone, NullAway. JSpecify is adopted everywhere NullAway runs: NullAway is in `OnlyNullMarked` mode, so an unannotated package would be invisible to it, and since [ADR-0497](../book/src/adr/0497-every-package-says-what-it-is-and-is-null-marked.md) every package of every module under the conventions is `@NullMarked`. `PackageInfoTest` (build-logic) fails on a package with no `package-info.java`, one with no doc comment, or one NullAway cannot see. The build-time tools (`:assets`, `:weaver`, `build-logic`) run no Error Prone, and their `package-info` files document without marking.
-- **Blocking after triage:** PMD, with a hand-picked ruleset in `tooling/config/pmd/ruleset.xml` — PMD's defaults are a style guide, and this codebase's comments are prose and its painters are long because a rasterizer step is long. SpotBugs is not wired: two overlapping bytecode analysers is a second report to triage for the same findings.
+- **Blocking after triage:** PMD runs the rules in `tooling/config/pmd/ruleset.xml`. SpotBugs analyzes compiled classes and writes advisory HTML reports under each module's `build/reports/spotbugs/`.
 
   **`module-info.java` is excluded from PMD on purpose.** PMD's Java grammar takes at most one modifier on a `requires` directive, and every module here declares `requires transitive static org.jspecify` — both, which the JLS has allowed in either order since Java 9. PMD 7.19 and 7.20 both stop at the second one, so every module descriptor was reported as a `ParseException` and analysed by nothing. A descriptor has no resource to leak and no string built in a loop, so the ruleset has nothing to say about it; the exclusion says that where a stack trace in every report did not ([ADR-0398](../book/src/adr/0398-the-build-declares-what-it-actually-writes.md)).
 - **The published javadoc is a gate, not a release step.** `check` depends on `javadoc` in every module `goldberry.publish` applies to, with doclint on less the `missing` group ([ADR-0343](../book/src/adr/0343-the-published-javadoc-is-linted.md)), so a rotted `[link]` fails the Linux, macOS and Windows Java jobs about four minutes in. It used to fail nowhere until `publish.yml`'s last step — thirteen minutes in, and partway through an upload that had already put three modules on Central ([ADR-0405](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0405-check-generates-the-published-javadoc.md)). `:assets` and `:weaver` are build-time modules, are not published, and are not linted; both have `reference not found` errors that a decision to publish either would have to clear.
@@ -165,7 +165,7 @@ be aspirational is now §6's business.
 | per-OS | `linux.yml`, `macos.yml`, `windows.yml` (`natives`, `verify`) | PR, and every push through `snapshot.yml` | The superbuild, the glibc floor check, layout agreement across platforms, and the whole `:core`/`:widgets`/`:html` suite against the real library — including every golden image, since Blend2D JITs its pipelines per CPU — then the GPU tests on lavapipe and, on linux-x64, the example's tests |
 | showcase | `showcase.yml` | `v*` tag, or by hand | Each GraalVM native image runs `--verify-native-libraries` and must present 300 frames while resizing (`--resize=1580x1100`). The step summary reports frame timings on all three platforms and the startup timeline on macOS (ADR-0342, ADR-0452, ADR-0750, ADR-0753). On a tag, the images are attached to the draft GitHub Release (ADR-0337, ADR-0340). The example's tests against a built library run on `linux.yml`'s linux-x64 verify leg on every push |
 | advisory | `codeql.yml`, `qodana.yml` | Both on PR and default-branch pushes. CodeQL also runs weekly. | CodeQL security and quality queries. Qodana gates new critical and high-severity findings against its baseline. |
-| nightly | `nightly.yml` | 03:40 UTC | PIT mutation testing, the benchmarks, and coverage over both binding modes |
+| nightly | `nightly.yml` | 03:40 UTC | PIT mutation testing, SpotBugs reports, and benchmarks |
 | snapshot | `snapshot.yml` → `publish.yml` | push to master | Every OS, then one upload of every module and all four classifier jars as `-SNAPSHOT` to Central (ADR-0334) |
 | release | `release.yml` → `publish.yml` | `v*` tag; dispatch rehearses | The same chain as a signed release to a Central Portal deployment, after the licence check (ADR-0333, ADR-0334) |
 
@@ -406,11 +406,10 @@ repository root, so they are reviewed as code rather than configured in a web
 form nobody can diff. **Connected on 2026-09-30**, on Community for JVM, which is
 free and needs no licence.
 
-- **The linter** is `jetbrains/qodana-jvm-community:2026.1`, the release the
-  workflow's `JetBrains/qodana-action@v2026.1` is, so a local run and CI inspect
-  with the same IntelliJ. `projectJDK: "25"`; the linter imports the Gradle
-  build itself, inside its container, so the workflow installs no JDK and
-  compiles nothing.
+- **The linter** is `jetbrains/qodana-jvm-community:2026.3`, matching the
+  workflow's `JetBrains/qodana-action@v2026.3.2`. Both use the same IntelliJ
+  release line. With `projectJDK: "25"`, the linter imports the Gradle build
+  inside its container.
 - **The token.** Qodana Cloud's onboarding stores it as
   `QODANA_TOKEN_2096098759`; the workflow also accepts `QODANA_TOKEN`, the name
   this section used to give. The onboarding also opens a pull request that
@@ -446,7 +445,7 @@ free and needs no licence.
 ```sh
 git ls-files -co --exclude-standard -z | tar --null -T - -cf - | tar -x -C /tmp/qd-src
 docker run --rm -v /tmp/qd-src:/data/project -v /tmp/qd-results:/data/results \
-  jetbrains/qodana-jvm-community:2026.1 --baseline tooling/config/qodana/baseline.sarif.json
+  jetbrains/qodana-jvm-community:2026.3 --baseline tooling/config/qodana/baseline.sarif.json
 ```
 
 About ten minutes on eight cores. The report is `/tmp/qd-results/qodana.sarif.json`

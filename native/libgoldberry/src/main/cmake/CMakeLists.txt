@@ -439,11 +439,11 @@ set(SKIP_INSTALL_ALL ON CACHE BOOL "" FORCE)
 # SDL's PipeWire camera never answers the
 # negotiated format with buffer parameters, so PipeWire 1.6 refuses its stream
 # ("use input buffers: Invalid argument"), the camera's permission is never
-# granted, and closing it waits for ever. The patch sends the parameters, as
-# PipeWire's own capture example does, makes the wait timed, as SDL's main
-# branch already has, and approves a camera once. Drop it when upstream sends
-# the parameters itself; apply_patch.cmake stops the configure when a bump
-# moves the lines under it.
+# granted. The patch sends the parameters, as PipeWire's own capture example
+# does, and approves a camera once to avoid a lock inversion when it resumes
+# streaming. SDL now bounds the frame wait itself, so closing the camera can
+# join its capture thread even when no frames arrive. Drop the patch when
+# upstream handles negotiation and permission itself.
 #
 # On macOS, SDL adds its Metal view above any existing WKWebView on a claim.
 # The Cocoa patch inserts the Metal view below its siblings so an embedded

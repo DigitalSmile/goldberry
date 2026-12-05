@@ -4,7 +4,7 @@ Upstream:      https://github.com/libsdl-org/SDL
 Licence file:  LICENSE.txt
 Bundled as:    statically linked into libgoldberry
 
---- LICENSE.txt at release-3.4.16 (fa2c02bb6e21974a89ea9824bc53c9932abe5f9c), verbatim ---
+--- LICENSE.txt at release-3.4.22 (4efb4a0d95e8187a77f2574d197e6843e483c5bf), verbatim ---
 
 Copyright (C) 1997-2026 Sam Lantinga <slouken@libsdl.org>
   

@@ -228,16 +228,16 @@ public record Asset(
 
     /// Lucide — the icon set.
     ///
-    /// Nothing is extracted file by file: the 1870 SVGs are compiled into one
-    /// path table by [IconCompiler].
+    /// [IconCompiler] compiles the SVGs into one path table. The metadata adds
+    /// aliases for renamed icons.
     public static final Asset LUCIDE = new Asset(
             "lucide",
-            "1.54.0",
-            "https://github.com/lucide-icons/lucide/releases/download/1.54.0/lucide-icons-1.54.0.zip",
-            "807a25ed9b525bd15268cf5d10f97996262a9c6c06962f3fec50078087422a57",
+            "1.88.0",
+            "https://github.com/lucide-icons/lucide/releases/download/1.88.0/lucide-icons-1.88.0.zip",
+            "0a717661e8e7aa813777464c2ede2a83b1bfd43314f68a5a801f292a5c57bbe3",
             Map.of(),
             Map.of(),
-            "https://raw.githubusercontent.com/lucide-icons/lucide/1.54.0/LICENSE",
+            "https://raw.githubusercontent.com/lucide-icons/lucide/1.88.0/LICENSE",
             "lucide.txt");
 
     /// Everything Goldberry bundles.

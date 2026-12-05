@@ -25,6 +25,92 @@ The [IntelliJ IDEA and OpenIDE plugin plan](ide-plugin-plan.md) identifies
 the widget catalogue, Gradle weaver and offscreen renderer the plugin can use.
 Its first milestone is a two-IDE prototype using the guide's counter.
 
+## December dependency update
+
+Gradle 9.9.3 pins the official distribution SHA-256. A fresh wrapper run
+started on Temurin 25.0.5.1+2, and a separate run rejected a corrupt archive.
+CI checks for the current Temurin 25 patch. Showcase pins GraalVM Community
+25.6.5.1, which uses OpenJDK 25.0.5.1. The Linux x64 Showcase image built
+with the refreshed libraries and painted three frames on the dummy driver.
+[Gradle release notes](https://docs.gradle.org/9.9.3/release-notes.html) ·
+[GraalVM release notes](https://www.graalvm.org/release-notes/25.6/)
+
+The build catalog updates Error Prone, NullAway, Spotless with Palantir,
+PMD and the SpotBugs plugin. The test tools advance to JaCoCo 0.8.16,
+PIT 1.30.2 and JMH plugin 0.7.4. Showcase and the Media probe use Logback 1.6.8.
+Spotless applied the formatter without source changes, and the JMH jar found
+and ran the cascade benchmark in a forked JVM.
+The renderer-free Gradle check, build-logic tests, license and Markdown checks,
+and aggregate JaCoCo report passed. The woven Showcase action tests also
+passed and JaCoCo reported on the resulting execution data. The renderer-free
+Widgets mutation run generated 1,428 mutations and killed 447. The PIT report
+includes timed-out mutations.
+
+The module-path JVM Showcase also painted three frames on the dummy driver.
+The local publication rehearsal wrote 17 POMs. A separate Gradle consumer
+resolved the toolkit through the BOM and checked six classifier JARs. The
+three non-host core classifiers used stand-ins to check package layout.
+
+The catalog moves HarfBuzz to 15.2.0, SDL to 3.4.22 and dav1d to 1.5.5.
+SDL now owns the bounded PipeWire frame wait. The downstream patch still
+negotiates buffers and approves the camera once. The Linux x64 build matches
+all 392 expected exports and passed 59 focused layout, shaping, subsetting and
+caret tests. A private PipeWire 1.6.2 session delivered camera frames and closed
+the camera after the virtual producer paused. Both SDL patches applied cleanly
+to the new tag. On offscreen lavapipe, the native Vulkan suite passed 40 tests
+and the GPU module passed 185. Hardware-dependent cases were skipped or
+aborted by their assumptions. Media's GPU suite reproduced the same ten
+three-level pixel differences with both the previous and upgraded libraries.
+Showcase's GPU gallery produced byte-identical actual and diff images with
+both libraries for its existing golden mismatch on lavapipe. The pinned-header
+golden also fails on the previous library. The old and new captures differ
+within a six-pixel-wide scrollbar region.
+
+The dav1d tag resolves to the commit checked by Media packaging. The Linux x64
+Media build passed its export and layout checks. The layout file matches the
+tracked ABI snapshot.
+The focused playback and decoder run passed 55 tests, including pixel goldens
+and seek/redecode coverage for 8-bit and 10-bit AV1. All six Media native-library
+tests passed, including the updated dav1d version check. The fresh Linux x64
+ASan and UBSan build passed all 831 sanitizer tests without a sanitizer diagnostic.
+
+Artifact upload and download, Actions Cache, Pages, Codecov and Qodana use
+the December pins. Pages includes `.nojekyll` in its archive. Gradle setup
+stays on v5 under the existing caching decision. Actionlint passed all 14
+workflows, and all 23 site and book tests passed. Hosted jobs still need to
+exercise artifact handoffs, caches and advisory reports.
+[Gradle caching decision](../book/src/adr/0650-the-gradle-action-stays-on-its-open-source-major.md)
+
+The md4c follow-up is in [TODO](TODO.md#dependency-maintenance).
+Linux AArch64, macOS and Windows still need their native build and layout lanes.
+The PipeWire fallback header change needs validation on the manylinux image.
+The libyuv and minimp3 commit updates remain candidates for separate output
+and decoding checks.
+
+## Lucide and Nightly
+
+Lucide 1.88.0 supplies 2,181 canonical icons and 325 aliases. Asset preparation
+verified all 1,870 names from the previous release, including the 53 names
+that now resolve through aliases. The Showcase lists the canonical icons
+under 45 categories and expands inherited categories during asset generation.
+The renderer refreshed 38 Showcase and shell PNGs and 24 guide WebPs, and
+the Showcase search index reflects the new counts. The GPU gallery reference
+picked up the same 60 sidebar pixels. The separate Affix scrollbar mismatch
+also reproduces with the previous icon set. All 855 selected JDK 25 tests
+passed across asset preparation, core icon lookup, KDL, Showcase rendering
+and build logic.
+[Lucide release](https://github.com/lucide-icons/lucide/releases/tag/1.88.0)
+
+Nightly #84 built libgoldberry, passed PIT and passed all benchmark jobs.
+SpotBugs failed when Maven Central returned HTTP 429 for the analyzer and its
+dependencies. The workflow now lets Gradle wait between its existing
+download retries and retries the same commit at the next schedule after a
+failure or cancellation. Local checks covered the schedule gate, recovery
+from two HTTP 429 responses and immediate failure on HTTP 403. The changed
+workflow still needs a hosted run. The Nightly SpotBugs command and actionlint
+passed locally.
+[Nightly #84](https://github.com/DigitalSmile/goldberry/actions/runs/47520583387)
+
 ## Release preparation
 
 The release documentation is in the book, with an

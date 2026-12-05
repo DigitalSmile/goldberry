@@ -14,7 +14,7 @@ archunit = "1.5.1"
 jqwik = "1.10.2"
 # JaCoCo for coverage. Pinned to a version that reads JDK 25 class files --
 # an older one fails with "Unsupported class file major version".
-jacoco = "0.8.15"
+jacoco = "0.8.16"
 
 # --- Publishing ---------------------------------------------------------------
 # Central Portal uploads, snapshots and in-memory signing. Resolved from Maven
@@ -23,35 +23,34 @@ mavenPublishPlugin = "0.37.0"
 
 # --- Static analysis ----------------------------------------------------------
 # https://goldberry.dev/docs/contributing/testing.html#static-analysis
-spotless = "8.10.4"
-palantirFormat = "2.102.0"
-errorprone = "5.1.1"
-errorproneCore = "2.51.0"
-nullaway = "0.14.3"
+spotless = "8.12.0"
+palantirFormat = "2.103.0"
+errorprone = "5.2.0"
+errorproneCore = "2.53.0"
+nullaway = "0.14.4"
 jspecify = "1.0.1"
-# The Gradle plugin and the SpotBugs tool version independently: 6.5.13 is the
-# plugin, 4.10.5 is the analyser it runs.
-spotbugsPlugin = "6.5.13"
+# The Gradle plugin and the SpotBugs analyser version independently.
+spotbugsPlugin = "6.5.15"
 spotbugs = "4.10.5"
 # PIT runs through its own command line rather than `gradle-pitest-plugin`, so
 # there is no plugin version here to go with it -- the `pitestPlugin` entry that
 # used to sit above was read by nothing (the 2026-09-18 review, B12).
-pitest = "1.30.1"
+pitest = "1.30.2"
 pitestJunit5 = "1.2.3"
 # The analyser the conventions plugin runs. In the catalog like every other tool
 # version, rather than a literal in the plugin.
-pmd = "7.28.0"
-jmhPlugin = "0.7.3"
+pmd = "7.30.0"
+jmhPlugin = "0.7.4"
 jmh = "1.37"
 
 # SLF4J is the only compile-time logging dependency the toolkit has: a facade, so
 # applications choose the implementation. Goldberry binds no backend of its own.
-# Logback is the showcase's choice, and reaches nothing else.
+# Logback is used by the Showcase and Media's benchmark probe.
 slf4j = "2.0.20"
 # Hunspell dictionaries for goldberry-spell, read in Java (lucene-analysis-common
 # brings lucene-core). Apache 2.0, the toolkit's own licence.
 lucene = "10.6.0"
-logback = "1.6.5"
+logback = "1.6.8"
 
 # --- Native dependencies ------------------------------------------------------
 # https://goldberry.dev/docs/contributing/building.html#the-native-superbuild
@@ -82,8 +81,8 @@ blend2d = "58ca9460b4138af6e793184682e9324e0a8053b2"
 # upstream says they pair with it yet.
 asmjit = "6a6cca88d6dccef4c5c1d258b9e12d8699dff842"
 yoga = "v3.2.1"
-harfbuzz = "15.0.0"
-sdl3 = "release-3.4.18"
+harfbuzz = "15.2.0"
+sdl3 = "release-3.4.22"
 # md4c is the Markdown parser behind `goldberry-html`'s markdown half.
 # One C file, MIT, CommonMark plus the four extensions GitHub's dialect adds, and
 # it is compiled straight into libgoldberry rather than into a native of its own.
@@ -133,7 +132,7 @@ pipewire = "1.6.2"
 #
 # The demuxers, the clock and the I/O are Java. These are the codecs and the
 # colour conversion only.
-dav1d = "1.5.4"
+dav1d = "1.5.5"
 libvpx = "v1.17.0"
 opus = "v1.6.1"
 ogg = "v1.3.6"
@@ -149,7 +148,7 @@ libyuv = "47ba8e2160b71a7cf95c0720cd8944ab771e533e"
 minimp3 = "ea99364f61c14656440e8d77e9c233ccf3124633"
 # The commit dav1d's tag names: the superbuild refuses a clone that is not at it,
 # because a tag can be moved. Moving the tag above means moving this too.
-dav1dCommit = "54706fc6bc0cdecab7e9593974a4039cc038fca7"
+dav1dCommit = "6c7bee685677fd997a431302be4fea8ea4017606"
 # `goldberry-vector`'s engine: ThorVG, which draws SVG. Built by the vector
 # superbuild in optional/vector/src/main/cmake into `libgoldberry-vector`, a shared
 # library of its own shipped as goldberry-vector's `natives-<target>`, so an

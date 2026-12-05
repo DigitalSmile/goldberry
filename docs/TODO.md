@@ -59,6 +59,13 @@ Desktop and hardware checks include capture, spelling, web views, keychain,
 deep-link delivery, notifications, global shortcuts and GPU windows.
 [Gap checklist](gaps/goldberry-gaps-plan.md#8-status)
 
+## Dependency maintenance
+
+- **md4c.** Track a fix for the upstream inline and table parsing advisory.
+  The current tag is listed, and Goldberry's default Markdown dialect enables
+  tables. Verify an upstream fix before changing the pin and add table and
+  inline regression coverage. [Upstream advisory](https://osv.dev/vulnerability/OSV-2022-126)
+
 ## Overlays, popups and windows
 
 Nothing open since 2026-10-18. The platform's focus after a popup, the focus
@@ -519,6 +526,15 @@ way back is a consumer asking, not a date.
 
 Kept rather than deleted: each is a trap somebody hit, and the reasoning that got
 out of it is usually worth more than the fact that it is fixed.
+
+- **Lucide name compatibility.** Lucide 1.88.0 resolves its aliases alongside
+  canonical names. The generated icon table retains all 1,870 names from the
+  previous pin. [Status and verification](status.md#lucide-and-nightly)
+
+- **Gradle wrapper maintenance.** The 9.9.3 wrapper verifies the official
+  distribution checksum before extracting a download. It started on patched
+  Temurin 25 and rejected a corrupt archive in an isolated Gradle user home.
+  [Status](status.md#december-dependency-update)
 
 - **December reliability audit.** Startup and shutdown clean up owned resources.
   Windows credential targets keep distinct keys separate. Input, style, form,

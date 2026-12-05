@@ -58,6 +58,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
+          check-latest: true
       - uses: gradle/actions/setup-gradle@v5
       - run: ./gradlew build checkLicenses checkMarkdown -Pgoldberry.skipNative=true --no-daemon
 
@@ -85,7 +86,7 @@ jobs:
       - name: Aggregate coverage
         run: ./gradlew testCodeCoverageReport -Pgoldberry.skipNative=true --no-daemon
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7.0.2
         if: always()
         with:
           name: coverage
@@ -104,7 +105,7 @@ jobs:
         if: ${{ always() && env.CODECOV_TOKEN != '' }}
         env:
           CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
-        uses: codecov/codecov-action@v5
+        uses: codecov/codecov-action@v7.1.1
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           files: build/reports/jacoco/testCodeCoverageReport/testCodeCoverageReport.xml
@@ -222,7 +223,7 @@ jobs:
           objdump -T build/install/lib/libgoldberry.so \
             | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -5
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: native-${{ matrix.target }}
           path: build/install/lib/libgoldberry.so
@@ -310,7 +311,7 @@ jobs:
           objdump -T "$lib" | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1
           objdump -T "$lib" | grep -o 'GLIBCXX_[0-9.]*' | sort -uV | tail -1
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: webview-${{ matrix.target }}
           path: build/native/libgoldberry-webview.so
@@ -350,14 +351,15 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
+          check-latest: true
       - uses: gradle/actions/setup-gradle@v5
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8.0.2
         with:
           name: native-${{ matrix.target }}
           path: native-lib
       # Beside libgoldberry.so, where WebviewLibrary looks for it, as it sits in
       # the published jar.
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8.0.2
         with:
           name: webview-${{ matrix.target }}
           path: native-lib
@@ -466,7 +468,7 @@ jobs:
             -Dgoldberry.raytracing.device=llvmpipe \
             -Dgoldberry.raytracing.required=$required
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7.0.2
         if: always()
         with:
           name: gpu-test-summary-${{ matrix.target }}
@@ -528,7 +530,7 @@ jobs:
           grep -q "painted 120 frame(s); exiting" wayland-run.log \
             || { cat weston.log; echo "::error::the showcase did not present 120 frames under Wayland"; exit 1; }
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7.0.2
         if: failure()
         with:
           name: golden-failures-${{ matrix.target }}

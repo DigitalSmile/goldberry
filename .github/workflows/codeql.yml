@@ -41,6 +41,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
+          check-latest: true
 
       - uses: github/codeql-action/init@v4
         with:
