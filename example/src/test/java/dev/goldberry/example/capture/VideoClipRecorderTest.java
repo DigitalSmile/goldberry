@@ -7,12 +7,15 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.time.Duration;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import dev.goldberry.camera.synthetic.SyntheticCamera;
+import dev.goldberry.media.picture.VideoPicture;
 import dev.goldberry.media.picture.VideoPlanes;
 
 @DisplayName("a picture clip's recorder")
@@ -46,6 +49,24 @@ class VideoClipRecorderTest {
             camera.advance(Duration.ofMillis(300));
             assertEquals(before, first.sample(0, 10, 10));
         }
+    }
+
+    @Test
+    @DisplayName("copies BGRA into packed rows independent of the source buffer")
+    void copiesBgra() {
+        var pixels = ByteBuffer.allocateDirect(16).order(ByteOrder.LITTLE_ENDIAN);
+        pixels.putInt(0, 0xFF112233);
+        pixels.putInt(8, 0xFF445566);
+        var source = new VideoPicture(1, 2, 8, pixels, 17, true);
+
+        var copy = assertInstanceOf(
+                VideoPicture.class, PictureCopies.copy(source, 23).orElseThrow());
+        pixels.putInt(0, 0);
+
+        assertEquals(4, copy.stride());
+        assertEquals(23, copy.ptsNanos());
+        assertEquals(0xFF112233, copy.pixels().getInt(0));
+        assertEquals(0xFF445566, copy.pixels().getInt(4));
     }
 
     @Test

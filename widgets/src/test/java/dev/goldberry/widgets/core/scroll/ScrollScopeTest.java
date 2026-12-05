@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Test;
 
 import dev.goldberry.RendererRequirement;
 import dev.goldberry.render.model.LogicalRect;
+import dev.goldberry.widget.BuildContext;
 import dev.goldberry.widget.Widget;
 import dev.goldberry.widget.attr.Attributes;
 import dev.goldberry.widgets.core.Column;
@@ -91,6 +92,7 @@ class ScrollScopeTest {
             // widget stack, or null for a box nobody claimed", so every caller
             // that starts from a region can hand this a null.
             assertFalse(ScrollScope.enclosing(null).isPresent());
+            assertFalse(ScrollScope.enclosing((BuildContext) null).isPresent());
         }
 
         @Test

@@ -38,6 +38,30 @@ JDK 25 documentation, repository and inspection configuration tests passed.
 The Showcase book markup suite ran against the installed Linux library. The
 site and book passed all 23 Node checks and the mdBook build.
 
+## Local CodeQL follow-up
+
+CodeQL 2.27.6 with Java queries 1.12.2 ran the CI configuration on
+`eec7d108`. It scanned 4,218 Java and Kotlin files and reported 109 findings
+in tracked files. A separate finding came from SDL's cached Android sample.
+[CodeQL reproduction](testing.md#codeql-and-github-code-scanning)
+
+Oversized GraalVM version components now fail explicit parsing with the
+version in the error. Invalid optional release metadata is ignored. The Ogg
+fixture reader shares the production page reader's bounds checks. Drag-close
+logs, picture-copy dispatch and scroll-scope overloads identify their paths
+consistently. Pixel tests use integer bounds and mesh assertions identify the
+failing mesh and triangle.
+
+All 182 focused JDK 25 tests passed against the installed Linux libraries.
+Spotless and Markdown checks passed.
+
+The second scan evaluated the same 240 queries and scanned the same 4,218
+Java and Kotlin files. It reported 92 tracked findings. Seventeen cleared
+and zero were added. Remaining alerts include validated number conversions,
+state changes through a native callback or while a lock is released, and
+deliberate fixture behavior. The two MD5 reports compare reference checksums
+from FFmpeg test fixtures. The raw local reports are under `build/reports/codeql/`.
+
 ## IDE tooling
 
 The [IntelliJ IDEA and OpenIDE plugin plan](ide-plugin-plan.md) starts with

@@ -105,8 +105,10 @@ class ParagraphHyphenationTest {
             paragraph.paint(target.frame(), 0, 0, width, 0xFF000000, flow, List.of(red));
             target.end();
             boolean ink = false;
-            for (int y = 0; y < paragraph.heightOf(first); y++) {
-                for (int x = (int) Math.ceil(width - paragraph.hyphenWidthOf(first)); x < width; x++) {
+            var rows = (int) Math.ceil(paragraph.heightOf(first));
+            var right = (int) Math.ceil(width);
+            for (int y = 0; y < rows; y++) {
+                for (int x = (int) Math.ceil(width - paragraph.hyphenWidthOf(first)); x < right; x++) {
                     ink |= (target.pixel(x, y) & 0xFF0000) != 0;
                 }
             }

@@ -77,7 +77,7 @@ final class WaylandDragOut implements PlatformDragOut {
     @Override
     public void close() {
         source.close();
-        LOG.debug("a drag out was closed with its backend {}", backend);
+        LOG.debug("closed a Wayland drag out");
     }
 
     @Override

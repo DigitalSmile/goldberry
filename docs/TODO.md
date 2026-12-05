@@ -151,6 +151,11 @@ picker. [ADR-0440](../book/src/adr/0440-the-accessibility-bridge-is-on-hold-and-
 Kept rather than deleted: each is a trap somebody hit, and the reasoning that got
 out of it is usually worth more than the fact that it is fixed.
 
+- **Local CodeQL findings.** The CI-equivalent scan reproduced 109 tracked
+  alerts. The follow-up scan reported 92, with 17 alerts cleared and zero
+  added. The focused JDK 25 suites passed all 182 tests.
+  [Scan evidence](status.md#local-codeql-follow-up)
+
 - **Local and hosted static-analysis comparison.** The testing runbook
   records CodeQL's query configuration, the branch filters used by GitHub code
   scanning and Qodana's baseline thresholds. The hosted logs confirm the scans

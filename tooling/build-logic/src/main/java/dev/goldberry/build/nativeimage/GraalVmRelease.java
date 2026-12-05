@@ -1,6 +1,6 @@
 package dev.goldberry.build.nativeimage;
 
-import java.util.Arrays;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.regex.Pattern;
@@ -36,24 +36,37 @@ public record GraalVmRelease(List<Integer> components) {
     /**
      * Reads {@code 25.3.4.1}.
      *
-     * @throws IllegalArgumentException for anything that is not dotted numbers
+     * @throws IllegalArgumentException if the text lacks dotted integer components
      */
     public static GraalVmRelease parse(String text) {
         var stripped = text.strip();
         if (!VERSION.matcher(stripped).matches()) {
             throw new IllegalArgumentException("'" + text + "' is not a GraalVM version such as 25.3.4.1");
         }
-        return new GraalVmRelease(Arrays.stream(stripped.split("\\.")).map(Integer::valueOf).toList());
+        return parseComponents(stripped).orElseThrow(() -> new IllegalArgumentException(
+                "'" + text + "' has a GraalVM version component outside the integer range"));
     }
 
     /**
-     * The release a GraalVM home's {@code release} file declares, or empty for a
-     * JDK that is not a GraalVM -- or a GraalVM older than the entry.
+     * The release a GraalVM home's {@code release} file declares, or empty if
+     * its version entry is missing or invalid.
      */
     public static Optional<GraalVmRelease> fromReleaseFile(String releaseFile) {
         return RELEASE_FILE_ENTRY.matcher(releaseFile).results()
                 .findFirst()
-                .map(match -> parse(match.group(1)));
+                .flatMap(match -> parseComponents(match.group(1)));
+    }
+
+    private static Optional<GraalVmRelease> parseComponents(String dotted) {
+        var components = new ArrayList<Integer>();
+        for (var component : dotted.split("\\.")) {
+            try {
+                components.add(Integer.parseInt(component));
+            } catch (NumberFormatException _) {
+                return Optional.empty();
+            }
+        }
+        return Optional.of(new GraalVmRelease(components));
     }
 
     /// The feature line, such as `25.6` for `25.6.5.1`.

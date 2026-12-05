@@ -116,6 +116,11 @@ existing alert records and applies dashboard filters. Match the branch,
 commit, analysis category and filters when comparing counts.
 [GitHub alert filters](https://docs.github.com/en/code-security/how-tos/manage-security-alerts/manage-code-scanning-alerts/assess-alerts)
 
+Run the comparison in a checkout free of native dependency caches. A working
+tree with `native/libgoldberry/.deps/` can include SDL's Android sample in local
+SARIF. Check each alert location against `git ls-files` before comparing the
+repository count with CI.
+
 To reproduce a run, use its commit and the CLI bundle version from its log.
 Run the CLI in a clean checkout with JDK 25 so the extractor observes Java
 compilation. The build skips the native superbuild.

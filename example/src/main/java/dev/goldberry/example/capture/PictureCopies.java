@@ -22,9 +22,9 @@ public final class PictureCopies {
     /// that live in a GPU store, which have no bytes here to copy.
     static Optional<Picture> copy(Picture picture, long ptsNanos) {
         return switch (picture) {
-            case VideoPicture bgra -> Optional.of(copy(bgra, ptsNanos));
+            case VideoPicture bgra -> Optional.of(copyBgra(bgra, ptsNanos));
             case VideoPlanes planes when planes.staged().isPresent() -> Optional.empty();
-            case VideoPlanes planes -> Optional.of(copy(planes, ptsNanos));
+            case VideoPlanes planes -> Optional.of(copyPlanes(planes, ptsNanos));
         };
     }
 
@@ -51,14 +51,14 @@ public final class PictureCopies {
         };
     }
 
-    private static VideoPicture copy(VideoPicture picture, long ptsNanos) {
+    private static VideoPicture copyBgra(VideoPicture picture, long ptsNanos) {
         var row = picture.width() * 4;
         var target = ByteBuffer.allocateDirect(row * picture.height());
         rows(picture.pixels(), picture.stride(), target, row, picture.height());
         return new VideoPicture(picture.width(), picture.height(), row, target, ptsNanos, picture.opaque());
     }
 
-    private static VideoPlanes copy(VideoPlanes picture, long ptsNanos) {
+    private static VideoPlanes copyPlanes(VideoPlanes picture, long ptsNanos) {
         var format = picture.format();
         var planes = new ArrayList<ByteBuffer>(format.planes());
         var strides = new ArrayList<Integer>(format.planes());

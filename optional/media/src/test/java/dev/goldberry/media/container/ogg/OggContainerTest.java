@@ -227,6 +227,18 @@ class OggContainerTest {
         assertInstanceOf(MediaError.InvalidData.class, e.error());
     }
 
+    @ParameterizedTest
+    @ValueSource(ints = {16, 27, 28})
+    @DisplayName("fixture packets reject a truncated header, segment table or payload")
+    void refusesTruncatedFixture(int cutoff) {
+        var page = new OggWriter.Page(OggPage.BOS | OggPage.EOS, 0, List.of(new byte[] {1, 2, 3}));
+        var cut = Arrays.copyOf(OggWriter.write(7, List.of(page)), cutoff);
+        var failure = assertThrows(MediaException.class, () -> OggWriter.packets(cut));
+        assertInstanceOf(MediaError.InvalidData.class, failure.error());
+        assertThrows(MediaException.class, () -> OggWriter.packets(cut, 7));
+        assertThrows(MediaException.class, () -> OggWriter.repagedTheora(cut, 3, false));
+    }
+
     private static String ascii(byte[] bytes) {
         return new String(bytes, StandardCharsets.US_ASCII);
     }

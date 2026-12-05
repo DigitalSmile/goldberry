@@ -3,8 +3,11 @@ package dev.goldberry.media.container.ogg;
 import java.io.ByteArrayOutputStream;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.LongPredicate;
 
 import dev.goldberry.media.bitstream.OpusPackets;
+import dev.goldberry.media.container.ByteReader;
+import dev.goldberry.media.io.MemoryIO;
 
 /// Writes Ogg pages, for tests that need a page layout no fixture has: many
 /// small pages to bisect over, and a packet cut across two of them.
@@ -89,58 +92,45 @@ final class OggWriter {
 
     /// The packets of an Ogg file's one stream, in order, headers first.
     static List<byte[]> packets(byte[] file) {
-        var packets = new ArrayList<byte[]>();
-        var at = 0;
-        var fragment = new ByteArrayOutputStream();
-        while (at < file.length) {
-            var count = file[at + 26] & 0xFF;
-            var body = at + OggPage.HEADER_SIZE + count;
-            for (var i = 0; i < count; i++) {
-                var length = file[at + OggPage.HEADER_SIZE + i] & 0xFF;
-                fragment.write(file, body, length);
-                body += length;
-                if (length < 255) {
-                    packets.add(fragment.toByteArray());
-                    fragment.reset();
-                }
-            }
-            at = body;
-        }
-        return packets;
+        return packets(file, _ -> true);
     }
 
     /// The packets of the stream of `file` whose serial is `serial`, in order,
     /// headers first: one stream out of an interleaved file.
     static List<byte[]> packets(byte[] file, long serial) {
+        return packets(file, candidate -> candidate == serial);
+    }
+
+    private static List<byte[]> packets(byte[] file, LongPredicate include) {
         var packets = new ArrayList<byte[]>();
-        var at = 0;
         var fragment = new ByteArrayOutputStream();
-        while (at < file.length) {
-            var count = file[at + 26] & 0xFF;
-            var body = at + OggPage.HEADER_SIZE + count;
-            var pageSerial = (file[at + 14] & 0xFFL)
-                    | (file[at + 15] & 0xFFL) << 8
-                    | (file[at + 16] & 0xFFL) << 16
-                    | (file[at + 17] & 0xFFL) << 24;
-            for (var i = 0; i < count; i++) {
-                var length = file[at + OggPage.HEADER_SIZE + i] & 0xFF;
-                if (pageSerial == serial) {
-                    fragment.write(file, body, length);
-                    if (length < 255) {
-                        packets.add(fragment.toByteArray());
-                        fragment.reset();
-                    }
+        try (var io = new MemoryIO(file)) {
+            var input = new ByteReader(io);
+            for (var page = OggPage.read(input); page != null; page = OggPage.read(input)) {
+                if (!include.test(page.serial())) {
+                    continue;
                 }
-                body += length;
+                var split = page.split();
+                for (var packet : split.completed()) {
+                    fragment.writeBytes(packet);
+                    packets.add(fragment.toByteArray());
+                    fragment.reset();
+                }
+                fragment.writeBytes(split.tail());
             }
-            at = body;
         }
         return packets;
     }
 
     /// The serial of the stream `file`'s first page begins.
-    static long firstSerial(byte[] file) {
-        return (file[14] & 0xFFL) | (file[15] & 0xFFL) << 8 | (file[16] & 0xFFL) << 16 | (file[17] & 0xFFL) << 24;
+    private static long firstSerial(byte[] file) {
+        try (var io = new MemoryIO(file)) {
+            var page = OggPage.read(new ByteReader(io));
+            if (page == null) {
+                throw new IllegalArgumentException("fixture has no Ogg page");
+            }
+            return page.serial();
+        }
     }
 
     /// An Ogg Theora stream of the first stream of `file`, which is Theora,

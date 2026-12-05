@@ -63,18 +63,18 @@ public final class ScrollScope {
     /// viewport's own state. A tour stop naming a viewport therefore reveals the
     /// viewport inside itself, which costs one lookup and moves nothing.
     public static Optional<ScrollScope> enclosing(@Nullable Element target) {
-        if (target == null) {
-            return Optional.empty();
-        }
-        return target.findAncestorState(ScrollState.class).map(ScrollScope::new);
+        return enclosing((BuildContext) target);
     }
 
     /// The nearest `scroll` enclosing the widget `context` belongs to, or empty
-    /// when it is in none.
+    /// when it is in none or when `context` is null.
     ///
     /// The form a widget's own state reaches for, since what it holds is its
     /// [BuildContext] rather than an element.
-    public static Optional<ScrollScope> enclosing(BuildContext context) {
+    public static Optional<ScrollScope> enclosing(@Nullable BuildContext context) {
+        if (context == null) {
+            return Optional.empty();
+        }
         return context.findAncestorState(ScrollState.class).map(ScrollScope::new);
     }
 

@@ -22,11 +22,9 @@ final class X11DragOut implements PlatformDragOut {
 
     private static final Logger LOG = Logs.of(X11DragOut.class);
 
-    private final Sdl3Backend backend;
     private final X11DragSource source;
 
-    private X11DragOut(Sdl3Backend backend, X11DragSource source) {
-        this.backend = backend;
+    private X11DragOut(X11DragSource source) {
         this.source = source;
     }
 
@@ -45,7 +43,7 @@ final class X11DragOut implements PlatformDragOut {
                 DragOutData.data(offer),
                 DragOutData.actions(offer),
                 new DragReports(backend, own, session));
-        return started.map(drag -> new X11DragOut(backend, drag)).orElse(null);
+        return started.map(X11DragOut::new).orElse(null);
     }
 
     @Override
@@ -61,6 +59,6 @@ final class X11DragOut implements PlatformDragOut {
     @Override
     public void close() {
         source.close();
-        LOG.debug("a drag out was closed with its backend {}", backend);
+        LOG.debug("closed an X11 drag out");
     }
 }

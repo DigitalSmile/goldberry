@@ -59,6 +59,13 @@ class GraalVmReleaseTest {
         void refusesAnythingElse(String text) {
             assertThrows(IllegalArgumentException.class, () -> GraalVmRelease.parse(text));
         }
+
+        @Test
+        @DisplayName("reports a version component outside the integer range")
+        void refusesAnOversizedComponent() {
+            var failure = assertThrows(IllegalArgumentException.class, () -> GraalVmRelease.parse("25.6.2147483648"));
+            assertTrue(failure.getMessage().contains("25.6.2147483648"));
+        }
     }
 
     @Nested
@@ -77,6 +84,14 @@ class GraalVmReleaseTest {
             assertEquals(Optional.empty(), GraalVmRelease.fromReleaseFile("""
                     IMPLEMENTOR="Eclipse Adoptium"
                     JAVA_VERSION="25.0.4"
+                    """));
+        }
+
+        @Test
+        @DisplayName("ignores malformed release metadata with an oversized component")
+        void emptyForAnOversizedComponent() {
+            assertEquals(Optional.empty(), GraalVmRelease.fromReleaseFile("""
+                    GRAALVM_VERSION="25.6.2147483648"
                     """));
         }
     }

@@ -58,7 +58,8 @@ class BackdropFilterPaintTest {
     private static Box stripes(String css) {
         return Box.of().style(style(css)).painting((frame, size) -> {
             frame.fillRect(0, 0, size.width(), size.height(), WHITE);
-            for (var x = 0; x < size.width(); x += 4) {
+            var width = (int) Math.ceil(size.width());
+            for (var x = 0; x < width; x += 4) {
                 frame.fillRect(x, 0, 2, size.height(), BLACK);
             }
         });

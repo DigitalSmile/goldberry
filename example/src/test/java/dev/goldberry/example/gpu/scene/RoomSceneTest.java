@@ -59,7 +59,9 @@ class RoomSceneTest {
         @Test
         @DisplayName("are triangles counter-clockwise from outside, each vertex's normal on the face's side")
         void outward() {
-            for (var mesh : new RoomScene().meshes()) {
+            var meshes = new RoomScene().meshes();
+            for (var index = 0; index < meshes.size(); index++) {
+                var mesh = meshes.get(index);
                 var traced = mesh.traced();
                 assertEquals(mesh.vertexCount(), traced.vertexCount());
                 assertEquals(mesh.vertexCount() / 3, traced.triangleCount());
@@ -69,11 +71,12 @@ class RoomSceneTest {
                     var face = traced.corner(t, 1)
                             .minus(a)
                             .cross(traced.corner(t, 2).minus(a));
-                    assertTrue(face.length() > 0, mesh + " triangle " + t + " has an area");
+                    var location = "mesh " + index + ", triangle " + t;
+                    assertTrue(face.length() > 0, location + " has an area");
                     for (var corner = 0; corner < 3; corner++) {
                         var at = (t * 3 + corner) * Mesh.FLOATS + 3;
                         var normal = new Vector3(floats.get(at), floats.get(at + 1), floats.get(at + 2));
-                        assertTrue(face.dot(normal) > 0, "triangle " + t + " of " + traced + " faces its normals");
+                        assertTrue(face.dot(normal) > 0, location + " faces its normals");
                     }
                 }
             }
