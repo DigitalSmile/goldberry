@@ -158,6 +158,11 @@ out of it is usually worth more than the fact that it is fixed.
   Implementation remains in the [content worklist](#content-modules).
   [ADR-0765](snapshot/adr/0765-pdf-pages-are-interpreted-in-java.md)
 
+- **Reliability audit follow-up.** The thirteen findings in desktop input,
+  shutdown, launch handoff, event scheduling, Media diagnostics and
+  cancellation, SVG loading, catalogue weaving, asset installation and
+  release packaging have fixes and regression coverage. [Verification](status.md#reliability-audit-follow-up)
+
 - **Local CodeQL findings.** The CI-equivalent scan reproduced 109 tracked
   alerts. The follow-up scan reported 92, with 17 alerts cleared and zero
   added. The focused JDK 25 suites passed all 182 tests.

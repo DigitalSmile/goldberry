@@ -37,6 +37,7 @@ import dev.goldberry.render.BackendException;
 public final class UiExecutor implements Executor {
 
     private static final Logger LOG = Logs.of(UiExecutor.class);
+    static final int MAX_TASKS_PER_DRAIN = 256;
 
     private final Thread uiThread;
     private final Runnable wakeup;
@@ -75,11 +76,11 @@ public final class UiExecutor implements Executor {
         }
     }
 
-    /// Runs everything queued, on the UI thread.
+    /// Runs up to one batch of queued work on the UI thread.
     ///
-    /// Drains a snapshot rather than looping until empty: a task that posts
-    /// another must not be able to hold the loop indefinitely, or one
-    /// self-scheduling animation starves every event.
+    /// Collects the batch before running it so tasks posted by a callback wait
+    /// for the next drain. Limits collection so background producers cannot
+    /// delay the next platform event pump indefinitely.
     ///
     /// A task that throws propagates, and the tasks after it in the same batch
     /// still run — one broken handler should not silently swallow the rest of
@@ -90,11 +91,13 @@ public final class UiExecutor implements Executor {
         requireUiThread();
 
         var batch = new ArrayList<Runnable>();
-        Runnable task;
-        while ((task = tasks.poll()) != null) {
+        for (var index = 0; index < MAX_TASKS_PER_DRAIN; index++) {
+            var task = tasks.poll();
+            if (task == null) {
+                break;
+            }
             batch.add(task);
         }
-
         List<Throwable> failures = null;
         for (var queued : batch) {
             try {
@@ -109,6 +112,9 @@ public final class UiExecutor implements Executor {
                 }
                 failures.add(t);
             }
+        }
+        if (batch.size() == MAX_TASKS_PER_DRAIN && !tasks.isEmpty()) {
+            wakeup.run();
         }
         if (failures != null) {
             var first = failures.getFirst();

@@ -1,6 +1,7 @@
 package dev.goldberry.vector.view;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -12,6 +13,8 @@ import java.util.HexFormat;
 import java.util.Objects;
 
 import org.jspecify.annotations.Nullable;
+
+import dev.goldberry.vector.Svg;
 
 /// Where an [SvgView]'s document comes from: a file, a classpath resource, text
 /// written inline, or bytes in hand.
@@ -29,8 +32,17 @@ public sealed interface SvgSource {
     /// Reads the bytes, blocking. Called off the UI thread while the toolkit is
     /// running.
     ///
-    /// @throws UncheckedIOException when they cannot be read
+    /// @throws UncheckedIOException when a file or resource cannot be read or
+    ///                               is larger than [Svg#MAX_DOCUMENT_BYTES]
     byte[] read();
+
+    private static byte[] readBounded(InputStream input) throws IOException {
+        var bytes = input.readNBytes(Svg.MAX_DOCUMENT_BYTES + 1);
+        if (bytes.length > Svg.MAX_DOCUMENT_BYTES) {
+            throw new IOException("SVG exceeds " + Svg.MAX_DOCUMENT_BYTES + " bytes");
+        }
+        return bytes;
+    }
 
     /// A file on disk, read when the view first needs it.
     static SvgSource file(Path path) {
@@ -80,8 +92,8 @@ public sealed interface SvgSource {
 
         @Override
         public byte[] read() {
-            try {
-                return Files.readAllBytes(path);
+            try (var input = Files.newInputStream(path)) {
+                return readBounded(input);
             } catch (IOException e) {
                 throw new UncheckedIOException("cannot read " + path, e);
             }
@@ -119,7 +131,7 @@ public sealed interface SvgSource {
                 if (in == null) {
                     throw new UncheckedIOException(new IOException("no SVG resource \"" + name + "\""));
                 }
-                return in.readAllBytes();
+                return readBounded(in);
             } catch (IOException e) {
                 throw new UncheckedIOException(e);
             }

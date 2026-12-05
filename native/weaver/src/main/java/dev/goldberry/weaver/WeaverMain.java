@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.lang.classfile.ClassFile;
 import java.lang.constant.ClassDesc;
+import java.lang.reflect.AccessFlag;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -136,6 +137,7 @@ public final class WeaverMain {
         }
         var rewired = new LinkedHashMap<String, ModelWeaver.Rewired>();
         var widgets = new LinkedHashMap<String, ClassDesc>();
+        var packagePrivateWidgets = new HashSet<ClassDesc>();
         var generated = new HashMap<String, Path>();
         // Every package this module has a class in, which is what decides where the
         // catalog may be written: a package two modules share is a
@@ -167,6 +169,9 @@ public final class WeaverMain {
             owned.add(type.packageName());
             var node = CatalogWeaver.markupName(bytes);
             var clash = node == null ? null : widgets.put(node, type);
+            if (node != null && !compiled.flags().has(AccessFlag.PUBLIC)) {
+                packagePrivateWidgets.add(type);
+            }
             if (clash != null) {
                 throw new WeaveException("both " + clash.displayName() + " and "
                         + type.displayName() + " claim the markup name \"" + node + "\";"
@@ -193,7 +198,7 @@ public final class WeaverMain {
             }
         }
         if (catalog) {
-            writeCatalog(root, descriptor, widgets, owned, generated, woven);
+            writeCatalog(root, descriptor, widgets, packagePrivateWidgets, owned, generated, woven);
         }
     }
 
@@ -204,17 +209,27 @@ public final class WeaverMain {
     /// path, and a `META-INF/services` entry for the class path. A module with no
     /// `@Markup` widget gets none of them.
     private static void writeCatalog(Path root, Path descriptor,
-            Map<String, ClassDesc> widgets, Set<String> owned,
+            Map<String, ClassDesc> widgets, Set<ClassDesc> packagePrivateWidgets, Set<String> owned,
             Map<String, Path> generated, List<String> woven)
             throws IOException {
         var services = root.resolve("META-INF/services/dev.goldberry.widgets.markup.WidgetCatalog");
         var before = Files.isRegularFile(services) ? Files.readAllLines(services) : List.<String>of();
         var after = new ArrayList<>(before);
         after.removeIf(line -> wasGenerated(root, generated, serviceProvider(line)));
+        var registerClasspath = after.stream().map(WeaverMain::serviceProvider).allMatch(String::isEmpty);
         String name = null;
         if (!widgets.isEmpty()) {
             var ordered = CatalogWeaver.sorted(widgets);
             var pkg = CatalogWeaver.rootPackage(List.copyOf(ordered.values()), owned);
+            if (registerClasspath || (descriptor != null && !CatalogWeaver.hasManualProvider(
+                    Files.readAllBytes(descriptor), type -> wasGenerated(root, generated, binaryName(type))))) {
+                for (var widget : ordered.values()) {
+                    if (packagePrivateWidgets.contains(widget) && !widget.packageName().equals(pkg)) {
+                        throw new WeaveException("@Markup factory class " + binaryName(widget)
+                                + " must be public to be used by the catalog in package " + pkg);
+                    }
+                }
+            }
             var bytes = Objects.requireNonNull(CatalogWeaver.catalog(pkg, ordered), "a catalog for widgets");
             name = pkg.isEmpty() ? CatalogWeaver.CATALOG_CLASS : pkg + "." + CatalogWeaver.CATALOG_CLASS;
             var target = fileOf(root, name.replace('.', '/'));
@@ -224,7 +239,7 @@ public final class WeaverMain {
             Files.createDirectories(target.getParent());
             Files.write(target, bytes);
             woven.add(name + " (" + ordered.size() + " widgets)");
-            if (after.stream().map(WeaverMain::serviceProvider).allMatch(String::isEmpty)) {
+            if (registerClasspath) {
                 after.add(name);
             }
         }

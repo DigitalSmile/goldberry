@@ -74,6 +74,26 @@ class UiExecutorTest {
     }
 
     @Test
+    @DisplayName("a large batch leaves work for another turn and wakes the event loop")
+    void largeBatchYields() {
+        var wakes = new AtomicInteger();
+        var executor = new UiExecutor(wakes::incrementAndGet);
+        var order = new ArrayList<Integer>();
+        for (var i = 0; i <= UiExecutor.MAX_TASKS_PER_DRAIN; i++) {
+            var value = i;
+            executor.execute(() -> order.add(value));
+        }
+        var wokeOnEnqueue = wakes.get();
+
+        assertEquals(UiExecutor.MAX_TASKS_PER_DRAIN, executor.drain());
+        assertEquals(1, executor.pendingTaskCount());
+        assertEquals(wokeOnEnqueue + 1, wakes.get());
+
+        assertEquals(1, executor.drain());
+        assertEquals(UiExecutor.MAX_TASKS_PER_DRAIN, order.getLast());
+    }
+
+    @Test
     @DisplayName("one failing task does not swallow the rest of the batch")
     void failureDoesNotStopTheBatch() {
         var executor = new UiExecutor(() -> {});
@@ -135,7 +155,11 @@ class UiExecutorTest {
             worker.join();
         }
 
-        assertEquals(threads * perThread, executor.drain());
+        var drained = 0;
+        while (executor.pendingTaskCount() > 0) {
+            drained += executor.drain();
+        }
+        assertEquals(threads * perThread, drained);
         assertEquals(threads * perThread, count.get());
     }
 

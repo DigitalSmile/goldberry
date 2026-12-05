@@ -72,7 +72,7 @@ public final class Subtitles {
             text = text.substring(1);
         }
         if (detect(source.fileName(), text).isEmpty()) {
-            throw new IOException(source.uri() + " is neither SubRip nor WebVTT");
+            throw new IOException(source.description() + " is neither SubRip nor WebVTT");
         }
         return parse(text);
     }

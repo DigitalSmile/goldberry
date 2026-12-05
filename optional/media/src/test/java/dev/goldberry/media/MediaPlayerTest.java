@@ -17,12 +17,15 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Predicate;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import dev.goldberry.media.audio.AudioFormat;
 import dev.goldberry.media.audio.ForwardingSink;
@@ -37,6 +40,7 @@ import dev.goldberry.media.codec.MediaType;
 import dev.goldberry.media.codec.Packet;
 import dev.goldberry.media.codec.Received;
 import dev.goldberry.media.codec.SampleFormat;
+import dev.goldberry.media.engine.Playback;
 import dev.goldberry.media.io.MediaIO;
 import dev.goldberry.media.io.MediaIOProvider;
 import dev.goldberry.media.io.MemoryIO;
@@ -71,6 +75,66 @@ class MediaPlayerTest {
     private final List<PlaybackState> states = Collections.synchronizedList(new ArrayList<>());
     private MediaPlayer player;
     private VirtualSink sink;
+
+    @Test
+    @DisplayName("closing from the opening notification leaves the worker unstarted")
+    void cancelsBeforeStarting() throws Exception {
+        var playbackField = MediaPlayer.class.getDeclaredField("playback");
+        playbackField.setAccessible(true);
+        var threadField = Playback.class.getDeclaredField("demuxThread");
+        threadField.setAccessible(true);
+        var thread = new AtomicReference<Thread>();
+        var opening =
+                MediaPlayer.builder().sink(() -> new VirtualSink(FORMAT, true)).build();
+        player = opening;
+        try (var _ = opening.onStatus(status -> {
+            if (status.state() == PlaybackState.OPENING) {
+                try {
+                    thread.set((Thread) threadField.get(playbackField.get(opening)));
+                } catch (IllegalAccessException e) {
+                    throw new AssertionError(e);
+                }
+                opening.close();
+            }
+        })) {
+            opening.open(Source.of(URI.create("mem:///canceled.wav")));
+            assertEquals(Thread.State.NEW, thread.get().getState());
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    @DisplayName("provider exceptions cannot put remote credentials in the player status")
+    void privateProviderFailure(boolean typed) {
+        var source = Source.of(URI.create("https://radio.example/path-secret?ticket=sample"))
+                .withHeader("Authorization", "Bearer sample-header");
+        var provider = new MediaIOProvider() {
+            @Override
+            public Set<String> schemes() {
+                return Set.of("https");
+            }
+
+            @Override
+            public MediaIO open(Source offered) throws IOException {
+                assertEquals(source, offered);
+                var details = offered.uri() + " with " + offered.headers();
+                if (typed) {
+                    throw new MediaException(new MediaError.UnsupportedContainer(details));
+                }
+                throw new IOException(details);
+            }
+        };
+        player = MediaPlayer.builder()
+                .sink(() -> new VirtualSink(FORMAT, true))
+                .ioProviders(List.of(provider))
+                .build();
+        player.open(source);
+        var error = awaitState(PlaybackState.ERROR).error().orElseThrow();
+        var expected = typed
+                ? new MediaError.UnsupportedContainer("the requested container")
+                : new MediaError.Io("https://radio.example (IOException)");
+        assertEquals(expected, error);
+    }
 
     @BeforeEach
     void requireNatives() {

@@ -22,7 +22,7 @@ public final class HttpStatusException extends IOException {
     private final URI uri;
 
     public HttpStatusException(int status, URI uri) {
-        super("HTTP " + status + " from " + uri);
+        super("HTTP " + status + " from " + Source.describe(uri));
         this.status = status;
         this.uri = uri;
     }

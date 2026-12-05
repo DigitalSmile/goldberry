@@ -250,6 +250,21 @@ class SvgViewTest {
         }
 
         @Test
+        @DisplayName("a large authored drawing renders in a small viewport")
+        void largeDrawing() {
+            var source = SvgSource.text("""
+                    <svg xmlns="http://www.w3.org/2000/svg" width="10000" height="8000" viewBox="0 0 10000 8000">
+                      <rect width="10000" height="8000" fill="currentColor"/>
+                    </svg>
+                    """);
+            var frame = Offscreen.of(30, 24)
+                    .background(WHITE)
+                    .stylesheets(List.of(sheet("svg-view { width: 30px; height: 24px; color: #ff0000 }")))
+                    .render(SvgView.decorative(source));
+            assertEquals(0xFFFF0000, frame.argb(15, 12));
+        }
+
+        @Test
         @DisplayName("in its CSS color, and again in another when the color changes on :hover")
         void hover() {
             var view =

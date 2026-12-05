@@ -165,7 +165,7 @@ public final class Mp3Container implements Container {
 
         var first = nextFrame(null);
         if (first == null) {
-            throw new MediaException(new MediaError.InvalidData("no MPEG audio frame in " + source.uri()));
+            throw new MediaException(new MediaError.InvalidData("no MPEG audio frame in " + source.description()));
         }
         this.shape = first.header();
         this.samplesPerFrame = shape.samples();
@@ -229,7 +229,7 @@ public final class Mp3Container implements Container {
     @Override
     public DecoderRequest request(int stream) {
         if (stream != 0) {
-            throw new IllegalArgumentException("no decodable track " + stream + " in " + source.uri());
+            throw new IllegalArgumentException("no decodable track " + stream + " in " + source.description());
         }
         return new DecoderRequest(codec, codecName, params, MemorySegment.NULL, timeBase);
     }
@@ -378,7 +378,7 @@ public final class Mp3Container implements Container {
                     at++;
                     header = FrameHeader.parse(word);
                 } while (header == null || !fits(header, shape));
-                LOG.debug("{}: {} bytes at byte {} are not MPEG audio", source.uri(), at - from, from);
+                LOG.debug("{}: {} bytes at byte {} are not MPEG audio", source.description(), at - from, from);
                 confirmed = false;
             }
             var body = body(header.bytes() - HEADER_SIZE);
@@ -407,7 +407,7 @@ public final class Mp3Container implements Container {
                 in.seek(at + 1);
                 continue;
             }
-            LOG.debug("{}: a false sync at byte {} on a source that cannot seek", source.uri(), at);
+            LOG.debug("{}: a false sync at byte {} on a source that cannot seek", source.description(), at);
             ahead = next;
             aheadAt = nextAt;
             aheadConfirmed = false;

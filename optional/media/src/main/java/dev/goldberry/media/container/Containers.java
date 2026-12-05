@@ -105,7 +105,7 @@ public final class Containers {
         }
         throw new MediaException(identify(head)
                 .<MediaError>map(MediaError.UnsupportedContainer::new)
-                .orElse(new MediaError.InvalidData("not a container this build reads: " + source.uri())));
+                .orElse(new MediaError.InvalidData("not a container this build reads: " + source.description())));
     }
 
     /// The name of the container `head` begins, among the ones this build

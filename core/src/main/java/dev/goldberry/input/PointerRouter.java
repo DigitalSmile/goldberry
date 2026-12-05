@@ -265,7 +265,7 @@ public final class PointerRouter {
         if (restoreTo != null && !restoreTo.isMounted()) {
             restoreTo = null;
         }
-        if (focused == null || (focused.isMounted() && !isHidden(focused))) {
+        if (focused == null || (focused.isMounted() && isFocusable(focused))) {
             return;
         }
         // Reachability is checked because a *nested* modal closing leaves an

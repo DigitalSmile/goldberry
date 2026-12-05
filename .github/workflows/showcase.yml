@@ -287,11 +287,11 @@ jobs:
   # The three binaries, on the tag's GitHub Release. Created as a
   # draft when it does not exist yet, so that it is published by hand at the
   # same moment as the Central deployment; an existing release, draft or not,
-  # gets the files replaced. A manual run builds and uploads nothing here.
+  # gets the files replaced. A manual run uploads artifacts to its workflow run.
   release:
     name: Attach to the release
     needs: image
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-24.04
     permissions:
       contents: write

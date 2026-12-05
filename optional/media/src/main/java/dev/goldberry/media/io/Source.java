@@ -42,7 +42,7 @@ public record Source(URI uri, Map<String, String> headers, Duration timeout) {
         Objects.requireNonNull(headers, "headers");
         Objects.requireNonNull(timeout, "timeout");
         if (uri.getScheme() == null) {
-            throw new IllegalArgumentException("a source needs an absolute URI with a scheme: " + uri);
+            throw new IllegalArgumentException("a source needs an absolute URI with a scheme");
         }
         if (timeout.isNegative() || timeout.isZero()) {
             throw new IllegalArgumentException("timeout must be positive: " + timeout);
@@ -80,6 +80,31 @@ public record Source(URI uri, Map<String, String> headers, Duration timeout) {
     /// The URI's scheme in lower case: `file`, `https`, or an application's own.
     public String scheme() {
         return uri.getScheme().toLowerCase(Locale.ROOT);
+    }
+
+    /// A diagnostic label with the scheme, host and port. It includes a path
+    /// for local files and omits credentials and request headers.
+    public String description() {
+        return describe(uri);
+    }
+
+    static String describe(URI uri) {
+        var scheme = uri.getScheme() == null ? "" : uri.getScheme() + ":";
+        if (uri.isOpaque()) {
+            return scheme;
+        }
+        var path = "file".equalsIgnoreCase(uri.getScheme()) ? Objects.requireNonNullElse(uri.getRawPath(), "") : "";
+        var host = uri.getHost();
+        if (host == null) {
+            return scheme + path;
+        }
+        var port = uri.getPort() < 0 ? "" : ":" + uri.getPort();
+        return scheme + "//" + host + port + path;
+    }
+
+    @Override
+    public String toString() {
+        return "Source[" + description() + "]";
     }
 
     /// The last segment of the URI's path, when there is one.

@@ -243,5 +243,7 @@ jobs:
             **/build/libs/goldberry-*.jar
             native/weaver/build/libs/weaver-*.jar
             native/gradle-plugin/build/libs/gradle-plugin-*.jar
+            optional/media/build/media-natives-jars/goldberry-media-natives-*.jar
+            optional/vector/build/vector-natives-jars/goldberry-vector-natives-*.jar
             **/build/publications/*/pom-default.xml
           if-no-files-found: error

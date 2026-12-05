@@ -41,6 +41,7 @@ import dev.goldberry.media.codec.PictureLimit;
 import dev.goldberry.media.codec.TrackParams;
 import dev.goldberry.media.container.Container;
 import dev.goldberry.media.container.Containers;
+import dev.goldberry.media.io.HttpStatusException;
 import dev.goldberry.media.io.MediaIO;
 import dev.goldberry.media.io.MediaIOProvider;
 import dev.goldberry.media.io.MediaIOs;
@@ -520,7 +521,7 @@ public final class Playback implements AutoCloseable {
         Objects.requireNonNull(track, "track");
         var described = info;
         if (described == null || !described.tracks().contains(track)) {
-            throw new IllegalArgumentException("not a track of " + source.uri() + ": " + track);
+            throw new IllegalArgumentException("not a track of " + source.description() + ": " + track);
         }
         switch (track.type()) {
             case AUDIO, SUBTITLE -> {}
@@ -1162,7 +1163,10 @@ public final class Playback implements AutoCloseable {
         try {
             opened.seek(0);
         } catch (MediaException e) {
-            LOG.warn("cannot start {} over; it ends", source.uri(), e);
+            LOG.warn(
+                    "cannot start {} over ({}); it ends",
+                    source.description(),
+                    e.getClass().getSimpleName());
             return false;
         }
         readSinceWrap = false;
@@ -1542,7 +1546,36 @@ public final class Playback implements AutoCloseable {
         if (stopping) {
             return;
         }
-        LOG.debug("playback of {} failed: {}", source.uri(), failure.message(), cause);
+        if (!mayContainCredentials()) {
+            LOG.debug("playback of {} failed: {}", source.description(), failure.message(), cause);
+        } else {
+            // A transport or provider can include raw source credentials in its exceptions.
+            var detail = source.description() + " (" + cause.getClass().getSimpleName() + ")";
+            var underlying = cause instanceof MediaException ? cause.getCause() : cause;
+            var described = info;
+            failure = switch (failure) {
+                case MediaError.Io _ ->
+                    new MediaError.Io(
+                            underlying instanceof HttpStatusException http
+                                    ? Objects.requireNonNullElse(http.getMessage(), detail)
+                                    : detail);
+                case MediaError.InvalidData _ -> new MediaError.InvalidData(detail);
+                case MediaError.UnsupportedScheme _ -> new MediaError.UnsupportedScheme(source.scheme());
+                case MediaError.UnsupportedCodec(var codecs) ->
+                    described != null
+                                    && codecs.stream()
+                                            .allMatch(codec -> described.tracks().stream()
+                                                    .anyMatch(track ->
+                                                            track.codecName().equals(codec)))
+                            ? failure
+                            : new MediaError.UnsupportedCodec(List.of("the requested codec"));
+                case MediaError.UnsupportedContainer _ ->
+                    new MediaError.UnsupportedContainer("the requested container");
+                case MediaError.NativesUnavailable _ -> new MediaError.NativesUnavailable(detail);
+                case MediaError.Aborted _ -> failure;
+            };
+            LOG.debug("playback of {} failed: {}", source.description(), failure.message());
+        }
         error = failure;
         boolean changed;
         synchronized (gate) {
@@ -1552,6 +1585,18 @@ public final class Playback implements AutoCloseable {
         abortQueues();
         signal();
         notifyIf(changed);
+    }
+
+    private boolean mayContainCredentials() {
+        var uri = source.uri();
+        var scheme = source.scheme();
+        return scheme.equals("http")
+                || scheme.equals("https")
+                || !source.headers().isEmpty()
+                || uri.isOpaque()
+                || uri.getRawAuthority() != null
+                || uri.getRawQuery() != null
+                || uri.getRawFragment() != null;
     }
 
     // ------------------------------------------------------------------ state
@@ -1660,7 +1705,8 @@ public final class Playback implements AutoCloseable {
         try {
             bytes.close();
         } catch (IOException e) {
-            LOG.debug("closing {} failed", source.uri(), e);
+            LOG.debug(
+                    "closing {} failed ({})", source.description(), e.getClass().getSimpleName());
         }
     }
 

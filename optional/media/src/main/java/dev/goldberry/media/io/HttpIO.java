@@ -264,14 +264,14 @@ public final class HttpIO implements MediaIO {
         Objects.requireNonNull(options, "options");
         var scheme = source.scheme();
         if (!scheme.equals("http") && !scheme.equals("https")) {
-            throw new IllegalArgumentException("not an http or https source: " + source.uri());
+            throw new IllegalArgumentException("not an http or https source: " + source.description());
         }
         Answer first;
         try {
             first = request(client, source, options, 0);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw new InterruptedIOException("interrupted opening " + source.uri());
+            throw new InterruptedIOException("interrupted opening " + source.description());
         }
         var io = new HttpIO(source, client, options, first);
         io.fetcher.start();
@@ -310,7 +310,7 @@ public final class HttpIO implements MediaIO {
                 watchForStallLocked();
                 var remaining = deadline - System.nanoTime();
                 if (remaining <= 0) {
-                    throw new HttpTimeoutException("no data from " + source.uri() + " in " + source.timeout());
+                    throw new HttpTimeoutException("no data from " + source.description() + " in " + source.timeout());
                 }
                 var _ = changed.awaitNanos(Math.min(remaining, WAIT_SLICE_NANOS));
                 if (closed) {
@@ -319,7 +319,7 @@ public final class HttpIO implements MediaIO {
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw new InterruptedIOException("interrupted reading " + source.uri());
+            throw new InterruptedIOException("interrupted reading " + source.description());
         } finally {
             lock.unlock();
         }
@@ -328,7 +328,7 @@ public final class HttpIO implements MediaIO {
     @Override
     public void seek(long target) throws IOException {
         if (!seekable) {
-            throw new IOException(source.uri() + " cannot seek: the server does not answer Range requests");
+            throw new IOException(source.description() + " cannot seek: the server does not answer Range requests");
         }
         if (target < 0) {
             throw new IOException("negative position " + target);
@@ -597,7 +597,7 @@ public final class HttpIO implements MediaIO {
             }
         } catch (IOException e) {
             closeQuietly(stream);
-            throw e;
+            throw transportFailure("resuming", source, e);
         }
         lock.lock();
         try {
@@ -695,10 +695,10 @@ public final class HttpIO implements MediaIO {
                 if (stalled) {
                     stalled = false;
                     return new Outcome.Failed(
-                            new IOException("no data for " + options.stallTimeout() + " from " + source.uri(), e),
+                            new IOException("no data for " + options.stallTimeout() + " from " + source.description()),
                             progressed);
                 }
-                return new Outcome.Failed(e, progressed);
+                return new Outcome.Failed(transportFailure("reading", source, e), progressed);
             } finally {
                 lock.unlock();
             }
@@ -750,8 +750,8 @@ public final class HttpIO implements MediaIO {
                 failure = refused(failed.cause())
                         ? failed.cause()
                         : new IOException(
-                                "gave up on " + source.uri() + " after " + options.maxReconnects() + " reconnects: "
-                                        + failed.cause().getMessage(),
+                                "gave up on " + source.description() + " after " + options.maxReconnects()
+                                        + " reconnects: " + failed.cause().getMessage(),
                                 failed.cause());
                 changed.signalAll();
                 return true;
@@ -795,21 +795,25 @@ public final class HttpIO implements MediaIO {
     /// Asks for the resource from `start`, and says what came back.
     private static Answer request(HttpClient client, Source source, Options options, long start)
             throws IOException, InterruptedException {
-        var builder =
-                HttpRequest.newBuilder(source.uri()).timeout(source.timeout()).GET();
-        if (source.scheme().equals("http")) {
-            builder.version(HttpClient.Version.HTTP_1_1);
-        }
+        HttpResponse<InputStream> response;
         try {
+            var builder = HttpRequest.newBuilder(source.uri())
+                    .timeout(source.timeout())
+                    .GET();
+            if (source.scheme().equals("http")) {
+                builder.version(HttpClient.Version.HTTP_1_1);
+            }
             source.headers().forEach(builder::setHeader);
+            builder.setHeader("Range", "bytes=" + start + "-");
+            if (options.icyMetadata()) {
+                builder.setHeader("Icy-MetaData", "1");
+            }
+            response = client.send(builder.build(), HttpResponse.BodyHandlers.ofInputStream());
         } catch (IllegalArgumentException e) {
-            throw new IOException("the HTTP client refuses a header of " + source.uri() + ": " + e.getMessage(), e);
+            throw new IOException("the HTTP client refuses the request for " + source.description());
+        } catch (IOException e) {
+            throw transportFailure("opening", source, e);
         }
-        builder.setHeader("Range", "bytes=" + start + "-");
-        if (options.icyMetadata()) {
-            builder.setHeader("Icy-MetaData", "1");
-        }
-        var response = client.send(builder.build(), HttpResponse.BodyHandlers.ofInputStream());
         var body = response.body();
         try {
             var headers = response.headers();
@@ -820,7 +824,7 @@ public final class HttpIO implements MediaIO {
                 case 206 -> {
                     var range = contentRange(headers, source);
                     if (range[0] != start) {
-                        throw new IOException("asked " + source.uri() + " for bytes from " + start
+                        throw new IOException("asked " + source.description() + " for bytes from " + start
                                 + " and was sent bytes from " + range[0]);
                     }
                     yield new Answer(body, start, range[1], true, icy, Math.max(metaint, 0));
@@ -829,7 +833,11 @@ public final class HttpIO implements MediaIO {
                 // Asked from the end or past it: nothing to send, which is an end.
                 case 416 -> {
                     var total = contentRange(headers, source)[1];
-                    body.close();
+                    try {
+                        body.close();
+                    } catch (IOException e) {
+                        throw transportFailure("closing", source, e);
+                    }
                     yield new Answer(InputStream.nullInputStream(), start, total >= 0 ? total : start, true, icy, 0);
                 }
                 default -> throw new HttpStatusException(response.statusCode(), source.uri());
@@ -840,22 +848,34 @@ public final class HttpIO implements MediaIO {
         }
     }
 
+    private static IOException transportFailure(String action, Source source, IOException failure) {
+        // JDK transport messages can carry the original URI and request headers.
+        var message =
+                action + " " + source.description() + ": " + failure.getClass().getSimpleName();
+        return switch (failure) {
+            case HttpTimeoutException _ -> new HttpTimeoutException(message);
+            case InterruptedIOException _ -> new InterruptedIOException(message);
+            default -> new IOException(message);
+        };
+    }
+
     /// `{first byte, total}` from `Content-Range`, with -1 for what it leaves out.
     private static long[] contentRange(HttpHeaders headers, Source source) throws IOException {
         var value = headers.firstValue("Content-Range")
-                .orElseThrow(() -> new IOException(source.uri() + " sent a range with no Content-Range"));
+                .orElseThrow(() -> new IOException(source.description() + " sent a range with no Content-Range"));
         var matcher = CONTENT_RANGE.matcher(value.strip());
         if (!matcher.matches()) {
-            throw new IOException(source.uri() + " sent an unreadable Content-Range: " + value);
+            throw new IOException(source.description() + " sent an unreadable Content-Range");
         }
         try {
             var first = matcher.group(1) == null ? -1 : Long.parseLong(matcher.group(1));
             var total = matcher.group(3).equals("*") ? -1 : Long.parseLong(matcher.group(3));
             return new long[] {first, total};
-        } catch (NumberFormatException tooLong) {
-            // Digits the pattern accepts and a long cannot hold: the server's
-            // fault, and the reader's to hear about as an I/O failure.
-            throw new IOException(source.uri() + " sent an unreadable Content-Range: " + value, tooLong);
+        } catch (NumberFormatException _) {
+            // The original exception repeats the server's raw header value.
+            throw new IOException(
+                    source.description() + " sent an unreadable Content-Range",
+                    new NumberFormatException("Content-Range number exceeds a long"));
         }
     }
 

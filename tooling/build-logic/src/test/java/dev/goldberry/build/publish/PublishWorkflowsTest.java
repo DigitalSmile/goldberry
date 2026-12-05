@@ -95,6 +95,8 @@ class PublishWorkflowsTest {
                 () -> assertTrue(text.contains("**/build/libs/goldberry-*.jar")),
                 () -> assertTrue(text.contains("native/weaver/build/libs/weaver-*.jar")),
                 () -> assertTrue(text.contains("native/gradle-plugin/build/libs/gradle-plugin-*.jar")),
+                () -> assertTrue(text.contains("optional/media/build/media-natives-jars/goldberry-media-natives-*.jar")),
+                () -> assertTrue(text.contains("optional/vector/build/vector-natives-jars/goldberry-vector-natives-*.jar")),
                 () -> assertTrue(text.contains("**/build/publications/*/pom-default.xml")));
     }
 
@@ -155,8 +157,8 @@ class PublishWorkflowsTest {
                 () -> assertFalse(text.contains("branches:"), "a push to a branch does not"),
                 () -> assertFalse(text.contains("pull_request:"), "nor does a pull request"),
                 () -> assertTrue(text.contains("gh release upload"), "the binaries go on the GitHub Release"),
-                () -> assertTrue(text.contains("startsWith(github.ref, 'refs/tags/v')"),
-                        "and only a tag has a release to attach them to"));
+                () -> assertTrue(text.contains("if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')"),
+                        "only a tag push may attach the binaries to a release"));
     }
 
     @ParameterizedTest(name = "the native showcase embeds {0}")

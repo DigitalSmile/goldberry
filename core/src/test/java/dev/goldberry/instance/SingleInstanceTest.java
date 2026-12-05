@@ -6,12 +6,22 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+import java.io.DataInputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.net.StandardProtocolFamily;
+import java.net.UnixDomainSocketAddress;
+import java.nio.channels.Channels;
+import java.nio.channels.FileChannel;
+import java.nio.channels.ServerSocketChannel;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.time.Duration;
 import java.util.List;
+import java.util.concurrent.FutureTask;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 
@@ -40,6 +50,40 @@ class SingleInstanceTest {
 
             SingleInstance.acquire(directory, List.of());
             assertEquals(List.of(), heard.poll(10, TimeUnit.SECONDS), "an empty command line still arrives");
+        }
+    }
+
+    @Test
+    @Timeout(10)
+    @DisplayName("a second launch waits for the first to bind its socket")
+    void waitsForTheListener(@TempDir Path directory) throws Exception {
+        var socket = SingleInstance.socketFor(directory);
+        assumeTrue(socket.startsWith(directory), "use the temporary test directory for the socket");
+        try (var lockFile = FileChannel.open(
+                        directory.resolve("instance.lock"), StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
+                var _ = lockFile.lock();
+                var first = ServerSocketChannel.open(StandardProtocolFamily.UNIX)) {
+            var second = new FutureTask<>(() -> SingleInstance.acquire(directory, List.of("a document")));
+            var launch = Thread.ofVirtual().start(second);
+            try {
+                while (!second.isDone() && launch.getState() != Thread.State.TIMED_WAITING) {
+                    Thread.sleep(Duration.ofMillis(1));
+                }
+                assertFalse(second.isDone(), "the launch should retry while the socket is still unbound");
+
+                first.bind(UnixDomainSocketAddress.of(socket));
+                assertTrue(second.get(5, TimeUnit.SECONDS).isEmpty());
+                try (var client = first.accept();
+                        var input = new DataInputStream(Channels.newInputStream(client))) {
+                    assertEquals(1, input.readInt());
+                    assertEquals("a document", new String(input.readNBytes(input.readInt()), StandardCharsets.UTF_8));
+                    assertEquals(-1, input.read());
+                }
+            } finally {
+                second.cancel(true);
+            }
+        } finally {
+            Files.deleteIfExists(socket);
         }
     }
 

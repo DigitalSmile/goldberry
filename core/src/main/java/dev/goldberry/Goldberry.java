@@ -186,6 +186,8 @@ public final class Goldberry {
     /// Rarely needed: [#run()] and [#launch] both do it when their loop ends. It
     /// is for an application that opened a window and then never ran the loop —
     /// one that failed between the two, say.
+    ///
+    /// @throws BackendException if an active runtime belongs to another thread
     public static void shutdown() {
         GoldberryRuntime.shutdown();
     }

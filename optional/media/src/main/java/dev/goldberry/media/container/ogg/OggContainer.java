@@ -104,7 +104,8 @@ public final class OggContainer implements Container {
             var page = OggPage.read(in);
             if (page == null) {
                 if (bySerial.isEmpty()) {
-                    throw new MediaException(new MediaError.InvalidData("not an Ogg file: no page in " + source.uri()));
+                    throw new MediaException(
+                            new MediaError.InvalidData("not an Ogg file: no page in " + source.description()));
                 }
                 start = in.position();
                 break;
@@ -192,7 +193,7 @@ public final class OggContainer implements Container {
 
     private OggStream stream(int index) {
         if (index < 0 || index >= streams.size()) {
-            throw new IllegalArgumentException("no track " + index + " in " + source.uri());
+            throw new IllegalArgumentException("no track " + index + " in " + source.description());
         }
         return streams.get(index);
     }
@@ -277,12 +278,12 @@ public final class OggContainer implements Container {
             streams.add(stream);
         }
         if (stream.codec == CodecId.UNKNOWN && !stream.ignored) {
-            LOG.debug("{}: an Ogg stream of {} is not decoded", source.uri(), stream.name);
+            LOG.debug("{}: an Ogg stream of {} is not decoded", source.description(), stream.name);
         }
         // Anything else on the page, which no known codec's first page carries.
         for (var packet : split.completed().subList(1, split.completed().size())) {
             if (!stream.header(packet)) {
-                LOG.debug("{}: a packet beside the first of stream {}", source.uri(), page.serial());
+                LOG.debug("{}: a packet beside the first of stream {}", source.description(), page.serial());
             }
         }
         stream.fragment = split.tail().length > 0 ? split.tail() : null;
@@ -294,7 +295,10 @@ public final class OggContainer implements Container {
         var stream = bySerial.get(page.serial());
         if (stream == null) {
             if (unknownSerials.add(page.serial())) {
-                LOG.debug("{}: pages of stream {}, which began after the data; read past", source.uri(), page.serial());
+                LOG.debug(
+                        "{}: pages of stream {}, which began after the data; read past",
+                        source.description(),
+                        page.serial());
             }
             return;
         }
@@ -465,7 +469,10 @@ public final class OggContainer implements Container {
                 }
             }
         } catch (MediaException e) {
-            LOG.debug("{}: the end could not be read for the duration: {}", source.uri(), e.getMessage());
+            LOG.debug(
+                    "{}: the end could not be read for the duration ({})",
+                    source.description(),
+                    e.getClass().getSimpleName());
         } finally {
             in.seek(back);
         }

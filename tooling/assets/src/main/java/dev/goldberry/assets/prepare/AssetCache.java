@@ -3,6 +3,7 @@ package dev.goldberry.assets.prepare;
 import java.io.IOException;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.CopyOption;
 import java.nio.file.FileSystemException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -28,11 +29,10 @@ import dev.goldberry.assets.download.Downloader;
 /// Closing the cache closes its [Downloader].
 public final class AssetCache implements AutoCloseable {
 
-    /// Moves a checked download into place: [Files#move] replacing what is
-    /// there, or a test's.
+    /// Moves a checked download into place with the requested copy options.
     @FunctionalInterface
     interface Mover {
-        void move(Path partial, Path target) throws IOException;
+        void move(Path partial, Path target, CopyOption... options) throws IOException;
     }
 
     private final Path directory;
@@ -45,8 +45,7 @@ public final class AssetCache implements AutoCloseable {
 
     /// A cache that downloads through `downloader` — a test's, or the build's.
     public AssetCache(Path directory, Downloader downloader) {
-        this(directory, downloader,
-                (partial, target) -> Files.move(partial, target, StandardCopyOption.REPLACE_EXISTING));
+        this(directory, downloader, Files::move);
     }
 
     AssetCache(Path directory, Downloader downloader, Mover mover) {
@@ -85,7 +84,8 @@ public final class AssetCache implements AutoCloseable {
                                 + " Do not update the checksum without establishing which.");
             }
             try {
-                mover.move(partial, target);
+                // Readers must see the previous archive or the verified replacement.
+                mover.move(partial, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
             } catch (FileSystemException e) {
                 // Two builds fetching one archive at once, as two modules'
                 // tasks do on a cold cache: Windows refuses to replace a file

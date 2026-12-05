@@ -148,6 +148,7 @@ final class GoldberryRuntime {
         if (instance != runtime) {
             return;
         }
+        runtime.loop.ui().requireUiThread();
         instance = null;
         LOG.debug("shutting the Goldberry runtime down");
         runtime.loop.close();

@@ -145,7 +145,11 @@ public final class MediaPlayer implements AutoCloseable, PictureSource {
         // Before the engine's threads start: published after, a source that
         // opens at once is BUFFERING before OPENING is heard.
         publish();
-        next.start();
+        synchronized (lock) {
+            if (playback == next) {
+                next.start();
+            }
+        }
     }
 
     /// How long until a picture that is not yet due falls due, or empty when none

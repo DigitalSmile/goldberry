@@ -177,6 +177,33 @@ class KeyboardTest {
             assertTrue(log.contains("text:first:é"));
         }
 
+        @Test
+        @DisplayName("disabling an ancestor releases its focused child and stops text input")
+        void disablingAnAncestorReleasesFocus() {
+            record Group(boolean disabled, List<Widget> children) implements Widget.Leaf, Styled {
+                @Override
+                public boolean isDisabled() {
+                    return disabled;
+                }
+            }
+            var field = new Field("input", true);
+            var tree = new ElementTree(new Group(false, List.of(field)));
+            router.focusRoot(tree.root());
+            var input = tree.root().children().getFirst();
+            router.focus(input, true);
+            assertSame(input, router.focused());
+
+            tree.update(new Group(true, List.of(field)));
+            tree.flush();
+            router.updateRegions(List.of());
+            log.clear();
+            router.textInput("a");
+
+            assertSame(input, tree.root().children().getFirst());
+            assertNull(router.focused());
+            assertTrue(log.isEmpty());
+        }
+
         /// A `select` with its list open has an `option` focused
         /// inside a popup, so its typeahead had nothing to intercept the text
         /// in. A capture phase is the same shape `dispatchKey` has had all along.

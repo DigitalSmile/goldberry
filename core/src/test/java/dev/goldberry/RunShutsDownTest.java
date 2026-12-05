@@ -128,6 +128,29 @@ class RunShutsDownTest {
 
     @Test
     @Timeout(10)
+    @DisplayName("shutdown off the UI thread leaves the runtime open for its owner to close")
+    void offThreadShutdownIsRefused() throws InterruptedException {
+        var window = Window.open(WindowSpec.of("owner", LogicalSize.of(80f, 60f)));
+        var refused = new AtomicReference<BackendException>();
+        var other = Thread.ofVirtual().start(() -> {
+            try {
+                Goldberry.shutdown();
+            } catch (BackendException failure) {
+                refused.set(failure);
+            }
+        });
+        other.join();
+
+        assertInstanceOf(BackendException.class, refused.get());
+        assertTrue(GoldberryRuntime.isStarted());
+        assertTrue(window.isOpen());
+
+        Goldberry.shutdown();
+        assertFalse(window.isOpen());
+    }
+
+    @Test
+    @Timeout(10)
     @DisplayName("a window opened after run() returns starts a fresh runtime")
     void aLaterWindowStartsAgain() {
         Window.open(WindowSpec.of("once", LogicalSize.of(80f, 60f)));

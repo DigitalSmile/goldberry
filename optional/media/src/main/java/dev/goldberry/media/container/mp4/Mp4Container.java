@@ -211,14 +211,14 @@ public final class Mp4Container implements Container {
             }
         }
         if (!moovSeen) {
-            throw new MediaException(new MediaError.InvalidData("an MP4 with no moov box: " + source.uri()));
+            throw new MediaException(new MediaError.InvalidData("an MP4 with no moov box: " + source.description()));
         }
         var anySample = trackBoxes.stream().anyMatch(track -> track.table.count() > 0);
         if (!anySample && moofSeen) {
             throw new MediaException(new MediaError.InvalidData(
                     in.isSeekable()
-                            ? "a fragmented MP4 whose fragments name no track of its moov: " + source.uri()
-                            : "a fragmented MP4 is not read from a source that cannot seek: " + source.uri()));
+                            ? "a fragmented MP4 whose fragments name no track of its moov: " + source.description()
+                            : "a fragmented MP4 is not read from a source that cannot seek: " + source.description()));
         }
         var chapterTrackIds = trackBoxes.stream()
                 .flatMap(track -> track.chapterTracks.stream())
@@ -235,8 +235,8 @@ public final class Mp4Container implements Container {
             }
         }
         if (entries.isEmpty()) {
-            throw new MediaException(
-                    new MediaError.InvalidData("an MP4 with no video, audio or subtitle track: " + source.uri()));
+            throw new MediaException(new MediaError.InvalidData(
+                    "an MP4 with no video, audio or subtitle track: " + source.description()));
         }
         // The cover art is indexed after every track.
         for (var i = 0; i < pictures.size(); i++) {
@@ -311,7 +311,7 @@ public final class Mp4Container implements Container {
     /// The track at `stream`, which is not the cover art.
     private Entry entry(int stream) {
         if (stream < 0 || stream >= entries.size()) {
-            throw new IllegalArgumentException("no track " + stream + " in " + source.uri());
+            throw new IllegalArgumentException("no track " + stream + " in " + source.description());
         }
         return entries.get(stream);
     }
@@ -382,7 +382,7 @@ public final class Mp4Container implements Container {
         }
         if (offset < in.position()) {
             throw new MediaException(new MediaError.InvalidData("a sample at byte " + offset + " behind byte "
-                    + in.position() + " on a source that cannot seek: " + source.uri()));
+                    + in.position() + " on a source that cannot seek: " + source.description()));
         }
         boxes.seekTo(offset);
     }
@@ -540,7 +540,11 @@ public final class Mp4Container implements Container {
                 chapters.add(new Chapter(timeBase.toDuration(start), end, title));
             }
         } catch (MediaException e) {
-            LOG.debug("{}: the chapter track {} could not be read: {}", source.uri(), track.trackId, e.getMessage());
+            LOG.debug(
+                    "{}: the chapter track {} could not be read ({})",
+                    source.description(),
+                    track.trackId,
+                    e.getClass().getSimpleName());
             return List.of();
         } finally {
             in.seek(back);
@@ -857,7 +861,7 @@ public final class Mp4Container implements Container {
         if (mediaType.isEmpty() || sampleEntry == null || track.timescale <= 0) {
             LOG.debug(
                     "{}: track {} with handler '{}' is not played",
-                    source.uri(),
+                    source.description(),
                     track.trackId,
                     BoxTypes.name(track.handler));
             return;
@@ -873,7 +877,7 @@ public final class Mp4Container implements Container {
         if (track.edits.hasIgnoredEdits()) {
             LOG.debug(
                     "{}: track {} has an edit list of {} entries; only its first is honoured",
-                    source.uri(),
+                    source.description(),
                     track.trackId,
                     track.edits.entries().size());
         }

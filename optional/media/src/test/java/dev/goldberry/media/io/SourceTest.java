@@ -35,6 +35,21 @@ class SourceTest {
     }
 
     @Test
+    @DisplayName("diagnostic labels omit remote credentials and headers")
+    void diagnosticLabels() {
+        var uri = URI.create("https://sample-user:sample-pass@radio.example:8443/path-secret?ticket=sample#fragment");
+        var source = Source.of(uri).withHeader("Authorization", "Bearer sample-header");
+        assertEquals("https://radio.example:8443", source.description());
+        assertEquals("Source[https://radio.example:8443]", source.toString());
+        assertEquals(uri, source.uri());
+        assertEquals("Bearer sample-header", source.headers().get("Authorization"));
+        assertEquals(
+                "file:/music/clip.ogg",
+                Source.of(URI.create("file:///music/clip.ogg")).description());
+        assertEquals("mem:", Source.of(URI.create("mem:private-value")).description());
+    }
+
+    @Test
     @DisplayName("has no file name when the path ends in a slash or is absent")
     void noFileName() {
         assertEquals(

@@ -1,5 +1,6 @@
 package dev.goldberry.weaver;
 
+import java.lang.classfile.Attributes;
 import java.lang.classfile.ClassFile;
 import java.lang.classfile.ClassModel;
 import java.lang.classfile.ClassTransform;
@@ -16,6 +17,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Predicate;
 
@@ -108,8 +110,8 @@ public final class CatalogWeaver {
         var found = model.methods().stream()
                 .anyMatch(m -> m.methodName().equalsString("inflate")
                         && m.methodTypeSymbol().equals(INFLATE)
-                        && m.flags().has(java.lang.reflect.AccessFlag.STATIC)
-                        && m.flags().has(java.lang.reflect.AccessFlag.PUBLIC));
+                        && m.flags().has(AccessFlag.STATIC)
+                        && m.flags().has(AccessFlag.PUBLIC));
         if (!found) {
             throw new WeaveException("@Markup(\"" + name + "\") on " + owner + " needs a"
                     + " `public static Widget inflate(KdlNode, List<Widget>, Wiring)`;"
@@ -195,12 +197,11 @@ public final class CatalogWeaver {
     static byte[] reconcileCatalog(byte[] moduleInfo, ClassDesc catalog, Predicate<ClassDesc> wasGenerated) {
         var classFile = ClassFile.of();
         var model = classFile.parse(moduleInfo);
-        var module = model.findAttribute(java.lang.classfile.Attributes.module()).orElse(null);
+        var module = model.findAttribute(Attributes.module()).orElse(null);
         if (module == null) {
             return null;
         }
-        var existing = module.provides().stream()
-                .filter(entry -> entry.provides().asSymbol().equals(CD_CATALOG)).findFirst().orElse(null);
+        var existing = catalogProvider(module).orElse(null);
         var before = existing == null ? List.<ClassDesc>of()
                 : existing.providesWith().stream().map(entry -> entry.asSymbol()).toList();
         var manual = before.stream().filter(wasGenerated.negate()).toList();
@@ -221,6 +222,18 @@ public final class CatalogWeaver {
         return classFile.transformClass(model, ClassTransform.dropping(
                         element -> element instanceof ModuleAttribute)
                 .andThen(ClassTransform.endHandler(builder -> builder.with(patched))));
+    }
+
+    static boolean hasManualProvider(byte[] moduleInfo, Predicate<ClassDesc> wasGenerated) {
+        return ClassFile.of().parse(moduleInfo).findAttribute(Attributes.module())
+                .flatMap(CatalogWeaver::catalogProvider).stream()
+                .flatMap(provider -> provider.providesWith().stream())
+                .anyMatch(type -> !wasGenerated.test(type.asSymbol()));
+    }
+
+    private static Optional<ModuleProvideInfo> catalogProvider(ModuleAttribute module) {
+        return module.provides().stream()
+                .filter(entry -> entry.provides().asSymbol().equals(CD_CATALOG)).findFirst();
     }
 
     /// Where the catalog goes: the longest prefix every widget shares, **unless the

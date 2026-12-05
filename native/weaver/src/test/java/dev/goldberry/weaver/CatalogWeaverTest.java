@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -100,10 +101,59 @@ class CatalogWeaverTest {
         assertEquals(List.of(manual), Files.readAllLines(services));
     }
 
+    @Test
+    @DisplayName("a factory in another package must be public when its catalog is generated")
+    void factoriesMustBeAccessibleFromTheirCatalog(@TempDir Path root) throws IOException {
+        var type = "com.example.widgets.control.Control";
+        writeWidget(root, "com.example.widgets.Anchor", null);
+        var widget = writeWidget(root, type, "control", 0);
+        WeaverMain.weaveTree(root, new ArrayList<>(), false, true);
+        assertTrue(Files.isRegularFile(widget.resolveSibling("GoldberryCatalog.class")));
+
+        writeWidget(root, "com.example.widgets.text.Text", "text");
+        var failure = assertThrows(WeaveException.class,
+                () -> WeaverMain.weaveTree(root, new ArrayList<>(), false, true));
+        assertTrue(failure.getMessage().contains(type));
+        assertTrue(failure.getMessage().contains("must be public"));
+
+        writeWidget(root, type, "control");
+        WeaverMain.weaveTree(root, new ArrayList<>(), false, true);
+        assertTrue(Files.isRegularFile(root.resolve("com/example/widgets/GoldberryCatalog.class")));
+    }
+
+    @Test
+    @DisplayName("manual catalogues can register package-private factories on both paths")
+    void manualProvidersKeepTheirOwnAccessibilityRules(@TempDir Path root) throws IOException {
+        var manualName = "com.example.widgets.HandWritten";
+        var manual = ClassDesc.of(manualName);
+        var descriptor = root.resolve("module-info.class");
+        var services = root.resolve("META-INF/services/dev.goldberry.widgets.markup.WidgetCatalog");
+        Files.write(descriptor, CatalogWeaver.provideCatalog(moduleInfo(), manual));
+        Files.createDirectories(services.getParent());
+        Files.write(services, List.of(manualName));
+        writeWidget(root, "com.example.widgets.Anchor", null);
+        writeWidget(root, "com.example.widgets.control.Control", "control", 0);
+        writeWidget(root, "com.example.widgets.text.Text", "text", 0);
+
+        WeaverMain.weaveTree(root, new ArrayList<>(), false, true);
+
+        assertEquals(List.of(manualName), Files.readAllLines(services));
+        assertEquals(manual,
+                moduleOf(Files.readAllBytes(descriptor)).provides().getFirst().providesWith().getFirst().asSymbol());
+
+        Files.write(descriptor, moduleInfo());
+        assertThrows(WeaveException.class, () -> WeaverMain.weaveTree(root, new ArrayList<>(), false, true));
+    }
+
     private static Path writeWidget(Path root, String type, String markup) throws IOException {
+        return writeWidget(root, type, markup, ClassFile.ACC_PUBLIC);
+    }
+
+    private static Path writeWidget(Path root, String type, String markup, int flags) throws IOException {
         var path = root.resolve(type.replace('.', '/') + ".class");
         Files.createDirectories(path.getParent());
         Files.write(path, ClassFile.of().build(ClassDesc.of(type), builder -> {
+            builder.withFlags(flags);
             if (markup != null) {
                 builder.with(RuntimeVisibleAnnotationsAttribute.of(Annotation.of(
                         ClassDesc.of("dev.goldberry.widgets.markup.Markup"),

@@ -282,7 +282,7 @@ public final class MatroskaContainer implements Container {
     /// The track at `stream`, which is not an attached picture.
     private Entry entry(int stream) {
         if (stream < 0 || stream >= entries.size()) {
-            throw new IllegalArgumentException("no track " + stream + " in " + source.uri());
+            throw new IllegalArgumentException("no track " + stream + " in " + source.description());
         }
         return entries.get(stream);
     }
@@ -597,7 +597,7 @@ public final class MatroskaContainer implements Container {
                 .map(point -> segmentDataStart + point.clusterPosition())
                 .orElse(firstClusterPosition);
         if (cues.isEmpty() && positionNanos > 0) {
-            LOG.debug("{} has no Cues; a seek starts over from the first cluster", source.uri());
+            LOG.debug("{} has no Cues; a seek starts over from the first cluster", source.description());
         }
         pending.forEach(Packet::close);
         pending.clear();
@@ -635,7 +635,8 @@ public final class MatroskaContainer implements Container {
             } else if (child.id() == MatroskaIds.EBML_READ_VERSION || child.id() == MatroskaIds.DOC_TYPE_READ_VERSION) {
                 var version = ebml.readUnsigned(child);
                 if (version > 4 && child.id() == MatroskaIds.DOC_TYPE_READ_VERSION) {
-                    LOG.debug("{} asks for Matroska version {}; reading it as version 4", source.uri(), version);
+                    LOG.debug(
+                            "{} asks for Matroska version {}; reading it as version 4", source.description(), version);
                 }
             } else {
                 ebml.skip(child);
@@ -697,10 +698,10 @@ public final class MatroskaContainer implements Container {
             }
         } catch (MediaException e) {
             LOG.debug(
-                    "{}: the SeekHead's 0x{} could not be read: {}",
-                    source.uri(),
+                    "{}: the SeekHead's 0x{} could not be read ({})",
+                    source.description(),
                     Long.toHexString(expectedId),
-                    e.getMessage());
+                    e.error().getClass().getSimpleName());
         } finally {
             in.seek(back);
             inCluster = wasInCluster;
@@ -983,16 +984,17 @@ public final class MatroskaContainer implements Container {
                         }
                     }
                     if (encodingType != 0) {
-                        throw new MediaException(new MediaError.InvalidData(
-                                "track " + number + " of " + source.uri() + " is encrypted, which is not read"));
+                        throw new MediaException(new MediaError.InvalidData("track " + number + " of "
+                                + source.description() + " is encrypted, which is not read"));
                     }
                     if (algo == MatroskaIds.COMP_ALGO_HEADER_STRIPPING) {
                         stripped = settings;
                     } else if (algo == MatroskaIds.COMP_ALGO_ZLIB) {
                         zlib = true;
                     } else if (algo >= 0) {
-                        throw new MediaException(new MediaError.InvalidData("track " + number + " of " + source.uri()
-                                + " is compressed with ContentCompAlgo " + algo + ", which is not read"));
+                        throw new MediaException(
+                                new MediaError.InvalidData("track " + number + " of " + source.description()
+                                        + " is compressed with ContentCompAlgo " + algo + ", which is not read"));
                     }
                 }
             } else {

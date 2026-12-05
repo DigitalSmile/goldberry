@@ -72,6 +72,21 @@ records its original fragments and destinations.
     Make its link to [ADR-0690](../../book/src/adr/0690-pdf-stays-parked-until-pdfiums-provenance-is-decided.md)
     and the reverse link local to the published log. Update the working
     notes that link to the staged decision.
+18. Move [ADR-0766](adr/0766-the-ui-loop-drains-bounded-work-per-turn.md) and
+    [ADR-0767](adr/0767-a-secondary-launch-waits-for-the-primary-socket.md)
+    to `book/src/adr/` under **Windows and desktop integration**. Merge the
+    [thread and launch paragraphs](guide/windows.md#opening-links-and-one-running-copy)
+    into their matching sections in `book/src/guide/windows.md`.
+19. Move [ADR-0768](adr/0768-media-diagnostics-redact-source-credentials.md)
+    to `book/src/adr/` under **Media and capture**. Add the
+    [diagnostics paragraph](components/media.md#tracks-subtitles-and-the-network)
+    to the matching section in `book/src/components/media.md`.
+20. Move [ADR-0769](adr/0769-svg-views-size-drawings-before-rasterizing.md)
+    to `book/src/adr/` under **Drawing and GPU**. Add the
+    [SVG loading paragraph](components/drawing.md#svg-view) to the
+    `svg-view` section in `book/src/components/drawing.md`.
+21. Add the [factory visibility paragraph](ahead-of-time-binding.md#widget-catalogues)
+    to `book/src/ahead-of-time-binding.md` under **Widget catalogues**.
 
 When staging a new widget, include its guide heading, catalogue row and a
 working example. Place upgrade steps in `changelog-breaking-changes.md`.

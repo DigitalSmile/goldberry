@@ -3,7 +3,10 @@ package dev.goldberry.instance;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
+import java.io.InterruptedIOException;
 import java.io.UncheckedIOException;
+import java.net.SocketException;
+import java.net.SocketTimeoutException;
 import java.net.StandardProtocolFamily;
 import java.net.UnixDomainSocketAddress;
 import java.nio.channels.Channel;
@@ -24,6 +27,7 @@ import java.nio.file.attribute.PosixFilePermission;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
@@ -71,6 +75,9 @@ public final class SingleInstance implements AutoCloseable {
 
     private static final int MAX_ARGUMENT_BYTES = 1 << 20;
 
+    private static final Duration HANDOVER_TIMEOUT = Duration.ofSeconds(2);
+    private static final Duration HANDOVER_RETRY = Duration.ofMillis(10);
+
     /// The longest socket path, in bytes, kept beside the lock: under every
     /// platform's limit for a Unix-domain address (104 bytes on macOS, 108 on
     /// Linux and Windows), terminator included.
@@ -100,6 +107,9 @@ public final class SingleInstance implements AutoCloseable {
     }
 
     /// Claims the application `id`, in [#directoryFor(String)]'s directory.
+    ///
+    /// A concurrent launch waits briefly for the current owner's socket to
+    /// become ready. It can take the claim if the owner releases the lock.
     ///
     /// @param id        the application, as a reverse domain name or any name
     ///                  of letters, digits, dots, dashes and underscores
@@ -149,26 +159,77 @@ public final class SingleInstance implements AutoCloseable {
                 StandardOpenOption.WRITE,
                 LinkOption.NOFOLLOW_LINKS);
         try {
-            var lock = tryLock(lockFile);
-            if (lock == null) {
-                lockFile.close();
-                handOver(socket, arguments);
-                return Optional.empty();
-            }
-            // The lock is held, so a socket file left here belongs to a copy
-            // that died without cleaning up.
-            Files.deleteIfExists(socket);
-            var server = ServerSocketChannel.open(StandardProtocolFamily.UNIX);
-            try {
-                server.bind(UnixDomainSocketAddress.of(socket));
-                return Optional.of(new SingleInstance(directory, lockFile, lock, server, socket));
-            } catch (IOException | RuntimeException e) {
-                closeFailedClaim(server, e);
-                throw e;
+            var deadline = System.nanoTime() + HANDOVER_TIMEOUT.toNanos();
+            while (true) {
+                var lock = tryLock(lockFile);
+                if (lock != null) {
+                    return Optional.of(listen(directory, socket, lockFile, lock));
+                }
+                SocketChannel client;
+                try {
+                    client = connect(socket, deadline);
+                } catch (SocketException e) {
+                    // The lock can be visible before the socket is ready or just as it closes.
+                    if (System.nanoTime() - deadline >= 0) {
+                        throw e;
+                    }
+                    waitForSocket();
+                    continue;
+                }
+                try (client) {
+                    lockFile.close();
+                    handOver(client, arguments);
+                    return Optional.empty();
+                }
             }
         } catch (IOException | RuntimeException e) {
             closeFailedClaim(lockFile, e);
             throw e;
+        }
+    }
+
+    private static SingleInstance listen(Path directory, Path socket, FileChannel lockFile, FileLock lock)
+            throws IOException {
+        // The lock is held, so a socket file left here belongs to a previous copy.
+        Files.deleteIfExists(socket);
+        var server = ServerSocketChannel.open(StandardProtocolFamily.UNIX);
+        try {
+            server.bind(UnixDomainSocketAddress.of(socket));
+            return new SingleInstance(directory, lockFile, lock, server, socket);
+        } catch (IOException | RuntimeException e) {
+            closeFailedClaim(server, e);
+            throw e;
+        }
+    }
+
+    private static SocketChannel connect(Path socket, long deadline) throws IOException {
+        var channel = SocketChannel.open(StandardProtocolFamily.UNIX);
+        try {
+            channel.configureBlocking(false);
+            if (!channel.connect(UnixDomainSocketAddress.of(socket))) {
+                while (!channel.finishConnect()) {
+                    if (System.nanoTime() - deadline >= 0) {
+                        throw new SocketTimeoutException("timed out connecting to the running copy");
+                    }
+                    waitForSocket();
+                }
+            }
+            channel.configureBlocking(true);
+            return channel;
+        } catch (IOException | RuntimeException e) {
+            closeFailedClaim(channel, e);
+            throw e;
+        }
+    }
+
+    private static void waitForSocket() throws InterruptedIOException {
+        try {
+            Thread.sleep(HANDOVER_RETRY);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            var failure = new InterruptedIOException("interrupted while connecting to the running copy");
+            failure.initCause(e);
+            throw failure;
         }
     }
 
@@ -305,9 +366,8 @@ public final class SingleInstance implements AutoCloseable {
     }
 
     /// Writes `arguments` to the running copy's socket.
-    private static void handOver(Path socket, List<String> arguments) throws IOException {
-        try (var channel = SocketChannel.open(UnixDomainSocketAddress.of(socket));
-                var out = new DataOutputStream(Channels.newOutputStream(channel))) {
+    private static void handOver(SocketChannel client, List<String> arguments) throws IOException {
+        try (var out = new DataOutputStream(Channels.newOutputStream(client))) {
             out.writeInt(arguments.size());
             for (var argument : arguments) {
                 var bytes = argument.getBytes(StandardCharsets.UTF_8);

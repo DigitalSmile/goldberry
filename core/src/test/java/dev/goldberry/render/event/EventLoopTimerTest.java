@@ -2,6 +2,8 @@ package dev.goldberry.render.event;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Duration;
@@ -189,6 +191,26 @@ class EventLoopTimerTest {
         loop.run(event -> {});
 
         assertEquals(List.of("early", "late"), fired);
+    }
+
+    @Test
+    @DisplayName("a failed timer leaves the rest of the batch pending in due order")
+    void failedTimerLeavesLaterTimersPending() {
+        var fired = new ArrayList<String>();
+        var failure = new IllegalStateException("timer failed");
+        loop.after(Duration.ZERO, () -> {
+            loop.after(Duration.ZERO, () -> fired.add("new"));
+            throw failure;
+        });
+        var waiting = loop.after(Duration.ZERO, () -> fired.add("waiting"));
+
+        assertSame(failure, assertThrows(IllegalStateException.class, loop::turnWhileHeld));
+        assertTrue(waiting.isPending());
+        assertTrue(fired.isEmpty());
+
+        loop.turnWhileHeld();
+        assertEquals(List.of("waiting", "new"), fired);
+        assertFalse(waiting.isPending());
     }
 
     /// The seam itself: a delay the loop has not reached is a delay nothing has

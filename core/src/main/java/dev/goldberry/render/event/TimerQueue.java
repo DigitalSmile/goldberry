@@ -136,6 +136,9 @@ public final class TimerQueue {
     /// list order then fires the later one first, which is the one ordering a
     /// caller can never have meant.
     ///
+    /// If one action throws, the exception propagates and unattempted timers
+    /// stay queued for the next call.
+    ///
     /// @return whether anything ran
     public boolean fireDue() {
         if (timers.isEmpty()) {
@@ -154,10 +157,14 @@ public final class TimerQueue {
         }
         due.sort(Comparator.comparingLong(EventLoop.Timer::dueNanos));
         var ran = false;
-        for (var timer : due) {
-            // Cancelled *by an earlier timer in this same batch* -- the reason
-            // this is re-read rather than assumed from the loop above.
-            ran |= timer.fire();
+        for (var i = 0; i < due.size(); i++) {
+            try {
+                ran |= due.get(i).fire();
+            } catch (RuntimeException | Error failure) {
+                // These were scheduled before any timers added by this batch.
+                timers.addAll(0, due.subList(i + 1, due.size()));
+                throw failure;
+            }
         }
         return ran;
     }

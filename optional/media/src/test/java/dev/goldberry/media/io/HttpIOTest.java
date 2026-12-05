@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -473,6 +474,25 @@ class HttpIOTest {
     }
 
     @Test
+    @DisplayName("a rejected header does not expose its value through an exception cause")
+    void invalidHeaderIsPrivate() {
+        var uri = URI.create("https://radio.example/path-secret?ticket=sample");
+        var source = Source.of(uri).withHeader("Authorization", "sample\nvalue");
+        var failure = assertThrows(IOException.class, () -> HttpIO.open(source, client, FAST));
+        assertEquals("the HTTP client refuses the request for https://radio.example", failure.getMessage());
+        assertNull(failure.getCause());
+    }
+
+    @Test
+    @DisplayName("an HTTP status reports the server without showing the requested path or query")
+    void statusIsPrivate() {
+        var uri = URI.create("https://sample-user@radio.example/opaque/path?ticket=sample#fragment");
+        var failure = new HttpStatusException(403, uri);
+        assertEquals("HTTP 403 from https://radio.example", failure.getMessage());
+        assertEquals(uri, failure.uri());
+    }
+
+    @Test
     @DisplayName("an error status fails the open, with the status")
     void errorStatus() throws IOException {
         server = new TestHttpServer(DATA);
@@ -490,7 +510,8 @@ class HttpIOTest {
         server.contentRange = "bytes 0-99/99999999999999999999";
         var failure = assertThrows(IOException.class, () -> open(Source.of(server.uri("clip.bin")), FAST));
         assertTrue(failure.getMessage().contains("unreadable Content-Range"), failure.getMessage());
-        assertInstanceOf(NumberFormatException.class, failure.getCause());
+        var cause = assertInstanceOf(NumberFormatException.class, failure.getCause());
+        assertEquals("Content-Range number exceeds a long", cause.getMessage());
     }
 
     @Test

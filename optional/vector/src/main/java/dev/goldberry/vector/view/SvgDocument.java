@@ -7,7 +7,9 @@ import java.util.Objects;
 
 import dev.goldberry.image.Image;
 import dev.goldberry.image.ImageDecodeException;
+import dev.goldberry.image.ScalableImage;
 import dev.goldberry.render.model.LogicalSize;
+import dev.goldberry.render.model.PhysicalSize;
 import dev.goldberry.vector.Svg;
 
 /// A document an [SvgView] has read and checked: its bytes, its key, its
@@ -23,15 +25,26 @@ final class SvgDocument {
     /// How many drawings, of every document and colour, are remembered.
     static final int REMEMBERED = 128;
 
+    private static final float PREVIEW_SIDE = 256;
+
     /// One document in one colour.
     private record Key(String document, int argb) {}
 
-    /// Every view's drawings, least recently used first. An [Image] of a
-    /// document is its natural raster and the parsed document, released by its
-    /// cleaner once dropped from here and from every frame that drew it.
-    private static final Map<Key, Image> DRAWINGS = new LinkedHashMap<>(16, 0.75f, true) {
+    /// A preview for the first paint, with the original logical size for layout.
+    private record Drawing(Image image, LogicalSize naturalSize) {}
+
+    private record Preview(Svg document, LogicalSize naturalSize) implements ScalableImage {
         @Override
-        protected boolean removeEldestEntry(Map.Entry<Key, Image> eldest) {
+        public Image render(PhysicalSize size) {
+            return document.render(size);
+        }
+    }
+
+    /// Bounded previews, least recently used first. The frame rasterizes their
+    /// documents at the size they cover, using the shared raster cache.
+    private static final Map<Key, Drawing> DRAWINGS = new LinkedHashMap<>(16, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<Key, Drawing> eldest) {
             return size() > REMEMBERED;
         }
     };
@@ -56,8 +69,7 @@ final class SvgDocument {
         var bytes = source.read();
         var key = SvgSource.Bytes.digest(bytes);
         var black = draw(key, bytes, Svg.DEFAULT_CURRENT_COLOR);
-        var natural = black.scalable().orElseThrow().naturalSize();
-        return new SvgDocument(bytes, key, natural);
+        return new SvgDocument(bytes, key, black.naturalSize());
     }
 
     /// The size the document gives itself, in logical pixels.
@@ -65,13 +77,13 @@ final class SvgDocument {
         return naturalSize;
     }
 
-    /// The document with `currentColor` the colour `argb`: its natural raster,
-    /// carrying the parsed document, so a frame draws it at the pixels it covers.
+    /// A bounded raster with `currentColor` set to `argb`, carrying the document
+    /// so the frame can draw it at the pixels it covers.
     Image in(int argb) {
-        return draw(key, bytes, argb);
+        return draw(key, bytes, argb).image();
     }
 
-    private static Image draw(String key, byte[] bytes, int argb) {
+    private static Drawing draw(String key, byte[] bytes, int argb) {
         var remembered = new Key(key, argb);
         synchronized (DRAWINGS) {
             var drawn = DRAWINGS.get(remembered);
@@ -79,7 +91,17 @@ final class SvgDocument {
                 return drawn;
             }
         }
-        var drawn = Image.of(Svg.parse(ByteBuffer.wrap(bytes), argb));
+        var document = Svg.parse(ByteBuffer.wrap(bytes), argb);
+        var natural = document.naturalSize();
+        var scale = Math.min(1, PREVIEW_SIDE / Math.max(natural.width(), natural.height()));
+        Drawing drawn;
+        try {
+            var preview = new Preview(document, new LogicalSize(natural.width() * scale, natural.height() * scale));
+            drawn = new Drawing(Image.of(preview), natural);
+        } catch (RuntimeException | Error failure) {
+            document.close();
+            throw failure;
+        }
         synchronized (DRAWINGS) {
             var raced = DRAWINGS.putIfAbsent(remembered, drawn);
             return Objects.requireNonNullElse(raced, drawn);

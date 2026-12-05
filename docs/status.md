@@ -63,6 +63,37 @@ state changes through a native callback or while a lock is released, and
 deliberate fixture behavior. The two MD5 reports compare reference checksums
 from FFmpeg test fixtures. The raw local reports are under `build/reports/codeql/`.
 
+## Reliability audit follow-up
+
+- Desktop focus is recalculated when controls become disabled. Shutdown checks
+  thread ownership before clearing the runtime. Single-instance launches retry
+  connection setup for up to two seconds and send their arguments once.
+- UI drains yield after 256 tasks. A failed timer leaves unattempted timers in
+  the queue. [Event-loop decision](snapshot/adr/0766-the-ui-loop-drains-bounded-work-per-turn.md) ·
+  [Launch handoff decision](snapshot/adr/0767-a-secondary-launch-waits-for-the-primary-socket.md)
+- HTTP playback uses redacted diagnostic labels, and a listener that cancels
+  opening prevents the retired worker from starting. SVG views use bounded
+  previews and limit file and resource reads before parsing. [Media decision](snapshot/adr/0768-media-diagnostics-redact-source-credentials.md) ·
+  [SVG decision](snapshot/adr/0769-svg-views-size-drawings-before-rasterizing.md)
+- The weaver checks factory visibility for generated catalogues. Verified asset
+  downloads are installed atomically. Showcase release uploads require a
+  version-tag push, and the Maven rehearsal artifact includes the Media and
+  Vector classifier JARs. [Release runbook](releasing.md#cutting-a-release)
+
+JDK 25 passed 6,331 core tests, 110 weaver tests, four focused asset-cache
+tests and 33 build-logic and documentation tests. Four live-popup cases
+skipped. Two of 3,325 widget tests failed on the Format Bar goldens. An
+isolated test of `a4671191` produced byte-identical actual and diff images
+for both failures using the same installed library.
+
+The Media, Vector and Showcase markup suites passed 2,093, 316 and 122
+tests respectively with the staged Linux libraries. The platform and
+sanitizer assumptions skipped 60 Media and Vector cases. PMD, Spotless,
+Actionlint, the Markdown check and the mdBook build passed. The Showcase
+also presented three frames on the module path with SDL's dummy driver.
+The SVG thumbnail regression skipped when the configured renderer library
+was absent.
+
 ## IDE tooling
 
 The [IntelliJ IDEA and OpenIDE plugin plan](ide-plugin-plan.md) starts with

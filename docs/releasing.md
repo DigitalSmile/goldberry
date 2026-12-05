@@ -115,8 +115,9 @@ summary instead of failing.
 ## Cutting a release
 
 1. **Rehearse.** Actions → *Release* → *Run workflow* on master. It builds every
-   platform and runs the whole chain into `mavenLocal`, uploading nothing — javadoc,
-   POMs, the classifier jars. Fix anything red before tagging.
+   platform and publishes to the runner's `mavenLocal`. Download the
+   `goldberry-maven` workflow artifact and verify all four classifiers for the
+   desktop, Media and Vector modules. Fix anything red before tagging.
 2. **Check the licences**: `./gradlew checkLicenses -Pgoldberry.releaseCheck=true`
    must pass. The release run enforces it. A bumped upstream pin in
    `libs.versions.toml` means re-copying that component's file from the new
@@ -138,8 +139,9 @@ summary instead of failing.
    git push origin "v$goldberry_line"
    ```
    `release.yml` publishes to a Portal deployment and opens the tag's GitHub
-   Release as a **draft** with the notes; `showcase.yml` builds the native images
-   and attaches them to it.
+   Release as a **draft** with the notes. `showcase.yml` builds the native images
+   and attaches them on the tag push. A manually dispatched Showcase run
+   provides its executables as workflow artifacts for verification.
 5. **Publish in the Portal** (Deployments → the deployment → *Publish*), unless
    `CENTRAL_AUTO_RELEASE` is on. Central takes a few minutes to an hour to sync.
    Then **publish the draft GitHub Release**, so the binaries and the artifacts

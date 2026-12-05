@@ -11,8 +11,10 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.FileSystemException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.time.Duration;
 import java.util.Map;
+import java.util.Set;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -51,6 +53,22 @@ class AssetCacheTest {
     }
 
     @Test
+    @DisplayName("installs a verified replacement without interrupting readers")
+    void replacesAtomically() throws IOException {
+        var asset = asset();
+        var target = Files.writeString(directory.resolve(asset.archiveName()), "old bytes");
+        AssetCache.Mover move = (partial, destination, options) -> {
+            assertEquals(target, destination);
+            assertEquals(Set.of(StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING), Set.of(options));
+            Files.move(partial, destination, options);
+        };
+        try (var cache = new AssetCache(directory, downloader(), move)) {
+            assertEquals(target, cache.fetch(asset));
+            assertArrayEquals(BYTES, Files.readAllBytes(target));
+        }
+    }
+
+    @Test
     @DisplayName("downloads an archive once, and finds it on disk the next time")
     void fetchesOnce() throws IOException {
         var asset = asset();
@@ -68,7 +86,7 @@ class AssetCacheTest {
     void anotherBuildWon() throws IOException {
         var asset = asset();
         // Windows' answer when the other build has the archive open to hash it.
-        AssetCache.Mover refused = (partial, target) -> {
+        AssetCache.Mover refused = (partial, target, _) -> {
             Files.copy(partial, target);
             throw new FileSystemException(target.toString(), null, "being used by another process");
         };
@@ -86,7 +104,7 @@ class AssetCacheTest {
     void refusedWithNothingRight() throws IOException {
         var asset = asset();
         var failure = new FileSystemException("inter.zip", null, "being used by another process");
-        AssetCache.Mover refused = (partial, target) -> {
+        AssetCache.Mover refused = (partial, target, _) -> {
             Files.writeString(target, "something else");
             throw failure;
         };
