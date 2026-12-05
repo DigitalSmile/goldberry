@@ -3,6 +3,11 @@ package dev.goldberry.media.platform.macos;
 import java.lang.foreign.FunctionDescriptor;
 import java.util.List;
 
+import dev.goldberry.media.platform.macos.audio.AudioToolbox;
+import dev.goldberry.media.platform.macos.audio.CoreAudio;
+import dev.goldberry.media.platform.macos.video.CoreVideo;
+import dev.goldberry.media.platform.macos.video.VideoToolbox;
+
 /// This package's foreign-call surface, for the native-image metadata
 /// `MediaForeignMetadata` writes.
 ///
@@ -13,7 +18,7 @@ import java.util.List;
 public final class MacBindings {
 
     /// The classes whose `FD_…` constants are the downcall surface. A test checks
-    /// that every class in this package holding one is listed.
+    /// that every holder in this package and its subpackages is listed.
     public static final List<Class<?>> BINDINGS = List.of(
             CoreFoundation.class,
             CoreMedia.class,

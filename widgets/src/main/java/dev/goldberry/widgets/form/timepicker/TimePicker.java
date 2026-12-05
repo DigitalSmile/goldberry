@@ -39,7 +39,7 @@ import dev.goldberry.widgets.markup.Wiring;
 ///
 /// ```
 /// time-picker           this node. Stateful, styles nothing, holds the text
-/// └── time-picker       [dev.goldberry.widgets.form.parts.PickerField]
+/// └── time-picker       [dev.goldberry.widgets.form.parts.picker.PickerField]
 ///     ├── text-input    the field, which is a real `text-input`
 ///     └── picker-toggle the affordance that opens the wheels
 /// ```
@@ -48,7 +48,7 @@ import dev.goldberry.widgets.markup.Wiring;
 /// affordance, `Alt+Down`, `Esc`, the delegated focus and the `:checked`
 /// affordance are all the same node — `PickerField` — because the two pickers
 /// differ in exactly one thing: what is inside the popup. This one's is
-/// [TimeColumns].
+/// [TimeColumns][dev.goldberry.widgets.form.timepicker.columns.TimeColumns].
 ///
 /// ## The typed field is the source of truth
 ///

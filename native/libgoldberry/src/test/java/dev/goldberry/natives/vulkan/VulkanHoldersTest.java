@@ -12,9 +12,10 @@ import org.junit.jupiter.api.Test;
 
 import dev.goldberry.natives.metadata.ForeignSurface;
 import dev.goldberry.natives.vulkan.calls.VkCalls;
+import dev.goldberry.natives.vulkan.result.VulkanException;
 
 /// The generated holders are this module's like any other: found and recorded
-/// by the foreign surface, so a native image of `:media` or `:gpu` is told
+/// by the foreign surface, so a native image of `:optional:media` or `:optional:gpu` is told
 /// every Vulkan shape without either listing them. Needs no Vulkan.
 @DisplayName("the Vulkan holders")
 class VulkanHoldersTest {

@@ -1,14 +1,10 @@
 package dev.goldberry.vector.view;
 
-import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
-import java.util.Set;
 
 import org.jspecify.annotations.Nullable;
 
-import dev.goldberry.icon.Icon;
 import dev.goldberry.kdl.KdlNode;
 import dev.goldberry.widget.State;
 import dev.goldberry.widget.Widget;
@@ -117,38 +113,6 @@ public record SvgView(SvgSource source, String alt, boolean decorative, Fit fit,
     @Override
     public State<?> createState() {
         return new SvgViewState();
-    }
-
-    /// The document's classes, and `loading` or `error` while the load stands
-    /// there.
-    static Set<String> classes(SvgLoad load, Attributes attributes) {
-        var word = switch (load) {
-            case SvgLoad.Loading() -> "loading";
-            case SvgLoad.Failed(var _) -> "error";
-            case SvgLoad.Ready(var _) -> null;
-        };
-        if (word == null) {
-            return attributes.classes();
-        }
-        var classes = new HashSet<>(attributes.classes());
-        classes.add(word);
-        return Set.copyOf(classes);
-    }
-
-    /// What a failed view shows inside itself: the icon, and the alt text when
-    /// there is some.
-    static List<Widget> failureParts(SvgLoad load, String alt, @Nullable Icon icon) {
-        if (!(load instanceof SvgLoad.Failed)) {
-            return List.of();
-        }
-        var parts = new ArrayList<Widget>(2);
-        if (icon != null) {
-            parts.add(new SvgErrorIcon(icon));
-        }
-        if (!alt.isBlank()) {
-            parts.add(new SvgAlt(alt));
-        }
-        return List.copyOf(parts);
     }
 
     /// Builds an `svg-view` from markup: `src=` a path (`classpath:` for a

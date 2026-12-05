@@ -11,6 +11,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import dev.goldberry.RendererRequirement;
+import dev.goldberry.example.ui.richinput.documents.Samples;
 import dev.goldberry.text.mark.MarkKind;
 import dev.goldberry.widgets.form.richinput.RichInput;
 

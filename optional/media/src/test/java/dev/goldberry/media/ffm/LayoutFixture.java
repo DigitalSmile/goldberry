@@ -6,6 +6,8 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Objects;
 
+import dev.goldberry.media.ffm.layout.NativeLayout;
+
 /// The layout probe's output for linux-x64, committed, so that the struct table
 /// is checked on every machine and not only on one that built the library.
 final class LayoutFixture {

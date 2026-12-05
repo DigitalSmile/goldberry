@@ -14,6 +14,7 @@ import dev.goldberry.widget.attr.Attributes;
 import dev.goldberry.widget.style.Styled;
 import dev.goldberry.widgets.markup.Markup;
 import dev.goldberry.widgets.markup.Wiring;
+import dev.goldberry.widgets.text.rich.RichTextState;
 
 /// One paragraph made of [Run]s, each in a style of its own, wrapping as one
 /// text.

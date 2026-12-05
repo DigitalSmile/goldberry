@@ -12,6 +12,12 @@ import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import dev.goldberry.natives.sdl.camera.format.SdlCameraInfo;
+import dev.goldberry.natives.sdl.camera.format.SdlCameraPermission;
+import dev.goldberry.natives.sdl.camera.format.SdlCameraPixelFormat;
+import dev.goldberry.natives.sdl.camera.format.SdlCameraPosition;
+import dev.goldberry.natives.sdl.camera.format.SdlCameraSpec;
+
 /// The camera package's values, read and refused. The constants themselves are
 /// checked against SDL by the layout probe; these are the Java-side rules.
 @DisplayName("SDL camera values")

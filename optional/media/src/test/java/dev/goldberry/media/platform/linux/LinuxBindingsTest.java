@@ -13,6 +13,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import dev.goldberry.media.platform.fixtures.BindingSurface;
+import dev.goldberry.media.platform.linux.ffm.LinuxBindings;
 
 /// The GStreamer package's foreign-call surface, as the metadata generator
 /// reads it. None of it needs GStreamer: linking a descriptor opens no library.

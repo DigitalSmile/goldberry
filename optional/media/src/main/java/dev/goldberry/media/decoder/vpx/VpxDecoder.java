@@ -24,10 +24,10 @@ import dev.goldberry.media.codec.PixelFormat;
 import dev.goldberry.media.codec.Received;
 import dev.goldberry.media.codec.VideoFrame;
 import dev.goldberry.media.ffm.MediaLibrary;
-import dev.goldberry.media.ffm.NativeConstants;
-import dev.goldberry.media.ffm.NativeStructs;
 import dev.goldberry.media.ffm.calls.VpxCalls;
-import dev.goldberry.media.ffm.calls.YuvCalls;
+import dev.goldberry.media.ffm.calls.yuv.YuvCalls;
+import dev.goldberry.media.ffm.layout.NativeConstants;
+import dev.goldberry.media.ffm.layout.NativeStructs;
 
 /// A VP9 and VP8 decoder over libvpx: one decode call per packet, then the
 /// pictures it produced, one at a time.

@@ -13,7 +13,7 @@ import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
 import dev.goldberry.media.bitstream.hevc.SequenceParameterSet;
-import dev.goldberry.media.bitstream.hevc.Vui;
+import dev.goldberry.media.bitstream.hevc.parameters.Vui;
 import dev.goldberry.media.codec.CodecId;
 import dev.goldberry.media.codec.ColorDescription;
 import dev.goldberry.media.codec.DecoderRequest;

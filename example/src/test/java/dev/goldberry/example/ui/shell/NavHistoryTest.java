@@ -10,6 +10,8 @@ import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import dev.goldberry.example.ui.shell.navigation.NavHistory;
+
 @DisplayName("the history behind Back and Forward")
 class NavHistoryTest {
 

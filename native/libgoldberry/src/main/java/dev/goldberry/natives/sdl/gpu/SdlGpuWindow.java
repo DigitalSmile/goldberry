@@ -7,10 +7,10 @@ import java.util.Optional;
 import dev.goldberry.natives.sdl.Sdl;
 import dev.goldberry.natives.sdl.SdlException;
 import dev.goldberry.natives.sdl.SdlWindowHandle;
-import dev.goldberry.natives.sdl.calls.SdlGpuSwapchainCalls;
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuPresentMode;
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuSwapchainComposition;
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuTextureFormat;
+import dev.goldberry.natives.sdl.gpu.calls.SdlGpuSwapchainCalls;
+import dev.goldberry.natives.sdl.gpu.presentation.SdlGpuPresentMode;
+import dev.goldberry.natives.sdl.gpu.presentation.SdlGpuSwapchainComposition;
+import dev.goldberry.natives.sdl.gpu.texture.SdlGpuTextureFormat;
 
 /// A window claimed by a [SdlGpuDevice]: it presents through a swapchain, and has
 /// no window surface while it is claimed, which is what a composited window is.

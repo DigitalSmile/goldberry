@@ -153,6 +153,15 @@ picker. [ADR-0440](../book/src/adr/0440-the-accessibility-bridge-is-on-hold-and-
 Kept rather than deleted: each is a trap somebody hit, and the reasoning that got
 out of it is usually worth more than the fact that it is fixed.
 
+- **Package granularity and CI test fixtures.** Split internal code by
+  responsibility and fixed the timing assumptions in both hosted HTTP failures.
+  [Status](status.md#package-granularity-and-ci-follow-up)
+
+- **Java source and test audit.** Updated source contracts and guide checks,
+  grouped internal native bindings by protocol, and pruned or replaced tests
+  whose assertions missed their Goldberry contract.
+  [Audit and verification](status.md#java-source-and-test-audit)
+
 - **T-23 engine choice.** Goldberry chose a Java PDF interpreter using
   its existing rasterizer. This closes the PDFium sourcing question.
   Implementation remains in the [content worklist](#content-modules).

@@ -5,11 +5,11 @@
 ///
 /// - **bindings**, hand-written FFM over `libgstreamer-1.0`, `libgstapp-1.0`,
 ///   `libgstvideo-1.0` and `libglib-2.0`
-///   ([dev.goldberry.media.platform.linux.GstLibrary] says
+///   ([dev.goldberry.media.platform.linux.ffm.GstLibrary] says
 ///   how they are linked), bound once per process by
-///   [dev.goldberry.media.platform.linux.GStreamer], which
+///   [dev.goldberry.media.platform.linux.ffm.GStreamer], which
 ///   checks the struct offsets against the loaded library first
-///   ([dev.goldberry.media.platform.linux.GstLayout]);
+///   ([dev.goldberry.media.platform.linux.ffm.GstLayout]);
 /// - **the decoders**: a pipeline per track, `appsrc ! parser ! decoder !
 ///   converter ! appsink`, with the decoder GStreamer ranks highest, driven from
 ///   the Engine's decode thread with no callback;

@@ -114,12 +114,12 @@ final class Yoga {
                 length(insets.top()), length(insets.right()), length(insets.bottom()), length(insets.left()));
     }
 
-    static dev.goldberry.natives.yoga.style.FlexDirection direction(FlexDirection direction) {
+    static dev.goldberry.natives.yoga.style.flex.FlexDirection direction(FlexDirection direction) {
         return switch (direction) {
-            case COLUMN -> dev.goldberry.natives.yoga.style.FlexDirection.COLUMN;
-            case COLUMN_REVERSE -> dev.goldberry.natives.yoga.style.FlexDirection.COLUMN_REVERSE;
-            case ROW -> dev.goldberry.natives.yoga.style.FlexDirection.ROW;
-            case ROW_REVERSE -> dev.goldberry.natives.yoga.style.FlexDirection.ROW_REVERSE;
+            case COLUMN -> dev.goldberry.natives.yoga.style.flex.FlexDirection.COLUMN;
+            case COLUMN_REVERSE -> dev.goldberry.natives.yoga.style.flex.FlexDirection.COLUMN_REVERSE;
+            case ROW -> dev.goldberry.natives.yoga.style.flex.FlexDirection.ROW;
+            case ROW_REVERSE -> dev.goldberry.natives.yoga.style.flex.FlexDirection.ROW_REVERSE;
         };
     }
 
@@ -133,43 +133,43 @@ final class Yoga {
 
     /// CSS `direction` as Yoga's, which a node sets on itself rather than
     /// inheriting, so a box's own answer is the one laid out.
-    static dev.goldberry.natives.yoga.style.Direction writing(Direction direction) {
+    static dev.goldberry.natives.yoga.style.flex.Direction writing(Direction direction) {
         return switch (direction) {
-            case LTR -> dev.goldberry.natives.yoga.style.Direction.LTR;
-            case RTL -> dev.goldberry.natives.yoga.style.Direction.RTL;
+            case LTR -> dev.goldberry.natives.yoga.style.flex.Direction.LTR;
+            case RTL -> dev.goldberry.natives.yoga.style.flex.Direction.RTL;
         };
     }
 
-    static dev.goldberry.natives.yoga.style.Justify justify(Justify justify) {
+    static dev.goldberry.natives.yoga.style.flex.Justify justify(Justify justify) {
         return switch (justify) {
-            case FLEX_START -> dev.goldberry.natives.yoga.style.Justify.FLEX_START;
-            case CENTER -> dev.goldberry.natives.yoga.style.Justify.CENTER;
-            case FLEX_END -> dev.goldberry.natives.yoga.style.Justify.FLEX_END;
-            case SPACE_BETWEEN -> dev.goldberry.natives.yoga.style.Justify.SPACE_BETWEEN;
-            case SPACE_AROUND -> dev.goldberry.natives.yoga.style.Justify.SPACE_AROUND;
-            case SPACE_EVENLY -> dev.goldberry.natives.yoga.style.Justify.SPACE_EVENLY;
+            case FLEX_START -> dev.goldberry.natives.yoga.style.flex.Justify.FLEX_START;
+            case CENTER -> dev.goldberry.natives.yoga.style.flex.Justify.CENTER;
+            case FLEX_END -> dev.goldberry.natives.yoga.style.flex.Justify.FLEX_END;
+            case SPACE_BETWEEN -> dev.goldberry.natives.yoga.style.flex.Justify.SPACE_BETWEEN;
+            case SPACE_AROUND -> dev.goldberry.natives.yoga.style.flex.Justify.SPACE_AROUND;
+            case SPACE_EVENLY -> dev.goldberry.natives.yoga.style.flex.Justify.SPACE_EVENLY;
         };
     }
 
-    static dev.goldberry.natives.yoga.style.Align align(Align align) {
+    static dev.goldberry.natives.yoga.style.flex.Align align(Align align) {
         return switch (align) {
-            case AUTO -> dev.goldberry.natives.yoga.style.Align.AUTO;
-            case FLEX_START -> dev.goldberry.natives.yoga.style.Align.FLEX_START;
-            case CENTER -> dev.goldberry.natives.yoga.style.Align.CENTER;
-            case FLEX_END -> dev.goldberry.natives.yoga.style.Align.FLEX_END;
-            case STRETCH -> dev.goldberry.natives.yoga.style.Align.STRETCH;
-            case BASELINE -> dev.goldberry.natives.yoga.style.Align.BASELINE;
-            case SPACE_BETWEEN -> dev.goldberry.natives.yoga.style.Align.SPACE_BETWEEN;
-            case SPACE_AROUND -> dev.goldberry.natives.yoga.style.Align.SPACE_AROUND;
-            case SPACE_EVENLY -> dev.goldberry.natives.yoga.style.Align.SPACE_EVENLY;
+            case AUTO -> dev.goldberry.natives.yoga.style.flex.Align.AUTO;
+            case FLEX_START -> dev.goldberry.natives.yoga.style.flex.Align.FLEX_START;
+            case CENTER -> dev.goldberry.natives.yoga.style.flex.Align.CENTER;
+            case FLEX_END -> dev.goldberry.natives.yoga.style.flex.Align.FLEX_END;
+            case STRETCH -> dev.goldberry.natives.yoga.style.flex.Align.STRETCH;
+            case BASELINE -> dev.goldberry.natives.yoga.style.flex.Align.BASELINE;
+            case SPACE_BETWEEN -> dev.goldberry.natives.yoga.style.flex.Align.SPACE_BETWEEN;
+            case SPACE_AROUND -> dev.goldberry.natives.yoga.style.flex.Align.SPACE_AROUND;
+            case SPACE_EVENLY -> dev.goldberry.natives.yoga.style.flex.Align.SPACE_EVENLY;
         };
     }
 
-    static dev.goldberry.natives.yoga.style.Wrap wrap(Wrap wrap) {
+    static dev.goldberry.natives.yoga.style.flex.Wrap wrap(Wrap wrap) {
         return switch (wrap) {
-            case NO_WRAP -> dev.goldberry.natives.yoga.style.Wrap.NO_WRAP;
-            case WRAP -> dev.goldberry.natives.yoga.style.Wrap.WRAP;
-            case WRAP_REVERSE -> dev.goldberry.natives.yoga.style.Wrap.WRAP_REVERSE;
+            case NO_WRAP -> dev.goldberry.natives.yoga.style.flex.Wrap.NO_WRAP;
+            case WRAP -> dev.goldberry.natives.yoga.style.flex.Wrap.WRAP;
+            case WRAP_REVERSE -> dev.goldberry.natives.yoga.style.flex.Wrap.WRAP_REVERSE;
         };
     }
 

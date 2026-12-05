@@ -27,6 +27,10 @@ public final class PrepareCatalogs {
 
     private PrepareCatalogs() {}
 
+    /// Writes the Lucide categories and Unicode emoji groups as UTF-8 resources.
+    ///
+    /// @param args cache and output directories, in that order
+    /// @throws IOException if verified inputs cannot be read or the tables cannot be written
     public static void main(String[] args) throws IOException {
         if (args.length != 2) {
             System.err.println("usage: PrepareCatalogs <cache-dir> <output-dir>");

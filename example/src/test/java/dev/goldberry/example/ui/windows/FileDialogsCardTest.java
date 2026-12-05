@@ -17,6 +17,7 @@ import org.junit.jupiter.api.Test;
 
 import dev.goldberry.RendererRequirement;
 import dev.goldberry.css.Theme;
+import dev.goldberry.example.ui.windows.desktop.FileDialogsCard;
 import dev.goldberry.render.dialog.FileChoice;
 import dev.goldberry.render.dialog.FileDialogKind;
 import dev.goldberry.render.dialog.FileFilter;

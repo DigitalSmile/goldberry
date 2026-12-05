@@ -16,14 +16,14 @@ import dev.goldberry.gpu.render.mapped.InPlaceGate;
 import dev.goldberry.gpu.render.mapped.InPlaceProbe;
 import dev.goldberry.gpu.render.staging.StagingBuffer;
 import dev.goldberry.natives.sdl.SdlException;
-import dev.goldberry.natives.sdl.gpu.SdlGpuComputeCode;
 import dev.goldberry.natives.sdl.gpu.SdlGpuDevice;
-import dev.goldberry.natives.sdl.gpu.SdlGpuPipelineDescription;
-import dev.goldberry.natives.sdl.gpu.SdlGpuSamplerDescription;
-import dev.goldberry.natives.sdl.gpu.SdlGpuShaderCode;
 import dev.goldberry.natives.sdl.gpu.SdlGpuTexture;
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuSampleCount;
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuTransferUsage;
+import dev.goldberry.natives.sdl.gpu.buffer.SdlGpuTransferUsage;
+import dev.goldberry.natives.sdl.gpu.pipeline.SdlGpuPipelineDescription;
+import dev.goldberry.natives.sdl.gpu.sampler.SdlGpuSamplerDescription;
+import dev.goldberry.natives.sdl.gpu.shader.SdlGpuComputeCode;
+import dev.goldberry.natives.sdl.gpu.shader.SdlGpuShaderCode;
+import dev.goldberry.natives.sdl.gpu.texture.SdlGpuSampleCount;
 
 /// The GPU: Metal on macOS, Direct3D 12 on Windows, Vulkan elsewhere. What
 /// textures, buffers, samplers, shaders and pipelines are made on, and what

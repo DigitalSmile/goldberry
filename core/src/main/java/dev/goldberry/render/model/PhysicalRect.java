@@ -31,6 +31,7 @@ public record PhysicalRect(int x, int y, int width, int height) {
         }
     }
 
+    /// Creates a rectangle from a top-left origin and pixel dimensions.
     public static PhysicalRect of(int x, int y, int width, int height) {
         return new PhysicalRect(x, y, width, height);
     }
@@ -50,10 +51,12 @@ public record PhysicalRect(int x, int y, int width, int height) {
         return y + height;
     }
 
+    /// The rectangle's width and height in physical pixels.
     public PhysicalSize size() {
         return new PhysicalSize(width, height);
     }
 
+    /// Whether either pixel dimension is zero.
     public boolean isEmpty() {
         return width == 0 || height == 0;
     }

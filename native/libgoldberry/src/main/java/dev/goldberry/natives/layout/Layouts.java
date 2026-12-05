@@ -1261,7 +1261,7 @@ public final class Layouts {
     ///
     /// This one earns its row the way [#BL_MATRIX2D] does: it crosses
     /// `bl_gradient_init_as` as a `const void*` whose shape is implied by the
-    /// [dev.goldberry.natives.blend2d.enums.BlendGradientType]
+    /// [dev.goldberry.natives.blend2d.style.BlendGradientType]
     /// beside it, so nothing on either side of the call checks it. A radial
     /// gradient's values are six doubles and a conic's are four in a different
     /// order — hand over the wrong one and Blend2D reads whatever is next in the

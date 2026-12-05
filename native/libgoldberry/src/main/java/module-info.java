@@ -17,7 +17,7 @@
 ///
 /// `exports … to dev.goldberry.core` names a module that is
 /// **not on this module's compile path and cannot be** — `:core` requires
-/// `:natives`, so the dependency runs the other way and javac compiles this one
+/// `:native:libgoldberry`, so the dependency runs the other way and javac compiles this one
 /// first. It warns that the target module is not found, which under `-Werror` is
 /// a build failure; the export still works, because the name is resolved at run
 /// time and by the modules that read it.
@@ -73,6 +73,12 @@ module dev.goldberry.natives {
             dev.goldberry.core;
     exports dev.goldberry.natives.blend2d.enums to
             dev.goldberry.core;
+    exports dev.goldberry.natives.blend2d.metrics to
+            dev.goldberry.core;
+    exports dev.goldberry.natives.blend2d.runtime to
+            dev.goldberry.core;
+    exports dev.goldberry.natives.blend2d.style to
+            dev.goldberry.core;
     exports dev.goldberry.natives.blend2d.error to
             dev.goldberry.core;
     exports dev.goldberry.natives.harfbuzz to
@@ -125,10 +131,16 @@ module dev.goldberry.natives {
     exports dev.goldberry.natives.desktop.shortcuts to
             dev.goldberry.core;
 
-    // The platform's own drag source for a drag out of the application: XDND
-    // on SDL's X11 Display, heard through SDL's X11 event hook. To `:core`,
-    // whose sdl3 backend starts it.
+    // Platform drag sources and shared drag data for core's SDL backend.
     exports dev.goldberry.natives.desktop.dragout to
+            dev.goldberry.core;
+    exports dev.goldberry.natives.desktop.dragout.macos to
+            dev.goldberry.core;
+    exports dev.goldberry.natives.desktop.dragout.wayland to
+            dev.goldberry.core;
+    exports dev.goldberry.natives.desktop.dragout.windows to
+            dev.goldberry.core;
+    exports dev.goldberry.natives.desktop.dragout.x11 to
             dev.goldberry.core;
 
     /// What this build of the platform layer can actually do.
@@ -140,7 +152,7 @@ module dev.goldberry.natives {
     /// an `int` behind it.
     exports dev.goldberry.natives.platform to
             dev.goldberry.core;
-    /// md4c, exported to `:html` and to nobody else.
+    /// md4c, exported to `:optional:html` and to nobody else.
     ///
     /// Markdown is not part of the toolkit's own surface — it is `goldberry-html`'s
     /// dependency, an optional module an application opts into — so the wrapper
@@ -156,7 +168,7 @@ module dev.goldberry.natives {
             dev.goldberry.html;
     exports dev.goldberry.natives.md4c.enums to
             dev.goldberry.html;
-    /// SDL's audio streams, exported to `:media` and `:mic` and to nobody else.
+    /// SDL's audio streams, exported to `:optional:media` and `:optional:mic` and to nobody else.
     ///
     /// The toolkit plays and records no audio itself, and SDL, already linked
     /// in, is a second audio library neither module has to ship. What crosses
@@ -164,9 +176,11 @@ module dev.goldberry.natives {
     exports dev.goldberry.natives.sdl.audio to
             dev.goldberry.media,
             dev.goldberry.mic;
-    /// SDL's cameras, to `:camera` alone. A frame is lent as a read-only
+    /// SDL's cameras, to `:optional:camera` alone. A frame is lent as a read-only
     /// `ByteBuffer` scoped to its release.
     exports dev.goldberry.natives.sdl.camera to
+            dev.goldberry.camera;
+    exports dev.goldberry.natives.sdl.camera.format to
             dev.goldberry.camera;
     /// SDL's device events, to the two modules that hear hot-plug.
     exports dev.goldberry.natives.sdl.device to
@@ -178,10 +192,29 @@ module dev.goldberry.natives {
     exports dev.goldberry.natives.sdl.gpu to
             dev.goldberry.core,
             dev.goldberry.gpu;
-    // SDL_GPU's enumerations: tables of C constants that touch no foreign
-    // memory, split from the wrappers that hold a handle as `blend2d.enums` is.
-    // The same two readers.
-    exports dev.goldberry.natives.sdl.gpu.enums to
+    // GPU descriptions, options and constants grouped by the operation they configure.
+    exports dev.goldberry.natives.sdl.gpu.buffer to
+            dev.goldberry.core,
+            dev.goldberry.gpu;
+    exports dev.goldberry.natives.sdl.gpu.pipeline to
+            dev.goldberry.core,
+            dev.goldberry.gpu;
+    exports dev.goldberry.natives.sdl.gpu.presentation to
+            dev.goldberry.core,
+            dev.goldberry.gpu;
+    exports dev.goldberry.natives.sdl.gpu.render to
+            dev.goldberry.core,
+            dev.goldberry.gpu;
+    exports dev.goldberry.natives.sdl.gpu.sampler to
+            dev.goldberry.core,
+            dev.goldberry.gpu;
+    exports dev.goldberry.natives.sdl.gpu.shader to
+            dev.goldberry.core,
+            dev.goldberry.gpu;
+    exports dev.goldberry.natives.sdl.gpu.texture to
+            dev.goldberry.core,
+            dev.goldberry.gpu;
+    exports dev.goldberry.natives.sdl.gpu.vertex to
             dev.goldberry.core,
             dev.goldberry.gpu;
     // The system's Vulkan, bound from its headers: to :media, which decodes
@@ -192,6 +225,12 @@ module dev.goldberry.natives {
             dev.goldberry.media,
             dev.goldberry.gpu;
     exports dev.goldberry.natives.vulkan.calls to
+            dev.goldberry.media,
+            dev.goldberry.gpu;
+    exports dev.goldberry.natives.vulkan.layout to
+            dev.goldberry.media,
+            dev.goldberry.gpu;
+    exports dev.goldberry.natives.vulkan.result to
             dev.goldberry.media,
             dev.goldberry.gpu;
     /// libwebp's decoder, exported to `:core` alone.
@@ -220,6 +259,8 @@ module dev.goldberry.natives {
     exports dev.goldberry.natives.yoga to
             dev.goldberry.core;
     exports dev.goldberry.natives.yoga.style to
+            dev.goldberry.core;
+    exports dev.goldberry.natives.yoga.style.flex to
             dev.goldberry.core;
     exports dev.goldberry.natives.yoga.measure to
             dev.goldberry.core;

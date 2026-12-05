@@ -31,6 +31,7 @@ import dev.goldberry.widgets.data.areachart.AreaChart;
 import dev.goldberry.widgets.data.barchart.BarChart;
 import dev.goldberry.widgets.data.donutchart.DonutChart;
 import dev.goldberry.widgets.data.linechart.LineChart;
+import dev.goldberry.widgets.data.view.ChartMessage;
 
 /// What a chart draws when it has nothing to draw: a themed message, never an
 /// empty grid.

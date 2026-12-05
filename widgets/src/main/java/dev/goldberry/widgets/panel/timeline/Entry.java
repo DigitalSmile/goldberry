@@ -21,6 +21,9 @@ import dev.goldberry.widget.style.Paints;
 import dev.goldberry.widget.style.Styled;
 import dev.goldberry.widgets.markup.Markup;
 import dev.goldberry.widgets.markup.Wiring;
+import dev.goldberry.widgets.panel.timeline.content.TimelineBody;
+import dev.goldberry.widgets.panel.timeline.content.TimelineSide;
+import dev.goldberry.widgets.panel.timeline.rail.TimelineRail;
 
 /// One event on a [Timeline]: a marker, a label, an optional timestamp and
 /// optional body content.

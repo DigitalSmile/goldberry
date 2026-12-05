@@ -180,10 +180,12 @@ public record Typography(
         return BundledFont.of(family, weight, style);
     }
 
+    /// Returns these text settings with the given font family.
     public Typography family(String value) {
         return new Typography(value, size, weight, style, lineHeight, lettering, variation, features);
     }
 
+    /// Returns these text settings with the given font size in logical pixels.
     public Typography size(double value) {
         return new Typography(family, value, weight, style, lineHeight, lettering, variation, features);
     }

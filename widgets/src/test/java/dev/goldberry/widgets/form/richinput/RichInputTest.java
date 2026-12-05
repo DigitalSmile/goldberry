@@ -33,6 +33,7 @@ import dev.goldberry.widget.semantics.Role;
 import dev.goldberry.widgets.Controls;
 import dev.goldberry.widgets.Widgets;
 import dev.goldberry.widgets.core.Column;
+import dev.goldberry.widgets.form.richinput.render.MarkNode;
 
 /// `rich-input` in a window: typing, formatting keys, undo, growing, the
 /// stylesheet's looks and markup.

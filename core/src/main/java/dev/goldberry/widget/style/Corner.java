@@ -5,17 +5,18 @@ import dev.goldberry.layout.Length;
 
 /// One of a box's four corners, named the way a stylesheet names them.
 ///
-/// `start` and `end` rather than `left` and `right`, which is the vocabulary a
-/// floating button's `corner="bottom-end"` uses. In a left-to-right window
-/// `start` is the left edge; when right-to-left layout arrives it is the right
-/// one, and every corner in the toolkit flips with it because none of them wrote
-/// down a side.
+/// A floating button can use `corner="bottom-end"` to choose a corner.
+/// [#insets] maps start to the left edge and end to the right edge.
 ///
 /// Read more: [Overlays](https://goldberry.dev/docs/components/overlays.html).
 public enum Corner {
+    /// The top corner on the start edge.
     TOP_START,
+    /// The top corner on the end edge.
     TOP_END,
+    /// The bottom corner on the start edge.
     BOTTOM_START,
+    /// The bottom corner on the end edge.
     BOTTOM_END;
 
     /// The corner this name is written as in markup and CSS: `bottom-end`.
@@ -43,8 +44,7 @@ public enum Corner {
         return this == TOP_START || this == TOP_END;
     }
 
-    /// Whether this corner is on the start edge — the left one, until
-    /// right-to-left layout says otherwise.
+    /// Whether this corner is on the start edge.
     public boolean isStart() {
         return this == TOP_START || this == BOTTOM_START;
     }

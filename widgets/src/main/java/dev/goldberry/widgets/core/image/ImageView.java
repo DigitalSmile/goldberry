@@ -1,19 +1,17 @@
 package dev.goldberry.widgets.core.image;
 
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
-import java.util.Set;
 
 import org.jspecify.annotations.Nullable;
 
-import dev.goldberry.icon.Icon;
 import dev.goldberry.kdl.KdlNode;
 import dev.goldberry.widget.State;
 import dev.goldberry.widget.Widget;
 import dev.goldberry.widget.attr.Attributed;
 import dev.goldberry.widget.attr.Attributes;
+import dev.goldberry.widgets.core.image.render.ImageState;
 import dev.goldberry.widgets.markup.Markup;
 import dev.goldberry.widgets.markup.Wiring;
 
@@ -52,7 +50,7 @@ import dev.goldberry.widgets.markup.Wiring;
 /// With no `width` and `height` the box is the picture's natural size — its
 /// pixels over its variant's scale — and a `max-width` shrinks it in proportion.
 /// With one of them, the other follows the picture's shape. With both, [Fit]
-/// decides how the picture fills the box. See [ImagePaint] for the arithmetic.
+/// decides how the picture fills the box. [IntrinsicSize] handles the dimensions.
 ///
 /// ## Alt text is required, unless it is decoration
 ///
@@ -83,12 +81,6 @@ public record ImageView(
 
     /// The CSS type every image answers, loaded or not.
     public static final String CSS_TYPE = "image";
-
-    /// The name of the icon a failed load shows.
-    static final String ERROR_ICON = "image-off";
-
-    /// Its size, in logical pixels.
-    static final double ERROR_ICON_SIZE = 20;
 
     /// Written out so that the parameters taking null for a default can say so.
     public ImageView(
@@ -161,38 +153,6 @@ public record ImageView(
     @Override
     public State<?> createState() {
         return new ImageState();
-    }
-
-    /// The document's classes, and `loading` or `error` while the load stands
-    /// there.
-    static Set<String> classes(ImageLoad load, Attributes attributes) {
-        var word = switch (load) {
-            case ImageLoad.Loading() -> "loading";
-            case ImageLoad.Failed(var _) -> "error";
-            case ImageLoad.Ready(var _, var _) -> null;
-        };
-        if (word == null) {
-            return attributes.classes();
-        }
-        var classes = new HashSet<>(attributes.classes());
-        classes.add(word);
-        return Set.copyOf(classes);
-    }
-
-    /// What a failed image shows inside itself: the icon, and the alt text when
-    /// there is some.
-    static List<Widget> failureParts(ImageLoad load, String alt, @Nullable Icon icon) {
-        if (!(load instanceof ImageLoad.Failed)) {
-            return List.of();
-        }
-        var parts = new ArrayList<Widget>(2);
-        if (icon != null) {
-            parts.add(new ImageErrorIcon(icon));
-        }
-        if (!alt.isBlank()) {
-            parts.add(new ImageAlt(alt));
-        }
-        return List.copyOf(parts);
     }
 
     /// Builds an `image` from markup.

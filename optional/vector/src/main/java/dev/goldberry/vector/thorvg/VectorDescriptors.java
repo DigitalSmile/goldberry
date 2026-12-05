@@ -7,6 +7,7 @@ import dev.goldberry.vector.thorvg.calls.CanvasCalls;
 import dev.goldberry.vector.thorvg.calls.EngineCalls;
 import dev.goldberry.vector.thorvg.calls.PictureCalls;
 import dev.goldberry.vector.thorvg.calls.VectorCalls;
+import dev.goldberry.vector.thorvg.library.VectorLibrary;
 
 /// Every foreign-call shape of the vector bindings, for the module's
 /// `reachability-metadata.json`, which `…vector.nativeimage` writes.

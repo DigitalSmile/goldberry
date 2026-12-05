@@ -8,6 +8,11 @@ import dev.goldberry.render.model.LogicalRect;
 import dev.goldberry.widget.BuildContext;
 import dev.goldberry.widget.State;
 import dev.goldberry.widget.Widget;
+import dev.goldberry.widgets.core.scroll.ScrollScope;
+import dev.goldberry.widgets.core.scroll.state.ScrollFade;
+import dev.goldberry.widgets.core.scroll.state.ScrollGlide;
+import dev.goldberry.widgets.core.scroll.state.ScrollStick;
+import dev.goldberry.widgets.core.scroll.viewport.ScrollViewport;
 
 /// Where a [Scroll] is — the whole of what it remembers.
 ///
@@ -118,20 +123,20 @@ final class ScrollState extends State<Scroll> {
 
     /// Forgets what has been reported, for a test that drives the same nesting
     /// twice. `ComputedStyle.forgetReportedDrops`'s reason exactly.
-    static void forgetReportedNesting() {
+    public static void forgetReportedNesting() {
         REPORTED_NESTING.clear();
     }
 
     /// Whether anything has been reported nested, for the test — see
     /// [#REPORTED_NESTING]. There is no appender on the classpath to read the log
     /// back from, so the set is what an assertion can see.
-    static boolean reportedNesting() {
+    public static boolean reportedNesting() {
         return !REPORTED_NESTING.isEmpty();
     }
 
     /// How many axes have been reported, so a test can say *once* rather than
     /// merely *at all*.
-    static int reportedNestingCount() {
+    public static int reportedNestingCount() {
         return REPORTED_NESTING.size();
     }
 

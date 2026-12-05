@@ -133,7 +133,7 @@ public record Scroll(
     ///
     /// `END` opens at the end and sticks there while the viewport is already at
     /// the end. What "already at the end" is worth to the nearest pixel is
-    /// [ScrollStick]'s business, and it is half of one.
+    /// `ScrollStick`'s business, and it is half of one.
     ///
     /// On a horizontal viewport it means the **far** end along the scrolling
     /// direction rather than "the right": the offset is measured from the

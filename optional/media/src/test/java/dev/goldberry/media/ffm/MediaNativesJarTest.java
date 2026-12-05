@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 
 import dev.goldberry.media.MediaCapabilities;
 import dev.goldberry.media.codec.CodecId;
+import dev.goldberry.media.ffm.layout.NativeLayout;
 
 /// `libgoldberry-media` found the way an application finds it: in
 /// `goldberry-media`'s `natives-<target>` jar on the class path, with nothing

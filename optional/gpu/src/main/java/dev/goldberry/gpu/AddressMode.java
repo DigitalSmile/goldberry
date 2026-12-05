@@ -1,6 +1,6 @@
 package dev.goldberry.gpu;
 
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuAddressMode;
+import dev.goldberry.natives.sdl.gpu.sampler.SdlGpuAddressMode;
 
 /// What a sampler reads outside a texture's 0 to 1.
 public enum AddressMode {

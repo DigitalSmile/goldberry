@@ -23,6 +23,8 @@ import dev.goldberry.widget.style.Paints;
 import dev.goldberry.widget.style.Styled;
 import dev.goldberry.widgets.markup.Markup;
 import dev.goldberry.widgets.markup.Wiring;
+import dev.goldberry.widgets.menu.parts.ItemChevron;
+import dev.goldberry.widgets.menu.parts.ItemLead;
 
 /// One row of a [Menu]: a label, an optional icon, an accelerator to show, a
 /// tick, and either a command or a submenu.
@@ -168,6 +170,7 @@ public record Item(
         return new Item(label, icon, accelerator, onPress, checked, disabled, submenu, value, signals, attributes);
     }
 
+    /// Returns this item with the requested disabled state.
     public Item disabled(boolean value) {
         return new Item(label, icon, accelerator, onPress, checked, value, submenu, reservesLead, signals, attributes);
     }

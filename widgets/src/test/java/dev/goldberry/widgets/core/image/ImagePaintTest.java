@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test;
 import dev.goldberry.css.ComputedStyle;
 import dev.goldberry.layout.Length;
 import dev.goldberry.layout.Limits;
+import dev.goldberry.widgets.core.image.render.ImagePaint;
 
 /// How big an image's box is: the picture's, until a stylesheet
 /// says otherwise. A 400×200 natural size throughout.

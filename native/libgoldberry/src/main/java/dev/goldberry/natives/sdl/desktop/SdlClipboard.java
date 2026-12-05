@@ -22,7 +22,7 @@ import dev.goldberry.log.Logs;
 import dev.goldberry.natives.NativeLibrary;
 import dev.goldberry.natives.Upcalls;
 import dev.goldberry.natives.sdl.Sdl;
-import dev.goldberry.natives.sdl.calls.SdlClipboardCalls;
+import dev.goldberry.natives.sdl.desktop.calls.SdlClipboardCalls;
 
 /// SDL3's clipboard calls — text, and bytes under a MIME type.
 ///

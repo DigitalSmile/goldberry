@@ -32,6 +32,8 @@ import dev.goldberry.widget.Element;
 import dev.goldberry.widget.attr.Attributes;
 import dev.goldberry.widgets.Controls;
 import dev.goldberry.widgets.core.Column;
+import dev.goldberry.widgets.text.rich.RichTextBox;
+import dev.goldberry.widgets.text.rich.RichTextState;
 
 /// A `rich-text` that does something: runs that are pressed, a spoiler that is
 /// revealed, and words that are selected.

@@ -6,11 +6,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 
 import dev.goldberry.input.key.Key;
 import dev.goldberry.input.key.Mod;
@@ -160,11 +161,10 @@ class MacMenuBarProjectionTest {
     }
 
     @Test
+    @DisabledOnOs(OS.MAC)
     @DisplayName("is not offered off macOS, and the bar stays in the window there")
     void onlyOnMacOs() {
-        if (!System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("mac")) {
-            assertTrue(MacMenuBarProjection.current().isEmpty());
-            assertFalse(BackendMenuBar.NONE.show("App", List.of()));
-        }
+        assertTrue(MacMenuBarProjection.current().isEmpty());
+        assertFalse(BackendMenuBar.NONE.show("App", List.of()));
     }
 }

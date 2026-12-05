@@ -19,9 +19,8 @@ import org.junit.jupiter.api.Test;
 
 import dev.goldberry.example.gpu.Cube;
 
-/// The GPU screen's committed shader bytecode is the bytecode of its committed
-/// HLSL, in all three formats: the check `:gpu` makes of
-/// its own, made of an application's. Needs no device and no DXC.
+/// Checks that the Showcase ships all three shader formats and that the HLSL
+/// matches the manifest from `:optional:gpu:compileShaders`. Runs without a GPU or DXC.
 @DisplayName("the showcase's shaders")
 class ShowcaseShadersTest {
 

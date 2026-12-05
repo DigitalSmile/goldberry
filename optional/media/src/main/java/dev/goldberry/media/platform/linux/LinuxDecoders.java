@@ -2,6 +2,8 @@ package dev.goldberry.media.platform.linux;
 
 import java.util.Optional;
 
+import dev.goldberry.media.platform.linux.ffm.GStreamer;
+
 /// What `PlatformDecoders`, in the exported package, may ask of this one.
 ///
 /// Public so that the exported package can reach it; the package is not

@@ -76,6 +76,8 @@ public final class SdlEventBuffer implements AutoCloseable {
     private final Arena arena;
     private final MemorySegment event;
 
+    /// Allocates reusable event storage owned by the current thread. Close the
+    /// buffer on that thread to release its native memory.
     public SdlEventBuffer() {
         this.arena = Arena.ofConfined();
         this.event = arena.allocate(Layouts.SDL_EVENT.layout());
@@ -288,6 +290,7 @@ public final class SdlEventBuffer implements AutoCloseable {
         return event.get(ValueLayout.JAVA_FLOAT, DROP_X_OFFSET);
     }
 
+    /// The drop's vertical coordinate relative to the window.
     public float dropY() {
         return event.get(ValueLayout.JAVA_FLOAT, DROP_Y_OFFSET);
     }

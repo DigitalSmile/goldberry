@@ -1,5 +1,7 @@
 package dev.goldberry.natives.yoga.style;
 
+import dev.goldberry.natives.yoga.style.flex.Direction;
+
 /// Which side an edge-valued style applies to — `YGEdge`.
 ///
 /// Margin, padding, border and inset are all set per edge, and the shorthands

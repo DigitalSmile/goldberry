@@ -7,6 +7,7 @@ import java.util.function.Supplier;
 
 import org.jspecify.annotations.Nullable;
 
+import dev.goldberry.content.select.word.WordMinter;
 import dev.goldberry.widget.Widget;
 
 /// The widgets a fold built last time, so that a block nobody touched is not built

@@ -27,6 +27,11 @@ import dev.goldberry.widget.WidgetRenderer;
 import dev.goldberry.widgets.Controls;
 import dev.goldberry.widgets.TestHost;
 import dev.goldberry.widgets.controls.TestFont;
+import dev.goldberry.widgets.panel.calendar.grid.CalendarBox;
+import dev.goldberry.widgets.panel.calendar.grid.CalendarDay;
+import dev.goldberry.widgets.panel.calendar.grid.CalendarGrid;
+import dev.goldberry.widgets.panel.calendar.grid.CalendarMonthLayer;
+import dev.goldberry.widgets.panel.calendar.grid.CalendarWeek;
 
 /// The `calendar` month grid, driven the way a user drives it.
 ///

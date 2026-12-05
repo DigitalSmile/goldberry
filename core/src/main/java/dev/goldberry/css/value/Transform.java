@@ -270,10 +270,12 @@ public record Transform(
             return new Length(percent, true, pixels);
         }
 
+        /// Creates a transform length in logical pixels.
         public static Length px(double value) {
             return new Length(value, false);
         }
 
+        /// Creates a transform length as a percentage of the box along its axis.
         public static Length percent(double value) {
             return new Length(value, true);
         }

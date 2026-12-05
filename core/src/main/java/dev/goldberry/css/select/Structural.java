@@ -119,6 +119,7 @@ public sealed interface Structural {
         }
     }
 
+    /// Matches an element with no siblings.
     record OnlyChild() implements Structural {
 
         @Override

@@ -5,6 +5,11 @@ import java.util.List;
 import java.util.stream.Stream;
 
 import dev.goldberry.natives.yoga.measure.MeasureMode;
+import dev.goldberry.natives.yoga.style.flex.Align;
+import dev.goldberry.natives.yoga.style.flex.Direction;
+import dev.goldberry.natives.yoga.style.flex.FlexDirection;
+import dev.goldberry.natives.yoga.style.flex.Justify;
+import dev.goldberry.natives.yoga.style.flex.Wrap;
 
 /// A Java enum standing in for one of Yoga's C enums.
 ///

@@ -1,18 +1,33 @@
 package dev.goldberry.media.bitstream.av1;
 
-import static dev.goldberry.media.bitstream.av1.FrameHeader.INTER_FRAME;
-import static dev.goldberry.media.bitstream.av1.FrameHeader.INTRA_ONLY_FRAME;
-import static dev.goldberry.media.bitstream.av1.FrameHeader.KEY_FRAME;
-import static dev.goldberry.media.bitstream.av1.FrameHeader.PRIMARY_REF_NONE;
-import static dev.goldberry.media.bitstream.av1.FrameHeader.SWITCH_FRAME;
-import static dev.goldberry.media.bitstream.av1.References.ALL_FRAMES;
-import static dev.goldberry.media.bitstream.av1.References.LAST_FRAME;
-import static dev.goldberry.media.bitstream.av1.References.NUM_REF_FRAMES;
-import static dev.goldberry.media.bitstream.av1.References.REFS_PER_FRAME;
+import static dev.goldberry.media.bitstream.av1.frame.FrameHeader.INTER_FRAME;
+import static dev.goldberry.media.bitstream.av1.frame.FrameHeader.INTRA_ONLY_FRAME;
+import static dev.goldberry.media.bitstream.av1.frame.FrameHeader.KEY_FRAME;
+import static dev.goldberry.media.bitstream.av1.frame.FrameHeader.PRIMARY_REF_NONE;
+import static dev.goldberry.media.bitstream.av1.frame.FrameHeader.SWITCH_FRAME;
+import static dev.goldberry.media.bitstream.av1.frame.References.ALL_FRAMES;
+import static dev.goldberry.media.bitstream.av1.frame.References.LAST_FRAME;
+import static dev.goldberry.media.bitstream.av1.frame.References.NUM_REF_FRAMES;
+import static dev.goldberry.media.bitstream.av1.frame.References.REFS_PER_FRAME;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+
+import dev.goldberry.media.bitstream.av1.coding.Cdef;
+import dev.goldberry.media.bitstream.av1.coding.FilmGrain;
+import dev.goldberry.media.bitstream.av1.coding.GlobalMotion;
+import dev.goldberry.media.bitstream.av1.coding.LoopFilter;
+import dev.goldberry.media.bitstream.av1.coding.LoopRestoration;
+import dev.goldberry.media.bitstream.av1.coding.Quantization;
+import dev.goldberry.media.bitstream.av1.coding.Segmentation;
+import dev.goldberry.media.bitstream.av1.frame.FrameHeader;
+import dev.goldberry.media.bitstream.av1.frame.FrameSize;
+import dev.goldberry.media.bitstream.av1.frame.References;
+import dev.goldberry.media.bitstream.av1.frame.ShowExistingFrame;
+import dev.goldberry.media.bitstream.av1.frame.TileInfo;
+import dev.goldberry.media.bitstream.av1.frame.UncompressedHeader;
+import dev.goldberry.media.bitstream.av1.obu.ObuHeader;
 
 /// `uncompressed_header()` (§5.9.2) and the processes it runs, read as the
 /// specification writes them, against one sequence header and one set of
@@ -21,7 +36,7 @@ import java.util.List;
 /// The slots are read, never changed: what the header takes away from them
 /// while it is read (a shown key frame, frame ids, an error resilient frame's
 /// order hints) is applied to a copy, and replayed by [References#updated].
-final class FrameHeaderReader {
+public final class FrameHeaderReader {
 
     /// `Segmentation_Feature_Bits`.
     private static final int[] FEATURE_BITS = {8, 6, 6, 6, 6, 3, 0, 0};
@@ -75,7 +90,7 @@ final class FrameHeaderReader {
     }
 
     /// The uncompressed header `s` is at, of an OBU with header `obu`.
-    static UncompressedHeader read(Syntax s, ObuHeader obu, SequenceHeader seq, References refs) {
+    public static UncompressedHeader read(Syntax s, ObuHeader obu, SequenceHeader seq, References refs) {
         return new FrameHeaderReader(s, obu, seq, refs).read();
     }
 

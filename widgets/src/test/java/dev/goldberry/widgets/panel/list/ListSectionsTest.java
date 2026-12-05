@@ -42,6 +42,9 @@ import dev.goldberry.widgets.controls.TestFont;
 import dev.goldberry.widgets.core.scroll.Scroll;
 import dev.goldberry.widgets.core.scroll.ScrollAxis;
 import dev.goldberry.widgets.core.scroll.ScrollController;
+import dev.goldberry.widgets.panel.list.measure.MeasuredRow;
+import dev.goldberry.widgets.panel.list.rows.ListRow;
+import dev.goldberry.widgets.panel.list.rows.ListSectionHeader;
 import dev.goldberry.widgets.text.Text;
 
 /// A list in sections: a header above each section's first row, and one pinned

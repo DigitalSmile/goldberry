@@ -66,6 +66,8 @@ public record SdlTrayItem(
         void chosen(boolean checked);
     }
 
+    /// Copies the submenu rows. Submenus require at least one row, and all
+    /// entries except separators require a label.
     public SdlTrayItem {
         Objects.requireNonNull(kind, "kind");
         children = List.copyOf(children == null ? List.of() : children);

@@ -15,7 +15,7 @@ import dev.goldberry.gpu.composite.ApiAccess;
 import dev.goldberry.gpu.render.mapped.InPlaceLayout;
 import dev.goldberry.gpu.render.mapped.MappedRaster;
 import dev.goldberry.natives.sdl.SdlException;
-import dev.goldberry.natives.sdl.gpu.SdlGpuRegion;
+import dev.goldberry.natives.sdl.gpu.texture.SdlGpuRegion;
 import dev.goldberry.paint.Frame;
 import dev.goldberry.render.PixelBuffer;
 import dev.goldberry.render.model.DisplayScale;

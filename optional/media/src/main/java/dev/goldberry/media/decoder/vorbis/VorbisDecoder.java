@@ -27,8 +27,8 @@ import dev.goldberry.media.codec.Packet;
 import dev.goldberry.media.codec.Received;
 import dev.goldberry.media.codec.SampleFormat;
 import dev.goldberry.media.ffm.MediaLibrary;
-import dev.goldberry.media.ffm.NativeStructs;
 import dev.goldberry.media.ffm.calls.VorbisCalls;
+import dev.goldberry.media.ffm.layout.NativeStructs;
 
 /// A Vorbis decoder over libvorbis: one packet in, one run of planar float
 /// samples out, at the stream's rate.

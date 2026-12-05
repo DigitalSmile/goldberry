@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 
 import dev.goldberry.vector.VectorNativesRequirement;
-import dev.goldberry.vector.thorvg.VectorPlatform;
+import dev.goldberry.vector.thorvg.library.VectorPlatform;
 
 /// The sanitizer lane holds itself to what it claims: the sanitizer runtime is
 /// in the process, and the library ThorVG runs from is the sanitized one, not

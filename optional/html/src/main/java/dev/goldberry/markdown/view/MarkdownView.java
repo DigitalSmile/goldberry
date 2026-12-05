@@ -23,12 +23,11 @@ import dev.goldberry.widget.attr.Bindable;
 import dev.goldberry.widgets.markup.Markup;
 import dev.goldberry.widgets.markup.Wiring;
 
-/// A rendered Markdown document — `markdown-view`.
+/// Renders a Markdown document as Goldberry widgets.
 ///
 /// ```java
-/// var preview = MarkdownView.of(document);                   // already parsed
-/// var preview = MarkdownView.of(note.source());              // parse and show
-/// var live    = MarkdownView.following(model.source());      // and follow it
+/// var preview = MarkdownView.of(document).onLink(app::open);
+/// var live = MarkdownView.following(model.source());
 /// ```
 ///
 /// ```kdl
@@ -38,56 +37,21 @@ import dev.goldberry.widgets.markup.Wiring;
 /// }
 /// ```
 ///
-/// ## A preview follows a property, and that is the whole of "live"
+/// Use `markdown-view` in markup with a literal document or a `bind=` property.
+/// A bound view parses the property's current text at build time and reuses
+/// widgets for unchanged blocks. Add [MarkdownStyles#stylesheet()] beside the
+/// widget stylesheets. Wrap the view in `scroll` to give the reader a viewport.
 ///
-/// The document may be **bound** with `bind=`, in which case the text is read from
-/// the property on every build and parsed afresh. A `text-area` writing the same
-/// property through an action is a live preview with no Java between the two halves
-/// at all: the element layer subscribes to the binding, a keystroke marks this node
-/// for rebuild, and the frame after it is the parsed document.
+/// [#of(String)] parses text for display. Pass a [Document] to [#of(Document)]
+/// when the application also uses the parsed model, for example to build an outline.
 ///
-/// The parse is not cached, and does not need to be: md4c reads a note in
-/// microseconds, crossing the native boundary once per parse.
+/// [#onLink(Consumer)] and [#onWikiLink(Consumer)] deliver destinations to the
+/// application. [#onTask(IntConsumer)] reports the zero-based index of a task
+/// when the reader presses its checkbox. Images use the application's
+/// [ImageSource] and show their alt text when unresolved.
 ///
-/// **And the widgets are not rebuilt either.** A keystroke changes one block, so the
-/// view hands back the widget every other block already had and the element tree
-/// stops at an identical description without walking under it. Nothing to switch on
-/// and no previous document to hold: on a 50 kB note a keystroke costs about 2 ms of
-/// build, of which md4c is 1. What it does **not** make cheap is a very large note —
-/// the style and layout passes are over every element in the window whatever this
-/// does — so a 500 kB preview is still slow.
-///
-/// ## It takes a document, and that is the design
-///
-/// A [Document] rather than a `String` for the unbound case, with [#of(String)] as
-/// the convenience that parses one. An editor showing a live preview parses on each
-/// keystroke *anyway*, and what an application does with the result is more than
-/// render it — a word count, an outline, a table of contents, the first paragraph
-/// as a summary. A widget that hid the parse would make every one of those a second
-/// parse.
-///
-/// ## What it is made of
-///
-/// `column`, `row` and `text` from the catalog, with classes `markdown.css` styles.
-/// No engine, no second text stack, nothing a theme cannot restyle — which is the
-/// design, and what `MarkdownWidgets` carries out. An application must add
-/// [MarkdownStyles#stylesheet()] beside `Controls.stylesheets(theme)`, or a document
-/// renders as unstyled words.
-///
-/// ## A reader can take a copy of it
-///
-/// Drag across it, double-click a word, triple-click a block, `Ctrl+A`, `Ctrl+C` —
-/// and what lands on the clipboard has the space between words and the newline
-/// between blocks that the document implies. Nothing to switch on: a
-/// rendered document is selectable because the words say where they were painted.
-///
-/// **Not scrollable.** A document is as tall as it is, and `scroll` is a widget that
-/// already exists — wrapping one in the other here would take away the choice of
-/// whether the scrollbar belongs round the document or round the pane it sits in.
-///
-/// **Nothing is clickable.** A word does not hear a pointer, so a link is a colour
-/// and not a destination. Following one needs hover state per run, which is
-/// `html-view`'s work and is recorded in `docs/TODO.md`.
+/// Drag to select text, double-click to select a word, triple-click to select
+/// a block, or press `Ctrl+A` to select the document. Press `Ctrl+C` to copy.
 ///
 /// Styles can justify wrapped prose and enable automatic hyphenation with
 /// `hyphens: auto` and an English `lang`. Soft hyphens provide explicit
@@ -99,8 +63,11 @@ import dev.goldberry.widgets.markup.Wiring;
 ///        falls back to before its property has a value, which is what a lenient
 ///        inflater produces for a path nothing answers
 /// @param source the property the text comes from, or null
-/// @param syntax which dialect [#source] is parsed in. Unused when the document was
-///        parsed by the caller, who chose a dialect at that point
+/// @param syntax the dialect used to parse a bound source
+/// @param onLink handler for regular link destinations, or null to leave links inert
+/// @param onWikiLink handler for wiki link targets, or null to leave wiki links inert
+/// @param images resolver for image sources, or null to display alt text
+/// @param onTask handler for task indices, or null to display read-only checkboxes
 /// @param attributes the view's own `id`, classes and key. They land on the column
 ///        this builds, beside the `markdown` class every rule hangs off
 @Markup("markdown-view")
@@ -115,7 +82,8 @@ public record MarkdownView(
         Attributes attributes)
         implements Widget.Stateless, Attributed<MarkdownView>, Bindable<MarkdownView> {
 
-    /// Written out so that the parameters taking null for a default can say so.
+    /// Creates a view with optional binding and handlers. A null `syntax`
+    /// uses [MarkdownSyntax#gitHub()] and a null `attributes` uses [Attributes#NONE].
     public MarkdownView(
             Document document,
             @Nullable Observable<?> source,
@@ -187,8 +155,7 @@ public record MarkdownView(
 
     /// This view, drawing the images `source` can find.
     ///
-    /// Without one an image is its alt text, which is what this view did before it
-    /// could draw pictures and what a document with a broken source still shows.
+    /// An unresolved image displays its alt text.
     public MarkdownView images(ImageSource source) {
         return new MarkdownView(
                 document,
@@ -268,13 +235,10 @@ public record MarkdownView(
         return new MarkdownView(document, source, value, onLink, onWikiLink, images, onTask, attributes);
     }
 
-    /// What this view is showing **right now**: the bound property, parsed, or the
-    /// document it was built with.
+    /// Returns the document to render using the current value of the binding.
     ///
-    /// Read at build rather than captured at construction, so a property that
-    /// changes between one frame and the next is shown by the next one — the same
-    /// rule `text` follows. `null` in the property reads as an empty document: a
-    /// note that has not loaded yet is nothing to show, not the word "null".
+    /// An absent binding or a null value falls back to the original document.
+    /// An empty string produces [Document#EMPTY].
     public Document resolved() {
         if (source == null) {
             return document;
@@ -339,17 +303,10 @@ public record MarkdownView(
     /// markdown-view bind="note.source" link="app.open" images="app.assets" task="note.toggle-task"
     /// ```
     ///
-    /// **No `src=` yet**, which would read as
-    /// `markdown-view src="CHANGELOG.md"`. Reading a file means deciding what a
-    /// relative path is relative to, what happens when it is missing, and whether a
-    /// widget may touch the filesystem while a document is being inflated — three
-    /// answers `Icons` and the stylesheets each needed a resolver for. An
-    /// application reads the file and passes the text, which is one line, until
-    /// there is a resource resolver worth the name (`docs/TODO.md`).
+    /// To display a file, load its text in the application and pass it to the view.
+    /// The `images=` handle names the [ImageSource] used within the document.
     ///
-    /// Children are refused rather than ignored: a document has content of its own,
-    /// and a `markdown-view` with widgets inside it is a document that says
-    /// something its author did not write.
+    /// @throws IllegalArgumentException if the node has children or names an unknown dialect
     @SuppressWarnings("unused")
     public static Widget inflate(KdlNode node, List<Widget> children, Wiring wiring) {
         if (!children.isEmpty()) {

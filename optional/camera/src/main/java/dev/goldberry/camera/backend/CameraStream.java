@@ -1,5 +1,7 @@
 package dev.goldberry.camera.backend;
 
+import dev.goldberry.camera.backend.frame.LentFrame;
+
 /// One opened camera, as a backend hands it over.
 ///
 /// [#take] belongs to one thread, the camera's capture thread; the frame it

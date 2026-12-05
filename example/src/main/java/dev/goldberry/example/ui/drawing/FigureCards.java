@@ -3,7 +3,7 @@ package dev.goldberry.example.ui.drawing;
 import java.util.List;
 
 import dev.goldberry.example.docs.DocLink;
-import dev.goldberry.example.ui.gallery.ShowcaseCard;
+import dev.goldberry.example.ui.gallery.cards.ShowcaseCard;
 import dev.goldberry.image.qr.Level;
 import dev.goldberry.widget.Widget;
 import dev.goldberry.widget.attr.Attributes;

@@ -29,6 +29,9 @@ import dev.goldberry.widgets.Controls;
 import dev.goldberry.widgets.Widgets;
 import dev.goldberry.widgets.controls.TestFont;
 import dev.goldberry.widgets.core.scroll.ScrollController;
+import dev.goldberry.widgets.panel.tabs.strip.TabClose;
+import dev.goldberry.widgets.panel.tabs.strip.TabNew;
+import dev.goldberry.widgets.panel.tabs.strip.TabStrip;
 import dev.goldberry.widgets.text.Text;
 
 /// `tabs` — the strip, the lazy panel, and the three things a tab can be given

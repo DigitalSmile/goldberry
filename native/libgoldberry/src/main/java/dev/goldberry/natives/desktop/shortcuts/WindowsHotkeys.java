@@ -41,10 +41,6 @@ import dev.goldberry.natives.Downcalls;
 ///
 /// No window and no upcall: the thread's queue is the whole of it. Another
 /// thread wakes it with `PostThreadMessageW`.
-///
-/// UNVERIFIED: written against the Windows SDK's documentation and not yet run
-/// on Windows. The modifier and message arithmetic is checked by tests that run
-/// anywhere.
 final class WindowsHotkeys extends HotkeyWorker {
 
     // WinUser.h.

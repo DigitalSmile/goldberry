@@ -7,6 +7,7 @@ import java.lang.foreign.ValueLayout;
 import java.nio.ByteBuffer;
 
 import dev.goldberry.natives.NativeLibrary;
+import dev.goldberry.natives.blend2d.BlendScaledImage;
 import dev.goldberry.natives.blend2d.calls.ImageCalls;
 import dev.goldberry.natives.blend2d.enums.BlendDataAccess;
 import dev.goldberry.natives.blend2d.enums.BlendFormat;

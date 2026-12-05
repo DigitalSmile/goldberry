@@ -56,7 +56,7 @@ public sealed interface GpuDeviceRequirement {
 
     /// Initialises SDL's video under the configured driver and makes a device
     /// with the driver's validation on; skips or fails the calling test when
-    /// that is not possible. Public for `:gpu`'s tests, which take their device
+    /// that is not possible. Public for `:optional:gpu`'s tests, which take their device
     /// the same way.
     static SdlGpuDevice enforce() {
         NativeLibraryRequirement.enforce();

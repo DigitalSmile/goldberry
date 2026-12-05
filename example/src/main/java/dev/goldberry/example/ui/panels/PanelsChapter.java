@@ -4,8 +4,8 @@ import java.util.List;
 
 import dev.goldberry.example.docs.DocLink;
 import dev.goldberry.example.ui.gallery.GalleryContext;
-import dev.goldberry.example.ui.gallery.ShowcaseCard;
-import dev.goldberry.example.ui.gallery.Wall;
+import dev.goldberry.example.ui.gallery.cards.ShowcaseCard;
+import dev.goldberry.example.ui.gallery.cards.Wall;
 import dev.goldberry.widget.BuildContext;
 import dev.goldberry.widget.Widget;
 import dev.goldberry.widget.attr.Attributes;

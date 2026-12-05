@@ -8,6 +8,9 @@ import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
 import dev.goldberry.content.image.Picture;
+import dev.goldberry.content.select.word.DocumentHyphens;
+import dev.goldberry.content.select.word.StyledWords;
+import dev.goldberry.content.select.word.Word;
 import dev.goldberry.css.ComputedStyle;
 import dev.goldberry.css.Decoration;
 import dev.goldberry.css.value.CssColor;

@@ -10,7 +10,7 @@ package dev.goldberry.natives.sdl.window;
 ///
 /// ## Why this is a value and not a `MemorySegment`
 ///
-/// Raw foreign memory does not leave `:natives`. What crosses here
+/// Raw foreign memory does not leave `:native:libgoldberry`. What crosses here
 /// is a `long` and an enum constant — the same shape
 /// [dev.goldberry.natives.sdl.SdlWindowHandle] has, one level
 /// further out. An X11 `Window` really is an integer id rather than a pointer,
@@ -46,6 +46,7 @@ public record NativeWindowHandle(Kind kind, long value) {
         COCOA
     }
 
+    /// Records the platform and a nonzero handle.
     public NativeWindowHandle {
         java.util.Objects.requireNonNull(kind, "kind");
         if (value == 0L) {

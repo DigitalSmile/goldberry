@@ -10,12 +10,12 @@ import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 
 import dev.goldberry.media.bitstream.av1.Av1Parser;
-import dev.goldberry.media.bitstream.av1.Frame;
-import dev.goldberry.media.bitstream.av1.FrameHeader;
-import dev.goldberry.media.bitstream.av1.References;
 import dev.goldberry.media.bitstream.av1.SequenceHeader;
-import dev.goldberry.media.bitstream.av1.ShowExistingFrame;
-import dev.goldberry.media.bitstream.av1.TileGroup;
+import dev.goldberry.media.bitstream.av1.frame.Frame;
+import dev.goldberry.media.bitstream.av1.frame.FrameHeader;
+import dev.goldberry.media.bitstream.av1.frame.References;
+import dev.goldberry.media.bitstream.av1.frame.ShowExistingFrame;
+import dev.goldberry.media.bitstream.av1.obu.TileGroup;
 import dev.goldberry.media.codec.ColorDescription;
 import dev.goldberry.media.codec.DecoderRequest;
 import dev.goldberry.media.codec.Packet;
@@ -23,12 +23,12 @@ import dev.goldberry.media.codec.PixelFormat;
 import dev.goldberry.media.platform.vulkan.CodecDecoder;
 import dev.goldberry.media.platform.vulkan.HostPictures;
 import dev.goldberry.media.platform.vulkan.StreamSignal;
-import dev.goldberry.media.platform.vulkan.VideoCapabilities;
-import dev.goldberry.media.platform.vulkan.VideoClaim;
 import dev.goldberry.media.platform.vulkan.VideoDevice;
-import dev.goldberry.media.platform.vulkan.VideoProfile;
 import dev.goldberry.media.platform.vulkan.VideoSession;
-import dev.goldberry.media.platform.vulkan.VulkanCodec;
+import dev.goldberry.media.platform.vulkan.profile.VideoCapabilities;
+import dev.goldberry.media.platform.vulkan.profile.VideoClaim;
+import dev.goldberry.media.platform.vulkan.profile.VideoProfile;
+import dev.goldberry.media.platform.vulkan.profile.VulkanCodec;
 
 /// AV1 on Vulkan Video: each temporal unit read OBU by OBU, each frame told to
 /// the decode with its header and the place of its header and tiles in the

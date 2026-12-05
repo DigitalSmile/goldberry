@@ -4,6 +4,8 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.SequencedSet;
 
+import dev.goldberry.example.ui.search.index.SearchEntry;
+
 /// What the reader picked from the palette lately, most recent first, so an
 /// empty query offers them again.
 ///

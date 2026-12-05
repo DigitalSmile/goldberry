@@ -9,6 +9,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import dev.goldberry.RendererRequirement;
+import dev.goldberry.example.ui.richinput.documents.ClipboardCard;
 import dev.goldberry.text.mark.MarkedFormat;
 import dev.goldberry.widgets.form.richinput.RichInput;
 import dev.goldberry.widgets.form.textinput.TextInput;

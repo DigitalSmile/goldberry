@@ -23,6 +23,8 @@ import dev.goldberry.paint.Path;
 import dev.goldberry.paint.clip.ClipShapes;
 import dev.goldberry.paint.cull.BoxInk;
 import dev.goldberry.paint.overflow.Overrun;
+import dev.goldberry.paint.tree.geometry.DamageMerge;
+import dev.goldberry.paint.tree.geometry.RoundedClip;
 import dev.goldberry.render.DamageRect;
 import dev.goldberry.render.model.DisplayScale;
 import dev.goldberry.render.model.LogicalRect;
@@ -98,6 +100,8 @@ public final class RenderTree implements AutoCloseable {
 
     private RenderTree() {}
 
+    /// Creates an empty render tree. Call [#close()] when its native resources are no longer
+    /// needed.
     public static RenderTree create() {
         return new RenderTree();
     }

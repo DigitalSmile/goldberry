@@ -10,6 +10,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 import dev.goldberry.natives.NativePlatform;
+import dev.goldberry.vector.thorvg.library.VectorPlatform;
 
 @DisplayName("VectorPlatform")
 class VectorPlatformTest {

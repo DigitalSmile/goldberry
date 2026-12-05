@@ -3,6 +3,8 @@ package dev.goldberry.image.qr;
 import java.nio.charset.StandardCharsets;
 import java.util.Objects;
 
+import dev.goldberry.image.qr.encoding.Bits;
+
 /// One run of payload in one [Mode] — ISO/IEC 18004 §7.4.
 ///
 /// A code may in principle carry several of these, switching modes part way

@@ -9,6 +9,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import dev.goldberry.RendererRequirement;
+import dev.goldberry.example.ui.richinput.documents.MarkdownFormat;
+import dev.goldberry.example.ui.richinput.documents.MarkedWriter;
 import dev.goldberry.text.mark.MarkKind.Style;
 
 /// The showcase's own clipboard format: marked text as `text/markdown`.

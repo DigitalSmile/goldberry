@@ -4,7 +4,10 @@ import java.util.List;
 
 import dev.goldberry.example.docs.DocLink;
 import dev.goldberry.example.ui.gallery.GalleryContext;
-import dev.goldberry.example.ui.gallery.Wall;
+import dev.goldberry.example.ui.gallery.cards.Wall;
+import dev.goldberry.example.ui.styling.cascade.AdvancedCards;
+import dev.goldberry.example.ui.styling.cascade.SheetCards;
+import dev.goldberry.example.ui.styling.design.ThemeCards;
 import dev.goldberry.widget.BuildContext;
 import dev.goldberry.widget.Widget;
 

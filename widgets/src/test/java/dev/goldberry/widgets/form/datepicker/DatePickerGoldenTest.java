@@ -118,7 +118,7 @@ class DatePickerGoldenTest {
                 Theme.NORD_DARK,
                 288,
                 320,
-                new dev.goldberry.widgets.form.parts.PickerPanel(
+                new dev.goldberry.widgets.form.parts.picker.PickerPanel(
                         new CalendarView(DateSelection.of(LocalDate.of(2026, 9, 14)), null, SEPTEMBER)
                                 .today(TODAY)
                                 .locale(Locale.UK)));

@@ -9,6 +9,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 import dev.goldberry.natives.vulkan.calls.VkCalls;
+import dev.goldberry.natives.vulkan.layout.Structs;
+import dev.goldberry.natives.vulkan.layout.VkConstants;
+import dev.goldberry.natives.vulkan.layout.VkStructs;
+import dev.goldberry.natives.vulkan.result.VulkanException;
 
 /// A Vulkan instance of API version 1.3, with the instance-level functions
 /// resolved through it.

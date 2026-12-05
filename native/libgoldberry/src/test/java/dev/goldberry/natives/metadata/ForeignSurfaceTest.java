@@ -37,6 +37,10 @@ import dev.goldberry.natives.layout.Layouts;
 import dev.goldberry.natives.sdl.SdlLog;
 import dev.goldberry.natives.sdl.desktop.SdlClipboard;
 import dev.goldberry.natives.sdl.desktop.SdlTray;
+import dev.goldberry.natives.sdl.desktop.calls.SdlClipboardCalls;
+import dev.goldberry.natives.sdl.gpu.command.calls.SdlGpuComputeCalls.DispatchGPUComputeIndirect;
+import dev.goldberry.natives.sdl.media.calls.SdlCameraCalls;
+import dev.goldberry.natives.sdl.window.calls.SdlWindowCalls;
 
 /// [ForeignSurface] is complete or it is worthless: a holder it does not
 /// initialise is a `MissingForeignRegistrationError` on somebody's desktop, on
@@ -54,6 +58,17 @@ class ForeignSurfaceTest {
                 () -> assertTrue(
                         names.contains("dev.goldberry.natives.md4c.calls.MarkdownCalls$Parse"),
                         "the Markdown parser's holder, which is the one the showcase's trace never reached"),
+                () -> assertEquals(
+                        List.of(),
+                        Stream.of(
+                                        SdlClipboardCalls.class,
+                                        DispatchGPUComputeIndirect.class,
+                                        SdlCameraCalls.class,
+                                        SdlWindowCalls.class)
+                                .map(Class::getName)
+                                .filter(name -> !names.contains(name))
+                                .toList(),
+                        "SDL holder groups missing from the foreign surface"),
                 () -> assertFalse(names.stream().anyMatch(name -> name.endsWith("module-info"))));
     }
 

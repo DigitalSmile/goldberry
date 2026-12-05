@@ -5,6 +5,7 @@ import java.lang.foreign.MemorySegment;
 import java.util.function.Function;
 
 import dev.goldberry.natives.vulkan.calls.VkCalls;
+import dev.goldberry.natives.vulkan.result.VulkanException;
 
 /// Every core device-level function the toolkit calls, resolved for one device. Generated.
 public record VkDeviceFunctions(

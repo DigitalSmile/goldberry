@@ -87,6 +87,15 @@ records its original fragments and destinations.
     `svg-view` section in `book/src/components/drawing.md`.
 21. Add the [factory visibility paragraph](ahead-of-time-binding.md#widget-catalogues)
     to `book/src/ahead-of-time-binding.md` under **Widget catalogues**.
+22. Move [ADR-0770](adr/0770-native-protocols-and-gpu-call-tables-have-own-packages.md)
+    to `book/src/adr/` and index it under **Architecture and native boundary**. Update its
+    architecture link for the published location.
+23. In [Writing a doc comment](../../book/src/contributing/doc-comments.md),
+    update the `guide_links.py` path under **The link** and **Checking** to
+    `tooling/tools/book/guide_links.py`.
+24. Move [ADR-0771](adr/0771-java-packages-follow-implementation-responsibilities.md)
+    to `book/src/adr/` and index it under **Architecture and native boundary**.
+    Update its architecture link for the published location.
 
 When staging a new widget, include its guide heading, catalogue row and a
 working example. Place upgrade steps in `changelog-breaking-changes.md`.

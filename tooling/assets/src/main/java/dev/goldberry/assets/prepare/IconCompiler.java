@@ -17,13 +17,8 @@ import dev.goldberry.assets.svg.SvgShapes;
 
 /// Turns an SVG icon set into one table of path data.
 ///
-/// Shipping 1870 SVGs would put an XML parser on the path that draws a checkbox.
-/// Instead every icon is reduced, once at build time, to a single run of SVG path
-/// data — the one thing Blend2D can consume directly.
-///
-/// The output is a text table, `name<TAB>path` per line, in the form that can be
-/// read, diffed and grepped. Turning it binary is worth doing when something
-/// measures the parse.
+/// Each icon is reduced at build time to one run of SVG path data that Blend2D
+/// can consume directly. The asset preparer writes a `name<TAB>path` text table.
 ///
 /// What makes this a transcription rather than an SVG renderer is Lucide's
 /// uniformity: every icon is a 24×24 viewBox of 2px round strokes with no
@@ -37,6 +32,7 @@ public final class IconCompiler {
 
     private final DocumentBuilderFactory factory;
 
+    /// Creates a compiler with an XML parser that rejects document type declarations.
     public IconCompiler() {
         this.factory = DocumentBuilderFactory.newInstance();
         // The icons are trusted input from a pinned, checksummed archive, but a
@@ -58,16 +54,18 @@ public final class IconCompiler {
     /// fragment continues from wherever the previous one ended, so each one is
     /// put through [SvgPathData#absoluteStart] first: an SVG `<path>` may open
     /// with a *relative* moveto, which its own element reads as absolute and a
-    /// concatenation does not, and 634 of Lucide's 1870 icons do exactly that.
+    /// concatenation interprets relative to the preceding shape.
     ///
     /// The result is then checked rather than assumed. A subpath that still does
     /// not open with an absolute moveto would silently drag the pen from the
     /// previous shape, which is the class of bug this method exists to have
     /// stopped having.
     ///
-    /// @throws IllegalArgumentException if the icon uses an element this cannot
-    ///         convert, which would otherwise produce an icon that is subtly
-    ///         incomplete rather than obviously missing
+    /// @param name icon name for diagnostics
+    /// @param svg the icon XML supplied by the caller
+    /// @return the combined path data in document order
+    /// @throws IOException if the XML stream cannot be read
+    /// @throws IllegalArgumentException if the XML or an icon element cannot be converted
     public String compile(String name, InputStream svg) throws IOException {
         Element root;
         try {
@@ -116,6 +114,10 @@ public final class IconCompiler {
     /// Sorted because the table is a build output that lands in a jar: an
     /// unstable order would make every rebuild produce a different artifact for
     /// the same inputs.
+    ///
+    /// @param svgsByName icon names mapped to their SVG bytes
+    /// @return the path data keyed and sorted by icon name
+    /// @throws IOException if an input cannot be read
     public Map<String, String> compileAll(Map<String, byte[]> svgsByName) throws IOException {
         var table = new TreeMap<String, String>();
         for (var entry : svgsByName.entrySet()) {

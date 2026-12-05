@@ -15,9 +15,9 @@ import dev.goldberry.camera.backend.CameraBackend;
 import dev.goldberry.camera.backend.CameraLostException;
 import dev.goldberry.camera.backend.CameraStream;
 import dev.goldberry.camera.backend.DeviceEvent;
-import dev.goldberry.camera.backend.JpegFrame;
-import dev.goldberry.camera.backend.LentFrame;
-import dev.goldberry.camera.backend.Nv12Frame;
+import dev.goldberry.camera.backend.frame.JpegFrame;
+import dev.goldberry.camera.backend.frame.LentFrame;
+import dev.goldberry.camera.backend.frame.Nv12Frame;
 import dev.goldberry.media.codec.VideoFrame;
 
 /// A backend a test drives: the cameras it lists, the frames each stream

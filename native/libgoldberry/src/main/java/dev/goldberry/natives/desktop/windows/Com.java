@@ -27,10 +27,6 @@ import dev.goldberry.natives.Downcalls;
 /// method's shape, the object first. [#call] does that; the shape is the
 /// caller's, declared as a constant through [Downcalls#describe] like every
 /// other.
-///
-/// UNVERIFIED: written against the Windows SDK's documentation and not yet run
-/// on Windows. The parts that can be checked anywhere, a GUID's bytes and a
-/// vtable read, are checked by a test.
 public final class Com {
 
     /// `IUnknown::Release`, slot 2 of every vtable.

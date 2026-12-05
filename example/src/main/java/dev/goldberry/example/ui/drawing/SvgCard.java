@@ -3,7 +3,7 @@ package dev.goldberry.example.ui.drawing;
 import java.util.List;
 
 import dev.goldberry.example.docs.DocLink;
-import dev.goldberry.example.ui.gallery.ShowcaseCard;
+import dev.goldberry.example.ui.gallery.cards.ShowcaseCard;
 import dev.goldberry.vector.VectorCapabilities;
 import dev.goldberry.vector.view.SvgSource;
 import dev.goldberry.vector.view.SvgView;

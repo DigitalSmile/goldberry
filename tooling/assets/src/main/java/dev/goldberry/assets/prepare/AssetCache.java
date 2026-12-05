@@ -14,17 +14,10 @@ import java.util.HexFormat;
 
 import dev.goldberry.assets.download.Downloader;
 
-/// Fetches pinned archives and proves they are the ones that were pinned.
+/// Fetches upstream assets and caches copies that match their pinned SHA-256 digests.
 ///
-/// The cache is the reason a build that downloads 90 MB of fonts is tolerable:
-/// an archive whose checksum already matches is not fetched again, so the cost
-/// is paid once per checkout rather than once per build.
-///
-/// The checksum is not an integrity nicety. It is the difference between "we
-/// pinned a version" and "we pinned an artifact": GitHub permits a release asset
-/// to be replaced and a tag to be moved, and a font that changed underneath us
-/// would change how every application renders, with no version number moving to
-/// say so.
+/// A matching cached file is reused. Otherwise the cache verifies a temporary
+/// download before atomically installing it at the cache path.
 ///
 /// Closing the cache closes its [Downloader].
 public final class AssetCache implements AutoCloseable {
@@ -39,11 +32,17 @@ public final class AssetCache implements AutoCloseable {
     private final Downloader downloader;
     private final Mover mover;
 
+    /// Creates a cache with the standard HTTP downloader.
+    ///
+    /// @param directory where verified downloads are stored
     public AssetCache(Path directory) {
         this(directory, Downloader.standard());
     }
 
-    /// A cache that downloads through `downloader` — a test's, or the build's.
+    /// Creates a cache that takes ownership of a downloader.
+    ///
+    /// @param directory where verified downloads are stored
+    /// @param downloader downloader closed with this cache
     public AssetCache(Path directory, Downloader downloader) {
         this(directory, downloader, Files::move);
     }
@@ -59,7 +58,9 @@ public final class AssetCache implements AutoCloseable {
     ///
     /// A transient failure is retried by the [Downloader]; a wrong hash is not.
     ///
-    /// @throws IOException if the download fails, or succeeds and hashes wrong
+    /// @param asset the download and digest to verify
+    /// @return the verified path in the cache directory
+    /// @throws IOException if reading, downloading, verifying or installing the asset fails
     public Path fetch(Asset asset) throws IOException {
         var target = directory.resolve(asset.archiveName());
         if (Files.isRegularFile(target) && sha256(target).equals(asset.sha256())) {
@@ -107,12 +108,20 @@ public final class AssetCache implements AutoCloseable {
         downloader.close();
     }
 
-    /// Downloads a small text file — a licence — straight into memory.
+    /// Downloads a small UTF-8 text file such as a licence.
+    ///
+    /// @param url the download URL
+    /// @return the decoded response body
+    /// @throws IOException if the download fails
     public String fetchText(String url) throws IOException {
         return new String(downloader.readAll(URI.create(url)), StandardCharsets.UTF_8);
     }
 
     /// The SHA-256 of a file, as lowercase hex.
+    ///
+    /// @param file the file to read
+    /// @return the 64-character digest
+    /// @throws IOException if the file cannot be read
     public static String sha256(Path file) throws IOException {
         MessageDigest digest;
         try {

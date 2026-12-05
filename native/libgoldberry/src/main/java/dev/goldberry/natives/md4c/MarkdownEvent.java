@@ -15,7 +15,7 @@ import dev.goldberry.natives.md4c.enums.TextType;
 ///
 /// The stream is well nested: every [EnterBlock] has a matching [LeaveBlock] and
 /// every [EnterSpan] a [LeaveSpan], with the document's own [BlockType#DOC] pair
-/// around the lot. Nothing here builds a tree; that is `:html`'s job, and the
+/// around the lot. Nothing here builds a tree; that is `:optional:html`'s job, and the
 /// reason this list is flat is that md4c's own interface is.
 ///
 /// Read more: [The native boundary](https://goldberry.dev/docs/overview/architecture.html#the-native-boundary).

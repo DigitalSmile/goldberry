@@ -17,6 +17,8 @@ import dev.goldberry.natives.NativeLibraryRequirement;
 import dev.goldberry.natives.sdl.Sdl;
 import dev.goldberry.natives.sdl.SdlException;
 import dev.goldberry.natives.sdl.SdlSubsystem;
+import dev.goldberry.natives.sdl.camera.format.SdlCameraPixelFormat;
+import dev.goldberry.natives.sdl.camera.format.SdlCameraSpec;
 
 /// The camera list against SDL's `dummy` camera driver, which lists none: what
 /// CI and a machine without a camera see. A real camera is a hand check.

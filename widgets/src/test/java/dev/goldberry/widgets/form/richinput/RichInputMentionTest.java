@@ -36,6 +36,7 @@ import dev.goldberry.widget.WidgetRenderer;
 import dev.goldberry.widgets.Controls;
 import dev.goldberry.widgets.TestHost;
 import dev.goldberry.widgets.controls.TestFont;
+import dev.goldberry.widgets.form.richinput.render.RichInputBox;
 
 /// Mentions in a `rich-input`: a query reported as it is typed, keys offered to
 /// the application while it is open, and the atom a chosen suggestion becomes.

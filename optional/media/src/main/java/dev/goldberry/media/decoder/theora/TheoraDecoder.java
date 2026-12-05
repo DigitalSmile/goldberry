@@ -26,10 +26,10 @@ import dev.goldberry.media.codec.PixelFormat;
 import dev.goldberry.media.codec.Received;
 import dev.goldberry.media.codec.VideoFrame;
 import dev.goldberry.media.ffm.MediaLibrary;
-import dev.goldberry.media.ffm.NativeConstants;
-import dev.goldberry.media.ffm.NativeStructs;
 import dev.goldberry.media.ffm.calls.TheoraCalls;
-import dev.goldberry.media.ffm.calls.YuvCalls;
+import dev.goldberry.media.ffm.calls.yuv.YuvCalls;
+import dev.goldberry.media.ffm.layout.NativeConstants;
+import dev.goldberry.media.ffm.layout.NativeStructs;
 
 /// A Theora decoder over libtheora: one frame a packet, one picture a frame.
 ///

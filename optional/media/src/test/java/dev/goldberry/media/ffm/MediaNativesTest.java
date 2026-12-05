@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import dev.goldberry.media.MediaNativesRequirement;
+import dev.goldberry.media.ffm.layout.NativeLayout;
 
 @DisplayName("MediaNatives")
 class MediaNativesTest {

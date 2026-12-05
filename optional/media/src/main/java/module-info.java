@@ -134,16 +134,16 @@ module dev.goldberry.media {
     /// wherever the system can. Then Vulkan Video on the GPU, then `ffmpeg-cli`, which supports nothing until
     /// `-Dgoldberry.media.ffmpeg` names a program.
     provides dev.goldberry.media.codec.DecoderProvider with
-            dev.goldberry.media.platform.macos.VideoToolboxProvider,
-            dev.goldberry.media.platform.macos.AudioToolboxProvider,
-            dev.goldberry.media.platform.linux.GStreamerVideoProvider,
-            dev.goldberry.media.platform.linux.GStreamerAudioProvider,
-            dev.goldberry.media.platform.windows.MediaFoundationVideoProvider,
-            dev.goldberry.media.platform.windows.MediaFoundationAudioProvider,
+            dev.goldberry.media.platform.macos.video.VideoToolboxProvider,
+            dev.goldberry.media.platform.macos.audio.AudioToolboxProvider,
+            dev.goldberry.media.platform.linux.decoder.GStreamerVideoProvider,
+            dev.goldberry.media.platform.linux.decoder.GStreamerAudioProvider,
+            dev.goldberry.media.platform.windows.decoder.MediaFoundationVideoProvider,
+            dev.goldberry.media.platform.windows.decoder.MediaFoundationAudioProvider,
             dev.goldberry.media.platform.vulkan.VulkanVideoProvider,
             dev.goldberry.media.ffmpegcli.FfmpegCliProvider;
 
     /// The default output device's latency, taken off the audio clock.
     provides dev.goldberry.media.audio.OutputLatency with
-            dev.goldberry.media.platform.macos.CoreAudioLatency;
+            dev.goldberry.media.platform.macos.audio.CoreAudioLatency;
 }

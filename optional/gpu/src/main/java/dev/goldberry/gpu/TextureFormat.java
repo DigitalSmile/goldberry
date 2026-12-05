@@ -1,6 +1,6 @@
 package dev.goldberry.gpu;
 
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuTextureFormat;
+import dev.goldberry.natives.sdl.gpu.texture.SdlGpuTextureFormat;
 import dev.goldberry.render.model.PhysicalSize;
 
 /// How a texture's pixels are stored.

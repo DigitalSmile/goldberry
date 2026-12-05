@@ -6,6 +6,7 @@ import java.util.Objects;
 
 import dev.goldberry.natives.blend2d.enums.BlendGlyphPlacementType;
 import dev.goldberry.natives.blend2d.error.BlendException;
+import dev.goldberry.natives.blend2d.metrics.BlendFontMetrics;
 import dev.goldberry.natives.layout.Layouts;
 
 /// A font, as Blend2D sees it: a typeface plus the size it is drawn at.

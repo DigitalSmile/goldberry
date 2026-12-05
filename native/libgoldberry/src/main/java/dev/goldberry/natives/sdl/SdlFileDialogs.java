@@ -21,7 +21,7 @@ import org.slf4j.Logger;
 import dev.goldberry.log.Logs;
 import dev.goldberry.natives.NativeLibrary;
 import dev.goldberry.natives.Upcalls;
-import dev.goldberry.natives.sdl.calls.SdlDialogCalls;
+import dev.goldberry.natives.sdl.desktop.calls.SdlDialogCalls;
 import dev.goldberry.natives.sdl.dialog.SdlDialogKind;
 import dev.goldberry.natives.sdl.dialog.SdlFileDialogCallback;
 import dev.goldberry.natives.sdl.dialog.SdlFileFilter;

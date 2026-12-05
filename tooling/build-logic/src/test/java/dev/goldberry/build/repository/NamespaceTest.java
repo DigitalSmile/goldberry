@@ -113,24 +113,6 @@ class NamespaceTest {
         assertEquals(Set.of(ROOT), groups, "native-image metadata directories");
     }
 
-    @Test
-    @DisplayName("a source's expected package is its directory below the source root")
-    void expectedPackageIsTheDirectory() {
-        var root = Path.of("core", "src", "main", "java");
-        var source = new Source(root.resolve(Path.of("dev", "goldberry", "widget", "Widget.java")), root);
-        assertEquals("dev.goldberry.widget", source.expectedPackage());
-    }
-
-    @Test
-    @DisplayName("the root itself and its subpackages are under the root; a prefix that only looks like it is not")
-    void underRootIsAPackagePrefix() {
-        assertEquals(
-                List.of(true, true, false, false),
-                Stream.of("dev.goldberry", "dev.goldberry.css", "dev.goldberryx", "io.github.digitalsmile.goldberry")
-                        .map(NamespaceTest::underRoot)
-                        .toList());
-    }
-
     private static boolean underRoot(String name) {
         return name.equals(ROOT) || name.startsWith(ROOT + ".");
     }

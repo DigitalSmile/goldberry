@@ -20,8 +20,10 @@ public enum SdlSystemTheme {
     /// and the second is a default.
     UNKNOWN(0),
 
+    /// The desktop requests a light appearance.
     LIGHT(1),
 
+    /// The desktop requests a dark appearance.
     DARK(2);
 
     private final int value;
@@ -30,6 +32,7 @@ public enum SdlSystemTheme {
         this.value = value;
     }
 
+    /// SDL's `SDL_SystemTheme` value.
     public int value() {
         return value;
     }

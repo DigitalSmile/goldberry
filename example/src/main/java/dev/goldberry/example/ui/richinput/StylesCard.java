@@ -1,7 +1,8 @@
 package dev.goldberry.example.ui.richinput;
 
 import dev.goldberry.example.docs.DocLink;
-import dev.goldberry.example.ui.gallery.ShowcaseCard;
+import dev.goldberry.example.ui.gallery.cards.ShowcaseCard;
+import dev.goldberry.example.ui.richinput.documents.Samples;
 import dev.goldberry.widget.BuildContext;
 import dev.goldberry.widget.Widget;
 import dev.goldberry.widget.attr.Attributes;

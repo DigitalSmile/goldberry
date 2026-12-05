@@ -7,10 +7,10 @@ import java.util.List;
 import dev.goldberry.gpu.render.mapped.CopyShape;
 import dev.goldberry.natives.sdl.gpu.SdlGpuDevice;
 import dev.goldberry.natives.sdl.gpu.SdlGpuFence;
-import dev.goldberry.natives.sdl.gpu.SdlGpuRegion;
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuTextureFormat;
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuTextureUsage;
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuTransferUsage;
+import dev.goldberry.natives.sdl.gpu.buffer.SdlGpuTransferUsage;
+import dev.goldberry.natives.sdl.gpu.texture.SdlGpuRegion;
+import dev.goldberry.natives.sdl.gpu.texture.SdlGpuTextureFormat;
+import dev.goldberry.natives.sdl.gpu.texture.SdlGpuTextureUsage;
 
 /// What a frame's upload costs the UI thread, per path, and how long until the
 /// GPU has copied it: D6's first number.

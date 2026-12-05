@@ -2,6 +2,8 @@ package dev.goldberry.natives.vulkan;
 
 import java.lang.foreign.MemorySegment;
 
+import dev.goldberry.natives.vulkan.result.VulkanException;
+
 /// What the generated holders in `…vulkan.calls` share beyond their handle:
 /// each is called through the address the loader resolved for an instance or
 /// a device, which is never null, and a failed crossing becomes a

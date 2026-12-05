@@ -7,9 +7,9 @@ import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 import dev.goldberry.natives.sdl.gpu.SdlGpuDevice;
-import dev.goldberry.natives.sdl.gpu.SdlGpuRegion;
 import dev.goldberry.natives.sdl.gpu.SdlGpuTransferBuffer;
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuTransferUsage;
+import dev.goldberry.natives.sdl.gpu.buffer.SdlGpuTransferUsage;
+import dev.goldberry.natives.sdl.gpu.texture.SdlGpuRegion;
 
 /// The staging memory a device's uploads pass through: one transfer buffer,
 /// sized to the largest upload seen and grown by doubling, and cycled.

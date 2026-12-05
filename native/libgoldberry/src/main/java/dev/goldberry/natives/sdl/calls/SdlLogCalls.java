@@ -37,7 +37,7 @@ public record SdlLogCalls(SetLogOutputFunction setLogOutputFunction) {
     /// carries on with SDL logging where it always did; refusing to open a
     /// window because a log line cannot be redirected would be the wrong trade
     /// by some distance. See
-    /// [dev.goldberry.natives.sdl.calls.SdlThemeCalls]
+    /// [dev.goldberry.natives.sdl.desktop.calls.SdlThemeCalls]
     /// for the same shape.
     public static final class SetLogOutputFunction {
 

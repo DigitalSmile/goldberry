@@ -10,10 +10,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.lang.foreign.MemoryLayout;
 import java.lang.foreign.MemoryLayout.PathElement;
 import java.lang.foreign.StructLayout;
-import java.util.Locale;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 
 /// The offsets [WindowsNotifier] writes `NOTIFYICONDATAW` at are the ones the
 /// 64-bit Windows SDK lays it out with — checked here against the structure
@@ -86,11 +87,10 @@ class WindowsNotifierLayoutTest {
     }
 
     @Test
+    @DisabledOnOs(OS.WINDOWS)
     @DisplayName("is not offered off Windows")
     void onlyOnWindows() {
-        if (!System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("win")) {
-            assertTrue(WindowsNotifier.open().isEmpty());
-            assertTrue(WindowsTaskbar.open().isEmpty());
-        }
+        assertTrue(WindowsNotifier.open().isEmpty());
+        assertTrue(WindowsTaskbar.open().isEmpty());
     }
 }

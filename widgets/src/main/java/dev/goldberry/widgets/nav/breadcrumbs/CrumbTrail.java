@@ -17,7 +17,7 @@ import dev.goldberry.widget.style.Styled;
 /// What a [Breadcrumbs] draws: the row itself.
 ///
 /// `breadcrumbs` as a **CSS type** is this node and not the stateful one above
-/// it, which is [dev.goldberry.widgets.panel.tabs.TabStrip]'s
+/// it, which is [dev.goldberry.widgets.panel.tabs.strip.TabStrip]'s
 /// arrangement and its reason — two `breadcrumbs` nodes nested in the cascade
 /// would take every rule twice.
 ///

@@ -7,7 +7,7 @@ import org.jspecify.annotations.Nullable;
 /// Where the ring is inside the box, and which slice a point is on.
 ///
 /// The donut's answer to
-/// [dev.goldberry.widgets.data.linechart.PlotGeometry], and it
+/// [dev.goldberry.widgets.data.linechart.geometry.PlotGeometry], and it
 /// is simpler in one way that is worth naming: **a ring needs no text metrics.**
 /// An axis chart's geometry depends on the shaped y labels, so it can only be
 /// worked out inside the painter and has to be left somewhere for the pointer to

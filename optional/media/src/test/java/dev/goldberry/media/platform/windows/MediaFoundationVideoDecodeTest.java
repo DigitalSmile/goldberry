@@ -22,6 +22,8 @@ import dev.goldberry.media.codec.PixelFormat;
 import dev.goldberry.media.codec.Received;
 import dev.goldberry.media.codec.VideoFrame;
 import dev.goldberry.media.platform.fixtures.Fixtures;
+import dev.goldberry.media.platform.windows.decoder.MediaFoundationVideoProvider;
+import dev.goldberry.media.platform.windows.ffm.MfGuids;
 
 /// Media Foundation decoding the fixtures, against FFmpeg's own decoder.
 ///

@@ -138,14 +138,17 @@ public record Border(Line top, Line right, Line bottom, Line left) {
             return width > 0 && (argb >>> 24) != 0;
         }
 
+        /// Returns this border line with a new width in logical pixels.
         public Line width(double value) {
             return new Line(value, argb, style);
         }
 
+        /// Returns this border line with a new colour in straight ARGB.
         public Line argb(int value) {
             return new Line(width, value, style);
         }
 
+        /// Returns this border line with a new stroke pattern.
         public Line style(Style value) {
             return new Line(width, argb, value);
         }

@@ -2,7 +2,7 @@ package dev.goldberry.gpu;
 
 import java.util.Objects;
 
-import dev.goldberry.natives.sdl.gpu.SdlGpuPipelineDescription;
+import dev.goldberry.natives.sdl.gpu.pipeline.SdlGpuPipelineDescription;
 
 /// A pipeline's stencil test, the same for front and back faces: the pass's
 /// [stencil reference][RenderPass#setStencilReference] compared with a

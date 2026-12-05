@@ -1,6 +1,6 @@
 package dev.goldberry.gpu.render;
 
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuShaderStage;
+import dev.goldberry.natives.sdl.gpu.shader.SdlGpuShaderStage;
 
 /// The toolkit's shaders: one per file in `src/main/shaders`, compiled by
 /// `:optional:gpu:compileShaders` into SPIR-V, DXIL and MSL.

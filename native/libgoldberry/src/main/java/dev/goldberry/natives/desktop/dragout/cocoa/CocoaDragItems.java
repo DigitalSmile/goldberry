@@ -21,8 +21,6 @@ import dev.goldberry.natives.desktop.macos.ObjC;
 ///
 /// Main thread, inside an autorelease pool: what is made here is autoreleased
 /// or handed to an array that is.
-///
-/// UNVERIFIED: written against AppKit's documentation.
 public final class CocoaDragItems {
 
     /// `setDraggingFrame:contents:`: an `NSRect` by value and an object.

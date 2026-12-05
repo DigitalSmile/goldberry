@@ -17,17 +17,13 @@ import org.slf4j.Logger;
 import dev.goldberry.log.Logs;
 import dev.goldberry.natives.NativeLibrary;
 import dev.goldberry.natives.layout.Layouts;
-import dev.goldberry.natives.sdl.calls.SdlClipboardCalls;
-import dev.goldberry.natives.sdl.calls.SdlDisplayCalls;
 import dev.goldberry.natives.sdl.calls.SdlEventCalls;
-import dev.goldberry.natives.sdl.calls.SdlPowerCalls;
-import dev.goldberry.natives.sdl.calls.SdlSurfaceCalls;
-import dev.goldberry.natives.sdl.calls.SdlThemeCalls;
-import dev.goldberry.natives.sdl.calls.SdlWaylandCalls;
-import dev.goldberry.natives.sdl.calls.SdlWindowCalls;
 import dev.goldberry.natives.sdl.desktop.SdlPowerInfo;
 import dev.goldberry.natives.sdl.desktop.SdlPowerState;
 import dev.goldberry.natives.sdl.desktop.SdlSystemTheme;
+import dev.goldberry.natives.sdl.desktop.calls.SdlClipboardCalls;
+import dev.goldberry.natives.sdl.desktop.calls.SdlPowerCalls;
+import dev.goldberry.natives.sdl.desktop.calls.SdlThemeCalls;
 import dev.goldberry.natives.sdl.event.SdlEventType;
 import dev.goldberry.natives.sdl.window.NativeWindowHandle;
 import dev.goldberry.natives.sdl.window.SdlFlashOperation;
@@ -35,6 +31,10 @@ import dev.goldberry.natives.sdl.window.SdlIconImage;
 import dev.goldberry.natives.sdl.window.SdlPixelFormat;
 import dev.goldberry.natives.sdl.window.SdlWindowFlag;
 import dev.goldberry.natives.sdl.window.WaylandDragOrigin;
+import dev.goldberry.natives.sdl.window.calls.SdlDisplayCalls;
+import dev.goldberry.natives.sdl.window.calls.SdlSurfaceCalls;
+import dev.goldberry.natives.sdl.window.calls.SdlWaylandCalls;
+import dev.goldberry.natives.sdl.window.calls.SdlWindowCalls;
 import dev.goldberry.natives.x11.XlibCompositing;
 import dev.goldberry.natives.x11.XlibVisuals;
 
@@ -109,6 +109,7 @@ public final class SdlVideo {
         }
     }
 
+    /// Returns the video bindings, loading `libgoldberry` on first use.
     public static SdlVideo get() {
         return Holder.INSTANCE;
     }
@@ -542,6 +543,8 @@ public final class SdlVideo {
         }
     }
 
+    /// Destroys the native window and invalidates its handle. Repeated calls
+    /// for the same handle have no effect.
     public void destroyWindow(SdlWindowHandle window) {
         if (window.isDestroyed()) {
             return;
@@ -551,12 +554,18 @@ public final class SdlVideo {
         sdlWindowCalls.destroyWindow().call(pointer);
     }
 
+    /// Makes a live window visible.
+    ///
+    /// @throws SdlException if SDL rejects the request
     public void showWindow(SdlWindowHandle window) {
         if (!sdlWindowCalls.showWindow().call(window.pointer())) {
             throw new SdlException("SDL_ShowWindow", Sdl.get().lastError());
         }
     }
 
+    /// Changes the title SDL gives to the window manager.
+    ///
+    /// @throws SdlException if SDL rejects the title
     public void setWindowTitle(SdlWindowHandle window, String title) {
         try (var arena = Arena.ofConfined()) {
             if (!sdlWindowCalls.setWindowTitle().call(window.pointer(), arena.allocateFrom(title))) {
@@ -1189,6 +1198,7 @@ public final class SdlVideo {
     /// where a future disagreement between them would have somewhere to live.
     public record SdlSize(int width, int height) {
 
+        /// Creates a size from nonnegative dimensions.
         public SdlSize {
             if (width < 0 || height < 0) {
                 throw new IllegalArgumentException("negative size " + width + "x" + height);

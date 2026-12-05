@@ -16,6 +16,8 @@ import java.util.Properties;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import dev.goldberry.natives.vulkan.layout.VkStructs;
+
 /// The generated layouts against the C compiler's: `vulkan_layout.c`, compiled
 /// against the same headers, wrote every struct's size and alignment and every
 /// field's offset; this holds `VkStructs` to each one.

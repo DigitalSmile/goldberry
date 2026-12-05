@@ -13,6 +13,7 @@ import java.util.stream.Stream;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import dev.goldberry.build.repository.Repository;
 
@@ -26,7 +27,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /// the guide at `goldberry.dev/docs`, and never cites the decision log, whose
 /// pages are read on GitHub and are not where a user wants to land.
 ///
-/// Three rules, each read as text:
+/// Four rules, each read as text:
 ///
 /// - no record number in a Java, Gradle or workflow source, outside the test
 ///   that manages the log;
@@ -52,19 +53,14 @@ class SourceDocsTest {
 
     private static final String PROJECT_PATH = "(?:(?:optional|native|tooling)/)?[^/]+";
 
-    /// A build's output or Gradle's state, at the root or in a module. Matched on
-    /// the path from the root and not on the whole path, which would also take
-    /// any package called `build` -- this module's own, `dev.goldberry.build`.
-    private static final Pattern OUTPUT = Pattern.compile("(?:" + PROJECT_PATH + "/)?(build|\\.gradle)/");
-
-    /// The sources that may name a working document: the tests whose subject is
-    /// one, which read the testing notes and hold them to the build.
+    /// The local recipe check reads the testing notes. This test uses example
+    /// filenames to check which references the guard recognizes.
     private static final Set<String> MAY_NAME = Set.of(
             "tooling/build-logic/src/test/java/dev/goldberry/build/analysis/CodeQlSuiteTest.java",
-            "tooling/build-logic/src/test/java/dev/goldberry/build/benchmark/BenchmarkLaneTest.java");
+            "tooling/build-logic/src/test/java/dev/goldberry/build/book/SourceDocsTest.java");
 
     /// A working document under `docs/`, named by file.
-    private static final Pattern WORKING_DOCUMENT = Pattern.compile("\\bdocs/[a-z0-9-]+\\.md\\b");
+    private static final Pattern WORKING_DOCUMENT = Pattern.compile("\\bdocs/[A-Za-z0-9-]+\\.md\\b");
 
     /// A module applies the publishing conventions, so its javadoc is shipped.
     private static final Pattern PUBLISHED = Pattern.compile("id\\s+'goldberry\\.publish'");
@@ -147,21 +143,19 @@ class SourceDocsTest {
     }
 
     @Test
-    @DisplayName("is read in every source, this module's too, and never in a build's output")
+    @DisplayName("recognizes working documents with uppercase names")
+    void recognizesUppercaseWorkingDocuments() {
+        assertAll(
+                () -> assertTrue(WORKING_DOCUMENT.matcher("See `docs/TODO.md`.").find()),
+                () -> assertTrue(WORKING_DOCUMENT.matcher("See `docs/ARCHITECTURE.md`.").find()),
+                () -> assertFalse(WORKING_DOCUMENT.matcher("https://goldberry.dev/docs/applications.html").find()));
+    }
+
+    @Test
+    @DisplayName("is read in every project's sources, including the included build")
     void readsEverySource() {
         var sourcePaths = sources().stream().map(SourceDocsTest::relative).toList();
         assertAll(
-                () -> assertTrue(SourceDocsTest.isOutput("build/reports/x.java")),
-                () -> assertTrue(SourceDocsTest.isOutput("core/build/generated/sources/x.java")),
-                () -> assertTrue(SourceDocsTest.isOutput("optional/media/build/generated/sources/x.java")),
-                () -> assertTrue(SourceDocsTest.isOutput("native/libgoldberry/build/generated/sources/x.java")),
-                () -> assertTrue(SourceDocsTest.isOutput("tooling/assets/build/generated/sources/x.java")),
-                () -> assertTrue(SourceDocsTest.isOutput(".gradle/assets/x.java")),
-                () -> assertTrue(SourceDocsTest.isOutput("tooling/build-logic/.gradle/x.java")),
-                () -> assertFalse(SourceDocsTest.isOutput(
-                        "tooling/build-logic/src/test/java/dev/goldberry/build/book/SourceDocsTest.java")),
-                () -> assertFalse(
-                        SourceDocsTest.isOutput("tooling/build-logic/src/main/groovy/goldberry.java-conventions.gradle")),
                 () -> assertTrue(
                         sourcePaths.stream().anyMatch(MAY_CITE::contains),
                         "the walk does not reach build-logic's own sources"),
@@ -189,6 +183,20 @@ class SourceDocsTest {
     }
 
     @Test
+    @DisplayName("ignores source-shaped paths in workspace metadata and build output")
+    void ignoresNonProjectTrees(@TempDir Path root) throws IOException {
+        var project = root.resolve("example");
+        var source = project.resolve("src/test/java/WidgetTest.java");
+        var metadata = root.resolve(".agents/src/main/java/Temporary.java");
+        var generated = project.resolve("build/generated/Generated.java");
+        for (var file : List.of(source, metadata, generated)) {
+            Files.createDirectories(file.getParent());
+            Files.createFile(file);
+        }
+        assertEquals(List.of(source), sources(root, List.of(project)));
+    }
+
+    @Test
     @DisplayName("of a published package points at the guide")
     void everyPublishedPackageLinksTheGuide() {
         var unlinked = new TreeSet<String>();
@@ -206,30 +214,30 @@ class SourceDocsTest {
     /// Every Java file in every module's source sets, plus the Gradle scripts and
     /// the workflows: the files whose comments a reader of the repository meets.
     private static List<Path> sources() {
-        var root = Repository.root();
-        try (Stream<Path> files = Files.walk(root)) {
-            return files.filter(Files::isRegularFile)
-                    .filter(file -> {
-                        var relative = root.relativize(file).toString().replace('\\', '/');
-                        return !isOutput(relative)
-                                && (isJavaSource(relative) || isGradleScript(relative) || isWorkflow(relative));
-                    })
-                    .sorted()
-                    .toList();
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
+        return sources(Repository.root(), Repository.projectDirectories());
+    }
+
+    private static List<Path> sources(Path root, List<Path> projects) {
+        var projectFiles = projects.stream().flatMap(project -> Stream.concat(
+                Stream.of(project.resolve("build.gradle"), project.resolve("settings.gradle")),
+                filesUnder(project.resolve("src"))));
+        return Stream.of(
+                        Stream.of(root.resolve("build.gradle"), root.resolve("settings.gradle")),
+                        filesUnder(root.resolve(".github/workflows")),
+                        projectFiles)
+                .flatMap(files -> files)
+                .filter(Files::isRegularFile)
+                .filter(file -> {
+                    var relative = root.relativize(file).toString().replace('\\', '/');
+                    return isJavaSource(relative) || isGradleScript(relative) || isWorkflow(relative);
+                })
+                .sorted()
+                .toList();
     }
 
     /// The Java sources only, where a guide link is a doc comment's.
     private static List<Path> javaSources() {
         return sources().stream().filter(file -> file.toString().endsWith(".java")).toList();
-    }
-
-    /// Whether `relative`, from the root, is under a build's output or Gradle's
-    /// state rather than a source.
-    static boolean isOutput(String relative) {
-        return OUTPUT.matcher(relative).lookingAt();
     }
 
     /// `<module>/src/<set>/java/**.java`, in any source set of any module.
@@ -254,14 +262,18 @@ class SourceDocsTest {
                 .filter(module -> PUBLISHED.matcher(read(module.resolve("build.gradle"))).find())
                 .map(module -> module.resolve("src/main/java"))
                 .filter(Files::isDirectory)
-                .flatMap(SourceDocsTest::packageInfosUnder)
+                .flatMap(SourceDocsTest::filesUnder)
+                .filter(file -> file.getFileName().toString().equals("package-info.java"))
                 .sorted()
                 .toList();
     }
 
-    private static Stream<Path> packageInfosUnder(Path sourceRoot) {
+    private static Stream<Path> filesUnder(Path sourceRoot) {
+        if (!Files.isDirectory(sourceRoot)) {
+            return Stream.empty();
+        }
         try (Stream<Path> files = Files.walk(sourceRoot)) {
-            return files.filter(file -> file.getFileName().toString().equals("package-info.java")).toList().stream();
+            return files.filter(Files::isRegularFile).toList().stream();
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }

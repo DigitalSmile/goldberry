@@ -17,8 +17,8 @@ import org.junit.jupiter.api.Test;
 import dev.goldberry.natives.NativeLibraryRequirement;
 import dev.goldberry.natives.yoga.measure.MeasuredSize;
 import dev.goldberry.natives.yoga.style.Edge;
-import dev.goldberry.natives.yoga.style.FlexDirection;
 import dev.goldberry.natives.yoga.style.StyleLength;
+import dev.goldberry.natives.yoga.style.flex.FlexDirection;
 
 /// The measure callback driven by a real layout pass.
 ///

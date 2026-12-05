@@ -25,6 +25,8 @@ import java.util.Objects;
 /// @param stride bytes per row, which may exceed `width * 4`
 public record SdlTrayIcon(ByteBuffer pixels, int width, int height, int stride) {
 
+    /// Uses the remaining direct pixels at the given stride. Each dimension
+    /// must be positive, and the final row may omit trailing padding.
     public SdlTrayIcon {
         Objects.requireNonNull(pixels, "pixels");
         if (width <= 0 || height <= 0) {

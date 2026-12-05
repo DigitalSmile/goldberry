@@ -16,22 +16,28 @@ import java.util.Set;
 ///
 /// Read more: [The native boundary](https://goldberry.dev/docs/overview/architecture.html#the-native-boundary).
 public enum SdlSubsystem {
+    /// Audio playback and capture.
     AUDIO(0x00000010),
 
     /// Windowing and displays. SDL requires this one on the main thread.
     VIDEO(0x00000020),
 
+    /// Joystick devices.
     JOYSTICK(0x00000200),
 
+    /// Force-feedback devices.
     HAPTIC(0x00001000),
 
+    /// Game controllers with mapped buttons and axes.
     GAMEPAD(0x00002000),
 
     /// The event queue. Implied by most of the others.
     EVENTS(0x00004000),
 
+    /// Motion and other device sensors.
     SENSOR(0x00008000),
 
+    /// Camera devices and capture.
     CAMERA(0x00010000);
 
     private final int bit;

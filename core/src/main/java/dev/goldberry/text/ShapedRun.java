@@ -92,6 +92,7 @@ public final class ShapedRun {
         return new ShapedRun(glyphIds, clusters, advances.clone(), yAdvances, xOffsets, yOffsets);
     }
 
+    /// The number of glyphs in this shaped run.
     public int length() {
         return glyphIds.length;
     }

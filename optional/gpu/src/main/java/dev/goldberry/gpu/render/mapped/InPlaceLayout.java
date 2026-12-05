@@ -4,7 +4,7 @@ import java.util.List;
 import java.util.Objects;
 
 import dev.goldberry.gpu.render.staging.UploadAlignment;
-import dev.goldberry.natives.sdl.gpu.SdlGpuRegion;
+import dev.goldberry.natives.sdl.gpu.texture.SdlGpuRegion;
 
 /// How a raster painted in place is laid out on a driver, and what is copied
 /// out of it.

@@ -107,6 +107,7 @@ public final class ElementTree {
         return textSelection;
     }
 
+    /// The mounted root element of this tree.
     public Element root() {
         return root;
     }
@@ -159,6 +160,7 @@ public final class ElementTree {
     /// only written to when tracing is on.
     private final FrameTrace trace = new FrameTrace();
 
+    /// The counters and traversal measurements for this tree's frame.
     public FrameTrace trace() {
         return trace;
     }

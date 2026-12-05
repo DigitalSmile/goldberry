@@ -11,10 +11,11 @@ import dev.goldberry.natives.sdl.SdlEventBuffer;
 import dev.goldberry.natives.sdl.SdlSubsystem;
 import dev.goldberry.natives.sdl.SdlVideo;
 import dev.goldberry.natives.sdl.SdlWindowHandle;
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuFilter;
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuTextureFormat;
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuTextureUsage;
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuTransferUsage;
+import dev.goldberry.natives.sdl.gpu.buffer.SdlGpuTransferUsage;
+import dev.goldberry.natives.sdl.gpu.sampler.SdlGpuFilter;
+import dev.goldberry.natives.sdl.gpu.texture.SdlGpuRegion;
+import dev.goldberry.natives.sdl.gpu.texture.SdlGpuTextureFormat;
+import dev.goldberry.natives.sdl.gpu.texture.SdlGpuTextureUsage;
 import dev.goldberry.natives.sdl.window.SdlWindowFlag;
 
 /// The present measurements the GPU work began with: what a frame costs on

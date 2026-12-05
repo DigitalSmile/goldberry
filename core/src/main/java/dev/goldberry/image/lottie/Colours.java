@@ -4,6 +4,7 @@ import java.util.ArrayList;
 
 import org.jspecify.annotations.Nullable;
 
+import dev.goldberry.image.lottie.model.Shape;
 import dev.goldberry.paint.Gradient;
 
 /// A Lottie colour or gradient as the painter's: `0xAARRGGBB`, and a

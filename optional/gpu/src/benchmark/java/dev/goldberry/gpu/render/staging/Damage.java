@@ -2,7 +2,7 @@ package dev.goldberry.gpu.render.staging;
 
 import java.util.List;
 
-import dev.goldberry.natives.sdl.gpu.SdlGpuRegion;
+import dev.goldberry.natives.sdl.gpu.texture.SdlGpuRegion;
 
 /// How much of a frame changed: the three amounts the plan measures, as
 /// rectangles that start on odd pixels, as a caret's or a list row's do.

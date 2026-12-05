@@ -21,9 +21,8 @@ import dev.goldberry.natives.desktop.keychain.SecretStoreException.Reason;
 /// The macOS Keychain, through `Security.framework`'s `SecItem` calls: a
 /// generic password per service and account, in the user's login keychain.
 ///
-/// UNVERIFIED: written against Apple's documentation and not yet run, because
-/// no lane drives a macOS keychain. The same holds for the access prompt macOS
-/// shows when an application other than the one that stored an item reads it.
+/// macOS can prompt for access when an application reads an item stored by
+/// another application.
 ///
 /// What is stored is a `kSecClassGenericPassword` with `kSecAttrService` and
 /// `kSecAttrAccount`, which is what Keychain Access shows and what

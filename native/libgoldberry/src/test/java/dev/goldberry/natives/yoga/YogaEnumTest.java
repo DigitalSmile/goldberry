@@ -15,9 +15,9 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
-import dev.goldberry.natives.yoga.style.Direction;
 import dev.goldberry.natives.yoga.style.Edge;
 import dev.goldberry.natives.yoga.style.YogaEnum;
+import dev.goldberry.natives.yoga.style.flex.Direction;
 
 /// The Java side of Yoga's enums.
 ///

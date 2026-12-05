@@ -28,6 +28,7 @@ public record DamageRect(int x, int y, int width, int height) {
         return new DamageRect(0, 0, size.width(), size.height());
     }
 
+    /// Whether there are no pixels to repaint in this rectangle.
     public boolean isEmpty() {
         return width == 0 || height == 0;
     }

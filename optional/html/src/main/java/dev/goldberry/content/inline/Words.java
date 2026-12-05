@@ -8,8 +8,8 @@ import java.util.Set;
 
 import org.jspecify.annotations.Nullable;
 
-import dev.goldberry.content.select.Word;
-import dev.goldberry.content.select.WordMinter;
+import dev.goldberry.content.select.word.Word;
+import dev.goldberry.content.select.word.WordMinter;
 import dev.goldberry.widget.Widget;
 import dev.goldberry.widget.attr.Attributes;
 

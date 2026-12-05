@@ -10,6 +10,7 @@ import dev.goldberry.widget.State;
 import dev.goldberry.widget.Widget;
 import dev.goldberry.widget.attr.Attributed;
 import dev.goldberry.widget.attr.Attributes;
+import dev.goldberry.widgets.core.image.animation.AnimationState;
 
 /// A moving picture, playing: [ImageView]'s moving sibling.
 ///

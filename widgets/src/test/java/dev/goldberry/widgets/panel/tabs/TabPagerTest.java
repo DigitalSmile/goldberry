@@ -28,6 +28,7 @@ import dev.goldberry.widget.WidgetRenderer;
 import dev.goldberry.widget.attr.Attributes;
 import dev.goldberry.widgets.Controls;
 import dev.goldberry.widgets.controls.TestFont;
+import dev.goldberry.widgets.panel.tabs.strip.TabPager;
 
 /// A tab strip wider than its window has a chevron at each end.
 class TabPagerTest {

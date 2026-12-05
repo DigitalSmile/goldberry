@@ -44,6 +44,7 @@ public enum SdlTrayEntryFlag {
         this.bit = bit;
     }
 
+    /// The bit for this flag in an `SDL_TrayEntryFlags` mask.
     public long bit() {
         return bit;
     }

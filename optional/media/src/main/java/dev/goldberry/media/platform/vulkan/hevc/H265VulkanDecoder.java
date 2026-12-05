@@ -30,19 +30,19 @@ import dev.goldberry.media.codec.PixelFormat;
 import dev.goldberry.media.platform.vulkan.CodecDecoder;
 import dev.goldberry.media.platform.vulkan.HostPictures;
 import dev.goldberry.media.platform.vulkan.StreamSignal;
-import dev.goldberry.media.platform.vulkan.VideoCapabilities;
-import dev.goldberry.media.platform.vulkan.VideoClaim;
 import dev.goldberry.media.platform.vulkan.VideoDevice;
-import dev.goldberry.media.platform.vulkan.VideoProfile;
 import dev.goldberry.media.platform.vulkan.VideoSession;
-import dev.goldberry.media.platform.vulkan.VulkanCodec;
-import dev.goldberry.natives.vulkan.Structs;
-import dev.goldberry.natives.vulkan.VkConstants;
-import dev.goldberry.natives.vulkan.VkStructs;
-import dev.goldberry.natives.vulkan.VkStructs.StdVideoDecodeH265PictureInfo;
-import dev.goldberry.natives.vulkan.VkStructs.StdVideoDecodeH265PictureInfoFlags;
-import dev.goldberry.natives.vulkan.VkStructs.StdVideoDecodeH265ReferenceInfo;
-import dev.goldberry.natives.vulkan.VkStructs.StdVideoDecodeH265ReferenceInfoFlags;
+import dev.goldberry.media.platform.vulkan.profile.VideoCapabilities;
+import dev.goldberry.media.platform.vulkan.profile.VideoClaim;
+import dev.goldberry.media.platform.vulkan.profile.VideoProfile;
+import dev.goldberry.media.platform.vulkan.profile.VulkanCodec;
+import dev.goldberry.natives.vulkan.layout.Structs;
+import dev.goldberry.natives.vulkan.layout.VkConstants;
+import dev.goldberry.natives.vulkan.layout.VkStructs;
+import dev.goldberry.natives.vulkan.layout.VkStructs.StdVideoDecodeH265PictureInfo;
+import dev.goldberry.natives.vulkan.layout.VkStructs.StdVideoDecodeH265PictureInfoFlags;
+import dev.goldberry.natives.vulkan.layout.VkStructs.StdVideoDecodeH265ReferenceInfo;
+import dev.goldberry.natives.vulkan.layout.VkStructs.StdVideoDecodeH265ReferenceInfoFlags;
 
 /// HEVC on Vulkan Video: an `hvcC` stream's access units, one picture a
 /// packet, each told to the decode with its order count and reference picture

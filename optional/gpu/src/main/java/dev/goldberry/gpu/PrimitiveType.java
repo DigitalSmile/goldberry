@@ -1,6 +1,6 @@
 package dev.goldberry.gpu;
 
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuPrimitiveType;
+import dev.goldberry.natives.sdl.gpu.pipeline.SdlGpuPrimitiveType;
 
 /// How a pipeline assembles vertices into what it rasterizes.
 public enum PrimitiveType {

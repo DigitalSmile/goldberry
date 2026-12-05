@@ -698,14 +698,17 @@ public final class PointerRouter {
         }
     }
 
+    /// The element under the pointer, or null when no element is hovered.
     public @Nullable Element hovered() {
         return hovered;
     }
 
+    /// The element holding the current press, or null when there is none.
     public @Nullable Element pressed() {
         return pressed;
     }
 
+    /// The element holding keyboard focus, or null when there is none.
     public @Nullable Element focused() {
         return focused;
     }
@@ -1375,6 +1378,7 @@ public final class PointerRouter {
         return Optional.ofNullable(textSelecting.active());
     }
 
+    /// Sets the tree root used to enumerate keyboard focus stops.
     public void focusRoot(Element root) {
         this.focusRoot = root;
     }

@@ -42,7 +42,7 @@ import dev.goldberry.widgets.panel.calendar.DateSelection;
 ///
 /// ```
 /// date-picker           this node. Stateful, styles nothing, holds the text
-/// └── date-picker       [dev.goldberry.widgets.form.parts.PickerField]
+/// └── date-picker       [dev.goldberry.widgets.form.parts.picker.PickerField]
 ///     ├── text-input    the field, which is a real `text-input`
 ///     └── picker-toggle the affordance that opens the grid
 /// ```

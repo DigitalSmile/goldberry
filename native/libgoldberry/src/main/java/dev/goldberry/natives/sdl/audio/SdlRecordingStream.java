@@ -13,7 +13,7 @@ import dev.goldberry.natives.layout.Layouts;
 import dev.goldberry.natives.sdl.Sdl;
 import dev.goldberry.natives.sdl.SdlException;
 import dev.goldberry.natives.sdl.SdlSubsystem;
-import dev.goldberry.natives.sdl.calls.SdlAudioCalls;
+import dev.goldberry.natives.sdl.media.calls.SdlAudioCalls;
 
 /// One SDL audio stream on a recording device, giving interleaved 32-bit float:
 /// `goldberry-mic`'s recording.
@@ -22,9 +22,9 @@ import dev.goldberry.natives.sdl.calls.SdlAudioCalls;
 /// count asked for; [#read] takes what is there. What crosses is values: a
 /// direct [ByteBuffer] the samples are copied into, and frame counts.
 ///
-/// Opening one initialises SDL's audio subsystem and closing it quits it again,
-/// as [SdlAudioStream] does. Every method is safe from any thread: SDL locks
-/// each stream.
+/// A stream acquires a reference to SDL's audio subsystem and releases it on
+/// [#close()]. Wait for other caller threads to finish using the stream before
+/// closing it.
 ///
 /// Read more: [The native boundary](https://goldberry.dev/docs/overview/architecture.html#the-native-boundary).
 public final class SdlRecordingStream implements AutoCloseable {

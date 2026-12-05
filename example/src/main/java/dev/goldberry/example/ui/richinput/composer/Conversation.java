@@ -3,7 +3,7 @@ package dev.goldberry.example.ui.richinput.composer;
 import java.net.URI;
 import java.util.List;
 
-import dev.goldberry.example.ui.richinput.MarkedWriter;
+import dev.goldberry.example.ui.richinput.documents.MarkedWriter;
 import dev.goldberry.example.ui.richinput.suggest.Contacts;
 import dev.goldberry.example.ui.richinput.suggest.Directories;
 import dev.goldberry.text.mark.MarkKind;

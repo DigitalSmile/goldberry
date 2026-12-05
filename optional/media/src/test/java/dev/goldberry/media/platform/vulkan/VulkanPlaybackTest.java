@@ -15,6 +15,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 import dev.goldberry.media.HardwareDecoding;
+import dev.goldberry.media.MediaNativesRequirement;
 import dev.goldberry.media.MediaPlayer;
 import dev.goldberry.media.PlaybackState;
 import dev.goldberry.media.PlayerStatus;
@@ -27,8 +28,8 @@ import dev.goldberry.media.io.MemoryIO;
 import dev.goldberry.media.io.Source;
 import dev.goldberry.media.platform.fixtures.Fixtures;
 
-/// A `MediaPlayer` playing through Vulkan Video, end to end, on a machine
-/// whose GPU decodes; skipped on one without.
+/// A `MediaPlayer` playing through Vulkan Video with the Media native library
+/// installed and a GPU that decodes the fixture's format.
 @DisplayName("MediaPlayer with Vulkan Video")
 class VulkanPlaybackTest {
 
@@ -77,6 +78,7 @@ class VulkanPlaybackTest {
     @CsvSource({"clip-h264-full-709.mp4, 160, 90, 160", "clip-hevc-256.mp4, 256, 144, 960"})
     @DisplayName("a file plays to the end on the GPU's decoder, which the status names")
     void playsToTheEnd(String name, int width, int height, long lastMillis) {
+        MediaNativesRequirement.enforce();
         var provider = new VulkanVideoProvider(VulkanVideoProvider.Policy.ALL);
         try (var demuxer = Fixtures.demux(name)) {
             var track = demuxer.info().defaultTrack(MediaType.VIDEO).orElseThrow();

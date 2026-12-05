@@ -19,12 +19,12 @@ import java.util.stream.Stream;
 
 import dev.goldberry.natives.Downcalls;
 import dev.goldberry.natives.Upcalls;
-import dev.goldberry.natives.desktop.dragout.X11EventHook;
-import dev.goldberry.natives.desktop.dragout.XlibXdnd;
 import dev.goldberry.natives.desktop.dragout.cocoa.CocoaDraggingSource;
 import dev.goldberry.natives.desktop.dragout.ole.OleDataObject;
 import dev.goldberry.natives.desktop.dragout.ole.OleDropSource;
 import dev.goldberry.natives.desktop.dragout.ole.OleFormatEnumerator;
+import dev.goldberry.natives.desktop.dragout.x11.X11EventHook;
+import dev.goldberry.natives.desktop.dragout.x11.XlibXdnd;
 import dev.goldberry.natives.desktop.macos.MacMenuBar;
 import dev.goldberry.natives.desktop.macos.MacNotifier;
 import dev.goldberry.natives.desktop.notify.WindowsNotifier;
@@ -129,7 +129,7 @@ public final class ForeignSurface {
             "dev.goldberry.natives.desktop.shortcuts.XlibHotkeys",
             "dev.goldberry.natives.desktop.shortcuts.WindowsHotkeys",
             "dev.goldberry.natives.desktop.shortcuts.CarbonHotkeys",
-            "dev.goldberry.natives.desktop.dragout.XlibXdnd",
+            XlibXdnd.class.getName(),
             "dev.goldberry.natives.desktop.windows.Win32GlobalMemory",
             "dev.goldberry.natives.desktop.dragout.ole.OleCalls",
             "dev.goldberry.natives.desktop.dragout.ole.OleDataObject",

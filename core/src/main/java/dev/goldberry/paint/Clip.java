@@ -122,10 +122,12 @@ public record Clip(double left, double top, double right, double bottom) {
         return x >= left && x < right && y >= top && y < bottom;
     }
 
+    /// The horizontal extent of the clipping rectangle.
     public double width() {
         return right - left;
     }
 
+    /// The vertical extent of the clipping rectangle.
     public double height() {
         return bottom - top;
     }

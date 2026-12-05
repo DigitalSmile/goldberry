@@ -102,18 +102,22 @@ public record Modifiers(int mask) {
         return mods;
     }
 
+    /// Whether Shift is held.
     public boolean shift() {
         return has(Mod.SHIFT);
     }
 
+    /// Whether Control is held.
     public boolean control() {
         return has(Mod.CTRL);
     }
 
+    /// Whether Alt is held.
     public boolean alt() {
         return has(Mod.ALT);
     }
 
+    /// Whether the platform's Meta modifier is held.
     public boolean meta() {
         return has(Mod.META);
     }

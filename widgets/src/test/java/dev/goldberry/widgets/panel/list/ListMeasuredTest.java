@@ -45,6 +45,7 @@ import dev.goldberry.widgets.core.scroll.Scroll;
 import dev.goldberry.widgets.core.scroll.ScrollAnchor;
 import dev.goldberry.widgets.core.scroll.ScrollAxis;
 import dev.goldberry.widgets.core.scroll.ScrollController;
+import dev.goldberry.widgets.panel.list.measure.MeasuredRow;
 import dev.goldberry.widgets.text.Text;
 
 /// A list virtualized over [RowHeights] — rows that are not all one height,

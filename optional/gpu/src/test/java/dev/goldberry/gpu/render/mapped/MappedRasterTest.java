@@ -19,8 +19,8 @@ import org.junit.jupiter.api.Timeout;
 
 import dev.goldberry.gpu.render.staging.UploadAlignment;
 import dev.goldberry.natives.sdl.gpu.SdlGpuCommandBuffer;
-import dev.goldberry.natives.sdl.gpu.SdlGpuRegion;
 import dev.goldberry.natives.sdl.gpu.SdlGpuTexture;
+import dev.goldberry.natives.sdl.gpu.texture.SdlGpuRegion;
 import dev.goldberry.render.model.PhysicalSize;
 
 /// The raster's bookkeeping, with the GPU replaced by a copy whose fence the

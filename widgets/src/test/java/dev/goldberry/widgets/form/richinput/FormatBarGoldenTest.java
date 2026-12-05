@@ -20,6 +20,8 @@ import dev.goldberry.widget.ElementTree;
 import dev.goldberry.widget.WidgetRenderer;
 import dev.goldberry.widgets.Controls;
 import dev.goldberry.widgets.controls.TestFont;
+import dev.goldberry.widgets.form.richinput.format.FormatBar;
+import dev.goldberry.widgets.form.richinput.format.FormatPopups;
 
 /// The stock formatting bar with bold on: eight icon buttons on the popover's
 /// surface, the lit one on the selection's wash.

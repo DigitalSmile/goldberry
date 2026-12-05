@@ -15,7 +15,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import dev.goldberry.example.ui.gallery.Documents;
-import dev.goldberry.example.ui.gallery.Summaries;
+import dev.goldberry.example.ui.gallery.cards.Summaries;
 import dev.goldberry.kdl.KdlNode;
 import dev.goldberry.kdl.KdlParser;
 import dev.goldberry.kdl.KdlValue;

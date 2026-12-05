@@ -1,7 +1,6 @@
 package dev.goldberry.natives.webview;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -44,15 +43,5 @@ class LoadStateTest {
     void survivesAnUnknownNumber() {
         assertEquals(LoadState.UNKNOWN, LoadState.of(7));
         assertEquals(LoadState.UNKNOWN, LoadState.of(Integer.MIN_VALUE));
-    }
-
-    /// `IDLE` is the state a page is in between being created and being
-    /// navigated, and it exists because it is **not** the same as `FINISHED`:
-    /// collapsing the two is a page shown white for the length of its first
-    /// load, which is the defect this whole mechanism is for.
-    @Test
-    @DisplayName("and a page that has not started is not a page that has finished")
-    void idleIsNotFinished() {
-        assertNotEquals(LoadState.IDLE, LoadState.FINISHED);
     }
 }

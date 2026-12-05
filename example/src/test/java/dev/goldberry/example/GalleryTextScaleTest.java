@@ -54,14 +54,6 @@ import dev.goldberry.widgets.Widgets;
 /// simply stops is not, and neither is a control laid out past the window.
 /// [TextScaleAudit] is the rule; this file is every screen it is pointed at,
 /// plus the narrow window.
-///
-/// ## Why there is no picture
-///
-/// A golden of every screen at 150% would pin every one of those per-label
-/// decisions at once, in a form nobody reviews, before anybody had taken one —
-/// which is exactly what `TODO.md` warned against. It would also cost a PNG per
-/// screen swept at every display scale, which is a third axis not worth paying
-/// for twice.
 class GalleryTextScaleTest {
 
     /// Prints what every screen measured at both scales, passing or not.

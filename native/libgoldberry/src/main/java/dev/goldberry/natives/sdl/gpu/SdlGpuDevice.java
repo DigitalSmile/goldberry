@@ -24,18 +24,22 @@ import dev.goldberry.natives.sdl.Sdl;
 import dev.goldberry.natives.sdl.SdlException;
 import dev.goldberry.natives.sdl.SdlSubsystem;
 import dev.goldberry.natives.sdl.SdlWindowHandle;
-import dev.goldberry.natives.sdl.calls.SdlGpuPipelineCalls;
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuAddressMode;
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuBlend;
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuBufferUsage;
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuFilter;
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuPresentMode;
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuSampleCount;
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuShaderFormat;
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuTextureFormat;
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuTextureType;
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuTextureUsage;
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuTransferUsage;
+import dev.goldberry.natives.sdl.gpu.buffer.SdlGpuBufferUsage;
+import dev.goldberry.natives.sdl.gpu.buffer.SdlGpuTransferUsage;
+import dev.goldberry.natives.sdl.gpu.calls.SdlGpuPipelineCalls;
+import dev.goldberry.natives.sdl.gpu.pipeline.SdlGpuBlend;
+import dev.goldberry.natives.sdl.gpu.pipeline.SdlGpuPipelineDescription;
+import dev.goldberry.natives.sdl.gpu.presentation.SdlGpuPresentMode;
+import dev.goldberry.natives.sdl.gpu.sampler.SdlGpuAddressMode;
+import dev.goldberry.natives.sdl.gpu.sampler.SdlGpuFilter;
+import dev.goldberry.natives.sdl.gpu.sampler.SdlGpuSamplerDescription;
+import dev.goldberry.natives.sdl.gpu.shader.SdlGpuComputeCode;
+import dev.goldberry.natives.sdl.gpu.shader.SdlGpuShaderCode;
+import dev.goldberry.natives.sdl.gpu.shader.SdlGpuShaderFormat;
+import dev.goldberry.natives.sdl.gpu.texture.SdlGpuSampleCount;
+import dev.goldberry.natives.sdl.gpu.texture.SdlGpuTextureFormat;
+import dev.goldberry.natives.sdl.gpu.texture.SdlGpuTextureType;
+import dev.goldberry.natives.sdl.gpu.texture.SdlGpuTextureUsage;
 
 /// An SDL GPU device: Metal on macOS, Direct3D 12 on Windows, Vulkan elsewhere,
 /// or whichever the options name.

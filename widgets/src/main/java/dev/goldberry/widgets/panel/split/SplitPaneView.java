@@ -53,7 +53,7 @@ import dev.goldberry.widget.style.Styled;
 ///                      anchor — a supplier because it is read at press time
 /// @param onDrag        a new offset in pixels
 /// @param onNudge       a step along the axis, and whether it is a page
-/// @param onCollapse    `Enter` on a collapsible split
+/// @param onCollapse    a request to toggle collapse from the divider
 record SplitPaneView(
         SplitAxis axis,
         double position,
@@ -73,14 +73,8 @@ record SplitPaneView(
         void by(double steps, boolean page);
     }
 
-    /// How thick the divider is, in logical pixels.
-    ///
-    /// Written here rather than taken from the stylesheet because the first
-    /// pane's width is computed against it: a divider whose CSS width disagreed
-    /// with this number would put the second pane's edge that many pixels out,
-    /// silently. The stylesheet sets the same number and `SplitPaneTest` pins
-    /// them together — the same bargain `Menus` makes with
-    /// `--gb-menu-item-height`, and the same reason it is not a token.
+    /// Divider thickness in logical pixels, shared by [SplitDivider] and the
+    /// calculation of the space available to the panes.
     static final float DIVIDER = 6;
 
     /// Written out so that the parameters taking null for a default can say so.

@@ -1,6 +1,6 @@
 package dev.goldberry.gpu;
 
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuIndexSize;
+import dev.goldberry.natives.sdl.gpu.vertex.SdlGpuIndexSize;
 
 /// How wide each index in an index buffer is.
 public enum IndexFormat {

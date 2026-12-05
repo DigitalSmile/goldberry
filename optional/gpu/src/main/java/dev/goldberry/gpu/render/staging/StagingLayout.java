@@ -4,7 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
-import dev.goldberry.natives.sdl.gpu.SdlGpuRegion;
+import dev.goldberry.natives.sdl.gpu.texture.SdlGpuRegion;
 
 /// Where an upload's regions go in staging memory, and how much of it they
 /// take: each region's rows one after another at its [pitch][UploadAlignment#pitch],

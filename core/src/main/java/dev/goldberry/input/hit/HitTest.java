@@ -228,6 +228,7 @@ public final class HitTest {
             return LogicalRect.of(left, top, width, height);
         }
 
+        /// Whether the window-coordinate point hits this region after clipping and transforms.
         public boolean contains(float x, float y) {
             // The clip first, and in the **frame's** coordinates rather than the
             // box's. A row scrolled out of its viewport is still laid out where
@@ -254,6 +255,7 @@ public final class HitTest {
     /// the box was laid out in, is inside it.
     @FunctionalInterface
     public interface Shape {
+        /// Whether the point is inside the shape, in the box's layout coordinates.
         boolean contains(double x, double y);
     }
 

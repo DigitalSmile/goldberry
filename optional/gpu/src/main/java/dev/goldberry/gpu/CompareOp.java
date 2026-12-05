@@ -1,6 +1,6 @@
 package dev.goldberry.gpu;
 
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuCompareOp;
+import dev.goldberry.natives.sdl.gpu.pipeline.SdlGpuCompareOp;
 
 /// How a depth test compares a fragment's depth with the depth target's.
 public enum CompareOp {

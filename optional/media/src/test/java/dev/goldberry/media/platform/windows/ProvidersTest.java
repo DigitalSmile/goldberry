@@ -25,6 +25,10 @@ import dev.goldberry.media.codec.CodecId;
 import dev.goldberry.media.codec.DecoderRequest;
 import dev.goldberry.media.codec.Rational;
 import dev.goldberry.media.codec.TrackParams;
+import dev.goldberry.media.platform.windows.decoder.MediaFoundationAudioProvider;
+import dev.goldberry.media.platform.windows.decoder.MediaFoundationVideoProvider;
+import dev.goldberry.media.platform.windows.ffm.MediaFoundation;
+import dev.goldberry.media.platform.windows.ffm.MfGuids;
 
 /// What the Media Foundation providers claim, from requests made up here: no
 /// native library, and for the refusals no Windows either.

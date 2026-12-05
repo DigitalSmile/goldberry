@@ -11,15 +11,15 @@ import dev.goldberry.gpu.render.ShaderLibrary;
 import dev.goldberry.natives.sdl.gpu.SdlGpuCommandBuffer;
 import dev.goldberry.natives.sdl.gpu.SdlGpuDevice;
 import dev.goldberry.natives.sdl.gpu.SdlGpuGraphicsPipeline;
-import dev.goldberry.natives.sdl.gpu.SdlGpuLoad;
-import dev.goldberry.natives.sdl.gpu.SdlGpuRegion;
 import dev.goldberry.natives.sdl.gpu.SdlGpuSampler;
 import dev.goldberry.natives.sdl.gpu.SdlGpuShader;
-import dev.goldberry.natives.sdl.gpu.SdlGpuTarget;
 import dev.goldberry.natives.sdl.gpu.SdlGpuTexture;
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuBlend;
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuFilter;
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuTextureFormat;
+import dev.goldberry.natives.sdl.gpu.pipeline.SdlGpuBlend;
+import dev.goldberry.natives.sdl.gpu.render.SdlGpuLoad;
+import dev.goldberry.natives.sdl.gpu.render.SdlGpuTarget;
+import dev.goldberry.natives.sdl.gpu.sampler.SdlGpuFilter;
+import dev.goldberry.natives.sdl.gpu.texture.SdlGpuRegion;
+import dev.goldberry.natives.sdl.gpu.texture.SdlGpuTextureFormat;
 import dev.goldberry.render.model.PhysicalRect;
 
 /// The composite pass of a window:

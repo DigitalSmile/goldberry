@@ -13,6 +13,8 @@ import dev.goldberry.widget.State;
 import dev.goldberry.widget.Widget;
 import dev.goldberry.widgets.core.presence.Phase;
 import dev.goldberry.widgets.core.scroll.ScrollScope;
+import dev.goldberry.widgets.overlay.tour.layer.TourStop;
+import dev.goldberry.widgets.overlay.tour.layer.TourVeil;
 
 /// Which stop a [Tour] is showing, and how it moves between them.
 final class TourState extends State<Tour> {

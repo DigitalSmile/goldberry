@@ -10,7 +10,7 @@ import org.jspecify.annotations.Nullable;
 /// A code is negative when it is a failure (the severity bit), and shown the way
 /// the SDK headers name it (`winerror.h`, `mferror.h`) with its hexadecimal
 /// value, so a log line can be searched for.
-final class HResult {
+public final class HResult {
 
     /// `S_OK`.
     static final int S_OK = 0;
@@ -23,41 +23,41 @@ final class HResult {
     /// `E_NOINTERFACE`: `QueryInterface` for an interface the object lacks.
     static final int E_NOINTERFACE = 0x8000_4002;
     /// `E_FAIL`.
-    static final int E_FAIL = 0x8000_4005;
+    public static final int E_FAIL = 0x8000_4005;
     /// `E_INVALIDARG`.
-    static final int E_INVALIDARG = 0x8007_0057;
+    public static final int E_INVALIDARG = 0x8007_0057;
     /// `RPC_E_CHANGED_MODE`: `CoInitializeEx` on a thread already initialised as
     /// a single-threaded apartment. Media Foundation works from one.
-    static final int RPC_E_CHANGED_MODE = 0x8001_0106;
+    public static final int RPC_E_CHANGED_MODE = 0x8001_0106;
 
     /// `MF_E_INVALIDMEDIATYPE`: a transform that does not take the type offered.
     static final int MF_E_INVALIDMEDIATYPE = 0xC00D_36B4;
     /// `MF_E_NOTACCEPTING`: a transform holding output that has to be taken
     /// first.
-    static final int MF_E_NOTACCEPTING = 0xC00D_36B5;
+    public static final int MF_E_NOTACCEPTING = 0xC00D_36B5;
     /// `MF_E_NO_MORE_TYPES`: the end of a transform's list of types.
-    static final int MF_E_NO_MORE_TYPES = 0xC00D_36B9;
+    public static final int MF_E_NO_MORE_TYPES = 0xC00D_36B9;
     /// `MF_E_ATTRIBUTENOTFOUND`: an attribute the object does not have.
     static final int MF_E_ATTRIBUTENOTFOUND = 0xC00D_36E6;
     /// `MF_E_TRANSFORM_TYPE_NOT_SET`: a transform asked to work before its types
     /// are set.
-    static final int MF_E_TRANSFORM_TYPE_NOT_SET = 0xC00D_6D60;
+    public static final int MF_E_TRANSFORM_TYPE_NOT_SET = 0xC00D_6D60;
     /// `MF_E_TRANSFORM_STREAM_CHANGE`: the output type changed, as when a
     /// decoder reads a stream's size from its first parameter sets.
-    static final int MF_E_TRANSFORM_STREAM_CHANGE = 0xC00D_6D61;
+    public static final int MF_E_TRANSFORM_STREAM_CHANGE = 0xC00D_6D61;
     /// `MF_E_TRANSFORM_NEED_MORE_INPUT`: no output until more input.
-    static final int MF_E_TRANSFORM_NEED_MORE_INPUT = 0xC00D_6D72;
+    public static final int MF_E_TRANSFORM_NEED_MORE_INPUT = 0xC00D_6D72;
 
     private HResult() {}
 
     /// Whether `hr` is a failure: its severity bit is set.
-    static boolean failed(int hr) {
+    public static boolean failed(int hr) {
         return hr < 0;
     }
 
     /// `hr` as the SDK headers name it, with its value in hexadecimal; the value
     /// alone for a code not named here.
-    static String describe(int hr) {
+    public static String describe(int hr) {
         var hex = "0x" + String.format(Locale.ROOT, "%08X", hr);
         var name = name(hr);
         return name != null ? name + " (" + hex + ")" : hex;
@@ -95,21 +95,21 @@ final class HResult {
 
     /// Throws [Failure] when `hr` is a failure. `S_FALSE` and other successes
     /// pass.
-    static void check(String function, int hr) {
+    public static void check(String function, int hr) {
         if (failed(hr)) {
             throw new Failure(function, hr);
         }
     }
 
     /// A call that answered a failure code.
-    static final class Failure extends RuntimeException {
+    public static final class Failure extends RuntimeException {
 
         @Serial
         private static final long serialVersionUID = 1L;
 
         private final int hresult;
 
-        Failure(String function, int hresult) {
+        public Failure(String function, int hresult) {
             super(function + " failed: " + describe(hresult));
             this.hresult = hresult;
         }

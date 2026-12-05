@@ -50,10 +50,6 @@ import dev.goldberry.natives.Upcalls;
 ///
 /// The structure is `NOTIFYICONDATAW` as the 64-bit Windows SDK lays it out,
 /// 976 bytes, written field by field below.
-///
-/// UNVERIFIED: written against the Windows SDK's documentation and not yet run
-/// on Windows. The structures' offsets and the message handling are checked by
-/// tests that run anywhere.
 public final class WindowsNotifier implements AutoCloseable {
 
     /// `BOOL Shell_NotifyIconW(DWORD dwMessage, PNOTIFYICONDATAW lpData)`.

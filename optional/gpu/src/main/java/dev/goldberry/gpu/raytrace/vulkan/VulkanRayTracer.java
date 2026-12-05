@@ -17,9 +17,11 @@ import dev.goldberry.gpu.raytrace.SceneGeometry;
 import dev.goldberry.gpu.raytrace.TraceRequest;
 import dev.goldberry.gpu.raytrace.tier.RayConstants;
 import dev.goldberry.gpu.raytrace.tier.TraceOutput;
-import dev.goldberry.natives.vulkan.Structs;
-import dev.goldberry.natives.vulkan.VkConstants;
-import dev.goldberry.natives.vulkan.VkStructs;
+import dev.goldberry.gpu.raytrace.vulkan.acceleration.AccelerationScene;
+import dev.goldberry.gpu.raytrace.vulkan.pipeline.RayPipeline;
+import dev.goldberry.natives.vulkan.layout.Structs;
+import dev.goldberry.natives.vulkan.layout.VkConstants;
+import dev.goldberry.natives.vulkan.layout.VkStructs;
 
 /// Rays traced in hardware on the [RayDevice]: a pipeline, one command
 /// buffer, a device-local buffer the shaders write the hits into (records, or
@@ -48,7 +50,7 @@ public final class VulkanRayTracer implements AutoCloseable {
 
     /// A tracer on `device`.
     ///
-    /// @throws dev.goldberry.natives.vulkan.VulkanException when the driver
+    /// @throws dev.goldberry.natives.vulkan.result.VulkanException when the driver
     ///                                                      refuses the
     ///                                                      pipeline
     public static VulkanRayTracer open(RayDevice device) {
@@ -63,7 +65,7 @@ public final class VulkanRayTracer implements AutoCloseable {
 
     /// Builds `geometry`'s acceleration structures.
     ///
-    /// @throws dev.goldberry.natives.vulkan.VulkanException when the driver
+    /// @throws dev.goldberry.natives.vulkan.result.VulkanException when the driver
     ///                                                      refuses
     public AccelerationScene build(SceneGeometry geometry) {
         requireOpen();
@@ -76,7 +78,7 @@ public final class VulkanRayTracer implements AutoCloseable {
     ///                                                      places a mesh
     ///                                                      `scene` was not
     ///                                                      built with
-    /// @throws dev.goldberry.natives.vulkan.VulkanException when the driver
+    /// @throws dev.goldberry.natives.vulkan.result.VulkanException when the driver
     ///                                                      refuses
     public void update(AccelerationScene scene, SceneGeometry geometry) {
         requireOpen();
@@ -91,7 +93,7 @@ public final class VulkanRayTracer implements AutoCloseable {
     ///                                                      than the device
     ///                                                      starts rays in one
     ///                                                      dispatch
-    /// @throws dev.goldberry.natives.vulkan.VulkanException when the driver
+    /// @throws dev.goldberry.natives.vulkan.result.VulkanException when the driver
     ///                                                      refuses
     public ByteBuffer trace(AccelerationScene scene, TraceRequest request) {
         var bytes = dispatch(scene, request, TraceOutput.RECORDS);
@@ -106,7 +108,7 @@ public final class VulkanRayTracer implements AutoCloseable {
     /// in shadow.
     ///
     /// @throws IllegalArgumentException                     as [#trace] does
-    /// @throws dev.goldberry.natives.vulkan.VulkanException when the driver
+    /// @throws dev.goldberry.natives.vulkan.result.VulkanException when the driver
     ///                                                      refuses
     public ByteBuffer traceShadows(AccelerationScene scene, TraceRequest request) {
         dispatch(scene, request, TraceOutput.SHADOW_MASK);
@@ -121,7 +123,7 @@ public final class VulkanRayTracer implements AutoCloseable {
     /// the reflected ids.
     ///
     /// @throws IllegalArgumentException                     as [#trace] does
-    /// @throws dev.goldberry.natives.vulkan.VulkanException when the driver
+    /// @throws dev.goldberry.natives.vulkan.result.VulkanException when the driver
     ///                                                      refuses
     public ByteBuffer traceLighting(AccelerationScene scene, LightingRequest request) {
         var bytes = dispatch(

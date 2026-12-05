@@ -13,16 +13,15 @@ package dev.goldberry.natives.webview;
 /// Read more: [The native boundary](https://goldberry.dev/docs/overview/architecture.html#the-native-boundary).
 public enum LoadState {
 
-    /// The shim could not say — an engine that is not WebKit, or a platform
-    /// where this has not been written. Treated as [#FINISHED] by callers, so a
-    /// build that cannot answer behaves as every build did before there was a
-    /// question to ask.
+    /// The shim has no load state to report. The backend treats this as
+    /// [#FINISHED] so that the page can be shown.
     UNKNOWN(-1),
 
     /// Created, and never asked for anything. The state between
     /// `goldberry_webview_create_embedded` and the `navigate` that follows it.
     IDLE(0),
 
+    /// The browser has an active navigation.
     LOADING(1),
 
     /// The last load ended. Not necessarily well: WebKit substitutes an error

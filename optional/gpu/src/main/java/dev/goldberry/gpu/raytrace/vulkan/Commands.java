@@ -8,15 +8,15 @@ import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.util.function.Consumer;
 
-import dev.goldberry.natives.vulkan.Structs;
-import dev.goldberry.natives.vulkan.VkConstants;
-import dev.goldberry.natives.vulkan.VkStructs;
-import dev.goldberry.natives.vulkan.VulkanException;
+import dev.goldberry.natives.vulkan.layout.Structs;
+import dev.goldberry.natives.vulkan.layout.VkConstants;
+import dev.goldberry.natives.vulkan.layout.VkStructs;
+import dev.goldberry.natives.vulkan.result.VulkanException;
 
 /// One command buffer and its fence, recorded, submitted and waited for each
 /// time: a build or a trace is one submission whose results are read the
 /// moment it returns.
-final class Commands implements AutoCloseable {
+public final class Commands implements AutoCloseable {
 
     /// Forever, for `vkWaitForFences`.
     private static final long FOREVER = -1L;
@@ -70,7 +70,7 @@ final class Commands implements AutoCloseable {
     /// when the GPU has run it.
     ///
     /// @throws VulkanException when a call fails, the device lost among them
-    void run(Consumer<MemorySegment> recording) {
+    public void run(Consumer<MemorySegment> recording) {
         if (closed) {
             throw new IllegalStateException("these commands are closed");
         }

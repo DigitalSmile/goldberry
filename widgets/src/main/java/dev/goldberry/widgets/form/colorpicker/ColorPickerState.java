@@ -11,8 +11,8 @@ import dev.goldberry.render.model.LogicalRect;
 import dev.goldberry.widget.BuildContext;
 import dev.goldberry.widget.State;
 import dev.goldberry.widget.Widget;
-import dev.goldberry.widgets.form.parts.PickerField;
-import dev.goldberry.widgets.form.parts.PickerPanel;
+import dev.goldberry.widgets.form.parts.picker.PickerField;
+import dev.goldberry.widgets.form.parts.picker.PickerPanel;
 import dev.goldberry.widgets.form.textinput.TextInput;
 
 /// What a [ColorPicker] holds: the hex in its field, and the hue the hex cannot

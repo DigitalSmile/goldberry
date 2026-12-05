@@ -22,8 +22,6 @@ import dev.goldberry.natives.desktop.macos.MacMenuBar;
 ///
 /// The translation is [#plan], a pure function a test can run without AppKit.
 ///
-/// UNVERIFIED on a Mac: written against AppKit's documentation.
-///
 /// Read more: [Menus and the tray](https://goldberry.dev/docs/components/menus.html#the-macos-menu-bar).
 public final class MacMenuBarProjection implements BackendMenuBar {
 

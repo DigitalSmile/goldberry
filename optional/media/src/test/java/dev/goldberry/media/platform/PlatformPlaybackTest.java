@@ -34,12 +34,12 @@ import dev.goldberry.media.io.MediaIOProvider;
 import dev.goldberry.media.io.MemoryIO;
 import dev.goldberry.media.io.Source;
 import dev.goldberry.media.platform.fixtures.Fixtures;
-import dev.goldberry.media.platform.linux.GStreamerAudioProvider;
-import dev.goldberry.media.platform.linux.GStreamerVideoProvider;
-import dev.goldberry.media.platform.macos.AudioToolboxProvider;
-import dev.goldberry.media.platform.macos.VideoToolboxProvider;
-import dev.goldberry.media.platform.windows.MediaFoundationAudioProvider;
-import dev.goldberry.media.platform.windows.MediaFoundationVideoProvider;
+import dev.goldberry.media.platform.linux.decoder.GStreamerAudioProvider;
+import dev.goldberry.media.platform.linux.decoder.GStreamerVideoProvider;
+import dev.goldberry.media.platform.macos.audio.AudioToolboxProvider;
+import dev.goldberry.media.platform.macos.video.VideoToolboxProvider;
+import dev.goldberry.media.platform.windows.decoder.MediaFoundationAudioProvider;
+import dev.goldberry.media.platform.windows.decoder.MediaFoundationVideoProvider;
 
 /// A `MediaPlayer` playing H.264 and AAC through the platform providers, end to
 /// end: bring-your-own-codec with the operating system's decoders rather than

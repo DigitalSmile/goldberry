@@ -1,6 +1,6 @@
 package dev.goldberry.gpu;
 
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuTextureType;
+import dev.goldberry.natives.sdl.gpu.texture.SdlGpuTextureType;
 
 /// What shape a texture is: what a shader declares it as, and what its layers
 /// and depth mean. [TextureSpec]'s factories choose it.

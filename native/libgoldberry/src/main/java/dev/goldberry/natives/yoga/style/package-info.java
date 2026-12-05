@@ -1,6 +1,6 @@
-/// Yoga's style vocabulary: the enumerations behind CSS's flexbox properties, and a
-/// length as a number and its unit. C constants and plain values that touch no
-/// foreign memory, each enumerator checked against the compiled library.
+/// Yoga's box, overflow and position settings, lengths and constant registry.
+/// Flex direction, wrapping and alignment values live in `style.flex`. The
+/// layout verifier checks the enumerators against the compiled library.
 ///
 /// Exported to `:core` alone. An application sees `:core`'s own layout vocabulary,
 /// which is translated into this one beside the node that needs it.

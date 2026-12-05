@@ -1,22 +1,15 @@
 package dev.goldberry.widget.semantics;
 
-/// What a widget *is*, to something that cannot see it: the closed set of roles a
-/// widget's [Semantics#role()] answers with.
+/// The role a widget reports through [Semantics#role()].
 ///
 /// ```java
 /// @Override public Role role() { return Role.STATUS; }
 /// ```
 ///
-/// The vocabulary is deliberately small and deliberately not ARIA's: these are
-/// the roles this toolkit's own catalogue has, and a role nothing implements is a
-/// promise to an assistive technology that nothing keeps. It grows when a widget
-/// arrives that is genuinely none of these.
-///
-/// Nothing reads the tree yet: no platform API is touched and nothing is exported
-/// to a screen reader. The data is here so that a sweep over the catalogue can
-/// fail on a focusable widget with no role and no name, which is the defect an
-/// accessibility pass otherwise finds late, and so that a bridge to the platform,
-/// when one comes, is an adapter over a role, a name and a set of states.
+/// The roles describe the controls in Goldberry's catalogue. Application tests
+/// can inspect a widget's role and name through the semantics tree, for example
+/// to select a control without depending on its rendered appearance. The
+/// platform screen-reader bridge is on hold.
 ///
 /// Read more:
 /// [Semantics: a role and a name](https://goldberry.dev/docs/guide/writing-a-widget.html#semantics-a-role-and-a-name).
@@ -85,8 +78,7 @@ public enum Role {
     /// Distinct from [#GROUP], and the distinction is the arrows: a group is a
     /// boundary with content in it and says nothing about how the content is
     /// reached, where a grid promises that all four arrow keys mean something and
-    /// that a cell has a position in two axes. [Semantics] has no per-cell
-    /// channel, so a cell's own name is not carried yet.
+    /// that a cell has a position in two axes.
     GRID,
 
     /// A window-like layer over the rest: a dialog, a tour stop.

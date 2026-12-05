@@ -36,6 +36,8 @@ import dev.goldberry.widget.Widget;
 import dev.goldberry.widget.semantics.Role;
 import dev.goldberry.widgets.Controls;
 import dev.goldberry.widgets.Widgets;
+import dev.goldberry.widgets.nav.steps.parts.StepConnector;
+import dev.goldberry.widgets.nav.steps.parts.StepMarker;
 
 /// `steps` — where a process is, as a list.
 ///

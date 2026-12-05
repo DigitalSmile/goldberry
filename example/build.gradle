@@ -165,6 +165,8 @@ def appModule = 'dev.goldberry.example'
 // every other thread.
 // ============================================================================
 tasks.named('test') {
+    // The Capture screen shares the host camera with these live tests.
+    mustRunAfter ':native:libgoldberry:test', ':optional:camera:test'
     useJUnitPlatform { excludeTags 'gpu' }
     // `BookMarkupTest` inflates every kdl sample under book/src. The guide is
     // not on any classpath, so without this line a chapter edited after a green

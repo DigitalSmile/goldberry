@@ -23,6 +23,8 @@ import dev.goldberry.media.codec.DecoderRequest;
 import dev.goldberry.media.codec.Rational;
 import dev.goldberry.media.codec.TrackParams;
 import dev.goldberry.media.platform.PlatformDecoders;
+import dev.goldberry.media.platform.macos.audio.AudioToolboxProvider;
+import dev.goldberry.media.platform.macos.video.VideoToolboxProvider;
 
 /// What the providers claim, from requests made up here: no native library, and
 /// for the refusals no Mac either.

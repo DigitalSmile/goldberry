@@ -150,14 +150,17 @@ class HttpIOTest {
         @Test
         @DisplayName("sends the source's headers with every request")
         void sendsHeaders() throws IOException {
-            server = new TestHttpServer(DATA);
-            open(Source.of(server.uri("clip.bin")).withHeader("X-Goldberry", "brd"), FAST);
-            io.seek(SIZE - 10);
-            readAll(io);
-            assertTrue(server.marks().size() >= 2, server.marks().toString());
-            assertTrue(
-                    server.marks().stream().allMatch("brd"::equals),
-                    server.marks().toString());
+            var small = FAST.withBuffer(4L * ReadAheadCache.CHUNK, 8L * ReadAheadCache.CHUNK);
+            var data = pattern(2_000_000);
+            server = new TestHttpServer(data);
+            open(Source.of(server.uri("clip.bin")).withHeader("X-Goldberry", "brd"), small);
+            var start = data.length - 10;
+            io.seek(start);
+            assertArrayEquals(Arrays.copyOfRange(data, start, data.length), readAll(io));
+            var ranges = server.requests();
+            assertTrue(ranges.contains("bytes=0-") && ranges.contains("bytes=" + start + "-"), ranges::toString);
+            var marks = server.marks();
+            assertTrue(marks.size() >= 2 && marks.stream().allMatch("brd"::equals), marks::toString);
         }
 
         @Test

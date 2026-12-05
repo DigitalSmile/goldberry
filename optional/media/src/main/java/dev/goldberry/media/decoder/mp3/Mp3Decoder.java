@@ -17,9 +17,9 @@ import dev.goldberry.media.codec.Packet;
 import dev.goldberry.media.codec.Received;
 import dev.goldberry.media.codec.SampleFormat;
 import dev.goldberry.media.ffm.MediaLibrary;
-import dev.goldberry.media.ffm.NativeConstants;
-import dev.goldberry.media.ffm.NativeStructs;
 import dev.goldberry.media.ffm.calls.Mp3Calls;
+import dev.goldberry.media.ffm.layout.NativeConstants;
+import dev.goldberry.media.ffm.layout.NativeStructs;
 
 /// An MPEG audio decoder over minimp3: one packet in, one run of interleaved
 /// float samples out, at the rate and channel count the frame's own header

@@ -3,7 +3,7 @@ package dev.goldberry.gpu;
 import java.util.EnumSet;
 import java.util.Set;
 
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuBufferUsage;
+import dev.goldberry.natives.sdl.gpu.buffer.SdlGpuBufferUsage;
 
 /// What a [GpuBuffer] may be used for.
 public enum BufferUsage {

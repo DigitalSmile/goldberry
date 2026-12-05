@@ -3,7 +3,7 @@ package dev.goldberry.example.ui.capture;
 import java.util.List;
 
 import dev.goldberry.example.ui.gallery.GalleryContext;
-import dev.goldberry.example.ui.gallery.Wall;
+import dev.goldberry.example.ui.gallery.cards.Wall;
 import dev.goldberry.widget.BuildContext;
 import dev.goldberry.widget.Widget;
 

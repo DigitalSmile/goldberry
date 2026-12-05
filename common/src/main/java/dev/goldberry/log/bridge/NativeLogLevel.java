@@ -10,10 +10,8 @@ import org.slf4j.Logger;
 /// is the one rung they are all translated onto, so the mapping is decided once
 /// per source and the routing is decided once here.
 ///
-/// It is an enum with the call on it rather than a `switch` at the call site
-/// because there are two call sites and there will be more: a source that
-/// forgets a level is a message that vanishes, and a missing constant here is a
-/// compile error instead.
+/// Each level checks and writes to the corresponding SLF4J level so that all
+/// native sources share the same routing.
 ///
 /// Read more:
 /// [The platform's own libraries](https://goldberry.dev/docs/guide/logging.html#the-platforms-own-libraries).
@@ -47,6 +45,7 @@ public enum NativeLogLevel {
         }
     },
 
+    /// An informational message about normal library operation.
     INFO {
         @Override
         public boolean isEnabled(Logger logger) {
@@ -59,6 +58,7 @@ public enum NativeLogLevel {
         }
     },
 
+    /// Diagnostic detail for investigating library behavior.
     DEBUG {
         @Override
         public boolean isEnabled(Logger logger) {
@@ -71,9 +71,8 @@ public enum NativeLogLevel {
         }
     },
 
-    /// The chattiest rung a native library has. Nothing maps here yet; it exists
-    /// so that a source with six levels has somewhere to put its sixth without
-    /// flattening two of them together.
+    /// The most detailed diagnostics, including SDL trace and verbose messages
+    /// and GLib debug messages.
     TRACE {
         @Override
         public boolean isEnabled(Logger logger) {

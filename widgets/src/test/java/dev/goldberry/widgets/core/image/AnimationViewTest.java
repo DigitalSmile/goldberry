@@ -27,6 +27,9 @@ import dev.goldberry.widget.WidgetRenderer;
 import dev.goldberry.widget.semantics.Role;
 import dev.goldberry.widgets.Controls;
 import dev.goldberry.widgets.controls.TestFont;
+import dev.goldberry.widgets.core.image.animation.AnimationBox;
+import dev.goldberry.widgets.core.image.animation.AnimationFigure;
+import dev.goldberry.widgets.core.image.animation.AnimationPaint;
 
 /// A vector animation playing on the frame loop, driven by a virtual clock.
 class AnimationViewTest {

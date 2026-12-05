@@ -4,7 +4,8 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 import dev.goldberry.example.docs.DocLink;
-import dev.goldberry.example.ui.gallery.ShowcaseCard;
+import dev.goldberry.example.ui.gallery.cards.ShowcaseCard;
+import dev.goldberry.example.ui.richinput.documents.Samples;
 import dev.goldberry.text.mark.Mark;
 import dev.goldberry.text.mark.MarkKind;
 import dev.goldberry.widget.BuildContext;

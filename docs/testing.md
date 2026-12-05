@@ -12,6 +12,12 @@ timers and animations, and give asynchronous tests a hang guard. Use the
 benchmark source set for elapsed time and the test suite for exact results,
 work counts and bounds on resources.
 
+Each test should identify a Goldberry contract and exercise it with an input
+that could expose a regression. Platform and dependency tests cover the toolkit
+boundary, such as a native layout, failure translation or an installed artifact.
+Report an unavailable platform or device as a skip. For a test that can produce
+zero events or frames, require at least one result before checking its contents.
+
 ## 1. Test kinds
 
 ### 1.1 Unit tests (JUnit Jupiter)
@@ -61,6 +67,10 @@ Media and Vector have independent codec and SVG test lanes. Use
 Their workflows pass the corresponding `required` property and run sanitizer
 jobs.
 
+When a build includes the native, Camera and Showcase test tasks, Gradle runs
+them in that order. Their live tests may open the same host camera with
+different formats.
+
 ### 1.5 Performance (JMH and frame budgets)
 
 `./gradlew benchmark` runs the benchmark suites. `./gradlew :core:jmh` runs
@@ -95,6 +105,9 @@ screen-reader bridge is on hold.
 - Published Java modules run Javadoc with doclint during `check`.
   `checkMarkdown` checks trailing whitespace and final newlines, and
   `formatMarkdown` fixes them.
+- Run `python3 tooling/tools/book/guide_links.py` to check Java guide links and
+  source-doc conventions locally. `SourceDocsTest` applies the repository rules
+  during the included-build tests.
 - [CodeQL](../.github/workflows/codeql.yml) and [Qodana](../.github/workflows/qodana.yml)
   run in separate Actions workflows. See the [Qodana section](#qodana--intellijs-inspection-set)
   for its local scan and gate.

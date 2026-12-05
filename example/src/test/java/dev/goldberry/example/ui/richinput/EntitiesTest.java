@@ -7,7 +7,10 @@ import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import dev.goldberry.example.ui.richinput.Entities.Entity;
+import dev.goldberry.example.ui.richinput.documents.Entities;
+import dev.goldberry.example.ui.richinput.documents.Entities.Entity;
+import dev.goldberry.example.ui.richinput.documents.MarkedWriter;
+import dev.goldberry.example.ui.richinput.documents.Samples;
 import dev.goldberry.text.mark.MarkKind;
 import dev.goldberry.text.mark.MarkKind.Style;
 import dev.goldberry.text.mark.MarkedText;

@@ -3,7 +3,7 @@ package dev.goldberry.example.ui.input;
 import java.util.List;
 
 import dev.goldberry.example.docs.DocLink;
-import dev.goldberry.example.ui.gallery.ShowcaseCard;
+import dev.goldberry.example.ui.gallery.cards.ShowcaseCard;
 import dev.goldberry.widget.BuildContext;
 import dev.goldberry.widget.State;
 import dev.goldberry.widget.Widget;

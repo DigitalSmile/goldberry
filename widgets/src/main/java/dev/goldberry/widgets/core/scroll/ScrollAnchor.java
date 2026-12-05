@@ -24,7 +24,7 @@ public enum ScrollAnchor {
     ///
     /// A message arriving while the reader is at the bottom scrolls; one
     /// arriving while they are reading history does not move them. See
-    /// [ScrollStick] for what "at the end" is worth to the nearest pixel.
+    /// `ScrollStick` for what "at the end" is worth to the nearest pixel.
     END;
 
     /// Whether a viewport with this anchor preserves its offset when content is

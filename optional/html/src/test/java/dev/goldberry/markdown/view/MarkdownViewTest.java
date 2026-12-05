@@ -20,8 +20,8 @@ import org.junit.jupiter.api.Test;
 
 import dev.goldberry.bind.Property;
 import dev.goldberry.content.select.ParagraphLine;
-import dev.goldberry.content.select.StyledWords;
-import dev.goldberry.content.select.Word;
+import dev.goldberry.content.select.word.StyledWords;
+import dev.goldberry.content.select.word.Word;
 import dev.goldberry.kdl.KdlParser;
 import dev.goldberry.markdown.Markdown;
 import dev.goldberry.markdown.MarkdownSyntax;

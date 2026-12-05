@@ -10,7 +10,7 @@ import dev.goldberry.example.media.ShowcaseMedia;
 /// directly.
 ///
 /// Read more: [A player](https://goldberry.dev/docs/components/media.html#a-player).
-interface MediaDesk {
+public interface MediaDesk {
 
     /// Opens the bundled sample whose key is `key`, and plays it.
     void open(String key);

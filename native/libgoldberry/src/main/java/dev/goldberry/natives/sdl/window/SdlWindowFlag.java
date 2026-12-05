@@ -77,6 +77,7 @@ public enum SdlWindowFlag {
         this.bit = bit;
     }
 
+    /// The bit for this flag in an `SDL_WindowFlags` mask.
     public long bit() {
         return bit;
     }
@@ -86,6 +87,7 @@ public enum SdlWindowFlag {
         return "SDL_WINDOW_" + name();
     }
 
+    /// Combines the supplied flags into an SDL mask. An empty collection gives zero.
     public static long mask(Collection<SdlWindowFlag> flags) {
         var mask = 0L;
         for (var flag : flags) {

@@ -16,7 +16,7 @@ import java.lang.invoke.MethodHandle;
 ///
 /// Every `create` here follows Core Foundation's Create Rule: the caller owns
 /// the object and gives it to [#release].
-final class CoreFoundation {
+public final class CoreFoundation {
 
     /// `kCFNumberSInt32Type`.
     private static final long NUMBER_SINT32 = 3;
@@ -73,12 +73,12 @@ final class CoreFoundation {
     }
 
     /// `kCFBooleanFalse`.
-    MemorySegment falseValue() {
+    public MemorySegment falseValue() {
         return booleanFalse;
     }
 
     /// Releases `object`. NULL is passed over, where `CFRelease` would crash.
-    void release(MemorySegment object) {
+    public void release(MemorySegment object) {
         if (object.equals(MemorySegment.NULL)) {
             return;
         }
@@ -90,7 +90,7 @@ final class CoreFoundation {
     }
 
     /// A new `CFNumber` holding the 32-bit `value`.
-    MemorySegment number(int value) {
+    public MemorySegment number(int value) {
         try (var arena = Arena.ofConfined()) {
             var result = (MemorySegment) FD_CFNumberCreate.invokeExact(
                     cfNumberCreate, MemorySegment.NULL, NUMBER_SINT32, arena.allocateFrom(JAVA_INT, value));
@@ -101,7 +101,7 @@ final class CoreFoundation {
     }
 
     /// A new `CFArray` of `values`, which it retains.
-    MemorySegment array(MemorySegment... values) {
+    public MemorySegment array(MemorySegment... values) {
         try (var arena = Arena.ofConfined()) {
             var result = (MemorySegment) FD_CFArrayCreate.invokeExact(
                     cfArrayCreate,
@@ -116,7 +116,7 @@ final class CoreFoundation {
     }
 
     /// A new `CFDictionary` of `keys[i]` to `values[i]`, which it retains.
-    MemorySegment dictionary(MemorySegment[] keys, MemorySegment[] values) {
+    public MemorySegment dictionary(MemorySegment[] keys, MemorySegment[] values) {
         if (keys.length != values.length) {
             throw new IllegalArgumentException(keys.length + " keys and " + values.length + " values");
         }
@@ -136,7 +136,7 @@ final class CoreFoundation {
     }
 
     /// Whether `a` and `b` are equal CF objects. False when either is NULL.
-    boolean equal(MemorySegment a, MemorySegment b) {
+    public boolean equal(MemorySegment a, MemorySegment b) {
         if (a.equals(MemorySegment.NULL) || b.equals(MemorySegment.NULL)) {
             return false;
         }

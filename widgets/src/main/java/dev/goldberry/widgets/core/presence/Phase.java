@@ -91,6 +91,7 @@ public final class Phase {
         return duration;
     }
 
+    /// The current arrival, settled or departure phase.
     public Kind kind() {
         return kind;
     }

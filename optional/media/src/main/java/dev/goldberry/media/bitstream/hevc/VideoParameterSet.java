@@ -5,6 +5,9 @@ import java.util.List;
 import java.util.Optional;
 
 import dev.goldberry.media.bitstream.BitReader;
+import dev.goldberry.media.bitstream.hevc.parameters.Hrd;
+import dev.goldberry.media.bitstream.hevc.parameters.ProfileTierLevel;
+import dev.goldberry.media.bitstream.hevc.parameters.SubLayerOrdering;
 
 /// A video parameter set (H.265 §7.3.2.1), as far as a single-layer decoder
 /// reads one.

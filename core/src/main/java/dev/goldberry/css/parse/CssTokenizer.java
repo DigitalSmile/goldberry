@@ -16,21 +16,11 @@ import java.util.Objects;
 /// function call — and a hand-waved tokenizer gets each of them subtly wrong in
 /// a way that only shows up in somebody's stylesheet months later.
 ///
-/// ## What is deferred, and why
-///
-/// - **`url()` unquoted form.** `url(foo.png)` tokenizes by its own rules that no
-///   other function shares. Goldberry has no property that takes a URL yet;
-///   `url("foo.png")` will tokenize as a normal function when one arrives.
-/// - **CDO/CDC (`<!--`, `-->`).** They exist so 1996 browsers could hide CSS
-///   inside HTML comments. There is no such thing here.
-/// - **Unicode ranges.** Only meaningful inside `@font-face`, which the subset
-///   does not have: fonts are resolved through the font book, not by the
-///   stylesheet.
-/// - **`bad-string` / `bad-url` recovery tokens.** The spec emits these so a
-///   browser can carry on; [CssSyntaxException] explains why this does not.
-///
-/// Everything else in the token grammar is here, including escapes and non-ASCII
-/// identifiers.
+/// The tokenizer recognizes escapes and non-ASCII identifiers. It emits
+/// `url()` as a function and leaves the argument to the consumer, for
+/// example the `@font-face` or background image parser. HTML comment
+/// delimiters and Unicode ranges use ordinary tokens. Malformed strings
+/// raise [CssSyntaxException] with a source position.
 ///
 /// Read more: [Styling](https://goldberry.dev/docs/guide/styling.html).
 ///

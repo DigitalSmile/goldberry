@@ -15,6 +15,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import dev.goldberry.vector.VectorNativesRequirement;
+import dev.goldberry.vector.thorvg.library.VectorLibrary;
 
 /// ThorVG through the bare bindings: a document parsed, sized and drawn into
 /// memory Java owns, as `ThorvgPicture` does it, inside the engine's lock as

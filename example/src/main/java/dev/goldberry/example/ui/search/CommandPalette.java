@@ -13,8 +13,10 @@ import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 
 import dev.goldberry.Host;
-import dev.goldberry.example.ui.search.FuzzyMatcher.Span;
-import dev.goldberry.example.ui.search.SearchRanking.Ranked;
+import dev.goldberry.example.ui.search.index.FuzzyMatcher.Span;
+import dev.goldberry.example.ui.search.index.SearchEntry;
+import dev.goldberry.example.ui.search.index.SearchRanking;
+import dev.goldberry.example.ui.search.index.SearchRanking.Ranked;
 import dev.goldberry.example.ui.shell.Reveal;
 import dev.goldberry.input.event.KeyEvent;
 import dev.goldberry.input.key.Mod;

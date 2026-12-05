@@ -6,7 +6,8 @@ import org.jspecify.annotations.Nullable;
 
 import dev.goldberry.Host;
 import dev.goldberry.example.docs.DocLink;
-import dev.goldberry.example.ui.gallery.ShowcaseCard;
+import dev.goldberry.example.ui.drawing.canvas.Ink;
+import dev.goldberry.example.ui.gallery.cards.ShowcaseCard;
 import dev.goldberry.image.Image;
 import dev.goldberry.input.event.KeyEvent;
 import dev.goldberry.input.event.PointerEvent;

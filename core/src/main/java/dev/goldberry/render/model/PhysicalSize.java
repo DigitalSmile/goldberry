@@ -16,10 +16,12 @@ public record PhysicalSize(int width, int height) {
         }
     }
 
+    /// Creates a size in physical pixels.
     public static PhysicalSize of(int width, int height) {
         return new PhysicalSize(width, height);
     }
 
+    /// Whether either pixel dimension is zero.
     public boolean isEmpty() {
         return width == 0 || height == 0;
     }

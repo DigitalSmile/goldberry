@@ -16,17 +16,29 @@ package dev.goldberry.natives.sdl.desktop;
 ///
 /// Read more: [The native boundary](https://goldberry.dev/docs/overview/architecture.html#the-native-boundary).
 public enum SdlSystemCursor {
+    /// Default arrow.
     DEFAULT(0),
+    /// Text selection.
     TEXT(1),
+    /// Waiting for an operation.
     WAIT(2),
+    /// Crosshair for precise pointing.
     CROSSHAIR(3),
+    /// Work in progress while pointing remains available.
     PROGRESS(4),
+    /// Diagonal resizing from northwest to southeast.
     NWSE_RESIZE(5),
+    /// Diagonal resizing from northeast to southwest.
     NESW_RESIZE(6),
+    /// Horizontal resizing.
     EW_RESIZE(7),
+    /// Vertical resizing.
     NS_RESIZE(8),
+    /// Moving in any direction.
     MOVE(9),
+    /// An unavailable action or destination.
     NOT_ALLOWED(10),
+    /// Pointing hand for a selectable item.
     POINTER(11);
 
     private final int value;
@@ -35,6 +47,7 @@ public enum SdlSystemCursor {
         this.value = value;
     }
 
+    /// SDL's `SDL_SystemCursor` value for this shape.
     public int value() {
         return value;
     }

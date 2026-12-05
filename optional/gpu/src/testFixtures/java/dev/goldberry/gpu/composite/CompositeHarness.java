@@ -13,7 +13,7 @@ import dev.goldberry.image.Image;
 import dev.goldberry.natives.sdl.Sdl;
 import dev.goldberry.natives.sdl.gpu.GpuDeviceRequirement;
 import dev.goldberry.natives.sdl.gpu.SdlGpuDevice;
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuTextureFormat;
+import dev.goldberry.natives.sdl.gpu.texture.SdlGpuTextureFormat;
 import dev.goldberry.render.GpuPlacement;
 import dev.goldberry.render.PixelBuffer;
 import dev.goldberry.render.composite.ReadbackSurface;

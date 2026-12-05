@@ -1,16 +1,16 @@
 package dev.goldberry.natives.sdl.gpu;
 
 import dev.goldberry.natives.NativeLibrary;
-import dev.goldberry.natives.sdl.calls.SdlGpuBufferCalls;
-import dev.goldberry.natives.sdl.calls.SdlGpuCommandCalls;
-import dev.goldberry.natives.sdl.calls.SdlGpuComputeCalls;
-import dev.goldberry.natives.sdl.calls.SdlGpuDebugCalls;
-import dev.goldberry.natives.sdl.calls.SdlGpuDeviceCalls;
-import dev.goldberry.natives.sdl.calls.SdlGpuPipelineCalls;
-import dev.goldberry.natives.sdl.calls.SdlGpuRenderPassCalls;
-import dev.goldberry.natives.sdl.calls.SdlGpuResourceCalls;
-import dev.goldberry.natives.sdl.calls.SdlGpuSwapchainCalls;
 import dev.goldberry.natives.sdl.calls.SdlPropertiesCalls;
+import dev.goldberry.natives.sdl.gpu.calls.SdlGpuBufferCalls;
+import dev.goldberry.natives.sdl.gpu.calls.SdlGpuDeviceCalls;
+import dev.goldberry.natives.sdl.gpu.calls.SdlGpuPipelineCalls;
+import dev.goldberry.natives.sdl.gpu.calls.SdlGpuResourceCalls;
+import dev.goldberry.natives.sdl.gpu.calls.SdlGpuSwapchainCalls;
+import dev.goldberry.natives.sdl.gpu.command.calls.SdlGpuCommandCalls;
+import dev.goldberry.natives.sdl.gpu.command.calls.SdlGpuComputeCalls;
+import dev.goldberry.natives.sdl.gpu.command.calls.SdlGpuDebugCalls;
+import dev.goldberry.natives.sdl.gpu.command.calls.SdlGpuRenderPassCalls;
 
 /// The holder records this package calls through, bound once, the first
 /// time anything here is used: the lazy holder idiom every binding class uses.

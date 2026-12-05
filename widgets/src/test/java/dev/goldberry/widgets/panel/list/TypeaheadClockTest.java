@@ -14,6 +14,7 @@ import dev.goldberry.input.event.TextEvent;
 import dev.goldberry.widget.ElementTree;
 import dev.goldberry.widgets.TestHost;
 import dev.goldberry.widgets.panel.Described;
+import dev.goldberry.widgets.panel.list.rows.ListRow;
 
 /// The typeahead **timeout**, which nothing could assert until the clock became
 /// the host's.

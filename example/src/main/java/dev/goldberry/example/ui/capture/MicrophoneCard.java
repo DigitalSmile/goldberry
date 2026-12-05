@@ -17,7 +17,7 @@ import dev.goldberry.Host;
 import dev.goldberry.example.capture.AudioClip;
 import dev.goldberry.example.capture.AudioClipRecorder;
 import dev.goldberry.example.capture.RateMeter;
-import dev.goldberry.example.ui.gallery.ShowcaseCard;
+import dev.goldberry.example.ui.gallery.cards.ShowcaseCard;
 import dev.goldberry.example.ui.media.MediaLines;
 import dev.goldberry.media.MediaPlayer;
 import dev.goldberry.media.PlaybackState;

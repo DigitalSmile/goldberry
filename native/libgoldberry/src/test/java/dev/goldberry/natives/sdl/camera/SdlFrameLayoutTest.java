@@ -9,6 +9,8 @@ import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import dev.goldberry.natives.sdl.camera.format.SdlCameraPixelFormat;
+
 /// Where a camera frame's planes are, from what SDL reports. Pure arithmetic,
 /// so no native library: the cases are the layouts SDL's drivers and its
 /// converter produce.

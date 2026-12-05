@@ -32,9 +32,9 @@ import dev.goldberry.media.codec.Received;
 import dev.goldberry.media.codec.SampleFormat;
 import dev.goldberry.media.codec.TrackParams;
 import dev.goldberry.media.ffm.MediaLibrary;
-import dev.goldberry.media.ffm.NativeConstants;
-import dev.goldberry.media.ffm.NativeStructs;
 import dev.goldberry.media.ffm.calls.FlacCalls;
+import dev.goldberry.media.ffm.layout.NativeConstants;
+import dev.goldberry.media.ffm.layout.NativeStructs;
 
 /// A FLAC decoder over libFLAC's stream decoder: one packet in, one block of
 /// planar integer samples out.

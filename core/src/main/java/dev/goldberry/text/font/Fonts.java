@@ -688,6 +688,7 @@ public final class Fonts implements AutoCloseable {
         return faces.size() + instances.size();
     }
 
+    /// Whether this font book has been closed.
     public boolean isClosed() {
         return closed;
     }

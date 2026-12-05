@@ -12,6 +12,13 @@ import java.util.function.Consumer;
 import org.jspecify.annotations.Nullable;
 
 import dev.goldberry.css.value.Affine;
+import dev.goldberry.image.lottie.model.Composition;
+import dev.goldberry.image.lottie.model.Layer;
+import dev.goldberry.image.lottie.model.Shape;
+import dev.goldberry.image.lottie.model.Transform;
+import dev.goldberry.image.lottie.path.Contour;
+import dev.goldberry.image.lottie.path.Shapes;
+import dev.goldberry.image.lottie.path.Trimming;
 import dev.goldberry.paint.Frame;
 import dev.goldberry.paint.Gradient;
 import dev.goldberry.paint.Path;

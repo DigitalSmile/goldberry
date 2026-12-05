@@ -28,7 +28,7 @@ import dev.goldberry.example.capture.PictureCopies;
 import dev.goldberry.example.capture.RateMeter;
 import dev.goldberry.example.capture.VideoClip;
 import dev.goldberry.example.capture.VideoClipRecorder;
-import dev.goldberry.example.ui.gallery.ShowcaseCard;
+import dev.goldberry.example.ui.gallery.cards.ShowcaseCard;
 import dev.goldberry.example.ui.media.MediaLines;
 import dev.goldberry.media.picture.Picture;
 import dev.goldberry.media.picture.PushedPictures;

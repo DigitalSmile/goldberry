@@ -19,12 +19,12 @@ import dev.goldberry.natives.sdl.Sdl;
 import dev.goldberry.natives.sdl.gpu.GpuDeviceRequirement;
 import dev.goldberry.natives.sdl.gpu.GpuTestLauncher;
 import dev.goldberry.natives.sdl.gpu.SdlGpuDevice;
-import dev.goldberry.natives.sdl.gpu.SdlGpuRegion;
 import dev.goldberry.natives.sdl.gpu.SdlGpuTexture;
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuSampleCount;
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuTextureFormat;
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuTextureUsage;
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuTransferUsage;
+import dev.goldberry.natives.sdl.gpu.buffer.SdlGpuTransferUsage;
+import dev.goldberry.natives.sdl.gpu.texture.SdlGpuRegion;
+import dev.goldberry.natives.sdl.gpu.texture.SdlGpuSampleCount;
+import dev.goldberry.natives.sdl.gpu.texture.SdlGpuTextureFormat;
+import dev.goldberry.natives.sdl.gpu.texture.SdlGpuTextureUsage;
 
 /// Staged uploads on a real device, under each layout: what reaches the
 /// texture is the image's regions, whatever the padding between them.

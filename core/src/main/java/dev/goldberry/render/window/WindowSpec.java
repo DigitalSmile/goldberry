@@ -107,10 +107,12 @@ public record WindowSpec(
         return new WindowSpec(title, size, NO_MINIMUM, true, true, false);
     }
 
+    /// Returns this specification with the requested user-resizing policy.
     public WindowSpec withResizable(boolean value) {
         return new WindowSpec(title, size, minimumSize, value, decorated, maximized, position, display, ownership);
     }
 
+    /// Returns this specification with or without the platform window frame.
     public WindowSpec withDecorated(boolean value) {
         return new WindowSpec(title, size, minimumSize, resizable, value, maximized, position, display, ownership);
     }

@@ -3,9 +3,10 @@ package dev.goldberry.natives.sdl.gpu;
 import java.lang.foreign.MemorySegment;
 import java.util.Optional;
 
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuBlend;
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuSampleCount;
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuTextureFormat;
+import dev.goldberry.natives.sdl.gpu.pipeline.SdlGpuBlend;
+import dev.goldberry.natives.sdl.gpu.pipeline.SdlGpuPipelineDescription;
+import dev.goldberry.natives.sdl.gpu.texture.SdlGpuSampleCount;
+import dev.goldberry.natives.sdl.gpu.texture.SdlGpuTextureFormat;
 
 /// A graphics pipeline: two shaders, how vertices are assembled and read, at
 /// most one colour target of one format with one blend, and an optional depth

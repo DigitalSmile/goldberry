@@ -24,7 +24,7 @@ import java.util.Set;
 /// is a `private static final` constant, linked once, and its address is a
 /// field found in the loaded framework. A constant handle is what lets a native
 /// image compile the call rather than interpret it.
-enum Framework {
+public enum Framework {
     CORE_FOUNDATION("CoreFoundation"),
     CORE_MEDIA("CoreMedia"),
     CORE_VIDEO("CoreVideo"),
@@ -54,7 +54,7 @@ enum Framework {
     ///
     /// @throws IllegalArgumentException when it cannot be opened: not macOS
     @SuppressWarnings("restricted")
-    SymbolLookup open() {
+    public SymbolLookup open() {
         return SymbolLookup.libraryLookup(path(), Arena.global());
     }
 
@@ -62,26 +62,26 @@ enum Framework {
     ///
     /// @throws UnsatisfiedLinkError when the framework does not export it: a macOS
     ///                              older than the bindings need
-    MemorySegment symbol(SymbolLookup lookup, String symbol) {
+    public MemorySegment symbol(SymbolLookup lookup, String symbol) {
         return lookup.find(symbol).orElseThrow(() -> new UnsatisfiedLinkError(name + " does not export " + symbol));
     }
 
     /// The address of `symbol`, or empty on a macOS that does not have it.
-    Optional<MemorySegment> optionalSymbol(SymbolLookup lookup, String symbol) {
+    public Optional<MemorySegment> optionalSymbol(SymbolLookup lookup, String symbol) {
         return lookup.find(symbol);
     }
 
     /// The value of the exported constant `symbol`, a `CFStringRef` or another
     /// pointer: what the variable at the symbol's address holds.
     @SuppressWarnings("restricted")
-    MemorySegment constant(SymbolLookup lookup, String symbol) {
+    public MemorySegment constant(SymbolLookup lookup, String symbol) {
         return symbol(lookup, symbol).reinterpret(ADDRESS.byteSize()).get(ADDRESS, 0);
     }
 
     /// The unbound handle for `descriptor`. The obligation that it matches the C
     /// prototype is the binding's, which writes the prototype beside it.
     @SuppressWarnings("restricted")
-    static MethodHandle link(FunctionDescriptor descriptor) {
+    public static MethodHandle link(FunctionDescriptor descriptor) {
         synchronized (LINKED) {
             LINKED.add(descriptor);
         }
@@ -97,7 +97,7 @@ enum Framework {
 
     /// What a binding raises when the crossing itself fails, rather than the
     /// call answering an error.
-    static IllegalStateException failure(String function, Throwable cause) {
+    public static IllegalStateException failure(String function, Throwable cause) {
         return new IllegalStateException(function + "() failed", cause);
     }
 

@@ -11,10 +11,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.util.HexFormat;
-import java.util.Locale;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 
 /// The parts of [Com] that do not need Windows: a GUID's in-memory bytes and a
 /// vtable read.
@@ -61,10 +62,9 @@ class ComTest {
     }
 
     @Test
+    @DisabledOnOs(OS.WINDOWS)
     @DisplayName("is not offered off Windows")
     void onlyOnWindows() {
-        if (!System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("win")) {
-            assertTrue(Com.open().isEmpty());
-        }
+        assertTrue(Com.open().isEmpty());
     }
 }

@@ -1,7 +1,5 @@
-/// Blend2D's enumerations: composition operators, fill rules, pixel formats,
-/// gradient and stroke shapes, glyph placement types and the rest. They are tables
-/// of C constants that touch no foreign memory, each checked against the compiled
-/// library by the layout verifier.
+/// Blend2D's composition, image, glyph and runtime constants. The layout verifier
+/// checks the constants against the compiled library.
 ///
 /// Split from the wrappers in `…natives.blend2d`, which hold the handles.
 /// Exported to `:core` alone, with the wrappers.

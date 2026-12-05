@@ -23,14 +23,17 @@ public record LogicalRect(LogicalPoint origin, LogicalSize size) {
         Objects.requireNonNull(size, "size");
     }
 
+    /// Creates a rectangle from a top-left origin and extents in logical pixels.
     public static LogicalRect of(float x, float y, float width, float height) {
         return new LogicalRect(new LogicalPoint(x, y), new LogicalSize(width, height));
     }
 
+    /// The x coordinate of the included left edge.
     public float left() {
         return origin.x();
     }
 
+    /// The y coordinate of the included top edge.
     public float top() {
         return origin.y();
     }
@@ -45,10 +48,12 @@ public record LogicalRect(LogicalPoint origin, LogicalSize size) {
         return origin.y() + size.height();
     }
 
+    /// The horizontal extent in logical pixels.
     public float width() {
         return size.width();
     }
 
+    /// The vertical extent in logical pixels.
     public float height() {
         return size.height();
     }

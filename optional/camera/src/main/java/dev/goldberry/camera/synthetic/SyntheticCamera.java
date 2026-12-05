@@ -12,7 +12,7 @@ import dev.goldberry.camera.CameraInfo;
 import dev.goldberry.camera.CameraPosition;
 import dev.goldberry.camera.CameraStatus;
 import dev.goldberry.camera.backend.CameraFeed;
-import dev.goldberry.camera.backend.PlanePool;
+import dev.goldberry.camera.backend.frame.PlanePool;
 import dev.goldberry.media.codec.VideoFrame;
 import dev.goldberry.media.picture.Picture;
 

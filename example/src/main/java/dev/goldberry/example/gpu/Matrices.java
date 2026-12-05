@@ -4,8 +4,8 @@ package dev.goldberry.example.gpu;
 /// their vertex shaders read the floats: a point is a column, multiplied on the
 /// right.
 ///
-/// An application's own, as a renderer's maths is: `:gpu` hands a renderer a
-/// device and a frame, and leaves the scene to it.
+/// Scene renderers supply these transforms to the shaders they record through
+/// `goldberry-gpu`.
 public final class Matrices {
 
     private Matrices() {}

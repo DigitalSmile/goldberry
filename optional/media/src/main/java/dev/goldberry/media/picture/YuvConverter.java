@@ -9,7 +9,7 @@ import dev.goldberry.media.MediaException;
 import dev.goldberry.media.codec.VideoFrame;
 import dev.goldberry.media.ffm.MediaLibrary;
 import dev.goldberry.media.ffm.MediaNatives;
-import dev.goldberry.media.ffm.calls.YuvCalls;
+import dev.goldberry.media.ffm.calls.yuv.YuvCalls;
 import dev.goldberry.media.picture.hdr.ToneCurve;
 import dev.goldberry.media.picture.hdr.ToneMapper;
 

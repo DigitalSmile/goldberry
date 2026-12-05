@@ -18,6 +18,8 @@ import dev.goldberry.example.model.forms.FormsModel;
 import dev.goldberry.example.ui.gallery.Gallery;
 import dev.goldberry.example.ui.gallery.Section;
 import dev.goldberry.example.ui.richinput.composer.ComposerCard;
+import dev.goldberry.example.ui.richinput.documents.ClipboardCard;
+import dev.goldberry.example.ui.richinput.documents.ConvertCard;
 import dev.goldberry.offscreen.Offscreen;
 import dev.goldberry.offscreen.Session;
 import dev.goldberry.text.mark.MarkedText;

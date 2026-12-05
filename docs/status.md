@@ -18,6 +18,78 @@ lists guide changes and decisions queued for the next release.
 The earlier milestone log records implementation history and the original
 measurements. [Status at the module reorganization](https://github.com/DigitalSmile/goldberry/blob/a6d3aaededb60120f7d3658ddf3dfbf4202c5ca6/docs/status.md)
 
+## Package granularity and CI follow-up
+
+Core, native bindings, widgets, optional modules and the Showcase now have
+smaller implementation packages. The number of production packages with more
+than eight type files fell from 86 to 36. Published types keep their existing
+names. Focused tests, imports, service descriptors and native metadata follow
+the implementation. [Package decision](snapshot/adr/0771-java-packages-follow-implementation-responsibilities.md)
+
+The Snapshot run on `c3ee6214` reported stale repository checks and the Format
+Bar and pinned-header images covered by the [source audit](#java-source-and-test-audit).
+The macOS HTTP header test also relied on seeking to a position that might
+already be cached. It now forces a second range request. The Windows asset
+download test now gives the headers time to arrive before it checks the
+stalled body. [Snapshot run](https://github.com/DigitalSmile/goldberry/actions/runs/47538829270)
+
+Source documentation checks now inspect Gradle project source directories and
+the workflow directory. This avoids workspace metadata that can disappear
+while verification is running. The Vulkan playback test also checks for the
+Media native library before playing fixtures on a Vulkan-capable host.
+
+The Snapshot Java command `build checkLicenses checkMarkdown` passed locally
+on JDK 25 with the core, Media and Vector native library paths set as absent.
+It ran PMD 7.30.0, Javadoc, Spotless, the two Media classpaths and 441
+included-build tests. The asset timeout and Media range-header tests passed.
+
+The installed Linux libraries passed the JDK 25 suites with 15,634 cases, 161
+skips and zero failures. The dedicated offscreen suites passed 40 native and
+185 toolkit GPU cases. The Showcase painted three frames on the module path.
+
+Maven Central responded with HTTP 429 during Qodana's dependency resolution
+and the previous Nightly's SpotBugs dependency resolution. These hosted jobs
+need a new run to verify recovery. [Qodana](https://github.com/DigitalSmile/goldberry/actions/runs/47538829151) ·
+[Nightly](https://github.com/DigitalSmile/goldberry/actions/runs/47520583387)
+
+## Java source and test audit
+
+The audit inventoried 4,318 Java files across 17 projects and 407 production
+packages. It used the JDK 25 compiler tree for source and test discovery and
+CodeGraph to trace callers before edits. The documentation fixes cover public
+contracts, stale guide and build references, and the asset tooling's command
+line and I/O behavior. Every exported production type has Javadoc. The
+source-doc check now catches uppercase filenames such as `docs/TODO.md`.
+
+SDL GPU call tables and the X11 and Wayland drag-out implementations have
+dedicated packages. Their module visibility, native-image initialization and
+foreign call metadata follow the moved types.
+[ADR-0770](snapshot/adr/0770-native-protocols-and-gpu-call-tables-have-own-packages.md)
+
+The test audit inventoried 11,075 test and benchmark annotations and checked
+duplicates, conditional tests and assertions without a Goldberry subject.
+Caret and divider checks now inspect the widget's rendered boxes. Platform
+fallback checks report skips, and decode checks require a frame. Stale guards
+for the removed benchmark inventory and the old CodeQL command were updated
+with the current build workflow in view.
+
+SDL disk capture can consume the input file while delivery is paused. The
+native test checks a contiguous run of samples from the observed phase, and
+the microphone integration checks the signal through listener and pull APIs.
+The refreshed Format Bar goldens differ inside Lucide's updated link icon.
+The pinned-header test uses a virtual clock to fix the scrollbar's fade phase
+before taking its picture. The three Gradle test tasks that open the camera
+run in order when they are part of the same build.
+
+On JDK 25 with the Linux libraries, Gradle recorded 15,631 test cases, 137
+skips and zero failures. Javadoc, Spotless and Markdown checks passed. The
+guide-link checker passed for the changed Java sources, the mdBook build
+succeeded, and all 23 site and book Node tests passed. The Showcase painted
+three frames on the module path. The renderer-free run skipped all 44 selected
+caret and split-pane cases. A parallel Gradle dry run confirmed the camera task
+order. The offscreen lavapipe suites passed 40 native and 185 toolkit GPU
+cases.
+
 ## Documentation and static analysis audit
 
 The documentation audit removed delivered plans and dated investigations.

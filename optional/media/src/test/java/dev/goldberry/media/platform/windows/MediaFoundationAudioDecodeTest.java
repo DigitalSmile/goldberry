@@ -24,6 +24,8 @@ import dev.goldberry.media.codec.MediaType;
 import dev.goldberry.media.codec.Received;
 import dev.goldberry.media.codec.SampleFormat;
 import dev.goldberry.media.platform.fixtures.Fixtures;
+import dev.goldberry.media.platform.windows.decoder.MediaFoundationAudioProvider;
+import dev.goldberry.media.platform.windows.ffm.MfGuids;
 
 /// Media Foundation decoding the audio fixtures. Runs on Windows only.
 ///

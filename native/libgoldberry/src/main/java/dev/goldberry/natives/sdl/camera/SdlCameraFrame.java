@@ -6,6 +6,8 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.Optional;
 
+import dev.goldberry.natives.sdl.camera.format.SdlCameraPixelFormat;
+
 /// One frame lent by an [SdlCamera]: SDL's surface, read in place.
 ///
 /// [#pixels()] is a read-only view of the driver's buffer, valid on the thread

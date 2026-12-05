@@ -26,7 +26,7 @@ import dev.goldberry.natives.webview.WebviewLibrary;
 
 /// The image arguments this module ships, held to the module itself.
 ///
-/// `native-image.properties` is the one file in `:natives` that nothing compiles,
+/// `native-image.properties` is the one file in `:native:libgoldberry` that nothing compiles,
 /// nothing runs and nothing else reads: it is a list of package names typed out
 /// by hand, consumed only by a tool that is not part of this build. So it drifted.
 /// `md4c.calls` and `webp.calls` were added to the module and never added here,

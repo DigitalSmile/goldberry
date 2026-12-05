@@ -113,18 +113,22 @@ public record Transitions(Map<Animatable, Timing> byProperty, Lists lists) {
             return new Lists(names, durations, easings, delays);
         }
 
+        /// Returns these transition lists with the given property names.
         public Lists properties(List<String> value) {
             return new Lists(value, durations, easings, delays);
         }
 
+        /// Returns these transition lists with the given durations in milliseconds.
         public Lists durations(List<Double> value) {
             return new Lists(properties, value, easings, delays);
         }
 
+        /// Returns these transition lists with the given timing functions.
         public Lists easings(List<Easing> value) {
             return new Lists(properties, durations, value, delays);
         }
 
+        /// Returns these transition lists with the given start delays in milliseconds.
         public Lists delays(List<Double> value) {
             return new Lists(properties, durations, easings, value);
         }
@@ -219,6 +223,7 @@ public record Transitions(Map<Animatable, Timing> byProperty, Lists lists) {
             this.cssName = cssName;
         }
 
+        /// The CSS property name accepted by transition declarations.
         public String cssName() {
             return cssName;
         }

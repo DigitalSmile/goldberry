@@ -11,6 +11,7 @@ import dev.goldberry.paint.Box;
 import dev.goldberry.widget.Widget;
 import dev.goldberry.widget.style.Paints;
 import dev.goldberry.widget.style.Styled;
+import dev.goldberry.widgets.core.scroll.viewport.ScrollThumb;
 
 /// One axis's scrollbar — the overlay bar, its track and the thumb in it.
 ///

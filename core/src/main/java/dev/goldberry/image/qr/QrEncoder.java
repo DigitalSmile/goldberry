@@ -2,6 +2,9 @@ package dev.goldberry.image.qr;
 
 import java.util.Objects;
 
+import dev.goldberry.image.qr.encoding.Bits;
+import dev.goldberry.image.qr.encoding.ReedSolomon;
+
 /// The QR code encoder: from a payload to a [QrMatrix], following ISO/IEC 18004.
 ///
 /// ```java

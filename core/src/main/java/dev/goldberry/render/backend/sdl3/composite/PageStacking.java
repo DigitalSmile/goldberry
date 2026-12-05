@@ -1,0 +1,40 @@
+package dev.goldberry.render.backend.sdl3.composite;
+
+import dev.goldberry.render.window.NativeHandle;
+
+/// Whether a window with a page embedded in it can go on presenting through
+/// the GPU, by the window system the page was embedded under.
+///
+/// What decides it is which of the two shows on top: the page's native view or
+/// the swapchain the GPU presents into. That answer differs per window system,
+/// so it is given per window system here:
+///
+///   - **X11: the page.** It is a child X window of SDL's, and the server
+///     stacks a child above its parent's contents and clips the parent's
+///     presents against it, the Vulkan swapchain's included. Measured on this
+///     project's Linux machine under XWayland.
+///   - **Cocoa: the page.** SDL inserts its Metal view beneath the other content
+///     subviews on each claim. The web shim places the `WKWebView` above it.
+///   - **Win32: unmeasured**, like the rest of the Win32 embedding: a WebView2
+///     child `HWND` over a flip-model swapchain.
+///
+/// An unmeasured platform stays on the CPU, where the answer is known.
+public sealed interface PageStacking {
+
+    /// The page shows above the swapchain, so the window keeps the GPU.
+    record AboveTheSwapchain() implements PageStacking {}
+
+    /// Not known to, so the window presents on the CPU from now on.
+    ///
+    /// @param reason why, phrased for the log
+    record NeedsTheCpu(String reason) implements PageStacking {}
+
+    /// How a page embedded under `kind` stacks against a swapchain.
+    static PageStacking of(NativeHandle.Kind kind) {
+        return switch (kind) {
+            case X11, COCOA -> new AboveTheSwapchain();
+            case WIN32 ->
+                new NeedsTheCpu("a page is embedded in it, and a swapchain's stacking against it is unmeasured");
+        };
+    }
+}

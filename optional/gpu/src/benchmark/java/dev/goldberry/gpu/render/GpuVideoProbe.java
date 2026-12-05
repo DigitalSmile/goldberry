@@ -14,14 +14,14 @@ import dev.goldberry.natives.sdl.SdlSubsystem;
 import dev.goldberry.natives.sdl.SdlVideo;
 import dev.goldberry.natives.sdl.SdlWindowHandle;
 import dev.goldberry.natives.sdl.gpu.SdlGpuDevice;
-import dev.goldberry.natives.sdl.gpu.SdlGpuLoad;
-import dev.goldberry.natives.sdl.gpu.SdlGpuRegion;
 import dev.goldberry.natives.sdl.gpu.SdlGpuTexture;
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuBlend;
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuFilter;
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuTextureFormat;
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuTextureUsage;
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuTransferUsage;
+import dev.goldberry.natives.sdl.gpu.buffer.SdlGpuTransferUsage;
+import dev.goldberry.natives.sdl.gpu.pipeline.SdlGpuBlend;
+import dev.goldberry.natives.sdl.gpu.render.SdlGpuLoad;
+import dev.goldberry.natives.sdl.gpu.sampler.SdlGpuFilter;
+import dev.goldberry.natives.sdl.gpu.texture.SdlGpuRegion;
+import dev.goldberry.natives.sdl.gpu.texture.SdlGpuTextureFormat;
+import dev.goldberry.natives.sdl.gpu.texture.SdlGpuTextureUsage;
 import dev.goldberry.natives.sdl.window.SdlWindowFlag;
 
 /// What a composited frame with a 4K video layer under the UI costs, stage by

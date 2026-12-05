@@ -1,6 +1,6 @@
 package dev.goldberry.gpu;
 
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuShaderStage;
+import dev.goldberry.natives.sdl.gpu.shader.SdlGpuShaderStage;
 
 /// The stage a [Shader] runs in.
 public enum ShaderStage {

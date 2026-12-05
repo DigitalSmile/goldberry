@@ -20,6 +20,8 @@ import dev.goldberry.natives.sdl.window.SdlIconImage;
 /// @param hotY   its row
 public record SdlColorCursor(List<SdlIconImage> images, int hotX, int hotY) {
 
+    /// Copies the image list. At least one image is required, and the hotspot
+    /// must lie inside the first image.
     public SdlColorCursor {
         images = List.copyOf(Objects.requireNonNull(images, "images"));
         if (images.isEmpty()) {

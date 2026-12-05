@@ -1,6 +1,6 @@
 package dev.goldberry.gpu;
 
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuBlend;
+import dev.goldberry.natives.sdl.gpu.pipeline.SdlGpuBlend;
 
 /// How a pipeline's output meets what its target already holds.
 public enum BlendMode {

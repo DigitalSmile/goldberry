@@ -24,8 +24,8 @@ import org.junit.platform.launcher.listeners.SummaryGeneratingListener;
 /// thread, and the same task runs them the same way, so there is one path.
 ///
 /// The first argument is where the summary is written, which is the task's
-/// output; the second, the package whose tests to run, so `:gpu`, which has
-/// `:natives`' tests on its class path for these helpers, runs only its own.
+/// output; the second, the package whose tests to run, so `:optional:gpu`, which has
+/// `:native:libgoldberry`' tests on its class path for these helpers, runs only its own.
 /// The exit status is non-zero when a test failed, or when none ran at all:
 /// a selection that found nothing is a green tick over nothing.
 public final class GpuTestLauncher {

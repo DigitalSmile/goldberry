@@ -41,13 +41,17 @@ BASE = "https://goldberry.dev/docs/"
 RECORD = re.compile(r"\bADR-?\s?\d{3,4}\b|\bADRs?\b")
 SECTION = re.compile(r"§")
 STANDARD = re.compile(r"\b(ITU-T|ISO|IEC|RFC|ECMA|POSIX|IEEE|H\.26[45]|MPEG|C11|C17|C\+\+)\b")
-WORKING_DOCUMENT = re.compile(r"\bdocs/[a-z0-9-]+\.md\b")
+WORKING_DOCUMENT = re.compile(r"\bdocs/[A-Za-z0-9-]+\.md\b")
 GAP = re.compile(r"\bG\d{1,2}\b")
 LINK = re.compile(r"https://goldberry\.dev/docs/[^\s)\]\"'<>`]*")
 HEADING = re.compile(r"^(#{1,6})\s+(.*?)\s*$")
 HTML_ID = re.compile(r'\sid="([^"]+)"')
 MAY_CITE = {
     "tooling/build-logic/src/test/java/dev/goldberry/build/repository/DecisionLogTest.java",
+    "tooling/build-logic/src/test/java/dev/goldberry/build/book/SourceDocsTest.java",
+}
+MAY_NAME = {
+    "tooling/build-logic/src/test/java/dev/goldberry/build/analysis/CodeQlSuiteTest.java",
     "tooling/build-logic/src/test/java/dev/goldberry/build/book/SourceDocsTest.java",
 }
 DOC_LINE_LIMIT = 120
@@ -128,7 +132,7 @@ def default_files() -> list[Path]:
         modules.extend((ROOT / group).iterdir())
     for module in modules:
         if (module / "src").is_dir():
-            files += [p for p in (module / "src").rglob("*.java") if "/build/" not in str(p)]
+            files += list((module / "src").glob("*/java/**/*.java"))
         if (module / "build.gradle").is_file():
             files.append(module / "build.gradle")
     files += [ROOT / "build.gradle", ROOT / "settings.gradle"]
@@ -148,7 +152,7 @@ def check(file: Path, listed: set[str]) -> list[str]:
                 problems.append(f"{relative}:{number}: cites a record: {line.strip()[:100]}")
     if file.suffix == ".java":
         for number, line in enumerate(lines, 1):
-            if WORKING_DOCUMENT.search(line):
+            if relative not in MAY_NAME and WORKING_DOCUMENT.search(line):
                 problems.append(f"{relative}:{number}: names a working document under docs/; say the rule and link the guide")
             if SECTION.search(line) and not STANDARD.search(line):
                 problems.append(f"{relative}:{number}: cites a section (§) of a specification; say the rule in words")

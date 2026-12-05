@@ -7,6 +7,7 @@ import org.jspecify.annotations.Nullable;
 import dev.goldberry.widget.State;
 import dev.goldberry.widget.Widget;
 import dev.goldberry.widgets.data.Series;
+import dev.goldberry.widgets.data.linechart.geometry.PaintedGeometry;
 
 /// The plot of a chart — one canvas, whatever the shape.
 ///

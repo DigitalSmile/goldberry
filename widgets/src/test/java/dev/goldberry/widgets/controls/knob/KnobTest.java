@@ -373,7 +373,7 @@ class KnobTest {
     }
 
     /// What is consumed is what moved, which is
-    /// [dev.goldberry.widgets.core.scroll.ScrollViewport]'s rule
+    /// [dev.goldberry.widgets.core.scroll.viewport.ScrollViewport]'s rule
     /// rather than a second one. These are the arithmetic half; the bubble
     /// through a real scroll view is [KnobChainingTest]'s.
     @Nested

@@ -2,7 +2,8 @@ package dev.goldberry.natives.sdl.gpu;
 
 import java.lang.foreign.MemorySegment;
 
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuShaderStage;
+import dev.goldberry.natives.sdl.gpu.shader.SdlGpuShaderCode;
+import dev.goldberry.natives.sdl.gpu.shader.SdlGpuShaderStage;
 
 /// A compiled shader on a [SdlGpuDevice], for one stage, and what it declared:
 /// how many textures it samples, how many storage textures and buffers it

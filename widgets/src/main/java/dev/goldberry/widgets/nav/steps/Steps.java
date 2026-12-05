@@ -18,6 +18,7 @@ import dev.goldberry.widget.attr.Attributes;
 import dev.goldberry.widget.attr.Bindable;
 import dev.goldberry.widgets.markup.Markup;
 import dev.goldberry.widgets.markup.Wiring;
+import dev.goldberry.widgets.nav.steps.parts.StepConnector;
 
 /// A progress indicator over an ordered list: a row or column of steps, each
 /// done, current, upcoming or failed.

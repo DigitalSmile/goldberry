@@ -31,14 +31,14 @@ import dev.goldberry.natives.md4c.enums.MarkdownFlag;
 /// }
 /// ```
 ///
-/// ## Why this is in `:natives` and reaches exactly one module
+/// ## Why this is in `:native:libgoldberry` and reaches exactly one module
 ///
 /// The wrapper traffics in Java types — a `String` in, records out — so no foreign
 /// memory leaves the module, like every other wrapper here. But md4c is not part
 /// of the toolkit's own surface: it is `goldberry-html`'s dependency, and the
 /// module descriptor exports this package to that module and to nobody else, the
 /// way Blend2D and Yoga are exported to `:core` alone. An application that wants
-/// Markdown asks `:html` for a document, not this for events.
+/// Markdown asks `:optional:html` for a document, not this for events.
 ///
 /// Read more: [The native boundary](https://goldberry.dev/docs/overview/architecture.html#the-native-boundary).
 public final class Md4c {

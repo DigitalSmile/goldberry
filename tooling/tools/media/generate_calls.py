@@ -66,7 +66,7 @@ def holder(cls, sym, proto, ret, params, variadic=None, note=None):
     body.append('    }')
     return '\n'.join(body)
 
-def file(name, doc, holders):
+def file(name, doc, holders, subpackage):
     fields=[]
     for h in holders:
         cls=h[0]; fname=cls[0].lower()+cls[1:]
@@ -75,7 +75,10 @@ def file(name, doc, holders):
     ctor=',\n                '.join(f'new {c}(lookup)' for c,f in fields)
     uses_vari=any(len(h)>5 and h[5] is not None for h in holders)
     out=[]
-    out.append('package dev.goldberry.media.ffm.calls;')
+    package = 'dev.goldberry.media.ffm.calls'
+    if subpackage:
+        package += '.' + subpackage
+    out.append(f'package {package};')
     out.append('')
     out.append('import static java.lang.foreign.ValueLayout.ADDRESS;')
     layouts=set()
@@ -93,7 +96,7 @@ def file(name, doc, holders):
     out.append('')
     out.append('import dev.goldberry.media.ffm.Downcalls;')
     if 'SIZE_T' in layouts or 'C_LONG' in layouts:
-        out.append('import dev.goldberry.media.ffm.NativeTypes;')
+        out.append('import dev.goldberry.media.ffm.layout.NativeTypes;')
     out.append('')
     out.append('\n'.join('/// '+l for l in doc.split('\n')))
     out.append(f'public record {name}(\n        {comps}) {{')
@@ -243,5 +246,7 @@ output: one frame of MP3 in, up to 1152 samples a channel out.""",[
  ('DecodeFrame','mp3dec_decode_frame','int mp3dec_decode_frame(mp3dec_t *dec, const uint8_t *mp3, int mp3_bytes, mp3d_sample_t *pcm, mp3dec_frame_info_t *info)',I,[('decoder',P),('data',P),('length',I),('pcm',P),('info',P)],None,'The samples per channel decoded: 0 with `frame_bytes` > 0 means a frame was skipped, 0 with `frame_bytes` 0 means more data is needed.'),
 ])
 for name,(doc,holders) in files.items():
-    open(base+name+'.java','w').write(file(name,doc,holders))
+    subpackage = 'yuv' if name == 'YuvCalls' else ''
+    with open(os.path.join(base, subpackage, name + '.java'), 'w', encoding='utf-8') as target:
+        target.write(file(name, doc, holders, subpackage))
     print(name, len(holders))

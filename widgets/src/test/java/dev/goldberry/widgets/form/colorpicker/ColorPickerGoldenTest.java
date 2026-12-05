@@ -21,7 +21,7 @@ import dev.goldberry.widgets.Controls;
 import dev.goldberry.widgets.TestHost;
 import dev.goldberry.widgets.controls.TestFont;
 import dev.goldberry.widgets.core.Column;
-import dev.goldberry.widgets.form.parts.PickerPanel;
+import dev.goldberry.widgets.form.parts.picker.PickerPanel;
 import dev.goldberry.widgets.form.textinput.TextInput;
 
 /// What a `color-picker` looks like — and this is the widget in the catalog that

@@ -11,13 +11,13 @@ import org.jspecify.annotations.Nullable;
 import dev.goldberry.natives.sdl.SdlException;
 import dev.goldberry.natives.sdl.gpu.SdlGpuBuffer;
 import dev.goldberry.natives.sdl.gpu.SdlGpuCommandBuffer;
-import dev.goldberry.natives.sdl.gpu.SdlGpuDepthTarget;
-import dev.goldberry.natives.sdl.gpu.SdlGpuLoad;
-import dev.goldberry.natives.sdl.gpu.SdlGpuRegion;
-import dev.goldberry.natives.sdl.gpu.SdlGpuTarget;
 import dev.goldberry.natives.sdl.gpu.SdlGpuTexture;
-import dev.goldberry.natives.sdl.gpu.SdlGpuTextureView;
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuTransferUsage;
+import dev.goldberry.natives.sdl.gpu.buffer.SdlGpuTransferUsage;
+import dev.goldberry.natives.sdl.gpu.render.SdlGpuDepthTarget;
+import dev.goldberry.natives.sdl.gpu.render.SdlGpuLoad;
+import dev.goldberry.natives.sdl.gpu.render.SdlGpuTarget;
+import dev.goldberry.natives.sdl.gpu.texture.SdlGpuRegion;
+import dev.goldberry.natives.sdl.gpu.texture.SdlGpuTextureView;
 import dev.goldberry.render.model.PhysicalRect;
 
 /// One frame of GPU work: a command buffer, recorded into pass by pass, then

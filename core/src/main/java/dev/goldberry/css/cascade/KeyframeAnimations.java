@@ -221,34 +221,42 @@ public record KeyframeAnimations(
         return entries;
     }
 
+    /// Returns these animations with the given keyframe names.
     public KeyframeAnimations names(List<String> value) {
         return new KeyframeAnimations(value, durations, easings, delays, iterations, directions, fillModes, playStates);
     }
 
+    /// Returns these animations with the given iteration durations in milliseconds.
     public KeyframeAnimations durations(List<Double> value) {
         return new KeyframeAnimations(names, value, easings, delays, iterations, directions, fillModes, playStates);
     }
 
+    /// Returns these animations with the given timing functions.
     public KeyframeAnimations easings(List<Easing> value) {
         return new KeyframeAnimations(names, durations, value, delays, iterations, directions, fillModes, playStates);
     }
 
+    /// Returns these animations with the given start delays in milliseconds.
     public KeyframeAnimations delays(List<Double> value) {
         return new KeyframeAnimations(names, durations, easings, value, iterations, directions, fillModes, playStates);
     }
 
+    /// Returns these animations with the given iteration counts.
     public KeyframeAnimations iterations(List<Double> value) {
         return new KeyframeAnimations(names, durations, easings, delays, value, directions, fillModes, playStates);
     }
 
+    /// Returns these animations with the given playback directions.
     public KeyframeAnimations directions(List<Direction> value) {
         return new KeyframeAnimations(names, durations, easings, delays, iterations, value, fillModes, playStates);
     }
 
+    /// Returns these animations with the given fill modes for values outside playback.
     public KeyframeAnimations fillModes(List<FillMode> value) {
         return new KeyframeAnimations(names, durations, easings, delays, iterations, directions, value, playStates);
     }
 
+    /// Returns these animations with the given running or paused states.
     public KeyframeAnimations playStates(List<PlayState> value) {
         return new KeyframeAnimations(names, durations, easings, delays, iterations, directions, fillModes, value);
     }

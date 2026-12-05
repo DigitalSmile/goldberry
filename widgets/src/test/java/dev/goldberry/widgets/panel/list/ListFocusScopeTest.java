@@ -20,6 +20,8 @@ import dev.goldberry.widget.Element;
 import dev.goldberry.widget.ElementTree;
 import dev.goldberry.widgets.TestHost;
 import dev.goldberry.widgets.core.Column;
+import dev.goldberry.widgets.panel.list.rows.ListBox;
+import dev.goldberry.widgets.panel.list.rows.ListRow;
 
 /// Two unnamed lists over the same identities, in one window.
 ///

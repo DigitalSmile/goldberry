@@ -2,6 +2,8 @@ package dev.goldberry.media.platform.windows;
 
 import java.util.Optional;
 
+import dev.goldberry.media.platform.windows.ffm.MediaFoundation;
+
 /// What `PlatformDecoders`, in the exported package, may ask of this one.
 ///
 /// Public so that the exported package can reach it; the package is not

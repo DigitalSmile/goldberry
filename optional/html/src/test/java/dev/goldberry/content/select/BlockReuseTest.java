@@ -20,6 +20,8 @@ import dev.goldberry.RendererRequirement;
 import dev.goldberry.bind.Property;
 import dev.goldberry.content.ImageSource;
 import dev.goldberry.content.image.Picture;
+import dev.goldberry.content.select.word.StyledWords;
+import dev.goldberry.content.select.word.Word;
 import dev.goldberry.css.Stylesheet;
 import dev.goldberry.css.Theme;
 import dev.goldberry.image.Image;

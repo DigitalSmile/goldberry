@@ -1578,8 +1578,13 @@ public final class Paragraph {
         }
     }
 
+    /// Receives each placed text fragment in visual order.
     @FunctionalInterface
     public interface FragmentVisitor {
+
+        /// Receives the UTF-16 range `[from, to)`, its position and line height
+        /// in paragraph coordinates, the run direction, and any extra advance
+        /// for justification or a visible hyphen.
         void accept(int from, int to, double x, double top, double height, boolean rtl, double gapAfter);
     }
 

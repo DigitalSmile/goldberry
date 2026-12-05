@@ -8,9 +8,9 @@ import java.util.Optional;
 
 import dev.goldberry.natives.sdl.gpu.SdlGpuBuffer;
 import dev.goldberry.natives.sdl.gpu.SdlGpuCommandBuffer;
-import dev.goldberry.natives.sdl.gpu.SdlGpuRegion;
-import dev.goldberry.natives.sdl.gpu.SdlGpuSamplerBinding;
 import dev.goldberry.natives.sdl.gpu.SdlGpuTexture;
+import dev.goldberry.natives.sdl.gpu.sampler.SdlGpuSamplerBinding;
+import dev.goldberry.natives.sdl.gpu.texture.SdlGpuRegion;
 import dev.goldberry.render.model.PhysicalRect;
 
 /// A render pass of a [GpuFrame]: draws into one [RenderTarget], usable only

@@ -5,10 +5,12 @@ import java.util.Collections;
 import java.util.EnumSet;
 import java.util.Set;
 
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuSampleCount;
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuTextureFormat;
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuTextureType;
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuTextureUsage;
+import dev.goldberry.natives.sdl.gpu.render.SdlGpuTarget;
+import dev.goldberry.natives.sdl.gpu.texture.SdlGpuRegion;
+import dev.goldberry.natives.sdl.gpu.texture.SdlGpuSampleCount;
+import dev.goldberry.natives.sdl.gpu.texture.SdlGpuTextureFormat;
+import dev.goldberry.natives.sdl.gpu.texture.SdlGpuTextureType;
+import dev.goldberry.natives.sdl.gpu.texture.SdlGpuTextureUsage;
 
 /// A texture on a [SdlGpuDevice]: one or more layers, one or more mip levels,
 /// and one or more samples per texel, of one [SdlGpuTextureType].

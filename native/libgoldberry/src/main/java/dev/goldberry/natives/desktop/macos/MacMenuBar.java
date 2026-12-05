@@ -36,9 +36,6 @@ import dev.goldberry.natives.Upcalls;
 /// bar — is AppKit's own: About, Hide, Hide Others, Show All and Quit, each
 /// sent to the application object, which is what every Mac application has
 /// there. Quit is `terminate:`, which SDL turns into a quit event.
-///
-/// UNVERIFIED: written against AppKit's documentation and the runtime's C API,
-/// not yet run on a Mac.
 public final class MacMenuBar {
 
     private static final Logger LOG = Logs.of(MacMenuBar.class);

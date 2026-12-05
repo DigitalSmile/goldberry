@@ -33,6 +33,7 @@ import com.sun.net.httpserver.HttpServer;
 class HttpDownloadTest {
 
     private static final Duration TIMEOUT = Duration.ofSeconds(2);
+    private static final Duration HEADER_GUARD = Duration.ofSeconds(10);
     private static final byte[] COMPLETE = "complete archive".getBytes(StandardCharsets.UTF_8);
 
     enum Stall {
@@ -46,7 +47,7 @@ class HttpDownloadTest {
     void retriesAStalledDownload(Stall stall, @TempDir Path directory) throws IOException {
         var waits = new ArrayList<Duration>();
         try (var server = new StallingServer(stall);
-                var downloader = Downloader.standard(TIMEOUT, 2, waits::add)) {
+                var downloader = Downloader.standard(stall == Stall.BODY ? HEADER_GUARD : TIMEOUT, TIMEOUT, 2, waits::add)) {
             var target = directory.resolve("archive.zip");
             Files.writeString(target, "older archive with more bytes");
 
@@ -62,7 +63,7 @@ class HttpDownloadTest {
     @DisplayName("an exhausted body timeout reports the URL and the stalled read")
     void reportsTheBodyTimeout() throws IOException {
         try (var server = new StallingServer(Stall.BODY);
-                var downloader = Downloader.standard(TIMEOUT, 1, _ -> {})) {
+                var downloader = Downloader.standard(HEADER_GUARD, TIMEOUT, 1, _ -> {})) {
             var uri = server.uri();
             var failure = assertThrows(IOException.class, () -> downloader.readAll(uri));
 

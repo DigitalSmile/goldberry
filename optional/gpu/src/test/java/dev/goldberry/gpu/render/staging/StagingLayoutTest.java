@@ -11,7 +11,7 @@ import java.util.Random;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import dev.goldberry.natives.sdl.gpu.SdlGpuRegion;
+import dev.goldberry.natives.sdl.gpu.texture.SdlGpuRegion;
 
 /// Where an upload's regions land in staging memory: packed as before on most
 /// drivers, and on Direct3D 12 as it copies without copying again first.

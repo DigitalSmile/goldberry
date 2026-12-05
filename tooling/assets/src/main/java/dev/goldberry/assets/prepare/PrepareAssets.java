@@ -9,23 +9,15 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.zip.ZipFile;
 
-/// Prepares every bundled asset into resources `:core` packages.
-///
-/// Run from Gradle, but an ordinary `main` — which means it can be run by hand
-/// when something goes wrong, and its parts can be unit tested. That is the whole
-/// reason `:tooling:assets` is a Java project rather than fifty lines of build script:
-/// compiling 1870 SVGs into path data is real logic, and real logic deserves
-/// tests rather than a comment saying it works.
+/// Prepares bundled fonts, icons and dictionaries for the modules that ship them.
 ///
 /// ```
-/// PrepareAssets <cache-dir> <resource-dir> [<licenses-dir>]
+/// PrepareAssets <cache-dir> <resource-dir> [<licenses-dir>] [--only=a,b] [--root=a/b/c]
 /// ```
 ///
-/// The licence directory is optional and, when given, the verbatim upstream
-/// texts are written into it. That is a *vendoring* step, run by hand and
-/// committed, not part of the ordinary build: the repository keeps the licence
-/// texts of everything it bundles so it is self-describing, and a generated file
-/// inside a tracked directory that nobody committed is worse than no file at all.
+/// Pass `--only=` to select assets by name. `--root=` sets the resource path
+/// inside the output directory and defaults to `dev/goldberry/assets`. For a
+/// licence update, pass `licenses-dir` to write the verbatim upstream texts.
 ///
 /// Read more: [Building from source](https://goldberry.dev/docs/contributing/building.html).
 public final class PrepareAssets {
@@ -36,6 +28,10 @@ public final class PrepareAssets {
     private PrepareAssets() {
     }
 
+    /// Downloads and verifies the selected assets before writing resources.
+    ///
+    /// @param args cache directory, resource directory, optional licence directory and flags
+    /// @throws IOException if a download, checksum, extraction or write fails
     public static void main(String[] args) throws IOException {
         if (args.length < 2) {
             System.err.println("usage: PrepareAssets <cache-dir> <resource-dir> [<licenses-dir>]"
@@ -67,21 +63,8 @@ public final class PrepareAssets {
         }
     }
 
-    /// Where inside the jar the assets land — [#RESOURCE_ROOT], or the `--root=`
-    /// path.
-    ///
-    /// A module may **not** share a package with another one, and a directory of
-    /// resources is a package to the module system exactly as a directory of
-    /// classes is. `:core` and `:emoji` both writing `…goldberry.assets.fonts`
-    /// therefore produced two modules containing one package, which is a
-    /// `LayerInstantiationException` at start-up and is invisible on a class path
-    /// — so every test passed and the application would not open.
-    ///
-    /// So each module names a root inside its **own** package, and `--root=` is
-    /// how a build script says which.
-    /// Package-private rather than private, so the test in this package can ask
-    /// it directly: `main` reads a command line and then downloads 90 MB, which
-    /// is not a thing a test can drive.
+    /// Returns the `--root=` path or [#RESOURCE_ROOT]. Each named module puts
+    /// its resources under a distinct package path for module-path launches.
     static String root(String[] args) {
         for (var argument : args) {
             if (argument.startsWith("--root=")) {
@@ -91,14 +74,7 @@ public final class PrepareAssets {
         return RESOURCE_ROOT;
     }
 
-    /// Which assets to prepare — everything, or the `--only=` list.
-    ///
-    /// Two modules fetch assets now rather than one: `:core` takes the faces and
-    /// the icons, and `:emoji` takes the emoji face alone, because a 5 MB font
-    /// that most applications never draw is an artifact an application opts into.
-    /// The selection is by name so that a build script says which
-    /// assets it means rather than an index into a list.
-    /// Package-private for [#root(String[])]'s reason.
+    /// Returns the asset names in `--only=`, or all the pinned names when omitted.
     static Set<String> selection(String[] args) {
         for (var argument : args) {
             if (argument.startsWith("--only=")) {

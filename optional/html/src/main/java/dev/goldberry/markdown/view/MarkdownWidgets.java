@@ -13,7 +13,7 @@ import dev.goldberry.content.image.Picture;
 import dev.goldberry.content.inline.Words;
 import dev.goldberry.content.select.BlockMemo;
 import dev.goldberry.content.select.ParagraphLine;
-import dev.goldberry.content.select.WordMinter;
+import dev.goldberry.content.select.word.WordMinter;
 import dev.goldberry.markdown.model.Block;
 import dev.goldberry.markdown.model.BulletList;
 import dev.goldberry.markdown.model.CellAlignment;

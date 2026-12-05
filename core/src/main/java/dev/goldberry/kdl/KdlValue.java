@@ -68,14 +68,17 @@ public sealed interface KdlValue {
         }
     }
 
+    /// Creates a KDL string value from unquoted text.
     static KdlValue of(String value) {
         return new Str(value);
     }
 
+    /// Creates a KDL numeric value.
     static KdlValue of(double value) {
         return new Num(value);
     }
 
+    /// Creates a KDL Boolean value, written as `#true` or `#false`.
     static KdlValue of(boolean value) {
         return new Bool(value);
     }

@@ -2,7 +2,7 @@
 /// class a function, its handle linked once from its descriptor. A package of
 /// holders and nothing else, as every `…calls` package of this module is, so a
 /// native image initialises it at build time and the calls are direct. Exported
-/// to `:media` and `:gpu` alone.
+/// to `:optional:media` and `:optional:gpu` alone.
 ///
 /// Read more: [The native boundary](https://goldberry.dev/docs/overview/architecture.html#the-native-boundary).
 @NullMarked

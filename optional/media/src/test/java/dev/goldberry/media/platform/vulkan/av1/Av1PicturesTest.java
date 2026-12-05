@@ -20,19 +20,19 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import dev.goldberry.media.bitstream.av1.Av1Parser;
-import dev.goldberry.media.bitstream.av1.Frame;
-import dev.goldberry.media.bitstream.av1.FrameHeader;
 import dev.goldberry.media.bitstream.av1.SequenceHeader;
-import dev.goldberry.media.bitstream.av1.ShowExistingFrame;
-import dev.goldberry.media.bitstream.av1.TileGroup;
+import dev.goldberry.media.bitstream.av1.frame.Frame;
+import dev.goldberry.media.bitstream.av1.frame.FrameHeader;
+import dev.goldberry.media.bitstream.av1.frame.ShowExistingFrame;
+import dev.goldberry.media.bitstream.av1.obu.TileGroup;
 import dev.goldberry.media.codec.MediaType;
 import dev.goldberry.media.container.ClipFixtures;
 import dev.goldberry.media.container.Containers;
-import dev.goldberry.natives.vulkan.VkStructs;
-import dev.goldberry.natives.vulkan.VkStructs.StdVideoAV1Quantization;
-import dev.goldberry.natives.vulkan.VkStructs.StdVideoAV1SequenceHeader;
-import dev.goldberry.natives.vulkan.VkStructs.StdVideoAV1TileInfo;
-import dev.goldberry.natives.vulkan.VkStructs.StdVideoDecodeAV1PictureInfo;
+import dev.goldberry.natives.vulkan.layout.VkStructs;
+import dev.goldberry.natives.vulkan.layout.VkStructs.StdVideoAV1Quantization;
+import dev.goldberry.natives.vulkan.layout.VkStructs.StdVideoAV1SequenceHeader;
+import dev.goldberry.natives.vulkan.layout.VkStructs.StdVideoAV1TileInfo;
+import dev.goldberry.natives.vulkan.layout.VkStructs.StdVideoDecodeAV1PictureInfo;
 
 /// AV1's headers as Vulkan's structs, held to the parser's fixtures: what the
 /// decoder would hand the device for every frame of a stream, with no device.

@@ -14,6 +14,8 @@ import java.util.OptionalLong;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import dev.goldberry.media.ffm.layout.NativeLayout;
+
 @DisplayName("NativeLayout")
 class NativeLayoutTest {
 

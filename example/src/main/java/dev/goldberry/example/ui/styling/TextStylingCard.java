@@ -5,8 +5,8 @@ import java.util.List;
 import java.util.Locale;
 
 import dev.goldberry.example.docs.DocLink;
-import dev.goldberry.example.ui.gallery.ShowcaseCard;
-import dev.goldberry.example.ui.gallery.WideCard;
+import dev.goldberry.example.ui.gallery.cards.ShowcaseCard;
+import dev.goldberry.example.ui.gallery.cards.WideCard;
 import dev.goldberry.text.flow.TextAlign;
 import dev.goldberry.widget.BuildContext;
 import dev.goldberry.widget.State;

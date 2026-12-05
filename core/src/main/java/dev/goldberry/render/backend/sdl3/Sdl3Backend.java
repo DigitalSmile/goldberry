@@ -37,6 +37,16 @@ import dev.goldberry.platform.PlatformCapabilities;
 import dev.goldberry.render.Backend;
 import dev.goldberry.render.BackendException;
 import dev.goldberry.render.Cursor;
+import dev.goldberry.render.backend.sdl3.composite.Composition;
+import dev.goldberry.render.backend.sdl3.composite.PageStacking;
+import dev.goldberry.render.backend.sdl3.pacing.FramePacer;
+import dev.goldberry.render.backend.sdl3.platform.PopupFlags;
+import dev.goldberry.render.backend.sdl3.platform.Sdl3Clipboard;
+import dev.goldberry.render.backend.sdl3.platform.Sdl3Cursors;
+import dev.goldberry.render.backend.sdl3.platform.Sdl3FileDialogs;
+import dev.goldberry.render.backend.sdl3.platform.Sdl3PrimarySelection;
+import dev.goldberry.render.backend.sdl3.platform.TrayAvailability;
+import dev.goldberry.render.backend.sdl3.platform.WaylandDecorations;
 import dev.goldberry.render.clipboard.Clipboard;
 import dev.goldberry.render.clipboard.PrimarySelection;
 import dev.goldberry.render.composite.Compositor;
@@ -127,7 +137,8 @@ public final class Sdl3Backend implements Backend {
     /// The primary selection, where the video driver has one, and null where it
     /// does not — decided once, from the driver SDL chose ([#hasPrimarySelection]).
     private final @Nullable PrimarySelection primarySelection;
-    private final Sdl3FileDialogs fileDialogs = new Sdl3FileDialogs(this::wakeup);
+    private final Sdl3FileDialogs fileDialogs =
+            new Sdl3FileDialogs(this::wakeup, owner -> owner instanceof Sdl3Window window ? window.handle() : null);
 
     /// Work a platform callback handed over from a thread that is not the UI
     /// thread, run by the next pump. See [#onUiThread].

@@ -76,7 +76,7 @@ record SelectChip(String label, Runnable onRemove) implements Widget.Leaf, Style
     }
 
     /// The × that takes one value back out —
-    /// [dev.goldberry.widgets.panel.tabs.TabClose]'s
+    /// [dev.goldberry.widgets.panel.tabs.strip.TabClose]'s
     /// shape, and not focusable for the same reason: a `select` is **one** Tab
     /// stop, and a focusable × per chip would make a five-value select six stops
     /// where a document wrote one control.

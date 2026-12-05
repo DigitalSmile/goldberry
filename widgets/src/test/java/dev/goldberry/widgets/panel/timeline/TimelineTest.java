@@ -20,6 +20,7 @@ import dev.goldberry.widget.ElementTree;
 import dev.goldberry.widget.semantics.Role;
 import dev.goldberry.widgets.Widgets;
 import dev.goldberry.widgets.controls.badge.Badge;
+import dev.goldberry.widgets.panel.timeline.rail.TimelineMarker;
 import dev.goldberry.widgets.text.Text;
 
 /// `timeline` — events along an axis, and what tells it from a list with dots.

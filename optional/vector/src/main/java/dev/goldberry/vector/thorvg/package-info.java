@@ -6,7 +6,7 @@
 /// ([dev.goldberry.vector.thorvg.VectorNatives]), checks the ABI the superbuild
 /// wrote beside it and the one the library answers, and binds every function
 /// this module calls, one holder per symbol under `…thorvg.calls`.
-/// [dev.goldberry.vector.thorvg.VectorLibrary] is the result.
+/// [dev.goldberry.vector.thorvg.library.VectorLibrary] is the result.
 ///
 /// Not exported. No ThorVG handle appears in anything that is.
 ///

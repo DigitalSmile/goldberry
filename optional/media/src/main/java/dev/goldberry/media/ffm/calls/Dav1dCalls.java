@@ -9,7 +9,7 @@ import java.lang.foreign.SymbolLookup;
 import java.lang.invoke.MethodHandle;
 
 import dev.goldberry.media.ffm.Downcalls;
-import dev.goldberry.media.ffm.NativeTypes;
+import dev.goldberry.media.ffm.layout.NativeTypes;
 
 /// The functions of dav1d the AV1 decoder calls: opening and closing a context,
 /// the send-data/get-picture loop, a packet's bytes in a buffer of dav1d's own,

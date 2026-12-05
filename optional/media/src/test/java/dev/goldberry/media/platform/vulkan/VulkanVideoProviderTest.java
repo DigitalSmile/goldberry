@@ -10,6 +10,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 import dev.goldberry.media.ffmpegcli.FfmpegCliProvider;
+import dev.goldberry.media.platform.vulkan.profile.VulkanCodec;
 
 /// The provider's policy: which codecs a property value claims, and where it
 /// ranks.

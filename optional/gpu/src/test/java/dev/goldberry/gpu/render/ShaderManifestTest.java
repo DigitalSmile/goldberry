@@ -24,7 +24,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
 import dev.goldberry.gpu.ShaderFormat;
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuShaderFormat;
+import dev.goldberry.natives.sdl.gpu.shader.SdlGpuShaderFormat;
 
 /// The committed shader bytecode is the bytecode of the committed sources, and
 /// every shader the code names is there in the three formats. Needs no device

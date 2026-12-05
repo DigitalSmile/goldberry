@@ -1,6 +1,6 @@
 package dev.goldberry.gpu;
 
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuStencilOp;
+import dev.goldberry.natives.sdl.gpu.pipeline.SdlGpuStencilOp;
 
 /// What a [StencilTest] does to a sample's stencil value.
 public enum StencilOp {

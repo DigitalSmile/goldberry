@@ -23,6 +23,7 @@ import dev.goldberry.widget.WidgetRenderer;
 import dev.goldberry.widgets.Controls;
 import dev.goldberry.widgets.Icons;
 import dev.goldberry.widgets.controls.TestFont;
+import dev.goldberry.widgets.menu.parts.ItemLead;
 
 /// The door an icon's size is chosen at.
 ///

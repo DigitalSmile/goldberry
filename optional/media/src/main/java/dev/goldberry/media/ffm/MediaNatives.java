@@ -27,7 +27,11 @@ import dev.goldberry.media.ffm.calls.OpusCalls;
 import dev.goldberry.media.ffm.calls.TheoraCalls;
 import dev.goldberry.media.ffm.calls.VorbisCalls;
 import dev.goldberry.media.ffm.calls.VpxCalls;
-import dev.goldberry.media.ffm.calls.YuvCalls;
+import dev.goldberry.media.ffm.calls.yuv.YuvCalls;
+import dev.goldberry.media.ffm.layout.LayoutCheck;
+import dev.goldberry.media.ffm.layout.NativeConstants;
+import dev.goldberry.media.ffm.layout.NativeLayout;
+import dev.goldberry.media.ffm.layout.NativeStructs;
 
 /// Loads `libgoldberry-media` once per process, and checks it before anything
 /// native is called.

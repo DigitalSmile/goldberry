@@ -30,6 +30,10 @@ import dev.goldberry.media.codec.Rational;
 import dev.goldberry.media.codec.Received;
 import dev.goldberry.media.codec.TrackParams;
 import dev.goldberry.media.platform.fixtures.Fixtures;
+import dev.goldberry.media.platform.macos.audio.AudioToolboxDecoder;
+import dev.goldberry.media.platform.macos.audio.AudioToolboxProvider;
+import dev.goldberry.media.platform.macos.video.VideoToolboxDecoder;
+import dev.goldberry.media.platform.macos.video.VideoToolboxProvider;
 
 /// The decoders when things go wrong, and when a stream is played twice: what
 /// the Engine's fallback ladder and its seeks rely on.

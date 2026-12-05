@@ -13,6 +13,8 @@ import dev.goldberry.media.codec.DecoderRequest;
 import dev.goldberry.media.platform.vulkan.av1.Av1VulkanDecoder;
 import dev.goldberry.media.platform.vulkan.h264.H264VulkanDecoder;
 import dev.goldberry.media.platform.vulkan.hevc.H265VulkanDecoder;
+import dev.goldberry.media.platform.vulkan.profile.VideoClaim;
+import dev.goldberry.media.platform.vulkan.profile.VulkanCodec;
 import dev.goldberry.media.platform.vulkan.vp9.Vp9VulkanDecoder;
 
 /// H.264 and HEVC, and with [#PROPERTY] set to `all` VP9 and AV1 too, decoded

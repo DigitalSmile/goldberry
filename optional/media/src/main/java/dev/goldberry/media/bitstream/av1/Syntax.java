@@ -13,13 +13,13 @@ import dev.goldberry.media.bitstream.BitReader;
 ///
 /// Without a trace it is the [BitReader] and nothing more: a subscripted name
 /// is put together only when there is a trace to hand it to.
-final class Syntax {
+public final class Syntax {
 
     /// Where each element read goes, for a test.
     interface Trace {
 
         /// A unit begins, under FFmpeg's heading for it: `Frame Header`.
-        void heading(String heading);
+        public void heading(String heading);
 
         /// One element: the bit it starts at, counted from the first bit of
         /// its OBU; its name, with subscripts as FFmpeg writes them
@@ -36,7 +36,7 @@ final class Syntax {
     }
 
     /// The bits read so far, from the first bit of the OBU.
-    long position() {
+    public long position() {
         return in.position();
     }
 
@@ -46,14 +46,14 @@ final class Syntax {
         in.skip(count);
     }
 
-    void heading(String heading) {
+    public void heading(String heading) {
         if (trace != null) {
             trace.heading(heading);
         }
     }
 
     /// `f(n)`, `n` up to 31 bits.
-    int f(int n, String name) {
+    public int f(int n, String name) {
         var at = in.position();
         var value = in.bits(n);
         trace(at, name, value);
@@ -61,7 +61,7 @@ final class Syntax {
     }
 
     /// `f(n)` of `name[i]`.
-    int f(int n, String name, int i) {
+    public int f(int n, String name, int i) {
         var at = in.position();
         var value = in.bits(n);
         if (trace != null) {
@@ -71,7 +71,7 @@ final class Syntax {
     }
 
     /// `f(n)` of `name[i][j]`.
-    int f(int n, String name, int i, int j) {
+    public int f(int n, String name, int i, int j) {
         var at = in.position();
         var value = in.bits(n);
         if (trace != null) {
@@ -98,15 +98,15 @@ final class Syntax {
         return value;
     }
 
-    boolean flag(String name) {
+    public boolean flag(String name) {
         return f(1, name) == 1;
     }
 
-    boolean flag(String name, int i) {
+    public boolean flag(String name, int i) {
         return f(1, name, i) == 1;
     }
 
-    boolean flag(String name, int i, int j) {
+    public boolean flag(String name, int i, int j) {
         return f(1, name, i, j) == 1;
     }
 
@@ -202,7 +202,7 @@ final class Syntax {
     }
 
     /// `byte_alignment()`: zero bits to the next byte.
-    void byteAlignment() {
+    public void byteAlignment() {
         while (!in.byteAligned()) {
             if (f(1, "zero_bit") != 0) {
                 throw new IllegalArgumentException("a set bit in byte_alignment() at bit " + (in.position() - 1));

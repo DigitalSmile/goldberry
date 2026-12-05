@@ -11,6 +11,8 @@ import java.util.Optional;
 import java.util.Set;
 
 import dev.goldberry.css.ComputedStyle;
+import dev.goldberry.css.property.definition.Longhands;
+import dev.goldberry.css.property.definition.Shorthands;
 
 /// The property table: every name the engine reads, looked up by name.
 ///

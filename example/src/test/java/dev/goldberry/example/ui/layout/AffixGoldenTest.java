@@ -15,6 +15,7 @@ import dev.goldberry.golden.GoldenImage;
 import dev.goldberry.input.PointerRouter;
 import dev.goldberry.input.hit.HitTest;
 import dev.goldberry.input.key.Modifiers;
+import dev.goldberry.motion.Clock;
 import dev.goldberry.paint.TestFrames;
 import dev.goldberry.paint.tree.RenderTree;
 import dev.goldberry.render.model.LogicalRect;
@@ -36,10 +37,8 @@ import dev.goldberry.widgets.text.Text;
 /// about pixels and paint order, and only an image says so: a pinned box paints
 /// after its siblings.
 ///
-/// The golden is the guide's picture of the card, taken when the card had a title
-/// and a caption where it now has a head and a summary. The test frames the card's
-/// jump bar and list the way the picture shows them, so the picture stays a
-/// picture of the same pixels: what it is about is the list, not the card's head.
+/// The test frames the jump bar and list as shown in the guide. It supplies its
+/// own title and caption to keep the scroll fixture stable as the Showcase card evolves.
 class AffixGoldenTest {
 
     /// What one turn of the wheel is worth, mirroring
@@ -69,7 +68,7 @@ class AffixGoldenTest {
         sheets.add(Stylesheet.resource(CascadeLayer.APPLICATION, Showcase.class, "showcase.css"));
 
         try (var fonts = Fonts.bundled()) {
-            var renderer = new WidgetRenderer(sheets, fonts);
+            var renderer = new WidgetRenderer(sheets, fonts).clock(Clock.virtual());
             var tree = new ElementTree(new ScrollingCard(AffixGoldenTest::pictured));
             var router = new PointerRouter();
             router.focusRoot(tree.root());

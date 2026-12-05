@@ -12,8 +12,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import dev.goldberry.natives.NativeLibraryRequirement;
-import dev.goldberry.natives.blend2d.enums.BlendStrokeCap;
-import dev.goldberry.natives.blend2d.enums.BlendStrokeJoin;
+import dev.goldberry.natives.blend2d.style.BlendStrokeCap;
+import dev.goldberry.natives.blend2d.style.BlendStrokeJoin;
 
 /// What the miter-limit symbol actually puts in the buffer.
 ///

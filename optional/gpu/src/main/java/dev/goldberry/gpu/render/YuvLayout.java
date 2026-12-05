@@ -2,7 +2,7 @@ package dev.goldberry.gpu.render;
 
 import java.util.List;
 
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuTextureFormat;
+import dev.goldberry.natives.sdl.gpu.texture.SdlGpuTextureFormat;
 
 /// How a picture's Y'CbCr planes are laid out: the four formats the media
 /// engine hands over, each 4:2:0.

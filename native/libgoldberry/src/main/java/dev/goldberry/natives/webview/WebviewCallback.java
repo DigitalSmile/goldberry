@@ -6,7 +6,7 @@ package dev.goldberry.natives.webview;
 /// `window.<name>(1, "two")` in the page reaches this with `[1,"two"]` — the
 /// arguments as a JSON **array**, which is the shape the engine hands over and
 /// is not unpacked here. Goldberry ships no JSON parser and binding one for this
-/// would put a dependency in `:natives` for the sake of a callback; what crosses
+/// would put a dependency in `:native:libgoldberry` for the sake of a callback; what crosses
 /// is text, and an application that wants objects brings its own reader.
 ///
 /// ## The page is waiting

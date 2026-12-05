@@ -13,7 +13,7 @@ import dev.goldberry.media.ffm.calls.OpusCalls;
 import dev.goldberry.media.ffm.calls.TheoraCalls;
 import dev.goldberry.media.ffm.calls.VorbisCalls;
 import dev.goldberry.media.ffm.calls.VpxCalls;
-import dev.goldberry.media.ffm.calls.YuvCalls;
+import dev.goldberry.media.ffm.calls.yuv.YuvCalls;
 
 /// Every foreign-call shape of the media bindings, for the module's
 /// `reachability-metadata.json`, which `…media.nativeimage` writes. A foreign

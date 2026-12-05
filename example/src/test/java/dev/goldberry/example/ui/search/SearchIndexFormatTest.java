@@ -13,6 +13,10 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import dev.goldberry.example.ui.gallery.Gallery;
+import dev.goldberry.example.ui.search.index.IndexedCard;
+import dev.goldberry.example.ui.search.index.SearchCatalog;
+import dev.goldberry.example.ui.search.index.SearchEntry;
+import dev.goldberry.example.ui.search.index.SearchIndex;
 
 @DisplayName("the search index's file")
 class SearchIndexFormatTest {

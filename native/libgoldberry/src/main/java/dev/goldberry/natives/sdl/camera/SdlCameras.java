@@ -16,8 +16,11 @@ import dev.goldberry.natives.layout.Layouts;
 import dev.goldberry.natives.sdl.Sdl;
 import dev.goldberry.natives.sdl.SdlException;
 import dev.goldberry.natives.sdl.SdlSubsystem;
-import dev.goldberry.natives.sdl.calls.SdlCameraCalls;
-import dev.goldberry.natives.sdl.calls.SdlClipboardCalls;
+import dev.goldberry.natives.sdl.camera.format.SdlCameraInfo;
+import dev.goldberry.natives.sdl.camera.format.SdlCameraPosition;
+import dev.goldberry.natives.sdl.camera.format.SdlCameraSpec;
+import dev.goldberry.natives.sdl.desktop.calls.SdlClipboardCalls;
+import dev.goldberry.natives.sdl.media.calls.SdlCameraCalls;
 
 /// SDL's cameras, for `goldberry-camera`: the ones there are now, what each
 /// offers, and opening one.
@@ -27,7 +30,7 @@ import dev.goldberry.natives.sdl.calls.SdlClipboardCalls;
 /// loop pumps. Closing it releases the subsystem; a camera opened through it
 /// holds a reference of its own. Every method reads SDL's list fresh.
 ///
-/// Exported to `:camera` and to nobody else. No `MemorySegment` crosses.
+/// Exported to `:optional:camera` and to nobody else. No `MemorySegment` crosses.
 ///
 /// Read more: [The native boundary](https://goldberry.dev/docs/overview/architecture.html#the-native-boundary).
 public final class SdlCameras implements AutoCloseable {

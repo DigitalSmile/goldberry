@@ -21,14 +21,14 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
 import dev.goldberry.log.Logs;
-import dev.goldberry.natives.vulkan.Structs;
-import dev.goldberry.natives.vulkan.VkConstants;
 import dev.goldberry.natives.vulkan.VkDeviceFunctions;
 import dev.goldberry.natives.vulkan.VkRayTracingFunctions;
-import dev.goldberry.natives.vulkan.VkStructs;
-import dev.goldberry.natives.vulkan.VulkanException;
 import dev.goldberry.natives.vulkan.VulkanInstance;
 import dev.goldberry.natives.vulkan.VulkanLoader;
+import dev.goldberry.natives.vulkan.layout.Structs;
+import dev.goldberry.natives.vulkan.layout.VkConstants;
+import dev.goldberry.natives.vulkan.layout.VkStructs;
+import dev.goldberry.natives.vulkan.result.VulkanException;
 
 /// The ray tracer's Vulkan device: one a process, made at the first ask, and
 /// kept for the process's life, as `:media`'s video device is.
@@ -128,15 +128,15 @@ public final class RayDevice {
         return limits;
     }
 
-    VkDeviceFunctions functions() {
+    public VkDeviceFunctions functions() {
         return functions;
     }
 
-    VkRayTracingFunctions rayTracing() {
+    public VkRayTracingFunctions rayTracing() {
         return rayTracing;
     }
 
-    MemorySegment handle() {
+    public MemorySegment handle() {
         return handle;
     }
 

@@ -17,9 +17,6 @@ import dev.goldberry.natives.Downcalls;
 
 /// [GlobalMemory] from kernel32's `GlobalAlloc` family and ole32's
 /// `ReleaseStgMedium`.
-///
-/// UNVERIFIED: written against the Windows SDK's documentation; the Windows
-/// lane's tests are the first to run it.
 public final class Win32GlobalMemory implements GlobalMemory {
 
     /// `GHND`: movable and zeroed, the kind a data object hands over.

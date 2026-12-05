@@ -8,8 +8,8 @@ import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
 
 import dev.goldberry.example.docs.DocLink;
-import dev.goldberry.example.ui.gallery.SectionHeader;
-import dev.goldberry.example.ui.gallery.ShowcaseCard;
+import dev.goldberry.example.ui.gallery.cards.SectionHeader;
+import dev.goldberry.example.ui.gallery.cards.ShowcaseCard;
 import dev.goldberry.render.model.LogicalRect;
 import dev.goldberry.widget.BuildContext;
 import dev.goldberry.widget.State;

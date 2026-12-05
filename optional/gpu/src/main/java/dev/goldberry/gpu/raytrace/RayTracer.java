@@ -13,7 +13,7 @@ import dev.goldberry.gpu.raytrace.tier.Tier;
 import dev.goldberry.gpu.raytrace.tier.TracedScene;
 import dev.goldberry.gpu.raytrace.vulkan.HardwareTier;
 import dev.goldberry.gpu.raytrace.vulkan.RayDevice;
-import dev.goldberry.natives.vulkan.VulkanException;
+import dev.goldberry.natives.vulkan.result.VulkanException;
 
 /// Traces rays through a scene, and hands back what each pixel's ray hit and
 /// whether the light reaches it, in hardware or in software: one API either

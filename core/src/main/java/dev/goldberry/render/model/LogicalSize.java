@@ -18,10 +18,12 @@ public record LogicalSize(float width, float height) {
         requireUsable(height, "height");
     }
 
+    /// Creates a size in logical pixels.
     public static LogicalSize of(float width, float height) {
         return new LogicalSize(width, height);
     }
 
+    /// Whether either dimension is zero.
     public boolean isEmpty() {
         return width == 0f || height == 0f;
     }

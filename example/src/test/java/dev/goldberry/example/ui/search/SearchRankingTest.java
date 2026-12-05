@@ -9,8 +9,11 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import dev.goldberry.example.ui.gallery.Gallery;
-import dev.goldberry.example.ui.search.FuzzyMatcher.Span;
-import dev.goldberry.example.ui.search.SearchRanking.Ranked;
+import dev.goldberry.example.ui.search.index.FuzzyMatcher.Span;
+import dev.goldberry.example.ui.search.index.IndexedCard;
+import dev.goldberry.example.ui.search.index.SearchEntry;
+import dev.goldberry.example.ui.search.index.SearchRanking;
+import dev.goldberry.example.ui.search.index.SearchRanking.Ranked;
 
 @DisplayName("ranking the palette's results")
 class SearchRankingTest {

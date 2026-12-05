@@ -12,11 +12,11 @@ import dev.goldberry.natives.NativeLibrary;
 import dev.goldberry.natives.NativePlatform;
 import dev.goldberry.natives.sdl.calls.SdlCoreCalls;
 
-/// BindingRegistry for SDL3's lifecycle, error and version calls.
+/// Process-wide SDL3 lifecycle, subsystem settings and error reporting.
 ///
-/// The first slice of the backend: enough to prove SDL3 is reachable through
-/// `libgoldberry`'s export list and to report which SDL is statically linked,
-/// without needing a display. Windowing follows.
+/// [#get()] loads the bindings on first use. [#version()] can report the linked
+/// SDL version before the video subsystem opens. [SdlVideo] handles windows,
+/// events and presentation once the backend initializes video.
 ///
 /// Two SDL conventions are translated at this boundary rather than passed on:
 ///
@@ -27,9 +27,8 @@ import dev.goldberry.natives.sdl.calls.SdlCoreCalls;
 /// **`SDL_InitFlags` becomes a [Set] of [SdlSubsystem].** A bit mask is
 /// error-prone in a language with enums and sets.
 ///
-/// SDL is process-global: initializing twice is not an error but quitting once
-/// undoes it for everyone. Ownership of that lifecycle belongs to the backend,
-/// not to callers.
+/// The backend owns initialization and shutdown. [#quit()] shuts down every
+/// subsystem for the process, including any initialized by another caller.
 ///
 /// Read more: [The native boundary](https://goldberry.dev/docs/overview/architecture.html#the-native-boundary).
 public final class Sdl {

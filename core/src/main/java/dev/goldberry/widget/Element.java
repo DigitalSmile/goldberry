@@ -373,6 +373,7 @@ public final class Element implements BuildContext, StyleElement {
         return children;
     }
 
+    /// Whether the element is mounted in its widget tree.
     public boolean isMounted() {
         return mounted;
     }

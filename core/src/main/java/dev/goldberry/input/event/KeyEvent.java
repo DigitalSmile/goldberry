@@ -31,8 +31,11 @@ import dev.goldberry.widget.Element;
 /// Read more: [Input and focus](https://goldberry.dev/docs/guide/input.html#keys-and-text-are-different-events).
 public final class KeyEvent {
 
+    /// The physical transition represented by a key event.
     public enum Kind {
+        /// The key went down or the platform repeated it.
         PRESSED,
+        /// The key came up.
         RELEASED
     }
 
@@ -45,6 +48,8 @@ public final class KeyEvent {
     private Extent part = Extent.NONE;
     private boolean consumed;
 
+    /// Creates an event with the modifiers held at delivery and the focused
+    /// target, which may be null. The router supplies handler geometry during dispatch.
     public KeyEvent(Kind kind, Key key, Modifiers modifiers, boolean repeat, @Nullable Element target) {
         this.kind = Objects.requireNonNull(kind, "kind");
         this.key = Objects.requireNonNull(key, "key");
@@ -53,6 +58,7 @@ public final class KeyEvent {
         this.target = target;
     }
 
+    /// Whether this event is a press or a release.
     public Kind kind() {
         return kind;
     }
@@ -63,6 +69,7 @@ public final class KeyEvent {
         return key;
     }
 
+    /// The modifiers held when the event occurred.
     public Modifiers modifiers() {
         return modifiers;
     }
@@ -103,10 +110,12 @@ public final class KeyEvent {
         return target;
     }
 
+    /// Stops propagation and prevents window-level handling of this event.
     public void consume() {
         consumed = true;
     }
 
+    /// Whether a handler has consumed this event.
     public boolean isConsumed() {
         return consumed;
     }

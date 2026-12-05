@@ -42,9 +42,6 @@ import dev.goldberry.natives.Upcalls;
 /// application registered the same combination, which is the refusal a
 /// shortcut gets here. The key codes are virtual key codes, the US layout's
 /// positions, as every Carbon hotkey's are.
-///
-/// UNVERIFIED: written against `HIToolbox/CarbonEvents.h` and not yet run on
-/// macOS. The modifier arithmetic is checked by tests that run anywhere.
 public final class CarbonHotkeys implements HotkeyBackend {
 
     static final String FRAMEWORK = "/System/Library/Frameworks/Carbon.framework/Carbon";

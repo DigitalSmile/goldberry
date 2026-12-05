@@ -60,7 +60,7 @@ public final class MediaLines {
 
     /// A track as the Tracks card lists it: its index, type, codec, shape and
     /// flags.
-    static String describe(Track track) {
+    public static String describe(Track track) {
         var details = switch (track.params()) {
             case TrackParams.Audio audio -> audio.sampleRate() + " Hz, " + audio.channels() + " ch";
             case TrackParams.Video video -> video.width() + "×" + video.height();
@@ -80,7 +80,7 @@ public final class MediaLines {
     }
 
     /// The subtitles showing: a track, a file, or `off`.
-    static String subtitlesName(PlayerStatus status) {
+    public static String subtitlesName(PlayerStatus status) {
         return switch (status.subtitles().orElse(null)) {
             case SubtitleSource.Embedded(var track) -> "track " + trackName(track);
             case SubtitleSource.External(var file) ->
@@ -90,12 +90,12 @@ public final class MediaLines {
     }
 
     /// A duration in seconds, to a tenth.
-    static String seconds(Duration duration) {
+    public static String seconds(Duration duration) {
         return String.format(Locale.ROOT, "%.1f s", duration.toMillis() / 1000.0);
     }
 
     /// The fetched stretches, as `0:00–0:04, 0:06–0:08`.
-    static String ranges(List<TimeRange> ranges) {
+    public static String ranges(List<TimeRange> ranges) {
         return ranges.stream()
                 .map(range -> MediaTime.format(range.start()) + "–" + MediaTime.format(range.end()))
                 .collect(Collectors.joining(", "));

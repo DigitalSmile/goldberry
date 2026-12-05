@@ -20,6 +20,9 @@ import org.junit.jupiter.api.Timeout;
 import dev.goldberry.natives.NativeLibraryRequirement;
 import dev.goldberry.natives.sdl.Sdl;
 import dev.goldberry.natives.sdl.SdlSubsystem;
+import dev.goldberry.natives.sdl.camera.format.SdlCameraPermission;
+import dev.goldberry.natives.sdl.camera.format.SdlCameraPixelFormat;
+import dev.goldberry.natives.sdl.camera.format.SdlCameraSpec;
 
 /// A real camera, where there is one: opened in NV12 from its smallest
 /// uncompressed mode, so SDL's camera thread converts, and a few frames read

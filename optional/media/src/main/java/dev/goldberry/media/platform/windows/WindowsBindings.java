@@ -3,6 +3,13 @@ package dev.goldberry.media.platform.windows;
 import java.lang.foreign.FunctionDescriptor;
 import java.util.List;
 
+import dev.goldberry.media.platform.windows.ffm.MfAttributes;
+import dev.goldberry.media.platform.windows.ffm.MfBuffer;
+import dev.goldberry.media.platform.windows.ffm.MfPlat;
+import dev.goldberry.media.platform.windows.ffm.MfSample;
+import dev.goldberry.media.platform.windows.ffm.MfTransform;
+import dev.goldberry.media.platform.windows.ffm.Ole32;
+
 /// This package's foreign-call surface, for the native-image metadata the
 /// module's generator writes.
 ///
@@ -13,7 +20,7 @@ import java.util.List;
 public final class WindowsBindings {
 
     /// The classes whose `FD_…` constants are the downcall surface. A test checks
-    /// that every class in this package holding one is listed.
+    /// that every holder in this package and its subpackages is listed.
     public static final List<Class<?>> BINDINGS = List.of(
             Com.class,
             MfPlat.class,

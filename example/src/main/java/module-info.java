@@ -18,16 +18,8 @@ module dev.goldberry.example {
     requires dev.goldberry.widgets;
     requires dev.goldberry.vector;
 
-    /// The content module, which an application opts into, and **both** of
-    /// its widgets. The Panels and Markdown screens name `markdown-view` in KDL and
-    /// the HTML screen names `html-view`; this line is what puts either node on the
-    /// path, and `Showcase.stylesheets()` adds the two stylesheets beside the
-    /// toolkit's own.
-    ///
-    /// Worth noticing what is **not** here: nothing in this module names a
-    /// `MarkdownEvent` or an `MD_BLOCKTYPE`, because `:natives` exports md4c to
-    /// `:html` and to nobody else. An application gets a document and a
-    /// widget, and the parser is somebody else's business.
+    /// Supplies `markdown-view` and `html-view`. The Showcase uses the document
+    /// APIs and loads both widgets' stylesheets in `Showcase.stylesheets()`.
     requires dev.goldberry.html;
 
     /// The emoji face, which is an artifact an application opts into rather than
@@ -67,7 +59,7 @@ module dev.goldberry.example {
     provides ch.qos.logback.classic.spi.Configurator with
             dev.goldberry.example.logging.ShowcaseLogging;
 
-    /// So the toolkit can read `showcase.css` and the seven KDL documents.
+    /// So the toolkit can read `showcase.css` and the KDL documents in this package.
     ///
     /// JPMS encapsulates **resources** as well as classes: a file inside a
     /// package of a named module is invisible to other modules unless the package

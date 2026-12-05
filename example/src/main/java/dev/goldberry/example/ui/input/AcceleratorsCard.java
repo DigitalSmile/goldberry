@@ -7,8 +7,8 @@ import org.jspecify.annotations.Nullable;
 
 import dev.goldberry.Host;
 import dev.goldberry.example.docs.DocLink;
-import dev.goldberry.example.ui.gallery.ShowcaseCard;
-import dev.goldberry.example.ui.gallery.ShowcaseCard.Topic;
+import dev.goldberry.example.ui.gallery.cards.ShowcaseCard;
+import dev.goldberry.example.ui.gallery.cards.ShowcaseCard.Topic;
 import dev.goldberry.input.key.Key;
 import dev.goldberry.input.key.Shortcut;
 import dev.goldberry.widget.BuildContext;

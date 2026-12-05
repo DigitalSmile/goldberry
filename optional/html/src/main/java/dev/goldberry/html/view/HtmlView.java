@@ -23,13 +23,11 @@ import dev.goldberry.widget.style.StyleScope;
 import dev.goldberry.widgets.markup.Markup;
 import dev.goldberry.widgets.markup.Wiring;
 
-/// A rendered HTML document — `html-view`.
+/// Renders an HTML document as Goldberry widgets.
 ///
 /// ```java
-/// var page = HtmlView.of(document);                      // already parsed
-/// var page = HtmlView.of(help.body());                   // parse and show
-/// var live = HtmlView.following(model.source());         // and follow it
-/// var page = HtmlView.of(document).onLink(app::navigate);// and follow its links
+/// var page = HtmlView.of(document).onLink(app::navigate);
+/// var live = HtmlView.following(model.source());
 /// ```
 ///
 /// ```kdl
@@ -38,36 +36,13 @@ import dev.goldberry.widgets.markup.Wiring;
 /// }
 /// ```
 ///
-/// ## It is the Markdown view's twin, deliberately
+/// Use `html-view` in markup with a literal document or a `bind=` property.
+/// Add [HtmlStyles#stylesheet()] beside the widget stylesheets. The view grows
+/// to the document's height. Wrap it in `scroll` to give the reader a viewport.
 ///
-/// Same shape, same rules, same stylesheet layer: a document is a **value**, the view
-/// is a fold over it, `bind=` makes a preview live and the appearance is a stylesheet
-/// an application adds beside `Controls.stylesheets(theme)`. That is not a
-/// coincidence — the two halves of `goldberry-html` render through one
-/// [dev.goldberry.content.inline.Words] and differ only in what
-/// parsed the document.
-///
-/// **There is no litehtml behind this.** What that costs and what it saves is in
-/// [Html]'s documentation; the short form is that an engine buys real inline layout
-/// and costs a native library, and everything else a page needs — the tags, tables,
-/// followable links, a themed stylesheet — is a parser and a fold.
-///
-/// ## One thing `markdown-view` cannot do: a link you can press
-///
-/// An anchor becomes a `button.link` that hands its `href` to [#onLink(Consumer)].
-/// It is a Tab stop, it hovers, and it takes `Space` and `Enter` — so a help page is
-/// navigable from the keyboard. **Whether a link may be followed is still the
-/// application's**: nothing here opens a browser, resolves a relative path or fetches
-/// anything, because what a URL scheme means is packaging, and packaging is the
-/// application's. A view with no handler draws its links and does nothing when they
-/// are pressed.
-///
-/// ## What it is made of
-///
-/// `column`, `row`, `text` and `button` from the catalog, with classes `html.css`
-/// styles — one per tag, so the stylesheet reads like a browser's default sheet. An
-/// application must add [HtmlStyles#stylesheet()] beside `Controls.stylesheets(theme)`
-/// or a page renders as unstyled words.
+/// A link is a Tab stop and presses with `Space` or `Enter`. It passes its
+/// `href` to [#onLink(Consumer)] for the application to handle. Images use
+/// the application's [ImageSource] and show their alt text when unresolved.
 ///
 /// ## A page's own styles reach that page and nothing else
 ///
@@ -80,19 +55,14 @@ import dev.goldberry.widgets.markup.Wiring;
 /// above the application's own sheets for the page's nodes, and an application
 /// overrides them with `!important`.
 ///
-/// Colour is the open question a mail asks of a themed application, and
-/// [#authorStyles(AuthorStyles)] answers it: [AuthorStyles#ADAPTED] by default, which
-/// keeps a colour where it can be seen to read on a background the mail painted.
+/// [#authorStyles(AuthorStyles)] controls how the document's styles apply.
+/// The default, [AuthorStyles#ADAPTED], retains text colours where they meet
+/// the contrast target against a background the document paints.
 ///
 /// ## A reader can take a copy of it
 ///
-/// Drag, double-click a word, triple-click a block, `Ctrl+A`, `Ctrl+C`, with the
-/// separators the page implies — the same in both views, through the same code, and
-/// nothing to switch on.
-///
-/// **Not scrollable.** A document is as tall as it is, and `scroll` is a widget that
-/// already exists — wrapping one in the other here would take away the choice of
-/// whether the scrollbar belongs round the page or round the pane it sits in.
+/// Drag to select text, double-click to select a word, triple-click to select
+/// a block, or press `Ctrl+A` to select the page. Press `Ctrl+C` to copy.
 ///
 /// Styles can justify wrapped prose and enable automatic hyphenation with
 /// `hyphens: auto` and an English `lang`. Soft hyphens provide explicit
@@ -122,7 +92,9 @@ public record HtmlView(
         Attributes attributes)
         implements Widget.Stateless, Attributed<HtmlView>, Bindable<HtmlView> {
 
-    /// Written out so that the parameters taking null for a default can say so.
+    /// Creates a view with optional binding, link handling and image resolution.
+    /// A null `styles` uses [AuthorStyles#ADAPTED] and a null `attributes`
+    /// uses [Attributes#NONE].
     public HtmlView(
             HtmlDocument document,
             @Nullable Observable<?> source,
@@ -191,8 +163,7 @@ public record HtmlView(
 
     /// This view, drawing the images `source` can find.
     ///
-    /// Without one an `<img>` is its alt text, which is what every view did before
-    /// this existed and what a page with a broken `src` still shows.
+    /// An unresolved image displays its alt text.
     public HtmlView images(ImageSource source) {
         return new HtmlView(
                 document, this.source, onLink, Objects.requireNonNull(source, "source"), styles, attributes);
@@ -206,13 +177,10 @@ public record HtmlView(
         return new HtmlView(document, source, onLink, images, Objects.requireNonNull(styles, "styles"), attributes);
     }
 
-    /// What this view is showing **right now**: the bound property, parsed, or the
-    /// document it was built with.
+    /// Returns the document to render using the current value of the binding.
     ///
-    /// Read at build rather than captured at construction, so a property that changes
-    /// between one frame and the next is shown by the next one — the same rule `text`
-    /// follows. `null` in the property reads as an empty document: a page that has not
-    /// loaded yet is nothing to show, not the word "null".
+    /// An absent binding or a null value falls back to the original document.
+    /// An empty string produces [HtmlDocument#EMPTY].
     public HtmlDocument resolved() {
         if (source == null) {
             return document;
@@ -289,17 +257,10 @@ public record HtmlView(
     /// `author-styles=` is [AuthorStyles#markupName()]: `ignored`, `theme-colours`,
     /// `adapted` (when it says nothing) or `as-written`.
     ///
-    /// **No `src=` yet**, which would read as `html-view
-    /// src="help/getting-started.html"`. Reading a file means deciding what a relative
-    /// path is relative to, what happens when it is missing, and whether a widget may
-    /// touch the filesystem while a document is being inflated — three answers `Icons`
-    /// and the stylesheets each needed a resolver for. An application reads the file and
-    /// passes the text, which is one line, until there is a resource resolver worth the
-    /// name (`docs/TODO.md`).
+    /// To display a file, load its text in the application and pass it to the view.
+    /// An `images=` handle names the [ImageSource] used within the document.
     ///
-    /// Children are refused rather than ignored: a page has content of its own, and an
-    /// `html-view` with widgets inside it is a document saying something its author did
-    /// not write.
+    /// @throws IllegalArgumentException if the node has children
     @SuppressWarnings("unused")
     public static Widget inflate(KdlNode node, List<Widget> children, Wiring wiring) {
         if (!children.isEmpty()) {

@@ -5,8 +5,8 @@ import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 import dev.goldberry.natives.blend2d.BlendFont;
-import dev.goldberry.natives.blend2d.BlendFontMetrics;
 import dev.goldberry.natives.blend2d.BlendGlyphBuffer;
+import dev.goldberry.natives.blend2d.metrics.BlendFontMetrics;
 import dev.goldberry.text.ShapedRun;
 import dev.goldberry.text.font.sfnt.ColorLayers;
 import dev.goldberry.text.font.sfnt.ColorPaints;

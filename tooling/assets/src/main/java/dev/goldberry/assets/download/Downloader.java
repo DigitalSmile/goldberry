@@ -14,19 +14,12 @@ import java.time.Duration;
 import java.util.Objects;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
 
-/// Fetches a URL, and tries again when the failure is the network's rather than
-/// the request's.
+/// Downloads HTTP response bodies with bounded retries.
 ///
-/// A snapshot build went red because `github.com` answered one release download
-/// with a 500. Nothing was wrong with the pin, the checksum or the build, and a
-/// second request a few seconds later would have succeeded. So a failure that
-/// can pass on its own — a 5xx, a 408, a 429, or a connection that dropped — is
-/// retried with a doubling wait, and anything else fails on the first attempt: a
-/// 404 is a pin that names nothing, and asking four times will not change that.
-///
-/// The checksum is not this class's business. A download that arrives whole and
-/// hashes wrong is a changed upstream, not a flaky one, and
-/// [dev.goldberry.assets.prepare.AssetCache] refuses it without retrying.
+/// Timeouts, transport failures, HTTP 408, HTTP 429 and server errors can retry
+/// with a doubling wait. Other unsuccessful responses and interruption end
+/// the download. [dev.goldberry.assets.prepare.AssetCache] verifies the digest
+/// of the complete body before installing it.
 ///
 /// [#standard()]'s downloader owns the HTTP client and the read timeout
 /// scheduler. [#close()] releases both.
@@ -37,7 +30,12 @@ public final class Downloader implements AutoCloseable {
     @FunctionalInterface
     public interface Transport {
 
-        /// The status and, when there is one, the body. The caller closes it.
+        /// Opens a response body that the caller must close, including on an error status.
+        ///
+        /// @param uri the request URL
+        /// @return the status and open body stream
+        /// @throws IOException if the request fails
+        /// @throws InterruptedException if interrupted while opening the response
         Response get(URI uri) throws IOException, InterruptedException;
     }
 
@@ -47,6 +45,7 @@ public final class Downloader implements AutoCloseable {
     /// @param body   the response body; closed by the downloader
     public record Response(int status, InputStream body) {
 
+        /// Creates a response with a required body stream. Use an empty stream for a bodyless response.
         public Response {
             Objects.requireNonNull(body, "body");
         }
@@ -55,6 +54,10 @@ public final class Downloader implements AutoCloseable {
     /// How a wait between attempts is spent — a real sleep, or nothing in a test.
     @FunctionalInterface
     public interface Sleeper {
+        /// Waits before the next request attempt.
+        ///
+        /// @param duration the backoff delay
+        /// @throws InterruptedException if interrupted while waiting
         void sleep(Duration duration) throws InterruptedException;
     }
 
@@ -72,6 +75,12 @@ public final class Downloader implements AutoCloseable {
     private final Sleeper sleeper;
     private final Runnable release;
 
+    /// Creates a downloader with caller-supplied request and wait strategies.
+    ///
+    /// @param transport opens each response, including retries
+    /// @param attempts maximum request count, at least one
+    /// @param firstWait delay before the first retry
+    /// @param sleeper strategy that applies the retry delays
     public Downloader(Transport transport, int attempts, Duration firstWait, Sleeper sleeper) {
         this(transport, attempts, firstWait, sleeper, () -> {});
     }
@@ -89,23 +98,26 @@ public final class Downloader implements AutoCloseable {
 
     /// The build's downloader follows redirects and makes up to [#ATTEMPTS]
     /// attempts. Response headers and each blocked body read have a timeout.
+    ///
+    /// @return a downloader that the caller must close
     public static Downloader standard() {
-        return standard(NETWORK_TIMEOUT, ATTEMPTS, Thread::sleep);
+        return standard(NETWORK_TIMEOUT, NETWORK_TIMEOUT, ATTEMPTS, Thread::sleep);
     }
 
     @SuppressWarnings("resource")
-    static Downloader standard(Duration timeout, int attempts, Sleeper sleeper) {
+    static Downloader standard(Duration requestTimeout, Duration bodyTimeout, int attempts, Sleeper sleeper) {
         var timers = new ScheduledThreadPoolExecutor(
                 1, Thread.ofPlatform().daemon(true).name("goldberry-asset-timeout").factory());
         timers.setRemoveOnCancelPolicy(true);
         var client = HttpClient.newBuilder()
                 .followRedirects(HttpClient.Redirect.NORMAL)
-                .connectTimeout(timeout)
+                .connectTimeout(requestTimeout)
                 .build();
         Transport transport = uri -> {
             var response = client.send(
-                    HttpRequest.newBuilder(uri).timeout(timeout).GET().build(), HttpResponse.BodyHandlers.ofInputStream());
-            return new Response(response.statusCode(), new TimedResponseBody(response.body(), uri, timeout, timers));
+                    HttpRequest.newBuilder(uri).timeout(requestTimeout).GET().build(),
+                    HttpResponse.BodyHandlers.ofInputStream());
+            return new Response(response.statusCode(), new TimedResponseBody(response.body(), uri, bodyTimeout, timers));
         };
         return new Downloader(transport, attempts, FIRST_WAIT, sleeper, () -> {
             try {
@@ -122,15 +134,17 @@ public final class Downloader implements AutoCloseable {
         release.run();
     }
 
-    /// Whether a status is worth asking again for.
+    /// {@return whether the HTTP status allows a retry}
+    /// @param status the returned HTTP status
     public static boolean isTransient(int status) {
         return status == 408 || status == 429 || status >= 500;
     }
 
     /// Writes the body at `uri` to `target`, replacing what is there.
     ///
-    /// @throws IOException when the status is not a success and not transient,
-    ///                     or when every attempt failed
+    /// @param uri the request URL
+    /// @param target the file to replace
+    /// @throws IOException if the download or write fails, or the operation is interrupted
     public void copyTo(URI uri, Path target) throws IOException {
         attempt(uri, body -> {
             Files.copy(body, target, StandardCopyOption.REPLACE_EXISTING);
@@ -138,7 +152,11 @@ public final class Downloader implements AutoCloseable {
         });
     }
 
-    /// The body at `uri`, in memory. For a licence, not a 30 MB archive.
+    /// Reads a response into memory. Use [#copyTo] for archives.
+    ///
+    /// @param uri the request URL
+    /// @return the complete body of a successful response
+    /// @throws IOException if the download fails or is interrupted
     public byte[] readAll(URI uri) throws IOException {
         return attempt(uri, InputStream::readAllBytes);
     }

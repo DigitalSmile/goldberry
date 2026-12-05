@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Optional;
 
 import dev.goldberry.media.bitstream.BitReader;
+import dev.goldberry.media.bitstream.hevc.parameters.ScalingLists;
 
 /// A picture parameter set (H.265 §7.3.2.3), every field Vulkan Video's
 /// `StdVideoH265PictureParameterSet` reads, with the range extension's. The

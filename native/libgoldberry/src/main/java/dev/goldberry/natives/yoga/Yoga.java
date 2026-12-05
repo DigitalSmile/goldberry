@@ -8,19 +8,19 @@ import dev.goldberry.natives.yoga.calls.ConfigCalls;
 import dev.goldberry.natives.yoga.calls.LayoutCalls;
 import dev.goldberry.natives.yoga.calls.NodeCalls;
 import dev.goldberry.natives.yoga.calls.StyleCalls;
-import dev.goldberry.natives.yoga.style.Align;
 import dev.goldberry.natives.yoga.style.BoxSizing;
-import dev.goldberry.natives.yoga.style.Direction;
 import dev.goldberry.natives.yoga.style.Display;
 import dev.goldberry.natives.yoga.style.Edge;
-import dev.goldberry.natives.yoga.style.FlexDirection;
 import dev.goldberry.natives.yoga.style.Gutter;
-import dev.goldberry.natives.yoga.style.Justify;
 import dev.goldberry.natives.yoga.style.Overflow;
 import dev.goldberry.natives.yoga.style.PositionType;
 import dev.goldberry.natives.yoga.style.StyleLength;
-import dev.goldberry.natives.yoga.style.Wrap;
 import dev.goldberry.natives.yoga.style.YogaEnum;
+import dev.goldberry.natives.yoga.style.flex.Align;
+import dev.goldberry.natives.yoga.style.flex.Direction;
+import dev.goldberry.natives.yoga.style.flex.FlexDirection;
+import dev.goldberry.natives.yoga.style.flex.Justify;
+import dev.goldberry.natives.yoga.style.flex.Wrap;
 
 /// Yoga's node, style, layout and config calls.
 ///

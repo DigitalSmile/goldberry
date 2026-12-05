@@ -62,19 +62,4 @@ public record PluralOperands(double n, long i, int v, int w, long f, long t, int
                 fractionTrimmed.longValueExact(),
                 exponent);
     }
-
-    /// The operand CLDR names `letter`: `n`, `i`, `v`, `w`, `f`, `t`, and `e`
-    /// or `c` for the exponent.
-    double operand(char letter) {
-        return switch (letter) {
-            case 'n' -> n;
-            case 'i' -> i;
-            case 'v' -> v;
-            case 'w' -> w;
-            case 'f' -> f;
-            case 't' -> t;
-            case 'e', 'c' -> e;
-            default -> throw new IllegalArgumentException("no plural operand '" + letter + "'");
-        };
-    }
 }

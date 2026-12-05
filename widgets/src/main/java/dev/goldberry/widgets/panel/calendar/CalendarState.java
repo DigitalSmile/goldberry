@@ -11,6 +11,11 @@ import dev.goldberry.widget.BuildContext;
 import dev.goldberry.widget.State;
 import dev.goldberry.widget.Widget;
 import dev.goldberry.widgets.core.presence.Phase;
+import dev.goldberry.widgets.panel.calendar.grid.CalendarBox;
+import dev.goldberry.widgets.panel.calendar.grid.CalendarDay;
+import dev.goldberry.widgets.panel.calendar.grid.CalendarGrid;
+import dev.goldberry.widgets.panel.calendar.grid.CalendarWeek;
+import dev.goldberry.widgets.panel.calendar.grid.CalendarWeekdays;
 
 /// What a [CalendarView] holds: which month is shown, which day the arrows are
 /// on, and the month that is fading out.

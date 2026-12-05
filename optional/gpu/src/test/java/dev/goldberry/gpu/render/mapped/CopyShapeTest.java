@@ -13,7 +13,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 import dev.goldberry.gpu.render.staging.UploadAlignment;
-import dev.goldberry.natives.sdl.gpu.SdlGpuRegion;
+import dev.goldberry.natives.sdl.gpu.texture.SdlGpuRegion;
 
 /// What is copied out of a frame-sized raster for a frame's damage, per shape.
 @DisplayName("what an in-place raster copies")

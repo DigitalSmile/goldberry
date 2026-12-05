@@ -1,22 +1,8 @@
-/// Goldberry's content module for authored text: Markdown and HTML, each parsed
-/// into a document and rendered as ordinary widgets.
+/// Parses Markdown and HTML into document models and renders them as widgets.
 ///
-/// The first of the optional content modules: an application opts in, nothing in
-/// `:core` or `:widgets` knows this module exists, and what it brings with it —
-/// its own natives, its own stylesheets — is quarantined here.
-///
-/// **Two halves, not one.** Markdown and HTML are two upstreams with two lifetimes
-/// and the dependency runs one way — Markdown *produces* HTML and never reads it —
-/// so `…markdown` and `…html` are separate package trees with separate entry
-/// points, separate models and separate stylesheets.
-///
-/// **And neither of them is an engine.** This module's Markdown half landed first
-/// without litehtml under it, and the other half is settled the same way:
-/// `html-view` is a parser in Java over a model of records, folded into `column`,
-/// `row`, `text` and `button` by the same code that draws a note. litehtml is still
-/// the only way to get real inline layout and is still waiting on a wider native
-/// paint surface (`docs/TODO.md`); what it is no longer holding up is HTML on
-/// screen.
+/// Applications opt in through the `goldberry-html` artifact. Each format has
+/// its own parser, model and stylesheet. Both views share text shaping,
+/// selection and image handling through the toolkit.
 ///
 /// Read more:
 /// [Markdown, HTML and the web](https://goldberry.dev/docs/components/content.html).

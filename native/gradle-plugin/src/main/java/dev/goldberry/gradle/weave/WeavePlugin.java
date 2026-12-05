@@ -27,35 +27,15 @@ import org.gradle.api.tasks.compile.JavaCompile;
 import org.gradle.jvm.toolchain.JavaToolchainService;
 import org.gradle.process.CommandLineArgumentProvider;
 
-/**
- * {@code dev.goldberry.weave}: the weaver, run over an application's compiled
- * classes the way Goldberry's own build runs it over its modules.
- *
- * <pre>{@code
- * plugins {
- *     id 'java'
- *     id 'dev.goldberry.weave' version '2026.2'
- * }
- * }</pre>
- *
- * <p>The weaver does two unrelated things, wanted at different times:
- *
- * <ul>
- *   <li><b>catalog</b>: collects the module's {@code @Markup} widgets into a
- *       {@code WidgetCatalog} and declares it. Every build of a module with its
- *       own markup widgets needs this, because nothing finds annotated classes at
- *       run time, so {@code weaveCatalog} runs before {@code classes} and
- *       {@code weaveTestCatalog} before {@code testClasses}.</li>
- *   <li><b>models</b>: rewires {@code @Bind} fields and writes the {@code @Action}
- *       call sites. Only a native image needs this; a jar binds the same
- *       annotations at run time. {@code weaveModels} is registered always and
- *       runs when asked for, or before {@code classes} when
- *       {@code goldberry.nativeImage} is on.</li>
- * </ul>
- *
- * <p>Both run in a JVM of their own on the project's Java toolchain, because the
- * weaver needs that JDK's class-file API rather than the Gradle daemon's.
- */
+/// Gradle plugin `dev.goldberry.weave` that runs the weaver over an
+/// application's compiled classes on the project's Java toolchain.
+///
+/// `weaveCatalog` and `weaveTestCatalog` register `@Markup` widgets before
+/// `classes` and `testClasses` respectively. `weaveModels` and `weaveTestModels`
+/// process `@Bind` and `@Action`. Run the model tasks directly or enable
+/// [GoldberryWeaveExtension#getNativeImage()] to add them to the lifecycle.
+///
+/// Read more: [Ahead-of-time binding](https://goldberry.dev/docs/ahead-of-time-binding.html).
 public final class WeavePlugin implements Plugin<Project> {
 
     /** The configuration the weaver is resolved through. */

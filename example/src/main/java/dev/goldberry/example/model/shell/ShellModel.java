@@ -7,8 +7,8 @@ import dev.goldberry.bind.Bind;
 import dev.goldberry.bind.Model;
 import dev.goldberry.example.ui.gallery.Gallery;
 import dev.goldberry.example.ui.home.HomeScreen;
-import dev.goldberry.example.ui.shell.NavHistory;
 import dev.goldberry.example.ui.shell.ReadingSize;
+import dev.goldberry.example.ui.shell.navigation.NavHistory;
 
 /// What the window around the screens knows: which screen is showing and how
 /// it got there, how large the text is set, whether the sidebar is a rail, and

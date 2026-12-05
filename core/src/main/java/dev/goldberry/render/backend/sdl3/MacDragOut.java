@@ -7,9 +7,12 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
 import dev.goldberry.log.Logs;
-import dev.goldberry.natives.desktop.dragout.CocoaDragListener;
-import dev.goldberry.natives.desktop.dragout.CocoaDragSource;
 import dev.goldberry.natives.desktop.dragout.DragAction;
+import dev.goldberry.natives.desktop.dragout.macos.CocoaDragListener;
+import dev.goldberry.natives.desktop.dragout.macos.CocoaDragSource;
+import dev.goldberry.render.backend.sdl3.dragout.DragOutData;
+import dev.goldberry.render.backend.sdl3.dragout.DropEchoes;
+import dev.goldberry.render.backend.sdl3.dragout.MacDragData;
 import dev.goldberry.render.dragout.DragEnd;
 import dev.goldberry.render.dragout.DragRequest;
 import dev.goldberry.render.dragout.DragSession;

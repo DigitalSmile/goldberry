@@ -30,6 +30,10 @@ import dev.goldberry.widget.ElementTree;
 import dev.goldberry.widget.Widget;
 import dev.goldberry.widgets.TestHost;
 import dev.goldberry.widgets.Widgets;
+import dev.goldberry.widgets.menu.bar.MenuBarRow;
+import dev.goldberry.widgets.menu.bar.MenuTitle;
+import dev.goldberry.widgets.menu.parts.ItemChevron;
+import dev.goldberry.widgets.menu.parts.ItemLead;
 
 /// `menubar` — the in-window bar, and the accelerator registration that was
 /// waiting on it.

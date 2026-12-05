@@ -7,6 +7,9 @@ import java.util.Optional;
 import org.slf4j.Logger;
 
 import dev.goldberry.log.Logs;
+import dev.goldberry.media.platform.macos.audio.AudioToolbox;
+import dev.goldberry.media.platform.macos.video.CoreVideo;
+import dev.goldberry.media.platform.macos.video.VideoToolbox;
 
 /// The five frameworks, bound: opened once per process, the first time a
 /// provider is asked about a track.
@@ -14,18 +17,18 @@ import dev.goldberry.log.Logs;
 /// A provider is constructed by `ServiceLoader` on every operating system, so
 /// nothing is opened until a provider is actually asked. On anything but macOS,
 /// and on a Mac whose frameworks lack a function the bindings need, the state is
-/// [Unavailable] and every provider supports nothing.
+/// [State.Unavailable] and every provider supports nothing.
 ///
 /// @param cf Core Foundation
 /// @param cm Core Media
 /// @param cv Core Video
 /// @param vt VideoToolbox
 /// @param at AudioToolbox
-record Frameworks(CoreFoundation cf, CoreMedia cm, CoreVideo cv, VideoToolbox vt, AudioToolbox at) {
+public record Frameworks(CoreFoundation cf, CoreMedia cm, CoreVideo cv, VideoToolbox vt, AudioToolbox at) {
 
     private static final Logger LOG = Logs.of(Frameworks.class);
 
-    Frameworks {
+    public Frameworks {
         Objects.requireNonNull(cf, "cf");
         Objects.requireNonNull(cm, "cm");
         Objects.requireNonNull(cv, "cv");
@@ -44,17 +47,17 @@ record Frameworks(CoreFoundation cf, CoreMedia cm, CoreVideo cv, VideoToolbox vt
     }
 
     /// The frameworks, once bound, or empty when they cannot be.
-    static Optional<Frameworks> get() {
+    public static Optional<Frameworks> get() {
         return Holder.STATE instanceof State.Loaded(var frameworks) ? Optional.of(frameworks) : Optional.empty();
     }
 
     /// Why the frameworks are not available, or empty when they are.
-    static Optional<String> unavailableReason() {
+    public static Optional<String> unavailableReason() {
         return Holder.STATE instanceof State.Unavailable(var reason) ? Optional.of(reason) : Optional.empty();
     }
 
     /// Whether `osName`, the `os.name` property, is macOS.
-    static boolean isMac(String osName) {
+    public static boolean isMac(String osName) {
         return osName.toLowerCase(Locale.ROOT).startsWith("mac");
     }
 

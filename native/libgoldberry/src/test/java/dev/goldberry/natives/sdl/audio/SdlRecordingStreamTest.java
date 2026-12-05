@@ -40,6 +40,12 @@ class SdlRecordingStreamTest {
     private static final String INPUT_FILE = "SDL_AUDIO_DISK_INPUT_FILE";
     private static final int RATE = 48_000;
     private static final int FRAMES = RATE / 10;
+    private static final int RAMP_PERIOD = 100;
+    private static final int TIMEOUT_SECONDS = 20;
+
+    // The disk driver can consume input while delivery is paused. Allow for
+    // the hang guard plus a second of headroom for device-period rounding.
+    private static final int INPUT_FRAMES = RATE * (TIMEOUT_SECONDS + 1);
 
     @TempDir
     Path directory;
@@ -53,8 +59,8 @@ class SdlRecordingStreamTest {
         NativeLibraryRequirement.enforce();
         assumeFalse(Sdl.get().wasInit().contains(SdlSubsystem.AUDIO), "something else holds the audio subsystem");
         var input = directory.resolve("microphone.raw");
-        var samples = ByteBuffer.allocate(FRAMES * Float.BYTES).order(ByteOrder.LITTLE_ENDIAN);
-        for (var frame = 0; frame < FRAMES; frame++) {
+        var samples = ByteBuffer.allocate(INPUT_FRAMES * Float.BYTES).order(ByteOrder.nativeOrder());
+        for (var frame = 0; frame < INPUT_FRAMES; frame++) {
             samples.putFloat(ramp(frame));
         }
         Files.write(input, samples.array());
@@ -73,7 +79,7 @@ class SdlRecordingStreamTest {
     }
 
     private static float ramp(int frame) {
-        return (frame % 100) / 100f - 0.5f;
+        return (frame % RAMP_PERIOD) / (float) RAMP_PERIOD - 0.5f;
     }
 
     @Test
@@ -108,11 +114,11 @@ class SdlRecordingStreamTest {
     }
 
     @Test
-    @Timeout(value = 20, unit = TimeUnit.SECONDS)
-    @DisplayName("reads the file back, frame for frame, once resumed")
+    @Timeout(value = TIMEOUT_SECONDS, unit = TimeUnit.SECONDS)
+    @DisplayName("reads a contiguous run of the file after resume")
     void recordsTheFile() throws InterruptedException {
         try (var stream = SdlRecordingStream.open(SdlAudioDevices.defaultRecording(), RATE, 1)) {
-            var into = ByteBuffer.allocateDirect(FRAMES * Float.BYTES).order(ByteOrder.LITTLE_ENDIAN);
+            var into = ByteBuffer.allocateDirect(FRAMES * Float.BYTES).order(ByteOrder.nativeOrder());
             assertEquals(0, stream.read(into), "paused until resumed");
             stream.resume();
             while (into.hasRemaining()) {
@@ -121,8 +127,9 @@ class SdlRecordingStreamTest {
                 }
             }
             into.flip();
+            var phase = Math.round((into.getFloat(0) + 0.5f) * RAMP_PERIOD);
             for (var frame = 0; frame < FRAMES; frame++) {
-                assertEquals(ramp(frame), into.getFloat(), 1e-6, "frame " + frame);
+                assertEquals(ramp(phase + frame), into.getFloat(), 1e-6, "frame " + frame);
             }
         }
     }

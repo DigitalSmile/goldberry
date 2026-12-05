@@ -11,6 +11,7 @@ import dev.goldberry.widget.attr.Attributed;
 import dev.goldberry.widget.attr.Attributes;
 import dev.goldberry.widgets.markup.Markup;
 import dev.goldberry.widgets.markup.Wiring;
+import dev.goldberry.widgets.menu.bar.MenuBarState;
 
 /// A horizontal bar of headings, each an [Item] whose children are its menu.
 ///

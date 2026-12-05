@@ -6,7 +6,7 @@ import java.util.Optional;
 
 import dev.goldberry.Host;
 import dev.goldberry.example.docs.DocLink;
-import dev.goldberry.example.ui.gallery.ShowcaseCard;
+import dev.goldberry.example.ui.gallery.cards.ShowcaseCard;
 import dev.goldberry.render.window.Attention;
 import dev.goldberry.widget.BuildContext;
 import dev.goldberry.widget.State;

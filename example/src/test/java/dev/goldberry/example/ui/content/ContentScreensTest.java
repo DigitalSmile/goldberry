@@ -17,7 +17,7 @@ import org.junit.jupiter.api.Test;
 import dev.goldberry.RendererRequirement;
 import dev.goldberry.css.Theme;
 import dev.goldberry.example.ShowcaseScene;
-import dev.goldberry.example.ui.gallery.ScreenHeader;
+import dev.goldberry.example.ui.gallery.cards.ScreenHeader;
 import dev.goldberry.offscreen.Offscreen;
 import dev.goldberry.offscreen.Session;
 import dev.goldberry.text.font.Fonts;

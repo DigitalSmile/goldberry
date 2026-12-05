@@ -4,8 +4,7 @@ import org.jspecify.annotations.Nullable;
 
 import dev.goldberry.image.Image;
 
-/// Where a document's images come from — the application's answer, not the
-/// toolkit's.
+/// An application-supplied resolver for images in a document.
 ///
 /// ```java
 /// ImageSource assets = src -> cache.computeIfAbsent(src, this::load);
@@ -32,19 +31,12 @@ import dev.goldberry.image.Image;
 ///
 /// ## Hold one, rather than minting one inside `build`
 ///
-/// A view remembers which source it drew a block with, because what a source answers
-/// is what the block *is*: a picture it found is kept for as long as the block is, so
-/// a **different** source has to rebuild it. A new lambda every frame is
-/// therefore a new document every frame, and a note that re-parses on every keystroke
-/// gives up its block reuse. The field in the example above is the shape to copy —
-/// which is what an application would write anyway, since the cache lives there.
+/// A Markdown view uses the source's identity when reusing unchanged blocks.
+/// Keep the same resolver across builds so those blocks can be reused.
 ///
 /// ## Answering "no" is normal
 ///
-/// A source returns null for anything it does not have, and the view draws the alt
-/// text — which is what a document with a broken link should show and what every
-/// view did before this existed. There is no exception and no placeholder: a
-/// renderer that drew a broken-image icon would be inventing content.
+/// Return null for an unavailable image to show its alt text.
 ///
 /// Read more:
 /// [Links, images and tasks](https://goldberry.dev/docs/components/content.html#links-images-and-tasks).
@@ -58,7 +50,7 @@ public interface ImageSource {
     /// the view is bound to — which makes the image arrive on a later frame the same
     /// way every other value does.
     ///
-    /// @param src the `src` or the link destination, exactly as the document wrote it
+    /// @param src the image source supplied by the document model
     @Nullable
     Image image(String src);
 

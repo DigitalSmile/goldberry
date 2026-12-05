@@ -21,6 +21,7 @@ import dev.goldberry.widget.Element;
 import dev.goldberry.widget.ElementTree;
 import dev.goldberry.widget.Widget;
 import dev.goldberry.widgets.TestHost;
+import dev.goldberry.widgets.menu.bar.MenuBarRow;
 
 /// A `menubar` on a platform with a menu bar of its own hands its headings to
 /// it and draws nothing; everywhere else it stays in the window.

@@ -17,6 +17,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import dev.goldberry.media.platform.windows.ffm.MfGuids;
+
 /// GUIDs in the byte order Windows keeps them in, checked against encodings
 /// written out by hand from `guiddef.h`'s rule: the first three fields
 /// little-endian, the last eight bytes as written.

@@ -6,15 +6,13 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.Arrays;
-import java.util.HexFormat;
 import java.util.Objects;
 
 import org.jspecify.annotations.Nullable;
 
 import dev.goldberry.vector.Svg;
+import dev.goldberry.vector.view.figure.SvgDocument;
 
 /// Where an [SvgView]'s document comes from: a file, a classpath resource, text
 /// written inline, or bytes in hand.
@@ -149,7 +147,7 @@ public sealed interface SvgSource {
 
         @Override
         public String key() {
-            return "svg-text:" + Bytes.digest(document.getBytes(StandardCharsets.UTF_8));
+            return "svg-text:" + SvgDocument.digest(document.getBytes(StandardCharsets.UTF_8));
         }
 
         @Override
@@ -170,7 +168,7 @@ public sealed interface SvgSource {
 
         @Override
         public String key() {
-            return "svg-bytes:" + digest(data);
+            return "svg-bytes:" + SvgDocument.digest(data);
         }
 
         @Override
@@ -191,16 +189,6 @@ public sealed interface SvgSource {
         @Override
         public String toString() {
             return "SvgSource.Bytes[" + data.length + " bytes]";
-        }
-
-        /// The SHA-256 of `bytes`, in hex: the identity of the encoded drawing.
-        static String digest(byte[] bytes) {
-            try {
-                return HexFormat.of()
-                        .formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
-            } catch (NoSuchAlgorithmException e) {
-                throw new IllegalStateException("every Java has SHA-256", e);
-            }
         }
     }
 }

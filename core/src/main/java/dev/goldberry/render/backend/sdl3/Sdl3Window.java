@@ -22,6 +22,7 @@ import dev.goldberry.render.GpuContent;
 import dev.goldberry.render.GpuPlacement;
 import dev.goldberry.render.PixelBuffer;
 import dev.goldberry.render.PresentTimings;
+import dev.goldberry.render.backend.sdl3.pacing.FrameCap;
 import dev.goldberry.render.composite.Claim;
 import dev.goldberry.render.composite.CompositedWindow;
 import dev.goldberry.render.composite.ReadbackSurface;

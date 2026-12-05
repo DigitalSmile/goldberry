@@ -15,7 +15,9 @@ import dev.goldberry.natives.layout.Layouts;
 import dev.goldberry.natives.sdl.Sdl;
 import dev.goldberry.natives.sdl.SdlException;
 import dev.goldberry.natives.sdl.SdlSubsystem;
-import dev.goldberry.natives.sdl.calls.SdlCameraCalls;
+import dev.goldberry.natives.sdl.camera.format.SdlCameraPermission;
+import dev.goldberry.natives.sdl.camera.format.SdlCameraSpec;
+import dev.goldberry.natives.sdl.media.calls.SdlCameraCalls;
 
 /// One opened camera: its permission, its format, and its frames.
 ///

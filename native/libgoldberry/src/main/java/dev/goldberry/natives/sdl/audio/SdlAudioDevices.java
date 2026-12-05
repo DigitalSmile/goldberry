@@ -12,8 +12,8 @@ import dev.goldberry.natives.NativeLibrary;
 import dev.goldberry.natives.layout.Layouts;
 import dev.goldberry.natives.sdl.Sdl;
 import dev.goldberry.natives.sdl.SdlSubsystem;
-import dev.goldberry.natives.sdl.calls.SdlAudioCalls;
-import dev.goldberry.natives.sdl.calls.SdlClipboardCalls;
+import dev.goldberry.natives.sdl.desktop.calls.SdlClipboardCalls;
+import dev.goldberry.natives.sdl.media.calls.SdlAudioCalls;
 
 /// SDL's audio devices, for `goldberry-mic`: the recording devices there are
 /// now, their names and formats.
@@ -27,7 +27,8 @@ import dev.goldberry.natives.sdl.calls.SdlClipboardCalls;
 /// from any thread, and each reads SDL's list fresh: a device can come or go at
 /// any moment.
 ///
-/// Exported to `:mic` and to nobody else. No `MemorySegment` crosses.
+/// The media and microphone modules use this package. Device identity crosses
+/// the boundary as an SDL ID.
 ///
 /// Read more: [The native boundary](https://goldberry.dev/docs/overview/architecture.html#the-native-boundary).
 public final class SdlAudioDevices implements AutoCloseable {

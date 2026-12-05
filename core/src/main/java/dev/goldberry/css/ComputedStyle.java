@@ -1695,6 +1695,7 @@ public record ComputedStyle(
     // `width` from one that set `height` without counting commas -- which is
     // exactly the mistake a fourteen-argument constructor invites.
 
+    /// Returns this style with the given flex main-axis direction.
     public ComputedStyle direction(FlexDirection v) {
         return new ComputedStyle(
                 v,
@@ -1736,6 +1737,7 @@ public record ComputedStyle(
                 cursor);
     }
 
+    /// Returns this style with the given distribution along the flex main axis.
     public ComputedStyle justifyContent(Justify v) {
         return new ComputedStyle(
                 direction,
@@ -1777,6 +1779,7 @@ public record ComputedStyle(
                 cursor);
     }
 
+    /// Returns this style with the given default cross-axis alignment for flex items.
     public ComputedStyle alignItems(Align v) {
         return new ComputedStyle(
                 direction,
@@ -1862,6 +1865,7 @@ public record ComputedStyle(
                 cursor);
     }
 
+    /// Returns this style with the given cross-axis alignment for this flex item.
     public ComputedStyle alignSelf(Align v) {
         return new ComputedStyle(
                 direction,
@@ -1903,6 +1907,7 @@ public record ComputedStyle(
                 cursor);
     }
 
+    /// Returns this style with the given flex line wrapping.
     public ComputedStyle wrap(Wrap v) {
         return new ComputedStyle(
                 direction,
@@ -1944,6 +1949,7 @@ public record ComputedStyle(
                 cursor);
     }
 
+    /// Returns this style with the given preferred width.
     public ComputedStyle width(Length v) {
         return new ComputedStyle(
                 direction,
@@ -1985,6 +1991,7 @@ public record ComputedStyle(
                 cursor);
     }
 
+    /// Returns this style with the given preferred height.
     public ComputedStyle height(Length v) {
         return new ComputedStyle(
                 direction,
@@ -2026,6 +2033,7 @@ public record ComputedStyle(
                 cursor);
     }
 
+    /// Returns this style with the given margins outside the border.
     public ComputedStyle margin(Insets v) {
         return new ComputedStyle(
                 direction,
@@ -2067,6 +2075,7 @@ public record ComputedStyle(
                 cursor);
     }
 
+    /// Returns this style with the given padding between the border and the content.
     public ComputedStyle padding(Insets v) {
         return new ComputedStyle(
                 direction,
@@ -2286,6 +2295,7 @@ public record ComputedStyle(
                 cursor);
     }
 
+    /// Returns this style with the given weight for positive space along the flex main axis.
     public ComputedStyle flexGrow(double v) {
         return new ComputedStyle(
                 direction,
@@ -2371,6 +2381,7 @@ public record ComputedStyle(
                 cursor);
     }
 
+    /// Returns this style with the given shrink factor along the flex main axis.
     public ComputedStyle flexShrink(double v) {
         return new ComputedStyle(
                 direction,
@@ -2412,6 +2423,7 @@ public record ComputedStyle(
                 cursor);
     }
 
+    /// Returns this style with the given positioning mode.
     public ComputedStyle position(Position v) {
         return new ComputedStyle(
                 direction,
@@ -2453,6 +2465,7 @@ public record ComputedStyle(
                 cursor);
     }
 
+    /// Returns this style with the given positioning offsets.
     public ComputedStyle inset(Insets v) {
         return new ComputedStyle(
                 direction,
@@ -2672,6 +2685,7 @@ public record ComputedStyle(
                 cursor);
     }
 
+    /// Returns this style with the given whitespace and line wrapping policy.
     public ComputedStyle whiteSpace(WhiteSpace v) {
         return new ComputedStyle(
                 direction,
@@ -2713,6 +2727,7 @@ public record ComputedStyle(
                 cursor);
     }
 
+    /// Returns this style with the given treatment of overflowing text.
     public ComputedStyle textOverflow(TextOverflow v) {
         return new ComputedStyle(
                 direction,
@@ -2801,6 +2816,7 @@ public record ComputedStyle(
                 cursor);
     }
 
+    /// Returns this style with the given alignment for text within its line box.
     public ComputedStyle textAlign(TextAlign v) {
         return new ComputedStyle(
                 direction,
@@ -3037,6 +3053,7 @@ public record ComputedStyle(
         return fill(fill.colour(v));
     }
 
+    /// Returns this style with the given background paint.
     public ComputedStyle fill(Background v) {
         return new ComputedStyle(
                 direction,
@@ -3078,6 +3095,7 @@ public record ComputedStyle(
                 cursor);
     }
 
+    /// Returns this style with the given foreground colour in straight ARGB.
     public ComputedStyle color(int v) {
         return new ComputedStyle(
                 direction,
@@ -3119,6 +3137,7 @@ public record ComputedStyle(
                 cursor);
     }
 
+    /// Returns this style with the given composited opacity.
     public ComputedStyle opacity(double v) {
         return new ComputedStyle(
                 direction,
@@ -3160,6 +3179,7 @@ public record ComputedStyle(
                 cursor);
     }
 
+    /// Returns this style with the given borders, corners, outline and shadows.
     public ComputedStyle decoration(Decoration v) {
         return new ComputedStyle(
                 direction,
@@ -3201,6 +3221,7 @@ public record ComputedStyle(
                 cursor);
     }
 
+    /// Returns this style with the given font and lettering settings.
     public ComputedStyle typography(Typography v) {
         return new ComputedStyle(
                 direction,
@@ -3242,6 +3263,7 @@ public record ComputedStyle(
                 cursor);
     }
 
+    /// Returns this style with the given transitions for property changes.
     public ComputedStyle transitions(Transitions v) {
         return new ComputedStyle(
                 direction,
@@ -3325,6 +3347,7 @@ public record ComputedStyle(
                 cursor);
     }
 
+    /// Returns this style with the given paint-space transform.
     public ComputedStyle transform(Transform v) {
         return new ComputedStyle(
                 direction,
@@ -3366,6 +3389,7 @@ public record ComputedStyle(
                 cursor);
     }
 
+    /// Returns this style with the cursor to show over the box.
     public ComputedStyle cursor(Cursor v) {
         return new ComputedStyle(
                 direction,

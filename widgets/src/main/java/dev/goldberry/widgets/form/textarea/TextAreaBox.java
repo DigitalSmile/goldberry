@@ -192,7 +192,7 @@ record TextAreaBox(
 
     /// How many lines a wheel notch moves. Three, which is what every scroll view
     /// on every desktop does and what `scroll` itself uses —
-    /// [dev.goldberry.widgets.core.scroll.ScrollViewport#LINES_PER_NOTCH],
+    /// [dev.goldberry.widgets.core.scroll.viewport.ScrollViewport#LINES_PER_NOTCH],
     /// stated again here because the two are the same convention and not the
     /// same number: a viewport's line is a stylesheet token and this one is a
     /// line of the text being edited.

@@ -22,6 +22,8 @@ import dev.goldberry.widget.attr.Attributes;
 import dev.goldberry.widgets.Controls;
 import dev.goldberry.widgets.controls.TestFont;
 import dev.goldberry.widgets.core.Column;
+import dev.goldberry.widgets.menu.bar.MenuBarRow;
+import dev.goldberry.widgets.menu.bar.MenuTitle;
 
 /// What a menu bar looks like.
 ///

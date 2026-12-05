@@ -37,14 +37,17 @@ public final class TextEvent {
         return text;
     }
 
+    /// The focused element receiving the committed text.
     public Element target() {
         return target;
     }
 
+    /// Stops propagation of this text event.
     public void consume() {
         consumed = true;
     }
 
+    /// Whether a handler has consumed this text event.
     public boolean isConsumed() {
         return consumed;
     }

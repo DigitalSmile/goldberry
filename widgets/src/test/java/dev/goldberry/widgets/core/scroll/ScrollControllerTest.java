@@ -20,6 +20,7 @@ import dev.goldberry.widget.Widget;
 import dev.goldberry.widget.attr.Attributes;
 import dev.goldberry.widgets.core.Column;
 import dev.goldberry.widgets.core.Row;
+import dev.goldberry.widgets.core.scroll.state.ScrollGlide;
 import dev.goldberry.widgets.text.Text;
 
 /// `scrollIntoView`, shipped as the API the layout chapter words it as: a widget

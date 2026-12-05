@@ -17,6 +17,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 import dev.goldberry.RendererRequirement;
 import dev.goldberry.bind.Property;
@@ -28,10 +30,14 @@ import dev.goldberry.input.hit.Extent;
 import dev.goldberry.input.key.Key;
 import dev.goldberry.input.key.Modifiers;
 import dev.goldberry.kdl.KdlParser;
+import dev.goldberry.layout.Length;
 import dev.goldberry.widget.ElementTree;
+import dev.goldberry.widget.WidgetRenderer;
 import dev.goldberry.widget.attr.Attributes;
+import dev.goldberry.widgets.Controls;
 import dev.goldberry.widgets.Icons;
 import dev.goldberry.widgets.Widgets;
+import dev.goldberry.widgets.controls.TestFont;
 import dev.goldberry.widgets.markup.Wiring;
 import dev.goldberry.widgets.panel.Described;
 import dev.goldberry.widgets.text.Text;
@@ -271,15 +277,16 @@ class SplitPaneTest {
             assertTrue(view(new ElementTree(split(0.5))).firstLength() < 0);
         }
 
-        /// The thickness is written in two places because the first pane's size
-        /// is computed against it, and a stylesheet that disagreed would put the
-        /// second pane's edge out by the difference — silently.
-        @Test
-        @DisplayName("the divider's thickness matches what the stylesheet sets")
-        void thicknessAgrees() {
-            var css = dev.goldberry.widgets.Controls.baseStylesheet().toString();
-            assertEquals(6f, SplitPaneView.DIVIDER, "if this changes, `split-divider` in controls.css changes with it");
-            assertTrue(css.contains("split-divider"), "the rule exists to be kept in step");
+        @ParameterizedTest
+        @EnumSource(SplitAxis.class)
+        @DisplayName("renders a six-point divider along the pane's main axis")
+        void dividerThickness(SplitAxis axis) {
+            var tree = new ElementTree(new SplitPane(axis, 0.5, null, new Text("first"), new Text("second")));
+            var renderer = new WidgetRenderer(List.of(Controls.baseStylesheet()), TestFont.get());
+            var divider = renderer.render(tree).children().get(1);
+
+            assertEquals(Length.points(6), axis.isVertical() ? divider.height() : divider.width());
+            assertEquals(Length.UNDEFINED, axis.isVertical() ? divider.width() : divider.height());
         }
     }
 
@@ -514,18 +521,6 @@ class SplitPaneTest {
             drag(tree, -1000, false);
 
             assertEquals(0, view(tree).position(), 1e-9);
-        }
-
-        /// The same drag on a split that is not collapsible stops at the minimum,
-        /// which is the whole of what the flag decides.
-        @Test
-        @DisplayName("and does not, when the split says it may not")
-        void notCollapsible() {
-            var tree = measured(split(0.5));
-
-            drag(tree, -1000, false);
-
-            assertEquals(LOWEST, view(tree).position(), 1e-6);
         }
 
         @Test

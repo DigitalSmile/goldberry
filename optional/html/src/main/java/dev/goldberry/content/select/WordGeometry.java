@@ -6,6 +6,8 @@ import java.util.Objects;
 
 import org.jspecify.annotations.Nullable;
 
+import dev.goldberry.content.select.word.Word;
+import dev.goldberry.content.select.word.WordMinter;
 import dev.goldberry.paint.InlineRanges;
 import dev.goldberry.render.model.LogicalRect;
 import dev.goldberry.text.Paragraph;
@@ -62,7 +64,7 @@ public final class WordGeometry {
 
         private List<LogicalRect> separator = List.of();
 
-        boolean spaceBefore() {
+        public boolean spaceBefore() {
             return prefix.equals(" ");
         }
 
@@ -85,7 +87,7 @@ public final class WordGeometry {
     /// A class of its own so that the **list** is the thing a block owns: a fold that
     /// skipped a block it had already built leaves this untouched, and the entries in
     /// it are the same objects the widgets it kept are still holding.
-    static final class Block {
+    public static final class Block {
 
         private final List<Entry> words = new ArrayList<>();
 
@@ -121,7 +123,7 @@ public final class WordGeometry {
     /// Starts the `index`th block of the document being built, emptying it.
     ///
     /// @return the block, so the minter can hold it rather than look it up per word
-    Block beginBlock(int index) {
+    public Block beginBlock(int index) {
         while (blocks.size() <= index) {
             blocks.add(new Block());
             changed = true;
@@ -152,7 +154,7 @@ public final class WordGeometry {
     ///
     /// @return false when this geometry no longer holds them, so the fold has to
     ///         build them after all
-    boolean keepBlocks(int through) {
+    public boolean keepBlocks(int through) {
         if (through > blocks.size()) {
             return false;
         }
@@ -163,7 +165,7 @@ public final class WordGeometry {
     /// Registers the `position`th word of `block`.
     ///
     /// @return the entry, so [Word] can hold it rather than look it up per frame
-    Entry word(Block block, int position, String text, String prefix) {
+    public Entry word(Block block, int position, String text, String prefix) {
         while (block.words.size() <= position) {
             block.words.add(new Entry());
             changed = true;
@@ -224,17 +226,17 @@ public final class WordGeometry {
 
     /// The shaped paragraph a word drew with, which is what maps an **x** to a
     /// character offset.
-    static void shaped(Entry entry, Paragraph paragraph) {
+    public static void shaped(Entry entry, Paragraph paragraph) {
         shaped(entry, paragraph, 0);
     }
 
-    static void shaped(Entry entry, Paragraph paragraph, int start) {
+    public static void shaped(Entry entry, Paragraph paragraph, int start) {
         entry.paragraph = paragraph;
         entry.startInParagraph = start;
     }
 
     /// Where the last frame put a word, in the window's own coordinates.
-    static void placed(Entry entry, LogicalRect rect, LogicalRect clip) {
+    public static void placed(Entry entry, LogicalRect rect, LogicalRect clip) {
         entry.separator = List.of();
         entry.pieces = List.of(new InlineRanges.Piece(0, entry.text.length(), rect, false, 0));
         entry.rect = rect;
@@ -252,7 +254,7 @@ public final class WordGeometry {
                 pieces.stream().map(piece -> piece.bounds().offsetBy(left, top)).toList();
     }
 
-    static void placed(Entry entry, List<InlineRanges.Piece> pieces, float left, float top, LogicalRect clip) {
+    public static void placed(Entry entry, List<InlineRanges.Piece> pieces, float left, float top, LogicalRect clip) {
         entry.clip = clip;
         entry.pieces = pieces.stream()
                 .map(piece -> new InlineRanges.Piece(

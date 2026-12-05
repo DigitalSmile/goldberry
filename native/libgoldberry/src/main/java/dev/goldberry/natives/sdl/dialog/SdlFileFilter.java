@@ -28,6 +28,7 @@ public record SdlFileFilter(String name, String pattern) {
     /// The pattern that matches everything.
     public static final String ALL = "*";
 
+    /// Creates a filter with a nonblank name and an extension pattern or [#ALL].
     public SdlFileFilter {
         Objects.requireNonNull(name, "name");
         Objects.requireNonNull(pattern, "pattern");

@@ -497,10 +497,12 @@ public final class Image {
         return pixels.size();
     }
 
+    /// The number of pixels in each row.
     public int width() {
         return pixels.size().width();
     }
 
+    /// The number of pixel rows.
     public int height() {
         return pixels.size().height();
     }

@@ -5,8 +5,8 @@ import java.util.Optional;
 
 import org.jspecify.annotations.Nullable;
 
-import dev.goldberry.camera.backend.BgraPool;
-import dev.goldberry.camera.backend.PlanePool;
+import dev.goldberry.camera.backend.frame.BgraPool;
+import dev.goldberry.camera.backend.frame.PlanePool;
 import dev.goldberry.media.codec.PixelFormat;
 import dev.goldberry.media.picture.Picture;
 import dev.goldberry.media.picture.PictureSource;

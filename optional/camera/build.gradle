@@ -47,6 +47,11 @@ dependencies {
     testImplementation testFixtures(project(':native:libgoldberry'))
 }
 
+tasks.named('test') {
+    // Both suites can open the same physical camera with different formats.
+    mustRunAfter ':native:libgoldberry:test'
+}
+
 // A camera's planes are drawn on the CPU through the media natives' libyuv, so
 // the goldens need libgoldberry-media: the directory named, else what
 // `:optional:media:nativesBuild` produced here. Without either they skip.

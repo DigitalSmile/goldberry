@@ -4,7 +4,8 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
 import dev.goldberry.log.Logs;
-import dev.goldberry.natives.desktop.dragout.X11DragSource;
+import dev.goldberry.natives.desktop.dragout.x11.X11DragSource;
+import dev.goldberry.render.backend.sdl3.dragout.DragOutData;
 import dev.goldberry.render.dragout.DragRequest;
 import dev.goldberry.render.dragout.DragSession;
 import dev.goldberry.render.window.NativeHandle;

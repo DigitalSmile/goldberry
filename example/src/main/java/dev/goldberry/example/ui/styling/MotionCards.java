@@ -11,7 +11,7 @@ import dev.goldberry.Host;
 import dev.goldberry.example.docs.DocLink;
 import dev.goldberry.example.motion.Settle;
 import dev.goldberry.example.motion.TileFloor;
-import dev.goldberry.example.ui.gallery.ShowcaseCard;
+import dev.goldberry.example.ui.gallery.cards.ShowcaseCard;
 import dev.goldberry.input.event.PointerEvent;
 import dev.goldberry.render.event.EventLoop;
 import dev.goldberry.render.model.LogicalSize;

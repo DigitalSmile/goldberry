@@ -15,10 +15,10 @@ import dev.goldberry.log.Logs;
 import dev.goldberry.natives.NativeLibrary;
 import dev.goldberry.natives.sdl.Sdl;
 import dev.goldberry.natives.sdl.SdlVideo;
-import dev.goldberry.natives.sdl.calls.SdlCursorCalls;
-import dev.goldberry.natives.sdl.calls.SdlSurfaceCalls;
+import dev.goldberry.natives.sdl.desktop.calls.SdlCursorCalls;
 import dev.goldberry.natives.sdl.window.SdlIconImage;
 import dev.goldberry.natives.sdl.window.SdlPixelFormat;
+import dev.goldberry.natives.sdl.window.calls.SdlSurfaceCalls;
 
 /// SDL3's mouse cursor calls.
 ///
@@ -60,6 +60,7 @@ public final class SdlCursors implements AutoCloseable {
     private boolean hinted;
     private boolean closed;
 
+    /// Opens a cursor cache for the UI thread. Close it before SDL video shuts down.
     public SdlCursors() {
         this(NativeLibrary.get().lookup());
     }

@@ -16,7 +16,7 @@ import dev.goldberry.css.Typography;
 import dev.goldberry.css.cascade.CascadeLayer;
 import dev.goldberry.css.cascade.StyleResolver;
 import dev.goldberry.css.value.CssLength;
-import dev.goldberry.example.ui.gallery.SectionHeader;
+import dev.goldberry.example.ui.gallery.cards.SectionHeader;
 import dev.goldberry.example.ui.shell.ReadingSize;
 import dev.goldberry.widget.Element;
 import dev.goldberry.widget.ElementTree;

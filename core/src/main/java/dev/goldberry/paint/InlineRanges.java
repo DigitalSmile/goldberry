@@ -39,10 +39,12 @@ public final class InlineRanges {
         }
     }
 
+    /// Whether at least one source range requests an outline.
     public boolean hasOutline() {
         return hasOutline;
     }
 
+    /// The immutable, disjoint source ranges in logical text order.
     public List<Range> ranges() {
         return ranges;
     }

@@ -2,7 +2,7 @@ package dev.goldberry.example.ui.overlays;
 
 import java.util.List;
 
-import dev.goldberry.example.ui.shell.Sidebar;
+import dev.goldberry.example.ui.shell.navigation.Sidebar;
 import dev.goldberry.widgets.overlay.tour.Stop;
 
 /// The guided tour the Help menu and the Overlays screen start: which screen it

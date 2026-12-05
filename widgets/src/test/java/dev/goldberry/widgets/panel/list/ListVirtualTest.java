@@ -32,6 +32,7 @@ import dev.goldberry.widgets.TestHost;
 import dev.goldberry.widgets.controls.TestFont;
 import dev.goldberry.widgets.core.scroll.Scroll;
 import dev.goldberry.widgets.core.scroll.ScrollAxis;
+import dev.goldberry.widgets.panel.list.rows.ListRow;
 
 /// Virtualization — a `list` that builds only the rows its viewport can see.
 ///

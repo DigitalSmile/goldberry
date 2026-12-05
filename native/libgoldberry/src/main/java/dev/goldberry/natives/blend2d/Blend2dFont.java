@@ -8,6 +8,7 @@ import java.lang.foreign.ValueLayout;
 import dev.goldberry.natives.NativeLibrary;
 import dev.goldberry.natives.blend2d.calls.FontCalls;
 import dev.goldberry.natives.blend2d.error.BlendException;
+import dev.goldberry.natives.blend2d.metrics.BlendFontMetrics;
 import dev.goldberry.natives.layout.Layouts;
 
 /// Blend2D's font calls, behind [BlendFont] and [BlendFontFace].

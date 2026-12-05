@@ -26,6 +26,8 @@ import dev.goldberry.widget.attr.Attributes;
 import dev.goldberry.widgets.Controls;
 import dev.goldberry.widgets.controls.button.Button;
 import dev.goldberry.widgets.core.Column;
+import dev.goldberry.widgets.text.rich.RichTextBox;
+import dev.goldberry.widgets.text.rich.RichTextState;
 
 /// `user-select` on the words of a page: a `text` is selected and copied under
 /// `text` or `all` and not otherwise, and a `rich-text` takes the property as

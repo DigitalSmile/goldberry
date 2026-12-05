@@ -9,6 +9,8 @@ import java.util.function.Function;
 
 import org.junit.jupiter.api.Test;
 
+import dev.goldberry.widgets.panel.list.measure.MeasuredWindow;
+
 class MeasuredWindowTest {
 
     @Test

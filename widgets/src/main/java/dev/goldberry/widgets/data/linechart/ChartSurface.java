@@ -29,6 +29,8 @@ import dev.goldberry.widget.style.Styled;
 import dev.goldberry.widgets.data.Fill;
 import dev.goldberry.widgets.data.Series;
 import dev.goldberry.widgets.data.SeriesPalette;
+import dev.goldberry.widgets.data.linechart.geometry.PaintedGeometry;
+import dev.goldberry.widgets.data.linechart.geometry.PlotGeometry;
 import dev.goldberry.widgets.data.plot.Lttb;
 import dev.goldberry.widgets.data.plot.Scale;
 import dev.goldberry.widgets.data.plot.Ticks;

@@ -8,11 +8,11 @@ import java.lang.foreign.MemorySegment;
 
 import org.jspecify.annotations.Nullable;
 
-import dev.goldberry.natives.vulkan.Structs;
-import dev.goldberry.natives.vulkan.VkConstants;
-import dev.goldberry.natives.vulkan.VkStructs;
-import dev.goldberry.natives.vulkan.VulkanException;
 import dev.goldberry.natives.vulkan.VulkanMemory;
+import dev.goldberry.natives.vulkan.layout.Structs;
+import dev.goldberry.natives.vulkan.layout.VkConstants;
+import dev.goldberry.natives.vulkan.layout.VkStructs;
+import dev.goldberry.natives.vulkan.result.VulkanException;
 
 /// A `VkBuffer` with memory of its own: device-local for what only the GPU
 /// reads and writes (acceleration structures, scratch), host-visible and
@@ -22,10 +22,10 @@ import dev.goldberry.natives.vulkan.VulkanMemory;
 /// A buffer made with `VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT` has an
 /// [#address]: what an acceleration structure build and a ray-tracing dispatch
 /// are handed instead of a binding.
-final class DeviceBuffer implements AutoCloseable {
+public final class DeviceBuffer implements AutoCloseable {
 
     /// Where its memory lives.
-    enum Memory {
+    public enum Memory {
         /// The GPU's own, preferred where there is a choice.
         DEVICE_LOCAL,
         /// Mapped into this process, coherent, so no flush is needed: for what
@@ -64,7 +64,7 @@ final class DeviceBuffer implements AutoCloseable {
     /// `memory`.
     ///
     /// @throws VulkanException when the driver refuses
-    static DeviceBuffer create(RayDevice device, long size, int usage, Memory memory) {
+    public static DeviceBuffer create(RayDevice device, long size, int usage, Memory memory) {
         if (size <= 0) {
             throw new IllegalArgumentException("a buffer of " + size + " bytes");
         }
@@ -133,18 +133,18 @@ final class DeviceBuffer implements AutoCloseable {
     }
 
     /// The `VkBuffer`.
-    long handle() {
+    public long handle() {
         requireOpen();
         return buffer;
     }
 
     /// Its size, in bytes.
-    long size() {
+    public long size() {
         return size;
     }
 
     /// Its device address, or 0 when it was not made to have one.
-    long address() {
+    public long address() {
         requireOpen();
         return address;
     }
@@ -152,7 +152,7 @@ final class DeviceBuffer implements AutoCloseable {
     /// Its memory, mapped.
     ///
     /// @throws IllegalStateException when it is not host-visible
-    MemorySegment mapped() {
+    public MemorySegment mapped() {
         requireOpen();
         if (mapped == null) {
             throw new IllegalStateException("a device-local buffer is not mapped");
@@ -181,7 +181,7 @@ final class DeviceBuffer implements AutoCloseable {
 
     /// `value` rounded up to a multiple of `alignment`, a power of two or any
     /// positive number.
-    static long align(long value, long alignment) {
+    public static long align(long value, long alignment) {
         if (alignment <= 1) {
             return value;
         }

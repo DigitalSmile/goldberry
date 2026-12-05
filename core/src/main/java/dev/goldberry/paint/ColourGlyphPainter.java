@@ -9,7 +9,7 @@ import dev.goldberry.css.value.Affine;
 import dev.goldberry.natives.blend2d.BlendGradient;
 import dev.goldberry.natives.blend2d.BlendMatrix;
 import dev.goldberry.natives.blend2d.enums.BlendCompOp;
-import dev.goldberry.natives.blend2d.enums.BlendExtendMode;
+import dev.goldberry.natives.blend2d.style.BlendExtendMode;
 import dev.goldberry.render.model.PhysicalSize;
 import dev.goldberry.text.font.sfnt.ColorPaint;
 import dev.goldberry.text.font.sfnt.ColorPaint.ColorLine;

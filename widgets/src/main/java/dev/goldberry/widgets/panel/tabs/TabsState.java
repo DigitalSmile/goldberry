@@ -16,6 +16,8 @@ import dev.goldberry.widget.State;
 import dev.goldberry.widget.Widget;
 import dev.goldberry.widgets.core.presence.Phase;
 import dev.goldberry.widgets.core.scroll.ScrollController;
+import dev.goldberry.widgets.panel.tabs.strip.TabNew;
+import dev.goldberry.widgets.panel.tabs.strip.TabStrip;
 
 /// What a [Tabs] remembers between builds: which tabs are arriving, and which
 /// have been closed but are still on their way out.

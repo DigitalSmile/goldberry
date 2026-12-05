@@ -21,6 +21,14 @@ import dev.goldberry.image.lottie.Json.Num;
 import dev.goldberry.image.lottie.Json.Obj;
 import dev.goldberry.image.lottie.Json.Str;
 import dev.goldberry.image.lottie.Json.Value;
+import dev.goldberry.image.lottie.model.Bezier;
+import dev.goldberry.image.lottie.model.Composition;
+import dev.goldberry.image.lottie.model.Easing;
+import dev.goldberry.image.lottie.model.Layer;
+import dev.goldberry.image.lottie.model.Property;
+import dev.goldberry.image.lottie.model.Shape;
+import dev.goldberry.image.lottie.model.ShapeProperty;
+import dev.goldberry.image.lottie.model.Transform;
 import dev.goldberry.paint.stroke.Cap;
 import dev.goldberry.paint.stroke.Join;
 

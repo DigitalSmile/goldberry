@@ -7,6 +7,7 @@ import java.util.Locale;
 
 import org.junit.jupiter.api.Test;
 
+import dev.goldberry.content.select.word.DocumentHyphens;
 import dev.goldberry.text.flow.Hyphens;
 
 class DocumentHyphensTest {

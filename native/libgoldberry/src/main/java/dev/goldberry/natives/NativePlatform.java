@@ -10,7 +10,7 @@ import java.util.Objects;
 /// names the artifact, e.g. `linux-x64`.
 ///
 /// The classifier is the contract between three places that must agree: the
-/// Gradle target ids in `:natives`, the classifier jars that are published, and
+/// Gradle target ids in `:native:libgoldberry`, the classifier jars that are published, and
 /// the resource path [NativeLibrary] searches at run time.
 ///
 /// **Not every pair is a row.** Four are: `linux-x64`, `linux-aarch64`,
@@ -35,6 +35,10 @@ public record NativePlatform(OperatingSystem os, Architecture arch) {
         AARCH64,
     }
 
+    /// Selects one operating system and architecture for which Goldberry
+    /// publishes native artifacts.
+    ///
+    /// @throws UnsupportedOperationException if the pair has no published artifact
     public NativePlatform {
         Objects.requireNonNull(os, "os");
         Objects.requireNonNull(arch, "arch");

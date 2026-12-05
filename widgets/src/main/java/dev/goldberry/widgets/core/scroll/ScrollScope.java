@@ -57,7 +57,8 @@ public final class ScrollScope {
     ///
     /// **The walk starts at the target's parent**, and a `scroll` named by its
     /// own `id` nevertheless answers with *itself*. Those are not in tension: an
-    /// `id` written on a `scroll` lands on the [ScrollViewport] the widget
+    /// `id` written on a `scroll` lands on the
+    /// [ScrollViewport][dev.goldberry.widgets.core.scroll.viewport.ScrollViewport] the widget
     /// builds — `scroll` as a CSS type is that node, not the stateful one above
     /// it — so the first parent of the element anybody can name **is** the
     /// viewport's own state. A tour stop naming a viewport therefore reveals the

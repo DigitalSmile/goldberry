@@ -14,7 +14,7 @@ import dev.goldberry.gpu.GpuException;
 import dev.goldberry.gpu.GpuFrame;
 import dev.goldberry.gpu.raytrace.tier.Tier;
 import dev.goldberry.gpu.raytrace.tier.TracedScene;
-import dev.goldberry.natives.vulkan.VulkanException;
+import dev.goldberry.natives.vulkan.result.VulkanException;
 
 /// A tier's Vulkan failures, as the tracer words them: a [GpuException] naming
 /// what failed and on which device, the tier's exception its cause. Needs no

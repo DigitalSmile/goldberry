@@ -10,6 +10,7 @@ import java.lang.foreign.SymbolLookup;
 import java.lang.invoke.MethodHandle;
 
 import dev.goldberry.natives.Downcalls;
+import dev.goldberry.natives.sdl.window.calls.SdlWindowCalls;
 
 /// SDL's property groups: the options a call takes by name rather than by
 /// field, which is how `SDL_CreateGPUDeviceWithProperties` is configured.

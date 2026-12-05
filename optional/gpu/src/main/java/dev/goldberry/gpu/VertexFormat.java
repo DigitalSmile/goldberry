@@ -1,6 +1,6 @@
 package dev.goldberry.gpu;
 
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuVertexFormat;
+import dev.goldberry.natives.sdl.gpu.vertex.SdlGpuVertexFormat;
 
 /// How one [VertexAttribute] is stored in its buffer.
 public enum VertexFormat {

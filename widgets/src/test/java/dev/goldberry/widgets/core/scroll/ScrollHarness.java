@@ -10,6 +10,7 @@ import dev.goldberry.css.Theme;
 import dev.goldberry.css.cascade.CascadeLayer;
 import dev.goldberry.input.PointerRouter;
 import dev.goldberry.input.hit.HitTest;
+import dev.goldberry.input.key.Modifiers;
 import dev.goldberry.motion.Clock;
 import dev.goldberry.paint.TestFrames;
 import dev.goldberry.paint.tree.RenderTree;
@@ -20,6 +21,7 @@ import dev.goldberry.widget.Widget;
 import dev.goldberry.widget.WidgetRenderer;
 import dev.goldberry.widgets.Controls;
 import dev.goldberry.widgets.controls.TestFont;
+import dev.goldberry.widgets.core.scroll.state.ScrollGlide;
 
 /// A real viewport, laid out and painted, for the tests in this package.
 ///
@@ -34,9 +36,6 @@ import dev.goldberry.widgets.controls.TestFont;
 /// question — did the viewport move — through the two different handles on it,
 /// and by `TourTest`, which asks it through a tour that was told nothing.
 ///
-/// Public and outside its own test's file for that third caller: `settle()`
-/// needs [ScrollGlide]'s duration, which is package-private, so the harness
-/// cannot move to the shared test package and the callers have to come here.
 public final class ScrollHarness implements AutoCloseable {
 
     /// Short enough that a thirty-row document overflows it several times over.
@@ -92,6 +91,12 @@ public final class ScrollHarness implements AutoCloseable {
         render.update(target.frame(), renderer.render(tree));
         regions = HitTest.capture(render);
         router.updateRegions(regions);
+    }
+
+    /// Turns the wheel over the middle of the viewport, then draws a frame.
+    public void wheel(float notches) {
+        router.pointerWheel(WIDTH / 2f, VIEWPORT_HEIGHT / 2f, 0, notches, Modifiers.NONE);
+        frame();
     }
 
     /// A frame, and another once a programmatic scroll's glide has had time to

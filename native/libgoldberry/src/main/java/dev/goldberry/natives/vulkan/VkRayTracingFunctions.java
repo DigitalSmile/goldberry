@@ -5,6 +5,7 @@ import java.lang.foreign.MemorySegment;
 import java.util.function.Function;
 
 import dev.goldberry.natives.vulkan.calls.VkCalls;
+import dev.goldberry.natives.vulkan.result.VulkanException;
 
 /// The ray-tracing functions, on a device that enabled
 /// `VK_KHR_acceleration_structure` and `VK_KHR_ray_tracing_pipeline`, resolved for one device. Generated.

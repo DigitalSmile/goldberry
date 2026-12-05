@@ -174,6 +174,7 @@ public record Decoration(
         return corners(Corners.all(value));
     }
 
+    /// Returns this decoration with the given corner radii.
     public Decoration corners(Corners value) {
         return new Decoration(
                 value, border, outlineWidth, outlineColor, outlineOffset, shadows, borderImage, outlineStyle);
@@ -184,6 +185,7 @@ public record Decoration(
         return border(Border.all(width, argb));
     }
 
+    /// Returns this decoration with the given per-side borders.
     public Decoration border(Border value) {
         return new Decoration(
                 corners, value, outlineWidth, outlineColor, outlineOffset, shadows, borderImage, outlineStyle);
@@ -199,6 +201,8 @@ public record Decoration(
         return border(border.colours(argb, argb, argb, argb));
     }
 
+    /// Returns this decoration with a new outline width, ARGB colour and offset, using the existing
+    /// stroke pattern.
     public Decoration outline(double width, int argb, double offset) {
         return new Decoration(corners, border, width, argb, offset, shadows, borderImage, outlineStyle);
     }
@@ -208,14 +212,17 @@ public record Decoration(
         return new Decoration(corners, border, width, argb, offset, shadows, borderImage, style);
     }
 
+    /// Returns this decoration with the given outline thickness in logical pixels.
     public Decoration outlineWidth(double value) {
         return new Decoration(corners, border, value, outlineColor, outlineOffset, shadows, borderImage, outlineStyle);
     }
 
+    /// Returns this decoration with the given outline colour in straight ARGB.
     public Decoration outlineColor(int argb) {
         return new Decoration(corners, border, outlineWidth, argb, outlineOffset, shadows, borderImage, outlineStyle);
     }
 
+    /// Returns this decoration with the given distance between the border and outline.
     public Decoration outlineOffset(double value) {
         return new Decoration(corners, border, outlineWidth, outlineColor, value, shadows, borderImage, outlineStyle);
     }
@@ -230,6 +237,7 @@ public record Decoration(
         return shadows(listOf(value));
     }
 
+    /// Returns this decoration with the given shadow list, front to back.
     public Decoration shadows(List<Shadow> value) {
         return new Decoration(
                 corners, border, outlineWidth, outlineColor, outlineOffset, value, borderImage, outlineStyle);

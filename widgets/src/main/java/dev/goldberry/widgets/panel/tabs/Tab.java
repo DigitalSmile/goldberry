@@ -27,6 +27,7 @@ import dev.goldberry.widget.style.Paints;
 import dev.goldberry.widget.style.Styled;
 import dev.goldberry.widgets.markup.Markup;
 import dev.goldberry.widgets.markup.Wiring;
+import dev.goldberry.widgets.panel.tabs.strip.TabClose;
 
 /// One tab of a [Tabs] — its label, its icon, its colour, and the content behind
 /// it.

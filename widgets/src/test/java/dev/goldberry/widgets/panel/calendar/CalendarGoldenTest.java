@@ -22,6 +22,7 @@ import dev.goldberry.widget.WidgetRenderer;
 import dev.goldberry.widgets.Controls;
 import dev.goldberry.widgets.TestHost;
 import dev.goldberry.widgets.controls.TestFont;
+import dev.goldberry.widgets.panel.calendar.grid.CalendarBox;
 
 /// What a `calendar` looks like — its metrics, photographed.
 ///

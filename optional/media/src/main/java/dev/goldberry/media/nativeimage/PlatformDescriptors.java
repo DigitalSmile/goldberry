@@ -5,7 +5,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.stream.Stream;
 
-import dev.goldberry.media.platform.linux.LinuxBindings;
+import dev.goldberry.media.platform.linux.ffm.LinuxBindings;
 import dev.goldberry.media.platform.macos.MacBindings;
 import dev.goldberry.media.platform.windows.WindowsBindings;
 

@@ -14,7 +14,9 @@ import dev.goldberry.bind.Subscription;
 import dev.goldberry.bind.runtime.Models;
 import dev.goldberry.example.docs.DocLink;
 import dev.goldberry.example.model.sheets.SheetsModel;
-import dev.goldberry.example.ui.gallery.ScreenHeader;
+import dev.goldberry.example.ui.gallery.cards.ScreenHeader;
+import dev.goldberry.example.ui.sheet.tiles.EmojiTile;
+import dev.goldberry.example.ui.sheet.tiles.IconSheet;
 import dev.goldberry.text.font.FaceCoverage;
 import dev.goldberry.widget.BuildContext;
 import dev.goldberry.widget.State;
@@ -47,7 +49,7 @@ import dev.goldberry.widgets.text.Text;
 ///
 /// ## Pressing a tile opens its sizes
 ///
-/// A [PressableTile], as on the icon sheet: the dialog shows the emoji at five
+/// Pressing a tile opens a dialog that shows the emoji at five
 /// sizes **and** in a line of ordinary text at five more ([Specimens]) — the
 /// second being the half that shows an emoji routed out of prose and back
 /// to the emoji face, sharp at every size.

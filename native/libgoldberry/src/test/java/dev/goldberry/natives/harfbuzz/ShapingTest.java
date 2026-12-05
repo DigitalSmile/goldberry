@@ -29,8 +29,8 @@ import dev.goldberry.natives.harfbuzz.enums.TextDirection;
 ///
 /// What it cannot check is the shaping itself — ligatures, kerning, contextual
 /// forms — because those need a real font. The toolkit bundles fonts now —
-/// `:tooling:assets` fetches them and `:core` and `:emoji` compile them in — but
-/// `:natives` depends on neither of those and must not, so a shaping test with
+/// `:tooling:assets` fetches them and `:core` and `:optional:emoji` compile them in — but
+/// `:native:libgoldberry` depends on neither of those and must not, so a shaping test with
 /// outlines in it belongs above this module rather than here.
 class ShapingTest {
 

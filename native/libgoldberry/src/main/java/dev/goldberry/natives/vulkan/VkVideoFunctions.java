@@ -5,6 +5,7 @@ import java.lang.foreign.MemorySegment;
 import java.util.function.Function;
 
 import dev.goldberry.natives.vulkan.calls.VkCalls;
+import dev.goldberry.natives.vulkan.result.VulkanException;
 
 /// The Vulkan Video functions, on a device that enabled `VK_KHR_video_queue` and
 /// `VK_KHR_video_decode_queue`, resolved for one device. Generated.

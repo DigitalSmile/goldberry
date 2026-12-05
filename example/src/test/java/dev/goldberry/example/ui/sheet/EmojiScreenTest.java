@@ -23,7 +23,7 @@ import dev.goldberry.example.Showcase;
 import dev.goldberry.example.ShowcaseStyles;
 import dev.goldberry.example.docs.DocLink;
 import dev.goldberry.example.model.sheets.SheetsModel;
-import dev.goldberry.example.ui.gallery.ScreenHeader;
+import dev.goldberry.example.ui.gallery.cards.ScreenHeader;
 import dev.goldberry.input.PointerRouter;
 import dev.goldberry.input.event.PointerEvent;
 import dev.goldberry.input.hit.HitTest;

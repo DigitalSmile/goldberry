@@ -130,6 +130,8 @@ public final class BlendGlyphBuffer implements AutoCloseable {
         return closed;
     }
 
+    /// Releases the buffer's storage on its owning thread. Repeated calls have
+    /// no effect after closure.
     @Override
     public void close() {
         if (closed) {

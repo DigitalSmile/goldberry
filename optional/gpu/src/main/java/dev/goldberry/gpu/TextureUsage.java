@@ -3,7 +3,7 @@ package dev.goldberry.gpu;
 import java.util.EnumSet;
 import java.util.Set;
 
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuTextureUsage;
+import dev.goldberry.natives.sdl.gpu.texture.SdlGpuTextureUsage;
 
 /// What a texture may be used for. A texture is made for a set of them, and a
 /// use it was not made for is refused before the GPU sees it.

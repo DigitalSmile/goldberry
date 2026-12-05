@@ -2,6 +2,8 @@ package dev.goldberry.natives.sdl.gpu;
 
 import java.lang.foreign.MemorySegment;
 
+import dev.goldberry.natives.sdl.gpu.shader.SdlGpuComputeCode;
+
 /// A compute pipeline: one compute shader and what it declares, bound in a
 /// compute pass and dispatched over workgroups.
 ///

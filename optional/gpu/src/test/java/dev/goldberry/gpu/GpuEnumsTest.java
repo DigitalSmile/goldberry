@@ -11,22 +11,22 @@ import java.util.stream.Collectors;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuAddressMode;
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuBlend;
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuBufferUsage;
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuCompareOp;
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuCullMode;
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuFilter;
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuFrontFace;
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuIndexSize;
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuPrimitiveType;
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuShaderFormat;
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuShaderStage;
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuStencilOp;
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuTextureFormat;
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuTextureUsage;
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuVertexFormat;
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuVertexInputRate;
+import dev.goldberry.natives.sdl.gpu.buffer.SdlGpuBufferUsage;
+import dev.goldberry.natives.sdl.gpu.pipeline.SdlGpuBlend;
+import dev.goldberry.natives.sdl.gpu.pipeline.SdlGpuCompareOp;
+import dev.goldberry.natives.sdl.gpu.pipeline.SdlGpuCullMode;
+import dev.goldberry.natives.sdl.gpu.pipeline.SdlGpuFrontFace;
+import dev.goldberry.natives.sdl.gpu.pipeline.SdlGpuPrimitiveType;
+import dev.goldberry.natives.sdl.gpu.pipeline.SdlGpuStencilOp;
+import dev.goldberry.natives.sdl.gpu.sampler.SdlGpuAddressMode;
+import dev.goldberry.natives.sdl.gpu.sampler.SdlGpuFilter;
+import dev.goldberry.natives.sdl.gpu.shader.SdlGpuShaderFormat;
+import dev.goldberry.natives.sdl.gpu.shader.SdlGpuShaderStage;
+import dev.goldberry.natives.sdl.gpu.texture.SdlGpuTextureFormat;
+import dev.goldberry.natives.sdl.gpu.texture.SdlGpuTextureUsage;
+import dev.goldberry.natives.sdl.gpu.vertex.SdlGpuIndexSize;
+import dev.goldberry.natives.sdl.gpu.vertex.SdlGpuVertexFormat;
+import dev.goldberry.natives.sdl.gpu.vertex.SdlGpuVertexInputRate;
 
 /// The public enums against the SDL ones they map onto: every constant maps,
 /// no two map to one, and each SDL constant the bindings model has its public

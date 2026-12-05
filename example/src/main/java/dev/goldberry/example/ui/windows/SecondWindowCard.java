@@ -9,7 +9,7 @@ import dev.goldberry.Host;
 import dev.goldberry.WindowHost;
 import dev.goldberry.bind.Subscription;
 import dev.goldberry.example.docs.DocLink;
-import dev.goldberry.example.ui.gallery.ShowcaseCard;
+import dev.goldberry.example.ui.gallery.cards.ShowcaseCard;
 import dev.goldberry.render.model.LogicalSize;
 import dev.goldberry.render.window.Ownership;
 import dev.goldberry.render.window.WindowSpec;

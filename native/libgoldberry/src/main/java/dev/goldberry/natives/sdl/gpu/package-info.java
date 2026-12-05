@@ -1,8 +1,12 @@
 /// SDL's GPU API, wrapped: a device, its textures and transfer buffers, command
 /// buffers with their passes, and fences.
 ///
+/// The wrappers share ownership and lifetime checks. Pipeline descriptions,
+/// shader code, texture coordinates and other operation values have their own
+/// packages.
+///
 /// Exported to `:core`, which claims windows and presents through it, and to
-/// `:gpu`, whose public API is built on it. Nothing here
+/// `:optional:gpu`, whose public API is built on it. Nothing here
 /// has a `MemorySegment` in a public signature: handles stay inside the wrapper
 /// that owns them, and mapped memory leaves as a [java.nio.ByteBuffer] that
 /// stops working, rather than crashing, once it is unmapped.

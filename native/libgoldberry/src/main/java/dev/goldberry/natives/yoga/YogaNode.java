@@ -9,18 +9,18 @@ import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 import dev.goldberry.natives.yoga.measure.MeasureFunction;
-import dev.goldberry.natives.yoga.style.Align;
 import dev.goldberry.natives.yoga.style.BoxSizing;
-import dev.goldberry.natives.yoga.style.Direction;
 import dev.goldberry.natives.yoga.style.Display;
 import dev.goldberry.natives.yoga.style.Edge;
-import dev.goldberry.natives.yoga.style.FlexDirection;
 import dev.goldberry.natives.yoga.style.Gutter;
-import dev.goldberry.natives.yoga.style.Justify;
 import dev.goldberry.natives.yoga.style.Overflow;
 import dev.goldberry.natives.yoga.style.PositionType;
 import dev.goldberry.natives.yoga.style.StyleLength;
-import dev.goldberry.natives.yoga.style.Wrap;
+import dev.goldberry.natives.yoga.style.flex.Align;
+import dev.goldberry.natives.yoga.style.flex.Direction;
+import dev.goldberry.natives.yoga.style.flex.FlexDirection;
+import dev.goldberry.natives.yoga.style.flex.Justify;
+import dev.goldberry.natives.yoga.style.flex.Wrap;
 
 /// A node in a Yoga layout tree.
 ///

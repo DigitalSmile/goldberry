@@ -2,7 +2,7 @@ package dev.goldberry.gpu;
 
 import java.util.Objects;
 
-import dev.goldberry.natives.sdl.gpu.SdlGpuSamplerBinding;
+import dev.goldberry.natives.sdl.gpu.sampler.SdlGpuSamplerBinding;
 
 /// One sampler slot of a shader: the texture it reads, and the sampler it reads
 /// it with.

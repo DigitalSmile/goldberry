@@ -5,7 +5,7 @@ import java.util.List;
 
 import dev.goldberry.example.docs.DocLink;
 import dev.goldberry.example.ui.gallery.GalleryContext;
-import dev.goldberry.example.ui.gallery.ScreenHeader;
+import dev.goldberry.example.ui.gallery.cards.ScreenHeader;
 import dev.goldberry.example.ui.lookalike.library.SampleLibrary;
 import dev.goldberry.example.ui.lookalike.player.Session;
 import dev.goldberry.example.ui.lookalike.view.StreamingApp;

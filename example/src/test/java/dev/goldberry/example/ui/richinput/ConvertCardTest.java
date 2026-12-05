@@ -10,6 +10,9 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import dev.goldberry.RendererRequirement;
+import dev.goldberry.example.ui.richinput.documents.ConvertCard;
+import dev.goldberry.example.ui.richinput.documents.Entities;
+import dev.goldberry.example.ui.richinput.documents.Samples;
 import dev.goldberry.html.marked.MarkedHtml;
 import dev.goldberry.input.key.Key;
 import dev.goldberry.input.key.Shortcut;

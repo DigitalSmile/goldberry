@@ -17,9 +17,9 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import dev.goldberry.natives.NativeLibraryRequirement;
-import dev.goldberry.natives.blend2d.enums.BlendTransformOp;
 import dev.goldberry.natives.blend2d.error.BlendException;
 import dev.goldberry.natives.blend2d.error.BlendResultCode;
+import dev.goldberry.natives.blend2d.style.BlendTransformOp;
 
 /// What the wrappers refuse, and why each refusal is cheaper than the crash it
 /// replaces.

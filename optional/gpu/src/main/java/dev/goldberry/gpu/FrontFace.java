@@ -1,6 +1,6 @@
 package dev.goldberry.gpu;
 
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuFrontFace;
+import dev.goldberry.natives.sdl.gpu.pipeline.SdlGpuFrontFace;
 
 /// Which winding, in normalised device coordinates (y up), makes a triangle
 /// face front.

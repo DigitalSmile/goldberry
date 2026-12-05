@@ -9,7 +9,7 @@ import java.lang.foreign.SymbolLookup;
 import java.lang.invoke.MethodHandle;
 
 import dev.goldberry.media.ffm.Downcalls;
-import dev.goldberry.media.ffm.NativeTypes;
+import dev.goldberry.media.ffm.layout.NativeTypes;
 
 /// The functions of libvpx the VP9 and VP8 decoder calls. `vpx_codec_flags_t`
 /// and the decode deadline are C `long`s, 4 bytes on Windows and 8 elsewhere,

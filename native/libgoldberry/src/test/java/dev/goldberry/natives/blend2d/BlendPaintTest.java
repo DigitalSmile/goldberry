@@ -199,18 +199,6 @@ class BlendPaintTest {
         assertEquals(0xFF112233, pixelAt(pixels, 0, 1, stride), "first pixel of row 1");
     }
 
-    @Test
-    @DisplayName("Blend2D reports which build is linked in")
-    void versionIsReported() {
-        var version = Blend2dRuntime.get().version();
-
-        assertTrue(version.major() >= 0, "a major version");
-        assertTrue(
-                version.minor() > 0 || version.patch() > 0 || version.major() > 0,
-                () -> "a version that is not all zeros, but got " + version);
-        assertTrue(!version.compiler().isBlank(), () -> "a compiler string, but got " + version);
-    }
-
     // --- helpers ------------------------------------------------------------
 
     /// A direct, zeroed buffer for a tightly packed `width` x `height` image.

@@ -7,13 +7,13 @@ import static java.lang.foreign.ValueLayout.JAVA_LONG;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 
-import dev.goldberry.natives.vulkan.Structs;
-import dev.goldberry.natives.vulkan.VkConstants;
-import dev.goldberry.natives.vulkan.VkStructs;
+import dev.goldberry.natives.vulkan.layout.Structs;
+import dev.goldberry.natives.vulkan.layout.VkConstants;
+import dev.goldberry.natives.vulkan.layout.VkStructs;
 
 /// The memory dependencies a build and a trace need, as synchronization2's
 /// global barriers: nothing here touches an image, so no layout changes.
-final class Barriers {
+public final class Barriers {
 
     private Barriers() {}
 
@@ -42,7 +42,7 @@ final class Barriers {
     }
 
     /// Structures built before are complete for the builds after.
-    static void betweenBuilds(RayDevice device, MemorySegment commands) {
+    public static void betweenBuilds(RayDevice device, MemorySegment commands) {
         memory(
                 device,
                 commands,
@@ -53,7 +53,7 @@ final class Barriers {
     }
 
     /// Structures built here are complete for every trace submitted later.
-    static void afterBuilds(RayDevice device, MemorySegment commands) {
+    public static void afterBuilds(RayDevice device, MemorySegment commands) {
         memory(
                 device,
                 commands,

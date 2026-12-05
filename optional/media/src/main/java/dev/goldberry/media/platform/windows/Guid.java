@@ -18,6 +18,8 @@ import java.util.regex.Pattern;
 
 import org.jspecify.annotations.Nullable;
 
+import dev.goldberry.media.platform.windows.ffm.MfGuids;
+
 /// A Windows `GUID`, in the byte order Windows keeps it in memory.
 ///
 /// A GUID is written `{Data1-Data2-Data3-Data4[0..1]-Data4[2..7]}`, and stored as
@@ -26,10 +28,10 @@ import org.jspecify.annotations.Nullable;
 /// text, and the last eight are as written (`guiddef.h`). A FourCC media subtype
 /// is `{FOURCC-0000-0010-8000-00AA00389B71}`, so its first four bytes in memory
 /// are the four characters in order.
-final class Guid {
+public final class Guid {
 
     /// `GUID` (`guiddef.h`): 16 bytes, 4-byte aligned.
-    static final StructLayout LAYOUT = MemoryLayout.structLayout(
+    public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             ValueLayout.JAVA_INT.withName("Data1"),
             ValueLayout.JAVA_SHORT.withName("Data2"),
             ValueLayout.JAVA_SHORT.withName("Data3"),
@@ -60,7 +62,7 @@ final class Guid {
     /// without braces, in either case.
     ///
     /// @throws IllegalArgumentException when `text` is not a GUID
-    static Guid parse(String text) {
+    public static Guid parse(String text) {
         var matcher = TEXT.matcher(text);
         if (!matcher.matches()) {
             throw new IllegalArgumentException("not a GUID: " + text);
@@ -77,7 +79,7 @@ final class Guid {
 
     /// The media subtype for the FourCC `code`, as `mfapi.h`'s
     /// `DEFINE_MEDIATYPE_GUID` makes one: `{FOURCC-0000-0010-8000-00AA00389B71}`.
-    static Guid fourCc(String code) {
+    public static Guid fourCc(String code) {
         if (code.length() != 4 || !code.chars().allMatch(c -> c >= 0x20 && c <= 0x7E)) {
             throw new IllegalArgumentException("a FourCC is four ASCII characters: '" + code + "'");
         }
@@ -89,7 +91,7 @@ final class Guid {
     }
 
     /// The GUID at `offset` in `segment`.
-    static Guid read(MemorySegment segment, long offset) {
+    public static Guid read(MemorySegment segment, long offset) {
         return new Guid(segment.asSlice(offset, LAYOUT.byteSize()).toArray(JAVA_BYTE));
     }
 
@@ -99,14 +101,14 @@ final class Guid {
     }
 
     /// Writes the GUID at `offset` in `target`.
-    void write(MemorySegment target, long offset) {
+    public void write(MemorySegment target, long offset) {
         MemorySegment.copy(bytes, 0, target, JAVA_BYTE, offset, bytes.length);
     }
 
     /// The GUID in native memory, for a `REFGUID` parameter. Allocated once and
     /// kept for the life of the process: the GUIDs passed so are [MfGuids]'
     /// constants.
-    MemorySegment segment() {
+    public MemorySegment segment() {
         var existing = segment;
         if (existing != null) {
             return existing;

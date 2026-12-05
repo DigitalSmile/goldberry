@@ -24,7 +24,7 @@ import dev.goldberry.widgets.text.Text;
 /// there is, one field in a [State].
 ///
 /// Read more: [States](https://goldberry.dev/docs/guide/design-system.html#states).
-final class Live {
+public final class Live {
 
     private Live() {}
 
@@ -33,7 +33,7 @@ final class Live {
     /// @param label   what it says
     /// @param checked whether it starts ticked
     /// @param id      its id
-    record Check(String label, boolean checked, String id) implements Widget.Stateful {
+    public record Check(String label, boolean checked, String id) implements Widget.Stateful {
 
         @Override
         public State<?> createState() {
@@ -62,7 +62,7 @@ final class Live {
     /// @param label what it says
     /// @param on    whether it starts on
     /// @param id    its id
-    record Switch(String label, boolean on, String id) implements Widget.Stateful {
+    public record Switch(String label, boolean on, String id) implements Widget.Stateful {
 
         @Override
         public State<?> createState() {
@@ -89,7 +89,7 @@ final class Live {
     ///
     /// @param value where it starts
     /// @param id    its id
-    record Fader(double value, String id) implements Widget.Stateful {
+    public record Fader(double value, String id) implements Widget.Stateful {
 
         @Override
         public State<?> createState() {
@@ -116,7 +116,7 @@ final class Live {
     ///
     /// @param choices the options, the first picked to begin with
     /// @param id      its id
-    record Choice(List<String> choices, String id) implements Widget.Stateful {
+    public record Choice(List<String> choices, String id) implements Widget.Stateful {
 
         @Override
         public State<?> createState() {
@@ -149,7 +149,7 @@ final class Live {
     /// @param label   what the button says
     /// @param classes the button's classes, which is where a card's demonstration
     ///                is
-    record Counter(String id, String label, List<String> classes) implements Widget.Stateful {
+    public record Counter(String id, String label, List<String> classes) implements Widget.Stateful {
 
         @Override
         public State<?> createState() {

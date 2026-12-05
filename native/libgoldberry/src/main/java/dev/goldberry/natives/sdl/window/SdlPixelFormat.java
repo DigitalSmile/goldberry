@@ -16,8 +16,10 @@ import java.util.Optional;
 ///
 /// Read more: [The native boundary](https://goldberry.dev/docs/overview/architecture.html#the-native-boundary).
 public enum SdlPixelFormat {
+    /// Opaque RGB with an unused high byte.
     XRGB8888(0x16161804),
 
+    /// RGB with alpha in the high byte.
     ARGB8888(0x16362004);
 
     private final int value;
@@ -26,6 +28,7 @@ public enum SdlPixelFormat {
         this.value = value;
     }
 
+    /// SDL's packed pixel format identifier.
     public int value() {
         return value;
     }

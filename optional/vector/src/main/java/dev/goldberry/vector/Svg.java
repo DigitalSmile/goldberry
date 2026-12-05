@@ -17,7 +17,7 @@ import dev.goldberry.render.model.PixelFormat;
 import dev.goldberry.vector.document.RootTag;
 import dev.goldberry.vector.thorvg.ThorvgEngine;
 import dev.goldberry.vector.thorvg.ThorvgPicture;
-import dev.goldberry.vector.thorvg.VectorLibrary;
+import dev.goldberry.vector.thorvg.library.VectorLibrary;
 import dev.goldberry.widgets.core.image.Fit;
 
 /// An SVG document, parsed once and drawn at any size.

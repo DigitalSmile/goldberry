@@ -17,7 +17,9 @@ import dev.goldberry.bind.runtime.Models;
 import dev.goldberry.example.docs.DocLink;
 import dev.goldberry.example.model.sheets.SheetsModel;
 import dev.goldberry.example.ui.Screen;
-import dev.goldberry.example.ui.gallery.ScreenHeader;
+import dev.goldberry.example.ui.gallery.cards.ScreenHeader;
+import dev.goldberry.example.ui.sheet.tiles.IconSheet;
+import dev.goldberry.example.ui.sheet.tiles.IconTile;
 import dev.goldberry.icon.Icon;
 import dev.goldberry.widget.BuildContext;
 import dev.goldberry.widget.State;
@@ -49,7 +51,7 @@ import dev.goldberry.widgets.text.Text;
 ///
 /// ## Pressing a tile opens its sizes
 ///
-/// A tile is a [PressableTile]: a click, `Space` or `Enter` opens a dialog of
+/// A click, `Space` or `Enter` on a tile opens a dialog of
 /// the icon at 16, 24, 32, 48 and 64 points ([Specimens]) — which is the
 /// question a reader choosing an icon actually has, and one a sheet at a single
 /// size cannot answer.
@@ -77,13 +79,8 @@ import dev.goldberry.widgets.text.Text;
 ///
 /// The sheet is a **virtualized `list` of rows** — a grid of equal-height tiles
 /// is a list of equal-height rows, and a list builds only the rows a reader can
-/// see. `FrameBudgetBenchmark` measures what that is worth, against a `masonry` of all
-/// 1870 tiles, rather than leaving it to a paragraph like this one:
-///
-/// | | elements | opens in | style | layout | raster |
-/// |---|---|---|---|---|---|
-/// | the masonry | 4709 | 414 ms | 3.5 ms | 0.7 ms | 18.0 ms |
-/// | the grid | 711 | 106 ms | 0.7 ms | 0.2 ms | 4.2 ms |
+/// see. The frame budget benchmark measures the visible rows and the work of
+/// opening this screen.
 ///
 /// The reflow is not the list's: [#columnsFor] is the whole layout rule and it
 /// reads a width this screen measures itself. The list is handed the rows, which

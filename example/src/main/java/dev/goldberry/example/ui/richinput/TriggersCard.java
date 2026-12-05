@@ -3,7 +3,7 @@ package dev.goldberry.example.ui.richinput;
 import java.util.stream.Collectors;
 
 import dev.goldberry.example.docs.DocLink;
-import dev.goldberry.example.ui.gallery.ShowcaseCard;
+import dev.goldberry.example.ui.gallery.cards.ShowcaseCard;
 import dev.goldberry.example.ui.richinput.suggest.Directories;
 import dev.goldberry.example.ui.richinput.suggest.SuggestionPicker;
 import dev.goldberry.text.mark.Mark;

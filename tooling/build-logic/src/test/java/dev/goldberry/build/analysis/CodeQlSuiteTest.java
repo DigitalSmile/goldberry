@@ -3,13 +3,13 @@ package dev.goldberry.build.analysis;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import dev.goldberry.build.repository.Repository;
-
 import java.util.List;
 import java.util.regex.Pattern;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+
+import dev.goldberry.build.repository.Repository;
 
 /**
  * The CodeQL suite is one file, {@code tooling/config/codeql/goldberry.qls}, which the
@@ -46,11 +46,15 @@ class CodeQlSuiteTest {
     @Test
     @DisplayName("is what the local recipe runs")
     void recipeRunsIt() {
-        var testing = Repository.read("docs/testing.md");
+        var recipe = Repository.read("docs/testing.md").replace("\\\n", "");
 
         assertTrue(
-                testing.contains("codeql database analyze /tmp/gb-db " + SUITE),
-                "docs/testing.md's CodeQL recipe should analyse with " + SUITE);
+                recipe.lines().anyMatch(line -> line.strip().equals("- uses: ./" + SUITE)),
+                "docs/testing.md's query configuration should name " + SUITE);
+        assertTrue(
+                recipe.lines().anyMatch(line -> line.startsWith("codeql database create ")
+                        && line.contains("--codescanning-config=")),
+                "docs/testing.md's database creation should load the query configuration");
     }
 
     @Test

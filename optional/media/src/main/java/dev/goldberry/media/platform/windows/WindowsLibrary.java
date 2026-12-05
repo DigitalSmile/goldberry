@@ -22,7 +22,7 @@ import java.util.Set;
 /// library; a COM method's is read from the object's vtable on each call
 /// ([Com#method]). A constant handle is what lets a native image compile the
 /// call rather than interpret it.
-enum WindowsLibrary {
+public enum WindowsLibrary {
     MFPLAT("mfplat.dll"),
     OLE32("ole32.dll");
 
@@ -48,14 +48,14 @@ enum WindowsLibrary {
     ///
     /// @throws IllegalArgumentException when it cannot be opened: not Windows
     @SuppressWarnings("restricted")
-    SymbolLookup open() {
+    public SymbolLookup open() {
         return SymbolLookup.libraryLookup(fileName, Arena.global());
     }
 
     /// The address of the function `symbol`.
     ///
     /// @throws UnsatisfiedLinkError when the library does not export it
-    MemorySegment symbol(SymbolLookup lookup, String symbol) {
+    public MemorySegment symbol(SymbolLookup lookup, String symbol) {
         return lookup.find(symbol).orElseThrow(() -> new UnsatisfiedLinkError(fileName + " does not export " + symbol));
     }
 
@@ -63,7 +63,7 @@ enum WindowsLibrary {
     /// prototype is the binding's, which writes the prototype beside it. Linking
     /// needs no library, so this runs on any operating system.
     @SuppressWarnings("restricted")
-    static MethodHandle link(FunctionDescriptor descriptor) {
+    public static MethodHandle link(FunctionDescriptor descriptor) {
         synchronized (LINKED) {
             LINKED.add(descriptor);
         }
@@ -85,7 +85,7 @@ enum WindowsLibrary {
 
     /// `t` as it is rethrown from a binding: a runtime exception as it is, and
     /// anything else, which a downcall does not throw, wrapped.
-    static RuntimeException rethrow(String function, Throwable t) {
+    public static RuntimeException rethrow(String function, Throwable t) {
         return t instanceof RuntimeException e ? e : failure(function, t);
     }
 

@@ -115,14 +115,17 @@ public record Shadow(double offsetX, double offsetY, double blur, double spread,
         return outset(-offsetX);
     }
 
+    /// The distance this shadow can paint beyond the top edge, in logical pixels.
     public double outsetTop() {
         return outset(-offsetY);
     }
 
+    /// The distance this shadow can paint beyond the right edge, in logical pixels.
     public double outsetRight() {
         return outset(offsetX);
     }
 
+    /// The distance this shadow can paint beyond the bottom edge, in logical pixels.
     public double outsetBottom() {
         return outset(offsetY);
     }

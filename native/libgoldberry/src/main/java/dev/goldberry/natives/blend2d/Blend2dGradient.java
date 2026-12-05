@@ -5,9 +5,9 @@ import java.lang.foreign.SymbolLookup;
 
 import dev.goldberry.natives.NativeLibrary;
 import dev.goldberry.natives.blend2d.calls.GradientCalls;
-import dev.goldberry.natives.blend2d.enums.BlendExtendMode;
-import dev.goldberry.natives.blend2d.enums.BlendGradientType;
 import dev.goldberry.natives.blend2d.error.BlendException;
+import dev.goldberry.natives.blend2d.style.BlendExtendMode;
+import dev.goldberry.natives.blend2d.style.BlendGradientType;
 
 /// Blend2D's gradient calls, behind [BlendGradient].
 ///

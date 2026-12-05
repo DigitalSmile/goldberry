@@ -15,7 +15,9 @@ import org.junit.jupiter.api.Test;
 
 import dev.goldberry.example.docs.CardShape;
 import dev.goldberry.example.docs.DocLink;
-import dev.goldberry.example.ui.gallery.ShowcaseCard.Topic;
+import dev.goldberry.example.ui.gallery.cards.ShowcaseCard;
+import dev.goldberry.example.ui.gallery.cards.ShowcaseCard.Topic;
+import dev.goldberry.example.ui.gallery.cards.Summaries;
 import dev.goldberry.widgets.controls.button.Button;
 import dev.goldberry.widgets.core.Row;
 import dev.goldberry.widgets.text.Link;

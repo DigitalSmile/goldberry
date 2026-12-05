@@ -6,7 +6,7 @@
 /// FLAC, minimp3 — and libyuv statically, and exports their own C APIs. This package
 /// loads it ([dev.goldberry.media.ffm.MediaNatives]), checks the layout file the
 /// superbuild wrote beside it against the struct layouts declared here
-/// ([dev.goldberry.media.ffm.NativeStructs], [dev.goldberry.media.ffm.LayoutCheck]),
+/// ([dev.goldberry.media.ffm.layout.NativeStructs], [dev.goldberry.media.ffm.layout.LayoutCheck]),
 /// and binds every function the decoders call, one holder per symbol under
 /// `…ffm.calls`. [dev.goldberry.media.ffm.MediaLibrary] is the result.
 ///

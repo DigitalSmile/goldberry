@@ -12,7 +12,7 @@ import java.util.Set;
 ///
 /// The names are md4c's meanings spelled out: `MD_FLAG_PERMISSIVEATXHEADERS`
 /// becomes [#PERMISSIVE_ATX_HEADERS]. What an application chooses from is
-/// `MarkdownExtension` in `:html`, which is a smaller list — this is the whole
+/// `MarkdownExtension` in `:optional:html`, which is a smaller list — this is the whole
 /// surface md4c offers, and translating one into the other is the seam between
 /// a binding and a vocabulary.
 ///

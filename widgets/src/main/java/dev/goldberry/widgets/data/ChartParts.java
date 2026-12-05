@@ -9,6 +9,8 @@ import dev.goldberry.widget.Widget;
 import dev.goldberry.widgets.data.linechart.ChartLegend;
 import dev.goldberry.widgets.data.linechart.ChartPlot;
 import dev.goldberry.widgets.data.linechart.ChartSeries;
+import dev.goldberry.widgets.data.view.ChartMessage;
+import dev.goldberry.widgets.data.view.ChartState;
 
 /// What every chart is made of: a plot, and a legend when there is more than
 /// one series.

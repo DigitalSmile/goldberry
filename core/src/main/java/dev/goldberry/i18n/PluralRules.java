@@ -15,6 +15,9 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
+import dev.goldberry.i18n.rule.PluralCondition;
+import dev.goldberry.i18n.rule.PluralRuleParser;
+
 /// Which plural category a number is in, in one language: CLDR's rules for
 /// every locale it has, cardinal and ordinal.
 ///

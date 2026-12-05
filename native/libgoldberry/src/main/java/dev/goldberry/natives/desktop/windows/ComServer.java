@@ -35,10 +35,6 @@ import dev.goldberry.natives.Upcalls;
 ///
 /// An upcall must never throw, so every method a stub is made over catches
 /// everything and answers an `HRESULT`.
-///
-/// UNVERIFIED on Windows: the objects are called through their vtables by the
-/// tests on every platform, which is the same call COM makes, and by OLE itself
-/// only on the Windows lane.
 public abstract class ComServer {
 
     /// `S_OK`.

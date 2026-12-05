@@ -63,11 +63,8 @@ public final class Webp {
     /// What one decoded WebP is: a size, and `width * height` pixels of
     /// `0xAARRGGBB` in row-major order.
     ///
-    /// A class rather than a record, because a record component may not be an
-    /// array: an array is mutable, so a record holding one would have an `equals`
-    /// that lies. The pixels are handed over rather than copied — they were
-    /// allocated for this call and their one caller turns them straight into an
-    /// `Image`.
+    /// The decoder allocates a pixel array for each decode and transfers
+    /// ownership to the caller. [#pixels()] returns that mutable array directly.
     public static final class Decoded {
 
         private final int width;
@@ -80,10 +77,12 @@ public final class Webp {
             this.pixels = pixels;
         }
 
+        /// The decoded width in pixels.
         public int width() {
             return width;
         }
 
+        /// The decoded height in pixels.
         public int height() {
             return height;
         }

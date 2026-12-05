@@ -25,6 +25,8 @@ import dev.goldberry.input.key.Modifiers;
 import dev.goldberry.widget.ElementTree;
 import dev.goldberry.widgets.TestHost;
 import dev.goldberry.widgets.panel.Described;
+import dev.goldberry.widgets.panel.list.rows.ListBox;
+import dev.goldberry.widgets.panel.list.rows.ListRow;
 import dev.goldberry.widgets.text.Text;
 
 /// `list` — a vertical list over an item model.

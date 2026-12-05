@@ -5,6 +5,8 @@ import java.util.Objects;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Function;
 
+import dev.goldberry.vector.thorvg.library.VectorLibrary;
+
 /// The one owner of ThorVG's engine: every call into the library goes through
 /// [#call], one at a time.
 ///

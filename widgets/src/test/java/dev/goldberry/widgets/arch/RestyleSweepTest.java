@@ -113,17 +113,17 @@ class RestyleSweepTest {
                     "background: the tab's own colour; transform: the displacement from the header it"
                             + " left, a difference between two painted rectangles"),
             new Allowed(
-                    "widgets.core.scroll.ScrollContent",
+                    "widgets.core.scroll.viewport.ScrollContent",
                     Set.of(Because.INPUT, Because.ARITHMETIC),
                     "transform: the scroll offset; padding: the author's padding plus the always-shown"
                             + " bar's gutter. Its flex-shrink pin lives in render, not here"),
             new Allowed(
-                    "widgets.core.scroll.ScrollThumb",
+                    "widgets.core.scroll.viewport.ScrollThumb",
                     Set.of(Because.MEASUREMENT),
                     "length and travel: what proportion of the content is on screen, from the viewport's"
                             + " and the content's measured extents"),
             new Allowed(
-                    "widgets.core.scroll.ScrollViewport",
+                    "widgets.core.scroll.viewport.ScrollViewport",
                     Set.of(Because.MEASUREMENT),
                     "height: the caller's, which is a menu capped at the screen it opens on"),
             new Allowed(

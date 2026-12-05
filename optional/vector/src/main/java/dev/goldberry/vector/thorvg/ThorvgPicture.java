@@ -10,6 +10,7 @@ import java.util.Objects;
 import dev.goldberry.image.ImageDecodeException;
 import dev.goldberry.render.PixelBuffer;
 import dev.goldberry.render.model.PixelFormat;
+import dev.goldberry.vector.thorvg.library.VectorLibrary;
 
 /// A document ThorVG has parsed: a `Tvg_Paint` picture and the size it reports.
 ///

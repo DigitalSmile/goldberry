@@ -24,6 +24,7 @@ public enum SdlWheelDirection {
         this.value = value;
     }
 
+    /// SDL's `SDL_MouseWheelDirection` value.
     public int value() {
         return value;
     }

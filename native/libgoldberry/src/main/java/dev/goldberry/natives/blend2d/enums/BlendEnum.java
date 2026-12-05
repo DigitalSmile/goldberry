@@ -5,6 +5,12 @@ import java.util.List;
 import java.util.stream.Stream;
 
 import dev.goldberry.natives.blend2d.error.BlendResultCode;
+import dev.goldberry.natives.blend2d.style.BlendExtendMode;
+import dev.goldberry.natives.blend2d.style.BlendFillRule;
+import dev.goldberry.natives.blend2d.style.BlendGradientType;
+import dev.goldberry.natives.blend2d.style.BlendStrokeCap;
+import dev.goldberry.natives.blend2d.style.BlendStrokeJoin;
+import dev.goldberry.natives.blend2d.style.BlendTransformOp;
 
 /// A Java enum standing in for one of Blend2D's C enums.
 ///

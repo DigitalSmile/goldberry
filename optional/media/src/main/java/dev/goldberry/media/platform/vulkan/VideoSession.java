@@ -12,10 +12,12 @@ import java.util.Objects;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Function;
 
-import dev.goldberry.natives.vulkan.Structs;
-import dev.goldberry.natives.vulkan.VkConstants;
-import dev.goldberry.natives.vulkan.VkStructs;
-import dev.goldberry.natives.vulkan.VulkanException;
+import dev.goldberry.media.platform.vulkan.profile.VideoCapabilities;
+import dev.goldberry.media.platform.vulkan.profile.VideoProfile;
+import dev.goldberry.natives.vulkan.layout.Structs;
+import dev.goldberry.natives.vulkan.layout.VkConstants;
+import dev.goldberry.natives.vulkan.layout.VkStructs;
+import dev.goldberry.natives.vulkan.result.VulkanException;
 
 /// One decoder's Vulkan video session: the session and its memory, the decoded
 /// picture buffer, a bitstream buffer and a read-back buffer, both mapped, and

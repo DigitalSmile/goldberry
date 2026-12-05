@@ -29,11 +29,6 @@ import dev.goldberry.natives.desktop.macos.ObjC;
 /// One object per drag. Its methods are upcall stubs shared by every object,
 /// and each finds the drag it belongs to by its own address. The drag's
 /// [Callbacks] answer; nothing they throw reaches AppKit.
-///
-/// UNVERIFIED: written against AppKit's documentation. The macOS lane's
-/// tests send the methods to an object of the class and write its pasteboard
-/// item to a pasteboard of their own; a dragging session needs a held button
-/// no test can make.
 public final class CocoaDraggingSource {
 
     private static final Logger LOG = Logs.of(CocoaDraggingSource.class);

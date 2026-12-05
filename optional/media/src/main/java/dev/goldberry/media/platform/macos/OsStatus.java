@@ -10,14 +10,14 @@ import org.jspecify.annotations.Nullable;
 /// Core Audio's codes are four-character codes (`'fmt?'`), and VideoToolbox's
 /// and Core Media's are negative numbers in documented ranges. Both are shown the
 /// way Apple's headers name them, so a log line can be searched for.
-final class OsStatus {
+public final class OsStatus {
 
     /// `noErr`.
-    static final int OK = 0;
+    public static final int OK = 0;
 
     /// `kVTInvalidSessionErr`: the session is gone, as after the machine slept
     /// or the GPU changed. A new session decodes from the next keyframe.
-    static final int VT_INVALID_SESSION = -12_903;
+    public static final int VT_INVALID_SESSION = -12_903;
 
     /// `kVTVideoDecoderBadDataErr`: one packet the decoder could not read.
     static final int VT_BAD_DATA = -12_909;
@@ -26,7 +26,7 @@ final class OsStatus {
 
     /// `status` as Apple's headers write it: a four-character code in quotes, a
     /// known name, or the number.
-    static String describe(int status) {
+    public static String describe(int status) {
         @Nullable
         String name = switch (status) {
             case OK -> "noErr";
@@ -52,7 +52,7 @@ final class OsStatus {
     }
 
     /// `status` as four printable ASCII characters, or null when it is not one.
-    static @Nullable String fourCc(int status) {
+    public static @Nullable String fourCc(int status) {
         var chars = new char[4];
         for (var i = 0; i < 4; i++) {
             var c = (status >>> (24 - 8 * i)) & 0xFF;
@@ -65,7 +65,7 @@ final class OsStatus {
     }
 
     /// The four-character code `code` as the `int` Apple's APIs take.
-    static int code(String code) {
+    public static int code(String code) {
         if (code.length() != 4) {
             throw new IllegalArgumentException("a four-character code has four characters: '" + code + "'");
         }
@@ -81,21 +81,21 @@ final class OsStatus {
     }
 
     /// Throws [Failure] when `status` is not `noErr`.
-    static void check(String function, int status) {
+    public static void check(String function, int status) {
         if (status != OK) {
             throw new Failure(function, status);
         }
     }
 
     /// A framework call that answered an error.
-    static final class Failure extends RuntimeException {
+    public static final class Failure extends RuntimeException {
 
         @Serial
         private static final long serialVersionUID = 1L;
 
         private final int status;
 
-        Failure(String function, int status) {
+        public Failure(String function, int status) {
             super(function + " failed: " + describe(status));
             this.status = status;
         }

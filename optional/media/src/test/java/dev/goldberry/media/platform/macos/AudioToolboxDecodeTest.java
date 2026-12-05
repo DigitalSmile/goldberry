@@ -24,6 +24,7 @@ import dev.goldberry.media.codec.Received;
 import dev.goldberry.media.codec.SampleFormat;
 import dev.goldberry.media.platform.fixtures.Fixtures;
 import dev.goldberry.media.platform.fixtures.Tones;
+import dev.goldberry.media.platform.macos.audio.AudioToolboxProvider;
 
 /// AudioToolbox decoding the fixtures.
 ///

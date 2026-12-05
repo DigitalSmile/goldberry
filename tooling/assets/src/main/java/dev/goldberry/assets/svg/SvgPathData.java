@@ -1,30 +1,10 @@
 package dev.goldberry.assets.svg;
 
-/// Enough of SVG's path-data grammar to make one fragment safe to put after
-/// another.
+/// Normalizes the first move in SVG path data so fragments can be joined.
 ///
-/// [dev.goldberry.assets.prepare.IconCompiler] turns every shape in an
-/// icon into a run of path data and joins them. That is only sound when each run
-/// starts from a point of its own, and SVG has a rule that makes it look sound
-/// when it is not:
-///
-/// > If a relative `moveto` (`m`) appears as the first element of the path, then
-/// > it is treated as a pair of absolute coordinates.
-/// >
-/// > — SVG 1.1, section 8.3.2, repeated verbatim in SVG 2, section 9.3.3
-///
-/// **"Of the path"**, not "of the file". Inside its own `<path d="m2 16 …">` the
-/// `m` is measured from the origin; concatenated behind another subpath it is
-/// measured from wherever that one's pen stopped. Lucide writes its icons this
-/// way — 634 of the 1870 bundled ones have a relative `moveto` opening a subpath
-/// that is not the first — so without this rewrite a third of the icon set drew
-/// its second half somewhere off the 24×24 viewBox.
-///
-/// This is a rewrite of one command and not a parser. Everything after the
-/// opening `moveto` is passed through byte for byte, because the numbers are the
-/// upstream's and rounding them here would be a precision loss for no gain —
-/// the same reason `IconCompiler` copies a `d` attribute rather than
-/// re-emitting it.
+/// SVG interprets an opening `m` from the origin. After concatenation it would
+/// start at the preceding shape's endpoint. [#absoluteStart] rewrites the
+/// opening move and keeps the remaining coordinates at their original precision.
 public final class SvgPathData {
 
     private SvgPathData() {
@@ -70,8 +50,10 @@ public final class SvgPathData {
         return "M" + data.substring(x, xEnd) + " " + data.substring(y, yEnd) + trailing;
     }
 
-    /// Whether `data` opens a subpath of its own, absolutely — what
-    /// [#absoluteStart] guarantees and what concatenation needs.
+    /// Checks the opening command after whitespace and comma separators.
+    ///
+    /// @param data the path fragment
+    /// @return whether the first command is an absolute `M`
     public static boolean startsAbsolutely(String data) {
         var at = skipSeparators(data, 0);
         return at < data.length() && data.charAt(at) == 'M';

@@ -7,6 +7,8 @@ import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import dev.goldberry.widgets.panel.list.measure.BuiltRuns;
+
 /// Which rows a virtual list builds: its window, and each pinned row on its own.
 class BuiltRunsTest {
 

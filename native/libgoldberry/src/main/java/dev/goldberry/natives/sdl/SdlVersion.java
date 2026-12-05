@@ -14,6 +14,7 @@ public record SdlVersion(int major, int minor, int patch) implements Comparable<
     private static final int MAJOR_SCALE = 1_000_000;
     private static final int MINOR_SCALE = 1_000;
 
+    /// Creates a version from its nonnegative components.
     public SdlVersion {
         if (major < 0 || minor < 0 || patch < 0) {
             throw new IllegalArgumentException(

@@ -9,7 +9,7 @@ import org.jspecify.annotations.Nullable;
 
 import dev.goldberry.natives.sdl.Sdl;
 import dev.goldberry.natives.sdl.SdlException;
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuTransferUsage;
+import dev.goldberry.natives.sdl.gpu.buffer.SdlGpuTransferUsage;
 
 /// Memory pixels travel through between the CPU and a texture.
 ///

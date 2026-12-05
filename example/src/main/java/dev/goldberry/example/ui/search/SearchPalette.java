@@ -7,6 +7,7 @@ import org.jspecify.annotations.Nullable;
 
 import dev.goldberry.Host;
 import dev.goldberry.Overlay;
+import dev.goldberry.example.ui.search.index.SearchEntry;
 import dev.goldberry.widget.attr.Attributes;
 import dev.goldberry.widgets.overlay.dialog.Dialog;
 import dev.goldberry.widgets.overlay.dialog.Dialogs;

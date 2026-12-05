@@ -22,10 +22,8 @@ import dev.goldberry.widget.style.Styled;
 /// The bar between a [SplitPane]'s two children: a separator that carries the
 /// split's value.
 ///
-/// **The only tab stop in a split pane**, which is what resizing from the
-/// keyboard needs: a split whose *panes* were focusable would put a stop
-/// between every pair of them, and one that was not focusable at all could not be
-/// resized from the keyboard.
+/// The divider adds a tab stop for keyboard resizing. Focusable controls
+/// inside either pane keep their own stops.
 ///
 /// ## The drag anchors, and does not track
 ///
@@ -37,11 +35,7 @@ import dev.goldberry.widget.style.Styled;
 /// So the gesture is a **translation**: this reports its current offset as a
 /// [Handles#gestureAnchor()], the router hands that number back on every event of
 /// the gesture as [PointerEvent#anchor()], and the new offset is
-/// `anchor + dragX`. That is the knob's arrangement, and this is the second
-/// widget to want it — for a reason that is not the
-/// knob's, which is worth noticing: a knob needs the anchor because its value has
-/// *already moved* by the second frame; a divider needs it because the pointer's
-/// position inside the grab is not the value.
+/// the anchor plus the pointer's travel along the split axis.
 ///
 /// @param axis     which way the split runs, which decides the cursor and which
 ///                 arrows do anything
@@ -50,7 +44,7 @@ import dev.goldberry.widget.style.Styled;
 ///                 time to become the anchor
 /// @param onDrag   a new offset in logical pixels
 /// @param onNudge  a step along the axis, and whether it is a page
-/// @param onCollapse what `Enter` asks for
+/// @param onCollapse what `Enter` or `Space` asks for
 record SplitDivider(
         SplitAxis axis,
         double position,

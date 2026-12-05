@@ -434,6 +434,7 @@ public final class PointerEvent {
         this.gestureModifiers = value;
     }
 
+    /// The pointer action represented by this event.
     public Kind kind() {
         return kind;
     }
@@ -614,6 +615,7 @@ public final class PointerEvent {
         consumed = true;
     }
 
+    /// Whether a handler has stopped propagation of this event.
     public boolean isConsumed() {
         return consumed;
     }

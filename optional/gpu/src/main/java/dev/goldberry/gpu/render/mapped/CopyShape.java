@@ -6,7 +6,7 @@ import java.util.List;
 import java.util.Objects;
 
 import dev.goldberry.gpu.render.staging.UploadAlignment;
-import dev.goldberry.natives.sdl.gpu.SdlGpuRegion;
+import dev.goldberry.natives.sdl.gpu.texture.SdlGpuRegion;
 
 /// What is copied out of a frame-sized raster for a frame's damage.
 ///

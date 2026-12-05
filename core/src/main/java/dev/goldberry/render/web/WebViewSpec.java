@@ -232,6 +232,7 @@ public record WebViewSpec(
         return new WebViewSpec(url, html, title, width, height, size, debug, callbacks, onNavigate, next, userAgent);
     }
 
+    /// Creates a specification that opens at `url` with the default initial size.
     public static WebViewSpec of(String url) {
         Objects.requireNonNull(url, "url");
         return new WebViewSpec(url, null, "", DEFAULT_WIDTH, DEFAULT_HEIGHT, WebSize.INITIAL, false);

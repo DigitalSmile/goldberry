@@ -4,41 +4,17 @@ import java.util.Objects;
 
 import dev.goldberry.markdown.model.Document;
 
-/// Markdown, as a document you can walk.
-///
-/// The whole entry point of the Markdown half of `goldberry-html`:
+/// Parses Markdown into a document model that an application can traverse.
 ///
 /// ```java
-/// var document = Markdown.parse(source);                       // GitHub's dialect
+/// var document = Markdown.parse(source);
 /// var plain = Markdown.parse(source, MarkdownSyntax.commonMark());
-///
-/// var html = MarkdownHtml.of(document);                        // to serve
-/// var view = MarkdownView.of(document);                        // to show
 /// ```
 ///
-/// ## What this is not
-///
-/// **Not a second text stack.** Parsing is md4c inside `libgoldberry` — the same
-/// place Blend2D, HarfBuzz and Yoga live — and everything above it is records.
-/// Nothing here shapes a glyph, measures a line or owns a font; `markdown-view`
-/// builds `text` widgets and the toolkit's own cascade and text stack do the rest.
-/// That was the condition for Markdown being the toolkit's problem at all.
-///
-/// **Not an HTML renderer.** Markdown *to* HTML is
-/// [dev.goldberry.markdown.html.MarkdownHtml], which is a text
-/// transform with no window under it. HTML *in* is
-/// [dev.goldberry.html.view.HtmlView]
-/// — a parser and a fold over the same words and the same cascade, with no engine
-/// under it either. What is still open is what an engine would buy, which
-/// is real inline layout; and a raw `<div>` *inside* a Markdown document is drawn as
-/// the markup it is, because a `html_block` is one of md4c's blocks and not a second
-/// parse (`docs/TODO.md`).
-///
-/// **Not a resolver.** A link's href and a wiki link's target are strings. Whether
-/// one may be followed, what a relative path is relative to, and which note
-/// `[[Meeting]]` means are the application's answers, in the same division the
-/// toolkit draws for URL schemes: what a scheme means is packaging, and packaging is
-/// the application's.
+/// Pass the result to [dev.goldberry.markdown.view.MarkdownView] to display it
+/// or to [dev.goldberry.markdown.html.MarkdownHtml] to write an HTML fragment.
+/// Raw HTML is retained as markup in the model. The application resolves link
+/// destinations and wiki link targets when a reader follows them.
 ///
 /// Read more: [Markdown view](https://goldberry.dev/docs/components/content.html#markdown-view).
 public final class Markdown {
@@ -61,11 +37,8 @@ public final class Markdown {
 
     /// Parses `markdown` in `syntax`.
     ///
-    /// **There is no failure mode.** Markdown has no syntax errors: every string is a
-    /// document, and text that looks like nothing in particular is a paragraph. What
-    /// can fail is the parse itself — the library not being loadable, or a document
-    /// too large to hold — and that is an
-    /// [IllegalStateException] rather than something a caller catches per document.
+    /// Markdown accepts any text. The parser reports a failure from the native
+    /// library as an [IllegalStateException].
     ///
     /// @param markdown the document
     /// @param syntax which dialect to read it as

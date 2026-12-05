@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test;
 import dev.goldberry.RendererRequirement;
 import dev.goldberry.css.Theme;
 import dev.goldberry.example.ShowcaseScene;
+import dev.goldberry.example.ui.drawing.canvas.StickyCard;
 import dev.goldberry.input.event.KeyEvent;
 import dev.goldberry.input.event.TextEvent;
 import dev.goldberry.input.key.Key;

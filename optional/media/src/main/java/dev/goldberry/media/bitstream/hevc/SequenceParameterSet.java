@@ -5,6 +5,10 @@ import java.util.List;
 import java.util.Optional;
 
 import dev.goldberry.media.bitstream.BitReader;
+import dev.goldberry.media.bitstream.hevc.parameters.ProfileTierLevel;
+import dev.goldberry.media.bitstream.hevc.parameters.ScalingLists;
+import dev.goldberry.media.bitstream.hevc.parameters.SubLayerOrdering;
+import dev.goldberry.media.bitstream.hevc.parameters.Vui;
 
 /// A sequence parameter set (H.265 §7.3.2.2), every field a decoder of the
 /// base layer and Vulkan Video's `StdVideoH265SequenceParameterSet` read, with

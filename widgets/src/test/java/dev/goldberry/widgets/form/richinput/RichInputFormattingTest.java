@@ -39,6 +39,9 @@ import dev.goldberry.widget.WidgetRenderer;
 import dev.goldberry.widgets.Controls;
 import dev.goldberry.widgets.TestHost;
 import dev.goldberry.widgets.controls.TestFont;
+import dev.goldberry.widgets.form.richinput.format.FormatBar;
+import dev.goldberry.widgets.form.richinput.format.LinkEditor;
+import dev.goldberry.widgets.form.richinput.render.RichInputBox;
 import dev.goldberry.widgets.menu.Item;
 
 /// What opens around a `rich-input`'s selection: the formatting bar, the link

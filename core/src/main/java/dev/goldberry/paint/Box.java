@@ -692,6 +692,7 @@ public record Box(
         return of().text(new Text(paragraph, argb, flow));
     }
 
+    /// Returns this box with the given paragraph, text flow and foreground colour.
     public Box text(Text value) {
         return new Box(
                 fill,
@@ -739,6 +740,7 @@ public record Box(
         return of().icon(new Glyph(icon, argb)).size(size, size);
     }
 
+    /// Returns this box with the given glyph paint. Set the desired size separately.
     public Box icon(Glyph value) {
         return new Box(
                 fill,
@@ -1076,6 +1078,7 @@ public record Box(
                 owner);
     }
 
+    /// Returns this box with the given flex main-axis direction.
     public Box direction(FlexDirection value) {
         return new Box(
                 fill,
@@ -1111,6 +1114,7 @@ public record Box(
                 owner);
     }
 
+    /// Returns this box with the given distribution of children along the flex main axis.
     public Box justifyContent(Justify value) {
         return new Box(
                 fill,
@@ -1146,6 +1150,7 @@ public record Box(
                 owner);
     }
 
+    /// Returns this box with the given default cross-axis alignment for its children.
     public Box alignItems(Align value) {
         return new Box(
                 fill,
@@ -1261,6 +1266,7 @@ public record Box(
                 owner);
     }
 
+    /// Returns this box with preferred width `w` and height `h`.
     public Box size(Length w, Length h) {
         return new Box(
                 fill,
@@ -1343,6 +1349,7 @@ public record Box(
                 owner);
     }
 
+    /// Returns this box with the given padding between its border and content.
     public Box padding(Insets value) {
         return new Box(
                 fill,
@@ -1865,6 +1872,7 @@ public record Box(
                 null);
     }
 
+    /// Returns this box with the supplied children in layout and painting order.
     public Box children(Box... value) {
         return new Box(
                 fill,

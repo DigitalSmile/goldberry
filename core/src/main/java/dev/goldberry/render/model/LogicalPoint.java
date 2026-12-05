@@ -28,6 +28,7 @@ public record LogicalPoint(float x, float y) {
         }
     }
 
+    /// Creates a point from coordinates in logical pixels.
     public static LogicalPoint of(float x, float y) {
         return new LogicalPoint(x, y);
     }

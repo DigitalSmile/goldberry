@@ -31,6 +31,13 @@ jars it installs and the optional libraries it chooses.
 The repository groups modules by responsibility. [Gradle settings](../settings.gradle)
 define the included build and all project paths.
 
+Java packages group implementation types by responsibility. Aim for five to
+eight top-level types when the boundary is clear. Published API families and
+classes that share an ownership boundary can need a larger package. Keep new
+implementation packages internal or qualify their exports to the toolkit
+modules that use them.
+[ADR-0771](snapshot/adr/0771-java-packages-follow-implementation-responsibilities.md)
+
 ### Native projects
 
 The `:native` Gradle project groups three children under `native/`.
@@ -45,6 +52,13 @@ Core and native-backed widgets depend on the bindings project. Goldberry's
 build invokes the weaver from a dedicated build configuration. The published
 plugin resolves the weaver by Maven coordinate in application builds.
 [ADR-0759](snapshot/adr/0759-native-bindings-and-build-tools-share-a-gradle-parent.md)
+
+The SDL bindings group their FFM downcall holders in packages ending in
+`.calls`. Native-image initializes the unbound descriptors at build time and
+opens the native library at run time. The X11 and Wayland drag-out
+implementations have protocol-specific packages with qualified exports to
+`dev.goldberry.core`. The shared drag-out package holds actions and payloads.
+[ADR-0770](snapshot/adr/0770-native-protocols-and-gpu-call-tables-have-own-packages.md)
 
 ### Distribution and assets
 

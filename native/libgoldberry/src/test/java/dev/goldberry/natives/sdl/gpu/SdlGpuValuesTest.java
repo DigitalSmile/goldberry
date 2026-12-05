@@ -16,23 +16,26 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
 import dev.goldberry.natives.layout.Layouts;
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuAddressMode;
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuBufferUsage;
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuCompareOp;
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuCullMode;
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuFilter;
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuFrontFace;
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuIndexSize;
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuPrimitiveType;
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuSampleCount;
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuShaderFormat;
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuStencilOp;
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuSwapchainComposition;
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuTextureFormat;
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuTextureType;
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuTextureUsage;
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuVertexFormat;
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuVertexInputRate;
+import dev.goldberry.natives.sdl.gpu.buffer.SdlGpuBufferUsage;
+import dev.goldberry.natives.sdl.gpu.pipeline.SdlGpuCompareOp;
+import dev.goldberry.natives.sdl.gpu.pipeline.SdlGpuCullMode;
+import dev.goldberry.natives.sdl.gpu.pipeline.SdlGpuFrontFace;
+import dev.goldberry.natives.sdl.gpu.pipeline.SdlGpuPipelineDescription;
+import dev.goldberry.natives.sdl.gpu.pipeline.SdlGpuPrimitiveType;
+import dev.goldberry.natives.sdl.gpu.pipeline.SdlGpuStencilOp;
+import dev.goldberry.natives.sdl.gpu.presentation.SdlGpuSwapchainComposition;
+import dev.goldberry.natives.sdl.gpu.sampler.SdlGpuAddressMode;
+import dev.goldberry.natives.sdl.gpu.sampler.SdlGpuFilter;
+import dev.goldberry.natives.sdl.gpu.sampler.SdlGpuSamplerDescription;
+import dev.goldberry.natives.sdl.gpu.shader.SdlGpuShaderFormat;
+import dev.goldberry.natives.sdl.gpu.texture.SdlGpuRegion;
+import dev.goldberry.natives.sdl.gpu.texture.SdlGpuSampleCount;
+import dev.goldberry.natives.sdl.gpu.texture.SdlGpuTextureFormat;
+import dev.goldberry.natives.sdl.gpu.texture.SdlGpuTextureType;
+import dev.goldberry.natives.sdl.gpu.texture.SdlGpuTextureUsage;
+import dev.goldberry.natives.sdl.gpu.vertex.SdlGpuIndexSize;
+import dev.goldberry.natives.sdl.gpu.vertex.SdlGpuVertexFormat;
+import dev.goldberry.natives.sdl.gpu.vertex.SdlGpuVertexInputRate;
 
 /// The parts of the GPU wrappers that are values: no library, no device.
 @DisplayName("SDL_GPU values")

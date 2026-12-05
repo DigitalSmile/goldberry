@@ -4,8 +4,10 @@ import java.util.List;
 
 import dev.goldberry.example.docs.DocLink;
 import dev.goldberry.example.ui.gallery.GalleryContext;
-import dev.goldberry.example.ui.gallery.Wall;
+import dev.goldberry.example.ui.gallery.cards.Wall;
 import dev.goldberry.example.ui.richinput.composer.ComposerCard;
+import dev.goldberry.example.ui.richinput.documents.ClipboardCard;
+import dev.goldberry.example.ui.richinput.documents.ConvertCard;
 import dev.goldberry.widget.BuildContext;
 import dev.goldberry.widget.Widget;
 

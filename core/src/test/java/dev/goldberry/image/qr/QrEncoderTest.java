@@ -8,6 +8,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import dev.goldberry.image.qr.encoding.ReedSolomon;
+
 /// ISO/IEC 18004, checked against the standard rather than against itself.
 ///
 /// The two worked examples below are the ones every reference reproduces: the

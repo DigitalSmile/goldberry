@@ -2,8 +2,9 @@ package dev.goldberry.natives.sdl.gpu;
 
 import java.lang.foreign.MemorySegment;
 
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuAddressMode;
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuFilter;
+import dev.goldberry.natives.sdl.gpu.sampler.SdlGpuAddressMode;
+import dev.goldberry.natives.sdl.gpu.sampler.SdlGpuFilter;
+import dev.goldberry.natives.sdl.gpu.sampler.SdlGpuSamplerDescription;
 
 /// How a shader reads a texture, as its [SdlGpuSamplerDescription] says.
 ///

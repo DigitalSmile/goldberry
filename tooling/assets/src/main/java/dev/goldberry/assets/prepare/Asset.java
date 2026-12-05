@@ -4,8 +4,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
-/// One upstream archive Goldberry bundles from, pinned by version **and**
-/// checksum.
+/// An upstream download pinned by version and SHA-256 checksum.
 ///
 /// Both, because they answer different questions. The version says which release
 /// was chosen; the checksum says that what arrived is that release. A git tag can
@@ -63,7 +62,16 @@ public record Asset(
         FILE
     }
 
-    /// An asset fetched as a zip archive — every upstream but one.
+    /// Defines a ZIP download and the resources to extract from it.
+    ///
+    /// @param name short name used for the cached archive
+    /// @param version upstream release
+    /// @param url archive download URL
+    /// @param sha256 expected lowercase SHA-256 digest
+    /// @param extract archive entries mapped to generated resource paths, or null for none
+    /// @param licence archive entries mapped to licence filenames, or null for none
+    /// @param licenceUrl external licence URL, or null when unused
+    /// @param licenceAs filename for the external licence, or null when unused
     public Asset(
             String name,
             String version,
@@ -76,6 +84,9 @@ public record Asset(
         this(name, version, url, sha256, extract, licence, licenceUrl, licenceAs, Packaging.ZIP);
     }
 
+    /// Validates the pin and takes immutable copies of the entry maps. A null
+    /// map means empty. A file download permits at most one resource and
+    /// obtains any licence text separately.
     public Asset {
         Objects.requireNonNull(name, "name");
         Objects.requireNonNull(version, "version");
@@ -106,6 +117,8 @@ public record Asset(
     ///
     /// A single file keeps its own extension, so the cache directory says what
     /// each entry is: `noto-emoji.ttf` beside `inter.zip`.
+    ///
+    /// @return the cache filename derived from the asset name and packaging
     public String archiveName() {
         return switch (packaging) {
             case ZIP -> name + ".zip";
@@ -259,6 +272,7 @@ public record Asset(
             null,
             null);
 
+    /// {@return the immutable list of asset pins in manifest order}
     public static List<Asset> all() {
         return List.of(INTER, JETBRAINS_MONO, NOTO_EMOJI, LUCIDE, UNICODE_EMOJI, SCOWL_EN_US);
     }

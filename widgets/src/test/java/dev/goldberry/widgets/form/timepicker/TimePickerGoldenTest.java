@@ -24,7 +24,8 @@ import dev.goldberry.widgets.Controls;
 import dev.goldberry.widgets.TestHost;
 import dev.goldberry.widgets.controls.TestFont;
 import dev.goldberry.widgets.core.Column;
-import dev.goldberry.widgets.form.parts.PickerPanel;
+import dev.goldberry.widgets.form.parts.picker.PickerPanel;
+import dev.goldberry.widgets.form.timepicker.columns.TimeColumns;
 
 /// What a `time-picker` looks like, closed and open.
 ///

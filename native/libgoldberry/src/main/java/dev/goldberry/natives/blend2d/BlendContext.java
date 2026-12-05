@@ -9,11 +9,12 @@ import org.slf4j.Logger;
 
 import dev.goldberry.log.Logs;
 import dev.goldberry.natives.blend2d.enums.BlendCompOp;
-import dev.goldberry.natives.blend2d.enums.BlendFillRule;
-import dev.goldberry.natives.blend2d.enums.BlendStrokeCap;
-import dev.goldberry.natives.blend2d.enums.BlendStrokeJoin;
-import dev.goldberry.natives.blend2d.enums.BlendTransformOp;
 import dev.goldberry.natives.blend2d.error.BlendException;
+import dev.goldberry.natives.blend2d.metrics.BlendFontMetrics;
+import dev.goldberry.natives.blend2d.style.BlendFillRule;
+import dev.goldberry.natives.blend2d.style.BlendStrokeCap;
+import dev.goldberry.natives.blend2d.style.BlendStrokeJoin;
+import dev.goldberry.natives.blend2d.style.BlendTransformOp;
 import dev.goldberry.natives.layout.Layouts;
 
 /// A rendering context — the thing that actually draws.
@@ -197,7 +198,7 @@ public final class BlendContext implements AutoCloseable {
     /// returned.
     ///
     /// Nothing here decides *how many*. That is a policy question about the
-    /// surface being painted and the machine painting it, and `:natives` is the
+    /// surface being painted and the machine painting it, and `:native:libgoldberry` is the
     /// mechanism — `:core` picks the number.
     ///
     /// @throws IllegalArgumentException if the scale is not a positive, finite

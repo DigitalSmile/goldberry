@@ -7,7 +7,7 @@ import dev.goldberry.layout.Align;
 import dev.goldberry.layout.FlexDirection;
 import dev.goldberry.layout.Length;
 import dev.goldberry.natives.sdl.gpu.SdlGpuDevice;
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuTransferUsage;
+import dev.goldberry.natives.sdl.gpu.buffer.SdlGpuTransferUsage;
 import dev.goldberry.paint.Box;
 import dev.goldberry.paint.BoxPainter;
 import dev.goldberry.paint.Frame;

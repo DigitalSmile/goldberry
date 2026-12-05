@@ -1,6 +1,6 @@
 package dev.goldberry.gpu;
 
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuFilter;
+import dev.goldberry.natives.sdl.gpu.sampler.SdlGpuFilter;
 
 /// How a sampler reads between texels.
 public enum Filter {

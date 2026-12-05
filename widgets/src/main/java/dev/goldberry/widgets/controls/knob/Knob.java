@@ -495,7 +495,7 @@ public record Knob(
     /// step** for any scroll at all, and more for a fast one.
     ///
     /// **What is consumed is what moved**, which is
-    /// [dev.goldberry.widgets.core.scroll.ScrollViewport]'s rule
+    /// [dev.goldberry.widgets.core.scroll.viewport.ScrollViewport]'s rule
     /// and not a second one: a knob already at its end has nothing to
     /// do with a wheel that pushes it further that way, so the event is left
     /// unconsumed and the router's ordinary bubble hands it to whatever is above —

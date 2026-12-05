@@ -25,8 +25,6 @@ import dev.goldberry.natives.desktop.windows.Com;
 ///
 /// Best effort. Without a picture the pointer keeps OLE's own cursors, and
 /// the drag works the same.
-///
-/// UNVERIFIED: written against the Windows SDK's documentation.
 public final class OleDragImage {
 
     private static final Logger LOG = Logs.of(OleDragImage.class);

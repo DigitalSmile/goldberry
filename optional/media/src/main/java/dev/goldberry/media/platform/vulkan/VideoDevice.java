@@ -15,14 +15,14 @@ import java.util.function.Function;
 import org.slf4j.Logger;
 
 import dev.goldberry.log.Logs;
-import dev.goldberry.natives.vulkan.Structs;
-import dev.goldberry.natives.vulkan.VkConstants;
 import dev.goldberry.natives.vulkan.VkDeviceFunctions;
-import dev.goldberry.natives.vulkan.VkStructs;
 import dev.goldberry.natives.vulkan.VkVideoFunctions;
-import dev.goldberry.natives.vulkan.VulkanException;
 import dev.goldberry.natives.vulkan.VulkanInstance;
 import dev.goldberry.natives.vulkan.VulkanLoader;
+import dev.goldberry.natives.vulkan.layout.Structs;
+import dev.goldberry.natives.vulkan.layout.VkConstants;
+import dev.goldberry.natives.vulkan.layout.VkStructs;
+import dev.goldberry.natives.vulkan.result.VulkanException;
 
 /// The one Vulkan device a process decodes video with: a physical device with
 /// a queue family that decodes and one that copies, made the first time a
@@ -197,11 +197,11 @@ public final class VideoDevice {
         }
     }
 
-    VulkanInstance instance() {
+    public VulkanInstance instance() {
         return instance;
     }
 
-    MemorySegment physicalDevice() {
+    public MemorySegment physicalDevice() {
         return physicalDevice;
     }
 
@@ -232,7 +232,7 @@ public final class VideoDevice {
     }
 
     /// The video codec operations the decode queue performs.
-    int operations() {
+    public int operations() {
         return operations;
     }
 

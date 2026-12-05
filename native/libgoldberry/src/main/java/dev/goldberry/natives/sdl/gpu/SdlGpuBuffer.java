@@ -5,7 +5,7 @@ import java.util.Collections;
 import java.util.EnumSet;
 import java.util.Set;
 
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuBufferUsage;
+import dev.goldberry.natives.sdl.gpu.buffer.SdlGpuBufferUsage;
 
 /// A buffer on a [SdlGpuDevice]: vertices or indices, filled by a copy pass from
 /// a transfer buffer, and read by draws.

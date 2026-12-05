@@ -9,6 +9,8 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
+import dev.goldberry.vector.thorvg.library.VectorPlatform;
+
 /// The linker the vector bindings share, and the ways a symbol is found and a
 /// crossing fails.
 ///

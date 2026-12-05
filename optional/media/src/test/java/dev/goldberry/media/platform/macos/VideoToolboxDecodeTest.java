@@ -22,6 +22,7 @@ import dev.goldberry.media.codec.PixelFormat;
 import dev.goldberry.media.codec.Received;
 import dev.goldberry.media.codec.VideoFrame;
 import dev.goldberry.media.platform.fixtures.Fixtures;
+import dev.goldberry.media.platform.macos.video.VideoToolboxProvider;
 
 /// VideoToolbox decoding the fixtures, against FFmpeg's own decoder.
 ///
@@ -109,6 +110,7 @@ class VideoToolboxDecodeTest {
     @DisplayName("the matrix and range are the stream's, or the built-in decoder's defaults")
     void colour(String name, VideoFrame.ColorMatrix matrix, boolean fullRange) {
         var frames = decodeAll(name, new ArrayList<>());
+        assertFalse(frames.isEmpty(), "decoder made no pictures");
         for (var frame : frames) {
             assertEquals(matrix, frame.matrix());
             assertEquals(fullRange, frame.fullRange());

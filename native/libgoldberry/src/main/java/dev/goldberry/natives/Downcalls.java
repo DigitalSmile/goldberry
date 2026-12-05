@@ -36,7 +36,7 @@ import java.util.List;
 /// The holders live in `…calls` packages that contain nothing else because of a
 /// native-image flag. A downcall handle is about 450 times slower in an image
 /// unless it is a compile-time constant, which it is only when its class was
-/// initialised while the image was built. `:natives` therefore ships
+/// initialised while the image was built. `:native:libgoldberry` therefore ships
 /// `--initialize-at-build-time` naming the `…calls` packages. Naming the binding
 /// packages instead would initialise `Sdl` and `Blend2D` in the builder, whose
 /// singletons `dlopen` the library in the wrong process; naming each nested class

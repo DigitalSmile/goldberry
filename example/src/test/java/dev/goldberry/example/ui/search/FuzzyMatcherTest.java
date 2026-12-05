@@ -9,7 +9,8 @@ import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import dev.goldberry.example.ui.search.FuzzyMatcher.Span;
+import dev.goldberry.example.ui.search.index.FuzzyMatcher;
+import dev.goldberry.example.ui.search.index.FuzzyMatcher.Span;
 
 @DisplayName("one word of a query against a piece of text")
 class FuzzyMatcherTest {

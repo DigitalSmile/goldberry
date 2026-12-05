@@ -8,7 +8,7 @@ import java.util.Optional;
 import dev.goldberry.Host;
 import dev.goldberry.Window;
 import dev.goldberry.example.docs.DocLink;
-import dev.goldberry.example.ui.gallery.ShowcaseCard;
+import dev.goldberry.example.ui.gallery.cards.ShowcaseCard;
 import dev.goldberry.render.model.LogicalPoint;
 import dev.goldberry.render.model.LogicalRect;
 import dev.goldberry.render.model.LogicalSize;
@@ -53,11 +53,11 @@ public record PositionCard() implements Widget.Stateful {
         return String.format(Locale.ROOT, "%.0f, %.0f", point.x(), point.y());
     }
 
-    static String size(LogicalSize size) {
+    public static String size(LogicalSize size) {
         return String.format(Locale.ROOT, "%.0f × %.0f", size.width(), size.height());
     }
 
-    static String rect(LogicalRect rect) {
+    public static String rect(LogicalRect rect) {
         return size(rect.size()) + " at " + point(rect.origin());
     }
 

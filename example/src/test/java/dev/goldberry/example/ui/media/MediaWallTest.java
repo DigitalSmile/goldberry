@@ -20,6 +20,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 
 import dev.goldberry.example.media.JavaPcmDecoder;
 import dev.goldberry.example.media.ShowcaseMedia;
+import dev.goldberry.example.ui.media.cards.ControlCard;
 import dev.goldberry.junit.HeadlessRuntime;
 import dev.goldberry.media.HardwareDecoding;
 import dev.goldberry.media.MediaPlayer;

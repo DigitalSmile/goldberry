@@ -8,11 +8,11 @@ import java.lang.foreign.ValueLayout;
 import dev.goldberry.natives.NativeLibrary;
 import dev.goldberry.natives.blend2d.calls.ContextCalls;
 import dev.goldberry.natives.blend2d.enums.BlendCompOp;
-import dev.goldberry.natives.blend2d.enums.BlendFillRule;
-import dev.goldberry.natives.blend2d.enums.BlendStrokeCap;
-import dev.goldberry.natives.blend2d.enums.BlendStrokeJoin;
-import dev.goldberry.natives.blend2d.enums.BlendTransformOp;
 import dev.goldberry.natives.blend2d.error.BlendException;
+import dev.goldberry.natives.blend2d.style.BlendFillRule;
+import dev.goldberry.natives.blend2d.style.BlendStrokeCap;
+import dev.goldberry.natives.blend2d.style.BlendStrokeJoin;
+import dev.goldberry.natives.blend2d.style.BlendTransformOp;
 
 /// Blend2D's context calls, behind [BlendContext] — everything that draws.
 ///

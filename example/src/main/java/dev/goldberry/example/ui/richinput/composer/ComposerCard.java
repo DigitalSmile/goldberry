@@ -7,10 +7,10 @@ import java.util.List;
 import java.util.SequencedMap;
 
 import dev.goldberry.example.docs.DocLink;
-import dev.goldberry.example.ui.gallery.ShowcaseCard;
-import dev.goldberry.example.ui.gallery.WideCard;
-import dev.goldberry.example.ui.richinput.MarkedRuns;
-import dev.goldberry.example.ui.richinput.MarkedWriter;
+import dev.goldberry.example.ui.gallery.cards.ShowcaseCard;
+import dev.goldberry.example.ui.gallery.cards.WideCard;
+import dev.goldberry.example.ui.richinput.documents.MarkedRuns;
+import dev.goldberry.example.ui.richinput.documents.MarkedWriter;
 import dev.goldberry.example.ui.richinput.suggest.Directories;
 import dev.goldberry.example.ui.richinput.suggest.Suggester;
 import dev.goldberry.example.ui.richinput.suggest.SuggestionPicker;

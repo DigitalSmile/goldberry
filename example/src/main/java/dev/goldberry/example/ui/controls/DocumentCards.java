@@ -6,7 +6,7 @@ import dev.goldberry.widgets.panel.masonry.Masonry;
 
 /// The cards a document wrote, taken one at a time so a screen can put them in
 /// the guide's order among the cards it builds in Java.
-final class DocumentCards {
+public final class DocumentCards {
 
     private DocumentCards() {}
 
@@ -14,7 +14,7 @@ final class DocumentCards {
     /// none, so a renamed card is a failure that says which.
     ///
     /// @param file the document's name, for the message
-    static Widget card(Masonry document, String file, String id) {
+    public static Widget card(Masonry document, String file, String id) {
         return document.children().stream()
                 .filter(child -> child instanceof Card card
                         && id.equals(card.attributes().id()))

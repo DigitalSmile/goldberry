@@ -28,7 +28,7 @@ import dev.goldberry.widgets.Controls;
 import dev.goldberry.widgets.TestHost;
 import dev.goldberry.widgets.Widgets;
 import dev.goldberry.widgets.controls.TestFont;
-import dev.goldberry.widgets.form.parts.PickerField;
+import dev.goldberry.widgets.form.parts.picker.PickerField;
 
 /// The colour field, driven the way a user drives it.
 ///
@@ -70,7 +70,7 @@ class ColorPickerTest {
         box(tree).located(BOUNDS, BOUNDS);
         box(tree).picker().toggle();
         render(tree);
-        var panel = (dev.goldberry.widgets.form.parts.PickerPanel)
+        var panel = (dev.goldberry.widgets.form.parts.picker.PickerPanel)
                 host.opened.getLast().content();
         return (ColorBoard) panel.content();
     }

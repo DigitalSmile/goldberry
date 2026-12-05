@@ -20,7 +20,7 @@ import dev.goldberry.media.codec.DecoderRequest;
 import dev.goldberry.media.codec.Rational;
 import dev.goldberry.media.codec.TrackParams;
 import dev.goldberry.media.codec.VideoFrame;
-import dev.goldberry.media.platform.vulkan.VulkanCodec;
+import dev.goldberry.media.platform.vulkan.profile.VulkanCodec;
 
 /// What a VP9 track claims of the device, and the matrix a frame's colour
 /// space names.

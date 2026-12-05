@@ -4,7 +4,7 @@ import java.nio.ByteBuffer;
 
 import org.jspecify.annotations.Nullable;
 
-import dev.goldberry.camera.backend.BgraPool;
+import dev.goldberry.camera.backend.frame.BgraPool;
 import dev.goldberry.image.ChannelOrder;
 import dev.goldberry.image.Image;
 import dev.goldberry.image.ImageDecodeException;

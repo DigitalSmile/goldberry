@@ -22,6 +22,12 @@ public final class SvgShapes {
     }
 
     /// `<line x1 y1 x2 y2>` — a single segment.
+    ///
+    /// @param x1 start x coordinate
+    /// @param y1 start y coordinate
+    /// @param x2 end x coordinate
+    /// @param y2 end y coordinate
+    /// @return the path for the segment
     public static String line(double x1, double y1, double x2, double y2) {
         return "M" + n(x1) + " " + n(y1) + "L" + n(x2) + " " + n(y2);
     }
@@ -30,26 +36,39 @@ public final class SvgShapes {
     ///
     /// An odd trailing coordinate is dropped, which is what the SVG
     /// specification says to do with a malformed point list.
+    ///
+    /// @param points the SVG coordinate list
+    /// @return the open path, or an empty string when there are no pairs
     public static String polyline(String points) {
         return fromPoints(points, false);
     }
 
-    /// `<polygon points>` — the same, closed.
+    /// Converts `<polygon points>` to a closed path.
+    ///
+    /// @param points the SVG coordinate list, ignoring an odd trailing coordinate
+    /// @return the closed path, or an empty string when there are no pairs
     public static String polygon(String points) {
         return fromPoints(points, true);
     }
 
-    /// `<circle cx cy r>`.
+    /// Converts `<circle cx cy r>` to a closed path.
+    ///
+    /// @param cx center x coordinate
+    /// @param cy center y coordinate
+    /// @param r radius
+    /// @return the path, or an empty string for a nonpositive radius
     public static String circle(double cx, double cy, double r) {
         return ellipse(cx, cy, r, r);
     }
 
-    /// `<ellipse cx cy rx ry>`.
+    /// Converts `<ellipse cx cy rx ry>` using two half-arcs because an SVG arc
+    /// with coincident endpoints draws nothing.
     ///
-    /// Two half-arcs, not one. A single arc from a point back to the same point
-    /// is a no-op in SVG — the arc command draws nothing when its endpoints
-    /// coincide — so a closed ellipse has to be drawn in two halves. Getting this
-    /// wrong produces an icon that is silently missing all its circles.
+    /// @param cx center x coordinate
+    /// @param cy center y coordinate
+    /// @param rx horizontal radius
+    /// @param ry vertical radius
+    /// @return the closed path, or an empty string if either radius is nonpositive
     public static String ellipse(double cx, double cy, double rx, double ry) {
         if (rx <= 0 || ry <= 0) {
             // SVG says a zero or negative radius disables rendering of the shape.
@@ -68,11 +87,16 @@ public final class SvgShapes {
     /// `<rect x y width height rx ry>`, square-cornered or rounded.
     ///
     /// SVG's rule for the radii is that an omitted one mirrors the other, and
-    /// that each is clamped to half the corresponding side — a radius larger than
-    /// the rectangle is legal input and produces a stadium, not an error.
+    /// that each is clamped to half the corresponding side. A zero resolved
+    /// radius yields square corners.
     ///
+    /// @param x left coordinate
+    /// @param y top coordinate
+    /// @param width horizontal extent
+    /// @param height vertical extent
     /// @param rx horizontal corner radius, or a negative number for "not given"
     /// @param ry vertical corner radius, or a negative number for "not given"
+    /// @return the path, or an empty string if either extent is nonpositive
     public static String rect(double x, double y, double width, double height, double rx, double ry) {
         if (width <= 0 || height <= 0) {
             return "";
@@ -112,9 +136,7 @@ public final class SvgShapes {
 
     /// One number of a point list, or the token and the list it was found in.
     ///
-    /// `NumberFormatException` says `For input string: "1.2.3"` and nothing about
-    /// which icon's `points` attribute held it — and this runs over 1870 icons at
-    /// build time, where the failing one is the whole question.
+    /// The error includes the original point list to identify the failing icon.
     private static double number(String token, String points) {
         try {
             return Double.parseDouble(token);
@@ -126,6 +148,10 @@ public final class SvgShapes {
 
     /// Parses an SVG point list — numbers separated by whitespace, commas, or
     /// both, in any combination.
+    ///
+    /// @param points the SVG coordinate list
+    /// @return x/y pairs in input order, omitting any unpaired final coordinate
+    /// @throws IllegalArgumentException if a coordinate is malformed
     public static List<double[]> points(String points) {
         var numbers = new ArrayList<Double>();
         for (var token : points.trim().split("[\\s,]+")) {
@@ -157,10 +183,8 @@ public final class SvgShapes {
 
     /// Formats a coordinate as short as it can be without losing it.
     ///
-    /// Whole numbers lose their `.0`, which matters more than it looks: the
-    /// icon table is 1870 lines of coordinates, and Lucide's are nearly all
-    /// integers. `Locale.ROOT` because a decimal comma would turn one coordinate
-    /// into two.
+    /// Whole numbers lose their `.0`. `Locale.ROOT` keeps decimal separators
+    /// independent of the build machine's locale.
     static String n(double value) {
         if (value == Math.rint(value) && !Double.isInfinite(value)) {
             return Long.toString((long) value);

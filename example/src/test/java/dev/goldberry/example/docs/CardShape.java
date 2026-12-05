@@ -5,8 +5,8 @@ import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;
 
-import dev.goldberry.example.ui.gallery.ShowcaseCard;
-import dev.goldberry.example.ui.gallery.Summaries;
+import dev.goldberry.example.ui.gallery.cards.ShowcaseCard;
+import dev.goldberry.example.ui.gallery.cards.Summaries;
 import dev.goldberry.kdl.KdlNode;
 import dev.goldberry.kdl.KdlValue;
 import dev.goldberry.widgets.core.Row;

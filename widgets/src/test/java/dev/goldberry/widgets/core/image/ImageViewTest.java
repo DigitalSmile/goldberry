@@ -25,6 +25,10 @@ import dev.goldberry.widget.ElementTree;
 import dev.goldberry.widget.semantics.Role;
 import dev.goldberry.widget.semantics.Semantics;
 import dev.goldberry.widgets.Widgets;
+import dev.goldberry.widgets.core.image.render.ImageBox;
+import dev.goldberry.widgets.core.image.render.ImageFigure;
+import dev.goldberry.widgets.core.image.render.ImageLoad;
+import dev.goldberry.widgets.core.image.render.ImageState;
 
 /// `image` as a tree: what it builds while loading, loaded and failed, and what
 /// a document may write.

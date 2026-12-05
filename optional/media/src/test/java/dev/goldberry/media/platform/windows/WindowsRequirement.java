@@ -3,6 +3,8 @@ package dev.goldberry.media.platform.windows;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Assumptions;
 
+import dev.goldberry.media.platform.windows.ffm.MediaFoundation;
+
 /// What a test that needs Media Foundation does without it.
 ///
 /// Skips on any other system, and fails where `-Pgoldberry.platform.required=true`

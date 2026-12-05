@@ -19,6 +19,8 @@ public record DisplayAccessibility(Setting increasedContrast, Setting forcedColo
     public static final DisplayAccessibility UNKNOWN =
             new DisplayAccessibility(Setting.UNKNOWN, Setting.UNKNOWN, Setting.UNKNOWN);
 
+    /// Records a value for each preference. Use [Setting#UNKNOWN] for settings
+    /// the desktop does not report.
     public DisplayAccessibility {
         Objects.requireNonNull(increasedContrast, "increasedContrast");
         Objects.requireNonNull(forcedColors, "forcedColors");

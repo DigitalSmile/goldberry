@@ -5,15 +5,15 @@ import java.util.Locale;
 import java.util.Optional;
 
 import dev.goldberry.media.codec.DecoderProvider;
-import dev.goldberry.media.platform.linux.GStreamerAudioProvider;
-import dev.goldberry.media.platform.linux.GStreamerVideoProvider;
 import dev.goldberry.media.platform.linux.LinuxDecoders;
-import dev.goldberry.media.platform.macos.AudioToolboxProvider;
+import dev.goldberry.media.platform.linux.decoder.GStreamerAudioProvider;
+import dev.goldberry.media.platform.linux.decoder.GStreamerVideoProvider;
 import dev.goldberry.media.platform.macos.MacDecoders;
-import dev.goldberry.media.platform.macos.VideoToolboxProvider;
-import dev.goldberry.media.platform.windows.MediaFoundationAudioProvider;
-import dev.goldberry.media.platform.windows.MediaFoundationVideoProvider;
+import dev.goldberry.media.platform.macos.audio.AudioToolboxProvider;
+import dev.goldberry.media.platform.macos.video.VideoToolboxProvider;
 import dev.goldberry.media.platform.windows.WindowsDecoders;
+import dev.goldberry.media.platform.windows.decoder.MediaFoundationAudioProvider;
+import dev.goldberry.media.platform.windows.decoder.MediaFoundationVideoProvider;
 
 /// The operating system's own decoders, as Decoder SPI providers: they bind the
 /// system's frameworks and ship no native code.

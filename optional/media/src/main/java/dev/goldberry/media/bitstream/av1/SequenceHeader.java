@@ -5,6 +5,9 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
+import dev.goldberry.media.bitstream.av1.obu.ObuContent;
+import dev.goldberry.media.bitstream.av1.obu.ObuHeader;
+
 /// An AV1 sequence header (§5.5): what holds for every frame of a coded video
 /// sequence, as Vulkan Video's `StdVideoAV1SequenceHeader` and its colour
 /// and timing structs want it.

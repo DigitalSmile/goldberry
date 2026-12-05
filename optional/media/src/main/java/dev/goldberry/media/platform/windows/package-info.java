@@ -8,9 +8,9 @@
 ///   ([dev.goldberry.media.platform.windows.WindowsLibrary]
 ///   says how they are linked, [dev.goldberry.media.platform.windows.Com]
 ///   how a method is called through its vtable), bound once per process by
-///   [dev.goldberry.media.platform.windows.MediaFoundation];
+///   [dev.goldberry.media.platform.windows.ffm.MediaFoundation];
 /// - **the decoders**, one for video and one for audio, over a shared
-///   [dev.goldberry.media.platform.windows.Transform] that
+///   [dev.goldberry.media.platform.windows.decoder.Transform] that
 ///   drives one MFT: pictures lent straight from the MFT's output buffer,
 ///   samples as the MFT decodes them;
 /// - **pure Java** the decoders need and a test can check without Windows: the

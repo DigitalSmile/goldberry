@@ -47,6 +47,14 @@ import dev.goldberry.widgets.Controls;
 import dev.goldberry.widgets.Icons;
 import dev.goldberry.widgets.Widgets;
 import dev.goldberry.widgets.controls.Scale;
+import dev.goldberry.widgets.controls.slider.ticks.SliderTicks;
+import dev.goldberry.widgets.controls.slider.track.SliderFill;
+import dev.goldberry.widgets.controls.slider.track.SliderGroove;
+import dev.goldberry.widgets.controls.slider.track.SliderMark;
+import dev.goldberry.widgets.controls.slider.track.SliderRest;
+import dev.goldberry.widgets.controls.slider.track.SliderSpan;
+import dev.goldberry.widgets.controls.slider.track.SliderThumb;
+import dev.goldberry.widgets.controls.slider.track.SliderTrack;
 
 /// The sixth control, and the first whose value is **a number rather than a
 /// state**.

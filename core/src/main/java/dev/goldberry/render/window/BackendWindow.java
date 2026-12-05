@@ -36,30 +36,8 @@ public interface BackendWindow extends AutoCloseable {
     /// [BackendEvent.ScaleChanged].
     DisplayScale scale();
 
-    /// Borrows a frame buffer from the backend to paint into, if it has one to
-    /// lend.
-    ///
-    /// The CPU path otherwise costs a full-frame copy: the toolkit rasterizes into
-    /// its own buffer and the backend copies that into the platform's. At 1080p
-    /// that copy measured 2–5 ms of every frame — on top of the paint itself and
-    /// the platform's own upload. Painting into the buffer the backend hands out
-    /// removes that one.
-    ///
-    /// It does **not** promise the platform's own memory, and on the sdl3 backend
-    /// it is not: SDL's Wayland driver has no window-surface implementation, so
-    /// `SDL_GetWindowSurface` falls back to a heap buffer that SDL copies into a
-    /// texture on every present. What this buys is one copy instead of two, not
-    /// zero. A backend that can lend genuinely mapped memory is
-    /// free to, and callers cannot tell the difference.
-    ///
-    /// The returned buffer is valid until the matching [#present] and must be
-    /// handed straight back to it. A backend that has no such memory to lend —
-    /// `headless`, or a GPU path — returns empty, and the caller allocates.
-    ///
-    /// @return the platform's buffer, already the right size, or empty
-    /// The last frame this window presented, as the screen shows it: with
-    /// every GPU layer drawn into it, where the window is composited. A copy,
-    /// so what the caller holds is this frame whatever is presented next.
+    /// Copies the last frame this window presented, including composited GPU
+    /// layers. The caller owns the copy.
     ///
     /// Empty before the first present, and for a backend that cannot read
     /// its own window back.
@@ -67,6 +45,11 @@ public interface BackendWindow extends AutoCloseable {
         return Optional.empty();
     }
 
+    /// Borrows a correctly sized buffer from the backend to paint into.
+    ///
+    /// Pass it back to [#present] after painting. The buffer remains valid
+    /// until that call. Drawing directly into it lets the backend avoid an
+    /// extra copy. An empty result tells the caller to supply its own buffer.
     default Optional<PixelBuffer> acquireFrame() {
         return Optional.empty();
     }

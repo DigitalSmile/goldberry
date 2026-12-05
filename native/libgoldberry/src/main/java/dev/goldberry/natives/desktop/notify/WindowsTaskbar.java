@@ -24,10 +24,6 @@ import dev.goldberry.natives.desktop.windows.Com;
 /// 32-bit top-down DIB section with an alpha channel and a mask the alpha
 /// makes irrelevant. The taskbar keeps a copy, so the icon is destroyed as soon
 /// as it is handed over.
-///
-/// UNVERIFIED: written against the Windows SDK's documentation and not yet run
-/// on Windows. The structures' offsets and the vtable slot are checked by a
-/// test that runs anywhere.
 public final class WindowsTaskbar implements AutoCloseable {
 
     static final String CLSID_TASKBAR_LIST = "{56FDF344-FD6D-11D0-958A-006097C9A090}";

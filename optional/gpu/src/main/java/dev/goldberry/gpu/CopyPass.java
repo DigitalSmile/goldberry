@@ -7,8 +7,8 @@ import java.util.Objects;
 
 import dev.goldberry.gpu.render.staging.UploadAlignment;
 import dev.goldberry.natives.sdl.gpu.SdlGpuCommandBuffer;
-import dev.goldberry.natives.sdl.gpu.SdlGpuRegion;
-import dev.goldberry.natives.sdl.gpu.SdlGpuTextureLocation;
+import dev.goldberry.natives.sdl.gpu.texture.SdlGpuRegion;
+import dev.goldberry.natives.sdl.gpu.texture.SdlGpuTextureLocation;
 import dev.goldberry.render.PixelBuffer;
 import dev.goldberry.render.model.PhysicalRect;
 import dev.goldberry.render.model.PhysicalSize;

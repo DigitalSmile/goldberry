@@ -50,7 +50,8 @@ import dev.goldberry.widgets.markup.Wiring;
 ///
 /// ## This node styles nothing
 ///
-/// `tabs` as a **CSS type** is [TabStrip], the node this one builds. A stateful
+/// `tabs` as a **CSS type** is [TabStrip][dev.goldberry.widgets.panel.tabs.strip.TabStrip], the node this one builds.
+/// A stateful
 /// widget that was also styled would put two `tabs` nodes in the cascade, one
 /// inside the other, and every rule in `controls.css` would apply to both — which
 /// is a doubled padding and a doubled border waiting to happen. So this is a

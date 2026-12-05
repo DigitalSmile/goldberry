@@ -6,6 +6,10 @@ import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import dev.goldberry.media.platform.vulkan.profile.VideoCapabilities;
+import dev.goldberry.media.platform.vulkan.profile.VideoProfile;
+import dev.goldberry.media.platform.vulkan.profile.VulkanCodec;
+
 /// The Vulkan video device on this machine, where there is one: what it
 /// decodes, printed for whoever reads the test's output.
 @DisplayName("the Vulkan video device")

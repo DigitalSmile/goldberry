@@ -13,9 +13,10 @@ import dev.goldberry.render.model.LogicalRect;
 import dev.goldberry.widget.BuildContext;
 import dev.goldberry.widget.State;
 import dev.goldberry.widget.Widget;
-import dev.goldberry.widgets.form.parts.PickerField;
-import dev.goldberry.widgets.form.parts.PickerPanel;
+import dev.goldberry.widgets.form.parts.picker.PickerField;
+import dev.goldberry.widgets.form.parts.picker.PickerPanel;
 import dev.goldberry.widgets.form.textinput.TextInput;
+import dev.goldberry.widgets.form.timepicker.columns.TimeColumns;
 
 /// What a [TimePicker] holds: the text in its field, and the popover under it.
 ///

@@ -11,13 +11,14 @@ import dev.goldberry.gpu.raytrace.SceneGeometry;
 import dev.goldberry.gpu.raytrace.TraceRequest;
 import dev.goldberry.gpu.raytrace.tier.Tier;
 import dev.goldberry.gpu.raytrace.tier.TracedScene;
+import dev.goldberry.gpu.raytrace.vulkan.acceleration.AccelerationScene;
 
 /// The hardware tier: a [VulkanRayTracer] on the [RayDevice], its scenes
 /// [AccelerationScene]s. A frame's lighting is traced at once, on this device,
 /// and its planes uploaded into the frame's textures: SDL's device and this one
 /// share no memory.
 ///
-/// Its failures are [dev.goldberry.natives.vulkan.VulkanException]s.
+/// Its failures are [dev.goldberry.natives.vulkan.result.VulkanException]s.
 public final class HardwareTier implements Tier {
 
     private final VulkanRayTracer tracer;
@@ -30,7 +31,7 @@ public final class HardwareTier implements Tier {
 
     /// A tier on `device`.
     ///
-    /// @throws dev.goldberry.natives.vulkan.VulkanException when the driver
+    /// @throws dev.goldberry.natives.vulkan.result.VulkanException when the driver
     ///                                                      refuses the
     ///                                                      pipeline
     public static HardwareTier open(RayDevice device) {

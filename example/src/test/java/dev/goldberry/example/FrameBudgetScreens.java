@@ -20,8 +20,7 @@ public final class FrameBudgetScreens {
     /// the one that found the paragraph cache smaller than one frame.
     public static final String DOCUMENT = "markdown";
 
-    /// The sheet of **1870 icons**, the biggest *model* in the application and,
-    /// since a grid became a list of rows, no longer the biggest tree.
+    /// The icon catalogue, a large model displayed in virtualized rows.
     public static final String SHEET = "icons";
 
     private FrameBudgetScreens() {}

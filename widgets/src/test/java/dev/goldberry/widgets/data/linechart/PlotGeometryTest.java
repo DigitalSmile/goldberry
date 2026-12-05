@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import dev.goldberry.widgets.data.linechart.geometry.PlotGeometry;
 import dev.goldberry.widgets.data.plot.Scale;
 
 /// The plot's own arithmetic, in both directions.

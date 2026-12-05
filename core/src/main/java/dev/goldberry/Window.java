@@ -793,6 +793,7 @@ public final class Window implements AutoCloseable {
         return window.scale();
     }
 
+    /// The title currently reported by the backend.
     public String title() {
         return window.title();
     }
@@ -827,6 +828,7 @@ public final class Window implements AutoCloseable {
         return window.setIcon(icons);
     }
 
+    /// Whether the backend window is still open and usable.
     public boolean isOpen() {
         return window.isOpen();
     }

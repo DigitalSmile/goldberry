@@ -20,6 +20,8 @@ import java.util.Objects;
 /// @param height in pixels
 public record SdlIconImage(ByteBuffer pixels, int width, int height) {
 
+    /// Uses the remaining direct pixels as a tightly packed image with positive
+    /// dimensions.
     public SdlIconImage {
         Objects.requireNonNull(pixels, "pixels");
         if (width <= 0 || height <= 0) {

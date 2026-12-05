@@ -5,7 +5,7 @@ import java.lang.foreign.MemorySegment;
 import java.lang.foreign.ValueLayout;
 import java.util.Objects;
 
-import dev.goldberry.natives.blend2d.enums.BlendExtendMode;
+import dev.goldberry.natives.blend2d.style.BlendExtendMode;
 import dev.goldberry.natives.layout.Layouts;
 
 /// A gradient — a fill style that is not a colour.

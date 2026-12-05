@@ -21,6 +21,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import dev.goldberry.RendererRequirement;
+import dev.goldberry.example.ui.input.drag.DragOutCard;
+import dev.goldberry.example.ui.input.drag.DragOutExports;
+import dev.goldberry.example.ui.input.drag.Keepsake;
+import dev.goldberry.example.ui.input.drag.Landscape;
 import dev.goldberry.image.Image;
 import dev.goldberry.input.dragout.DragOperation;
 import dev.goldberry.input.dragout.DragOutcome;

@@ -4,10 +4,13 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import dev.goldberry.RendererRequirement;
 import dev.goldberry.css.Stylesheet;
@@ -15,11 +18,13 @@ import dev.goldberry.css.Theme;
 import dev.goldberry.css.cascade.CascadeLayer;
 import dev.goldberry.layout.Length;
 import dev.goldberry.paint.Box;
+import dev.goldberry.widget.Element;
 import dev.goldberry.widget.ElementTree;
 import dev.goldberry.widget.Widget;
 import dev.goldberry.widget.WidgetRenderer;
 import dev.goldberry.widgets.Controls;
 import dev.goldberry.widgets.controls.TestFont;
+import dev.goldberry.widgets.form.parts.Caret;
 import dev.goldberry.widgets.form.textarea.TextArea;
 import dev.goldberry.widgets.form.textinput.TextInput;
 
@@ -37,9 +42,7 @@ class CaretWidthTest {
         RendererRequirement.enforce();
     }
 
-    /// Every painted box's width, so the caret can be found by its size rather
-    /// than by counting children — which changes with the anatomy.
-    private static List<Double> widthsOf(Widget widget, String css) {
+    private static List<Length> caretWidths(Widget widget, String css) {
         var sheets = new ArrayList<>(List.of(Controls.baseStylesheet(), Theme.NORD_DARK.load()));
         if (!css.isEmpty()) {
             sheets.add(Stylesheet.parse(CascadeLayer.APPLICATION, css));
@@ -47,53 +50,35 @@ class CaretWidthTest {
         var tree = new ElementTree(widget);
         tree.flush();
         var root = new WidgetRenderer(sheets, TestFont.get()).render(tree);
-        var out = new ArrayList<Double>();
-        collect(root, out);
+        var out = new ArrayList<Length>();
+        collectCaretWidths(root, out);
         return out;
     }
 
-    private static void collect(Box box, List<Double> out) {
-        if (box.width() instanceof Length.Points points) {
-            out.add((double) points.value());
+    private static void collectCaretWidths(Box box, List<Length> out) {
+        if (box.owner() instanceof Element element && element.widget() instanceof Caret) {
+            out.add(box.width());
         }
-        box.children().forEach(child -> collect(child, out));
+        box.children().forEach(child -> collectCaretWidths(child, out));
     }
 
-    @Test
-    @DisplayName("a field's caret is one pixel when nothing says otherwise")
-    void theDefault() {
-        assertEquals(
-                1,
-                widthsOf(new TextInput("hi", value -> {}), "").stream()
-                        .filter(w -> w == 1)
-                        .count(),
-                "exactly one box should be the caret's default width");
+    private static Stream<Arguments> fields() {
+        return Stream.of(
+                Arguments.of("text-input", new TextInput("hi", value -> {})),
+                Arguments.of("text-area", new TextArea("hi", value -> {})));
     }
 
-    @Test
-    @DisplayName("and an application that asks for a fat one gets it")
-    void overridden() {
-        var widths = widthsOf(new TextInput("hi", value -> {}), "text-input { --gb-caret-width: 3px }");
-
-        assertEquals(1, widths.stream().filter(w -> w == 3).count(), () -> "no 3px box among " + widths);
-        assertEquals(0, widths.stream().filter(w -> w == 1).count(), () -> "the 1px caret is still there: " + widths);
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("fields")
+    @DisplayName("renders a one-point caret by default")
+    void defaultWidth(String type, Widget field) {
+        assertEquals(List.of(Length.points(1)), caretWidths(field, ""));
     }
 
-    /// The two controls are in different packages and each had its own copy of
-    /// the number, the second carrying a comment saying it was the first's. They
-    /// read one constant now, so this is the assertion that says so.
-    @Test
-    @DisplayName("a text-area's caret is the same number, from the same token")
-    void theAreaAgrees() {
-        var widths = widthsOf(new TextArea("hi", value -> {}), "text-area { --gb-caret-width: 3px }");
-
-        assertEquals(1, widths.stream().filter(w -> w == 3).count(), () -> "no 3px box among " + widths);
-    }
-
-    @Test
-    @DisplayName("and both default to the one number")
-    void bothDefault() {
-        assertEquals(Carets.WIDTH, 1);
-        assertEquals("--gb-caret-width", Carets.WIDTH_TOKEN);
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("fields")
+    @DisplayName("renders the caret width specified by the application stylesheet")
+    void overriddenWidth(String type, Widget field) {
+        assertEquals(List.of(Length.points(3)), caretWidths(field, type + " { --gb-caret-width: 3px }"));
     }
 }

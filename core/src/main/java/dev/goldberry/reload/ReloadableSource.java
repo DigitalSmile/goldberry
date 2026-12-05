@@ -73,6 +73,7 @@ public final class ReloadableSource<T> {
         return current;
     }
 
+    /// The path this source reads when reloaded.
     public Path file() {
         return file;
     }

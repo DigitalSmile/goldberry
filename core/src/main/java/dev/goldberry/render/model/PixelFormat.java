@@ -28,6 +28,7 @@ public enum PixelFormat {
         this.bytesPerPixel = bytesPerPixel;
     }
 
+    /// The number of bytes occupied by one pixel, excluding row padding.
     public int bytesPerPixel() {
         return bytesPerPixel;
     }

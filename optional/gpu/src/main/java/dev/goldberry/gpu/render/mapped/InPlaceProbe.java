@@ -8,7 +8,7 @@ import org.jspecify.annotations.Nullable;
 
 import dev.goldberry.natives.sdl.SdlException;
 import dev.goldberry.natives.sdl.gpu.SdlGpuDevice;
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuTransferUsage;
+import dev.goldberry.natives.sdl.gpu.buffer.SdlGpuTransferUsage;
 import dev.goldberry.paint.Frame;
 import dev.goldberry.render.PixelBuffer;
 import dev.goldberry.render.model.DisplayScale;

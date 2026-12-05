@@ -21,6 +21,9 @@ import dev.goldberry.vector.thorvg.calls.CanvasCalls;
 import dev.goldberry.vector.thorvg.calls.EngineCalls;
 import dev.goldberry.vector.thorvg.calls.PictureCalls;
 import dev.goldberry.vector.thorvg.calls.VectorCalls;
+import dev.goldberry.vector.thorvg.library.BuildProperties;
+import dev.goldberry.vector.thorvg.library.VectorLibrary;
+import dev.goldberry.vector.thorvg.library.VectorPlatform;
 
 /// Finds, loads and checks `libgoldberry-vector`, once per process.
 ///

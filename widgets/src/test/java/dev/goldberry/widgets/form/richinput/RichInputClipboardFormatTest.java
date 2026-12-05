@@ -32,6 +32,7 @@ import dev.goldberry.widget.WidgetRenderer;
 import dev.goldberry.widgets.Controls;
 import dev.goldberry.widgets.TestHost;
 import dev.goldberry.widgets.controls.TestFont;
+import dev.goldberry.widgets.form.richinput.render.RichInputBox;
 
 /// A `rich-input` with a clipboard format installed: a copy offers it, and a
 /// paste of it keeps what it says, as `text/html` from a browser would.

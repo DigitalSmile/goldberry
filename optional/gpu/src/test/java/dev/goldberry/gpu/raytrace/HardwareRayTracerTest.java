@@ -10,7 +10,7 @@ import java.util.Locale;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import dev.goldberry.gpu.raytrace.vulkan.AccelerationScene;
+import dev.goldberry.gpu.raytrace.vulkan.acceleration.AccelerationScene;
 
 /// [RayTracerContract] on the hardware tier, and what is the hardware tier's
 /// alone: its device's name, its compacted structures, and meshes it never

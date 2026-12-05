@@ -159,14 +159,17 @@ public final class FrameTrace {
         return built == 0 && invalidated == 0 && walks.isEmpty();
     }
 
+    /// The number of element builds recorded in this frame.
     public int built() {
         return built;
     }
 
+    /// The number of style resolutions recorded in this frame.
     public int resolved() {
         return resolved;
     }
 
+    /// The number of invalidations recorded in this frame.
     public int invalidated() {
         return invalidated;
     }

@@ -16,6 +16,7 @@ import org.junit.jupiter.api.Test;
 import dev.goldberry.example.ui.gallery.Gallery;
 import dev.goldberry.example.ui.gallery.Section;
 import dev.goldberry.example.ui.home.HomeScreen;
+import dev.goldberry.example.ui.shell.navigation.Sidebar;
 import dev.goldberry.widget.Element;
 import dev.goldberry.widget.ElementTree;
 import dev.goldberry.widgets.controls.pressable.Pressable;

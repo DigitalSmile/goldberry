@@ -1,6 +1,6 @@
 package dev.goldberry.gpu;
 
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuVertexInputRate;
+import dev.goldberry.natives.sdl.gpu.vertex.SdlGpuVertexInputRate;
 
 /// Whether a vertex buffer's elements advance per vertex or per instance.
 public enum VertexInputRate {

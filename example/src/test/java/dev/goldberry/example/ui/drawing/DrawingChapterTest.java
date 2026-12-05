@@ -21,6 +21,8 @@ import dev.goldberry.example.ShowcaseScene;
 import dev.goldberry.example.ShowcaseStyles;
 import dev.goldberry.example.docs.CardShape;
 import dev.goldberry.example.docs.DocLink;
+import dev.goldberry.example.ui.drawing.canvas.PlanCard;
+import dev.goldberry.example.ui.drawing.canvas.PointerCard;
 import dev.goldberry.image.Image;
 import dev.goldberry.input.event.PointerEvent;
 import dev.goldberry.offscreen.Offscreen;

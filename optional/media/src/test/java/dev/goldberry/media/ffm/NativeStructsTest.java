@@ -9,6 +9,11 @@ import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import dev.goldberry.media.ffm.layout.LayoutCheck;
+import dev.goldberry.media.ffm.layout.NativeConstants;
+import dev.goldberry.media.ffm.layout.NativeStructs;
+import dev.goldberry.media.ffm.layout.NativeTypes;
+
 /// The struct table against the probe output committed for linux-x64, which is
 /// the LP64 shape every target but Windows has, and the LLP64 shape by its
 /// arithmetic.

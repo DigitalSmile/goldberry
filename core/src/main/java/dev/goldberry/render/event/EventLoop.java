@@ -357,6 +357,7 @@ public final class EventLoop implements AutoCloseable {
         backend.wakeup();
     }
 
+    /// Whether [#run(EventSink)] is active and has not been asked to stop.
     public boolean isRunning() {
         return running;
     }

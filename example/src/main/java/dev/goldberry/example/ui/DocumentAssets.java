@@ -20,8 +20,8 @@ import dev.goldberry.image.Image;
 ///
 /// What a real application would put here is the interesting part, and none of it is
 /// the toolkit's: a path resolved against the note's own folder, a key in a
-/// content-addressed store, an `HttpClient` under its own policy. Nothing in `:html`
-/// opens a file or a socket.
+/// content-addressed store, or an `HttpClient` under its own policy. The
+/// document widgets delegate source resolution to [ImageSource].
 ///
 /// ## Decoded once, held for ever
 ///

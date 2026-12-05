@@ -10,6 +10,9 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
+import dev.goldberry.vector.thorvg.library.BuildProperties;
+import dev.goldberry.vector.thorvg.library.VectorPlatform;
+
 /// `libgoldberry-vector` found the way an application finds it: in
 /// `goldberry-vector`'s `natives-<target>` jar on the class path, with nothing
 /// naming a directory.

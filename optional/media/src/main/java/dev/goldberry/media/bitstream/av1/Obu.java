@@ -7,13 +7,15 @@ import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 import dev.goldberry.media.bitstream.BitReader;
+import dev.goldberry.media.bitstream.av1.obu.ObuHeader;
 
 /// Where one OBU lies in the buffer it was found in: a temporal unit as a
 /// container hands it over, or the `configOBUs` of an `av1C` record.
 ///
 /// What a hardware decoder is told in bytes is counted from here: Vulkan
 /// Video's frame header offset is the [#offset] of the frame header or frame
-/// OBU, and each tile's offset is that plus the tile's own [TileGroup.Tile#offset].
+/// OBU, and each tile adds its own
+/// [offset][dev.goldberry.media.bitstream.av1.obu.TileGroup.Tile#offset()].
 ///
 /// @param header      its header
 /// @param offset      the byte its header starts at, in the buffer

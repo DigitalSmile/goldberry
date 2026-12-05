@@ -4762,10 +4762,7 @@ split-pane-side {
   overflow: hidden;
 }
 
-/* The bar. Its thickness is set in `SplitPaneView.DIVIDER` and repeated here,
-   because the first pane's width is computed against it: a stylesheet that
-   disagreed would put the second pane's edge that many points out, silently.
-   `SplitPaneTest` pins the two together. */
+/* `SplitPaneView` sets the bar's thickness as part of the pane layout. */
 split-divider {
   flex-shrink: 0;
   background: var(--gb-border);
@@ -4788,9 +4785,7 @@ split-divider:focus-visible {
   outline-width: 0;
 }
 
-/* Flush against an edge, with no pane on one side of it. Wider, because a
-   collapsed divider is the only handle left to bring the pane back with and six
-   points at the very edge of a window is a hard target. */
+/* The bar sits at the edge when a pane is collapsed. */
 split-divider.collapsed {
   background: var(--gb-surface-2);
 }

@@ -35,6 +35,8 @@ import dev.goldberry.widget.WidgetRenderer;
 import dev.goldberry.widget.attr.Attributes;
 import dev.goldberry.widgets.Controls;
 import dev.goldberry.widgets.controls.TestFont;
+import dev.goldberry.widgets.core.scroll.state.ScrollStick;
+import dev.goldberry.widgets.core.scroll.viewport.ScrollViewport;
 import dev.goldberry.widgets.text.Text;
 
 /// `scroll anchor="end"` and `preserve-on-prepend` — the viewport a chat, a log

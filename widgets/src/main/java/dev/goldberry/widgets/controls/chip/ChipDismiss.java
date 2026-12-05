@@ -19,7 +19,7 @@ import dev.goldberry.widget.style.Styled;
 
 /// The × that takes a [Chip] away — a **part**, and not a Tab stop.
 ///
-/// [dev.goldberry.widgets.panel.tabs.TabClose]'s shape and
+/// [dev.goldberry.widgets.panel.tabs.strip.TabClose]'s shape and
 /// [dev.goldberry.widgets.controls.select.SelectChip.SelectChipRemove]'s
 /// argument: a chip is **one** Tab stop, and a focusable × per chip would make a
 /// row of five filters ten stops where a document wrote five controls.
@@ -69,7 +69,7 @@ record ChipDismiss(@Nullable Runnable onDismiss) implements Widget.Leaf, Styled,
     }
 
     /// [Role#BUTTON] and a name, even though nothing can focus it —
-    /// [dev.goldberry.widgets.panel.tabs.TabClose]'s answer to
+    /// [dev.goldberry.widgets.panel.tabs.strip.TabClose]'s answer to
     /// the same question.
     ///
     /// `SemanticsSweepTest`'s rule is that a widget which makes focusability its

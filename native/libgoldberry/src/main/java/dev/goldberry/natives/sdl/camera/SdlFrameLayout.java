@@ -2,6 +2,8 @@ package dev.goldberry.natives.sdl.camera;
 
 import java.util.List;
 
+import dev.goldberry.natives.sdl.camera.format.SdlCameraPixelFormat;
+
 /// Where a camera frame's planes are in its memory, from the format, the size
 /// and the pitch SDL reports.
 ///

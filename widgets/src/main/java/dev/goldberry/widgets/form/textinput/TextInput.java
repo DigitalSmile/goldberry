@@ -69,8 +69,9 @@ import dev.goldberry.widgets.markup.Wiring;
 /// Caret, selection by mouse and keyboard with word operations, clipboard,
 /// undo/redo, placeholder, maximum length, `password` masking with no
 /// clipboard-out, input filters, and an input method's composition drawn
-/// underlined at the caret until the user accepts it. Right-to-left editing is
-/// not here yet.
+/// underlined at the caret until the user accepts it. Bidirectional text is
+/// shaped and selected in visual order. Arrow motion follows the field's
+/// resolved direction.
 ///
 /// Read more: [Fields and forms](https://goldberry.dev/docs/components/forms.html#text-input).
 ///

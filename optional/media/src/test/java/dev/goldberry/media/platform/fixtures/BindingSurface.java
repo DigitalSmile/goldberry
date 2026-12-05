@@ -1,5 +1,6 @@
 package dev.goldberry.media.platform.fixtures;
 
+import java.io.File;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.lang.foreign.FunctionDescriptor;
@@ -20,7 +21,7 @@ public final class BindingSurface {
 
     private BindingSurface() {}
 
-    /// Every class in `anchor`'s package, from its main output, that holds a
+    /// Every class under `anchor`'s package, from its main output, that holds a
     /// binding's unbound handle: a `static` `MethodHandle` named `FD_…`.
     public static List<Class<?>> linking(Class<?> anchor) {
         return classes(anchor).stream()
@@ -28,7 +29,7 @@ public final class BindingSurface {
                 .toList();
     }
 
-    /// Every `static` `FunctionDescriptor` field in `anchor`'s package: the
+    /// Every `static` `FunctionDescriptor` field under `anchor`'s package: the
     /// callback shapes the bindings declare.
     public static List<FunctionDescriptor> callbacks(Class<?> anchor) {
         return classes(anchor).stream()
@@ -45,7 +46,7 @@ public final class BindingSurface {
                 && field.getName().startsWith("FD_");
     }
 
-    /// Every top-level and nested class compiled into `anchor`'s package's main
+    /// Every top-level and nested class compiled under `anchor`'s package's main
     /// output, loaded but not initialised. The tests run from the class
     /// directories, not a jar, and the main one is found through `anchor`'s own
     /// code source, so the test classes of the same package are not in it.
@@ -54,10 +55,11 @@ public final class BindingSurface {
         try {
             var root = Path.of(
                     anchor.getProtectionDomain().getCodeSource().getLocation().toURI());
-            try (var files = Files.list(root.resolve(packageName.replace('.', '/')))) {
-                return files.map(file -> file.getFileName().toString())
+            try (var files = Files.walk(root.resolve(packageName.replace('.', '/')))) {
+                return files.filter(Files::isRegularFile)
+                        .map(file -> root.relativize(file).toString().replace(File.separatorChar, '.'))
                         .filter(name -> name.endsWith(".class"))
-                        .map(name -> packageName + "." + name.substring(0, name.length() - ".class".length()))
+                        .map(name -> name.substring(0, name.length() - ".class".length()))
                         .<Class<?>>map(name -> load(name, anchor))
                         .toList();
             }

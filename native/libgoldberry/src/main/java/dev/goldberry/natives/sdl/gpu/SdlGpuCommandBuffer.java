@@ -21,15 +21,22 @@ import org.jspecify.annotations.Nullable;
 import dev.goldberry.natives.layout.Layouts;
 import dev.goldberry.natives.sdl.Sdl;
 import dev.goldberry.natives.sdl.SdlException;
-import dev.goldberry.natives.sdl.calls.SdlGpuCommandCalls;
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuBufferUsage;
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuFilter;
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuIndexSize;
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuSampleCount;
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuTextureFormat;
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuTextureType;
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuTextureUsage;
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuTransferUsage;
+import dev.goldberry.natives.sdl.gpu.buffer.SdlGpuBufferUsage;
+import dev.goldberry.natives.sdl.gpu.buffer.SdlGpuTransferUsage;
+import dev.goldberry.natives.sdl.gpu.command.calls.SdlGpuCommandCalls;
+import dev.goldberry.natives.sdl.gpu.render.SdlGpuDepthTarget;
+import dev.goldberry.natives.sdl.gpu.render.SdlGpuLoad;
+import dev.goldberry.natives.sdl.gpu.render.SdlGpuTarget;
+import dev.goldberry.natives.sdl.gpu.sampler.SdlGpuFilter;
+import dev.goldberry.natives.sdl.gpu.sampler.SdlGpuSamplerBinding;
+import dev.goldberry.natives.sdl.gpu.texture.SdlGpuRegion;
+import dev.goldberry.natives.sdl.gpu.texture.SdlGpuSampleCount;
+import dev.goldberry.natives.sdl.gpu.texture.SdlGpuTextureFormat;
+import dev.goldberry.natives.sdl.gpu.texture.SdlGpuTextureLocation;
+import dev.goldberry.natives.sdl.gpu.texture.SdlGpuTextureType;
+import dev.goldberry.natives.sdl.gpu.texture.SdlGpuTextureUsage;
+import dev.goldberry.natives.sdl.gpu.texture.SdlGpuTextureView;
+import dev.goldberry.natives.sdl.gpu.vertex.SdlGpuIndexSize;
 
 /// Commands recorded for a [SdlGpuDevice], then submitted or cancelled, once.
 ///

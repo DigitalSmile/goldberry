@@ -138,7 +138,7 @@ public record NativeTarget(String id, String library, String webview, boolean we
     }
 
     /**
-     * Where {@code :media:nativesBuild} installs this target, relative to that
+     * Where {@code :optional:media:nativesBuild} installs this target, relative to that
      * project's build directory.
      *
      * @return {@code media-natives/<id>/install}
@@ -148,7 +148,7 @@ public record NativeTarget(String id, String library, String webview, boolean we
     }
 
     /**
-     * Where {@code :vector:nativesBuild} installs this target, relative to that
+     * Where {@code :optional:vector:nativesBuild} installs this target, relative to that
      * project's build directory.
      *
      * @return {@code vector-natives/<id>/install}
@@ -169,7 +169,7 @@ public record NativeTarget(String id, String library, String webview, boolean we
     }
 
     /**
-     * The directory a local {@code :media:nativesBuild} installs
+     * The directory a local {@code :optional:media:nativesBuild} installs
      * {@code libgoldberry-media} into, in a checkout rooted at {@code repository}.
      *
      * @param repository the directory holding {@code settings.gradle}
@@ -180,7 +180,7 @@ public record NativeTarget(String id, String library, String webview, boolean we
     }
 
     /**
-     * The directory a local {@code :vector:nativesBuild} installs
+     * The directory a local {@code :optional:vector:nativesBuild} installs
      * {@code libgoldberry-vector} into, in a checkout rooted at {@code repository}.
      *
      * @param repository the directory holding {@code settings.gradle}

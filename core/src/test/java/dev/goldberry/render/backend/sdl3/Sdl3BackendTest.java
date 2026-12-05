@@ -14,6 +14,9 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import dev.goldberry.render.backend.sdl3.composite.Composition;
+import dev.goldberry.render.backend.sdl3.pacing.FramePacer;
+
 /// The macOS first-thread diagnosis, and the pump's arithmetic.
 ///
 /// Pure logic, deliberately: the condition the first one describes cannot be

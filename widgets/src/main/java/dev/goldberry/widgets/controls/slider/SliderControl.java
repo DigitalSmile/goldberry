@@ -18,6 +18,7 @@ import dev.goldberry.widget.semantics.Role;
 import dev.goldberry.widget.semantics.Semantics;
 import dev.goldberry.widget.style.Paints;
 import dev.goldberry.widget.style.Styled;
+import dev.goldberry.widgets.controls.slider.track.SliderTrack;
 
 /// The node a stylesheet means when it writes `slider` — what [Slider] describes,
 /// and where the pointer and the keyboard actually arrive.

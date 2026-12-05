@@ -3,7 +3,8 @@ package dev.goldberry.natives.sdl.gpu;
 import java.lang.foreign.MemorySegment;
 import java.util.Optional;
 
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuTextureFormat;
+import dev.goldberry.natives.sdl.gpu.render.SdlGpuTarget;
+import dev.goldberry.natives.sdl.gpu.texture.SdlGpuTextureFormat;
 
 /// A claimed window's texture for one frame: rendered or blitted into, and
 /// presented when the command buffer that acquired it is submitted.

@@ -95,14 +95,17 @@ public final class PreeditEvent {
         return Math.clamp(end, 0, text.length());
     }
 
+    /// The focused element receiving the input method's composition.
     public Element target() {
         return target;
     }
 
+    /// Stops propagation of this composition event.
     public void consume() {
         consumed = true;
     }
 
+    /// Whether a handler has consumed this composition event.
     public boolean isConsumed() {
         return consumed;
     }

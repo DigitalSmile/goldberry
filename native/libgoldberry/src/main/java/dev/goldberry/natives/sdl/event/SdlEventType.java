@@ -68,7 +68,7 @@ public enum SdlEventType {
     WINDOW_OCCLUDED(0x216),
 
     /// The window was maximized — by the user or by
-    /// [dev.goldberry.natives.sdl.calls.SdlWindowCalls.MaximizeWindow].
+    /// [dev.goldberry.natives.sdl.window.calls.SdlWindowCalls.MaximizeWindow].
     ///
     /// **The event is the only truth about the state.** Asking to maximize is a
     /// request a window manager may refuse, delay or grant in part, so a window
@@ -81,7 +81,7 @@ public enum SdlEventType {
 
     /// The window went fullscreen — by the user (the green button on macOS, a
     /// window manager's key) or by
-    /// [dev.goldberry.natives.sdl.calls.SdlWindowCalls.SetWindowFullscreen].
+    /// [dev.goldberry.natives.sdl.window.calls.SdlWindowCalls.SetWindowFullscreen].
     ///
     /// The only truth about the state, as [#WINDOW_MAXIMIZED] is for its own:
     /// on macOS the change is an animated move to a Space of its own and lands
@@ -234,6 +234,7 @@ public enum SdlEventType {
         this.value = value;
     }
 
+    /// SDL's `SDL_EventType` value.
     public int value() {
         return value;
     }

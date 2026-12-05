@@ -4,9 +4,16 @@ import java.util.List;
 
 import dev.goldberry.example.docs.DocLink;
 import dev.goldberry.example.ui.gallery.GalleryContext;
-import dev.goldberry.example.ui.gallery.ShowcaseCard;
-import dev.goldberry.example.ui.gallery.ShowcaseCard.Topic;
-import dev.goldberry.example.ui.gallery.Wall;
+import dev.goldberry.example.ui.gallery.cards.ShowcaseCard;
+import dev.goldberry.example.ui.gallery.cards.ShowcaseCard.Topic;
+import dev.goldberry.example.ui.gallery.cards.Wall;
+import dev.goldberry.example.ui.windows.desktop.BadgeCard;
+import dev.goldberry.example.ui.windows.desktop.CapabilitiesCard;
+import dev.goldberry.example.ui.windows.desktop.DisplaysCard;
+import dev.goldberry.example.ui.windows.desktop.FileDialogsCard;
+import dev.goldberry.example.ui.windows.desktop.NotifyCard;
+import dev.goldberry.example.ui.windows.desktop.SystemThemeCard;
+import dev.goldberry.example.ui.windows.desktop.ThreadsCard;
 import dev.goldberry.widget.BuildContext;
 import dev.goldberry.widget.Widget;
 

@@ -56,6 +56,7 @@ public final class CatalogCompiler {
     /// still show every icon somewhere.
     ///
     /// @param json icon name → the bytes of its `.json` file
+    /// @return category lists in icon name order
     public static SequencedMap<String, List<String>> iconCategories(Map<String, byte[]> json) {
         Objects.requireNonNull(json, "json");
         var declared = new TreeMap<String, List<String>>();
@@ -116,6 +117,9 @@ public final class CatalogCompiler {
 
     /// The icon table: `name<TAB>category,category`, one icon per line, after a
     /// comment saying where it came from.
+    ///
+    /// @param categories icon names and their ordered category lists
+    /// @return the resource text in the map's encounter order
     public static String iconTable(SequencedMap<String, List<String>> categories) {
         var out = new StringBuilder(categories.size() * 32);
         out.append("# Lucide ").append(Asset.LUCIDE.version()).append(" icon categories. ISC licence: licenses/lucide.txt\n");
@@ -152,6 +156,7 @@ public final class CatalogCompiler {
     /// the file writes first — is what decides its group.
     ///
     /// @param emojiTest the text of `emoji-test.txt`
+    /// @return single-code-point emoji mapped to group names in Unicode order
     public static SequencedMap<Integer, String> emojiGroups(String emojiTest) {
         Objects.requireNonNull(emojiTest, "emojiTest");
         var groups = new LinkedHashMap<Integer, String>();
@@ -196,6 +201,9 @@ public final class CatalogCompiler {
 
     /// The emoji table: `HEX<TAB>group`, one code point per line, in Unicode's
     /// order, after a comment saying where it came from.
+    ///
+    /// @param groups code points mapped to group names in Unicode order
+    /// @return the resource text in the map's encounter order
     public static String emojiTable(SequencedMap<Integer, String> groups) {
         var out = new StringBuilder(groups.size() * 24);
         out.append("# Unicode ").append(Asset.UNICODE_EMOJI.version())

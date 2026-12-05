@@ -1,5 +1,7 @@
 package dev.goldberry.natives.blend2d.enums;
 
+import dev.goldberry.natives.blend2d.style.BlendStrokeJoin;
+
 /// How `bl_image_scale` resamples — `BLImageScaleFilter`.
 ///
 /// Four of Blend2D's five. The omitted one is `BL_IMAGE_SCALE_FILTER_NONE`,

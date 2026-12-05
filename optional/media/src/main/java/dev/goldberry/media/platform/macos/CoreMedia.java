@@ -19,10 +19,10 @@ import dev.goldberry.media.codec.Frame;
 
 /// The Core Media a VideoToolbox decoder is fed through: a format description
 /// for the stream, and one sample buffer per packet.
-final class CoreMedia {
+public final class CoreMedia {
 
     /// `CMTime`: `value / timescale` seconds.
-    static final StructLayout CM_TIME = MemoryLayout.structLayout(
+    public static final StructLayout CM_TIME = MemoryLayout.structLayout(
                     JAVA_LONG.withName("value"),
                     JAVA_INT.withName("timescale"),
                     JAVA_INT.withName("flags"),
@@ -110,7 +110,7 @@ final class CoreMedia {
     /// matrix and range, which the decoder then attaches to every picture. A
     /// description made from the configuration record alone carries none of the
     /// colour, and VideoToolbox guesses it from the picture's size.
-    MemorySegment videoFormatDescription(boolean hevc, List<byte[]> parameterSets, int nalLengthSize) {
+    public MemorySegment videoFormatDescription(boolean hevc, List<byte[]> parameterSets, int nalLengthSize) {
         var function = hevc
                 ? "CMVideoFormatDescriptionCreateFromHEVCParameterSets"
                 : "CMVideoFormatDescriptionCreateFromH264ParameterSets";
@@ -154,7 +154,7 @@ final class CoreMedia {
     ///
     /// The bytes are copied into a block Core Media owns, so the sample buffer
     /// outlives the packet it came from, however long the decoder keeps it.
-    MemorySegment sampleBuffer(MemorySegment data, MemorySegment format, long ptsNanos) {
+    public MemorySegment sampleBuffer(MemorySegment data, MemorySegment format, long ptsNanos) {
         var block = MemorySegment.NULL;
         try (var arena = Arena.ofConfined()) {
             var out = arena.allocate(ADDRESS);
@@ -204,7 +204,7 @@ final class CoreMedia {
 
     /// The `CMTime` at `time` in nanoseconds, or [Frame#NO_PTS] when it is not a
     /// valid, finite time.
-    static long nanos(MemorySegment time) {
+    public static long nanos(MemorySegment time) {
         var flags = time.get(JAVA_INT, TIME_FLAGS);
         var timescale = time.get(JAVA_INT, TIME_TIMESCALE);
         // Valid, and none of the infinities or indefinite.

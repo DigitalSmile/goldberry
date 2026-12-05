@@ -20,14 +20,14 @@ import java.lang.invoke.MethodHandle;
 /// The slot numbers here and in the other interface classes were written from
 /// the SDK headers (`unknwn.h`, `mfobjects.h`, `mftransform.h`), counting each
 /// interface's methods after its base's, not measured on a running system.
-final class Com {
+public final class Com {
 
     /// `IUnknown::QueryInterface` (`unknwn.h`).
-    static final int IUnknown_QueryInterface = 0;
+    public static final int IUnknown_QueryInterface = 0;
     /// `IUnknown::AddRef` (`unknwn.h`).
-    static final int IUnknown_AddRef = 1;
+    public static final int IUnknown_AddRef = 1;
     /// `IUnknown::Release` (`unknwn.h`).
-    static final int IUnknown_Release = 2;
+    public static final int IUnknown_Release = 2;
 
     /// `HRESULT QueryInterface(IUnknown *this, REFIID riid, void **ppvObject)`
     private static final MethodHandle FD_IUnknown_QueryInterface =
@@ -41,7 +41,7 @@ final class Com {
 
     /// The function pointer in `object`'s vtable at `slot`.
     @SuppressWarnings("restricted")
-    static MemorySegment method(MemorySegment object, int slot) {
+    public static MemorySegment method(MemorySegment object, int slot) {
         if (object.equals(MemorySegment.NULL)) {
             throw new IllegalArgumentException("a COM call on a null object, slot " + slot);
         }
@@ -50,7 +50,7 @@ final class Com {
     }
 
     /// Releases a reference to `object`; nothing for `NULL`.
-    static void release(MemorySegment object) {
+    public static void release(MemorySegment object) {
         if (object.equals(MemorySegment.NULL)) {
             return;
         }
@@ -64,7 +64,7 @@ final class Com {
 
     /// `object`'s interface `iid`, with a reference the caller releases, or
     /// `NULL` when the object does not have it.
-    static MemorySegment queryInterface(MemorySegment object, Guid iid) {
+    public static MemorySegment queryInterface(MemorySegment object, Guid iid) {
         try (var arena = Arena.ofConfined()) {
             var out = arena.allocate(ADDRESS);
             int hr;

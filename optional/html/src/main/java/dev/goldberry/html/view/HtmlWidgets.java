@@ -13,8 +13,8 @@ import dev.goldberry.content.ImageSource;
 import dev.goldberry.content.image.Picture;
 import dev.goldberry.content.inline.Words;
 import dev.goldberry.content.select.ParagraphLine;
-import dev.goldberry.content.select.Word;
-import dev.goldberry.content.select.WordMinter;
+import dev.goldberry.content.select.word.Word;
+import dev.goldberry.content.select.word.WordMinter;
 import dev.goldberry.html.model.Comment;
 import dev.goldberry.html.model.Element;
 import dev.goldberry.html.model.HtmlDocument;
@@ -65,8 +65,6 @@ import dev.goldberry.widgets.core.scroll.ScrollAxis;
 /// - **A form control draws nothing.** Interactive widgets are out of scope for a
 ///   content renderer; an `<input>` folds to an empty box rather than to a
 ///   `text-input` that would write somewhere nobody asked for.
-///
-/// All of it is in `docs/TODO.md` as well as here.
 final class HtmlWidgets {
 
     /// The `html-word` namespace — see [Words], which the Markdown

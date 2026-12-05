@@ -22,9 +22,9 @@ import dev.goldberry.natives.NativeLibrary;
 import dev.goldberry.natives.Upcalls;
 import dev.goldberry.natives.sdl.Sdl;
 import dev.goldberry.natives.sdl.SdlException;
-import dev.goldberry.natives.sdl.calls.SdlSurfaceCalls;
-import dev.goldberry.natives.sdl.calls.SdlTrayCalls;
+import dev.goldberry.natives.sdl.desktop.calls.SdlTrayCalls;
 import dev.goldberry.natives.sdl.window.SdlPixelFormat;
+import dev.goldberry.natives.sdl.window.calls.SdlSurfaceCalls;
 
 /// An icon in the desktop's notification area, and the menu the shell draws for
 /// it.

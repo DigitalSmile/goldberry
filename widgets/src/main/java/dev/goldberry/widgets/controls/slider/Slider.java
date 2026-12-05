@@ -107,7 +107,8 @@ import dev.goldberry.widgets.markup.Wiring;
 ///
 /// The label sits **at the end of the control, beside the track**, so the value
 /// is no longer a position along the slider: it is a position along the
-/// [SliderTrack], which is what [SliderControl#localPart()] tells the router.
+/// [SliderTrack][dev.goldberry.widgets.controls.slider.track.SliderTrack], which is what [SliderControl#localPart()]
+/// tells the router.
 ///
 /// ## When a gesture ends
 ///
@@ -359,7 +360,8 @@ public record Slider(
         return clamp(raw);
     }
 
-    /// Where the thumb sits, `0..1`. What [SliderGroove] positions by.
+    /// Where the thumb sits, `0..1`. What [SliderGroove][dev.goldberry.widgets.controls.slider.track.SliderGroove]
+    /// positions by.
     ///
     /// Through the `Scale`, which is the whole of what a dB fader changes: the
     /// value is still a gain and the position is still a fraction of the travel,

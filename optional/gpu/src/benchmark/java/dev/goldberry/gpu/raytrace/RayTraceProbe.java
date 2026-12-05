@@ -11,7 +11,7 @@ import java.util.function.Supplier;
 import dev.goldberry.gpu.GpuDevice;
 import dev.goldberry.gpu.Readback;
 import dev.goldberry.gpu.composite.CompositeHarness;
-import dev.goldberry.gpu.raytrace.vulkan.AccelerationScene;
+import dev.goldberry.gpu.raytrace.vulkan.acceleration.AccelerationScene;
 import dev.goldberry.render.model.PhysicalRect;
 
 /// What ray tracing costs on this machine, in each tier there is: building a

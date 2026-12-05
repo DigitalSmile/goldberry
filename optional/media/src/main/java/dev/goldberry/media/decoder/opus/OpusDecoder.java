@@ -23,8 +23,8 @@ import dev.goldberry.media.codec.Received;
 import dev.goldberry.media.codec.SampleFormat;
 import dev.goldberry.media.codec.TrackParams;
 import dev.goldberry.media.ffm.MediaLibrary;
-import dev.goldberry.media.ffm.NativeConstants;
 import dev.goldberry.media.ffm.calls.OpusCalls;
+import dev.goldberry.media.ffm.layout.NativeConstants;
 
 /// An Opus decoder over libopus: one packet in, one run of interleaved float
 /// samples out, at 48 kHz.

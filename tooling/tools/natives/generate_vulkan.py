@@ -48,6 +48,7 @@ PACKAGE = 'dev.goldberry.natives.vulkan'
 NATIVE_SOURCE = os.path.join(ROOT, 'native', 'libgoldberry', 'src')
 OUT = os.path.join(NATIVE_SOURCE, 'main', 'java', *PACKAGE.split('.'))
 CALLS_OUT = os.path.join(OUT, 'calls')
+LAYOUT_OUT = os.path.join(OUT, 'layout')
 PROBE = os.path.join(NATIVE_SOURCE, 'test', 'vulkan', 'vulkan_layout.c')
 
 HEADERS = [
@@ -399,9 +400,9 @@ def header_of(package):
 package %s;
 ''' % (version, package)
 
-header = header_of(PACKAGE)
+layout_header = header_of(PACKAGE + '.layout')
 
-body = [header, 'import static java.lang.foreign.ValueLayout.ADDRESS;',
+body = [layout_header, 'import static java.lang.foreign.ValueLayout.ADDRESS;',
         'import static java.lang.foreign.ValueLayout.JAVA_BYTE;',
         'import static java.lang.foreign.ValueLayout.JAVA_FLOAT;',
         'import static java.lang.foreign.ValueLayout.JAVA_INT;',
@@ -421,8 +422,8 @@ body.append('    /// Every struct, for the layout check.')
 body.append('    public static final List<MemoryLayout> ALL = List.of(')
 body.append(',\n'.join('            %s.LAYOUT' % n for n in order) + ');')
 body.append('}')
-os.makedirs(OUT, exist_ok=True)
-open(os.path.join(OUT, 'VkStructs.java'), 'w').write('\n'.join(body) + '\n')
+os.makedirs(LAYOUT_OUT, exist_ok=True)
+open(os.path.join(LAYOUT_OUT, 'VkStructs.java'), 'w').write('\n'.join(body) + '\n')
 
 # Constants: a structure type only for a struct bound here.
 def structure_type(name):
@@ -443,7 +444,7 @@ for n, v in enums.items():
 for n, v in defines.items():
     if any(n.startswith(p) for p in CONSTANT_PREFIXES) and (n.startswith('VK_STD_') or not n.endswith('_SPEC_VERSION')):
         picked[n] = v
-lines = [header, '/// The Vulkan enum values and defines the toolkit names. Generated.',
+lines = [layout_header, '/// The Vulkan enum values and defines the toolkit names. Generated.',
          '@SuppressWarnings({"ConstantName", "unused"})', 'public final class VkConstants {', '', '    private VkConstants() {}', '']
 for n in sorted(picked):
     v = picked[n]
@@ -454,7 +455,7 @@ for n in sorted(picked):
     else:
         lines.append('    public static final int %s = %d;' % (n, v))
 lines.append('}')
-open(os.path.join(OUT, 'VkConstants.java'), 'w').write('\n'.join(lines) + '\n')
+open(os.path.join(LAYOUT_OUT, 'VkConstants.java'), 'w').write('\n'.join(lines) + '\n')
 
 def wrap(text, width=88):
     words, out, cur = text.split(' '), [], ''
@@ -555,8 +556,8 @@ def component(fn):
     return fn[2].lower() + fn[3:]
 for group, record, doc in DEVICE_GROUPS:
     names = FUNCTIONS[group]
-    lines = [header, 'import java.lang.foreign.MemorySegment;', 'import java.util.function.Function;', '',
-             'import %s.calls.VkCalls;' % PACKAGE, '',
+    lines = [header_of(PACKAGE), 'import java.lang.foreign.MemorySegment;', 'import java.util.function.Function;', '',
+             'import %s.calls.VkCalls;' % PACKAGE, 'import %s.result.VulkanException;' % PACKAGE, '',
              '/// %s, resolved for one device. Generated.' % doc,
              'public record %s(' % record]
     lines.append(',\n'.join('        VkCalls.%s %s' % (fn[2].upper() + fn[3:], component(fn)) for fn in names) + ') {')

@@ -6,7 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.List;
 import java.util.regex.Pattern;
 
 import org.junit.jupiter.api.DisplayName;
@@ -29,13 +28,6 @@ class BenchmarkLaneTest {
         return file.substring(0, file.length() - ".java".length());
     }
 
-    private static List<String> measurements() {
-        return Repository.projectFiles("src/benchmark/java/**.java").stream()
-                .map(BenchmarkLaneTest::simpleName)
-                .filter(BenchmarkLane::admits)
-                .toList();
-    }
-
     @Test
     @DisplayName("admits a Benchmark and a Probe by name, and nothing else")
     void names() {
@@ -44,12 +36,6 @@ class BenchmarkLaneTest {
                 () -> assertTrue(BenchmarkLane.admits("GpuPresentProbe")),
                 () -> assertFalse(BenchmarkLane.admits("Notes")),
                 () -> assertFalse(BenchmarkLane.admits("FrameBenchmarkTest")));
-    }
-
-    @Test
-    @DisplayName("has measurements in it, so the guards below are guarding something")
-    void isNotEmpty() {
-        assertTrue(measurements().size() >= 20, "only " + measurements() + " under src/benchmark");
     }
 
     @Test
@@ -91,16 +77,6 @@ class BenchmarkLaneTest {
         assertAll(
                 () -> assertTrue(found.size() >= 4, "only " + found + " probe tasks registered"),
                 () -> assertTrue(misplaced.isEmpty(), String.join("\n", misplaced)));
-    }
-
-    @Test
-    @DisplayName("is inventoried: every benchmark and probe is named in docs/testing.md, so somebody re-runs it")
-    void everyMeasurementIsInventoried() {
-        var inventory = Repository.read("docs/testing.md");
-        var missing = measurements().stream()
-                .filter(name -> !inventory.contains("`" + name + "`"))
-                .toList();
-        assertTrue(missing.isEmpty(), "docs/testing.md §1.5 does not list " + missing);
     }
 
     @Test

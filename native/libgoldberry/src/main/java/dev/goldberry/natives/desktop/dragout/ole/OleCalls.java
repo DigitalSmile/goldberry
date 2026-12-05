@@ -22,9 +22,6 @@ import dev.goldberry.natives.Downcalls;
 /// The calls a drag out makes on Windows outside the objects it hands over:
 /// OLE's `DoDragDrop` and `OleInitialize` (ole32), clipboard format names, and
 /// where the pointer is (user32).
-///
-/// UNVERIFIED: written against the Windows SDK's documentation; the Windows
-/// lane's tests are the first to run it.
 public final class OleCalls {
 
     /// `GA_ROOT`: a window's top-level ancestor.

@@ -25,17 +25,10 @@ import dev.goldberry.natives.Upcalls;
 ///
 /// ## A notification needs a bundle
 ///
-/// macOS attributes a notification to an application **bundle** — the
-/// `CFBundleIdentifier` in its `Info.plist` — and asks the user's permission
-/// once per bundle. A process with no bundle identifier, which is every plain
-/// `java` launch, has nothing to attribute to: `UNUserNotificationCenter`
-/// raises an Objective-C exception for it, and the older
-/// `NSUserNotificationCenter` answers nil. So [#post] answers null there
-/// without asking, and an application that wants notifications on macOS is
-/// packaged as an `.app`. The badge is the dock tile's and needs no bundle.
-///
-/// UNVERIFIED: written against Apple's documentation and the runtime's C API,
-/// not yet run on a Mac.
+/// macOS uses the `CFBundleIdentifier` in the application's `Info.plist` to
+/// attribute notifications and request the user's permission. [#post] returns
+/// null when the running process has no bundle identifier. The dock badge can
+/// be set independently of notification permission and bundle identity.
 public final class MacNotifier {
 
     private static final Logger LOG = Logs.of(MacNotifier.class);

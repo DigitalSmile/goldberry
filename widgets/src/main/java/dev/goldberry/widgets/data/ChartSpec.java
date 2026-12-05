@@ -67,7 +67,7 @@ public interface ChartSpec<C extends ChartSpec<C>> extends Widget {
     ///
     /// Not `Styled#cssType()`: a chart is a [Widget.Stateful] now, so it has no
     /// box of its own and the cascade never asks it. What it names here is the
-    /// type of the box its [ChartView] draws, which is the box every rule in the
+    /// type of the box its `ChartView` draws, which is the box every rule in the
     /// stylesheet is already written against.
     String chartType();
 

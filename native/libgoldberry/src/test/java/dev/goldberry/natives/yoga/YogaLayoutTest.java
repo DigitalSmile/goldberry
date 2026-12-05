@@ -10,13 +10,13 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import dev.goldberry.natives.NativeLibraryRequirement;
-import dev.goldberry.natives.yoga.style.Direction;
 import dev.goldberry.natives.yoga.style.Display;
 import dev.goldberry.natives.yoga.style.Edge;
-import dev.goldberry.natives.yoga.style.FlexDirection;
 import dev.goldberry.natives.yoga.style.Gutter;
 import dev.goldberry.natives.yoga.style.PositionType;
 import dev.goldberry.natives.yoga.style.StyleLength;
+import dev.goldberry.natives.yoga.style.flex.Direction;
+import dev.goldberry.natives.yoga.style.flex.FlexDirection;
 
 /// Real layout passes through the bound node API.
 ///

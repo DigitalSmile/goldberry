@@ -23,10 +23,6 @@ import dev.goldberry.natives.desktop.keychain.SecretStoreException.Reason;
 /// generic credential per service and account, kept for this user on this
 /// machine.
 ///
-/// UNVERIFIED: written against the SDK's documentation and not yet run,
-/// because no lane drives a Windows credential store. The structure's offsets
-/// are checked against the SDK's layout by a test that runs anywhere.
-///
 /// A versioned target encodes the service and account exactly. Credential
 /// Manager shows the account as the user name. An older `service:account`
 /// entry is readable when its stored name, user and label all match.

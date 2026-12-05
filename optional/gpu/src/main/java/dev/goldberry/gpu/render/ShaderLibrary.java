@@ -7,8 +7,8 @@ import java.util.Optional;
 
 import dev.goldberry.natives.sdl.gpu.SdlGpuDevice;
 import dev.goldberry.natives.sdl.gpu.SdlGpuShader;
-import dev.goldberry.natives.sdl.gpu.SdlGpuShaderCode;
-import dev.goldberry.natives.sdl.gpu.enums.SdlGpuShaderFormat;
+import dev.goldberry.natives.sdl.gpu.shader.SdlGpuShaderCode;
+import dev.goldberry.natives.sdl.gpu.shader.SdlGpuShaderFormat;
 
 /// Loads a [BuiltInShader] in the format a device takes.
 ///

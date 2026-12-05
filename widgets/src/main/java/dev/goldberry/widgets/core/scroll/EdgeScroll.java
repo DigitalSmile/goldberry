@@ -29,7 +29,8 @@ import dev.goldberry.render.model.LogicalRect;
 ///
 /// The timer is not a timer. A widget is handed the clock in `render` and keeps the
 /// frames coming by answering `isAnimating()`, which is how a glide and a
-/// fading bar already move ([ScrollGlide], [ScrollFade]) — so the distance a frame
+/// fading bar already move ([ScrollGlide][dev.goldberry.widgets.core.scroll.state.ScrollGlide],
+/// [ScrollFade][dev.goldberry.widgets.core.scroll.state.ScrollFade]) — so the distance a frame
 /// moves is **speed × the time since the last frame**, and a 144 Hz panel scrolls
 /// exactly as far per second as a 60 Hz one. Only while there is somewhere to go:
 /// a viewport that refuses a step, because it is already at its end, is left alone

@@ -174,6 +174,7 @@ public final class Layer implements AutoCloseable {
         valid = false;
     }
 
+    /// Whether this layer's backing surface has been released.
     public boolean isClosed() {
         return closed;
     }

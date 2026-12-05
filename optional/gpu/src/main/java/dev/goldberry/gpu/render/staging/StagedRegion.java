@@ -2,7 +2,7 @@ package dev.goldberry.gpu.render.staging;
 
 import java.util.Objects;
 
-import dev.goldberry.natives.sdl.gpu.SdlGpuRegion;
+import dev.goldberry.natives.sdl.gpu.texture.SdlGpuRegion;
 
 /// Where one region of an upload lies in staging memory.
 ///

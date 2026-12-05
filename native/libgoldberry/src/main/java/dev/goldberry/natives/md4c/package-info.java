@@ -4,7 +4,7 @@
 /// crosses the FFM boundary per block and md4c's detail structs are never modelled
 /// in Java; what leaves is records that carry no foreign memory.
 ///
-/// Exported to `:html` and to nobody else — `:core` cannot see it.
+/// Exported to `:optional:html` and to nobody else — `:core` cannot see it.
 ///
 /// Marked for NullAway, so a parameter that may be null says so on its signature.
 ///
