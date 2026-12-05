@@ -6,7 +6,7 @@
 
 ## Context
 
-Phase 5 of `ffmpeg-out.md` asks for HDR: P010, PQ and HLG tone-mapped. A
+Phase 5 of [`ffmpeg-out.md`][ffmpeg-out] asks for HDR: P010, PQ and HLG tone-mapped. A
 picture carried its matrix and range and nothing else, so an HDR10 file played
 as SDR: PQ codes shown as if they were gamma, BT.2020 primaries shown as
 BT.709's. Highlights washed out and colours dulled, on both present paths.
@@ -92,3 +92,5 @@ but SDR in BT.709 to SDR in BT.709, by one specification.**
 - Three fixtures (`clip-av1-pq.mkv`, `clip-av1-pq.mp4`, `clip-vp9-hlg.webm`), an
   HDR10 HEVC one for the system decoders, and FFmpeg traces of the HEVC and
   H.264 fixtures for the parsers.
+
+[ffmpeg-out]: https://github.com/DigitalSmile/goldberry/blob/a6d3aaededb60120f7d3658ddf3dfbf4202c5ca6/docs/ffmpeg-out.md

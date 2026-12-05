@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-10-11
 - **Relates to:** ADR-0110 (the showcase is a gallery of screens);
-  `docs/lookalike-screen.md` (the working notes)
+  [`docs/lookalike-screen.md`][lookalike-screen] (the working notes)
 
 ## Context
 
@@ -66,3 +66,5 @@ now-playing panel and a player bar — from stock widgets and one stylesheet.**
 - A second product, if one is wanted, is a sibling of `library`/`player`/`view`
   under the same screen or a screen of its own; nothing here is shared with the
   other screens to stop either.
+
+[lookalike-screen]: https://github.com/DigitalSmile/goldberry/blob/a6d3aaededb60120f7d3658ddf3dfbf4202c5ca6/docs/lookalike-screen.md

@@ -7,7 +7,7 @@
 
 ## Context
 
-Phase 4 of `docs/vector-svg.md` is `svg-view`: an SVG document as a widget,
+Phase 4 of [`docs/vector-svg.md`][vector-svg] is `svg-view`: an SVG document as a widget,
 given as a source or inline, with `fit`, `alt` and `decorative` as `image` has
 them, its loading and error states, and `currentColor` taken from the view's CSS
 `color` (D3). An `image` of the same file already draws sharp since ADR-0743,
@@ -52,3 +52,5 @@ rule or a theme switch changes without the view's source changing.
 - `vector.css` is added by the application, as `media.css` is.
 - A colour first seen at render parses on the UI thread. For a large document
   drawn in many colours that is a cost a frame pays once per colour.
+
+[vector-svg]: https://github.com/DigitalSmile/goldberry/blob/a6d3aaededb60120f7d3658ddf3dfbf4202c5ca6/docs/vector-svg.md

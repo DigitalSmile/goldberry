@@ -1,6 +1,6 @@
 # ADR-0722: A camera is a picture source, copied out of the driver
 
-- **Status:** Accepted, as phase 4 of `docs/camera-and-mic.md` (W3.4,
+- **Status:** Accepted, as phase 4 of [`docs/camera-and-mic.md`][camera-and-mic] (W3.4,
   Tessera's T-05). Builds ADR-0719's D1, D2, D4, D5, D6 and D7. Decision 4
   and the MJPG consequence amended by ADR-0723, which opens Motion JPEG modes.
 - **Date:** 2026-11-22
@@ -72,3 +72,5 @@ lives.
   selector from matching.
 - The guide chapter is parked; its `kdl` samples need `:camera` on
   `:example`'s path before they move into the book.
+
+[camera-and-mic]: https://github.com/DigitalSmile/goldberry/blob/a6d3aaededb60120f7d3658ddf3dfbf4202c5ca6/docs/camera-and-mic.md

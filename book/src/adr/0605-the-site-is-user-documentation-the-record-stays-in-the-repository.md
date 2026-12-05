@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-10-11
-- **Relates to:** ADR-0509, ADR-0511, ADR-0512, ADR-0513, ADR-0567; `docs/doc-polish-2026-10-11.md`
+- **Relates to:** ADR-0509, ADR-0511, ADR-0512, ADR-0513, ADR-0567; [`docs/doc-polish-2026-10-11.md`][doc-polish-2026-10-11]
 
 ## Context
 
@@ -90,3 +90,5 @@ its audience: the site is for the developer using the toolkit.
 - The four other one-shade pictures (`gallery-gpu.png`, `gallery-drawing.png`,
   `affix-pinned.png`, `toast-dark.png`) are still 1×. They are no longer
   stretched, and they open at full size.
+
+[doc-polish-2026-10-11]: https://github.com/DigitalSmile/goldberry/blob/a6d3aaededb60120f7d3658ddf3dfbf4202c5ca6/docs/doc-polish-2026-10-11.md

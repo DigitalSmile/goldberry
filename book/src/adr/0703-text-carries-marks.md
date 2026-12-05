@@ -1,6 +1,6 @@
 # ADR-0703: Text carries marks
 
-- **Status:** Accepted. D1–D9 of `docs/rich-text-input.md` were put to the
+- **Status:** Accepted. D1–D9 of [`docs/rich-text-input.md`][rich-text-input] were put to the
   owner on 2026-11-14 and taken as recommended ("go for it"); this record
   holds D1, D2, D4, D5 and D6, and how the editor and the keys took them.
 - **Date:** 2026-11-14
@@ -100,3 +100,5 @@ are read as nothing. HTML in either direction stays with `:html` (phase 6).
   keys, read-only, a mention, a composition in bold, the clipboard between two
   editors) and `EditHistoryTest`'s `FORMATTING` case. The editor's existing
   tests pass unchanged.
+
+[rich-text-input]: https://github.com/DigitalSmile/goldberry/blob/a6d3aaededb60120f7d3658ddf3dfbf4202c5ca6/docs/rich-text-input.md

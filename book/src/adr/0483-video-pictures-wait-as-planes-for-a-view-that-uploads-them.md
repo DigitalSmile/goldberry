@@ -4,7 +4,7 @@ Date: 2026-09-25
 
 ## Status
 
-Accepted. `docs/gpu-plan.md`'s D8 and the first item of phase 6 (media phase
+Accepted. [`docs/gpu-plan.md`][gpu-plan]'s D8 and the first item of phase 6 (media phase
 4, GPU present). It refines
 [ADR-0463](0463-video-is-converted-as-it-is-decoded-and-paced-by-the-picture.md),
 whose consequences said the queue's slots are what GPU present changes, and it
@@ -135,3 +135,5 @@ the same way in both forms.
 - **Hardware decoders' copy-back is copied a second time**, from the
   copied-back frame into the slot. Zero-copy (D9, phase 6b) is where that goes
   away.
+
+[gpu-plan]: https://github.com/DigitalSmile/goldberry/blob/a6d3aaededb60120f7d3658ddf3dfbf4202c5ca6/docs/gpu-plan.md

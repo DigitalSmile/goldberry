@@ -5,7 +5,7 @@ Date: 2026-09-24
 ## Status
 
 Accepted. Unblocks `F` in `docs/goldberry-media.md` §6 and the last item of
-phase 7 in `docs/media-plan.md`. Applies
+phase 7 in [`docs/media-plan.md`][media-plan]. Applies
 [ADR-0252](0252-a-window-is-maximized-when-the-platform-says-so.md)'s rule to
 the other window state a platform owns.
 
@@ -104,3 +104,5 @@ image is taken with no window, so none of them changed.
 - A fullscreen request made before the first frame is applied as the window
   appears. That makes "open straight into fullscreen" an ordinary call at
   start-up, and is documented on `Window.setFullscreen`.
+
+[media-plan]: https://github.com/DigitalSmile/goldberry/blob/a6d3aaededb60120f7d3658ddf3dfbf4202c5ca6/docs/media-plan.md

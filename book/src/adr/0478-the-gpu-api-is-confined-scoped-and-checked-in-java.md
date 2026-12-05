@@ -4,7 +4,7 @@ Date: 2026-09-24
 
 ## Status
 
-Accepted. The public half of `docs/gpu-plan.md`'s phase 2, over the `SDL_GPU`
+Accepted. The public half of [`docs/gpu-plan.md`][gpu-plan]'s phase 2, over the `SDL_GPU`
 wrappers of ADR-0475 and ADR-0476.
 
 ## Context
@@ -127,3 +127,5 @@ enums, so the names and values are checked against the compiled library.
 - The culling test checks winding in normalised device coordinates, y up, as
   the API documents. If lavapipe disagrees with Metal, that is SDL's backends
   disagreeing, and the test is where it will show.
+
+[gpu-plan]: https://github.com/DigitalSmile/goldberry/blob/a6d3aaededb60120f7d3658ddf3dfbf4202c5ca6/docs/gpu-plan.md

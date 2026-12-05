@@ -4,7 +4,7 @@ Date: 2026-09-24
 
 ## Status
 
-Accepted. `docs/gpu-plan.md`'s phase 4, D4 as built, and the rest of D5. It
+Accepted. [`docs/gpu-plan.md`][gpu-plan]'s phase 4, D4 as built, and the rest of D5. It
 brings the `GpuSurface` ADR-0479 moved to this phase, in a different shape:
 there is no `attach` or `detach`, and no `CompositionMode` enum.
 
@@ -171,3 +171,5 @@ Written into `GpuLayer`'s doc, and each one shown by a golden:
   two seconds of wall time), and layers under Wayland, X11 and Windows.
 - `RenderTree` culls against the damage and clips by the tree alone, which
   changed no existing golden or test.
+
+[gpu-plan]: https://github.com/DigitalSmile/goldberry/blob/a6d3aaededb60120f7d3658ddf3dfbf4202c5ca6/docs/gpu-plan.md

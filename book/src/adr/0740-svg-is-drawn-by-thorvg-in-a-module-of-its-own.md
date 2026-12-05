@@ -14,7 +14,7 @@ and nothing more: no `<svg>` document, no gradients, `<use>`, `viewBox` or CSS.
 On 2026-11-08 the owner chose D10 (b): `goldberry-vector` on ThorVG, a native
 library of its own, with Lottie staying on the pure-Java renderer.
 
-Planning W3.6 on 2026-11-22 (`docs/vector-svg.md`), ThorVG v1.1.4 (commit
+Planning W3.6 on 2026-11-22 ([`docs/vector-svg.md`][vector-svg]), ThorVG v1.1.4 (commit
 `47658a80`, MIT) was built here with its C API, its CPU engine and its SVG,
 PNG and JPEG loaders, without threads and without file I/O. The library is
 640 KB stripped on linux-x64. Its premultiplied `ARGB8888` is the rasterizer's
@@ -67,3 +67,5 @@ classifiers. Only the `tvg_*` functions the bindings call are exported.
   paths) without changing the API.
 - ThorVG is not a browser. Where it draws a test document differently from
   one, the guide lists it rather than the toolkit patching ThorVG.
+
+[vector-svg]: https://github.com/DigitalSmile/goldberry/blob/a6d3aaededb60120f7d3658ddf3dfbf4202c5ca6/docs/vector-svg.md

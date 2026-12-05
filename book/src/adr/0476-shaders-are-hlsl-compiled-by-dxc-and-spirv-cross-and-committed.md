@@ -4,7 +4,7 @@ Date: 2026-09-24
 
 ## Status
 
-Accepted. D7 of `docs/gpu-plan.md`, as built, with the pipeline surface of
+Accepted. D7 of [`docs/gpu-plan.md`][gpu-plan], as built, with the pipeline surface of
 `SDL_GPU` that phase 2 needed to draw with the shaders.
 
 ## Context
@@ -94,3 +94,5 @@ In `natives.sdl.gpu`:
   build-time tools whose output is ours.
 - The DXIL has not run on a Direct3D 12 device yet; that waits for a Windows
   host. The SPIR-V waits for the lavapipe lane.
+
+[gpu-plan]: https://github.com/DigitalSmile/goldberry/blob/a6d3aaededb60120f7d3658ddf3dfbf4202c5ca6/docs/gpu-plan.md

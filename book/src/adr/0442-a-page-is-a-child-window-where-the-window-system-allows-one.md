@@ -26,7 +26,7 @@ widget that says "this session cannot put a page in a window, and here is why".
 
 What made this worth revisiting is that the alternative engines are worse. An
 offscreen renderer would make a page an ordinary raster with none of these sharp
-edges, and the survey (`docs/servo-web-view-plan.md`) found: Ultralight is
+edges, and the survey ([`docs/servo-web-view-plan.md`][servo-web-view-plan]) found: Ultralight is
 proprietary and revenue-gated per downstream application; CEF is a 150 MB
 vendored prebuilt per platform; and Servo's `servo_capi`, though newly real, has
 **no input, resize or scroll** — a page you cannot click.
@@ -172,3 +172,5 @@ never sees them — correct, since they were never this toolkit's.
 is written, because neither can be run here — the tray's situation exactly. The
 Linux path was built and exercised: the X server reports the page as a viewable
 child of the Goldberry window at the widget's own box.
+
+[servo-web-view-plan]: https://github.com/DigitalSmile/goldberry/blob/1fb3555903e7d0bcd3ccb0f73fe269201ce78f8f/docs/servo-web-view-plan.md

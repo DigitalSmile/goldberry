@@ -1,6 +1,6 @@
 # ADR-0720: A recording is a sample source on a thread of its own
 
-- **Status:** Accepted, as phase 2 of `docs/camera-and-mic.md` (W3.4,
+- **Status:** Accepted, as phase 2 of [`docs/camera-and-mic.md`][camera-and-mic] (W3.4,
   Tessera's T-05). Builds ADR-0719's D3, D6 and D7.
 - **Date:** 2026-11-22
 - **Relates to:** ADR-0719 (the plan's decisions and the SDL surface),
@@ -59,3 +59,5 @@ on machines with no microphone.
 - Phase 3's widgets draw from a `SampleSource` and the trackers, so their
   goldens run on the synthetic source with no device.
 - The guide's chapter is parked in [`docs/snapshot/components-microphone.md`](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/docs/snapshot/components-microphone.md).
+
+[camera-and-mic]: https://github.com/DigitalSmile/goldberry/blob/a6d3aaededb60120f7d3658ddf3dfbf4202c5ca6/docs/camera-and-mic.md

@@ -125,9 +125,11 @@ Rejected:
   probing any source needs no native library at all.
 - `HardwareDecoding` stays in the API and the built-in decoders ignore it:
   FFmpeg's hwaccels were the only reader, and the hardware path is the system
-  providers' (`docs/ffmpeg-out.md` §5 is where it widens).
+  providers' ([`docs/ffmpeg-out.md`][ffmpeg-out] §5 is where it widens).
 - A player's status names the decoder that plays — `dav1d`, `libvpx`, `opus`,
   `vorbis`, `flac`, `minimp3`, `pcm` — where it said `ffmpeg`.
 - The guide's media page, `goldberry-media.md`, `content-widgets.md` and
-  `ARCHITECTURE.md` §4 change as `docs/ffmpeg-out.md` §7 lists; the guide
+  `ARCHITECTURE.md` §4 change as [`docs/ffmpeg-out.md`][ffmpeg-out] §7 lists; the guide
   pieces are parked in `docs/snapshot/` until the release.
+
+[ffmpeg-out]: https://github.com/DigitalSmile/goldberry/blob/a6d3aaededb60120f7d3658ddf3dfbf4202c5ca6/docs/ffmpeg-out.md

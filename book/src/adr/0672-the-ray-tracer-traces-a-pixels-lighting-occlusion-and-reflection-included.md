@@ -6,7 +6,7 @@
 
 ## Context
 
-`docs/gpu-gaming-plan.md`'s phase 7 asks for a scene with ray-traced shadows,
+[`docs/gpu-gaming-plan.md`][gpu-gaming-plan]'s phase 7 asks for a scene with ray-traced shadows,
 reflections and ambient occlusion. The hardware tier (ADR-0666) traced a
 primary ray a pixel and a shadow ray from each hit, and answered with hit
 records or a packed shadow mask. Occlusion and reflection need what it did not
@@ -86,3 +86,5 @@ checks that occlusion and reflections are absent when not asked for.
 - Not done: a reflection off a smooth mesh's interpolated normals. The tracer
   has face normals only, so a sphere's reflection is faceted where its raster
   picture is smooth.
+
+[gpu-gaming-plan]: https://github.com/DigitalSmile/goldberry/blob/a6d3aaededb60120f7d3658ddf3dfbf4202c5ca6/docs/gpu-gaming-plan.md

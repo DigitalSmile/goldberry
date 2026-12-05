@@ -1,6 +1,6 @@
 # ADR-0705: Formatting around a selection
 
-- **Status:** Accepted, as D8 of `docs/rich-text-input.md` (taken as
+- **Status:** Accepted, as D8 of [`docs/rich-text-input.md`][rich-text-input] (taken as
   recommended on 2026-11-14), and phase 4 of that plan.
 - **Date:** 2026-11-14
 - **Relates to:** ADR-0704 (a field takes formatting), ADR-0703 (text carries
@@ -64,3 +64,5 @@ a plain `Enter` call it with the text, and `Shift+Enter` break the line. An
   sending and `Shift+Enter` breaking; the Format submenu, and none when
   read-only), `RichInputGoldenTest` and `FormatBarGoldenTest` (both themes),
   `ComposerCardTest`, and `TextMenuTest` unchanged.
+
+[rich-text-input]: https://github.com/DigitalSmile/goldberry/blob/a6d3aaededb60120f7d3658ddf3dfbf4202c5ca6/docs/rich-text-input.md

@@ -6,7 +6,7 @@
 
 ## Context
 
-`ffmpeg-out.md` phase 3 asks for "timeline with chapters from Matroska/MP4
+[`ffmpeg-out.md`][ffmpeg-out] phase 3 asks for "timeline with chapters from Matroska/MP4
 metadata". Every other item of that phase was built before the plan: the
 four widgets, subtitles, track menus, the network cache. Chapters were not.
 The Matroska demuxer named the `Chapters` element only so that it could tell
@@ -96,3 +96,5 @@ them, and the transport shows and steps through them.**
 - Ordered Matroska editions are listed by time; a player plays the file in
   its own order regardless. Sub-chapters and MP4's `CTOC`-style tables of
   contents are not read.
+
+[ffmpeg-out]: https://github.com/DigitalSmile/goldberry/blob/a6d3aaededb60120f7d3658ddf3dfbf4202c5ca6/docs/ffmpeg-out.md

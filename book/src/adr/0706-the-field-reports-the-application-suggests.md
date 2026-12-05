@@ -1,6 +1,6 @@
 # ADR-0706: Mentions: the field reports, the application suggests
 
-- **Status:** Accepted, as D7 of `docs/rich-text-input.md` (taken as
+- **Status:** Accepted, as D7 of [`docs/rich-text-input.md`][rich-text-input] (taken as
   recommended on 2026-11-14), and phase 5 of that plan.
 - **Date:** 2026-11-15
 - **Relates to:** ADR-0703 (text carries marks), ADR-0704 (a field takes
@@ -96,3 +96,5 @@ popup never takes the keyboard.
   mentions), `ContactTest`, `ComposerCardTest` (a contact mentioned with the
   keyboard alone and sent; `Escape` then `Enter` sends the query as typed),
   and `MentionListGoldenTest` in both themes.
+
+[rich-text-input]: https://github.com/DigitalSmile/goldberry/blob/a6d3aaededb60120f7d3658ddf3dfbf4202c5ca6/docs/rich-text-input.md

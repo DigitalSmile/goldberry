@@ -4,7 +4,7 @@
 - **Date:** 2026-10-11
 - **Relates to:** ADR-0110 (the showcase is a gallery of screens); ADR-0623
   (the Lookalike screen); ADR-0625 (search); ADR-0626 (the type scale);
-  `docs/showcase-redesign.md` (the working notes)
+  [`docs/showcase-redesign.md`][showcase-redesign] (the working notes)
 
 ## Context
 
@@ -87,3 +87,5 @@ own to scroll its three, takes 300px columns so they sit side by side.
 - There are 29 gallery screens, not 30, and `Ctrl+0` is still Panels.
 - `IconsScreen.DEFAULT_COLUMNS` is six, which is what fits beside the sidebar
   at the restored size, so the first frame is right there.
+
+[showcase-redesign]: https://github.com/DigitalSmile/goldberry/blob/a6d3aaededb60120f7d3658ddf3dfbf4202c5ca6/docs/showcase-redesign.md

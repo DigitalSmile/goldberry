@@ -1,6 +1,6 @@
 # ADR-0724: Linux builds PipeWire in, and patches SDL's PipeWire camera
 
-- **Status:** Accepted, as phase 5 of `docs/camera-and-mic.md` (W3.4,
+- **Status:** Accepted, as phase 5 of [`docs/camera-and-mic.md`][camera-and-mic] (W3.4,
   Tessera's T-05). Builds ADR-0719's D8 (a). The first patch the superbuild
   carries on SDL. Amended by ADR-0727: AlmaLinux 8's PipeWire is below SDL's
   floor, and the release container stages pinned headers.
@@ -122,3 +122,5 @@ The owner then chose the patch.
   fix belongs upstream, and offering it there is the owner's call.
 - Sandboxed applications still see no camera: SDL's PipeWire camera does not
   ask the portal (ADR-0719).
+
+[camera-and-mic]: https://github.com/DigitalSmile/goldberry/blob/a6d3aaededb60120f7d3658ddf3dfbf4202c5ca6/docs/camera-and-mic.md

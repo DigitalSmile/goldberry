@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-10-11
-- **Relates to:** `docs/css-plan.md` (CSS-48), `docs/css-support-2026-10-10.md`
+- **Relates to:** the CSS conformance plan (CSS-48), [`docs/css-support-2026-10-10.md`][css-support-2026-10-10]
   §5; ADR-0598 (`text-align` reads left and right as sides of the box); the
   logical properties of CSS-39
 
@@ -79,3 +79,5 @@ direction)`, the keyword mapping in `ComputedStyle.declare`, `TextAlign.in`,
 `ComputedStyle.lineAlign`, `paint.tree.Yoga.writing`, `RenderObject.apply`
 and `inOrder`, the longhand table; `OrderAndDirectionTest`,
 `OrderAndDirectionLayoutTest`, `PropertiesTest`, the conformance rows.
+
+[css-support-2026-10-10]: https://github.com/DigitalSmile/goldberry/blob/a6d3aaededb60120f7d3658ddf3dfbf4202c5ca6/docs/css-support-2026-10-10.md

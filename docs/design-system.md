@@ -1,4 +1,4 @@
-# Goldberry Design System (GDS) — v0.1
+# Goldberry Design System
 
 Companion to `ARCHITECTURE.md`, `core-widgets.md`, `content-widgets.md`. Defines the visual and interaction language every built-in widget implements and every Goldberry app inherits by default.
 
@@ -14,18 +14,18 @@ Companion to `ARCHITECTURE.md`, `core-widgets.md`, `content-widgets.md`. Defines
 2. **Opaque-first.** Every surface is designed opaque; frost is an enhancement layer that can always fall back.
 3. **Token or extend.** If a screen needs a value that isn't a token or a component that isn't in the canon, the system gets extended deliberately — the screen doesn't improvise.
 4. **Keyboard-complete.** Every interaction reachable and operable without a pointer; `:focus-visible` always legible.
-5. **Deterministic.** Embedded fonts, CPU raster, token-driven color — the same markup renders identically on every machine. Golden images are the arbiter.
+5. **Deterministic.** Use embedded fonts, CPU rasterization and token-driven colour. Golden-image tests compare the rendered result with the tolerances of each test lane.
 
 ### 1.2 Color
 
-Raw palette: Nord, exposed as theme-invariant `--nord0…--nord15`. Widgets never consume raw palette — only **semantic alias tokens** (the `--gb-*` table in `ARCHITECTURE.md` §10: bg, surface, surface-2, text, text-muted, border, accent, focus, danger, warning, success, info, selection).
+Raw palette: Nord, exposed as theme-invariant `--nord0…--nord15`. Widgets never consume raw palette — only **semantic alias tokens** (the `--gb-*` custom properties in the Nord theme resources).
 
 Rules:
 
 - Aurora hues (`nord11–15`) appear **only with semantic meaning** (danger/warning/success/info, chart series) or in expressive surfaces (about pages, empty-state art) — never as decoration on controls.
 - Every text/surface pair meets **WCAG 4.5:1** (3:1 for large text ≥ 20px). Contrast is validated in CI against both themes, including the frost worst-case floor (§1.5).
 - **Every non-text pair meets 3:1**, and a semantic hue has three ranks rather than two: `--gb-danger` is what danger *is*, `--gb-danger-fill` is what you may put words on top of, and `--gb-danger-line` is what you may draw a glyph or a border with **on** a surface. The third rank exists because the first measurement of the second sentence disproved it — five of the eight hue/surface pairs were below this floor, `--nord13` on the light theme worst at 1.28:1, in a rule both themes had documented for months ([ADR-0175](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0175-a-banner-says-its-kind-twice.md)). The rank is what makes the icon in the rule above a *carrier* of meaning rather than a claim to be one, and `ContrastTest` sweeps it beside the 4.5:1 pairs. **The non-text sentence was measured next and had fifteen exceptions of its own** ([ADR-0239](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0239-a-mark-is-measured-against-the-box-it-is-drawn-in.md)): twelve of them were an unchecked `checkbox` or `radio` whose edge was `--gb-border`, a divider colour chosen to be subtle, holding a control up at 1.17:1 — so the controls have `--gb-checkbox-border` now, a value derived into the gap Nord leaves between `--nord3` and `--nord4` because the palette has nothing there that is neither invisible nor a white ring ([ADR-0258](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0258-the-edge-a-measurement-chose.md)). **That last exception is closed, and the answer was an edge rather than a colour** ([ADR-0429](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0429-a-light-themes-thumb-is-a-disc-with-an-edge.md)): no fill can clear 3:1 against both the bare groove and the accent the thumb half covers, so the fill answers one and a 1px border answers the other — §3's `slider` row now says so. The measurement that closed it found a worse pair than the one it was looking for: the light theme's **pressed** thumb was `var(--nord4)`, the groove's own colour, at **1.00:1** for as long as the control has existed, because the sweep had only ever looked at resting fills. It sweeps all three thumb states now and `MARKS_BELOW_FLOOR` is empty.
-- Light and dark are peer themes, both shipped, switchable at runtime; `system` mode follows `prefers-color-scheme`.
+- The toolkit ships light and dark Nord themes. Applications can follow the desktop setting through the host's system-theme API. [Themes](../book/src/guide/styling.md#themes-density-and-scrollbars)
 
 ### 1.3 Spacing and sizing
 
@@ -36,9 +36,12 @@ Rules:
 
 ### 1.4 Typography
 
-Exactly two shipped typefaces — **Inter** (UI) and **JetBrains Mono** (code) — plus the routed emoji slot (`goldberry-emoji`), which is **routed for real** since ADR-0393: an emoji in a line of prose is split out during itemization and drawn from OpenMoji's colour build. **No fallback chain beyond that**: a missing glyph that is not an emoji renders `.notdef` by design. All sizes logical px.
+The UI face is **Inter** and the code face is **JetBrains Mono**.
+The optional `goldberry-emoji` artifact adds **Noto Color Emoji**. An
+application or service can supply fallback faces to cover additional glyphs.
+All sizes are logical pixels. [Fonts and fallback](../book/src/guide/text.md#faces-fonts-and-the-book)
 
-Inter ships as **four faces**: 400 and 600, each upright and italic. A weight is a face here rather than a variable-font axis (ADR-0066) and an italic is a face for the same reason one step on — Inter's italic is drawn, not slanted ([ADR-0323](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0323-an-italic-is-a-face-and-the-matrix-closes.md)). The tokens below name the two weights; `font-style: italic` is written where emphasis is meant, and `font-style: oblique` is refused because nothing here shears a glyph. **`text-decoration: underline | line-through`** is in the subset too, drawn at the face's own position and thickness ([ADR-0321](../book/src/adr/0321-a-rule-under-text-belongs-to-the-face.md)).
+Inter ships as **four faces**: 400 and 600, each upright and italic. A weight is a face here rather than a variable-font axis (ADR-0066) and an italic is a face for the same reason one step on — Inter's italic is drawn, not slanted ([ADR-0323](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0323-an-italic-is-a-face-and-the-matrix-closes.md)). The tokens below name the two weights; `font-style: italic` is written where emphasis is meant, and `font-style: oblique` is refused because nothing here shears a glyph. CSS text decoration supports lines with colour and style, including wavy spelling underlines. [Text styles](../book/src/guide/styling.md#text-flow)
 
 | Token         | Font              | Size/Line | Use |
 |---------------|-------------------|-----------|-----|
@@ -72,12 +75,14 @@ The blur is drawn as a stack of nested rounded-rectangle fills rather than a rea
 | Material | Dark recipe | Light recipe | Used by |
 |----------|-------------|--------------|---------|
 | `opaque` | solid alias surfaces | solid alias surfaces | default for all content |
-| `frost`  | backdrop blur 24px + nord1 @ 78% + saturation ×1.1 | blur 24px + white @ 72% + saturation ×1.1 | menus, popovers, opt-in sidebars, opt-in `titlebar` |
+| `frost`  | backdrop blur 24px + nord1 @ 78% + saturation ×1.1 | blur 24px + white @ 72% + saturation ×1.1 | optional overlay and sidebar surfaces |
 | `veil`   | black @ 40% | black @ 30% | scrim behind elevation-2 overlays |
 
-Frost is exposed to widgets solely as `panel-material: frost` on overlay-capable components. Text on frost uses `--gb-text` and must meet 4.5:1 against the worst-case backdrop — the tint opacities above are the enforced floor.
-
-**Fallback ladder (mandatory, automatic):** frost → opaque raised surface whenever backdrop sampling is unavailable, power-save is active, or reduce-transparency is on. In toolkit terms: the frost layer's 3-pass box blur (Vector API) runs on a downsampled backdrop copy, clipped to the rounded rect, cached while static; when the backdrop layer can't be sampled, the material resolves to `opaque` before paint. Components are designed opaque-first; frost is never load-bearing.
+Author frost on the target box with a translucent background and
+`backdrop-filter`. A box over a GPU layer uses its opaque background fallback.
+Offer an opaque treatment under `prefers-reduced-transparency: reduce`.
+Text on the material must meet 4.5:1 against its worst-case backdrop.
+[Backdrop filters](../book/src/guide/styling.md#border-outline-and-shadow)
 
 ### 1.6 Iconography
 
@@ -114,7 +119,7 @@ Lucide, 24×24 grid, 2px stroke. Display sizes **16 / 20 / 24**, tinted by `colo
 3. **Focus is never delayed.** The focus ring appears instantly; only its disappearance may fade.
 4. **Nothing loops** except explicit continuous indicators (indeterminate progress, spinner) — and, when `goldberry-vector` lands (`content-widgets.md` §7), Lottie content.
 5. **Motion is meaning** — enter/exit, state confirmation, spatial continuity; never idle decoration.
-6. **`prefers-reduced-motion`:** all transitions collapse to 0ms; `@keyframes` animations do not run; loops become opacity pulses; programmatic scroll jumps. Lottie, when it arrives, renders its final frame.
+6. **`prefers-reduced-motion`:** all transitions collapse to 0ms; `@keyframes` animations do not run; loops become opacity pulses; programmatic scroll jumps. An animated image holds its first frame while reduced motion is requested. [Vector animation](../book/src/components/drawing.md#vector-animations)
 
 ---
 
@@ -139,8 +144,8 @@ Every control renders all of: rest, `:hover`, `:active` (pressed), `:focus-visib
 ### 2.4 Scrolling and scrollbars
 
 - **Overlay auto-hiding scrollbars** by default: 4px thumb → 6px with visible track on hover, accent color while dragging, fade after 800ms idle. `full`-radius thumb.
-- **"Always show scroll bars"** app/user setting swaps to a classic reserved **12px gutter** — components must survive the gutter appearing (layout, not overlay). Built as `Scrollbars.ALWAYS`, a token stylesheet beside the density ([ADR-0364](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0364-always-shown-scroll-bars-are-a-token-sheet.md)).
-- Pixel-precise wheel/trackpad deltas with line fallback; track-click pages; keyboard per `scroll` spec in `core-widgets.md`.
+- **"Always show scroll bars"** app/user setting swaps to a classic reserved **12px gutter** — components must survive the gutter appearing (layout, not overlay). Built as `Scrollbars.ALWAYS`, a token stylesheet applied after the density ([ADR-0364](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0364-always-shown-scroll-bars-are-a-token-sheet.md)).
+- Wheel and touchpad deltas retain fractions of a line. Track clicks page by a viewport. [Scroll input and keyboard](../book/src/layout/scroll.md#the-wheel)
 - **Hard edges, no overscroll bounce.** Scroll-chaining: inner scroller consumes until its edge, then chains to the ancestor — but never chains out of a menu or popover.
 - Nested same-axis scrollers are banned in the canon.
 
@@ -173,7 +178,7 @@ Behavior and API live in `core-widgets.md`; GDS pins the numbers. Metrics ship a
 | `badge` | height 20; **min-width 20**; padding-x **4**; radius `full`; `caption`; filled variants pin their own foreground per §1.2's 4.5:1 floor — see ADR-0087. The minimum *is* the height, because equal width and height inside a `full` radius is what makes a one-digit chip a circle rather than a stadium; the padding is 4 and not §1.3's component default of 8 because `8 + a caption digit + 8` is 23 in a 20-tall box, so a badge with the default padding can never be round however large its minimum ([ADR-0259](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0259-a-badge-with-one-digit-is-a-circle.md)) |
 | `chip` | height **24**; padding-x 8; radius `full` (12); `body`; gap 6; dot **6**; dismiss 12. Four taller than a `badge` and one type rank up, and both numbers are the same claim: a badge is a plate you read and a chip is a target you hit, so §2.2's 24 applies and a filter you choose is content rather than metadata. It shares the badge's fill tokens — one row of numbers for a stadium with words in it, and two sets that have to be kept agreeing is how they stop agreeing. `flex-shrink: 0`, because a chip that gave width back would ellipse the word a user is choosing between, and the answer to a narrow row is a wrapped one. **A dot takes the foreground its own fill guarantees contrast against**, and the hue itself only when there is no fill: the first golden of `chip.success dot` came out with no dot at all, green on green ([ADR-0305](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0305-a-chip-is-a-badge-you-can-press.md)) |
 | `level-meter` (mic) | segment width 3, gap 1; peak-hold 1.5s |
-| `link` | `body`; underline on hover and always in `:focus-visible`; external icon 12 with gap 4. **Built** ([ADR-0346](../book/src/adr/0346-a-link-is-a-word-and-the-desktop-opens-the-rest.md)) — the underline is `text-decoration` on `:hover`, the icon is 12 in the link's own ink after a 4 gap, and `visited` takes `--gb-text-muted`. Not the same thing as `button.link`: this is §2's *text* widget — a word inside a sentence, where the underline is WCAG's "never by colour alone" and therefore not optional. §8's subset **has** `text-decoration` now — `underline` and `line-through`, resolved, inherited and drawn at the face's own position and thickness ([ADR-0321](../book/src/adr/0321-a-rule-under-text-belongs-to-the-face.md)) — so what is left is the widget rather than the property |
+| `link` | `body` with an underline on hover and `:focus-visible`. The external icon is 12 px with a 4 px gap. Visited links use `--gb-text-muted`. [Link guide](../book/src/components/text.md#link) |
 | `segmented` | height 32 (28); segment padding-x 12; **radius 8 outer, 0 between**; 1px divider in `--gb-border`; `body-strong`. The bar carries the radius and a 1px edge, its padding is that edge's own width so the segments meet the inside of it, and the segments and the travelling indicator carry 8 less that border at the two ends of the row and nothing between. **Segments are equal — each exactly 1/n of the bar**, which is what lets the indicator travel by a percentage and is why the bar **takes the width it is given** and fills its parent with none. The hairlines beside the selection fade out, because the boundary the selection is does not need drawing twice. This row was amended to describe an inset pill while per-corner radii did not exist and is amended back with [ADR-0217](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0217-a-segmented-control-is-joined-again.md); see also [ADR-0097](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0097-a-selection-that-travels-needs-a-geometry.md), [ADR-0099](../book/src/adr/0099-an-indicator-travels-on-a-grid.md) and [ADR-0216](../book/src/adr/0216-a-corner-is-four-numbers-and-a-lint-reads-values-too.md) |
 | `button.link` | transparent fill; ink `--gb-button-link-text`; padding-x **4**, not 12; `body`, not `body-strong`; `button` height and radius otherwise. **Built** ([ADR-0293](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0293-a-button-that-reads-as-a-link.md)). The ink is a token of its own because `--gb-accent` is chosen as a *fill* and fails §1.2's 4.5:1 as ink on `--gb-surface-2` — 4.31 dark, 3.45 light. Hover is the overlay wash, like `.ghost`, because §2.1 says hover moves the surface and never the text colour; **no underline**, which is the row below's business and not this one's |
 | `button.outlined` | 1px `--gb-border`; transparent fill; `button` metrics otherwise |
@@ -225,13 +230,13 @@ Durations reference §1.7 tokens (`fast`/`base`/`overlay`); enters use `ease-ent
 | `split-pane` | drag: 1:1 · collapse/expand: instant in v1 |
 | frost surfaces | fade in/out as whole layers with their component; **blur radius never animates** |
 | `camera-view` / meters | live content is data, not motion — permission-state placeholders cross-fade fast |
-| `link` | underline: `opacity` fast — the underline is always laid out, so nothing reflows |
+| `link` | The underline uses the fast opacity transition. Its geometry stays in the layout. |
 | `segmented` | selection indicator `translate` between segments, base · selected label `color`, base (**same clock — they arrive together**) · hover/press wash, fast. The `width` half of this row is gone and cannot come back: it is not on §1.7's whitelist, and on a grid every cell is the same size so there is nothing for a width to move ([ADR-0099](../book/src/adr/0099-an-indicator-travels-on-a-grid.md)) |
 | `button[float]` | in: `opacity` + `scale` 0.9→1, base · out: reverse, fast |
 | `date-picker` / `color-picker` / autocomplete popup | as `popover` |
 | `calendar` | month change: content `opacity` cross-fade fast — **never a slide**, because the grid is the same shape and sliding it implies the days moved |
 | `code-input` | focus moves between boxes: ring is instant per §1.7 rule 3; no travel effect |
-| `steps` | state change: marker `background-color` + `color` + `border-color` fast; connector fill `background-color` base — **not** `scaleX`, which needs a transform origin §8's subset does not express ([ADR-0344](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0344-a-list-of-steps-writes-where-each-one-stands.md)) |
+| `steps` | Marker fill, foreground and border use the fast duration. Connector fill uses the base duration. [Steps guide](../book/src/components/navigation.md#steps) |
 | `collapse` | chevron `rotate` base; body **does not animate** — height is not on the whitelist (§1.7) and the body is unmounted while closed |
 | `carousel` | slide change: `translate` base, `ease-enter` · auto-advance suspended on hover, on focus within, and under reduced motion |
 | `skeleton` | opacity pulse 1.2s `linear` loop — the one decoration allowed to loop (§1.7 rule 4) · reduced-motion: holds at its dimmest |
@@ -242,9 +247,12 @@ Durations reference §1.7 tokens (`fast`/`base`/`overlay`); enters use `ease-ent
 
 ## 4. Accessibility baseline
 
-Contrast per §1.2 including the frost floor; full keyboard operability per §2 and per-widget maps in `core-widgets.md`; text scale to 150% without clipping; reduce-motion (§1.7); **reduce-transparency** (all materials → opaque); "always show scroll bars" (§2.4); **high-contrast theme as an alias swap** (black/white surfaces, 2px strokes) — proving the token architecture, not a special code path; hit targets ≥32. The semantics tree (ARCHITECTURE §13) carries role + name for every widget by construction.
-
----
+Apply the contrast floors in §1.2, preserve keyboard operation and check
+layouts through 150% text scale. Honour reduced motion and provide opaque
+materials for reduced transparency. Test the reserved scroll gutter and
+use a 32 px target where the control design calls for it. Semantics roles
+and labels are exercised in widget tests. [Input guide](../book/src/guide/input.md),
+[Semantics decision](../book/src/adr/0440-the-accessibility-bridge-is-on-hold-and-the-semantics-tree-stays.md)
 
 ## 5. Governance
 

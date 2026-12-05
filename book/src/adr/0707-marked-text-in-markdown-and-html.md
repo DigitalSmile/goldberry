@@ -1,6 +1,6 @@
 # ADR-0707: Marked text in Markdown and HTML
 
-- **Status:** Accepted, as phase 6 of `docs/rich-text-input.md`, under D6
+- **Status:** Accepted, as phase 6 of [`docs/rich-text-input.md`][rich-text-input], under D6
   (taken as recommended on 2026-11-14) and D9 ("later").
 - **Date:** 2026-11-15
 - **Relates to:** ADR-0703 (text carries marks), ADR-0704 (a field takes
@@ -99,3 +99,5 @@ desktop client does, so `**today**` typed by hand arrives bold. That is D9's
   trimming, a round trip of every kind, the format's encodings),
   `MarkLinksTest`, `RichInputClipboardFormatTest`, and `ComposerCardTest`
   (Markdown on send, HTML installed).
+
+[rich-text-input]: https://github.com/DigitalSmile/goldberry/blob/a6d3aaededb60120f7d3658ddf3dfbf4202c5ca6/docs/rich-text-input.md

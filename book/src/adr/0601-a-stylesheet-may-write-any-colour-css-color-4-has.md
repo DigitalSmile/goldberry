@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-10-11
-- **Relates to:** `docs/css-plan.md` (CSS-13, CSS-14), `docs/css-support-2026-10-10.md`
+- **Relates to:** the CSS conformance plan (CSS-13, CSS-14), [`docs/css-support-2026-10-10.md`][css-support-2026-10-10]
   §3
 
 ## Context
@@ -63,3 +63,5 @@ Done 2026-10-11: `dev.goldberry.css.value.colour` (`NamedColours`,
 `ColourSpaces`, `ColourFunctions`, `CurrentColour`), `CssColor.parse` reading
 through it, and tests (`ColourFunctionsTest`, `CurrentColourTest`, the
 conformance table).
+
+[css-support-2026-10-10]: https://github.com/DigitalSmile/goldberry/blob/a6d3aaededb60120f7d3658ddf3dfbf4202c5ca6/docs/css-support-2026-10-10.md

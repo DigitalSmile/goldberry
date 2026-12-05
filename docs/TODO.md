@@ -1,46 +1,16 @@
 # TODO
 
-What is deferred, known-broken, or specified and unbuilt. What *is* built is in
-[status.md](status.md).
-
-These are tracked in the decision log and need answers before the milestones they
-block can be scheduled honestly. Every entry says what the gap is, why it is one,
-and — where it is known — what it would take, with the decision record that
-argued it. An entry leaves the top
-half when it is answered and moves to [Answered](#answered) rather than being
-deleted, because each of those records a trap somebody hit and the reasoning that
-got out of it.
-
-**Where the documents disagree with each other** — as opposed to with the code —
-is listed in `docs/ARCHITECTURE.md` §17.1. `docs/design-system.md` and
-`docs/core-widgets.md` are the authority; the architecture document is a summary
-of them and records where it knowingly departs. **Five of the seven were taken on
-2026-09-17** and each went the way the section says it should: the platform
-primary modifier is a modifier you can name
-([ADR-0378](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0378-the-desktops-own-modifier-has-a-name.md)), a disabled
-container reaches the cascade
-([ADR-0379](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0379-a-disabled-container-reaches-the-cascade.md)), `text style=`
-is built ([ADR-0381](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0381-a-rank-has-two-spellings-and-one-meaning.md)), the
-`tooltip` row's radius and rank are what ships
-([ADR-0380](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0380-the-tooltip-row-is-what-ships.md)), and "one module or two"
-had been settled in `core-widgets.md` itself a month before anyone noticed. What
-is left is where the emoji font lives and who owes its attribution, whether
-`goldberry-charts` is an artifact, what "zero new natives" costs (see [Content
-modules](#content-modules)), and — recorded in §17.1 and never counted here —
-dual y-axes, the word `checkable` doing two jobs, and `masonry`'s missing row. **Pixel-precise wheel deltas left this list** and
-have now left the list below it too:
-[ADR-0115](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0115-a-wheel-reports-a-fraction-and-a-detent.md) settled it as a
-difference rather than an agreement — what §2.4 wanted from "pixel-precise" is
-scrolling that does not quantize, and a fractional line delivers that without
-the mechanism the sentence named — while the entry itself sat on under
-*Input, focus and the pointer* for two milestones. That section is **gone**: its
-other entry was a cost nobody had measured, and measuring it was the answer.
+Open feature work, platform checks and decisions waiting for evidence.
+[Status](status.md) records delivered work and its verification. Resolved
+items move to [Answered](#answered) with their evidence.
 
 ## Downstream gaps
 
-- **IDE plugin for IntelliJ IDEA and OpenIDE.** Prove that one plugin ZIP can
-  navigate a KDL action into Java and render the counter in both IDEs, then
-  build out the editor, starter and launch modes. [Implementation plan](ide-plugin-plan.md)
+- **Gradle and IDE plugins.** First build and run a standalone counter on
+  the JVM and as a GraalVM executable using published native classifiers.
+  Request a Windows executable from Linux and collect the target-tested
+  artifact. Use the same fixture for KDL navigation and preview in IntelliJ
+  IDEA and OpenIDE. [Implementation plan](ide-plugin-plan.md)
 - **T-32. Private web-view storage.** Select an ephemeral store when the
   native view is created on WebKitGTK, WKWebView and WebView2. Cookie deletion,
   cookie clearing and the user-agent override shipped in 2026.3.
@@ -49,483 +19,142 @@ other entry was a cost nobody had measured, and measuring it was the answer.
   and incremental transfer above the server's single-request limit.
   Wayland still misses custom-MIME-only offers on the app's own targets.
   Real drags into other apps and back into Goldberry need a check on all four
-  desktops. [Drag-out plan](drag-out.md#7-status-and-log)
+  desktops. [Drag-out plan](drag-out.md#desktop-checks)
 - **T-31. Browser target.** Owner review of the browser plan precedes the
   compiler spike. [Web target plan](web-target.md#8-status-and-log)
-- **T-05. Flatpak camera portal.** Access to cameras through the portal is
-  deferred. [Capture plan](camera-and-mic.md#5-risks)
+- **T-05. Flatpak camera portal.** SDL 3.4.22 requests permission through the
+  portal and connects to its PipeWire remote when D-Bus support is enabled.
+  Verify frame delivery after granting access and check the denial path in a
+  packaged Flatpak. [PipeWire notes](upstream/sdl-pipewire-camera-buffers.md)
 
-Desktop and hardware checks include capture, spelling, web views, keychain,
-deep-link delivery, notifications, global shortcuts and GPU windows.
-[Gap checklist](gaps/goldberry-gaps-plan.md#8-status)
+Desktop checks cover capture, spelling, web views, keychain, deep links,
+notifications, global shortcuts and GPU windows. [Desktop verification](gaps/goldberry-gaps-plan.md#desktop-verification)
 
 ## Dependency maintenance
 
 - **md4c.** Track a fix for the upstream inline and table parsing advisory.
-  The current tag is listed, and Goldberry's default Markdown dialect enables
-  tables. Verify an upstream fix before changing the pin and add table and
-  inline regression coverage. [Upstream advisory](https://osv.dev/vulnerability/OSV-2022-126)
+  The build pins `v0.6.0`, and Goldberry's default Markdown dialect enables
+  tables. Verify an upstream fix before changing the pin and add regression
+  coverage for both paths. [Upstream advisory](https://osv.dev/vulnerability/OSV-2022-126)
 
-## Overlays, popups and windows
-
-Nothing open since 2026-10-18. The platform's focus after a popup, the focus
-settle and styling a popup from its opener are under [Answered](#answered)
-(ADR-0637, ADR-0638).
-## The catalog: specified and unbuilt
-
-Nothing open since 2026-10-18. The field's measured width, the focused row of a
-virtual list and the segmented control's width are under [Answered](#answered)
-(ADR-0642, ADR-0643, ADR-0644), with the five documented limits closed beside
-them.
 ## The shell: the tray, and what it cannot say
 
-§9's `tray-icon` ships ([ADR-0191](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0191-a-tray-is-a-menu-somebody-else-draws.md)).
-What follows is what it does not do, and in three cases what no platform lets it
-do — recorded here rather than left to be rediscovered by an author whose
-description had no effect.
-- **§9's "activate event" is not built, and SDL has no callback for it.** The
-  sentence asks for icon, tooltip, menu **and an activate event**; SDL3's tray API
-  registers a callback per *entry* and none for the icon itself. So a click on the
-  icon opens the menu and nothing else can be attached to it. Doing this properly
-  means going around SDL to three platform APIs, which is the move
-  [ADR-0056](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0056-the-wheel-is-lines-and-the-sign-is-ours.md) declined when the
-  wheel wanted it; the workable answer is a first row that means "open the window",
-  which is what most tray applications ship anyway.
+- **Activation callback.** `tray-icon` runs actions on menu entries. The
+  current SDL pin, 3.4.22, provides entry callbacks. Revisit `onActivate`
+  when a released SDL provides `SDL_CreateTrayWithProperties` and its
+  click callback properties. [Tray guide](../book/src/components/menus.md) ·
+  [SDL releases](https://github.com/libsdl-org/SDL/releases)
 
-  **Waits for SDL 3.6.0 (2026-10-18).** SDL's main branch adds
-  `SDL_CreateTrayWithProperties` with `SDL_PROP_TRAY_CREATE_LEFTCLICK_CALLBACK_POINTER`,
-  and the right- and middle-click ones, "available since SDL 3.6.0". The
-  newest release is 3.4.18, and the build stays on a released SDL by choice.
-  When 3.6.0 ships, this is one property on `SdlTray.open` and an `onActivate`
-  on `TrayIcon`.
-## `canvas`, and what a document cannot say
-
-Nothing open since 2026-10-18. A painter named from markup, the size a canvas
-does not have and caching a still drawing are under [Answered](#answered)
-(ADR-0645, ADR-0646).
-## Images, and what the primitive is not
-
-Nothing open since 2026-10-18. Decoding off the UI thread is under
-[Answered](#answered).
-## Editing text
-
-Nothing open since 2026-10-18. An `Editor` scrolls now; see
-[Answered](#answered) (ADR-0647).
 ## Content modules
 
-Charts and the embedded web view live in `:widgets`.
-[Component guide](../book/src/components/index.md),
-[ADR-0190](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0190-a-content-module-brings-its-own-natives.md).
+- **Document inputs and incremental parsing.** Applications pass document
+  text to `markdown-view` and `html-view`. Add a source resolver before
+  accepting `src=` in KDL. Markdown preview reparses the document after an
+  edit and reuses widgets for unchanged blocks. Revisit incremental parsing or
+  viewport virtualization when a large document needs it. [Content guide](../book/src/components/content.md) ·
+  [Block reuse decision](../book/src/adr/0389-a-block-nobody-typed-in-keeps-its-widget.md)
+- **Syntax highlighting.** Code fences retain their language and render in
+  monospace. A highlighter could reach `goldberry-html` through a service.
+  [Markdown guide](../book/src/components/content.md#what-it-does-not-do)
+- **Engine-backed HTML.** A native litehtml `document_container` would need
+  a C++ adapter drawing through `libgoldberry`. Check its virtual methods
+  against the exported gradients, clip stack and path operations before
+  widening the C surface. [Native module decision](../book/src/adr/0190-a-content-module-brings-its-own-natives.md) ·
+  [Current HTML view](../book/src/components/content.md#html-view)
+- **Core UI sound effects.** Design the short-effect API using the SDL audio
+  path that Media already uses. [ADR-0462](../book/src/adr/0462-media-audio-leaves-through-a-sink-and-sdl.md)
+- **Terminal and plotting.** A terminal needs a PTY capability backed by
+  `forkpty` or `openpty` on Unix and ConPTY on Windows. If a plotting module
+  bundles colormap tables, record the data provenance in the licence tooling.
+- **T-23. PDF rendering.** Decide on checksum-pinned PDFium binaries or a
+  source build before implementing `goldberry-pdf`. [ADR-0690](../book/src/adr/0690-pdf-stays-parked-until-pdfiums-provenance-is-decided.md)
+- **Media playback.** Follow the codec coverage, hardware decode, frame
+  transfer and streaming gaps in the [Media worklist](goldberry-media.md).
 
-- **Both halves of `goldberry-html` are built, and neither has an engine under
-  it.** `:html` ships `Markdown.parse`, `MarkdownHtml`, `markdown-view`, `Html.parse`
-  and `html-view`
-  ([ADR-0294](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0294-a-parser-crosses-the-boundary-once.md),
-  [ADR-0295](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0295-a-document-is-a-value-and-a-paragraph-is-a-row-of-words.md),
-  [ADR-0298](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0298-html-is-a-document-and-not-an-engine.md)),
-  and the remaining content-view gaps are listed below.
-  - **`src="…"` is not a thing on either view.** Reading a file from markup means
-    deciding what a relative path is relative to and what a missing one does —
-    three answers `Icons` and the stylesheets each needed a resolver for. An
-    application reads the file and passes the text.
-  - **HTML author styles cover a subset of CSS.** `html-view` applies supported
-    declarations from `<style>` and `style=`, including paragraph alignment.
-    Scripts stay inert ([ADR-0710](../book/src/adr/0710-a-page-s-own-styles-in-a-scope-of-their-own.md)).
-  - **A keystroke re-parses the whole preview** (ADR-0296). The rebuild is no
-    longer whole: blocks the edit did not touch keep their widgets (`BlockMemo`,
-    [ADR-0389](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0389-a-block-nobody-typed-in-keeps-its-widget.md)).
-    The parse still is. An incremental parse is md4c's to offer and it does not.
-    A rebuild bounded by what the viewport shows is the `list` virtualization
-    argument applied to a document, and nothing needs it yet.
-- **A code editor is `goldberry-code`, and that module does not exist.** The
-  Markdown screen's editor is a `text-area` in the code face: a caret, a selection,
-  undo, the clipboard and an input method. It has **line numbers** now
-  (`gutter=#true`,
-  [ADR-0331](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0331-a-gutter-numbers-hard-lines-at-soft-positions.md)) and a
-  seam an application can write shortcuts against (`onEdit`/`edit`,
-  [ADR-0332](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0332-an-editor-is-handed-the-caret.md)), so `Ctrl+B`,
-  list continuation and `Tab`-indent are an application's to write rather than
-  impossible. What is still missing here is **highlighting** — Tree-sitter is what
-  that waits on, and the fence's language already reaches the model for it to read
-  (`CodeBlock.language()`).
-- **The export list has no paint surface wide enough for a native
-  `document_container`.** `goldberry-html` puts litehtml's C++ container inside
-  its own native library because FFM cannot implement a virtual class, and that
-  container draws through `libgoldberry`'s exported C symbols. There are twenty
-  `bl_context_*` entries and they are the ones the toolkit's own painter needs:
-  no gradient, no rounded geometry, and no `bl_context_save` — the symbol file
-  says why in its own comment, that there is only ever one clip depth here.
-  `content-widgets.md` §1.5 promises linear and radial gradients and
-  `border-radius`, and CSS state nests. So the first commit of an *engine-backed*
-  `goldberry-html` is a widening of the toolkit's own native surface, reviewable on
-  its own, and it is *shared* work: `goldberry-vector` and `goldberry-terminal`
-  want the same surface. **Nothing on screen is waiting on this any more**
-  (ADR-0298): `html-view` renders through the widget tree, and what an engine would
-  add is the inline layout and the text selection above. When it lands it is a
-  second renderer over the same model rather than a replacement for one. Statically linking a second Blend2D into the module is the way out
-  that does not work — two runtimes in one process, and a `BLContext` handed
-  across them is undefined behaviour. —
-  [ADR-0190](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0190-a-content-module-brings-its-own-natives.md),
-  [ADR-0007](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0007-jpms-modules-enforce-the-native-boundary.md)
-
-  **Narrower than it reads — found by the 2026-09-30 sweep.** Two of the three
-  gaps were closed for the toolkit's own reasons and the entry was not told:
-  gradients are exported (`bl_gradient_*` and `bl_context_set_fill_style`,
-  [ADR-0207](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0207-a-fill-may-be-a-ramp.md)), and so are `bl_context_save` and
-  `restore`, whose comment in the symbol file now says a second clip depth is
-  needed ([ADR-0193](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0193-a-canvas-is-a-second-clip-depth.md)). There are 25
-  `bl_context_*` entries rather than twenty. Rounded geometry is cubic paths plus
-  `bl_path_elliptic_arc_to`, with no round-rectangle primitive. Whether what is
-  exported now is enough for `document_container` has not been checked against
-  its virtuals, and that check is the first commit of an engine-backed module.
-  Text selection is not something an engine would add any more: ADR-0301 built
-  it.
-- **Core UI sound effects.** The `Sound` API proposed in
-  `content-widgets.md` §8 is still open. Media playback already uses the
-  SDL audio output bindings. [ADR-0462](../book/src/adr/0462-media-audio-leaves-through-a-sink-and-sdl.md)
-- **The backend SPI has no PTY.** `goldberry-terminal` needs
-  `Optional<Pty> openPty(cmd, env, size)` — `forkpty`/`openpty` on Linux and
-  macOS, **ConPTY** on Windows — which is the same optional-capability shape as
-  `gpuSurface()` and is the real platform work in that module. libvterm itself is
-  a state machine and a cell grid, which is the part the text stack is already
-  good at.
-- **T-23. PDF rendering is parked.** Decide between checksum-pinned
-  community PDFium binaries and a source build with gn in CI before
-  implementing `goldberry-pdf`. [ADR-0690](../book/src/adr/0690-pdf-stays-parked-until-pdfiums-provenance-is-decided.md)
-- **`goldberry-code` has a consumer before it has a widget, and the consumer now
-  exists.** md4c's code fences want a highlighter; `markdown-view` renders a fence
-  as plain monospace lines with the language shown above them, which is the
-  "renders fences plain" branch — and the language is already in the model
-  (`CodeBlock.language()`), so the seam is a real one rather than a plan. So
-  `goldberry-html` either depends on `goldberry-code` optionally or keeps
-  rendering them plain. The optional-dependency mechanic — a module that improves
-  when another is on the module path — **exists now, as JPMS services**: `:core`
-  uses an `EmojiFont` that `:emoji` provides
-  ([ADR-0384](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0384-the-emoji-face-is-an-artifact-an-application-opts-into.md))
-  and a `Compositor` that `:gpu` provides
-  ([ADR-0479](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0479-a-window-is-composited-through-a-seam-core-declares-and-gpu-provides.md)),
-  and `video-view` draws through a GPU layer when `:gpu` is present
-  ([ADR-0484](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0484-video-view-shows-its-pictures-through-a-gpu-layer-when-gpu-is-present.md)).
-  A highlighter provider could use the same service mechanism.
-  The SVG decoder already uses it in `goldberry-vector`.
-- **`goldberry-plot`'s colormaps are data with a provenance.** viridis-class
-  tables are public domain, which is a claim the licence tooling has never had to
-  check for something that is neither a font nor a library.
-  `./gradlew checkLicenses` knows about artifacts.
-## Style, colour and motion
-
-Nothing open since 2026-10-18. A popup's corners without a compositor are
-under [Answered](#answered) (ADR-0648).
 ## Rendering and performance
 
-Nothing open since 2026-10-18. The two AVX-512 entries are answered by a golden
-suite that names its instruction set (ADR-0649). The units between the text
-libraries are checked from the bytecode, and the four documented costs are
-closed as decisions under [Answered](#answered).
-- **Ray tracing and a game's settings are planned, not built.** SDL_GPU has no
-  ray tracing and hands out no native handles, so `:gpu` can trace rays only
-  in compute shaders over a BVH of its own until something reaches the
-  device. `docs/gpu-gaming-plan.md` (2026-10-25) is the plan: software ray
-  queries everywhere, hardware ray queries on Vulkan by an SDL patch or a
-  second device (D3, open for a decision), the unbound SDL_GPU calls
-  (indirect draws among them), present mode and frame cap at run time, render
-  scale with FSR 1, and HDR output. Found on the way: this machine's GTX 1660 Ti
-  has no `VK_KHR_ray_query`; lavapipe has it.
+- **M1's 60 fps resize target.** The 2026-11-28 native Showcase runs completed
+  the Text screen resize on Linux, macOS and Windows. Repeat the run on a
+  60 Hz display on each desktop. Showcase CI checks resize completion and
+  reports frame timings. [Desktop resize measurements](status.md#desktop-resize-measurements)
+- **Like-for-like Wayland measurements.** ADR-0037 used X11 after the
+  Wayland run crashed the compositor. Measure the same frame on both session
+  types on the same display and machine before comparing present costs.
+  [X11 text path measurements](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0037-what-the-text-path-costs.md) ·
+  [Wayland buffer measurements](../book/src/adr/0031-blend2d-and-the-borrowed-buffer.md)
+- **GPU.** Measure HDR output on a capable display. Verify hardware ray
+  tracing on Windows and available backends on macOS, in-place compositing
+  on real Metal and Direct3D 12 devices, display changes and device loss.
+  [GPU worklist](gpu-gaming-plan.md)
+- **Power and occlusion.** Measure animation cadence when macOS and X11
+  windows are occluded. Check that Wayland keeps rendering when occlusion
+  information is unavailable. Verify the 30 Hz SDR animation cap on macOS
+  Low Power Mode, Windows battery saver and GNOME’s power-saver profile.
+  [Energy and selection verification notes](https://github.com/DigitalSmile/goldberry/blob/a6d3aaededb60120f7d3658ddf3dfbf4202c5ca6/docs/energy-and-selection.md)
 
-  **D3 was decided on 2026-10-25: a Vulkan device of the toolkit's own**
-  (ADR-0666, parked), with ray-tracing pipelines rather than ray queries, and
-  that hardware tier is built: `dev.goldberry.gpu.raytrace`, on `:natives`'
-  Vulkan bindings, which moved there from `:media`. Green on the 1660 Ti and on
-  lavapipe. Packed shadow masks, scene updates and compaction followed the same
-  day (ADR-0667, parked), and `linux.yml`'s verify job runs the ray tracer on
-  lavapipe, required on the x64 leg. On arm64 lavapipe runs at 128-bit vectors
-  and crashes building a scene, so it is refused there (ADR-0668, parked). What
-  is left of it — refitting a deforming mesh, lifting that refusal once Mesa
-  fixes the build — and every other phase is in the plan's tables.
-
-  **Phase 1, the unbound SDL_GPU calls, is done** (ADR-0669, parked,
-  2026-10-25): native ABI 26, indirect draws and dispatches, a stencil test,
-  constant blending, GPU-to-GPU copies, compute samplers, vertex storage
-  textures, the adapter's name. **Phase 2 is done too** (ADR-0670, parked, the
-  same day): `Window.presentMode`/`frameCap` at run time, the loop holding a
-  window that does not wait for the display by its cap, the `hud`'s `pacing`
-  reading, `GpuDevice.features()`. **Phase 5 is done** (ADR-0671, parked, the
-  same day): `canvas3d render-scale= upscale= sharpness=`, bilinear or FSR 1
-  (EASU and RCAS as fragment shaders, held to a Java reference), and
-  `dev.goldberry.gpu.upscale.Upscaler` for a renderer's own textures.
-  **Phase 7 is done** (ADR-0672, ADR-0673, parked, the same day): a lighting
-  trace with occlusion and reflections, and the GPU screen's ray-traced room
-  with a game's settings. **Phase 3 is done** (ADR-0674, parked, the same
-  day): rays traced in software behind the same `RayTracer`, on the window's
-  device — a BVH built in Java, walked by compute shaders, held to the same
-  references — and a frame's lighting traced into textures; the room's panel
-  offers Software. Left in the plan: HDR (phase 6, waiting for a display),
-  hardware ray tracing on Windows and macOS (phase 8: a hand test on Windows,
-  MoltenVK's ray tracing on macOS when it ships), and running
-  `:example:gpuTest` in CI's GPU lane.
 ## Platform, compositor and CI
-- **M1's 60 fps resize target is open.** The native Showcase completed the
-  Text screen resize on Linux, macOS and Windows on 2026-11-28. Estimated
-  cadence was 45.2, 49.9 and 54.9 fps on displays reporting 99.9, 120 and
-  144 Hz respectively. Repeat the same run at 60 Hz on each desktop.
-  [Desktop resize measurements](status.md#desktop-resize-measurements)
 
-  Showcase CI also runs a 300-frame resize and reports timings. Its frame gate
-  checks completion. [ADR-0342](../book/src/adr/0342-a-window-is-resized-from-outside-and-the-run-says-what-it-cost.md),
-  [ADR-0452](../book/src/adr/0452-a-refresh-budget-needs-a-display-somebody-chose.md)
-- **A like-for-like Wayland frame measurement is still owed.** ADR-0037's numbers
-  — paint 5.10 ms, present 1.92 ms, 7.86 ms median — were taken on **X11**, after
-  the Wayland run crashed the compositor, and they are compared against ADR-0031's
-  Wayland ones. Nothing in that work made present faster; the driver changed. The
-  two rows should not be read against each other until the same frame has been
-  measured twice on the same session type. —
-  [ADR-0037](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0037-what-the-text-path-costs.md),
-  [ADR-0031](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0031-blend2d-and-the-borrowed-buffer.md)
-- **The Wayland preference is evidence from one compositor.** SDL chooses X11 on a
-  Wayland session unless the compositor advertises `wp_fifo_manager_v1`, which GNOME's
-  Mutter does not; Goldberry asks for `wayland,x11` instead, because XWayland resizes
-  visibly worse. Confirmed on GNOME only — KDE, Sway and the rest are untried, and the
-  driver is logged at start-up so a report can say which one it got. —
-  [ADR-0027](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0027-prefer-wayland-fall-back-to-x11.md)
+- **Wayland window decorations.** X11 is preferred on a Wayland session when
+  available. For forced Wayland or Wayland-only sessions, the build needs
+  `libdecor-0-dev` and some Linux desktops need the Cairo plugin at runtime.
+  GTK's plugin requires the JVM to run on the initial thread. A C launcher
+  verified that requirement. Recheck upstream libdecor before taking on a new
+  launcher or client-side decorations. [Linux backend decision](../book/src/adr/0086-x11-is-the-linux-default-for-now.md) ·
+  [libdecor build](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0083-on-gnome-wayland-libdecor-is-not-a-fallback.md) ·
+  [GTK thread evidence](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0084-the-gtk-plugin-cannot-decorate-a-jvms-window.md)
+- **Mutter teardown crash.** The original crash was on GNOME Shell 46 under
+  Ubuntu 24.04 with VirtualBox or vmwgfx. The core dump placed the fault in
+  Mutter's client destruction callback after Goldberry disconnected. A
+  current compositor and reproducible upstream case are needed before reopening
+  investigation. [Original investigation](https://github.com/DigitalSmile/goldberry/blob/a6d3aaededb60120f7d3658ddf3dfbf4202c5ca6/docs/TODO.md#platform-compositor-and-ci)
+- **JVM launch on macOS.** The packaged image presents frames in CI. A
+  dedicated JVM application launch on a macOS desktop would also exercise
+  `-XstartOnFirstThread` through Gradle's run task. [ADR-0039](../book/src/adr/0039-macos-needs-the-first-thread.md)
+- **Hosted December verification.** Check the updated workflow actions and
+  native pins on Linux AArch64, macOS and Windows. Check the PipeWire fallback
+  headers on manylinux. The changed Nightly schedule and Qodana image still
+  need hosted verification. [December checks](status.md#december-dependency-update)
 
-  **The preference itself has since been reversed**
-  ([ADR-0086](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0086-x11-is-the-linux-default-for-now.md)): on a Wayland session
-  Goldberry asks for `x11,wayland`, unconditionally, because under XWayland the
-  window manager decorates the window. So the one-compositor evidence is now
-  evidence for a path taken only with `-Dgoldberry.backend.videoDriver=wayland`
-  or where there is no XWayland.
-- **The macOS window opens, and the CI leg still would not have caught it.** `gradlew
-  run` failed with "No available video device", which points at the superbuild and was
-  not the superbuild: macOS drives AppKit from the process's first thread and the java
-  launcher does not put `main` there. The showcase passes `-XstartOnFirstThread` on
-  macOS and `Sdl3Backend` appends the explanation after SDL says no — as a diagnosis
-  rather than a precondition, since a JVM embedded on the real main thread would lack
-  the launcher's environment variable and would work anyway. The hole that hid it is
-  **half closed**: `macos.yml` still links the library and runs the tests without
-  ever opening a window, but `showcase.yml` runs the *packaged* image on
-  `macos-14` and asserts it painted three frames — so a repeat of this failure
-  would now turn a tick red. What that leg cannot catch is anything about
-  `gradlew run`, which is the path this bug was found on and the one an
-  application author uses. —
-  [ADR-0039](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0039-macos-needs-the-first-thread.md)
-- **The compositor still dies, and shutting down cleanly did not stop it — the core dump
-  says whose bug it is.** *The toolkit never shut SDL down* (now under
-  [Answered](#answered)) concluded that exiting with a live Wayland
-  surface was the trigger and that `Goldberry.shutdown()` was the fix. The showcase has
-  called `shutdown()` ever since, and GNOME Shell crashed twice more on 2026-08-17.
-  `/var/crash` had the core, and it names the frame: ```text wl_event_loop_dispatch
-  libwayland-server → wl_client_destroy libwayland-server → <destroy listener>
-  libmutter-14 → g_signal_handler_disconnect libgobject → g_type_check_instance ←
-  SIGSEGV ``` Mutter, tearing down a departing client, disconnects a signal handler on a
-  GObject that `g_type_check_instance` rejects — an instance already finalized. **That
-  is unambiguously a compositor bug**: `wl_client_destroy` runs whenever *any* client
-  goes away, for any reason, and surviving it is the one thing a compositor cannot be
-  excused from. Our own process exits 0 with no JVM crash log, having destroyed its
-  window and called `SDL_Quit` first. The nearest exported symbol below the faulting
-  frame is `meta_xwayland_signal`, 2.2 KB back, so the crashing function is a static one
-  in Mutter's Xwayland area — suggestive, not conclusive, and not enough to file
-  upstream on its own. What is left for this repository is **not** a fix but a defence:
-  nothing should be able to open a real surface by accident. See *Both ways to run the
-  showcase headlessly were broken*, under [Answered](#answered). Reproducing this deliberately costs the
-  developer their session, so it is not something to iterate on casually. gnome-shell
-  46.0-0ubuntu6~24.04.14, Ubuntu 24.04, under VirtualBox/vmwgfx.
-
-  **Unchanged by `run()` shutting down (2026-10-18).** Since ADR-0635 a
-  hand-assembled loop hands its windows back as `launch()` always did, so every
-  path out of the toolkit now disconnects cleanly. That closes our side and
-  leaves this entry where it was: the crash is in Mutter's teardown of a client
-  that disconnected properly.
-- **Native decorations on Wayland need a launcher that embeds the VM.** The GTK plugin
-  is the only thing that draws decorations matching the desktop, and its one requirement
-  is `getpid() == gettid()`. The stock `java` launcher runs `main` on a thread it
-  creates and so fails it; a launcher whose own `main` calls `JNI_CreateJavaVM` and then
-  the Java `main` runs Java on the primordial thread, and the plugin loads there —
-  demonstrated with a throwaway C launcher against the real showcase. `jpackage` does
-  not help; it goes through the same `ContinueInNewThread`. Shipping one is a
-  distribution change (a native binary per platform, VM argument handling, and a story
-  for `./gradlew run` and `java -jar`), so it is recorded as the answer and not yet
-  taken. Two things bound how much to invest in it: upstream is building an
-  out-of-process GTK plugin (libdecor MR 176) that dissolves the thread restriction
-  entirely when it ships, and the ecosystem's own answer on GNOME/Wayland is that every
-  non-GTK toolkit — Qt, Firefox, Chromium — draws its own decorations in-process, which
-  is the `SdlWindowFlag.BORDERLESS` design Goldberry has reserved but not built. —
-  [ADR-0084](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0084-the-gtk-plugin-cannot-decorate-a-jvms-window.md)
-- **A window on GNOME/Wayland needs two packages from two different phases.**
-  `libdecor-0-dev` at build time, or SDL compiles no libdecor support at all
-  ([ADR-0083](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0083-on-gnome-wayland-libdecor-is-not-a-fallback.md)), and
-  `libdecor-0-plugin-1-cairo` at run time, because the GTK plugin that libdecor pulls in
-  by default refuses to start off the process's initial thread and a JVM is never on it
-  ([ADR-0084](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0084-the-gtk-plugin-cannot-decorate-a-jvms-window.md)). Installing
-  either alone leaves the window bare. Whether Goldberry should carry its own
-  decorations instead — `SdlWindowFlag.BORDERLESS` already describes the design — is the
-  standing question behind both records. Since
-  [ADR-0086](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0086-x11-is-the-linux-default-for-now.md) this bites only where
-  Wayland is forced or there is no XWayland.
-- **CI is green, and the fixes that made it so were written blind.** Nine causes on
-  Windows and macOS were diagnosed from runner logs and fixed on a Linux machine; all
-  passed at `fd36169a` and `d478ecfe`. What that leaves: no machine here can run a
-  Windows or macOS test before a push, so a platform-specific regression is caught by
-  the Snapshot rather than locally. The annotations make that cheap to read, not free.
-  — [ADR-0338](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0338-a-red-run-says-why-in-public.md)
-
-  **And it has happened since, twice.** Windows went red and was fixed blind again
-  ([ADR-0450](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0450-the-webview2-runtime-ships-with-windows-its-headers-do-not.md),
-  [ADR-0454](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0454-a-symbol-list-belongs-in-a-file-on-every-platform.md)).
-  Then Snapshot runs 32 and 33 were red on every OS in `:natives:gpuTest`, whose
-  teardowns called SDL after a missing library had skipped their setup. That fix
-  ([ADR-0495](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0495-media-is-published-and-snapshots-publish-again.md)) passes
-  here and has been through CI since: the Snapshots after it and the `v2026.2`
-  release ran on it (checked 2026-10-18).
-- **Media on Windows decodes on the CPU in every run anybody has made.** All four
-  targets build `libgoldberry-media` and pass `:media:check` in `media.yml`
-  (Snapshot #74, 2026-10-25). What is left is a hardware path no runner has.
-  FFmpeg's D3D11VA and VAAPI went with FFmpeg (ADR-0651, parked). Windows's own
-  decoders, Media Foundation, on by default since 2026-10-25 (ADR-0664,
-  parked), are the synchronous software transforms, with no Direct3D device
-  handed to them. Vulkan Video (ADR-0663, parked) decodes on a GPU, which no
-  runner has; on Linux, GStreamer reaches VA-API and NVDEC through its own
-  plugins, which no runner has either. — `docs/ffmpeg-out.md`
 ## The native build and its bindings
-- **The layout registry's constant half is where the value is.** When this was
-  written it was seven struct layouts and 61 constant rows, 48 of them Yoga
-  enumerators; it is 66 struct layouts now, 27 of them `SDL_GPU`, with the
-  constants generated from the binding enums. The struct half has a known limit —
-  `YGSize` is identical on all six targets, so its row proves nothing the round trip in
-  [ADR-0017](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0017-proving-the-struct-by-value-upcall.md) does not — but the constant
-  half is where the value is: `YGAlignCenter` is 2 and `YGJustifyCenter` is 1, and a
-  Java constant that drifts from either produces a layout that is wrong on every
-  platform at once and never an error. —
-  [ADR-0010](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0010-hand-written-ffm-bindings.md),
-  [ADR-0029](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0029-yogas-node-api-and-who-owns-a-node.md)
+
+- **Layout check coverage.** Keep constants in the registry alongside layout
+  checks. Struct agreement on one architecture does not prove that the
+  enum values or calling convention agree. [FFM binding decision](../book/src/adr/0010-hand-written-ffm-bindings.md) ·
+  [Struct upcall test](../book/src/adr/0017-proving-the-struct-by-value-upcall.md)
+
 ## Build, artifacts and release
-- **A build with no network cannot produce a usable `goldberry-core`.** The bundled
-  fonts and icons are fetched from upstream releases and cached, so this bites once per
-  checkout rather than once per build — but a jar assembled without the asset step
-  contains a toolkit that cannot render text. The build already needed network for the
-  native superbuild, so no new constraint; it is written down because the failure is far
-  from its cause. —
-  [ADR-0033](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0033-assets-are-fetched-and-compiled-not-committed.md)
-- **The macOS and Windows native showcases are built from unreviewed traces.** The
-  checked-in reachability metadata was traced on linux-x64 and is reviewed as source;
-  CI traces the other two headlessly before building, for 120 frames, and uses what it
-  saw. A screen that run never reaches can lack a registration and fail when opened.
-  Diffing the first CI traces against the checked-in file says whether per-platform
-  traces are needed at all; if they are, they belong in the repository beside the
-  Linux one. The `macos-14` runner's 3 cores are the likeliest place for the build to
-  be slow (2.27 GiB peak and 1 min 23 s on 8 Linux threads). —
-  [ADR-0337](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0337-the-native-showcase-is-built-on-every-platform.md)
-- **A stale Linux trace is found by a native build, not before it.** The foreign
-  calls no longer depend on the trace at all — every holder and every upcall owner is
-  registered from the bindings, and `ForeignSurfaceTest` holds the owner list to the
-  sources that call `upcallStub` (ADR-0339). What the trace still carries is
-  reflection and resources, and a screen the run never opened can still lack a
-  reflective registration; with the showcase built only on a tag or by hand
-  (ADR-0340), that is found later than it was, on the release build. —
-  [ADR-0339](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0339-a-foreign-call-is-registered-because-it-exists-not-because-a-run-reached-it.md)
-- **An application still adds its platform's natives jar by hand.** The `goldberry`
-  umbrella cannot pick `goldberry-natives:<v>:linux-x64` for the consumer's platform —
-  a POM has no way to — so the BOM lines up its version and the classifier is the
-  application's. A Gradle plugin, or module-metadata variants keyed on OS and
-  architecture, would close it. —
-  [ADR-0336](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0336-one-dependency-to-start-from-and-a-bom-to-line-up-the-rest.md)
 
-  **Narrowed —
-  [ADR-0438](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0438-a-jvm-consumer-carries-no-platform-so-a-variant-has-nothing-to-match.md).**
-  Half the proposed fix does not work, and it was measured rather than argued.
-  **Module-metadata variants keyed on OS and architecture cannot close this**:
-  a variant is chosen by matching the *consumer's* attributes, and a plain JVM
-  consumer declares no operating system — so it resolves the unattributed jar
-  silently, exactly as today but with more machinery behind it. A consumer
-  that *does* declare one then fails with an ambiguity, because a variant that
-  is missing an attribute is compatible with every value of it, so the
-  ordinary `runtimeElements` ties with the platform-specific one. The three
-  ways out of that tie are all the consumer's: attributing the shared bindings
-  jar (which is not platform-specific), deleting the unattributed variant
-  (which breaks every consumer that works today), or a disambiguation rule —
-  and those are registered on the **consumer's** schema, where a producer
-  cannot put one. So a Gradle plugin is the whole of the answer, which is what
-  JavaFX, LWJGL and sqlite-jdbc each ship. It is not built: it is a new
-  published artifact with its own release surface. **`:media` has the same problem since ADR-0495**: an application
-  picks `goldberry-media`'s `natives-<target>` classifier by hand too (named
-  `ffmpeg-<target>` until FFmpeg left, ADR-0651, parked). What did change is the documented snippet — **all four
-  classifiers**, because `NativeLibrary` picks at run time and the
-  one-platform form is the one that fails quietly for somebody building on
-  macOS for Linux.
+- **Offline asset preparation.** A fresh checkout fetches the pinned fonts
+  and icons to produce a usable `goldberry-core` jar. An offline build needs
+  those archives in its asset cache. [ADR-0033](../book/src/adr/0033-assets-are-fetched-and-compiled-not-committed.md)
+- **Native-image reachability.** The native bindings supply FFM metadata.
+  Showcase tracing still collects application resources and reflection.
+  Compare runner-generated Windows and macOS traces with the checked-in
+  metadata if a screen fails after packaging. The bounded image smoke test
+  exercises the default launch. [Native-image guide](../book/src/native.md) ·
+  [Showcase CI](../.github/workflows/showcase.yml)
+- **Consumer native classifiers.** The BOM aligns versions. Applications pick
+  the `goldberry-natives` platform classifier and the `natives-<target>`
+  classifier for Media or Vector when used. Host selection belongs to the
+  proposed application Gradle plugin above. [Installation guide](../book/src/getting-started/installing.md) ·
+  [Gradle variant decision](../book/src/adr/0438-a-jvm-consumer-carries-no-platform-so-a-variant-has-nothing-to-match.md)
 
-  **Later, by choice (2026-10-18).** The plugin is a new published artifact
-  with a release surface of its own, so it waits until after the release. The
-  README's snippet now lists all four natives classifiers as the installing
-  chapter does, and says that `goldberry-media` takes an `ffmpeg-<platform>`
-  classifier the same way.
 ## On hold: the accessibility bridge
 
-**On hold —
-[ADR-0440](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0440-the-accessibility-bridge-is-on-hold-and-the-semantics-tree-stays.md).**
-Every entry in this section waits on the AccessKit bridge, which is not being
-built and which no milestone owns. Each keeps its prose and its reasoning, which
-is still the right reasoning; where one says "M5", read "no milestone". What has
-changed is that the thing at the end of them is not coming on a schedule. The
-way back is a consumer asking, not a date.
-
-- **A toast is not announced, and the only thing still missing is the bridge.**
-  The widget half is finished: a toast answers [Live#POLITE] and [Role#STATUS] and
-  names itself with its own text, which is the claim §7's "live region" is and the
-  claim a role and a name cannot make. It matters here and nowhere else in the
-  catalog because every other widget is announced when something *happens to it* —
-  the focus lands, the pointer arrives — and a toast has no such event: nobody
-  focuses it, nobody has to click it, and it is gone in five seconds. So a reader
-  that speaks only what is reached would still have said nothing about it on the
-  day the bridge landed. What is left is M5's AccessKit bridge and no decision
-  from the catalog. —
-  [ADR-0225](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0225-a-toast-says-it-is-worth-interrupting-for.md),
-  [ADR-0177](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0177-a-toast-is-a-queue-and-the-stack-is-the-widget.md)
-- **`Role` has no link and no list.** `link` answers `BUTTON`, and `steps`,
-  `timeline` and `breadcrumbs` answer `GROUP` over `ROW`s, each with the reason
-  written on it: a role nothing consumes is a value written for a bridge that does
-  not exist. The AccessKit bridge is where the words arrive. —
-  [ADR-0346](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0346-a-link-is-a-word-and-the-desktop-opens-the-rest.md)
-- **Four widgets announce what they are and cannot say what they hold.**
-  Each has a specification sentence with two halves and only the first is built.
-  `code-input` is "a single textbox with the whole code as its value" —
-  `Role.TEXT_FIELD`, one Tab stop, boxes with no role at all. `calendar` is "grid
-  with each cell's full date as its name" — `Role.GRID`, cells that are parts.
-  `date-picker` is "combobox owning a grid, with the formatted date as its value
-  text" — `Role.COMBO_BOX`. `color-picker` is "combobox with the hex as its value
-  text", and it gets *half* of that one: its closed swatch is a `Role.BUTTON`
-  whose accessible **name** is the hex, which is as close as a name can come to a
-  value. The second half of all four needs the same thing and there is nowhere to
-  put it: `Semantics` is a role, a name and a liveness, with **no value channel
-  and no per-cell channel** for any widget. So this is the AccessKit bridge's
-  entry rather than any of theirs, and the four are named because they are the
-  controls whose specifications spent a sentence on what they would say. M5. —
-  [ADR-0276](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0276-a-plane-is-hsv-and-the-hex-is-the-value.md),
-  [ADR-0274](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0274-a-calendar-is-told-what-day-it-is.md),
-  [ADR-0273](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0273-a-code-is-a-string-and-the-boxes-are-a-drawing.md)
-- **A trail is not a landmark, and a crumb is not a link.** §6 gives
-  `breadcrumbs` "navigation landmark containing links, current page marked", and
-  `Role` has neither a landmark nor `LINK`: the row answers `Role.GROUP` — "a
-  boundary with content in it and no better word" — and the crumbs answer
-  `Role.BUTTON`, which is true of what pressing one does and silent about what it
-  *is*. The third of the three, "current page marked", **is** built, through
-  `:checked` and the accessible name.
-  Filed rather than guessed at, for the reason the two entries below are: a role
-  nothing can consume is a constant written for a bridge that does not exist, and
-  adding `LINK` and a landmark now would make this gap look closed. M5. —
-  [ADR-0306](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0306-the-last-crumb-is-where-you-are.md)
-- **A slider with two axes has no role, here or in ARIA.** `color-picker`'s plane
-  answers `Role.SLIDER`, which is true as far as it goes — a control whose value
-  you move continuously — and says nothing about the second axis. `GROUP` is "a
-  boundary with content in it" and a plane has none; `GRID` promises cells
-  addressed by row and column, which is the one thing a continuous plane is not.
-  Filed rather than guessed at: the answer is probably a role *and* a second value
-  channel, and the shape of that depends on the AccessKit bridge nothing has
-  built. M5. —
-  [ADR-0276](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0276-a-plane-is-hsv-and-the-hex-is-the-value.md)
+Semantics remains part of widget behavior and application tests. Screen-reader
+integration is on hold. If work resumes, verify toast announcements, link and
+landmark roles, per-cell names, text and picker values, and the two-axis colour
+picker. [ADR-0440](../book/src/adr/0440-the-accessibility-bridge-is-on-hold-and-the-semantics-tree-stays.md)
 
 ## Answered
 
 Kept rather than deleted: each is a trap somebody hit, and the reasoning that got
 out of it is usually worth more than the fact that it is fixed.
+
+- **Local and hosted static-analysis comparison.** The testing runbook
+  records CodeQL's query configuration, the branch filters used by GitHub code
+  scanning and Qodana's baseline thresholds. The hosted logs confirm the scans
+  and the current diagnosis. [Audit evidence](status.md#documentation-and-static-analysis-audit)
 
 - **Lucide name compatibility.** Lucide 1.88.0 resolves its aliases alongside
   canonical names. The generated icon table retains all 1,870 names from the
@@ -571,9 +200,9 @@ out of it is usually worth more than the fact that it is fixed.
 
 - **T-05. SDL camera and microphone capture.** Media playback first added the
   audio output bindings. ABI 29 added camera and recording, which back the
-  released `goldberry-camera` and `goldberry-mic` modules. The capture plan
-  records the Linux hardware results and the remaining desktop checks.
-  [Capture plan](camera-and-mic.md#7-status-and-log),
+  released `goldberry-camera` and `goldberry-mic` modules. The capture record
+  has the Linux hardware results.
+  [Capture record](https://github.com/DigitalSmile/goldberry/blob/a6d3aaededb60120f7d3658ddf3dfbf4202c5ca6/docs/camera-and-mic.md#7-status-and-log),
   [ADR-0462](../book/src/adr/0462-media-audio-leaves-through-a-sink-and-sdl.md),
   [ADR-0719](../book/src/adr/0719-camera-and-microphone-are-two-modules-over-sdl.md)
 
@@ -1377,8 +1006,7 @@ out of it is usually worth more than the fact that it is fixed.
   picture to be prepared before asking for it (the same commit), and the
   end-of-playback sequence allows the one stall and recovery a starved demux
   thread produces. On 2026-10-04 the class ran in a wall-clock lane for a day,
-  until the lane went with the last clock bound; `docs/flaky-tests.md` is where
-  a recurrence is written down. —
+  until the last clock bound was removed. [Known failure signatures](testing.md#known-failure-signatures)
   [ADR-0463](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0463-video-is-converted-as-it-is-decoded-and-paced-by-the-picture.md),
   [ADR-0559](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0559-the-tests-that-read-a-wall-clock-run-in-a-lane-of-their-own.md)
 - ~~**A release has never run against Central.**~~ ~~The publishing chain has never
@@ -1418,33 +1046,14 @@ out of it is usually worth more than the fact that it is fixed.
   back
   ([ADR-0520](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0520-media-foundation-is-held-back-from-2026-2.md)).
   The release carried all four classifiers.
-- ~~**Two workflows are written and have not passed.**~~ `media.yml` builds FFmpeg and
-  runs `:media:check` with FFmpeg and the platform decoders required on
-  `macos-aarch64` and `linux-x64`, with GStreamer's plugins on the Linux runner
-  (`docs/media-plan.md`, phases 1 and 5). The GPU lane in `linux.yml` runs
-  lavapipe under the `offscreen` driver on both Linux targets with a device
-  required, and asks the macOS runners without requiring them
-  (`docs/gpu-plan.md`, 2026-09-24). Which runners can host a GPU device at all is
-  still the open question in `gpu-plan.md`'s measurements table. Both are
-  answered by a push. —
-  [ADR-0495](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0495-media-is-published-and-snapshots-publish-again.md),
-  [ADR-0480](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0480-windows-present-through-the-gpu-by-default-and-on-the-cpu-where-it-cannot.md)
-
-  **The GPU lane had run, twice, and is repaired —
-  [ADR-0503](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0503-the-gpu-lane-finds-lavapipe-a-device-goes-before-sdl-and-a-gpu-golden-has-its-own-tolerance.md).**
-  "Never run" was this list's mistake: Snapshot runs 32 and 33 both stopped at
-  the lane's own ICD check, because Mesa names the file `lvp_icd.json` now. Run
-  here on lavapipe, the lane then found a real bug — a test destroying a GPU
-  device after `SDL_Quit`, the `VULKAN_DestroyDevice` segfault that had been put
-  down to this machine's NVIDIA driver — and a golden blessed on Metal that no
-  other driver draws to the pixel. All three are fixed, and the lane passes here
-  as CI runs it. `media.yml` has still never run.
-
-  **Closed — `media.yml` went green on its sixth run (2026-10-02)**, on all four
-  targets with FFmpeg required, and it has run in every Snapshot since. The GPU
-  lane passes too (above). Still open, and kept in `docs/gpu-plan.md`, is which
-  runners can host a real GPU device. Both lanes run on software or GPU-less
-  machines.
+- **Media and GPU CI lanes.** The Media workflow first passed all four
+  targets on 2026-10-02. It now builds and verifies the bundled reference
+  codecs. The GPU lane's original lavapipe failure came from an ICD filename
+  change. It also exposed teardown after `SDL_Quit` and a backend-specific
+  golden. The current Linux job runs the Vulkan GPU suite on lavapipe.
+  [Media workflow](../.github/workflows/media.yml) ·
+  [Linux workflow](../.github/workflows/linux.yml) ·
+  [GPU lane diagnosis](../book/src/adr/0503-the-gpu-lane-finds-lavapipe-a-device-goes-before-sdl-and-a-gpu-golden-has-its-own-tolerance.md)
 - ~~**The LGPL corresponding-source offer for FFmpeg is not decided.**~~ The licence
   texts, `NOTICE` and `ffmpeg-NOTICE.txt` with the tag and configure line ship
   with the natives jar, and relinking is `-Dgoldberry.media.libdir`. What
@@ -3217,7 +2826,7 @@ out of it is usually worth more than the fact that it is fixed.
   through the shape `onMeasured` already had. That makes it a frame late, which
   is ADR-0117's bargain unchanged — a paint always precedes an input. What is
   left is `list`, and it needs a different door; it is
-  [above](#the-catalog-specified-and-unbuilt). —
+  [in the original backlog](https://github.com/DigitalSmile/goldberry/blob/a6d3aaededb60120f7d3658ddf3dfbf4202c5ca6/docs/TODO.md#the-catalog-specified-and-unbuilt). —
   [ADR-0251](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0251-a-widget-may-read-a-token-and-a-nested-scroller-is-named.md),
   [ADR-0195](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0195-a-painter-reads-the-theme-through-a-custom-property.md),
   [ADR-0116](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0116-a-scroll-view-is-a-clip-an-offset-and-two-extents.md)
@@ -3308,7 +2917,7 @@ out of it is usually worth more than the fact that it is fixed.
   the way down and calls the **same** `typeahead` the closed control calls, so
   `n`, `n`, `n` cycles the same options in the same order either way. It consumes
   what it acted on, leaves blank text alone — a space means "pick this one"
-  everywhere else — and a `tree` gets none, which is [above](#the-catalog-specified-and-unbuilt). —
+  everywhere else — and a `tree` gets none, which is [in the original backlog](https://github.com/DigitalSmile/goldberry/blob/a6d3aaededb60120f7d3658ddf3dfbf4202c5ca6/docs/TODO.md#the-catalog-specified-and-unbuilt). —
   [ADR-0246](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0246-text-has-a-capture-phase-now-that-something-wants-one.md),
   [ADR-0141](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0141-a-select-is-a-closed-control-and-a-list.md)
 - ~~**Whether to accept CSS's alignment aliases is open.**~~ **They are taken,
@@ -3378,7 +2987,7 @@ out of it is usually worth more than the fact that it is fixed.
   was not the parent's size, not the element's own, and not any size the toolkit
   renders text at. `Transform` was the same bug in a second place and said so in
   a comment; it takes a `Context` now. What is left is `rem`, and it is
-  [above](#style-colour-and-motion). —
+  [in the original backlog](https://github.com/DigitalSmile/goldberry/blob/a6d3aaededb60120f7d3658ddf3dfbf4202c5ca6/docs/TODO.md#style-colour-and-motion). —
   [ADR-0242](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0242-em-is-the-elements-own-size.md),
   [ADR-0066](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0066-a-weight-is-a-face-and-color-inherits.md)
 - ~~**Nothing validates an application's own theme.**~~ **`ThemeAudit` does, and
@@ -3398,7 +3007,7 @@ out of it is usually worth more than the fact that it is fixed.
   calls the same code, so the number CI asserts and the number an application
   audits against cannot drift. It does **not** cover the non-text floor: which
   token is a *mark* is not something a naming convention can tell, and those
-  sixteen are [above](#style-colour-and-motion). —
+  sixteen are [in the original backlog](https://github.com/DigitalSmile/goldberry/blob/a6d3aaededb60120f7d3658ddf3dfbf4202c5ca6/docs/TODO.md#style-colour-and-motion). —
   [ADR-0241](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0241-a-theme-can-be-audited-by-whoever-wrote-it.md),
   [ADR-0239](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0239-a-mark-is-measured-against-the-box-it-is-drawn-in.md),
   [ADR-0087](https://github.com/DigitalSmile/goldberry/blob/master/book/src/adr/0087-a-semantic-fill-brings-its-own-foreground.md)
@@ -3410,7 +3019,7 @@ out of it is usually worth more than the fact that it is fixed.
   their accent, except that the light theme's accent had moved down the Frost
   ramp to `--nord10` for contrast and the ring kept the pale `--nord8`. One
   token, 1.64:1 → 3.31:1 at worst, and a palette value rather than an invented
-  one. What it exposed is the more useful half and is [above](#style-colour-and-motion):
+  one. What it exposed is the more useful half and is [in the original backlog](https://github.com/DigitalSmile/goldberry/blob/a6d3aaededb60120f7d3658ddf3dfbf4202c5ca6/docs/TODO.md#style-colour-and-motion):
   changing a shipped colour moved **no golden**, because every focus golden in
   the catalog was `NORD_DARK`. —
   [ADR-0240](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0240-the-ring-follows-the-accent.md),
@@ -3428,7 +3037,7 @@ out of it is usually worth more than the fact that it is fixed.
   maximum rather than two measurements, because §1.2 asks that *some* means
   identifies a component, and measuring separately reported `--gb-border` failing
   everywhere when a decorative divider is supposed to be subtle. What the sweeps
-  find is [above](#style-colour-and-motion) and is not this entry's any more. —
+  find is [in the original backlog](https://github.com/DigitalSmile/goldberry/blob/a6d3aaededb60120f7d3658ddf3dfbf4202c5ca6/docs/TODO.md#style-colour-and-motion) and is not this entry's any more. —
   [ADR-0239](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0239-a-mark-is-measured-against-the-box-it-is-drawn-in.md),
   [ADR-0088](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0088-a-fill-that-carries-text-moves-away-from-it.md)
 - ~~**A wheel over a *disabled* control is swallowed outright, and the scroll

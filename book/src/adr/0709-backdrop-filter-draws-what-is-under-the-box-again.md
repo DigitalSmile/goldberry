@@ -1,6 +1,6 @@
 # ADR-0709: `backdrop-filter` draws what is under the box again
 
-- **Status:** Accepted, as W3.2 of `docs/gaps/goldberry-gaps-plan.md` (Tessera
+- **Status:** Accepted, as W3.2 of [`docs/gaps/goldberry-gaps-plan.md`][goldberry-gaps-plan] (Tessera
   T-15), with D13 (a): CPU frames only, and the opaque fallback over GPU
   layers.
 - **Date:** 2026-11-21
@@ -131,3 +131,5 @@ whole repaint, damage cut across the box, the GPU fallback both ways),
 `BackdropRegionTest`, `FiltersEdgeTest`, `BackdropFilterStyleTest`, the
 conformance rows. The showcase's "Clip, blend and filter" card has a row of
 frosted plates.
+
+[goldberry-gaps-plan]: https://github.com/DigitalSmile/goldberry/blob/a6d3aaededb60120f7d3658ddf3dfbf4202c5ca6/docs/gaps/goldberry-gaps-plan.md

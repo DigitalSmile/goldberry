@@ -2,12 +2,10 @@
 
 Embedded audio/video playback for Goldberry: `audio-player`, `video-view`, `media-controls`, `media-player` widgets over an engine of Java demuxers and the reference decoders bound directly. Optional module; `goldberry-core` and the core superbuild are unaffected.
 
-Status: **the engine changed on 2026-10-24** (`ffmpeg-out.md`, ADR-0651).
-FFmpeg is gone: the demuxers are Java, and the natives are dav1d, libvpx, Opus,
-Vorbis, FLAC, minimp3 and libyuv in one `libgoldberry-media`. This document
-describes the module as it is now; §11 is kept as the record of the
-FFmpeg-direct decision and what it decided against libVLC. The two scope
-decisions stand: **royalty-free codecs built in**, and **all I/O in Java**.
+Java demuxes and schedules playback. A private shared library contains the
+bundled reference decoders, and system and application decoders use the same
+SPI. The widget and dependency examples live in the
+[media guide](../book/src/components/media.md).
 
 ## 1. Glossary
 
@@ -16,7 +14,7 @@ decisions stand: **royalty-free codecs built in**, and **all I/O in Java**.
 | **Engine** | The non-visual `MediaPlayer`: threads, queues, clock, state. No widget dependency. |
 | **Source** | A URL or path plus open options (headers, timeouts). |
 | **MediaIO** | Java SPI (`read`, `seek`, `size`, `close`, and `isLive`, `buffered`, `nowPlaying` with defaults) that supplies every byte a container reads. Implementations: `FileIO`, `HttpIO` (which strips ICY metadata itself). |
-| **Decoder** | Java SPI (`send`, `receive`, `flush`, `close`) the decode threads talk to. Supplied by a **DecoderProvider**; the built-in providers (dav1d, libvpx, Opus, Vorbis, FLAC, minimp3) are asked after every application provider. |
+| **Decoder** | Java SPI (`send`, `receive`, `flush`, `close`) the decode threads talk to. Supplied by a **DecoderProvider**; the built-in providers (dav1d, libvpx, Opus, Vorbis, FLAC, minimp3, Theora and PCM) are asked after every application provider. |
 | **Read-ahead cache** | `HttpIO`'s byte-range cache; source of the buffered ranges shown on the seek slider. |
 | **Track** | One selectable audio, video or subtitle stream of a Source. |
 | **Packet queue** | Bounded per-Track queue of demuxed packets. |
@@ -83,7 +81,7 @@ Platform threads (virtual threads would pin in native calls). One `Arena` per En
 **Master clock.** Audio: pts of last queued sample − the sink's queued duration (`SDL_GetAudioStreamQueued` on the desktop). Kept in samples, so it adds up exactly. The SDL sink reports its queue draining smoothly between the device's 1024-sample pulls, so the clock moves continuously rather than in 21 ms steps (ADR-0463); since the pulls come unevenly, the drain is a line at the stream's rate steered toward where the pulls say the device is, within 10%, which never jumps (ADR-0485), and the Engine writes to the sink and records the end it wrote to under the lock the clock reads both under. A jump of a pull passes over a picture at 60 fps. No audio Track, or the rest of a video whose audio has ended: a free-running clock over `MediaClock`, the Clock SPI, which is `System.nanoTime` unless a test hands in its own. Tests: `VirtualSink` for audio, a hand-moved `MediaClock` otherwise. **Device latency is subtracted (ADR-0474)**: the clock is what is *heard*, not what has left the queue. The sink reports `AudioSink.latencyNanos()`: for SDL, its own buffers counted in typical pulls, the median of the last fifteen (three on macOS, where SDL's CoreAudio backend keeps three AudioQueue buffers), plus the operating system's latency from an `OutputLatency` provider, asked about the default device at most once a second. `goldberry-media-platform` reads CoreAudio (device latency, safety offset, IO buffer and stream latency); a Bluetooth headset measured 264 ms. `MediaPlayer.setAudioDelay` corrects by hand, either way. The clock never reads before the last seek's target, and once the queue empties at the end it runs on through the tail in wall time, so a track ends when its last sample is heard.
 
 **Presentation.** The `video-view` shows the newest picture with pts ≤ Master clock, and the ones it passed are dropped. As built (ADR-0463): the video decode thread converts each picture it keeps as it decodes it, so the queue holds pictures ready to blit and the borrowed frame is done with before the decoder's next call; whoever presents moves the queue on, the view when it paints and the decode thread while it waits for room, so a player with no view still reaches its end; and the view paints when the next picture falls due (`MediaPlayer.untilNextPicture()`), not on every display refresh. A picture late by a whole frame is dropped before conversion, unless it is the first since a seek or no packet waits after it.
-- GPU present: upload Y and UV planes, YUV→RGB in a shader; matrix (BT.601/709/2020) and range come from the frame's colorspace fields. As built (ADR-0483, ADR-0484): `video-view` shows its pictures through `:gpu`'s video layer when `:gpu` is on the module path (`requires static`), over the rectangle `Fit` gives the picture. The frame queue holds the decoded planes while every view attached to the player draws them, and BGRA otherwise. Chroma is sited centred and sampled linearly.
+- GPU present: upload Y and UV planes, YUV→RGB in a shader; matrix (BT.601/709/2020) and range come from the frame's colorspace fields. As built (ADR-0483, ADR-0484): `video-view` shows its pictures through `:optional:gpu`'s video layer when `:optional:gpu` is on the module path (`requires static`), over the rectangle `Fit` gives the picture. The frame queue holds the decoded planes while every view attached to the player draws them, and BGRA otherwise. Chroma is sited centred and sampled linearly.
 - Staged planes (ADR-0662): with one GPU view attached, the view offers its layer's upload memory (`PlaneStore`, `MediaPlayer.Attachment.setPlaneStore`), and the video thread copies each picture's planes there instead of into its own slot; the UI thread records the upload with no copy (0.5 ms for a 4K picture, from 2.6 ms for NV12 and 5.1 ms for P010). The layer keeps eight mapped buffers per picture shape, made on its next render after a shape is asked for, and maps a released one again with SDL's cycling before it is handed out again; every SDL call stays on the device's thread. No zero-copy import: SDL_GPU imports no outside texture.
 - CPU present: libyuv → premultiplied BGRA (alpha through libyuv's attenuate) → `BLImage`, at the decoded size; the blit scales. Used by the CPU/headless backend and by all golden tests. Chroma is interpolated as GPU present interpolates it: libyuv's `…MatrixFilter` conversions with `kFilterBilinear`, 9:3:3:1 from centred samples (NV12, which has none, is split into planes and converted as I420), built with `LIBYUV_UNLIMITED_DATA` so the blue gain of limited-range BT.709 and BT.2020 is exact rather than capped at 2.0. The two paths draw the same picture: within 2 levels a channel (3 for 10-bit, whose libyuv path truncates its last shift), held by `YuvConverterTest` and `VideoOnGpuTest` against one Java reference (ADR-0653).
 
@@ -143,12 +141,9 @@ public interface Decoder extends AutoCloseable {
 }
 ```
 
-As built in phase 2 (`docs/media-plan.md` records why each differs from the first
-sketch): one `DecoderRequest` rather than separate arguments; a sealed `Received`
-rather than an out-parameter; the Serial kept by the Engine, which flushes the
-decoder on a seek, so a provider never sees one. The built-in decoders are
-`DecoderProvider`s like any other, listed by `BuiltInDecoders.providers()`, and
-always asked last.
+The engine owns the seek serial and calls `flush()` on each decoder during a
+seek. The built-in providers are listed by `BuiltInDecoders.providers()` and
+are asked after the discovered providers.
 
 `CodecId` is Goldberry's own enum, named with FFmpeg's codec names as the vocabulary applications and errors already speak; each container maps its own identifiers onto it (Matroska's `CodecID`, MP4's sample entries). `TrackParams` carries what the container states about the codec: dimensions, pixel/sample format, profile, level, bit depth, sample rate, channel layout, colorspace. `Packet` and `Frame` wrap native `MemorySegment`s; a provider may decode straight from the packet buffer without copying.
 
@@ -203,48 +198,29 @@ Java + KDL + CSS parity as for all widgets. Component tokens `--gb-media-*`. Ico
 
 **S8. Bring your own codec.** An app adds a DecoderProvider for H.264/AAC on the module path. User opens the MP4 from S7: the MP4 reader lists the Tracks; Codec resolution finds the provider (`supports` → true), opens a Decoder per Track with the container extradata; decode threads run `send/receive` exactly as with a built-in decoder; frames enter the Frame queue, Master clock and Present path unchanged. The provider fails mid-stream → Fallback ladder tries the next provider, finds none → ERROR `UNSUPPORTED_CODEC`.
 
-## 8. Phases and exit criteria
+## 8. Open verification
 
-The FFmpeg-direct phases (natives and bindings, audio and the Decoder SPI, video with CPU present, GPU present, hardware decoding, network, tracks and polish) were all built before 2026-10-24. The engine that replaced them is planned in `ffmpeg-out.md` §6, and its status is that file's §9.
-
-Post-v1: HLS/DASH in Java (with ABR), zero-copy GPU import of a system decoder's frames (blocked on SDL_GPU importing outside textures; see `ffmpeg-out.md` §9), an HDR output path for HDR displays, bitmap subtitles, pitch-preserving rate, playlists.
+- Exercise AV1 through the Vulkan Video provider on hardware that exposes a
+  decode queue for it. Verify the supported 8- and 10-bit paths against the
+  fixtures. [Vulkan Video decision](../book/src/adr/0663-vulkan-video-decodes-on-the-gpu-with-the-headers-read-in-java.md)
+- Run `:optional:media:gpuTest` on the target GPU driver when changing video
+  presentation. The main four-target Media lane runs the codec, module and
+  packaging checks. The GPU suite covers CPU/GPU pixel parity.
+  [Media workflow](../.github/workflows/media.yml)
+- Hardware providers return planes to system memory. GPU presentation can
+  stage those planes directly into upload memory when the view offers a
+  plane store. Direct import of a decoder surface needs a supported texture
+  import path and fence-bound lifetime. [GPU uploads](../book/src/components/gpu.md#uploads)
 
 ## 9. Testing
 
-Per TESTING.md. Additions: a small CC-licensed fixture corpus (one clip per container/codec pair, ≤ 2 s each). Every container is held to `ffprobe -show_packets` of the same files, packet for packet: stream, pts, size, keyframe, and duration where the container states one. dav1d and libvpx are held to FFmpeg's `framemd5` of the same clips byte for byte, and the audio decoders to test tones sample for sample. A fault-injecting fake MediaIO (stalls, drops, short reads, no-Range) serves S3/S6, with a local HTTP server (`com.sun.net.httpserver`) that drops, stalls, ignores Range and speaks ICY. The layout check runs against linux-x64's committed `media-layout.properties` and, on each lane, the one its build wrote. Tests that need the library skip without it (`MediaNativesRequirement`), and the Media workflow fails a skip it was built to run. All goldens run on CPU present.
+Run `:optional:media:check -Pgoldberry.skipNative=true` with
+`-Pgoldberry.media.libdir=<dir> -Pgoldberry.media.required=true` to require an
+existing media library and layout file. Add
+`-Pgoldberry.platform.required=true` to require the host system-decoder lane.
+Media fixtures were generated with external tools and are checked in.
+The bundled library and each classifier have separate layout and loading
+checks. [Testing](testing.md), [Media workflow](../.github/workflows/media.yml)
 
-## 10. Risks
-
-| Risk | Mitigation |
-|---|---|
-| Free-codec-only excludes most mainstream content (H.264/AAC MP4, public HLS, IP cameras) | Explicit scope; clear `UNSUPPORTED_CODEC` errors; the system decoder providers ship (§5), and the Decoder SPI takes an application's own. |
-| Java demuxers meet files FFmpeg's would have played (edit lists beyond a shift, several `moov`s, damaged Matroska) | Every container is held to `ffprobe` on the fixture corpus; what a reader does not support is ignored where playing on is right and refused with a reason where it is not. |
-| Own HTTP streaming logic (Range, reconnect, cache) | Small, pure Java, fully testable with a fake MediaIO; no native network code at all. |
-| Hand-written struct layouts drift from the built headers | Layout probe in the superbuild; the check at load refuses a library whose structs, constants or ABI number disagree, before any call. |
-| The Windows build (libvpx's configure script, dav1d's meson, MinGW) | One lane in MSYS2's UCRT64 with the runtime linked statically; `media.yml` and `publish.yml` have not run on the runners yet. |
-| A container's coarse timestamps against a sample-counted clock | Frames within 2 ms of the last one's end follow it (§3, Audio timing). |
-| Decoder SPI adds an indirection on the hot path | One interface call per packet/frame, negligible against decode cost; frames stay in native memory (`MemorySegment`), no copies introduced by the SPI. |
-| An upstream's struct or API changes | Each upstream is pinned, by tag or by commit; an upgrade re-runs the layout probe, and the check at load refuses a library whose structs have moved under the bindings. |
-| Licensing | Every upstream BSD-2, BSD-3 or CC0, linked statically into one library; `media-NOTICE.txt` carries their licences. No patent-pool codecs shipped. |
-| GraalVM native-image | `:optional:media:foreignMetadata` registers every downcall and upcall of the media bindings (`MediaDescriptors`) and of the system decoders (`PlatformDescriptors`), and the natives jar's resources. |
-
-## 11. Decision record: FFmpeg-direct over libVLC
-
-> Kept as history. What it decided against libVLC stands; what it decided for
-> FFmpeg was reversed by ADR-0651 (`ffmpeg-out.md`): the reference decoders
-> bound directly, with the demuxing in Java.
-
-libVLC 3.0.x was the earlier choice (stable C API, vmem → `BLImage`, vlcj precedent). Reversed because:
-
-- **Size.** Pruned libVLC is ~32–56 MB per platform (avcodec plugin alone ~20 MB, monolithic); FFmpeg-direct with a restricted decoder list is ≤ 6 MB.
-- **Build.** VLC 3.x is autotools + ~100 contribs, mingw-only on Windows, no official Linux binaries. Not superbuild material.
-- **Duplication.** VLC's subtitle renderer bundles its own FreeType/HarfBuzz; its TLS bundles gnutls. FFmpeg-direct reuses Goldberry's text stack and the OS TLS.
-- **Determinism.** VLC owns its clocks and threads; FFmpeg-direct runs under Goldberry's Clock SPI, enabling byte-exact goldens.
-- **GPU path.** vmem forces CPU frames; the zero-copy API exists only in unreleased libVLC 4.
-
-Cost accepted: the Engine (§3) and the FFM bindings (§2) are ours to write and maintain. Bindings are hand-written rather than generated: jextract would emit thousands of lines covering every FFmpeg struct and function, while the Engine touches ~60 functions and nine structs; a hand-written surface is reviewable, keeps struct access explicit and small, and matches how the rest of Goldberry binds its natives.
-
-Two further scope decisions:
-
-- **Royalty-free codecs only.** Removes patent-pool exposure for Goldberry and for apps that bundle the natives, removes the need for `full`/`free` build flavours, and shrinks avcodec. Cost: mainstream H.264/HEVC/AAC content does not play out of the box. Mitigated by §5: the Decoder SPI exists from v1, so the restriction is a default, not a ceiling, and the responsibility for patented codecs sits with whoever adds a provider. Swapping the natives is deliberately not a supported path: one tested codec set, one binding surface.
-- **No FFmpeg network layer.** All I/O through MediaIO in Java. Removes every TLS dependency (schannel / SecureTransport / mbedTLS) and with it the LGPL-3 build on Linux; gives real `bufferedRanges`, JDK proxy/auth/HTTP2, Java-side abort, and network tests without a server. Cost: RTSP is out; HLS/DASH must be written in Java (post-v1), which in return permits ABR.
+The migration from FFmpeg and the role of the system decoders are recorded in
+the decision log. [Codec binding decision](../book/src/adr/0651-media-decodes-with-the-reference-codecs-bound-directly-and-ffmpeg-leaves.md)

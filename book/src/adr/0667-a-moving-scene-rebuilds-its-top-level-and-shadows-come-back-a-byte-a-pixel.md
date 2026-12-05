@@ -7,7 +7,7 @@
 ## Context
 
 ADR-0666 built the hardware ray tracer and left three costs open in
-`docs/gpu-gaming-plan.md`'s phase 4:
+[`docs/gpu-gaming-plan.md`][gpu-gaming-plan]'s phase 4:
 
 - **Every trace copied 24 bytes a pixel back.** A renderer that wants only the
   light still got the full hit records, 50 MB at 1080p, and reduced them to a
@@ -99,3 +99,5 @@ magnitude, not budgets:
   pad each row to a word.
 - **Compaction as an option.** No game asks for bigger structures, and the
   cost is a few milliseconds once a scene, so it is always on.
+
+[gpu-gaming-plan]: https://github.com/DigitalSmile/goldberry/blob/a6d3aaededb60120f7d3658ddf3dfbf4202c5ca6/docs/gpu-gaming-plan.md

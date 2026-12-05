@@ -13,7 +13,7 @@ last step changes, how the painted frame reaches the screen.
 
 ADR-0479 built the composited window and left it off by default:
 `goldberry.gpu.composite=auto` composited a window only when a GPU layer needed
-one, and there are none before phase 4. That followed `docs/gpu-plan.md`'s D2
+one, and there are none before phase 4. That followed [`docs/gpu-plan.md`][gpu-plan]'s D2
 and ADR-0002: no driver is loaded until something needs one.
 
 The measurements since say the GPU path is the better default where it works.
@@ -92,3 +92,5 @@ the CPU.
   runs there are what find that.
 - **What a first frame costs:** about 20 ms of device creation, measured here.
   ADR-0002's millisecond start-up claim is about painting, which is unchanged.
+
+[gpu-plan]: https://github.com/DigitalSmile/goldberry/blob/a6d3aaededb60120f7d3658ddf3dfbf4202c5ca6/docs/gpu-plan.md

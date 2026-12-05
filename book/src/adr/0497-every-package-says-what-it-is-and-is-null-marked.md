@@ -5,7 +5,7 @@ Date: 2026-09-30
 ## Status
 
 Accepted. Finishes the JSpecify adoption `docs/testing.md` §2 began one package
-at a time. It decides Q1 of `docs/static-analysis-plan.md`, how a record that
+at a time. It decides Q1 of [`docs/static-analysis-plan.md`][static-analysis-plan], how a record that
 accepts null for a default says so.
 
 ## Context
@@ -100,7 +100,7 @@ and compiles with `--rerun`. The conventions raise `-Xmaxwarns` and
   `Window.repaintIfRestyled` assumes a pointer router, which both callers
   install first.
 - `:widgets` had about 353 findings, `:example` 42, `:html` 5 and `:media` 1.
-  They were resolved the same way. `docs/refactor-2026-09-30.md` has the
+  They were resolved the same way. [`docs/refactor-2026-09-30.md`][refactor-2026-09-30] has the
   breakdown. **One real bug came out of it**: `Accelerators.unbind` passed a
   null owner down, which the router reads as "only keys nobody owns", although
   its contract is "whoever holds those keys now". It removes the key outright
@@ -111,8 +111,11 @@ and compiles with `--rerun`. The conventions raise `-Xmaxwarns` and
   on fields a lifecycle method sets: `Launcher`'s six, two text states, and the
   showcase's screens.
 - Public signatures that now say `@Nullable` are listed in the sweep's record
-  in `docs/refactor-2026-09-30.md`. Each widens a contract the code already
+  in [`docs/refactor-2026-09-30.md`][refactor-2026-09-30]. Each widens a contract the code already
   honoured. `Host.popup`'s `fit` is one of them, so an implementation must
   match.
-- `docs/static-analysis-plan.md` Q1 is decided. Its batch 5 is now a sweep with
+- [`docs/static-analysis-plan.md`][static-analysis-plan] Q1 is decided. Its batch 5 is now a sweep with
   a known rule rather than a spike.
+
+[static-analysis-plan]: https://github.com/DigitalSmile/goldberry/blob/a6d3aaededb60120f7d3658ddf3dfbf4202c5ca6/docs/static-analysis-plan.md
+[refactor-2026-09-30]: https://github.com/DigitalSmile/goldberry/blob/1fb3555903e7d0bcd3ccb0f73fe269201ce78f8f/docs/refactor-2026-09-30.md

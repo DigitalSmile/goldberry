@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-10-11
-- **Relates to:** `docs/css-plan.md` (CSS-41), `docs/css-support-2026-10-10.md`
+- **Relates to:** the CSS conformance plan (CSS-41), [`docs/css-support-2026-10-10.md`][css-support-2026-10-10]
   §5; the cascade and layout order every frame follows
 
 ## Context
@@ -79,3 +79,5 @@ container units and `Context.container`, `Element.queryContainer`,
 `laidOutAs` and `invalidateStyleBelow`, `WidgetRenderer.settleContainers`,
 `FrameSequence`, `Popup`; `ContainerQueryTest`, `ContainerRestyleTest`,
 `PropertiesTest`, the conformance rows.
+
+[css-support-2026-10-10]: https://github.com/DigitalSmile/goldberry/blob/a6d3aaededb60120f7d3658ddf3dfbf4202c5ca6/docs/css-support-2026-10-10.md

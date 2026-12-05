@@ -2,8 +2,8 @@
 
 - **Status:** Accepted
 - **Date:** 2026-10-11
-- **Relates to:** `docs/css-plan.md` (CSS-04 and CSS-20),
-  `docs/css-support-2026-10-10.md` §1 and §3
+- **Relates to:** the CSS conformance plan (CSS-04 and CSS-20),
+  [`docs/css-support-2026-10-10.md`][css-support-2026-10-10] §1 and §3
 
 ## Context
 
@@ -94,3 +94,5 @@ viewport flag, and tests (`CalcParserTest`, `FoldingTest`, `LateLengthsTest`,
 same day: `Maths`, the transform, time, number, weight and gradient-angle
 readers, `Transform.Length`'s offset, the slider's two halves, and
 `MathEverywhereTest`.
+
+[css-support-2026-10-10]: https://github.com/DigitalSmile/goldberry/blob/a6d3aaededb60120f7d3658ddf3dfbf4202c5ca6/docs/css-support-2026-10-10.md

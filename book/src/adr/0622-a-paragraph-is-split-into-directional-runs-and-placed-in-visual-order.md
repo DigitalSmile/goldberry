@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-10-11
-- **Relates to:** `docs/css-plan.md` (CSS-50), `docs/css-support-2026-10-10.md`
+- **Relates to:** the CSS conformance plan (CSS-50), [`docs/css-support-2026-10-10.md`][css-support-2026-10-10]
   §2; supersedes ADR-0218 (a paragraph approximates bidi rather than refusing
   it); amends ADR-0614 (direction mirrors layout, not glyphs)
 
@@ -117,3 +117,5 @@ reversed concatenation, `eachFragment`, `caretX`, `stretchesOf`, `indentOf`,
 `ParagraphBidiTest`, `BidiEditingTest`, `UnicodeBidiTest`,
 `TextInputBidiTest`, `TextAreaBidiTest`, the conformance rows, the retaken
 `fallback-names` golden.
+
+[css-support-2026-10-10]: https://github.com/DigitalSmile/goldberry/blob/a6d3aaededb60120f7d3658ddf3dfbf4202c5ca6/docs/css-support-2026-10-10.md

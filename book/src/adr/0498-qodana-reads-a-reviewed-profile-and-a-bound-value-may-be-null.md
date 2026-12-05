@@ -4,8 +4,8 @@ Date: 2026-09-30
 
 ## Status
 
-Accepted. Carries out `docs/static-analysis-plan.md`, item 6 of
-`docs/refactor-2026-09-30.md`. Applies
+Accepted. Carries out [`docs/static-analysis-plan.md`][static-analysis-plan], item 6 of
+[`docs/refactor-2026-09-30.md`][refactor-2026-09-30]. Applies
 [ADR-0497](0497-every-package-says-what-it-is-and-is-null-marked.md)'s rule for
 records everywhere Qodana found the old form, and adds to
 [ADR-0341](0341-codeql-findings-are-fixed-where-real-and-answered-where-not.md)'s
@@ -104,3 +104,6 @@ suppression that says so.
   try-with-resources, which JDK 24 made possible.
 - `Subtitles.parse` lost its unused `format` parameter. `:media` is published
   as a snapshot only, so no release had it.
+
+[static-analysis-plan]: https://github.com/DigitalSmile/goldberry/blob/a6d3aaededb60120f7d3658ddf3dfbf4202c5ca6/docs/static-analysis-plan.md
+[refactor-2026-09-30]: https://github.com/DigitalSmile/goldberry/blob/1fb3555903e7d0bcd3ccb0f73fe269201ce78f8f/docs/refactor-2026-09-30.md

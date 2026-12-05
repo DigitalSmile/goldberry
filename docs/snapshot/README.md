@@ -61,6 +61,12 @@ records its original fragments and destinations.
 15. In `book/src/contributing/testing.md`, describe Nightly's current schedule.
     A successful scheduled run satisfies the current commit. A failed or
     cancelled run can run again on the next schedule. Manual dispatch always runs.
+16. Update **Advisory dashboards** in [the contributor testing guide](../../book/src/contributing/testing.md#advisory-dashboards).
+    Describe that the CodeQL workflow analyzes Java/Kotlin compilation and
+    publishes alerts separately from Gradle verification. Qodana has its own
+    inspection profile and gates new Critical and High findings against its
+    baseline. Link the [CodeQL reproduction](../testing.md#codeql-and-github-code-scanning)
+    and [Qodana reproduction](../testing.md#reproduce-a-hosted-run-locally) instructions.
 
 When staging a new widget, include its guide heading, catalogue row and a
 working example. Place upgrade steps in `changelog-breaking-changes.md`.

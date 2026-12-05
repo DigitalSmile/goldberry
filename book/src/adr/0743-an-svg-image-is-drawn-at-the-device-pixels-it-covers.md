@@ -6,7 +6,7 @@
 
 ## Context
 
-Phase 3 of `docs/vector-svg.md` makes SVG work everywhere an image is: `image`,
+Phase 3 of [`docs/vector-svg.md`][vector-svg] makes SVG work everywhere an image is: `image`,
 CSS `url()` (backgrounds, border images), and the pictures of the HTML and
 Markdown views. D2 put a decoder service in `:core`; D1 said each place draws a
 document at the device pixels it covers, with rasters cached by pixel size and a
@@ -76,3 +76,5 @@ stylesheet registry, `content.ImageSource`, a canvas painter.
   draws the one document.
 - `currentColor` in a document drawn this way is black, as a browser draws an
   SVG image. Taking it from CSS is `svg-view`'s (phase 4).
+
+[vector-svg]: https://github.com/DigitalSmile/goldberry/blob/a6d3aaededb60120f7d3658ddf3dfbf4202c5ca6/docs/vector-svg.md

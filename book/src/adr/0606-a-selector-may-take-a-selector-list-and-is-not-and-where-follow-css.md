@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-10-11
-- **Relates to:** `docs/css-plan.md` (CSS-21), `docs/css-support-2026-10-10.md`
+- **Relates to:** the CSS conformance plan (CSS-21), [`docs/css-support-2026-10-10.md`][css-support-2026-10-10]
   §2; withdraws the guide's argument against `:not(:disabled)`
 
 ## Context
@@ -70,3 +70,5 @@ Done 2026-10-11: `Functional`, `Compound.functional`, `StyleElement.siblings`
 resolver's `eachCompound` walk, `subjectTypes` and `siblingsMatter`, and tests
 (`FunctionalPseudoClassTest`, `FilteredSiblingsTest`, `LenientParseTest`, the
 conformance table).
+
+[css-support-2026-10-10]: https://github.com/DigitalSmile/goldberry/blob/a6d3aaededb60120f7d3658ddf3dfbf4202c5ca6/docs/css-support-2026-10-10.md

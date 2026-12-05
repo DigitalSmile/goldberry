@@ -7,7 +7,7 @@
 
 ## Context
 
-Phase 5 of `docs/vector-svg.md` asked for "an ASan build and a fuzz corpus run
+Phase 5 of [`docs/vector-svg.md`][vector-svg] asked for "an ASan build and a fuzz corpus run
 over the SVG loader, as ADR-0656 does for `:media`". The corpus (nine documents
 covering every part of the loader this build compiles) and eleven kinds of
 damage (bit flips, overwrites, inserts, deletes, truncation, hostile numbers,
@@ -123,3 +123,5 @@ bounds each component difference by 2³⁰, so two products fit in `int64_t`.
 Before splitting a segment the rasterizer also checks that its fixed work
 array has room for both halves. An ordinary closed cubic must fill the same
 pixels as its two exact halves.
+
+[vector-svg]: https://github.com/DigitalSmile/goldberry/blob/a6d3aaededb60120f7d3658ddf3dfbf4202c5ca6/docs/vector-svg.md

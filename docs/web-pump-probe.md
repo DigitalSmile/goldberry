@@ -21,8 +21,8 @@ page animation: 10 reading(s) after the first: median 1.0 raf/s, 63.2 timeline/s
 125.0 timer/s — RAF_STARVED
 ```
 
-It is **not** part of `:example:test` and never will be: it needs a real window
-and a real engine, and it answers a question about the machine it runs on.
+Run the probe separately from `:example:test` on a desktop with a real
+window and an embedded web engine.
 
 ## Reading the three clocks
 
@@ -51,7 +51,7 @@ clamps `setInterval` to. Firefox on a 100 Hz panel:
 raf=60.9  timeline=—  timer=235.8
 ```
 
-## Known: WebKitGTK 2.52.6 does not run `requestAnimationFrame`
+## WebKitGTK 2.52.6 measurements
 
 Measured 2026-09-21 on a GTX 1660 Ti, NVIDIA 610.57.04, GNOME Wayland,
 100 Hz panel — see [ADR-0455]:
@@ -72,29 +72,10 @@ Three controls establish that this is nothing to do with the toolkit:
 - A document with **no timers whatsoever**, beaconing from inside the frame
   callback: **0.3 raf/s**. So the probe's own `setInterval` is not the cause.
 
-Unchanged by every one of: `WEBKIT_DISABLE_DMABUF_RENDERER`,
-`WEBKIT_DMABUF_RENDERER_FORCE_SHM`, `WEBKIT_DISABLE_COMPOSITING_MODE`,
-`WEBKIT_FORCE_COMPOSITING_MODE`, `WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS`,
-`LIBGL_ALWAYS_SOFTWARE`, `GSK_RENDERER=cairo`, `GDK_BACKEND=x11|wayland`, and
-`__EGL_VENDOR_LIBRARY_FILENAMES` pointed at Mesa so NVIDIA's EGL is out of the
-process. **It is not the GPU driver** — a stack replaced with llvmpipe and Mesa
-EGL gives the identical reading.
-
-Nor is it the window: the page reports `hasFocus() == 1`, `visibilityState ==
-"visible"` and a sane `innerWidth`, so it is not occluded or backgrounded. The
-display is right too — Mutter reports `2560x1440@99.946` current and preferred.
-
-### Upstream
-
-Nothing in `webview/webview` reports the 1 Hz symptom. The **60 Hz** half is
-known and unfixed —
-[#528](https://github.com/webview/webview/issues/528), closed, whose June 2025
-comment reports the same `MiniBrowser`-plus-every-env-var control reaching the
-same dead end on Wayland.
-
-Report the 1 Hz bug to [bugs.webkit.org](https://bugs.webkit.org) rather than to
-`webview/webview`: `MiniBrowser` reproduces it with no webview code in the
-process.
+Software rendering and both GTK backends reproduced the result. The page
+reported focus and visibility at the time. Recheck with the installed
+WebKitGTK version and use MiniBrowser as the control when filing a WebKit
+report. [Original probe notes](https://github.com/DigitalSmile/goldberry/blob/a6d3aaededb60120f7d3658ddf3dfbf4202c5ca6/docs/web-pump-probe.md)
 
 ### The workaround
 

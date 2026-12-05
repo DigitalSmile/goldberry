@@ -2,8 +2,8 @@
 
 - **Status:** Accepted
 - **Date:** 2026-10-11
-- **Relates to:** `docs/css-plan.md` (CSS-31, CSS-33),
-  `docs/css-support-2026-10-10.md` §1, ADR-0602
+- **Relates to:** the CSS conformance plan (CSS-31, CSS-33),
+  [`docs/css-support-2026-10-10.md`][css-support-2026-10-10] §1, ADR-0602
 
 ## Context
 
@@ -62,3 +62,5 @@ Done 2026-10-11: `StyleRule.layer`, the parser's `layer`, `declareLayer` and
 `layer()` imports, `Stylesheet.layers`, `StyleResolver.ranks`, the cascade's
 sub-layer key, `revert-layer` below a sub-layer, and tests (`LayerTest`,
 `ImportTest`, the conformance table).
+
+[css-support-2026-10-10]: https://github.com/DigitalSmile/goldberry/blob/a6d3aaededb60120f7d3658ddf3dfbf4202c5ca6/docs/css-support-2026-10-10.md

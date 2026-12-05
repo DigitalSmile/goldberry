@@ -6,7 +6,7 @@
 
 ## Context
 
-`docs/gpu-gaming-plan.md`'s phase 2 asks for the settings a game's options
+[`docs/gpu-gaming-plan.md`][gpu-gaming-plan]'s phase 2 asks for the settings a game's options
 screen changes at run time: vertical sync and a frame-rate limit. It also asks
 for a record of what the device can do, so that a choice the device lacks is
 never offered.
@@ -110,3 +110,5 @@ those counts.
 - **Put the cap in `FramePacer`.** A per-window interval inside a loop-wide
   pacer would have meant a map in the pacer; a field on the window keeps the
   pacer what it was.
+
+[gpu-gaming-plan]: https://github.com/DigitalSmile/goldberry/blob/a6d3aaededb60120f7d3658ddf3dfbf4202c5ca6/docs/gpu-gaming-plan.md

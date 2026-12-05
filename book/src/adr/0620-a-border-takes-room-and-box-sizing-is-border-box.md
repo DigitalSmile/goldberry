@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-10-11
-- **Relates to:** `docs/css-plan.md` (CSS-47), `docs/css-support-2026-10-10.md`
+- **Relates to:** the CSS conformance plan (CSS-47), [`docs/css-support-2026-10-10.md`][css-support-2026-10-10]
   §5; supersedes the "takes no room" half of ADR-0505 (a border has four sides
   and takes no room), and with it CSS-36's "a border takes no room here";
   native ABI 23 → 24
@@ -66,3 +66,5 @@ Done 2026-10-11: `YGNodeStyleSetBoxSizing`, `natives.yoga.style.BoxSizing`,
 `ContainingBlock`, `paint.BoxEdges` and its readers, `TextField`,
 `AreaPadding`; `BorderPaintTest`, `ContainingBlockTest`, `TextInputTest`,
 `TextAreaTest`, the conformance rows, and the retaken pictures.
+
+[css-support-2026-10-10]: https://github.com/DigitalSmile/goldberry/blob/a6d3aaededb60120f7d3658ddf3dfbf4202c5ca6/docs/css-support-2026-10-10.md

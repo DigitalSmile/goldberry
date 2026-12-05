@@ -4,8 +4,8 @@
   for application and theme sheets; the toolkit's own sheets keep its rule.
 - **Date:** 2026-10-11
 - **Relates to:** [ADR-0529](0529-an-applications-stylesheet-is-lenient-and-loud.md),
-  [ADR-0353](0353-a-stylesheet-may-name-keyframes.md), `docs/css-plan.md`
-  (CSS-03, CSS-15), `docs/css-support-2026-10-10.md` finding 4
+  [ADR-0353](0353-a-stylesheet-may-name-keyframes.md), the CSS conformance plan
+  (CSS-03, CSS-15), [`docs/css-support-2026-10-10.md`][css-support-2026-10-10] finding 4
 
 ## Context
 
@@ -86,3 +86,5 @@ out empty, where CSS's is `all`.** A duration written alone animates nothing
 until a property is named, so a control still declares what it animates,
 and no node is put through the transition machinery by a rule that only
 meant to change a speed.
+
+[css-support-2026-10-10]: https://github.com/DigitalSmile/goldberry/blob/a6d3aaededb60120f7d3658ddf3dfbf4202c5ca6/docs/css-support-2026-10-10.md

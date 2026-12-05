@@ -87,7 +87,7 @@ What stays on the dashboard, and why:
 | `unused-container` | `BindingSchemeBenchmark.alive` | The list exists to be held, not read: it keeps models reachable so the population a benchmark line reports is exact |
 | `inefficient-string-constructor` | `PropertyTest` | `new String("frost")` is the point: equal, not identical, is still unchanged |
 
-Added by the second triage, 2026-09-30 (`docs/static-analysis-plan.md`,
+Added by the second triage, 2026-09-30 ([`docs/static-analysis-plan.md`][static-analysis-plan],
 [ADR-0498](0498-qodana-reads-a-reviewed-profile-and-a-bound-value-may-be-null.md)).
 The same kinds in code written since, then kinds this table did not have:
 
@@ -163,3 +163,5 @@ are fixed: `ConvexClip.toPath` read past the end of an odd-length point array
   number, not a gate.
 - Reproducing the scan locally is a documented, tokenless path (§2), which is
   what makes the next triage a morning rather than a request for access.
+
+[static-analysis-plan]: https://github.com/DigitalSmile/goldberry/blob/a6d3aaededb60120f7d3658ddf3dfbf4202c5ca6/docs/static-analysis-plan.md

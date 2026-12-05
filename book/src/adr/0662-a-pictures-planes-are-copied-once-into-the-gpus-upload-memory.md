@@ -6,7 +6,7 @@
 
 ## Context
 
-Phase 4 of `ffmpeg-out.md` asked for zero-copy import of the system decoders'
+Phase 4 of [`ffmpeg-out.md`][ffmpeg-out] asked for zero-copy import of the system decoders'
 surfaces into SDL_GPU. SDL 3.4.18's GPU API imports no outside texture on any
 backend; upstream's PR #14157 adds it for Direct3D 12 and Metal, is open and
 contested, and has no Vulkan side. The user chose on 2026-10-25 to carry no
@@ -86,3 +86,5 @@ stays on the device's thread.
   `IllegalStateException`; on the UI thread, and through the "two newer
   pictures" rule, it reads as any other.
 - Zero-copy import stays open, upstream's to make possible.
+
+[ffmpeg-out]: https://github.com/DigitalSmile/goldberry/blob/a6d3aaededb60120f7d3658ddf3dfbf4202c5ca6/docs/ffmpeg-out.md

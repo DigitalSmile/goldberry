@@ -6,7 +6,7 @@
 
 ## Context
 
-Phase 5 of `ffmpeg-out.md` asked for a Vulkan Video provider. Where the
+Phase 5 of [`ffmpeg-out.md`][ffmpeg-out] asked for a Vulkan Video provider. Where the
 system has no decoder for a codec (a Linux without gst-libav or VA-API, a
 Windows without the HEVC extension), the GPU's video engine usually decodes it
 anyway, and Vulkan reaches that engine the same way on Linux and Windows. The
@@ -81,7 +81,7 @@ system decoders'.**
 
 ## Alternatives
 
-- **FFmpeg's hwaccel through `libavcodec`.** The point of `ffmpeg-out.md` is
+- **FFmpeg's hwaccel through `libavcodec`.** The point of [`ffmpeg-out.md`][ffmpeg-out] is
   that FFmpeg is not shipped.
 - **Importing the decoded image into SDL_GPU.** SDL imports no outside
   texture (ADR-0662), and the Vulkan device here is not SDL's. Copy-back is the
@@ -108,3 +108,5 @@ system decoders'.**
 - The native image's foreign metadata gains every Vulkan descriptor.
 - A field-coded H.264 picture, 4:2:2 or 4:4:4, more than 10 bits, an SVC or
   MVC stream are not decoded here; the ladder takes them elsewhere.
+
+[ffmpeg-out]: https://github.com/DigitalSmile/goldberry/blob/a6d3aaededb60120f7d3658ddf3dfbf4202c5ca6/docs/ffmpeg-out.md

@@ -2,8 +2,8 @@
 
 - **Status:** Accepted
 - **Date:** 2026-10-11
-- **Relates to:** `docs/css-plan.md` (CSS-24, CSS-25),
-  `docs/css-support-2026-10-10.md` §5
+- **Relates to:** the CSS conformance plan (CSS-24, CSS-25),
+  [`docs/css-support-2026-10-10.md`][css-support-2026-10-10] §5
 
 ## Context
 
@@ -59,3 +59,5 @@ three arms and longhands, `Paragraph.of(font, text, letter, word)`,
 `ShapedRun.withXAdvances`, the cache key, the renderer's seam, and tests
 (`SpacingTest`, `TextTransformTest`, `TextTransformRenderTest`, the
 conformance table).
+
+[css-support-2026-10-10]: https://github.com/DigitalSmile/goldberry/blob/a6d3aaededb60120f7d3658ddf3dfbf4202c5ca6/docs/css-support-2026-10-10.md

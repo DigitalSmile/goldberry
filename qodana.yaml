@@ -4,11 +4,9 @@
 
 # Qodana Community for JVM — docs/testing.md §2's advisory dashboard.
 #
-# Advisory, not a gate. The blocking analysis is Error Prone, NullAway, PMD and
-# ArchUnit, which run on every PR in `./gradlew check`; what this adds is
-# IntelliJ's inspection set, which is broader, noisier, and occasionally sees
-# something none of the others do. A quality gate on *new* issues only, so a
-# baseline of existing findings does not have to be cleared before it is useful.
+# Qodana runs IntelliJ inspections in a separate CI job. The severity gate
+# applies to new findings relative to the baseline. Gradle check runs
+# Error Prone, NullAway, PMD and ArchUnit separately.
 #
 # The workflow is `.github/workflows/qodana.yml`, and it is inert until a token
 # secret exists — see docs/testing.md §7.
@@ -29,8 +27,7 @@ profile:
   # Not `qodana.recommended`: this project already has four analysers, and the
   # recommended profile's overlap with them is most of it. `qodana.starter` is
   # the smaller set, which leaves the findings that are actually IntelliJ's own.
-  # The file is that profile with the changes docs/static-analysis-plan.md's
-  # triage asked for: `unused` on, owned resources off, one style opinion off.
+  # The profile enables unused declarations and configures resource ownership.
   path: tooling/config/qodana/profile.yaml
 
 # Fail the job on new problems of high severity, and only new ones. An existing

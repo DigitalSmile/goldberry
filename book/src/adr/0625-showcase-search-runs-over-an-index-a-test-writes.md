@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-10-11
-- **Relates to:** ADR-0624 (the shell); `docs/showcase-redesign.md`
+- **Relates to:** ADR-0624 (the shell); [`docs/showcase-redesign.md`][showcase-redesign]
 
 ## Context
 
@@ -54,3 +54,5 @@ commands over it.**
 - The native image declares `search/*.tsv` in the manual reachability file.
 - The Icons and Emoji screens keep their own per-sheet search; the palette
   finds the screens.
+
+[showcase-redesign]: https://github.com/DigitalSmile/goldberry/blob/a6d3aaededb60120f7d3658ddf3dfbf4202c5ca6/docs/showcase-redesign.md

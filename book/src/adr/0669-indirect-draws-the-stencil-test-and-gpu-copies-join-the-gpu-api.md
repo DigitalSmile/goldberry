@@ -6,7 +6,7 @@
 
 ## Context
 
-`docs/gpu-gaming-plan.md`'s phase 1 lists the SDL_GPU functions that a game
+[`docs/gpu-gaming-plan.md`][gpu-gaming-plan]'s phase 1 lists the SDL_GPU functions that a game
 needs once it has a lit cube, and that `libgoldberry` did not export: draws
 and dispatches whose counts come from a buffer, the stencil reference, blend
 constants, copies from texture to texture and from buffer to buffer, samplers
@@ -127,3 +127,5 @@ the test set's new files kept.
 - **Separate front and back stencil states.** Shadow volumes want them, but
   nothing here does yet. One state for both keeps the record small, and a
   second component can be added later without breaking the first.
+
+[gpu-gaming-plan]: https://github.com/DigitalSmile/goldberry/blob/a6d3aaededb60120f7d3658ddf3dfbf4202c5ca6/docs/gpu-gaming-plan.md

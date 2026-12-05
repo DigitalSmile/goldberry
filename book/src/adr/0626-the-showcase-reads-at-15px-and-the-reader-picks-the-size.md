@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-10-11
-- **Relates to:** ADR-0624 (the shell); `docs/showcase-redesign.md`
+- **Relates to:** ADR-0624 (the shell); [`docs/showcase-redesign.md`][showcase-redesign]
 
 ## Context
 
@@ -58,3 +58,5 @@ of the link on wide screens. A summary is held under 280 characters
 (`Summaries.LIMIT`), so a wide window gives it two lines at most, and the reason
 for the cap (a paragraph the eye cannot track across a maximized window) does
 not arise. Home's guide paragraph, which is longer prose, keeps its 760px.
+
+[showcase-redesign]: https://github.com/DigitalSmile/goldberry/blob/a6d3aaededb60120f7d3658ddf3dfbf4202c5ca6/docs/showcase-redesign.md

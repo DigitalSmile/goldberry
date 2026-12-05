@@ -6,7 +6,7 @@
 
 ## Context
 
-`docs/gpu-gaming-plan.md`'s D2 planned a software tier before there was a
+[`docs/gpu-gaming-plan.md`][gpu-gaming-plan]'s D2 planned a software tier before there was a
 hardware one: a bounding volume hierarchy (BVH) built in Java, traversed by
 an HLSL include in an application's own compute shaders, with
 `GB_RAYTRACE_HARDWARE` switching the include's body to `RayQuery`. That
@@ -163,3 +163,5 @@ and opens the other.
   the unchanged shipped DXIL was restored from the macOS build, and the four
   new hashes (three shaders and the include) were added to
   `shaders.properties` by hand.
+
+[gpu-gaming-plan]: https://github.com/DigitalSmile/goldberry/blob/a6d3aaededb60120f7d3658ddf3dfbf4202c5ca6/docs/gpu-gaming-plan.md

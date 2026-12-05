@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-10-11
-- **Relates to:** `docs/css-plan.md` (CSS-49), `docs/css-support-2026-10-10.md`
+- **Relates to:** the CSS conformance plan (CSS-49), [`docs/css-support-2026-10-10.md`][css-support-2026-10-10]
   §6; amends "a weight is a face" (the bundled-faces note on
   `assets.Asset`'s Inter entry and the guide's *Text*); native ABI 22 → 23
 
@@ -107,3 +107,5 @@ Done 2026-10-11: `TextAlign.JUSTIFY`, `TextJustify`, `Lettering.justify`,
 `font-variation-settings` arms, `Fonts.variableFor`/`axesFor`; `JustifyTest`,
 `InstancerTest`, `VariableFontTest`, `FontVariationValuesTest`,
 `ShippedFontsTest`, the conformance rows.
+
+[css-support-2026-10-10]: https://github.com/DigitalSmile/goldberry/blob/a6d3aaededb60120f7d3658ddf3dfbf4202c5ca6/docs/css-support-2026-10-10.md

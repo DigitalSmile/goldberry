@@ -1,22 +1,14 @@
 # Goldberry on the web — a plan
 
-Written 2026-11-21, before any code. This is W3.11 of
-[`gaps/goldberry-gaps-plan.md`](gaps/goldberry-gaps-plan.md), Tessera's T-31:
-Goldberry in a browser. The owner decided on 2026-11-08 (D15 there) that this
-gets a plan of its own, weighing TeaVM against a GWT-like compiler of the
-toolkit's own. It follows `gpu-gaming-plan.md`'s shape: what was found, the
-options, the decisions with a status, phases with exit criteria, risks, and a
-log.
-
-**This is a plan only. No code is written until the owner has read it and
-answered §5.** Each decision becomes an ADR when it is taken, parked in
-`docs/snapshot/adr/`.
+This plan addresses Tessera's request for a browser target. Evaluate existing
+Java-to-browser compilers and use a spike to check the native layer and browser
+event loop. Phase 0 awaits owner review of the proposed decisions in §5.
+[Downstream gaps](gaps/goldberry-gaps-plan.md#open-work)
 
 ## 1. Where things stand
 
-Read from the tree on 2026-11-21 (master at `5998561b`). Facts about other
-projects were checked on the web the same day; where a source was unclear the
-row says so.
+The compiler survey and measurements below describe the 2026-11-21 checkout
+(`5998561b`). Refresh its upstream and compatibility checks during the spike.
 
 ### The toolkit
 
@@ -25,12 +17,11 @@ row says so.
 | Language | Java 25 throughout: records, sealed interfaces, pattern `switch` (compiled to `SwitchBootstraps` `invokedynamic`), records' `toString`/`equals` (`ObjectMethods` `invokedynamic`), lambdas, string concatenation by `invokedynamic`. A browser compiler has to handle each of these bootstraps |
 | Threads | One UI thread. `EventLoop` has a virtual-thread executor for background work; `SingleInstance` starts a virtual thread; `ReentrantLock` is used in the GPU and media paths; Blend2D paints with worker threads when `threadCount` is above 1 |
 | The event loop | `EventLoop.run` **blocks**: `while (running) { drain; backend.pumpEvents(sink, timeout); timers; drain }`. A browser's main thread cannot block; it returns to the browser between callbacks |
-| Reflection | `bind.runtime.RuntimeBinding` binds `@Bind` fields and `@Action` methods reflectively. `:weaver` already writes the same bindings as direct code for GraalVM native image, and collects `@Markup` widgets into a catalogue at build time. Closed-world compilers need exactly that |
-| Services | `ServiceLoader` in 8 files of `:core` (the emoji face, the compositor, and others) |
-| Backends | `Backend`/`BackendWindow` (`core` `render`) is an SPI. `Sdl3Backend` and `HeadlessBackend` implement it; `HeadlessBackend` proves a backend without SDL can run the whole toolkit. A backend with no popup windows is allowed: `HostedWindow` falls back to the overlay layer when `createPopup` answers empty |
-| Coupling to `:natives` | `:core` imports `dev.goldberry.natives.*` in 36 files: `blend2d` 35 imports, `sdl` 32, `desktop` 11, `yoga` 9, `harfbuzz` 5, `webview` 3, `webp` 2, `platform` 2, `glib` 1. `:widgets` imports none. `:html` 5 (md4c). `:gpu` 56, and `:media` binds its own library in 103 files |
-| Native libraries | `libgoldberry` (13 MB on Linux x64): SDL 3.4.18, Blend2D with AsmJit, HarfBuzz, Yoga, libwebp, md4c and the shim, all reached by FFM (`java.lang.foreign`). `libgoldberry-webview` (webview/webview). `libgoldberry-media` (dav1d, libvpx, Opus, Vorbis, FLAC, minimp3, libyuv) |
-| Sizes | `goldberry-core` jar 3.4 MB, 2.4 MB of it the five bundled font files. `goldberry-widgets` 1.5 MB, `goldberry-emoji` 2.9 MB, `goldberry-html` 0.26 MB |
+| Reflection | `bind.runtime.RuntimeBinding` binds `@Bind` fields and `@Action` methods reflectively. `:native:weaver` already writes the same bindings as direct code for GraalVM native image, and collects `@Markup` widgets into a catalogue at build time. Closed-world compilers need exactly that |
+| Services | Core discovers providers for the emoji font, window compositor and other APIs through `ServiceLoader`. The browser build needs an explicit provider set. |
+| Backends | `Backend`/`BackendWindow` (`core` `render.window`) is an SPI. `Sdl3Backend` and `HeadlessBackend` implement it; `HeadlessBackend` proves a backend without SDL can run the whole toolkit. A backend with no popup windows is allowed: `HostedWindow` falls back to the overlay layer when `createPopup` answers empty |
+| Coupling to the desktop bindings | Core depends on the native rendering, layout, text and desktop bindings in `:native:libgoldberry`. HTML uses md4c through those bindings. The GPU and media modules keep their native dependencies optional. |
+| Native libraries | `libgoldberry`: SDL3, Blend2D with AsmJit, HarfBuzz, Yoga, libwebp, md4c and the shim, all reached by FFM (`java.lang.foreign`). `libgoldberry-webview` (webview/webview). `libgoldberry-media` (dav1d, libvpx, Opus, Vorbis, FLAC, minimp3, Theora, libyuv) |
 
 **Java has no FFM in a browser** under any of the compilers below. So every
 `dev.goldberry.natives` class that `:core` touches needs a second
@@ -63,7 +54,7 @@ implementation, and the question is what it calls.
 2. **The native layer in WebAssembly**: Blend2D, HarfBuzz, Yoga, libwebp and
    md4c built with Emscripten into one module, so a widget paints the same
    pixels in a browser as on the desktop (D2).
-3. **A second implementation of the `:natives` types `:core` uses**, over
+3. **A second implementation of the `dev.goldberry.natives` types `:core` uses**, over
    that module, with the same Java API, so `:core` and `:widgets` compile
    unchanged (D3).
 4. **A browser backend**: one `<canvas>` per window, DOM events in, the frame
@@ -75,7 +66,7 @@ implementation, and the question is what it calls.
 
 **Not in this plan**, so it is not rediscovered:
 
-- `:gpu` (SDL_GPU), `:media` (its codecs), the web view, the tray, the
+- `:optional:gpu` (SDL_GPU), `:optional:media` (its codecs), the web view, the tray, the
   keychain, global shortcuts, drag-out, desktop notifications, single-instance
   locking, file-system paths. A browser has its own versions of some of these
   (WebGPU, WebCodecs, the Notification API, the File System Access API); each
@@ -92,7 +83,7 @@ FFM's `MethodHandle` downcalls become imports from the Emscripten module:
 TeaVM's JSO (`@JSBody`, imports in Wasm GC) or Web Image's JS interop. The
 binding classes (`*Calls` holders in `dev.goldberry.natives.*.calls`) are
 generated today; a second generator writes their web twins from the same
-symbol list (`natives/src/main/cmake/exports/goldberry.symbols`).
+symbol list (`native/libgoldberry/src/main/cmake/exports/goldberry.symbols`).
 
 Memory is the hard part. Wasm GC objects (the Java heap) and the C libraries'
 linear memory are different memories. Whatever crosses has to live in linear
@@ -158,7 +149,7 @@ and catalogue output used instead of `RuntimeBinding`. Exit: `:core` and
 
 ### Phase 2 — the native layer
 
-The Emscripten build as a superbuild target of its own (`natives/src/main/wasm`),
+The Emscripten build as a superbuild target of its own (proposed under `native/libgoldberry/src/main/wasm`),
 the generator for the web twins of the `*Calls` classes, and a `natives-web`
 artifact. Exit: `:core`'s text and paint tests that need no window pass in a
 headless browser.
@@ -205,7 +196,7 @@ goldens serve both. (b) only if the spike's pixels are far off.
 types, implemented over the Emscripten module; `:core` unchanged. (b) An
 interface layer inside `:core` over the native types, implemented twice.
 **Recommendation: (a).** `:core`'s 36 importing files stay as they are, and the
-FFM boundary rule (FFM only in `:natives`) keeps its meaning.
+FFM boundary rule (FFM confined to the native implementation) keeps its meaning.
 
 ### D4. The event loop (proposed: (a))
 
@@ -224,7 +215,7 @@ are an option for later, not a requirement.
 
 ### D6. Which modules (proposed)
 
-In: `:common`, `:core`, `:widgets`, `:html` (md4c in the same Wasm module),
+In: `:common`, `:core`, `:widgets`, `:optional:html` (md4c in the same Wasm module),
 `:emoji`. Out: everything in §2's "not" list. A widget that needs an out module
 answers as it does on a desktop without the feature: refused with a message.
 
@@ -259,8 +250,7 @@ headless Firefox here is the snap, which has refused beside an open session.
 
 ## 7. Documents kept in step
 
-- `gaps/goldberry-gaps-plan.md` §8 and §10, and `gaps/answers-tessera.md`
-  G-31.
+- [Downstream gaps](gaps/goldberry-gaps-plan.md#open-work).
 - `docs/snapshot/adr/` for D1–D8 as they are taken.
 - `ARCHITECTURE.md`'s module map, if `natives-web` is made.
 
@@ -277,7 +267,7 @@ headless Firefox here is the snap, which has refused beside an open session.
 
 - **2026-11-21.** Plan written from the tree at `5998561b`, with the
   compilers' status checked on the web. What shapes it: FFM is absent in every
-  browser compiler, so `:natives` needs a second implementation over a Wasm
+  browser compiler, so the native bindings need a second implementation over a Wasm
   build of the same C libraries; `EventLoop.run` blocks, which a page cannot;
   and the weaver already produces the closed-world bindings that TeaVM and Web
   Image both need. No code until the owner has read this.

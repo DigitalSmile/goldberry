@@ -1,6 +1,6 @@
 # ADR-0723: A camera decodes Motion JPEG with the rasterizer's decoder
 
-- **Status:** Accepted, as phase 4b of `docs/camera-and-mic.md` (W3.4,
+- **Status:** Accepted, as phase 4b of [`docs/camera-and-mic.md`][camera-and-mic] (W3.4,
   Tessera's T-05). Takes D4 (d); amends ADR-0722's decision 4 and its MJPG
   consequence.
 - **Date:** 2026-11-22
@@ -74,3 +74,5 @@ no failure: a median of 4.7 ms for a 1280×720 frame and 11.6 ms for a
   it is not needed at these sizes.
 - The pixels were checked against libjpeg's own decode only through the
   fixture's bar colours, within quantisation, not pixel by pixel.
+
+[camera-and-mic]: https://github.com/DigitalSmile/goldberry/blob/a6d3aaededb60120f7d3658ddf3dfbf4202c5ca6/docs/camera-and-mic.md

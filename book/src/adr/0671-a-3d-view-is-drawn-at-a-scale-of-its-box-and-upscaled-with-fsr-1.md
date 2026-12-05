@@ -6,7 +6,7 @@
 
 ## Context
 
-`docs/gpu-gaming-plan.md`'s phase 5 asks for the setting a game's options
+[`docs/gpu-gaming-plan.md`][gpu-gaming-plan]'s phase 5 asks for the setting a game's options
 screen calls "render scale": draw fewer pixels than the window has and bring
 them up to its size, buying frame rate for sharpness. The plan names two
 upscalers: bilinear, and AMD FidelityFX Super Resolution 1 (FSR 1), whose
@@ -123,3 +123,5 @@ shipped bytecode is a port of AMD's arithmetic.
   AMD recommends, `log2(factor)` below zero. `Canvas3dTarget` does not carry the
   scale; a renderer that wants the bias knows the scale it set. Temporal
   upscalers (FSR 2/3, DLSS, XeSS) stay out of the plan, as it says.
+
+[gpu-gaming-plan]: https://github.com/DigitalSmile/goldberry/blob/a6d3aaededb60120f7d3658ddf3dfbf4202c5ca6/docs/gpu-gaming-plan.md

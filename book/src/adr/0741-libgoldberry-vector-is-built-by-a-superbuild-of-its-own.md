@@ -8,7 +8,7 @@
 ## Context
 
 ADR-0740 put ThorVG in a library of its own, shipped as `goldberry-vector`'s
-`natives-<target>` classifiers. Phase 1 of `docs/vector-svg.md` builds it, loads
+`natives-<target>` classifiers. Phase 1 of [`docs/vector-svg.md`][vector-svg] builds it, loads
 it and draws a document through the bare bindings, with nothing above them yet.
 
 Two facts surfaced while building it. ThorVG's static build defines
@@ -58,3 +58,5 @@ library. And D6 asked for the cost of SIMD off on x64 to be measured.
   `goldberry-vector` natives until then.
 - Should ThorVG gain run-time SIMD dispatch, D6 can be revisited by changing
   `auto` in the superbuild alone.
+
+[vector-svg]: https://github.com/DigitalSmile/goldberry/blob/a6d3aaededb60120f7d3658ddf3dfbf4202c5ca6/docs/vector-svg.md

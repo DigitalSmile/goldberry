@@ -1,7 +1,7 @@
 # ADR-0712: Rasters paint where the GPU copies from, where measuring says so
 
 - **Status:** Accepted, as the plan for W3.10 of the downstream gaps plan
-  (Tessera's T-30, owner's D16). Nothing is built yet; `docs/zero-copy-tiles.md`
+  (Tessera's T-30, owner's D16). Nothing is built yet; [`docs/zero-copy-tiles.md`][zero-copy-tiles]
   holds the phases.
 - **Date:** 2026-11-21
 - **Relates to:** ADR-0478 (the GPU API this extends), ADR-0662 (video
@@ -75,7 +75,7 @@ On Direct3D 12 they still take SDL's realignment, as before.
 
 ## Amendment, 2026-11-22: phase 0's numbers
 
-Measured on the GTX 1660 Ti and on lavapipe (`docs/zero-copy-tiles.md`,
+Measured on the GTX 1660 Ti and on lavapipe ([`docs/zero-copy-tiles.md`][zero-copy-tiles],
 phase 0). D6 is on for Vulkan on both:
 
 - (1) The 4K whole-frame upload stage in place is 0.17 and 0.07 ms, against
@@ -137,3 +137,5 @@ Built. A composited window lends its frame from upload memory where the
 device's check says so (ADR-0731), and `RasterTexture` keeps an application's
 texture in step with its raster, its copy recorded in the application's frame
 and the next paint waiting on that frame (ADR-0732). D1 to D6 stand as taken.
+
+[zero-copy-tiles]: https://github.com/DigitalSmile/goldberry/blob/a6d3aaededb60120f7d3658ddf3dfbf4202c5ca6/docs/zero-copy-tiles.md

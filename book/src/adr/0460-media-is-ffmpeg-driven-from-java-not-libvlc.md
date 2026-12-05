@@ -9,7 +9,7 @@ Superseded by [ADR-0651](0651-media-decodes-with-the-reference-codecs-bound-dire
 It superseded the engine choice in `docs/content-widgets.md` §8, which
 named libVLC and gated the module on a media document. That document is
 `docs/goldberry-media.md`. This record is its §11, made a decision. The work is
-tracked in `docs/media-plan.md`.
+tracked in [`docs/media-plan.md`][media-plan].
 
 ## Context
 
@@ -84,3 +84,5 @@ Pinned at FFmpeg `n8.1.3` and dav1d `1.5.4` in `gradle/libs.versions.toml`.
   lets segment selection, and so adaptive bitrate, be ours.
 - Moving the FFmpeg pin means re-reading the struct table. The layout probe fails
   the build until it has been re-read.
+
+[media-plan]: https://github.com/DigitalSmile/goldberry/blob/a6d3aaededb60120f7d3658ddf3dfbf4202c5ca6/docs/media-plan.md

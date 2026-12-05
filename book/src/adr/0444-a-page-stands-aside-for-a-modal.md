@@ -28,7 +28,7 @@ answer, and the user can neither see the question nor reach the buttons. The
 application looks broken, and the only way out is a key the user has no reason
 to guess.
 
-`docs/dialog-over-web-view.md` is the survey. Four options were looked at, and
+[`docs/dialog-over-web-view.md`][dialog-over-web-view] is the survey. Four options were looked at, and
 the table that decides it is which platform each one holds on — remembering that
 Wayland embeds nothing at all, so the problem exists on X11, and would exist on
 Windows and macOS once `goldberry_webview_create_embedded` has branches for
@@ -101,7 +101,7 @@ not merely deferred:
   most-used overlay in the toolkit, to fix one widget on one platform.
 
 **An offscreen engine**, which dissolves this and every other item on ADR-0442's
-list at once, is `docs/servo-web-view-plan.md` and is not started. It is a reason
+list at once, is [`docs/servo-web-view-plan.md`][servo-web-view-plan] and is not started. It is a reason
 to keep this small, not a reason to wait: a dialog over a page is wanted now, and
 if Servo lands this is deleted along with the embedding path it belongs to.
 
@@ -148,9 +148,12 @@ non-OpenGL window on X11 — which would mean every Goldberry menu, dropdown and
 tooltip has opaque square corners on an X11 session today, `Popup`'s
 `frame.fill(0x00000000)` notwithstanding. Wayland honours the flag, which is
 consistent with nobody having noticed. It is recorded in
-`docs/dialog-over-web-view.md` §7 as U1, it is a screenshot to confirm, and it
+[`docs/dialog-over-web-view.md`][dialog-over-web-view] §7 as U1, it is a screenshot to confirm, and it
 is a separate defect from this one.
 
 [ADR-0176]: 0176-a-dialog-is-a-widget-and-showing-one-is-not.md
 [ADR-0441]: 0441-a-web-page-is-a-window-not-a-box.md
 [ADR-0442]: 0442-a-page-is-a-child-window-where-the-window-system-allows-one.md
+
+[dialog-over-web-view]: https://github.com/DigitalSmile/goldberry/blob/a6d3aaededb60120f7d3658ddf3dfbf4202c5ca6/docs/dialog-over-web-view.md
+[servo-web-view-plan]: https://github.com/DigitalSmile/goldberry/blob/1fb3555903e7d0bcd3ccb0f73fe269201ce78f8f/docs/servo-web-view-plan.md

@@ -4,8 +4,8 @@ Date: 2026-09-25
 
 ## Status
 
-Accepted. Closes `docs/gpu-plan.md`'s phase 6 measurement and
-`docs/media-plan.md` phase 5's exit criterion: "4K60 VP9 without dropped frames
+Accepted. Closes [`docs/gpu-plan.md`][gpu-plan]'s phase 6 measurement and
+[`docs/media-plan.md`][media-plan] phase 5's exit criterion: "4K60 VP9 without dropped frames
 on GPU present". It refines
 [ADR-0463](0463-video-is-converted-as-it-is-decoded-and-paced-by-the-picture.md)'s
 smoothing of the SDL sink, and
@@ -143,3 +143,6 @@ run of three.
 - **A regression test for the race.** It reads the position while a sink lingers
   a millisecond after each write. It fails 3 of 3 runs without the lock and
   passes with it.
+
+[gpu-plan]: https://github.com/DigitalSmile/goldberry/blob/a6d3aaededb60120f7d3658ddf3dfbf4202c5ca6/docs/gpu-plan.md
+[media-plan]: https://github.com/DigitalSmile/goldberry/blob/a6d3aaededb60120f7d3658ddf3dfbf4202c5ca6/docs/media-plan.md

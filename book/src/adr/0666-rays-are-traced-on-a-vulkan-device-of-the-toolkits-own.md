@@ -14,7 +14,7 @@ pipelines; its FAQ calls them "not in the 'never' category" and "definitely not
 since 3.4 is `SDL_GPUVulkanOptions`, which can turn the ray-tracing extensions on
 in its own device — and nothing outside SDL can then reach that device.
 
-`docs/gpu-gaming-plan.md` (2026-10-25) weighed three ways to the hardware:
+[`docs/gpu-gaming-plan.md`][gpu-gaming-plan] (2026-10-25) weighed three ways to the hardware:
 
 - **(a)** an SDL patch exposing the Vulkan handles, with the extensions turned on
   through `SDL_GPUVulkanOptions`;
@@ -118,3 +118,5 @@ into SDL's textures.**
 - **(c) Waiting.** No hardware ray tracing for an unknown time.
 - **Inline ray queries.** Would let a future SDL path share the shaders, but do
   not run on this machine's GPU, and gain nothing on a device of our own.
+
+[gpu-gaming-plan]: https://github.com/DigitalSmile/goldberry/blob/a6d3aaededb60120f7d3658ddf3dfbf4202c5ca6/docs/gpu-gaming-plan.md

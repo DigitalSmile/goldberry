@@ -4,7 +4,7 @@ Date: 2026-09-24
 
 ## Status
 
-Accepted. `docs/gpu-plan.md`'s phase 3, and D3 on macOS. It corrects D5.
+Accepted. [`docs/gpu-plan.md`][gpu-plan]'s phase 3, and D3 on macOS. It corrects D5.
 Its default policy (`auto`, compositing nothing until GPU layers exist) is
 superseded by ADR-0480: windows are composited by default. Its rule that a
 window with an embedded page stays on the CPU is amended by
@@ -16,7 +16,7 @@ the window keeps the GPU.
 Phase 3 makes a window present through the GPU. The window's painted frame
 is uploaded, damage only, as a texture, then composited onto the window's
 swapchain. Phase 0 measured the switch on macOS: it is reliable and cheap, and
-compositing costs less CPU than the window surface (`docs/gpu-plan.md` §4.1).
+compositing costs less CPU than the window surface ([`docs/gpu-plan.md`][gpu-plan] §4.1).
 
 The two halves live in different modules:
 
@@ -131,3 +131,5 @@ composited window is one that is asked to be.
   the backend end to end under `offscreen`.
 - **Native image.** An image needs the service registered for `ServiceLoader`.
   That is phase 7's native-image row.
+
+[gpu-plan]: https://github.com/DigitalSmile/goldberry/blob/a6d3aaededb60120f7d3658ddf3dfbf4202c5ca6/docs/gpu-plan.md

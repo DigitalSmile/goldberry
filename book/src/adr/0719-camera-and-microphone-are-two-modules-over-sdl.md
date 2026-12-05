@@ -1,6 +1,6 @@
 # ADR-0719: Camera and microphone are two modules over SDL, and Linux counts two pulls
 
-- **Status:** Accepted. The decisions of `docs/camera-and-mic.md` (W3.4,
+- **Status:** Accepted. The decisions of [`docs/camera-and-mic.md`][camera-and-mic] (W3.4,
   Tessera's T-05), and its phase 1, the SDL surface. Phases 2–6 build on it.
 - **Date:** 2026-11-21
 - **Relates to:** ADR-0190 (content modules), ADR-0191 (the tray's SDL
@@ -95,3 +95,5 @@ latency, which is common to both and is not the player's.
   containers and the build check, so shipped libraries are unchanged until then.
 - A real camera is tested where there is one (`SdlCameraLiveTest`, skipped in
   CI and on macOS); recording is tested on SDL's `disk` driver.
+
+[camera-and-mic]: https://github.com/DigitalSmile/goldberry/blob/a6d3aaededb60120f7d3658ddf3dfbf4202c5ca6/docs/camera-and-mic.md

@@ -13,7 +13,7 @@ FFmpeg used to stand between the two, with its own parsers' checks and
 decades of fuzzing. Now nothing does, and a media file is untrusted input:
 a download, a stream, an attachment.
 
-`ffmpeg-out.md` §8 named the risk ("allocator misuse = silent memory
+[`ffmpeg-out.md`][ffmpeg-out] §8 named the risk ("allocator misuse = silent memory
 corruption") and its mitigation ("allocator fuzz test + ASan lane in CI for
 natives"), and neither was built. dav1d's picture allocator is left at its
 default, so the risk that remains is not an allocator of ours; it is
@@ -177,3 +177,5 @@ check stays on.
   sequence header can ask for a picture of up to 65536 × 65536 and its memory.
   No fixture mutation reached it; bounding it is a decision about the largest
   video a player accepts, and is left to make on purpose.
+
+[ffmpeg-out]: https://github.com/DigitalSmile/goldberry/blob/a6d3aaededb60120f7d3658ddf3dfbf4202c5ca6/docs/ffmpeg-out.md

@@ -2,8 +2,8 @@
 
 - **Status:** Accepted
 - **Date:** 2026-10-11
-- **Relates to:** `docs/css-plan.md` (CSS-01, CSS-23), ADR-0606,
-  `docs/css-support-2026-10-10.md` §1
+- **Relates to:** the CSS conformance plan (CSS-01, CSS-23), ADR-0606,
+  [`docs/css-support-2026-10-10.md`][css-support-2026-10-10] §1
 
 ## Context
 
@@ -54,3 +54,5 @@ nested rule is an ordinary `StyleRule`.**
 Done 2026-10-11: `CssParser.block`, `nestedRule`, `nestedSelectorList`,
 `spliced` and `mediaCondition`; tests (`NestingTest`, `LenientParseTest`, the
 conformance table).
+
+[css-support-2026-10-10]: https://github.com/DigitalSmile/goldberry/blob/a6d3aaededb60120f7d3658ddf3dfbf4202c5ca6/docs/css-support-2026-10-10.md

@@ -1,6 +1,6 @@
 # ADR-0704: A field takes formatting
 
-- **Status:** Accepted, as D3 and D4 of `docs/rich-text-input.md` (taken as
+- **Status:** Accepted, as D3 and D4 of [`docs/rich-text-input.md`][rich-text-input] (taken as
   recommended on 2026-11-14).
 - **Date:** 2026-11-14
 - **Relates to:** ADR-0703 (text carries marks), ADR-0697 (rich text that
@@ -58,3 +58,5 @@ history starts again.
   `Ctrl+Z`, `Ctrl+I` for what is typed next, the `mark` nodes, growing to
   `max-rows` and wrapping at the width, following a bound value, read-only,
   the semantics, and markup.
+
+[rich-text-input]: https://github.com/DigitalSmile/goldberry/blob/a6d3aaededb60120f7d3658ddf3dfbf4202c5ca6/docs/rich-text-input.md

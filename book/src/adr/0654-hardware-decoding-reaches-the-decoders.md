@@ -20,7 +20,7 @@ that honours it", which no provider could.
 
 Nobody noticed because today no track has two candidates: the royalty-free
 codecs go to the built-in decoders, the patented ones to the system's. It
-starts to matter when the system decoders take AV1 and VP9 (`ffmpeg-out.md`
+starts to matter when the system decoders take AV1 and VP9 ([`ffmpeg-out.md`][ffmpeg-out]
 phase 4), when an application brings a hardware decoder, and whenever an
 application offers what every player offers: "disable hardware
 acceleration", for a driver that draws garbage or fails mid-stream.
@@ -47,7 +47,7 @@ acceleration", for a driver that draws garbage or fails mid-stream.
   false, which asks for Apple's software decoder.
 - **Media Foundation** needs nothing: its provider enumerates the synchronous
   software transforms and hands them no Direct3D device. Decoding on the GPU
-  there comes with importing its surfaces (`ffmpeg-out.md` phase 4), and will
+  there comes with importing its surfaces ([`ffmpeg-out.md`][ffmpeg-out] phase 4), and will
   read the setting then.
 - `AUTO` is unchanged: each system chooses, the video engine first where it
   has one.
@@ -75,3 +75,5 @@ acceleration", for a driver that draws garbage or fails mid-stream.
   opens it, `OFF` opens `avdec_h264` and decodes every picture);
   VideoToolbox's half is tested by the macOS lane, bit for bit against the
   same reference as the hardware path.
+
+[ffmpeg-out]: https://github.com/DigitalSmile/goldberry/blob/a6d3aaededb60120f7d3658ddf3dfbf4202c5ca6/docs/ffmpeg-out.md

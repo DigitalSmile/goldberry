@@ -8,7 +8,7 @@
 
 ## Context
 
-Phase 2 of `docs/vector-svg.md` puts a type an application can hold over the
+Phase 2 of [`docs/vector-svg.md`][vector-svg] puts a type an application can hold over the
 bindings of ADR-0741: a document parsed once and drawn at any size into an
 `Image`, with `currentColor` given from outside (D3), limits for documents
 nobody trusts, and one owner of ThorVG's engine.
@@ -87,3 +87,5 @@ Three facts from ThorVG v1.1.4's source shaped it:
   had it for `svg-view`.
 - Whether parallel canvases are safe without the lock stays a question for a
   benchmark before the lock is narrowed.
+
+[vector-svg]: https://github.com/DigitalSmile/goldberry/blob/a6d3aaededb60120f7d3658ddf3dfbf4202c5ca6/docs/vector-svg.md

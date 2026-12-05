@@ -4,7 +4,7 @@ Date: 2026-09-25
 
 ## Status
 
-Accepted. `docs/gpu-plan.md`'s phase 5, built on ADR-0481's GPU layers.
+Accepted. [`docs/gpu-plan.md`][gpu-plan]'s phase 5, built on ADR-0481's GPU layers.
 
 ## Context
 
@@ -153,3 +153,5 @@ showcase's resources, loaded with `ShaderCode.load`, and checked fresh by
 - **The GPU tab's notice needs a window**, so no golden shows it.
 - **Not tested:** the device-loss path. A renderer disposed and initialised
   again on a new device is tested; a device lost mid-run is phase 7's.
+
+[gpu-plan]: https://github.com/DigitalSmile/goldberry/blob/a6d3aaededb60120f7d3658ddf3dfbf4202c5ca6/docs/gpu-plan.md

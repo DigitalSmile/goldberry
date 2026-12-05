@@ -7,7 +7,7 @@
 
 ## Context
 
-Phase 5 of `docs/vector-svg.md`: libgoldberry-vector had been built only on
+Phase 5 of [`docs/vector-svg.md`][vector-svg]: libgoldberry-vector had been built only on
 the machine it was written on. A release of goldberry-vector refuses to publish
 without a library for each of the four targets (`vector/build.gradle`), and the
 showcase's native image had never seen the module. The plan asked for "the
@@ -75,3 +75,5 @@ both libraries required, using the artifacts that go into the classifiers.
   sanitizer lane; the cache keeps a rebuild to the library itself.
 - The showcase release image grows by the library (about 490 KB on
   linux-x64) and its metadata, and draws SVG.
+
+[vector-svg]: https://github.com/DigitalSmile/goldberry/blob/a6d3aaededb60120f7d3658ddf3dfbf4202c5ca6/docs/vector-svg.md

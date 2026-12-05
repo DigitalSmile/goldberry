@@ -4,7 +4,7 @@ Date: 2026-09-24
 
 ## Status
 
-Accepted. The first decisions of M4 (`docs/gpu-plan.md`): D6 as built, and
+Accepted. The first decisions of M4 ([`docs/gpu-plan.md`][gpu-plan]): D6 as built, and
 what phase 1 found about where a GPU device can exist. Amends
 [ADR-0280](0280-natives-exports-to-core-and-to-nobody-else.md) as
 [ADR-0461](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0461-a-media-engine-binds-its-own-libraries.md) did.
@@ -107,3 +107,5 @@ of `check`.
   GPU-capable driver. The CPU goldens keep `dummy` and `Offscreen`, unchanged.
 - The size gate needs no allowance for GPU exports on macOS. Linux and Windows
   are measured when their builds run.
+
+[gpu-plan]: https://github.com/DigitalSmile/goldberry/blob/a6d3aaededb60120f7d3658ddf3dfbf4202c5ca6/docs/gpu-plan.md

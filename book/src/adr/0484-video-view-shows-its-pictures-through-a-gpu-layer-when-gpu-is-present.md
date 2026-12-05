@@ -4,7 +4,7 @@ Date: 2026-09-25
 
 ## Status
 
-Accepted. `docs/gpu-plan.md`'s phase 6 (media phase 4, GPU present): the
+Accepted. [`docs/gpu-plan.md`][gpu-plan]'s phase 6 (media phase 4, GPU present): the
 video layer, the parity tests and the first rung of the fallback ladder. It
 builds on ADR-0481's GPU layers and ADR-0483's frame queue of planes. It
 corrects [ADR-0477](0477-the-gpu-composites-with-sdl-gpu-directly.md)'s
@@ -172,3 +172,5 @@ held to `PlanesReference`, a Java model of the same sampling and conversion:
   the stream says. MPEG-2, H.264 and HEVC content sited left is a quarter of a
   chroma texel off on both, identically. Carrying `AVFrame.chroma_location`
   through the frame contract would fix both paths together.
+
+[gpu-plan]: https://github.com/DigitalSmile/goldberry/blob/a6d3aaededb60120f7d3658ddf3dfbf4202c5ca6/docs/gpu-plan.md

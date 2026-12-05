@@ -6,7 +6,7 @@
 
 ## Context
 
-`ffmpeg-out.md` §5 left one escape hatch for the codecs the published natives
+[`ffmpeg-out.md`][ffmpeg-out] §5 left one escape hatch for the codecs the published natives
 deliberately do not build: a provider that runs an `ffmpeg` the user installed
 and reads raw frames back over a pipe, with nothing linked, built or shipped.
 The system decoders cover H.264, HEVC, AAC, AC-3 and E-AC-3 where the system
@@ -93,3 +93,5 @@ Foundation is off without its property.
   short audio track whose every packet was sent before `ffmpeg` died fails
   the playback rather than moving on; the video thread falls back there and
   decodes the tail again from its keyframe.
+
+[ffmpeg-out]: https://github.com/DigitalSmile/goldberry/blob/a6d3aaededb60120f7d3658ddf3dfbf4202c5ca6/docs/ffmpeg-out.md

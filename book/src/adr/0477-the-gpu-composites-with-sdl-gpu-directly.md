@@ -4,7 +4,7 @@ Date: 2026-09-24
 
 ## Status
 
-Accepted. D1 of `docs/gpu-plan.md`, taken on phase 0's measurements. The
+Accepted. D1 of [`docs/gpu-plan.md`][gpu-plan], taken on phase 0's measurements. The
 colour half of media phase 4 (GPU present) is built here. Its chroma siting
 is corrected by [ADR-0484](0484-video-view-shows-its-pictures-through-a-gpu-layer-when-gpu-is-present.md):
 swscale centres chroma rather than siting it left, and the shaders now do
@@ -77,3 +77,5 @@ buffers, readback through the same device, and one abstraction for the UI,
   still phase 6's to show, with real pictures. What is shown here is parity with
   the arithmetic swscale implements, for flat colour and one chroma edge.
 - Lavapipe waits for the GPU lane; D3D12 for a Windows host.
+
+[gpu-plan]: https://github.com/DigitalSmile/goldberry/blob/a6d3aaededb60120f7d3658ddf3dfbf4202c5ca6/docs/gpu-plan.md

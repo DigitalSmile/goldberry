@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-10-11
-- **Relates to:** `docs/css-plan.md` (CSS-10, CSS-11), `docs/css-support-2026-10-10.md`
+- **Relates to:** the CSS conformance plan (CSS-10, CSS-11), [`docs/css-support-2026-10-10.md`][css-support-2026-10-10]
   §4
 
 ## Context
@@ -59,3 +59,5 @@ Done 2026-10-11: `Display` and `Presence` in `dev.goldberry.layout`, the
 `display` and `aspect-ratio` arms, `Box.aspectRatio` applied in
 `RenderObject`, the renderer and router changes, and tests (`DisplayTest`,
 `AspectRatioTest`, `PropertiesTest`, the conformance table).
+
+[css-support-2026-10-10]: https://github.com/DigitalSmile/goldberry/blob/a6d3aaededb60120f7d3658ddf3dfbf4202c5ca6/docs/css-support-2026-10-10.md

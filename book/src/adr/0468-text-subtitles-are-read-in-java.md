@@ -4,7 +4,7 @@ Date: 2026-09-23
 
 ## Status
 
-Accepted. Phase 7 of `goldberry-media` (`docs/media-plan.md`): the subtitles of
+Accepted. Phase 7 of `goldberry-media` ([`docs/media-plan.md`][media-plan]): the subtitles of
 `docs/goldberry-media.md` §6.
 
 ## Context
@@ -66,3 +66,5 @@ subtitles, has none.
 - A cue that started before the keyframe a choice seeks to is not read until the
   source is sought back past it; the next cue shows on time.
 - New golden `media-player-subtitles`; no other golden changed.
+
+[media-plan]: https://github.com/DigitalSmile/goldberry/blob/a6d3aaededb60120f7d3658ddf3dfbf4202c5ca6/docs/media-plan.md

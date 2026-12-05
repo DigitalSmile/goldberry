@@ -4,7 +4,7 @@ Date: 2026-09-23
 
 ## Status
 
-Accepted. Phase 6 of `goldberry-media` (`docs/media-plan.md`), building
+Accepted. Phase 6 of `goldberry-media` ([`docs/media-plan.md`][media-plan]), building
 `docs/goldberry-media.md` §4 and scenarios S3 and S6.
 
 ## Context
@@ -114,3 +114,5 @@ and duration.
   alone.
 - The seek bar did not draw `bufferedRanges` at first: `slider` in `:widgets`
   had no second range to show. ADR-0466 gave it one.
+
+[media-plan]: https://github.com/DigitalSmile/goldberry/blob/a6d3aaededb60120f7d3658ddf3dfbf4202c5ca6/docs/media-plan.md

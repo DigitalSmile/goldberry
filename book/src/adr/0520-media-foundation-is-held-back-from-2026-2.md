@@ -6,7 +6,7 @@
   [ADR-0489](0489-linux-and-windows-platform-decoders-are-gstreamer-and-media-foundation.md),
   [ADR-0493](0493-the-platform-decoders-are-part-of-media.md),
   [ADR-0495](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0495-media-is-published-and-snapshots-publish-again.md),
-  `docs/releasing.md`, `docs/media-plan.md`
+  `docs/releasing.md`, [`docs/media-plan.md`][media-plan]
 
 ## Context
 
@@ -66,3 +66,5 @@ asked for.**
 - Turning them on by default needs the three faults above fixed, the provider to
   claim only the codecs `MFTEnumEx` finds, and the Windows Media job to run them
   with `-Pgoldberry.platform.required=true` again.
+
+[media-plan]: https://github.com/DigitalSmile/goldberry/blob/a6d3aaededb60120f7d3658ddf3dfbf4202c5ca6/docs/media-plan.md

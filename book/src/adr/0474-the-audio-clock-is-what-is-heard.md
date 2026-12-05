@@ -4,7 +4,7 @@ Date: 2026-09-24
 
 ## Status
 
-Accepted. Closes the "− device latency" correction in `docs/media-plan.md`,
+Accepted. Closes the "− device latency" correction in [`docs/media-plan.md`][media-plan],
 open since phase 3. SDL's buffers are counted in typical pulls, the median of the last fifteen, since ADR-0485: two pulls seen at once no longer double the latency.
 
 ## Context
@@ -100,3 +100,5 @@ Two consequences had to be designed:
   is the platform's, and nothing reports what became of it.
 - Every clock reading now reads the sink's latency: a synchronized read of two
   numbers, with the system asked only from the audio thread.
+
+[media-plan]: https://github.com/DigitalSmile/goldberry/blob/a6d3aaededb60120f7d3658ddf3dfbf4202c5ca6/docs/media-plan.md

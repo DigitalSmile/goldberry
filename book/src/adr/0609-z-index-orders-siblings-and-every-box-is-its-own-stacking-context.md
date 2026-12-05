@@ -2,8 +2,8 @@
 
 - **Status:** Accepted
 - **Date:** 2026-10-11
-- **Relates to:** `docs/css-plan.md` (CSS-28, CSS-29),
-  `docs/css-support-2026-10-10.md` §4, ADR-0603
+- **Relates to:** the CSS conformance plan (CSS-28, CSS-29),
+  [`docs/css-support-2026-10-10.md`][css-support-2026-10-10] §4, ADR-0603
 
 ## Context
 
@@ -61,3 +61,5 @@ Done 2026-10-11: `Presence.zIndex`, the `z-index` arm and longhand, `Box`'s
 presence component, `RenderTree.paintOrder`, `RenderObject.sameAppearance`,
 and tests (`ZIndexTest`, `ElevationTest`, `RecordWitherTest`, the
 conformance table).
+
+[css-support-2026-10-10]: https://github.com/DigitalSmile/goldberry/blob/a6d3aaededb60120f7d3658ddf3dfbf4202c5ca6/docs/css-support-2026-10-10.md

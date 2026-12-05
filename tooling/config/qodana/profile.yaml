@@ -1,5 +1,4 @@
-# The inspection profile qodana.yaml names: qodana.starter, and the few changes
-# docs/static-analysis-plan.md's triage of 2026-09-30 asked for. Each says why.
+# Goldberry extends qodana.starter with the rules below.
 baseProfile: qodana.starter
 name: goldberry
 

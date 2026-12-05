@@ -4,7 +4,7 @@ Date: 2026-09-30
 
 ## Status
 
-Accepted. Repairs the GPU lane `docs/gpu-plan.md` phase 2 wrote before it could
+Accepted. Repairs the GPU lane [`docs/gpu-plan.md`][gpu-plan] phase 2 wrote before it could
 be run. Adds a second tolerance beside the one
 [ADR-0050](0050-golden-images-have-a-tolerance.md) set, for pictures a GPU
 draws, and leaves every existing golden on the first. Corrects the record in
@@ -32,7 +32,7 @@ Running the lane here, on lavapipe, answered the rest in three steps.
    `lvp_icd.*.json`. This machine's Mesa 26 has the new name.
 2. **A crash behind it.** With the ICD found, `:gpu:gpuTest` took the JVM down
    in `VULKAN_DestroyDevice`, from `GpuLayerBackendTest`'s `@AfterEach`. That is
-   the crash `docs/refactor-2026-09-30.md` §4 and ADR-0491's commit recorded as
+   the crash [`docs/refactor-2026-09-30.md`][refactor-2026-09-30] §4 and ADR-0491's commit recorded as
    this machine's NVIDIA driver's. It is not the driver's. The test made a
    device in `@BeforeEach` to prove one could be made, kept it, and closed it
    after the test body — where an `Sdl3Backend` had already been closed, and
@@ -120,3 +120,6 @@ a fill by tens of levels.
   target to ask for.
 - **Widening `RASTER`** until the cube passed. Every Blend2D golden would then
   admit a pixel off by 157 levels, which is a regression, not a rounding.
+
+[gpu-plan]: https://github.com/DigitalSmile/goldberry/blob/a6d3aaededb60120f7d3658ddf3dfbf4202c5ca6/docs/gpu-plan.md
+[refactor-2026-09-30]: https://github.com/DigitalSmile/goldberry/blob/1fb3555903e7d0bcd3ccb0f73fe269201ce78f8f/docs/refactor-2026-09-30.md
