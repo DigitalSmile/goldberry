@@ -123,6 +123,7 @@ public enum Key {
     COMMA(','),
     PERIOD('.'),
     SLASH('/'),
+    PLUS('+'),
     MINUS('-'),
     EQUALS('=');
 

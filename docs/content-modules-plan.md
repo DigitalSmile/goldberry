@@ -33,8 +33,16 @@ These candidates can progress independently once a consuming application supplie
 
 Extend the proposed **code view** with a **diff viewer** once line layout, wrapping, selection and copy work in the read-only view. Build unified mode first, then side-by-side mode with synchronized scrolling and next-change navigation. [Code view proposal](content-widgets.md#5-code-view)
 
-The optional **PDF engine** has its own implementation plan. Its first milestone is an attachment thumbnail rendered from Java-interpreted page content using Goldberry's existing rasterizer. Scientific plotting and terminal emulation also have work items. [PDF engine plan](pdf-engine-plan.md) · [Content worklist](TODO.md#content-modules)
+The optional **PDF engine** has its own implementation plan. Its first
+milestone is an attachment thumbnail rendered from Java-interpreted page
+content using Goldberry's existing rasterizer. [PDF engine plan](pdf-engine-plan.md)
+
+The optional `goldberry-plot` module provides scatter plots, histograms,
+heatmaps, contours and box plots. The plots share inspection, pan and zoom.
+Spatial indexing for large datasets and terminal emulation remain open work.
+[Scientific plotting](content-widgets.md#4-scientific-plotting) ·
+[Content worklist](TODO.md#content-modules)
 
 ## Delivering a module
 
-Follow the existing optional artifact layout. Give each new view Java and KDL examples and a Showcase example. [Module inventory](content-widgets.md) · [Verification](verification.md#optional-content-module-acceptance)
+Follow the existing optional artifact layout. Give each new view Java and KDL examples and a Showcase example. [Module inventory](content-widgets.md) · [Verification](verification.md#widget-development-checks)

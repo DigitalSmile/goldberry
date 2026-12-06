@@ -39,9 +39,13 @@ Resolved entries move to [Answered](#answered).
 
 - **Bar chart modes.** Horizontal and stacked bars remain candidates for
   `bar-chart`. [Chart scope](charts.md#3-dashboard-chart-scope)
-- **Terminal and plotting.** A terminal needs a PTY capability backed by
-  `forkpty` or `openpty` on Unix and ConPTY on Windows. If a plotting module
-  bundles colormap tables, record the data provenance in the licence tooling.
+- **Terminal.** A terminal needs a PTY capability backed by `forkpty` or
+  `openpty` on Unix and ConPTY on Windows.
+- **Large scientific plots.** Evaluate spatial indexing for pointer and
+  viewport queries on large datasets. Record data provenance in the licence
+  tooling if a future change bundles colour-scale tables.
+  [Plot scope](content-widgets.md#4-scientific-plotting) ·
+  [Plot verification](verification.md#scientific-plot-types-and-viewport)
 - **T-23. PDF rendering.** Implement the optional AWT-free Java engine.
   Start with attachment thumbnails. Add positioned text and links before
   wiring `pdf-view`. [PDF engine plan](pdf-engine-plan.md)
@@ -88,6 +92,11 @@ integration is on hold.
 
 Kept rather than deleted: each is a trap somebody hit, and the reasoning that got
 out of it is usually worth more than the fact that it is fixed.
+
+- **Scientific plots.** `goldberry-plot` provides scatter plots, histograms,
+  heatmaps, contour plots and box plots in Java and KDL, with shared pointer
+  and keyboard inspection, pan and zoom. [Guide draft](snapshot/plots.md) ·
+  [Verification](verification.md#scientific-plot-types-and-viewport)
 
 - **Chart dashboard.** `chart-dashboard` displays ordered, titled chart cards
   and sends add, edit and remove actions to the application. Showcase exercises

@@ -104,6 +104,7 @@ class ShowcaseShellTest {
                         "overlays",
                         "windows",
                         "charts",
+                        "plots",
                         "drawing",
                         "icons",
                         "emoji",

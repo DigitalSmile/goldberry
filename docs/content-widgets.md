@@ -43,12 +43,16 @@ charts. Each can be used on its own or in the dashboard.
 
 ## 4. Scientific plotting
 
-The plot package in `goldberry-widgets` holds the shared chart substrate.
-A separate scientific plotting artifact remains a design proposal. Its
-scope includes scatter plots, histograms, heatmaps, contours and box plots.
-The proposed features include spatial hit-testing for large point sets,
-perceptual colour scales and pan and zoom. This work shares the current
-axis and drawing machinery. [Open work](TODO.md#content-modules)
+The optional `goldberry-plot` artifact uses the chart scales and ticks from
+`goldberry-widgets` and the toolkit's canvas. Its five plot types cover
+paired measurements, frequencies, scalar grids, equal-value contours and
+sample summaries. Each supports pointer and keyboard inspection, panning
+and zooming.
+[Scientific plots guide draft](snapshot/plots.md) ·
+[Verification](verification.md#scientific-plot-types-and-viewport)
+
+Spatial indexing for large datasets remains open work.
+[Worklist](TODO.md#content-modules)
 
 ## 5. Code view
 

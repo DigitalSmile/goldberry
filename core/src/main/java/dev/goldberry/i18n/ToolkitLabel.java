@@ -109,7 +109,19 @@ public enum ToolkitLabel {
     /// The visible label of a chart's remove button.
     REMOVE_CHART("goldberry.removeChart", "Remove"),
     /// The accessible label of a chart's remove button, with `{0}` for its title.
-    REMOVE_NAMED_CHART("goldberry.removeNamedChart", "Remove {0}");
+    REMOVE_NAMED_CHART("goldberry.removeNamedChart", "Remove {0}"),
+    /// The accessible name of a scatter plot with no application-supplied name.
+    SCATTER_PLOT("goldberry.scatterPlot", "Scatter plot"),
+    /// The default accessible name of a histogram.
+    HISTOGRAM_PLOT("goldberry.histogramPlot", "Histogram"),
+    /// The default accessible name of a box plot.
+    BOX_PLOT("goldberry.boxPlot", "Box plot"),
+    /// The default accessible name of a heatmap.
+    HEATMAP_PLOT("goldberry.heatmapPlot", "Heatmap"),
+    /// The default accessible name of a contour plot.
+    CONTOUR_PLOT("goldberry.contourPlot", "Contour plot"),
+    /// What a plot with no measurements says.
+    NO_PLOT_DATA("goldberry.noPlotData", "No data");
 
     private final String key;
     private final String english;

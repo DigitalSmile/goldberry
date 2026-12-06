@@ -770,6 +770,109 @@ ten guide images. Without the update flag, all 31 gallery cases, 18 guide
 screens, the Home golden and three search cases passed.
 [Guide draft](snapshot/charts.md#waterfall-chart)
 
+### Scientific scatter plot
+
+This entry records the first scatter milestone. Current Showcase verification
+uses the [Plots screen](#scientific-plot-types-and-viewport).
+
+- Inflate the staged `scatter-plot` sample through the optional widget
+  catalogue. Check that the Java API snapshots its input and that Java and
+  KDL reject malformed coordinates.
+- Check rendered marker positions on irregular numeric axes, with adjacent
+  values and a finite range whose span overflows. Check centring on a constant
+  axis. Verify that pointer readings use distance in both dimensions, keyboard
+  navigation follows input order and empty plots skip keyboard focus.
+- Open the Showcase Charts screen on the module path. Verify the default
+  styles, light and dark screenshots, and that adding the Java artifact to
+  the BOM needs no platform classifier of its own.
+
+The 2026-12-06 working tree based on `5ea8a491` uses Temurin 25.0.5.1 and the
+existing Linux x64 renderer.
+The 11 plot tests covered finite and immutable inputs, strict KDL inflation,
+numeric pixel spacing, pointer and keyboard readings, and selection after a
+mounted plot's points changed. Offscreen portraits of the Showcase thermistor
+data confirmed the axis titles, coordinate readout and selection marker in
+both Nord themes. All 443 build-logic and 217 selected Showcase tests passed,
+including the staged KDL examples, search index and updated Charts images.
+The named-module Showcase rendered three CPU frames on the SDL dummy driver.
+Without the renderer, eight plot tests ran and the three painted tests
+skipped. The generated POMs pin `goldberry-plot` in the BOM and list it as
+optional in the toolkit POM. The plot artifact uses the existing renderer.
+
+```sh
+native_library="$PWD/native/libgoldberry/build/native-artifacts/linux-x64/libgoldberry.so"
+./gradlew --offline :optional:plot:check checkMarkdown -Pgoldberry.skipNative=true \
+  -Dgoldberry.native.library="$native_library"
+./gradlew --offline :optional:plot:test -Pgoldberry.skipNative=true \
+  -Dgoldberry.native.library=/nonexistent/libgoldberry.so
+./gradlew --offline :optional:plot:generatePomFileForMavenPublication \
+  :tooling:bom:generatePomFileForMavenPublication :tooling:toolkit:generatePomFileForMavenPublication \
+  -Pgoldberry.skipNative=true
+./gradlew --offline :build-logic:test :example:spotlessJavaCheck :example:test \
+  --tests '*ChartsChapterTest' --tests '*SearchIndexTest' --tests '*GalleryDocsTest' \
+  --tests '*BookMarkupTest' --tests '*GalleryGoldenTest.everyScreen' \
+  --tests '*ScreenPicturesTest.everyScreenIsCurrent' -Pgoldberry.skipNative=true \
+  -Dgoldberry.native.library="$native_library"
+./gradlew --offline :example:run -Pgoldberry.skipNative=true -Pgoldberry.example.screen=charts \
+  -Pgoldberry.example.frames=3 -Dgoldberry.backend.videoDriver=dummy \
+  -Dgoldberry.native.library="$native_library"
+```
+
+The search index and Charts images were regenerated with the Showcase search
+and picture tests using `-Dgoldberry.golden.update=true`, then checked without
+it. Native Image packaging and desktop runs on other platforms remain open.
+[Guide draft](snapshot/plots.md#scatter-plot) ·
+[Decision](snapshot/adr/0782-scatter-plots-use-two-numeric-coordinates.md)
+
+### Scientific plot types and viewport
+
+- Check the histogram bin edges and counts, including constant and extreme
+  samples. Check box quartiles, whiskers, outliers, and category ticks. Check
+  grid coordinates, rectangular inputs, heatmap colours, contour interpolation
+  and saddle cells. Inflate each documented node through the generated catalogue.
+- Check pan, pointer-anchored wheel and pinch zoom, keyboard navigation, reset,
+  clipping and data replacement. Ordinary wheel events must still scroll the
+  surrounding page. Verify the viewport at both fitted and maximum zoom.
+- Check all five cards on the separate Plots Showcase screen. Include it in
+  search, capture both themes, and launch the named module on the CPU renderer.
+
+The 2026-12-06 working tree based on `5ea8a491` used Temurin 25.0.5.1 and
+the existing Linux x64 renderer. All 42 plot, 67 focused core input, and 443
+build-logic tests passed. The plot tests covered captured drag, wheel routing,
+pinch, keyboard pan and zoom, labels at maximum zoom, segment hit testing at
+a clipped edge, and activation only after a click. Without the renderer, 36
+plot tests passed and the six painted tests skipped. All 278 focused Showcase
+tests passed, including 131 guide KDL samples, 32 gallery goldens, 20 guide
+pictures, 33 enlarged-text cases, search and navigation. The Plots screen
+painted three CPU frames on the named module with the SDL dummy driver.
+
+```sh
+native_library="$PWD/native/libgoldberry/build/native-artifacts/linux-x64/libgoldberry.so"
+./gradlew --offline :optional:plot:check :build-logic:test checkMarkdown \
+  :core:spotlessJavaCheck :core:test --tests '*PointerRouterTest' \
+  --tests '*ShortcutTest' --tests '*PinchTest' -Pgoldberry.skipNative=true \
+  -Dgoldberry.native.library="$native_library"
+./gradlew --offline :optional:plot:test -Pgoldberry.skipNative=true \
+  -Dgoldberry.native.library=/nonexistent/libgoldberry.so
+./gradlew --offline :example:spotlessJavaCheck :example:test \
+  --tests '*PlotsChapterTest' --tests '*ChartsChapterTest' --tests '*ShowcaseShellTest' \
+  --tests '*GalleryDocsTest' --tests '*BookMarkupTest' --tests '*SearchIndexTest' \
+  --tests '*GalleryGoldenTest.everyScreen' --tests '*ScreenPicturesTest.everyScreenIsCurrent' \
+  --tests '*GalleryTextScaleTest' --tests '*ShellGoldenTest' -Pgoldberry.skipNative=true \
+  -Dgoldberry.native.library="$native_library"
+./gradlew --offline :example:run -Pgoldberry.skipNative=true -Pgoldberry.example.screen=plots \
+  -Pgoldberry.example.frames=3 -Dgoldberry.backend.videoDriver=dummy \
+  -Dgoldberry.native.library="$native_library"
+```
+
+The search index, gallery and shell goldens, and guide pictures were
+regenerated with `-Dgoldberry.golden.update=true`, then checked without it.
+The new Plots pictures are staged with the guide and show all five cards and
+both colour legends in both themes. Physical trackpad input, other desktop
+platforms and Native Image packaging remain open.
+[Plots guide draft](snapshot/plots.md) ·
+[Viewport decision](snapshot/adr/0783-scientific-plots-share-a-fitted-viewport.md)
+
 ### Chart palette
 
 Check adjacent series slots in light and dark modes, including under

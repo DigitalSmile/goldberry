@@ -76,6 +76,8 @@ The snapshot adds four types to the dashboard and the Charts Showcase.
 
 ## 4. Scientific plotting
 
-The axis, scale and canvas code can support a separate scientific plotting
-design. Histogram, heatmap, scatter and pan and zoom are proposed there.
-[Content module plans](content-widgets.md#4-scientific-plotting)
+`goldberry-plot` provides scatter plots, histograms, heatmaps, contour plots
+and box plots. It shares the chart scales, ticks and paint machinery.
+The plots offer inspection, pan and zoom.
+[Scientific plots guide draft](snapshot/plots.md) ·
+[Scientific plotting scope](content-widgets.md#4-scientific-plotting)

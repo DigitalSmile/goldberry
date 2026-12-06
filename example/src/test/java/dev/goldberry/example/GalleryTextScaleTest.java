@@ -29,6 +29,7 @@ import dev.goldberry.html.view.HtmlStyles;
 import dev.goldberry.icon.Icon;
 import dev.goldberry.markdown.view.MarkdownStyles;
 import dev.goldberry.media.view.MediaStyles;
+import dev.goldberry.plot.scatter.PlotStyles;
 import dev.goldberry.text.font.Fonts;
 import dev.goldberry.widget.Widget;
 import dev.goldberry.widgets.Controls;
@@ -134,6 +135,7 @@ class GalleryTextScaleTest {
         all.add(MarkdownStyles.stylesheet());
         all.add(HtmlStyles.stylesheet());
         all.add(MediaStyles.stylesheet());
+        all.add(PlotStyles.stylesheet());
         all.addAll(ShowcaseStyles.sheets());
         // The toolkit's own type scale, which is what the renderer's 90%–150%
         // promise is made about. The showcase reads at 15px and a reader may ask

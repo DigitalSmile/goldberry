@@ -81,7 +81,7 @@ included build so Gradle can resolve them during plugin management.
 
 ### Optional modules
 
-The `:optional` Gradle project groups eight opt-in libraries under `optional/`.
+The `:optional` Gradle project groups opt-in libraries under `optional/`.
 The base runtime follows `:widgets` → `:core` → `:native:libgoldberry` → `:common`,
 with a direct `:core` → `:common` edge. The base projects have no production
 dependency on the opt-in libraries.
@@ -94,14 +94,15 @@ dependency on the opt-in libraries.
 | `:optional:html` | `:widgets` | `:native:libgoldberry` as `implementation` |
 | `:optional:media` | `:widgets` | `:common` and `:native:libgoldberry` as `implementation`, `:optional:gpu` as `compileOnly` |
 | `:optional:mic` | `:widgets` | `:common` and `:native:libgoldberry` as `implementation` |
+| `:optional:plot` | `:widgets` | |
 | `:optional:spell` | `:core` | `:common` as `implementation` |
 | `:optional:vector` | `:core` and `:widgets` | `:common` as `implementation` |
 
 Media declares `requires transitive static dev.goldberry.gpu` so clients can
 use its GPU-facing API when the GPU module is resolved. Media playback and
-camera capture can run with GPU absent. `:example` uses all eight opt-ins and
-loads spelling as a runtime service. The BOM manages each artifact's version,
-and the toolkit POM marks each of the eight libraries as optional.
+camera capture can run with GPU absent. `:example` uses the opt-in libraries
+and loads spelling as a runtime service. The BOM manages each artifact's
+version, and the toolkit POM marks the opt-in libraries as optional.
 [ADR-0758](snapshot/adr/0758-optional-libraries-share-a-gradle-parent.md)
 
 The planned `:optional:pdf` project will interpret PDF pages in Java and
@@ -210,9 +211,10 @@ defines the current tokens, sizes and keyboard conventions.
 
 Core supplies the widget contract. `:widgets` supplies the main catalogue,
 including controls, forms, collections, navigation, overlays and charts.
-Optional modules add document views, media and capture, SVG, GPU canvases
-and spelling services. The [catalogue](../book/src/components/index.md) names the
-shipped KDL nodes and points to their examples.
+Optional modules add document views, media and capture, SVG, GPU canvases,
+spelling services and scientific plots. The
+[catalogue](../book/src/components/index.md) names the released KDL nodes and
+points to their examples. [Scientific plots guide draft](snapshot/plots.md)
 
 ## 12. 3D canvas and GPU composition
 

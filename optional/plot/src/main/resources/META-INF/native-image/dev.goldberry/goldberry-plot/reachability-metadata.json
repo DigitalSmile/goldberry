@@ -1,0 +1,5 @@
+{
+  "resources": [
+    { "module": "dev.goldberry.plot", "glob": "dev/goldberry/plot/scatter/plot.css" }
+  ]
+}

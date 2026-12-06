@@ -54,6 +54,8 @@ rootProject.name = 'goldberry'
 // which libgoldberry already links. Its widgets draw levels, spectra and
 // envelopes from a SampleSource.
 //
+// :optional:plot builds `goldberry-plot` for scientific plots on the toolkit's canvas.
+//
 // :optional:spell is `goldberry-spell`: the spell checking engine, Hunspell dictionaries
 // read by Lucene's pure-Java Hunspell, provided to :core's
 // `dev.goldberry.text.spell` as a service. Java only; it ships no dictionary,
@@ -93,6 +95,7 @@ include ':common',
         ':optional:media',
         ':optional:mic',
         ':optional:camera',
+        ':optional:plot',
         ':optional:spell',
         ':optional:vector',
         ':optional:emoji',

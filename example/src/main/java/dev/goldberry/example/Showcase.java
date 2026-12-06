@@ -48,6 +48,7 @@ import dev.goldberry.log.Startup;
 import dev.goldberry.markdown.view.MarkdownStyles;
 import dev.goldberry.media.view.MediaStyles;
 import dev.goldberry.mic.view.MicStyles;
+import dev.goldberry.plot.scatter.PlotStyles;
 import dev.goldberry.render.model.LogicalSize;
 import dev.goldberry.vector.view.VectorStyles;
 import dev.goldberry.widget.Widget;
@@ -276,6 +277,7 @@ public final class Showcase implements Application {
         // meters and camera-view.
         sheets.add(MicStyles.stylesheet());
         sheets.add(CameraStyles.stylesheet());
+        sheets.add(PlotStyles.stylesheet());
         sheets.add(VectorStyles.stylesheet());
         sheets.addAll(styles);
         // The reading size last: it is the type scale's tokens, and it has to

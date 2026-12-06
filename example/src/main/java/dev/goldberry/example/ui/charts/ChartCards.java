@@ -143,13 +143,11 @@ final class ChartCards {
                         Attributes.NONE.id("charts-statistics")));
     }
 
-    /// What the dashboard charts leave to something else.
-    static Widget notHere() {
+    static Widget dashboardLimits() {
         return new ShowcaseCard(
                         "charts-not-here",
-                        "What is not a chart here",
-                        "No dual y-axis, no colour argument per series, no histogram, heatmap, scatter, pan or"
-                                + " zoom. Use a canvas, a table, or another module for other views.",
+                        "Dashboard chart limits",
+                        "Each dashboard chart uses one value axis and draws its series in theme colours.",
                         DocLink.to(CHAPTER, "what-is-not-a-chart-here"))
                 .reference();
     }

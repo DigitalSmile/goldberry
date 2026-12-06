@@ -149,6 +149,22 @@ records its original fragments and destinations.
     to `book/src/components/charts.md`, ahead of the dashboard. Add the staged
     catalogue rows and update the Charts card and guide introduction. Move
     the Javadoc and Showcase links to the new published headings.
+34. Move [ADR-0782](adr/0782-scatter-plots-use-two-numeric-coordinates.md) and
+    [ADR-0783](adr/0783-scientific-plots-share-a-fitted-viewport.md) to
+    `book/src/adr/` under **Drawing and GPU** and update their links.
+    Promote [Scientific plots](plots.md) to `book/src/components/plots.md`
+    and add it to `SUMMARY.md`. Move the `screen-plots-*.webp` assets from
+    `docs/snapshot/images/` to `book/src/images/` and remove the staged
+    output route for these captures in `ScreenPicturesTest`. Make the
+    image and slot links relative to the Components directory. Add the staged
+    nodes to the component catalogue and add the Scientific plots card.
+    Amend the Charts guide's scope to link to the Scientific plots chapter,
+    and add `goldberry-plot` to the installation guide's **Optional modules**.
+    Move Javadoc, the module README and working-note links to the promoted
+    chapter. Retarget `PlotsChapter.GUIDE` and the main Docs link in the
+    Showcase's `scientific-scatter.kdl` to the published chapter. Update
+    `PlotsChapterTest` and `GalleryDocsTest` for the new guide links and
+    regenerate the guide search index.
 
 When staging a new widget, include its guide heading, catalogue row and a
 working example. Place upgrade steps in `changelog-breaking-changes.md`.

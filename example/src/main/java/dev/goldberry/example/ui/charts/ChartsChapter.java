@@ -12,10 +12,8 @@ import dev.goldberry.widget.Widget;
 /// The **Charts** screen shows the chart types, the dashboard and examples of
 /// line chart options.
 ///
-/// The line chart written with `series` and `point` nodes is a document,
-/// `charts-markup.kdl`, because that is the form the guide shows those nodes in.
-/// The rest is Java, because the data a chart draws in an application comes from
-/// a model.
+/// The line chart is a KDL example. The other charts use Java values, as they
+/// do when an application supplies data from a model.
 ///
 /// Read more: [Charts](https://goldberry.dev/docs/components/charts.html).
 ///
@@ -36,13 +34,13 @@ public record ChartsChapter(GalleryContext context) implements Widget.Stateless 
         cards.add(ChartCards.provisions());
         cards.add(ChartCards.packs());
         cards.add(ChartCards.sparklines());
-        cards.add(ChartCards.notHere());
+        cards.add(ChartCards.dashboardLimits());
         cards.add(new DashboardCard());
         cards.addAll(ComparisonCards.cards());
         return Wall.of(
                 "charts",
                 "Charts",
-                "Compare values, follow changes over time, and build a dashboard from any chart on this screen.",
+                "Compare values, follow changes over time, and build a dashboard with chart cards.",
                 CHAPTER,
                 List.copyOf(cards));
     }

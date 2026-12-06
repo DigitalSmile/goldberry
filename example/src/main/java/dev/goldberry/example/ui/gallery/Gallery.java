@@ -38,6 +38,7 @@ import dev.goldberry.example.ui.menus.MenusChapter;
 import dev.goldberry.example.ui.navigation.NavigationChapter;
 import dev.goldberry.example.ui.overlays.OverlaysChapter;
 import dev.goldberry.example.ui.panels.PanelsChapter;
+import dev.goldberry.example.ui.plots.PlotsChapter;
 import dev.goldberry.example.ui.richinput.RichInputChapter;
 import dev.goldberry.example.ui.sheet.EmojiScreen;
 import dev.goldberry.example.ui.sheet.IconsScreen;
@@ -79,6 +80,7 @@ public final class Gallery {
             new GalleryTab("overlays", "Overlays", STRUCTURE, "layers", Fit.SCROLLED, OverlaysChapter::new),
             new GalleryTab("windows", "Windows", STRUCTURE, "app-window", Fit.SCROLLED, WindowsChapter::new),
             new GalleryTab("charts", "Charts", GRAPHICS, "chart-line", Fit.SCROLLED, ChartsChapter::new),
+            new GalleryTab("plots", "Plots", GRAPHICS, "chart-scatter", Fit.SCROLLED, PlotsChapter::new),
             new GalleryTab("drawing", "Drawing", GRAPHICS, "pen-tool", Fit.SCROLLED, DrawingChapter::new),
             new GalleryTab(
                     "icons",

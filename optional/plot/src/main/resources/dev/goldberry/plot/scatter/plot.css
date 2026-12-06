@@ -1,0 +1,13 @@
+scatter-plot, histogram-plot, heatmap-plot, contour-plot, box-plot {
+    width: 100%;
+    height: 240px;
+    color: var(--gb-text, #2e3440);
+    font-size: var(--gb-font-caption, 13px);
+    line-height: var(--gb-line-caption, 18px);
+}
+
+scatter-plot:focus-visible, histogram-plot:focus-visible, heatmap-plot:focus-visible,
+contour-plot:focus-visible, box-plot:focus-visible {
+    outline: 2px solid var(--gb-focus, #5e81ac);
+    outline-offset: 2px;
+}

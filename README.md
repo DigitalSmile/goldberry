@@ -111,7 +111,9 @@ and the [upgrade notes](CHANGELOG.md#breaking-changes).
 
 In a source checkout, the opt-in libraries live under [`optional/`](optional).
 Use paths such as `:optional:mic:test` and `:optional:media:nativesBuild`
-when running Gradle tasks for these libraries.
+when running Gradle tasks for these libraries. The development snapshot adds
+scatter plots, histograms, heatmaps, contour plots and box plots.
+[Goldberry Plot](optional/plot)
 
 ## Hello, Goldberry
 

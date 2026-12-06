@@ -1,0 +1,14 @@
+plugins {
+    id 'goldberry.java-conventions'
+    id 'goldberry.weave'
+    id 'goldberry.publish'
+    id 'goldberry.native-tests'
+}
+
+description = 'Goldberry scientific plotting widgets'
+
+dependencies {
+    api project(':widgets')
+
+    testImplementation testFixtures(project(':core'))
+}

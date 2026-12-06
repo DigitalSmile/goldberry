@@ -47,6 +47,7 @@ public final class PublishedModules {
             new Library(":optional:media", Inclusion.OPTIONAL),
             new Library(":optional:mic", Inclusion.OPTIONAL),
             new Library(":optional:camera", Inclusion.OPTIONAL),
+            new Library(":optional:plot", Inclusion.OPTIONAL),
             // Spell checking: Hunspell dictionaries read in Java by Lucene, which
             // comes with it as a dependency. No dictionary ships.
             new Library(":optional:spell", Inclusion.OPTIONAL),

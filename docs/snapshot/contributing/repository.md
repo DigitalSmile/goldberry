@@ -26,6 +26,7 @@ artifact under `dev.goldberry`.
 | `:optional:html` | `goldberry-html` | Markdown and HTML rendering |
 | `:optional:media` | `goldberry-media` | Audio and video playback, with `natives-<target>` classifiers |
 | `:optional:mic` | `goldberry-mic` | SDL microphone capture and audio visualization |
+| `:optional:plot` | `goldberry-plot` | Scientific plots |
 | `:optional:spell` | `goldberry-spell` | The Hunspell provider |
 | `:optional:vector` | `goldberry-vector` | SVG rendering, with `natives-<target>` classifiers |
 

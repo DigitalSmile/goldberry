@@ -35,9 +35,15 @@ import dev.goldberry.text.font.Fonts;
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class ScreenPicturesTest {
 
-    /// A screen the guide pictures, and the logical size it is drawn at — the
-    /// gallery's, so the two agree on where the fold is.
-    record ScreenPicture(String screen, int width, int height) {
+    private static final Path BOOK_IMAGES =
+            Path.of("..", "book", "src", "images").toAbsolutePath().normalize();
+
+    /// A screen the guide pictures, its logical size and where its pictures live.
+    record ScreenPicture(String screen, int width, int height, Path images) {
+
+        ScreenPicture(String screen, int width, int height) {
+            this(screen, width, height, BOOK_IMAGES);
+        }
 
         String file(Shade shade) {
             return "screen-" + screen + "-" + shade.suffix() + ".webp";
@@ -53,10 +59,13 @@ class ScreenPicturesTest {
             new ScreenPicture("forms", 1200, 1500),
             new ScreenPicture("navigation", 1200, 900),
             new ScreenPicture("collections", 1200, 1040),
-            new ScreenPicture("charts", 1200, 900));
+            new ScreenPicture("charts", 1200, 900),
+            new ScreenPicture(
+                    "plots",
+                    1360,
+                    1400,
+                    Path.of("..", "docs", "snapshot", "images").toAbsolutePath().normalize()));
 
-    private final Path images =
-            Path.of("..", "book", "src", "images").toAbsolutePath().normalize();
     private ShowcaseScene scene;
     private Fonts fonts;
 
@@ -87,7 +96,7 @@ class ScreenPicturesTest {
                                     Math.round(picture.width() * PictureCamera.SCALE),
                                     Math.round(picture.height() * PictureCamera.SCALE));
                             GoldenImage.assertMatchesAtOneScale(
-                                    images.resolve(picture.file(shade)),
+                                    picture.images().resolve(picture.file(shade)),
                                     physical.width(),
                                     physical.height(),
                                     PictureCamera.SCALE,

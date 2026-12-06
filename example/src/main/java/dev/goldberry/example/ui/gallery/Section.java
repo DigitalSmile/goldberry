@@ -19,7 +19,7 @@ public enum Section {
     /// Containers, collections and the ways between screens.
     STRUCTURE("Structure", "layout-panel-left"),
 
-    /// Charts, drawing, glyphs, the GPU and media.
+    /// Charts, plots, drawing, glyphs, the GPU and media.
     GRAPHICS("Graphics & media", "image"),
 
     /// Documents: Markdown, HTML and the web view.

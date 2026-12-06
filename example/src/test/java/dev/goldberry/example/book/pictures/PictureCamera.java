@@ -13,6 +13,7 @@ import dev.goldberry.kdl.KdlParser;
 import dev.goldberry.markdown.view.MarkdownStyles;
 import dev.goldberry.media.view.MediaStyles;
 import dev.goldberry.offscreen.Offscreen;
+import dev.goldberry.plot.scatter.PlotStyles;
 import dev.goldberry.render.model.DisplayScale;
 import dev.goldberry.render.model.PhysicalSize;
 import dev.goldberry.text.font.Fonts;
@@ -105,6 +106,7 @@ public final class PictureCamera implements AutoCloseable {
         sheets.add(HtmlStyles.stylesheet());
         sheets.add(MediaStyles.stylesheet());
         sheets.add(CameraStyles.stylesheet());
+        sheets.add(PlotStyles.stylesheet());
         sheets.add(VectorStyles.stylesheet());
         sheets.add(Stylesheet.resource(CascadeLayer.APPLICATION, PictureCamera.class, "pictures.css"));
         return sheets;

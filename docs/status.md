@@ -12,12 +12,17 @@ decisions.
 | M1 desktop resize | The 60 fps target remains open | [Desktop resize measurements](verification.md#desktop-resize-measurements) |
 | Widgets, style and desktop shell | KDL and CSS, keyboard and pointer input, menus, overlays, forms, charts and data views | [Component guide](../book/src/components/index.md) |
 | GPU | GPU composition on supported devices, canvas rendering, ray tracing and upscaling | [GPU guide](../book/src/components/gpu.md) |
-| Optional content | HTML and Markdown, emoji, media, capture, SVG and spelling | [Module map](ARCHITECTURE.md#optional-modules) |
+| Optional content | HTML and Markdown, emoji, media, capture, SVG, spelling and scientific plots | [Module map](ARCHITECTURE.md#optional-modules) |
 | PDF viewer | Design accepted. The first implementation milestone is an attachment thumbnail from the optional AWT-free Java engine. | [Engine plan](pdf-engine-plan.md), [ADR-0765](snapshot/adr/0765-pdf-pages-are-interpreted-in-java.md) |
 | Accessibility | Semantics tree used by widgets and application tests. Platform screen-reader bridge on hold. | [ADR-0440](../book/src/adr/0440-the-accessibility-bridge-is-on-hold-and-the-semantics-tree-stays.md) |
 
 ## Current development
 
+- **Scientific plots.** `goldberry-plot` provides scatter plots, histograms,
+  heatmaps, contour plots and box plots through Java and KDL. Showcase's Plots
+  screen demonstrates all five, including shared inspection, pan and zoom.
+  [Guide draft](snapshot/plots.md) ·
+  [Verification](verification.md#scientific-plot-types-and-viewport)
 - **Chart dashboard.** Showcase's Charts screen demonstrates adding, editing
   and removing cards. The application owns the editor and chart configuration.
   [Guide draft](snapshot/charts.md#chart-dashboard) ·

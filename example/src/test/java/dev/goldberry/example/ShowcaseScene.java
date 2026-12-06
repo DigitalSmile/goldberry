@@ -20,6 +20,7 @@ import dev.goldberry.markdown.view.MarkdownStyles;
 import dev.goldberry.media.view.MediaStyles;
 import dev.goldberry.mic.view.MicStyles;
 import dev.goldberry.platform.Capability;
+import dev.goldberry.plot.scatter.PlotStyles;
 import dev.goldberry.text.font.Font;
 import dev.goldberry.vector.view.VectorStyles;
 import dev.goldberry.widget.Widget;
@@ -112,6 +113,7 @@ public final class ShowcaseScene implements AutoCloseable {
         sheets.add(MediaStyles.stylesheet());
         sheets.add(MicStyles.stylesheet());
         sheets.add(CameraStyles.stylesheet());
+        sheets.add(PlotStyles.stylesheet());
         sheets.add(VectorStyles.stylesheet());
         sheets.addAll(ShowcaseStyles.sheets());
         sheets.add(model.shell().readingSize().stylesheet());

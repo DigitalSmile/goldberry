@@ -69,6 +69,7 @@ class ChartsChapterTest {
                         .stylesheets(scene.stylesheets(Theme.NORD_DARK))
                         .session(scene.root("charts"))) {
             assertTrue(session.byId("screen-charts").isPresent(), "the screen's root is #screen-charts");
+            assertTrue(session.byId("scientific-scatter-card").isEmpty());
             CARDS.forEach((id, link) -> {
                 var card = session.byId(id).orElseThrow(() -> new AssertionError("no card #" + id));
                 assertEquals(Optional.of(link), CardShape.link((Card) card.widget()), id);

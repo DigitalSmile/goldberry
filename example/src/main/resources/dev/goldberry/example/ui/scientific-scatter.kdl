@@ -1,0 +1,18 @@
+card id="scientific-scatter-card" class="wall-card" {
+  row class="card-head" {
+    text class="card-title" "Scientific scatter plot"
+    spacer
+    link class="card-docs" href="https://goldberry.dev/docs/components/charts.html#charts" "Docs"
+  }
+  text class="card-summary" "Read simulated thermistor samples on two numeric axes. Hover a dot or use the arrow keys when the plot is focused to inspect it."
+  scatter-plot id="thermistor-plot" name="Thermistor samples" x-label="Temperature (°C)" y-label="Resistance (kΩ)" {
+    scatter-point 10 19.9
+    scatter-point 14.5 16.3
+    scatter-point 20 12.5
+    scatter-point 20 13.6
+    scatter-point 25 10
+    scatter-point 32 7.4
+    scatter-point 41 5.2
+    scatter-point 50 3.6
+  }
+}
