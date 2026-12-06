@@ -37,6 +37,8 @@ Resolved entries move to [Answered](#answered).
 
 ## Content modules
 
+- **Bar chart modes.** Horizontal and stacked bars remain candidates for
+  `bar-chart`. [Chart scope](charts.md#3-dashboard-chart-scope)
 - **Terminal and plotting.** A terminal needs a PTY capability backed by
   `forkpty` or `openpty` on Unix and ConPTY on Windows. If a plotting module
   bundles colormap tables, record the data provenance in the licence tooling.
@@ -86,6 +88,17 @@ integration is on hold.
 
 Kept rather than deleted: each is a trap somebody hit, and the reasoning that got
 out of it is usually worth more than the fact that it is fixed.
+
+- **Chart dashboard.** `chart-dashboard` displays ordered, titled chart cards
+  and sends add, edit and remove actions to the application. Showcase exercises
+  editing the title and chart type.
+  [Decision](snapshot/adr/0780-dashboard-changes-belong-to-the-application.md) ·
+  [Verification](verification.md#chart-dashboard)
+
+- **Comparison and schedule charts.** Waterfall, bullet, state timeline and
+  Gantt charts have Java and KDL entry points and are options in the Showcase
+  dashboard. [Guide draft](snapshot/charts.md#waterfall-chart) ·
+  [Verification](verification.md#comparison-and-schedule-charts)
 
 - **Like-for-like Wayland measurements.** Paired 138 acknowledged size
   transitions from the same Text resize on XWayland and native Wayland at

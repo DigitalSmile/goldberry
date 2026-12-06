@@ -185,18 +185,9 @@ class ChainingTest {
         assertTrue(wrong.isEmpty(), () -> "these widgets lose what is chained onto them: " + wrong);
     }
 
-    /// The two the widened sweep found, and the only names it is allowed to skip.
-    ///
-    /// `series` and `point` are a chart's **data** rather than nodes an author
-    /// styles: they inflate to `ChartSeries` and `ChartPoint`, which carry
-    /// numbers and a name and implement none of [Attributed]. So a document may
-    /// write `series id="cpu"` and the id goes nowhere — the one place in the
-    /// catalog where markup accepts an attribute and drops it.
-    ///
-    /// Recorded here rather than fixed: both live under `data/`, which is
-    /// somebody else's to change, and a chart's series is a real question about
-    /// whether a value that is not drawn on its own should carry an id at all.
-    private static final Set<String> NOT_CHAINABLE = Set.of("series", "point");
+    /// Chart data nodes carry the values their parent draws. The inflater
+    /// rejects common widget attributes on those values.
+    private static final Set<String> NOT_CHAINABLE = Set.of("series", "point", "state-interval", "gantt-task");
 
     /// An exemption that has stopped naming a widget is a line nobody will
     /// notice is dead, and one that has quietly started passing is a rule that

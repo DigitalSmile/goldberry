@@ -189,16 +189,21 @@ windows	windows-fullscreen	Fullscreen	Fullscreen is a state the platform owns: s
 windows	windows-displays	Displays	host.displays() lists the displays connected now: each one's name, bounds, the usable part a window may take, its scale, and which is primary. Remember a display by its name; its id is for this run only.
 windows	windows-second	More than one window	host.openWindow opens another window with a tree of its own and returns its host. An owned window stays above this one and closes with it; empty means this host cannot open one.
 windows	windows-closing	Closing	window().close() closes a window, and the loop ends with the last one. onCloseRequest sees the close button first and may refuse it; Goldberry.stop() asks the loop to finish from any thread.
-charts		Charts	Five dashboard charts drawn on the canvas primitive: a line, grouped bars, a stacked area, a donut and a sparkline. Their colours are the theme's, and each reads from the keyboard.
+charts		Charts	Compare values, follow changes over time, and build a dashboard from any chart on this screen.
 charts	marched-card	One crosshair, two charts	Every chart takes its colours from the theme by position, hovers a crosshair and reads out the point. These two share one crosshair: point at a day on either and both mark it.
 charts	dropouts-card	A hole is not a zero	A missing reading is a hole. The default policy leaves a gap, and a lone reading between two holes is a dot. ZERO draws the same numbers diving to the baseline.
 charts	provisions-card	Stacked bands	An area chart stacks its series into bands that add up to a total. This one is smooth: the curve is monotone, so it cannot swing below zero, and it is applied to both edges of each band.
 charts	safe-card	A trend beside a number	A sparkline has no axes and no legend: it is the shape of a change, scaled to its own range. It is drawn in the colour it inherits, so inside a statistic it takes the delta's hue.
+charts	waterfall-chart-card	Waterfall chart	Follow each contribution from the previous balance to the final total.
+charts	bullet-chart-card	Bullet chart	Compare review coverage to its target and performance bands.
+charts	gantt-chart-card	Gantt chart	See which tasks overlap and how much of each task is complete.
 charts	line-chart-card	A line chart in markup	One line per series, with a legend and a crosshair. Here each series is a series node holding point nodes. Click a legend entry to show that series alone, or Tab to the plot and walk it with the arrows.
 charts	watch-card	A time axis, a limit and a fill	The x of this line is when: the ninth reading is three hours after the eighth, and the axis shows it. The shaded band is a threshold in a semantic colour, and the fill fades from the line toward the axis.
 charts	sightings-card	Bars by category	One group of bars per label, side by side and never stacked. The axis always includes zero, because a bar's length is its value. Hover a day to highlight its band.
 charts	packs-card	Part to whole	A donut is three to eight slices, one per series, with a legend that is always shown. Hover a slice, or Tab to the ring and press the arrows, to read its share.
-charts	charts-not-here	What is not a chart here	No dual y-axis, no colour argument per series, no histogram, heatmap, scatter, pan or zoom. When none of the five fits, the answer is a canvas, a table, or another module.
+charts	charts-not-here	What is not a chart here	No dual y-axis, no colour argument per series, no histogram, heatmap, scatter, pan or zoom. Use a canvas, a table, or another module for other views.
+charts	chart-dashboard-card	Chart dashboard	Add a chart, give it a title and type, or edit and remove an existing chart.
+charts	state-timeline-card	State timeline	Read when each job queued and ran on the same clock.
 drawing		Drawing	A canvas is the surface an application draws on itself, and hears the pointer on. An image shows a decoded picture, a QR code is a payload in whole device pixels, and an icon is one outline at the size of its box.
 drawing	paths-card	Paths, strokes and a gradient	A canvas hands its painter the frame, clipped to its box. This one fills a curve with a fading gradient, strokes it round, and draws a dashed baseline, a dotted ring, a rounded rectangle and an arc.
 drawing	plan-card	A wheel and a drag	Drag the plan to move it and roll the wheel to scale it. The drag keeps reporting after it leaves the canvas, and consuming the wheel keeps it from scrolling the page.

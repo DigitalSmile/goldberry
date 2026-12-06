@@ -1,8 +1,7 @@
 # Goldberry — Charts
 
-The five dashboard charts ship in `goldberry-widgets`. The user guide covers
-their nodes, models, interaction and styling. This note records the series
-palette and the design boundary for chart work.
+`goldberry-widgets` provides dashboard charts and a customizable dashboard.
+This note records the series palette and the design boundary for chart work.
 [Chart guide](../book/src/components/charts.md)
 
 ## 1. Drawing and interaction
@@ -48,12 +47,32 @@ threshold colours follow the theme's danger, warning, success and info tokens.
 
 ## 3. Dashboard chart scope
 
-The five widgets cover line, grouped bar, stacked area, donut and sparkline.
+The original plot widgets cover line, grouped bar, stacked area, donut and sparkline.
 Series data and refresh policy stay with the application. The chart chooses
 ticks, paints the palette and legends, and handles pointer and keyboard
 navigation. Colours are assigned through CSS palette tokens. Independent
 scales belong in separate charts or series indexed to a common base.
 [Chart limits](../book/src/components/charts.md#what-is-not-a-chart-here)
+
+`chart-dashboard` composes application-supplied chart widgets into ordered
+cards. The app builds the chart data and publishes new dashboard values when
+the user adds, edits or removes a card. It also owns editing and persistence.
+[Dashboard guide draft](snapshot/charts.md#chart-dashboard) ·
+[Dashboard verification](verification.md#chart-dashboard)
+
+### Comparison and schedule charts
+
+The snapshot adds four types to the dashboard and the Charts Showcase.
+
+| Widget | Dashboard use |
+|---|---|
+| `state-timeline` | Show when services, devices or jobs changed state. |
+| `waterfall-chart` | Show how positive and negative changes produced a total. |
+| `bullet-chart` | Compare an actual value to a target and performance bands. |
+| `gantt-chart` | Show scheduled work and progress on overlapping tasks. |
+
+[Guide draft](snapshot/charts.md#waterfall-chart) ·
+[Verification](verification.md#comparison-and-schedule-charts)
 
 ## 4. Scientific plotting
 

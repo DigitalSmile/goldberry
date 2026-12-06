@@ -33,6 +33,14 @@ handling. `statistic` can display a sparkline. Applications own the data and
 refresh policy.
 [Chart design](charts.md), [Chart guide](../book/src/components/charts.md)
 
+`chart-dashboard` composes these and other application-supplied widgets into
+ordered cards with optional add, edit and remove actions.
+[Dashboard guide draft](snapshot/charts.md#chart-dashboard)
+
+The snapshot also includes waterfall, bullet, state timeline and Gantt
+charts. Each can be used on its own or in the dashboard.
+[Chart guide draft](snapshot/charts.md#waterfall-chart)
+
 ## 4. Scientific plotting
 
 The plot package in `goldberry-widgets` holds the shared chart substrate.

@@ -5252,10 +5252,71 @@ toast button {
    The plot has no background of its own: a chart sits on whatever surface it was
    put on, and one that painted its own would be a card inside a card wherever an
    application had already given it one. */
+chart-dashboard,
+row.chart-dashboard-cards {
+  gap: 12px;
+}
+
+button.chart-dashboard-add {
+  align-self: flex-start;
+}
+
+row.chart-dashboard-cards,
+row.chart-dashboard-header {
+  flex-wrap: wrap;
+}
+
+card.chart-dashboard-card {
+  flex-basis: 320px;
+  flex-grow: 1;
+  flex-shrink: 1;
+  min-width: 0;
+}
+
+row.chart-dashboard-header {
+  align-items: center;
+  gap: 8px;
+}
+
+text.chart-dashboard-title {
+  flex-grow: 1;
+}
+
+pressable.chart-dashboard-edit,
+pressable.chart-dashboard-remove {
+  min-height: var(--gb-button-height);
+  padding: 4px 8px;
+  align-items: center;
+  justify-content: center;
+  background: var(--gb-button-bg);
+  color: var(--gb-button-text);
+}
+
+pressable.chart-dashboard-edit:hover,
+pressable.chart-dashboard-remove:hover {
+  background: var(--gb-button-bg-hover);
+}
+
+pressable.chart-dashboard-edit:active,
+pressable.chart-dashboard-remove:active {
+  background: var(--gb-button-bg-active);
+}
+
+card.chart-dashboard-card line-chart,
+card.chart-dashboard-card area-chart,
+card.chart-dashboard-card bar-chart,
+card.chart-dashboard-card donut-chart,
+card.chart-dashboard-card waterfall-chart {
+  min-height: 180px;
+}
+
 line-chart,
 area-chart,
 bar-chart,
-donut-chart {
+donut-chart,
+waterfall-chart,
+state-timeline,
+gantt-chart {
   flex-direction: column;
   gap: 8px;
   color: var(--gb-text-muted);
@@ -5267,8 +5328,30 @@ donut-chart {
    so a chart is as tall as whatever box an application put it in -- a chart with
    a height of its own would ignore the panel it was given. */
 chart-plot,
-donut-plot {
+donut-plot,
+waterfall-plot {
   flex-grow: 1;
+}
+
+bullet-chart {
+  flex-direction: column;
+  gap: 6px;
+  --gb-bullet-low: color-mix(in srgb, var(--gb-text) 8%, transparent);
+  --gb-bullet-middle: color-mix(in srgb, var(--gb-text) 20%, transparent);
+  --gb-bullet-high: color-mix(in srgb, var(--gb-text) 34%, transparent);
+  --gb-bullet-actual: var(--gb-text);
+  --gb-bullet-target: var(--gb-chart-4);
+}
+
+bullet-chart-plot {
+  height: 28px;
+}
+
+bullet-chart text.bullet-chart-values,
+bullet-chart text.bullet-chart-bands {
+  color: var(--gb-text-muted);
+  font-size: var(--gb-font-caption);
+  line-height: var(--gb-line-caption);
 }
 
 /* What a chart shows when it has nothing to show -- the rule is "a themed
@@ -5302,7 +5385,10 @@ chart-message.failed {
    `:focus`, which is what keeps a chart clicked with a mouse from growing an
    outline nobody asked for. */
 chart-plot:focus-visible,
-donut-plot:focus-visible {
+donut-plot:focus-visible,
+waterfall-plot:focus-visible,
+state-timeline:focus-visible,
+gantt-chart:focus-visible {
   outline: 2px solid var(--gb-focus);
   outline-offset: 2px;
 }

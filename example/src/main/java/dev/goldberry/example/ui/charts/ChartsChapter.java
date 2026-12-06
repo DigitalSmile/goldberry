@@ -9,8 +9,8 @@ import dev.goldberry.example.ui.gallery.cards.Wall;
 import dev.goldberry.widget.BuildContext;
 import dev.goldberry.widget.Widget;
 
-/// The **Charts** screen: the five dashboard charts, a card for each, and the line
-/// chart's knobs on cards of their own.
+/// The **Charts** screen shows the chart types, the dashboard and examples of
+/// line chart options.
 ///
 /// The line chart written with `series` and `point` nodes is a document,
 /// `charts-markup.kdl`, because that is the form the guide shows those nodes in.
@@ -37,11 +37,12 @@ public record ChartsChapter(GalleryContext context) implements Widget.Stateless 
         cards.add(ChartCards.packs());
         cards.add(ChartCards.sparklines());
         cards.add(ChartCards.notHere());
+        cards.add(new DashboardCard());
+        cards.addAll(ComparisonCards.cards());
         return Wall.of(
                 "charts",
                 "Charts",
-                "Five dashboard charts drawn on the canvas primitive: a line, grouped bars, a stacked area, a"
-                        + " donut and a sparkline. Their colours are the theme's, and each reads from the keyboard.",
+                "Compare values, follow changes over time, and build a dashboard from any chart on this screen.",
                 CHAPTER,
                 List.copyOf(cards));
     }

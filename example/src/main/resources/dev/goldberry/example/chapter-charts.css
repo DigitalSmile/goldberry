@@ -23,3 +23,15 @@
 #charts-statistics statistic {
   flex-grow: 1;
 }
+
+#dashboard-editor {
+  gap: 8px;
+}
+
+#showcase-chart-dashboard sparkline {
+  height: 80px;
+}
+
+#waterfall-chart-card waterfall-chart {
+  min-height: 180px;
+}

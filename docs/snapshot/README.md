@@ -133,6 +133,22 @@ records its original fragments and destinations.
 31. Move [ADR-0779](adr/0779-resize-timings-compare-acknowledged-size-transitions.md)
     to `book/src/adr/` and index it under **Build, testing and release**.
     Update its ADR-0342 link and the verification link in `docs/verification.md`.
+32. Move [ADR-0780](adr/0780-dashboard-changes-belong-to-the-application.md)
+    to `book/src/adr/` and index it under **Layout, controls and interaction**.
+    Add [`chart-dashboard`](charts.md#chart-dashboard) to
+    `book/src/components/charts.md` before **What is not a chart here**. Remove
+    the sixth-widget bullet and describe the dashboard separately from the
+    chart types in the introduction and Showcase caption. Add the staged row to
+    the component catalogue and include `chart-dashboard` in the Charts card.
+    Move the dashboard package and type's Javadoc links to
+    `components/charts.html#chart-dashboard` and update links to the promoted
+    guide and decision.
+33. Move [ADR-0781](adr/0781-dashboard-charts-use-values-that-match-their-marks.md)
+    to `book/src/adr/` and index it under **Layout, controls and interaction**.
+    Add the four chart sections and their child nodes from [Charts](charts.md)
+    to `book/src/components/charts.md`, ahead of the dashboard. Add the staged
+    catalogue rows and update the Charts card and guide introduction. Move
+    the Javadoc and Showcase links to the new published headings.
 
 When staging a new widget, include its guide heading, catalogue row and a
 working example. Place upgrade steps in `changelog-breaking-changes.md`.

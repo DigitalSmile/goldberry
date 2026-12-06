@@ -18,6 +18,14 @@ decisions.
 
 ## Current development
 
+- **Chart dashboard.** Showcase's Charts screen demonstrates adding, editing
+  and removing cards. The application owns the editor and chart configuration.
+  [Guide draft](snapshot/charts.md#chart-dashboard) ·
+  [Verification](verification.md#chart-dashboard)
+- **Comparison and schedule charts.** Waterfall, bullet, state timeline and
+  Gantt charts are available in the Charts Showcase and its dashboard editor.
+  [Guide draft](snapshot/charts.md#waterfall-chart) ·
+  [Verification](verification.md#comparison-and-schedule-charts)
 - **Document views.** `HtmlLayoutView` is available as an opt-in Java widget.
   Showcase's HTML screen can open an offline preview and uses `HtmlView`
   when the classifier is absent. Large Markdown documents can use a

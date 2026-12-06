@@ -143,14 +143,13 @@ final class ChartCards {
                         Attributes.NONE.id("charts-statistics")));
     }
 
-    /// What the five charts leave to something else.
+    /// What the dashboard charts leave to something else.
     static Widget notHere() {
         return new ShowcaseCard(
                         "charts-not-here",
                         "What is not a chart here",
                         "No dual y-axis, no colour argument per series, no histogram, heatmap, scatter, pan or"
-                                + " zoom. When none of the five fits, the answer is a canvas, a table, or another"
-                                + " module.",
+                                + " zoom. Use a canvas, a table, or another module for other views.",
                         DocLink.to(CHAPTER, "what-is-not-a-chart-here"))
                 .reference();
     }

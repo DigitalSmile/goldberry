@@ -68,15 +68,16 @@ class WidgetParityTest {
     /// reason each one does not — because "it has no CSS type" is a claim that
     /// has to be argued rather than a line in a list.
     ///
-    /// Every one of them is still a widget, still a record and still chainable;
-    /// what they are not is something a stylesheet selects, so the three
-    /// assertions below have nothing to assert about them.
+    /// The record and attribute sweeps still check these values. The selectors
+    /// below need a node they can match.
     private static final Map<String, String> NOT_A_NODE = Map.of(
             "action",
                     "a dialog's button as a value — the dialog draws it, and a `dialog-action` node"
                             + " nobody could write would be a second name for the same thing",
             "page", "a wizard's step as a value, for `action`'s reason",
             "marker", "a chart annotation: what it describes is drawn on an axis by the chart",
+            "state-interval", "an interval value drawn by its state timeline",
+            "gantt-task", "a task value drawn by its Gantt chart",
             "list", "a `Bound`, which describes nothing until a model is bound — see BoundMarkupTest",
             "table", "a `Bound`, as `list` is",
             "tree", "a `Bound`, as `list` is",

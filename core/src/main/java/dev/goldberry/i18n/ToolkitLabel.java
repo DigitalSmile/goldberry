@@ -94,7 +94,22 @@ public enum ToolkitLabel {
     NO_SUGGESTIONS("goldberry.noSuggestions", "No suggestions"),
 
     /// The text menu's row shown while suggestions are being looked for.
-    FINDING_SUGGESTIONS("goldberry.findingSuggestions", "Finding suggestions…");
+    FINDING_SUGGESTIONS("goldberry.findingSuggestions", "Finding suggestions…"),
+
+    /// The accessible name of a chart dashboard.
+    CHART_DASHBOARD("goldberry.chartDashboard", "Chart dashboard"),
+    /// What an empty chart dashboard says.
+    NO_CHARTS("goldberry.noCharts", "No charts yet"),
+    /// The chart dashboard's add button.
+    ADD_CHART("goldberry.addChart", "Add chart"),
+    /// The visible label of a chart's edit button.
+    EDIT_CHART("goldberry.editChart", "Edit"),
+    /// The accessible label of a chart's edit button, with `{0}` for its title.
+    EDIT_NAMED_CHART("goldberry.editNamedChart", "Edit {0}"),
+    /// The visible label of a chart's remove button.
+    REMOVE_CHART("goldberry.removeChart", "Remove"),
+    /// The accessible label of a chart's remove button, with `{0}` for its title.
+    REMOVE_NAMED_CHART("goldberry.removeNamedChart", "Remove {0}");
 
     private final String key;
     private final String english;

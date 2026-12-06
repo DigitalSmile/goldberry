@@ -90,6 +90,11 @@ module dev.goldberry.widgets {
     exports dev.goldberry.widgets.data.areachart;
     exports dev.goldberry.widgets.data.barchart;
     exports dev.goldberry.widgets.data.donutchart;
+    exports dev.goldberry.widgets.data.dashboard;
+    exports dev.goldberry.widgets.data.waterfallchart;
+    exports dev.goldberry.widgets.data.bulletchart;
+    exports dev.goldberry.widgets.data.statetimeline;
+    exports dev.goldberry.widgets.data.ganttchart;
     exports dev.goldberry.widgets.core.scroll;
     exports dev.goldberry.widgets.text;
     exports dev.goldberry.widgets.panel;

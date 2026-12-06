@@ -358,6 +358,7 @@ launch before publication. [Content module plan](content-modules-plan.md)
 | Tree table | Expand a Gradle module to compare task durations. Collapse it while a child is focused and confirm that focus returns to the parent. |
 | Filter builder | Build “Status is Open AND (Priority is High OR Owner is me)”, save and reopen it, then edit one rule. Confirm that grouping and value types survive the round trip. |
 | Dock layout | Move an inspector beside an editor, restart and restore the arrangement. Remove a panel and repeat to check that the remaining panels are reachable. |
+| Chart dashboard | Add a chart, change its title and type, and remove it. Cancel an edit and confirm the visible chart stays as it was. Verify the controls with pointer and keyboard input. [Checks and results](#chart-dashboard) |
 
 Use offscreen interaction tests for keyboard operation, validation, model
 updates and focus restoration. Check light and dark rendering for states
@@ -659,6 +660,115 @@ transparency. Check layout through 150% text scale, the reserved scroll
 gutter, and 32 px targets where the control design calls for them.
 [Design baseline](design-system.md#4-accessibility-baseline) ·
 [Widget development checks](#widget-development-checks)
+
+### Chart dashboard
+
+- Check markup registration and the staged sample against the real catalogue.
+  Verify that a bound model update displays the new cards in application order.
+- Check that missing actions leave no controls, that duplicate and blank IDs
+  and blank titles are rejected, and that edit and remove report the correct
+  ID after a title or order change.
+- On the Showcase Charts screen, exercise Add chart, Edit, Remove, Save and
+  Cancel. Check that card actions have accessible names and work by keyboard.
+  Review the card layout in light and dark themes.
+
+Verified on Linux x64 with Temurin 25.0.5.1 and the existing Linux x64 native
+library. Offscreen checks exercise two card widths in both Nord themes, verify
+plot height, and check that a bound chart keeps its element through model
+updates. The Showcase test opens the editor with Enter, verifies title focus,
+saves a title and chart type, cancels a draft, and removes the chart.
+
+```sh
+native_library="$PWD/native/libgoldberry/build/native-artifacts/linux-x64/libgoldberry.so"
+./gradlew --offline :widgets:test --tests '*ChartDashboardTest' \
+  --tests '*ChartsGoldenTest' --tests '*ChartInputTest' --tests '*WidgetCatalogTest' \
+  --tests '*ClassNamespaceTest' :example:test --tests '*DashboardCardTest' \
+  --tests '*ChartsChapterTest' --tests '*BookMarkupTest' --tests '*SearchIndexTest' \
+  --tests '*GalleryDocsTest' -Pgoldberry.skipNative=true -Dgoldberry.native.library="$native_library"
+./gradlew --offline :build-logic:test :widgets:test --tests '*ChartDashboardTest' \
+  -Pgoldberry.skipNative=true -Dgoldberry.native.library=/nonexistent/libgoldberry.so
+./gradlew --offline :core:spotlessJavaCheck :widgets:spotlessJavaCheck :example:spotlessJavaCheck
+./gradlew --offline :example:run -Pgoldberry.skipNative=true -Pgoldberry.example.screen=charts \
+  -Pgoldberry.example.frames=3 -Dgoldberry.backend.videoDriver=dummy \
+  -Dgoldberry.native.library="$native_library"
+```
+
+All 118 selected widget tests, 163 selected Showcase tests, 441 included
+build tests and the Java formatting checks passed. The renderer-free run
+passed three dashboard cases and skipped the two painted cases as expected.
+The Charts Showcase presented three frames on the module path.
+
+With the same native library, the search index and affected images were
+regenerated with `:example:test --tests '*SearchIndexTest*'` and
+`:example:test --tests '*ShellGoldenTest.home' --tests '*ScreenPicturesTest.everyScreenIsCurrent'`,
+each with `-Dgoldberry.golden.update=true`. The new dashboard added one index
+row and changed the chart count in the Home golden and ten guide images.
+Without the update flag, all 18 guide screen pictures, the Home golden, the
+three search tests and the dashboard editor passed. The 31 Showcase gallery
+pictures passed with `--tests '*GalleryGoldenTest.everyScreen'`. Manual
+desktop checks remain open.
+[Dashboard guide draft](snapshot/charts.md#chart-dashboard)
+
+### Comparison and schedule charts
+
+- Verify signed waterfall changes, the final balance, and pointer and keyboard
+  readings. Confirm that the bullet chart exposes its measured value, target
+  and band limits, including on a nonzero scale.
+- Verify state lane grouping, Gantt progress over the task's scheduled
+  interval, time labels, and pointer and keyboard readings. Exercise validation
+  on invalid inputs and render both Nord themes.
+- Inflate the staged KDL examples, add the four charts in Showcase, check
+  dashboard chart type changes and preserve the card's ID. Run the module-path
+  Showcase and update affected image pins and the search index.
+
+The Linux x64 checks use Temurin 25.0.5.1 and the existing renderer library.
+
+```sh
+native_library="$PWD/native/libgoldberry/build/native-artifacts/linux-x64/libgoldberry.so"
+./gradlew --offline :build-logic:test :widgets:spotlessJavaCheck :example:spotlessJavaCheck \
+  :widgets:test --tests 'dev.goldberry.widgets.data.*' --tests 'dev.goldberry.widgets.arch.*' \
+  --tests '*WidgetCatalogTest' --tests '*ChainingTest' --tests '*ImmutabilityTest' \
+  --tests '*WidgetParityTest' :example:test --tests '*DashboardCardTest' \
+  --tests '*ChartsChapterTest' --tests '*BookMarkupTest' --tests '*GalleryDocsTest' \
+  --tests '*SearchIndexTest' --tests '*ShellGoldenTest.home' \
+  --tests '*GalleryGoldenTest.everyScreen' --tests '*ScreenPicturesTest.everyScreenIsCurrent' \
+  -Pgoldberry.skipNative=true -Dgoldberry.native.library="$native_library"
+./gradlew --offline :example:run -Pgoldberry.skipNative=true -Pgoldberry.example.screen=charts \
+  -Pgoldberry.example.frames=3 -Dgoldberry.backend.videoDriver=dummy \
+  -Dgoldberry.native.library="$native_library"
+```
+
+All 876 selected widget tests, 219 selected Showcase tests, 441 included
+build tests and the Java formatting checks passed. The dashboard rendered and
+switched to all four chart types in both Nord themes. The interval charts use
+their natural row heights, with a regression check that the painted chart and
+Edit control have separate bounds. The module-path Showcase presented three
+frames on the dummy driver. Manual desktop checks remain open.
+
+Without the renderer, nine model and markup cases ran and the five painted
+cases skipped as expected.
+
+```sh
+./gradlew --offline :widgets:test --tests '*BulletChartTest' --tests '*WaterfallChartTest' \
+  --tests '*StateTimelineTest' --tests '*GanttChartTest' -Pgoldberry.skipNative=true \
+  -Dgoldberry.native.library=/nonexistent/libgoldberry.so
+```
+
+Regenerate the Showcase pictures and search index with the same renderer flags.
+
+```sh
+./gradlew --offline :example:test --tests '*SearchIndexTest*' -Dgoldberry.golden.update=true \
+  -Pgoldberry.skipNative=true -Dgoldberry.native.library="$native_library"
+./gradlew --offline :example:test --tests '*ShellGoldenTest.home' \
+  --tests '*GalleryGoldenTest.everyScreen' --tests '*ScreenPicturesTest.everyScreenIsCurrent' \
+  -Dgoldberry.golden.update=true -Pgoldberry.skipNative=true -Dgoldberry.native.library="$native_library"
+```
+
+The search update added four cards. The picture pass updated the Charts
+gallery and guide crop, the Home count, and the Charts navigation count in
+ten guide images. Without the update flag, all 31 gallery cases, 18 guide
+screens, the Home golden and three search cases passed.
+[Guide draft](snapshot/charts.md#waterfall-chart)
 
 ### Chart palette
 

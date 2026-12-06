@@ -55,6 +55,12 @@ public final class CatalogMarkup {
             case "option", "radio", "tab" -> type + attributes + " value=\"x\" \"X\"";
             case "image" -> type + attributes + " src=\"x.png\" alt=\"x\"";
             case "statistic" -> type + attributes + " label=\"Disk\" value=\"72\"";
+            case "bullet-chart" -> type + attributes + " \"Coverage\" actual=86 target=90 low=60 high=80";
+            case "state-interval" ->
+                type + attributes
+                        + " \"Ready\" lane=\"Jobs\" start=\"2026-12-01T09:00:00Z\" end=\"2026-12-01T10:00:00Z\"";
+            case "gantt-task" ->
+                type + attributes + " \"Draft\" start=\"2026-12-01T09:00:00Z\" end=\"2026-12-01T10:00:00Z\"";
             // An icon is its name, and a name the set has draws something.
             case "icon" -> type + attributes + " \"plus\"";
             // A pressable is announced as a button, so it needs a name.

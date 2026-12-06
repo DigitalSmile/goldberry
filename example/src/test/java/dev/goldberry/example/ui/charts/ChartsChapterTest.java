@@ -49,6 +49,11 @@ class ChartsChapterTest {
         CARDS.put("packs-card", DocLink.to("components/charts", "donut-chart"));
         CARDS.put("safe-card", DocLink.to("components/charts", "sparkline"));
         CARDS.put("charts-not-here", DocLink.to("components/charts", "what-is-not-a-chart-here"));
+        CARDS.put(DashboardCard.ID, ChartsChapter.CHAPTER);
+        CARDS.put("waterfall-chart-card", ChartsChapter.CHAPTER);
+        CARDS.put("bullet-chart-card", ChartsChapter.CHAPTER);
+        CARDS.put("state-timeline-card", ChartsChapter.CHAPTER);
+        CARDS.put("gantt-chart-card", ChartsChapter.CHAPTER);
     }
 
     @BeforeEach
