@@ -115,7 +115,7 @@ records its original fragments and destinations.
     in the `markdown-view` section of `book/src/components/content.md`.
 28. Move [ADR-0776](adr/0776-html-engine-layout-can-use-the-existing-paint-surface.md)
     to `book/src/adr/` and index it under **Text, documents and spelling**.
-    Update the book, status and probe links for the published location.
+    Update the book, verification and probe links for the published location.
 29. Move [ADR-0777](adr/0777-engine-backed-html-is-an-explicit-view.md) to
     `book/src/adr/` and index it under **Text, documents and spelling**.
     Add [Engine-backed HTML](components/content.md#engine-backed-html) as a
@@ -130,6 +130,9 @@ records its original fragments and destinations.
     to `book/src/adr/` and index it under **Text, documents and spelling**.
     Include the continuous view in [Large Markdown previews](components/content.md#large-markdown-previews)
     and move `MarkdownView.virtualized()`'s Javadoc link to that heading.
+31. Move [ADR-0779](adr/0779-resize-timings-compare-acknowledged-size-transitions.md)
+    to `book/src/adr/` and index it under **Build, testing and release**.
+    Update its ADR-0342 link and the verification link in `docs/verification.md`.
 
 When staging a new widget, include its guide heading, catalogue row and a
 working example. Place upgrade steps in `changelog-breaking-changes.md`.

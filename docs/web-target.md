@@ -1,14 +1,13 @@
 # Goldberry on the web — a plan
 
 This plan addresses Tessera's request for a browser target. Evaluate existing
-Java-to-browser compilers and use a spike to check the native layer and browser
-event loop. Phase 0 awaits owner review of the proposed decisions in §5.
-[Downstream gaps](gaps/goldberry-gaps-plan.md#open-work)
+Java-to-browser compilers and prototype the native layer and browser event
+loop. Phase 0 awaits owner review of the proposed decisions in §5.
+[Downstream gaps](gaps/goldberry-gaps-plan.md#open-work) · [Verification](verification.md#browser-target-acceptance)
 
 ## 1. Where things stand
 
-The compiler survey and measurements below describe the 2026-11-21 checkout
-(`5998561b`). Refresh its upstream and compatibility checks during the spike.
+The compiler survey below describes the 2026-11-21 checkout (`5998561b`).
 
 ### The toolkit
 
@@ -42,7 +41,7 @@ implementation, and the question is what it calls.
 | Option | What it is | Status (2026-11) | Fit |
 |--------|------------|------------------|-----|
 | **TeaVM** | Bytecode to JavaScript or WebAssembly GC, ahead of time, with its own class library | Open source (Apache 2.0). 0.16.0 released 2 October 2026. Java 25 class files since 0.13.0; WebAssembly GC backend since 0.11.0, the old non-GC and WASI backends removed in 0.14.0. Threads are coroutines (`Thread.start`, `sleep`, simple synchronisation), in Wasm GC since 0.13.0. Imported memory and `SharedArrayBuffer` since 0.13.0. **Not confirmed**: `SwitchBootstraps` and `ObjectMethods`, and how much of `java.util.concurrent` and `java.time` its class library covers | Good: reads the bytecode we already make, and its coroutines could even keep `EventLoop.run`'s shape. The class library is the risk |
-| **GraalVM Web Image** | Native Image's closed-world compiler with a WebAssembly back end (`--tool:svm-wasm`), over the real JDK library | Experimental. Oracle's docs: "available in Oracle GraalVM 25.1 or later"; whether Community Edition ships it is reported both ways. **Not in the CE 25.2.4, 25.3.4 and 25.4.4.1 installs on this machine** (no `lib/svm/tools`). Needs Binaryen 119+, Wasm GC and exception handling. Oracle's 2025 slides: no threads, networking or graphics yet | Good on the language (it is the JDK) and on reflection (the weaver's metadata already serves Native Image). No threads, and a licence question if it stays Oracle-only |
+| **GraalVM Web Image** | Native Image's closed-world compiler with a WebAssembly back end (`--tool:svm-wasm`), over the real JDK library | Experimental. Oracle documents availability in Oracle GraalVM 25.1 or later. Community Edition availability is uncertain. Needs Binaryen 119+, Wasm GC and exception handling. Oracle's 2025 slides list threads, networking and graphics as unavailable | Good on the language (it is the JDK) and on reflection (the weaver's metadata already serves Native Image). No threads, and a licence question if it stays Oracle-only |
 | J2CL / J2Wasm | Google's Java *source* to Closure JavaScript or Wasm compiler | Used in Google's own products; Bazel-first; its JRE emulation is GWT-like and partial. Java language level not checked | A GWT-like compiler that already exists. Source-based, so every library must come as source |
 | CheerpJ | A JVM in the browser, running unmodified jars | 5.0, 2 November 2026: Java 8, 11, 17, 21; Java 25 called both "supported" and "preview" by its own pages. Commercial licence for organisations (not checked in detail). Whether FFM or JNI reach Wasm modules: not known | Fastest to a demo, heaviest to ship (a whole JVM), and least control |
 | A compiler of our own | GWT-like: Java source to JS/Wasm | Does not exist | Years of work that the options above have already done. **Not recommended** |
@@ -61,8 +60,7 @@ implementation, and the question is what it calls.
    out, popups as overlays, and an event loop the browser drives (D4).
 5. **Packaging**: a Gradle task that writes a static site an application can
    host (D7).
-6. **A CI lane** that runs a showcase subset in a headless browser against
-   the desktop goldens (D8).
+6. **A CI lane** for the Showcase subset on the browser target (D8).
 
 **Not in this plan**, so it is not rediscovered:
 
@@ -89,14 +87,13 @@ Memory is the hard part. Wasm GC objects (the Java heap) and the C libraries'
 linear memory are different memories. Whatever crosses has to live in linear
 memory: a frame's pixels, glyph buffers, path data. So `ByteBuffer`s and
 `MemorySegment`s that `:core` hands to Blend2D must be views of the Emscripten
-heap. TeaVM's imported memory (0.13.0) suggests a way; the spike checks it
-(§4, phase 0).
+heap. TeaVM's imported memory, supported since 0.13.0, is one option.
 
 ### 3.2 Drawing
 
 | Option | Pixels | Work |
 |--------|--------|------|
-| **(a) Blend2D, HarfBuzz and Yoga in Wasm** | The desktop's, if the no-JIT pipelines match the JIT ones (to be measured) | One Emscripten build; the frame shown with `putImageData` or a WebGL texture upload of the damaged regions |
+| **(a) Blend2D, HarfBuzz and Yoga in Wasm** | The desktop's, if the no-JIT pipelines match the JIT ones | One Emscripten build. Present frames with `putImageData` or a WebGL texture upload of the damaged regions |
 | (b) Canvas 2D | The browser's: different antialiasing, gradients and text. Every golden differs | Rewrite `Frame`'s painting over `CanvasRenderingContext2D`; text through HarfBuzz outlines or `fillText` (which loses the shaping the editor's caret relies on) |
 | (c) WebGPU | Ours, eventually | A new GPU renderer for vector UI: a project the size of the toolkit |
 
@@ -122,54 +119,36 @@ heap. TeaVM's imported memory (0.13.0) suggests a way; the spike checks it
 
 ### Phase 0 — the spike (proposed)
 
-Three questions, each answered with a written result, before anything else:
-
-1. **What compiles.** `:common` and `:core`'s pure-Java packages (CSS, KDL,
-   the widget and element trees, layout's model) compiled with TeaVM 0.16 to
-   Wasm GC, and with Web Image if an Oracle GraalVM 25.1+ build can be had.
-   Every refusal listed: missing classes, `invokedynamic` bootstraps,
-   reflection, `ServiceLoader`.
-2. **What it paints.** Blend2D (`BLEND2D_NO_JIT`), HarfBuzz and Yoga built
-   with Emscripten; a C test paints one golden scene (a button with text and a
-   shadow) and is compared with the desktop golden under the RASTER tolerance.
-3. **How memory crosses.** A compiled Java method calls into the module,
-   Blend2D paints into a buffer the Java side sees as a `ByteBuffer`, and the
-   page shows it.
-
-Exit: §1's unknowns answered, D1 and D2 decided on evidence. Nothing from the
-spike ships.
+Prototype a pure-Java toolkit slice and an Emscripten build of Blend2D,
+HarfBuzz and Yoga. Connect the compiled Java code to a raster buffer rendered
+in the browser. Use the prototype to choose the compiler and drawing path in
+D1 and D2 before building the production target.
 
 ### Phase 1 — `:core` compiles
 
-The refusals from phase 0 fixed in the toolkit where the fix is neutral (a
-`switch` a compiler cannot take written another way only if the desktop loses
-nothing), and in the compiler's configuration otherwise. The weaver's binding
-and catalogue output used instead of `RuntimeBinding`. Exit: `:core` and
-`:widgets` compile for the browser target in CI.
+Resolve the compiler blockers from phase 0 in the toolkit where the fix
+preserves desktop behavior, and in the compiler configuration otherwise.
+Use the weaver's binding and catalogue output in place of `RuntimeBinding`.
 
 ### Phase 2 — the native layer
 
-The Emscripten build as a superbuild target of its own (proposed under `native/libgoldberry/src/main/wasm`),
-the generator for the web twins of the `*Calls` classes, and a `natives-web`
-artifact. Exit: `:core`'s text and paint tests that need no window pass in a
-headless browser.
+Add an Emscripten superbuild target (proposed under `native/libgoldberry/src/main/wasm`),
+the generator for the web equivalents of the `*Calls` classes and a
+`natives-web` artifact.
 
 ### Phase 3 — the browser backend and the event loop
 
-`BrowserBackend` and `BrowserWindow` (§3.3), and D4's event loop. Exit: a
-counter application runs in Chromium and Firefox, with text input and IME
-(tested with a composition event script), resize and HiDPI.
+Implement `BrowserBackend`, `BrowserWindow` (§3.3) and D4's event loop. Support
+text input, IME, resize and HiDPI in Chromium and Firefox.
 
 ### Phase 4 — the showcase subset
 
-The showcase's screens that use no module from §2's "not" list, built for the
-web. Exit: their goldens taken in a headless browser match the desktop's under
-the RASTER tolerance.
+Build the Showcase screens whose modules are available on the browser target.
 
 ### Phase 5 — packaging and the lane
 
-The Gradle plugin's web task (D7) and a CI lane (D8). Exit: the lane runs on
-every push; the guide's section is written and parked.
+Add the Gradle plugin's web task (D7) and the CI lane (D8). Stage the guide
+section.
 
 ## 5. Decisions for the owner
 
@@ -225,11 +204,9 @@ A task in the Gradle plugin that writes a static directory (`index.html`, the
 compiled module, the Emscripten module, the fonts) any web server can host.
 No server of the toolkit's own.
 
-### D8. Testing (proposed)
+### D8. Browser CI (proposed)
 
-The phase 4 goldens compared with the desktop's under the RASTER tolerance, in
-a headless Chromium driven by Playwright on CI. Firefox by hand at first:
-headless Firefox here is the snap, which has refused beside an open session.
+Use Playwright with headless Chromium for the browser lane.
 
 ## 6. Risks
 
@@ -237,8 +214,8 @@ headless Firefox here is the snap, which has refused beside an open session.
   bit. If they differ beyond the tolerance, the web gets goldens of its own.
 - **The class library** (TeaVM) or **the missing threads** (Web Image) may
   stop phase 1 at something the spike's slice did not reach.
-- **Size.** The bundled fonts alone are 2.4 MB; the compiled toolkit and the
-  Wasm C libraries come on top. Not estimated yet; phase 0 measures it.
+- **Size.** The bundled fonts alone are 2.4 MB. The compiled toolkit and the
+  Wasm C libraries add to that.
 - **Memory crossing** (§3.1). If buffers cannot be views of linear memory,
   every frame and every shaped line is copied across.
 - **Clipboard and IME** differ in kind from the desktop's: asynchronous,

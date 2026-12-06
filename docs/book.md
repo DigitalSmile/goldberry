@@ -38,7 +38,8 @@ those paths.
 
 Write for the developer using the current release. Lead with the task and a
 runnable example. Use the actual node names, attributes and Java signatures.
-Keep implementation history and test results in [status](status.md).
+Keep implementation history in [Status](status.md) and test results in
+[Verification](verification.md).
 
 ### Widget sections and samples
 
@@ -101,13 +102,4 @@ tabs. Diagrams are defined in `book/diagrams/diagrams.py`.
 
 ## Checks
 
-```sh
-./gradlew :build-logic:test checkMarkdown
-./gradlew :example:test --tests '*BookMarkupTest*' -Pgoldberry.skipNative=true
-node --test "site/test/*.test.mjs" "book/test/*.test.mjs"
-```
-
-The included build checks links, anchors, catalogue headings and source
-documentation. Pages checks the links from the assembled site. Run the
-picture tests without the update flag to verify a visual change.
-[Testing runbook](testing.md)
+[Book and site checks](verification.md#book-and-site-checks)

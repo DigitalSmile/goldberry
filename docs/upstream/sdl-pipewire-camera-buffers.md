@@ -11,7 +11,7 @@ These notes preserve the original reproduction from 2026-11-22. Similar
 symptoms are tracked upstream in [SDL #11473](https://github.com/libsdl-org/SDL/issues/11473)
 and [SDL #9989](https://github.com/libsdl-org/SDL/issues/9989).
 
-## Flatpak verification
+## Flatpak camera portal
 
 Goldberry enables SDL's D-Bus build support, and Linux CI installs its
 development headers. In a sandbox, SDL's PipeWire driver requests camera
@@ -22,10 +22,7 @@ after the connection has been made.
 [SDL 3.4.22 portal](https://github.com/libsdl-org/SDL/blob/release-3.4.22/src/core/linux/SDL_dbus.c) ·
 [SDL 3.4.22 PipeWire driver](https://github.com/libsdl-org/SDL/blob/release-3.4.22/src/camera/pipewire/SDL_camera_pipewire.c)
 
-Run the packaged Linux build inside a Flatpak sandbox. Confirm that granting
-access produces frames through the granted remote and that denying access
-leaves capture unavailable and the Showcase responsive. The desktop
-reproduction below exercised an ordinary PipeWire session.
+[Project verification](../verification.md#downstream-desktop-verification)
 
 ## Original desktop reproduction
 

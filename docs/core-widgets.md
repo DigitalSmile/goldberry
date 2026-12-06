@@ -6,7 +6,8 @@ rendering. The guide is the current reference for node names, attributes,
 examples, and keyboard and pointer behavior.
 [Widget catalogue](../book/src/components/index.md), [Design system](design-system.md)
 
-The [widget expansion plan](widget-expansion-plan.md) gives the proposed controls, their delivery order and acceptance examples.
+The [widget expansion plan](widget-expansion-plan.md) gives the proposed
+controls and their delivery order.
 
 Published widget packages sit under `dev.goldberry.widgets`. Keep the widget
 and its private parts together. Export an API package when applications
@@ -96,7 +97,5 @@ primitives. [Chart design](charts.md), [Chart guide](../book/src/components/char
 
 Document each new markup widget in the guide with its real node name and a
 runnable example. Add the catalogue row, markup registration, design metrics,
-semantic roles and keyboard behavior. Add a Showcase card and the applicable
-behavior and rendering tests. Check that rebuilds preserve element state
-under the same key and that a change in a bound model reaches the widget.
-[Testing](testing.md)
+semantic roles, keyboard behavior and a Showcase card.
+[Widget development checks](verification.md#widget-development-checks)

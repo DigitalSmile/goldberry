@@ -1,16 +1,15 @@
 # TODO
 
-Open feature work, platform checks and decisions waiting for evidence.
-[Status](status.md) records delivered work and its verification. Resolved
-items move to [Answered](#answered) with their evidence.
+Open implementation work and decisions. [Status](status.md) records what
+shipped. [Verification](verification.md) holds open checks and evidence.
+Resolved entries move to [Answered](#answered).
 
 ## Downstream gaps
 
-- **Gradle and IDE plugins.** First build and run a standalone counter on
-  the JVM and as a GraalVM executable using published native classifiers.
-  Request a Windows executable from Linux and collect the target-tested
-  artifact. Use the same fixture for KDL navigation and preview in IntelliJ
-  IDEA and OpenIDE. [Implementation plan](ide-plugin-plan.md)
+- **Gradle and IDE plugins.** Build a Gradle application plugin for JVM and
+  GraalVM launches and target-specific distribution. Use the same counter
+  project for the IntelliJ IDEA and OpenIDE tooling.
+  [Implementation plan](ide-plugin-plan.md)
 - **T-32. Private web-view storage.** Select an ephemeral store when the
   native view is created on WebKitGTK, WKWebView and WebView2. Cookie deletion,
   cookie clearing and the user-agent override shipped in 2026.3.
@@ -18,24 +17,15 @@ items move to [Answered](#answered) with their evidence.
 - **T-20. OS drag-out follow-ups.** X11 needs a drag image, cursor feedback
   and incremental transfer above the server's single-request limit.
   Wayland still misses custom-MIME-only offers on the app's own targets.
-  Real drags into other apps and back into Goldberry need a check on all four
-  desktops. [Drag-out plan](drag-out.md#desktop-checks)
+  [Drag-out plan](drag-out.md)
 - **T-31. Browser target.** Owner review of the browser plan precedes the
   compiler spike. [Web target plan](web-target.md#8-status-and-log)
-- **T-05. Flatpak camera portal.** SDL 3.4.22 requests permission through the
-  portal and connects to its PipeWire remote when D-Bus support is enabled.
-  Verify frame delivery after granting access and check the denial path in a
-  packaged Flatpak. [PipeWire notes](upstream/sdl-pipewire-camera-buffers.md)
-
-Desktop checks cover capture, spelling, web views, keychain, deep links,
-notifications, global shortcuts and GPU windows. [Desktop verification](gaps/goldberry-gaps-plan.md#desktop-verification)
 
 ## Dependency maintenance
 
-- **md4c.** Track a fix for the upstream inline and table parsing advisory.
-  The build pins `v0.6.0`, and Goldberry's default Markdown dialect enables
-  tables. Verify an upstream fix before changing the pin and add regression
-  coverage for both paths. [Upstream advisory](https://osv.dev/vulnerability/OSV-2022-126)
+- **md4c.** Track the upstream inline and table parsing advisory. The build
+  pins `v0.6.0`, and Goldberry's default Markdown dialect enables tables.
+  [Upstream advisory](https://osv.dev/vulnerability/OSV-2022-126)
 
 ## The shell: the tray, and what it cannot say
 
@@ -47,95 +37,39 @@ notifications, global shortcuts and GPU windows. [Desktop verification](gaps/gol
 
 ## Content modules
 
-- **UI sound hardware checks.** Verify cue playback alongside audible Media
-  playback and microphone capture on desktop audio devices.
-  [Consumer verification](status.md#ui-sounds-with-media-and-recording)
 - **Terminal and plotting.** A terminal needs a PTY capability backed by
   `forkpty` or `openpty` on Unix and ConPTY on Windows. If a plotting module
   bundles colormap tables, record the data provenance in the licence tooling.
 - **T-23. PDF rendering.** Implement the optional AWT-free Java engine.
-  Start with a cropped, rotated attachment thumbnail at two sizes. Add
-  positioned text and links before wiring `pdf-view`.
-  [PDF engine plan](pdf-engine-plan.md)
+  Start with attachment thumbnails. Add positioned text and links before
+  wiring `pdf-view`. [PDF engine plan](pdf-engine-plan.md)
 - **Media playback.** Follow the codec coverage, hardware decode, frame
   transfer and streaming gaps in the [Media worklist](goldberry-media.md).
-- **Media GPU parity with default lavapipe sampling.** Determine whether the
-  three-level deviation from CPU presentation warrants a shader change. Compare
-  any change against the default filter and measure its cost on hardware.
-  [Local GPU and Media verification](status.md#local-gpu-and-media-verification)
+- **Media GPU sampling.** Decide whether default lavapipe's sampling
+  warrants a shader change. [Recorded parity](verification.md#local-gpu-and-media-verification)
 
 ## Rendering and performance
 
-- **M1's 60 fps resize target.** The 2026-11-28 native Showcase runs completed
-  the Text screen resize on Linux, macOS and Windows. Repeat the run on a
-  60 Hz display on each desktop. Showcase CI checks resize completion and
-  reports frame timings. [Desktop resize measurements](status.md#desktop-resize-measurements)
-- **Like-for-like Wayland measurements.** ADR-0037 used X11 after the
-  Wayland run crashed the compositor. The December 6 XWayland and native
-  Wayland runs used the same display and machine. Use matching acknowledged
-  window sizes for a comparison of present costs.
-  [Desktop resize measurements](status.md#desktop-resize-measurements) ·
-  [X11 text path measurements](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0037-what-the-text-path-costs.md) ·
-  [Wayland buffer measurements](../book/src/adr/0031-blend2d-and-the-borrowed-buffer.md)
-- **GPU.** Measure HDR output on a capable display. Verify hardware ray
-  tracing on Windows and available backends on macOS, in-place compositing
-  on real Metal and Direct3D 12 devices, display changes and device loss.
-  [GPU worklist](gpu-gaming-plan.md)
-- **Power and occlusion.** Measure animation cadence when macOS and X11
-  windows are occluded. Check that Wayland keeps rendering when occlusion
-  information is unavailable. Verify the 30 Hz SDR animation cap on macOS
-  Low Power Mode, Windows battery saver and GNOME’s power-saver profile.
-  [Energy and selection verification notes](https://github.com/DigitalSmile/goldberry/blob/a6d3aaededb60120f7d3658ddf3dfbf4202c5ca6/docs/energy-and-selection.md)
+- **M1's 60 fps resize target.** Improve Text resize performance on both
+  XWayland and native Wayland. [Timing evidence](verification.md#matched-transitions-at-60-hz)
 
-## Platform, compositor and CI
+## Platform and compositor
 
 - **Wayland window decorations.** X11 is preferred on a Wayland session when
   available. For forced Wayland or Wayland-only sessions, the build needs
   `libdecor-0-dev` and some Linux desktops need the Cairo plugin at runtime.
-  GTK's plugin requires the JVM to run on the initial thread. A C launcher
-  verified that requirement. Recheck upstream libdecor before taking on a new
-  launcher or client-side decorations. [Linux backend decision](../book/src/adr/0086-x11-is-the-linux-default-for-now.md) ·
-  [libdecor build](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0083-on-gnome-wayland-libdecor-is-not-a-fallback.md) ·
-  [GTK thread evidence](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0084-the-gtk-plugin-cannot-decorate-a-jvms-window.md)
+  GTK's plugin requires the JVM to run on the initial thread.
+  [Linux backend decision](../book/src/adr/0086-x11-is-the-linux-default-for-now.md)
 - **Mutter teardown crash.** The original crash was on GNOME Shell 46 under
-  Ubuntu 24.04 with VirtualBox or vmwgfx. The core dump placed the fault in
-  Mutter's client destruction callback after Goldberry disconnected. A
-  current compositor and reproducible upstream case are needed before reopening
-  investigation. [Original investigation](https://github.com/DigitalSmile/goldberry/blob/a6d3aaededb60120f7d3658ddf3dfbf4202c5ca6/docs/TODO.md#platform-compositor-and-ci)
-- **JVM launch on macOS.** The packaged image presents frames in CI. A
-  dedicated JVM application launch on a macOS desktop would also exercise
-  `-XstartOnFirstThread` through Gradle's run task. [ADR-0039](../book/src/adr/0039-macos-needs-the-first-thread.md)
-- **Hosted December verification.** Check the updated workflow actions and
-  native pins on Linux AArch64, macOS and Windows. Check the PipeWire fallback
-  headers on manylinux. The changed Nightly schedule and Qodana image still
-  need hosted verification. [December checks](status.md#december-dependency-update)
-- **Hosted analysis follow-up.** Verify the Qodana gate on a commit containing
-  the highlighter validation fix. The latest hosted report cleared the previous
-  seven High findings and reported one new High finding. Reconcile the 79
-  remaining local CodeQL findings with the hosted branch and continue reviewing
-  them by rule. [Analysis follow-up](status.md#hosted-analysis-follow-up)
-- **Snapshot follow-up.** Verify the Java-only Showcase check, the Linux,
-  macOS and Windows Showcase goldens, and the Windows Media and sound checks
-  on the corrected revision. [Snapshot follow-up](status.md#snapshot-follow-up)
-
-## The native build and its bindings
-
-- **Layout check coverage.** Keep constants in the registry alongside layout
-  checks. Struct agreement on one architecture does not prove that the
-  enum values or calling convention agree. [FFM binding decision](../book/src/adr/0010-hand-written-ffm-bindings.md) ·
-  [Struct upcall test](../book/src/adr/0017-proving-the-struct-by-value-upcall.md)
+  Ubuntu 24.04 with VirtualBox or vmwgfx. Investigation needs a current
+  compositor and a reproducible case.
+  [Original investigation](https://github.com/DigitalSmile/goldberry/blob/a6d3aaededb60120f7d3658ddf3dfbf4202c5ca6/docs/TODO.md#platform-compositor-and-ci)
 
 ## Build, artifacts and release
 
 - **Offline asset preparation.** A fresh checkout fetches the pinned fonts
   and icons to produce a usable `goldberry-core` jar. An offline build needs
   those archives in its asset cache. [ADR-0033](../book/src/adr/0033-assets-are-fetched-and-compiled-not-committed.md)
-- **Native-image reachability.** The native bindings supply FFM metadata.
-  Showcase tracing still collects application resources and reflection.
-  Compare runner-generated Windows and macOS traces with the checked-in
-  metadata if a screen fails after packaging. The bounded image smoke test
-  exercises the default launch. [Native-image guide](../book/src/native.md) ·
-  [Showcase CI](../.github/workflows/showcase.yml)
 - **Consumer native classifiers.** The BOM aligns versions. Applications pick
   the `goldberry-natives` platform classifier and the `natives-<target>`
   classifier for Media or Vector when used. Host selection belongs to the
@@ -145,19 +79,23 @@ notifications, global shortcuts and GPU windows. [Desktop verification](gaps/gol
 ## On hold: the accessibility bridge
 
 Semantics remains part of widget behavior and application tests. Screen-reader
-integration is on hold. If work resumes, verify toast announcements, link and
-landmark roles, per-cell names, text and picker values, and the two-axis colour
-picker. [ADR-0440](../book/src/adr/0440-the-accessibility-bridge-is-on-hold-and-the-semantics-tree-stays.md)
+integration is on hold.
+[ADR-0440](../book/src/adr/0440-the-accessibility-bridge-is-on-hold-and-the-semantics-tree-stays.md)
 
 ## Answered
 
 Kept rather than deleted: each is a trap somebody hit, and the reasoning that got
 out of it is usually worth more than the fact that it is fixed.
 
+- **Like-for-like Wayland measurements.** Paired 138 acknowledged size
+  transitions from the same Text resize on XWayland and native Wayland at
+  59.951 Hz. Both runs reached 300 frames on the same machine and display.
+  [Timing evidence](verification.md#matched-transitions-at-60-hz)
+
 - **Engine-backed HTML promotion.** `HtmlLayoutView` is the opt-in Java
   pane in `goldberry-html`. Showcase's HTML screen opens a prepared offline
   document and selects `HtmlView` when the classifier is absent.
-  [Promotion evidence](status.md#engine-backed-html-promotion)
+  [Promotion evidence](verification.md#engine-backed-html-promotion)
 
 - **Engine-backed HTML classifiers.** Snapshot ran the adapter build and
   packaged classifier tests on Linux x64 and AArch64, macOS AArch64 and
@@ -167,106 +105,106 @@ out of it is usually worth more than the fact that it is fixed.
 - **UI sound coexistence.** A Showcase consumer test mixes repeated PCM cues
   with Media playback, verifies recording continues when the cue player
   closes and checks that all SDL audio references are released.
-  [Verification](status.md#ui-sounds-with-media-and-recording)
+  [Verification](verification.md#ui-sounds-with-media-and-recording)
 
 - **Litehtml prepared images.** The private view resolves original names on
   the layout worker, shares each prepared image between layout and paint,
   and handles missing image text and background layers.
-  [Prepared-image evidence](status.md#prepared-images)
+  [Prepared-image evidence](verification.md#prepared-images)
 
 - **Litehtml rounded overflow hits.** Pointer tests reuse the paint path and
   check nested corners, padding, overlap and floated content. The hit test
   allows an exposed lower link and honors the rounded owner's own hit
-  surface. [Rounded overflow evidence](status.md#rounded-overflow-hits)
+  surface. [Rounded overflow evidence](verification.md#rounded-overflow-hits)
 
 - **Litehtml pointer hits and private limits.** The retained layout resolves
   rectangular overflow and CSS stacking, and the UI discards hits from a
   superseded layout. The report, article and invoice checks exercise retained
   layout, viewport and input budgets, and unsupported paint behavior.
-  [Pointer and paint evidence](status.md#pointer-hits-and-private-limits)
+  [Pointer and paint evidence](verification.md#pointer-hits-and-private-limits)
 
 - **Mounted litehtml pane.** The private view measures a pane independently
   of the window. Mounted state owns the layout worker, discards stale snapshots
   after replacement and unmount, and closes the native document on its owner.
-  [Pane evidence](status.md#mounted-document-pane)
+  [Pane evidence](verification.md#mounted-document-pane)
 
 - **Litehtml document semantics.** The projection accepts a page with no
   landmarks and follows nested landmarks in document order. A retained
   layout assigns stable IDs to links and headings even when the document
-  omits or repeats author IDs. [Projection checks](status.md#document-semantic-identities)
+  omits or repeats author IDs. [Projection checks](verification.md#document-semantic-identities)
 
 - **Retained litehtml application on Linux.** The named view presents an
   offline document and a responsive resize through the private classifier.
   Its native document stays on one worker, which provides the raster and
   current hit regions together. Both the JVM and Native Image view passed
-  the resize check. [Rehearsal evidence](status.md#retained-application-view)
+  the resize check. [Rehearsal evidence](verification.md#retained-application-view)
 
 - **Litehtml keyboard and Linux packaging rehearsal.** A keyed link retained
   focus across snapshot replacement in the toolkit's semantics tree. A named
   consumer loaded the private adapter from a Linux x64 classifier.
-  [Keyboard check](status.md#keyboard-focus-projection) ·
-  [Classifier evidence](status.md#linux-x64-classifier-rehearsal)
+  [Keyboard check](verification.md#keyboard-focus-projection) ·
+  [Classifier evidence](verification.md#linux-x64-classifier-rehearsal)
 
 - **Litehtml link geometry and semantic order.** The offline interaction
   probe verified actual link activations, wrapped-link gaps, stale hit
   points and stable names after retained resize.
-  [Probe evidence](status.md#links-and-semantics-after-resize)
+  [Probe evidence](verification.md#links-and-semantics-after-resize)
 
 - **Repeated litehtml font measurements.** The bounded document-local width
   memo reduced synchronous width requests on the report, mixed-language
   article and invoice with identical pixels at both viewport sizes.
-  [Profile and test evidence](status.md#text-width-profile)
+  [Profile and test evidence](verification.md#text-width-profile)
 
 - **Batched litehtml drawing comparison.** Both modes produced identical
   pixels at two viewport sizes. The report measured first-render and resize
   timing, paint traffic and Java allocation with per-command callbacks and
-  one batch per frame. [Benchmark evidence](status.md#batch-benchmark)
+  one batch per frame. [Benchmark evidence](verification.md#batch-benchmark)
 
 - **Litehtml paint probe.** The opt-in fixture uses Goldberry's existing
   rasterizer for text, images, a border, a three-stop gradient and two nested
-  rounded clips. [Probe evidence](status.md#engine-backed-html-probe)
+  rounded clips. [Probe evidence](verification.md#engine-backed-html-probe)
 
 - **Bounded Markdown preview.** `MarkdownView.sectioned()` keeps one mounted
   section and offers a keyboard navigator. The Showcase Markdown screen opens
   a 240-section report. [Section decision](snapshot/adr/0775-large-markdown-previews-mount-one-section.md) ·
-  [Benchmark and Showcase status](status.md#sectioned-markdown-and-showcase)
+  [Benchmark and Showcase status](verification.md#sectioned-markdown-and-showcase)
 
 - **Continuous virtual scrolling.** `MarkdownView.virtualized()` mounts the
   blocks near the viewport. Copy keeps document order, and Tab can reach a
   distant link or task. The renderer tests exercise selection across an
   unmounted anchor, replacement of a bound document, and End on a tall block.
-  [Status](status.md#continuous-markdown-viewport) ·
+  [Status](verification.md#continuous-markdown-viewport) ·
   [Viewport decision](snapshot/adr/0778-continuous-markdown-mounts-a-window-of-blocks.md)
 
 - **Named document sources.** `html-view` and `markdown-view` resolve `src=`
   through the application's `Named` registry and keep `bind=` as the live
   override. [Source decision](snapshot/adr/0772-markup-document-sources-are-application-owned.md) ·
-  [Verification](status.md#document-views-and-ui-sound)
+  [Verification](verification.md#document-views-and-ui-sound)
 
 - **Document code highlighting.** `goldberry-html` accepts a syntax provider
   for Markdown fences and HTML code blocks. It paints token colours over the
   existing text and selection offsets.
   [Highlighting decision](snapshot/adr/0774-code-highlighting-colours-existing-document-text.md) ·
-  [Verification](status.md#document-views-and-ui-sound)
+  [Verification](verification.md#document-views-and-ui-sound)
 
 - **Core UI sound effects.** Applications can submit preloaded PCM clips to a
   bounded player that uses the existing SDL audio path in core.
   [Sound decision](snapshot/adr/0773-the-application-owns-short-sound-playback.md) ·
-  [Verification](status.md#document-views-and-ui-sound)
+  [Verification](verification.md#document-views-and-ui-sound)
 
 - **CodeQL CSS and test-range findings.** The isolated CI-equivalent scan
   reported 79 tracked findings, with 13 cleared and none added. The changes
   cover validated hex parsing, test array bounds, and integer promotion.
-  [Scan evidence](status.md#hosted-analysis-follow-up)
+  [Scan evidence](verification.md#hosted-analysis-follow-up)
 
 - **Package granularity and CI test fixtures.** Split internal code by
   responsibility and fixed the timing assumptions in both hosted HTTP failures.
-  [Status](status.md#package-granularity-and-ci-follow-up)
+  [Status](verification.md#package-granularity-and-ci-follow-up)
 
 - **Java source and test audit.** Updated source contracts and guide checks,
   grouped internal native bindings by protocol, and pruned or replaced tests
   whose assertions missed their Goldberry contract.
-  [Audit and verification](status.md#java-source-and-test-audit)
+  [Audit and verification](verification.md#java-source-and-test-audit)
 
 - **T-23 engine choice.** Goldberry chose a Java PDF interpreter using
   its existing rasterizer. This closes the PDFium sourcing question.
@@ -276,55 +214,55 @@ out of it is usually worth more than the fact that it is fixed.
 - **Reliability audit follow-up.** The thirteen findings in desktop input,
   shutdown, launch handoff, event scheduling, Media diagnostics and
   cancellation, SVG loading, catalogue weaving, asset installation and
-  release packaging have fixes and regression coverage. [Verification](status.md#reliability-audit-follow-up)
+  release packaging have fixes and regression coverage. [Verification](verification.md#reliability-audit-follow-up)
 
 - **Local CodeQL findings.** The CI-equivalent scan reproduced 109 tracked
   alerts. The follow-up scan reported 92, with 17 alerts cleared and zero
   added. The focused JDK 25 suites passed all 182 tests.
-  [Scan evidence](status.md#local-codeql-follow-up)
+  [Scan evidence](verification.md#local-codeql-follow-up)
 
 - **Local and hosted static-analysis comparison.** The testing runbook
   records CodeQL's query configuration, the branch filters used by GitHub code
   scanning and Qodana's baseline thresholds. The hosted logs confirm the scans
-  and the current diagnosis. [Audit evidence](status.md#documentation-and-static-analysis-audit)
+  and the current diagnosis. [Audit evidence](verification.md#documentation-and-static-analysis-audit)
 
 - **Lucide name compatibility.** Lucide 1.88.0 resolves its aliases alongside
   canonical names. The generated icon table retains all 1,870 names from the
-  previous pin. [Status and verification](status.md#lucide-and-nightly)
+  previous pin. [Status and verification](verification.md#lucide-and-nightly)
 
 - **Gradle wrapper maintenance.** The 9.9.3 wrapper verifies the official
   distribution checksum before extracting a download. It started on patched
   Temurin 25 and rejected a corrupt archive in an isolated Gradle user home.
-  [Status](status.md#december-dependency-update)
+  [Status](verification.md#december-dependency-update)
 
 - **December reliability audit.** Startup and shutdown clean up owned resources.
   Windows credential targets keep distinct keys separate. Input, style, form,
   list and markup fixes have targeted regressions. Optional media, capture and
   SVG fixes cover bounded memory, startup failure and fresh content. Incremental
   catalogues and workflow artifact paths have build tests.
-  [Status and verification](status.md#reliability-audit)
+  [Status and verification](verification.md#reliability-audit)
 
 - **Repository tooling layout.** The asset compiler, BOM and toolkit
   projects are under `:tooling`, alongside the included build,
   configuration and scripts on disk. Repository checks cover the
-  nested tooling paths and publication mappings. [Status](status.md#module-layout)
+  nested tooling paths and publication mappings. [Status](verification.md#module-layout)
 
 - **Native project layout.** The bindings and CMake build are at
   `:native:libgoldberry`. The weaver and Gradle plugin share the
   `:native` parent. Repository tests cover the nested paths and
-  established publication identities. [Status](status.md#module-layout)
+  established publication identities. [Status](verification.md#module-layout)
 
 - **Optional module layout.** The eight opt-in libraries are under
   `optional/` and use `:optional:<name>` project paths. Build and
   publication checks cover nested project discovery and the artifact
-  mapping. [Status](status.md#module-layout)
+  mapping. [Status](verification.md#module-layout)
 
 - **Landing page release and layout.** The 2026.3 page links install commands
   and Showcase executables to the same version. The gallery and code tabs support
   keyboard navigation, and the mobile header fits at 320 px. The feature cards
   group related tools and link to working examples. Node tests cover the release
   fallback, tabs and feature links. Chromium exercised the built and source pages.
-  [Website status](status.md#website)
+  [Website status](verification.md#website)
 
 - **Document hyphenation.** HTML and Markdown wrap English prose with
   `hyphens: auto` and an English `lang`. Both views also honor an explicit

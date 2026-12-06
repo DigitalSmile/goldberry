@@ -3,7 +3,8 @@
 Start with JDK 25. The Java-only build checks the same Gradle gates as the
 Linux Java job and skips suites that need native libraries. Use the
 platform-specific lane to verify a change to an ABI, desktop integration
-or rendered result. [Contributing guide](../book/src/contributing/testing.md)
+or rendered result. Use [Verification](verification.md) to choose checks and
+record their outcomes. [Contributing guide](../book/src/contributing/testing.md)
 
 ## 0. Principles
 
@@ -78,12 +79,14 @@ the forked cascade benchmark. Use deterministic work counts in ordinary tests
 and record the machine, backend and configuration when comparing measurements.
 [Benchmarks workflow](../.github/workflows/benchmarks.yml)
 
+#### Compare Showcase resize traces
+
+[Resize capture and comparison commands](verification.md#compare-showcase-resize-traces)
+
 ### 1.6 Dual-mode and native-image lanes
 
-The Java CI lane runs the suites in separate Gradle invocations, first with
-reflective binding and then with `-Pgoldberry.nativeImage=true`. Weaving
-rewrites class files in place. The Showcase workflow builds a real GraalVM
-native image, checks library loading and presents 300 frames during a resize.
+Weaving rewrites class files in place. Use separate Gradle invocations for
+reflective and woven checks. [CI matrix](verification.md#ci-matrix)
 
 ### 1.7 Accessibility and design-system checks
 
@@ -95,22 +98,7 @@ screen-reader bridge is on hold.
 
 ## 2. Architecture & static analysis gates
 
-- `BoundaryTest` and `DeterminismTest` exercise package boundaries and the
-  deterministic layer. `PackageInfoTest` checks package documentation and
-  nullness marking.
-- The Java conventions wire Spotless and PMD into `check`. Error Prone and
-  NullAway run during compilation where enabled. NullAway checks packages
-  marked by JSpecify in those modules. SpotBugs produces advisory HTML reports
-  in `build/reports/spotbugs/`.
-- Published Java modules run Javadoc with doclint during `check`.
-  `checkMarkdown` checks trailing whitespace and final newlines, and
-  `formatMarkdown` fixes them.
-- Run `python3 tooling/tools/book/guide_links.py` to check Java guide links and
-  source-doc conventions locally. `SourceDocsTest` applies the repository rules
-  during the included-build tests.
-- [CodeQL](../.github/workflows/codeql.yml) and [Qodana](../.github/workflows/qodana.yml)
-  run in separate Actions workflows. See the [Qodana section](#qodana--intellijs-inspection-set)
-  for its local scan and gate.
+[Build and static analysis checks](verification.md#static-analysis)
 
 ### CodeQL and GitHub code scanning
 
@@ -163,19 +151,9 @@ coverage floors were removed in
 
 ## 4. CI matrix
 
-| Lane | Workflow | Checks |
-|---|---|---|
-| Java-only | [Linux](../.github/workflows/linux.yml) | Build, licences and Markdown, then woven tests and aggregate coverage |
-| Per-platform | [Linux](../.github/workflows/linux.yml), [macOS](../.github/workflows/macos.yml), [Windows](../.github/workflows/windows.yml) | Native build and verification, ABI probes, widget and raster tests. Linux verifies Wayland through Weston and GPU on lavapipe. macOS runs Metal GPU tests, and Windows runs the live tray suite |
-| Native optional libraries | [Media](../.github/workflows/media.yml) and [Vector](../.github/workflows/vector.yml) | Build and test the optional classifiers on the four targets and run sanitizer lanes |
-| Native Showcase | [Showcase](../.github/workflows/showcase.yml) | Verify embedded libraries, present frames while resizing and package the three desktop executables. Runs on tags or on dispatch |
-| Repository analysis | [CodeQL](../.github/workflows/codeql.yml) and [Qodana](../.github/workflows/qodana.yml) | Separate static analysis scans |
-| Nightly | [Nightly](../.github/workflows/nightly.yml) | PIT mutation testing, SpotBugs reports and benchmarks when relevant inputs change. Dispatch can run the workflow on demand |
-| Packaging | [Snapshot](../.github/workflows/snapshot.yml), [Release](../.github/workflows/release.yml), [Publish](../.github/workflows/publish.yml) | Run the library verification matrix and stage or publish the complete artifact set |
-| Pages | [Pages](../.github/workflows/pages.yml) | Check site and book scripts, guide links and the assembled deployment |
-
-Start with the failed test's check annotation, then read the job log and
-artifacts for the matching lane.
+See the [verification matrix](verification.md#ci-matrix). Start with the
+failed test's check annotation, then read the job log and artifacts for the
+matching lane.
 
 ### Windows CI diagnostics
 
@@ -188,69 +166,19 @@ keeps JVM crash reports.
 
 ### Known failure signatures
 
-- `CamerasTest.frames` failed while counting callbacks in Linux Java coverage.
-  Publishing the picture and notifying listeners happen separately. The test
-  now waits for each delivered picture through a queue. [Release coverage failure](https://github.com/DigitalSmile/goldberry/actions/runs/46149502873/job/140992834719)
-- Earlier timing and test-fixture diagnoses are in the [historical flake ledger](https://github.com/DigitalSmile/goldberry/blob/b029f73278c2e4adb23778c7428e711e79de1ecf/docs/flaky-tests.md).
+[Recorded diagnoses](verification.md#known-failure-signatures)
 
 ## 5. Contributor workflow
 
-Run the Java-only checks and verify any touched native lane separately.
-
-```sh
-./gradlew build checkLicenses checkMarkdown -Pgoldberry.skipNative=true
-./gradlew test -Pgoldberry.skipNative=true -Pgoldberry.nativeImage=true
-```
-
-A painted suite should skip when the native library is missing. Check that
-path explicitly after changing a renderer-dependent test.
-
-```sh
-./gradlew test --continue -Pgoldberry.skipNative=true \
-    -Dgoldberry.native.library=/nonexistent/libgoldberry.so
-```
-
-To run the SDL GPU tests, use a video driver that can make a GPU device.
-The Linux runner uses `offscreen` with lavapipe. `dummy` is suitable for
-a module-path smoke launch using CPU presentation.
-
-```sh
-./gradlew :native:libgoldberry:gpuTest :optional:gpu:gpuTest \
-    -Pgoldberry.gpu.videoDriver=offscreen -Pgoldberry.gpu.required=true
-./gradlew :example:run -Pgoldberry.example.frames=3 -Dgoldberry.backend.videoDriver=dummy
-```
-
-Run the module-path launch after changing module exports, services,
-resources or the Gradle binding pipeline. This checks JPMS encapsulation
-under the application launch.
+[Build and test selection](verification.md#build-and-test-selection)
 
 ### Media GPU parity on Linux
 
-Run the parity suite headlessly with the installed renderer and Media
-library. Use task-scoped `--rerun` when changing the driver environment so
-the comparison executes on the selected Vulkan implementation.
-
-```sh
-VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.json \
-GALLIVM_PERF=no_aos_sampling MESA_SHADER_CACHE_DISABLE=true \
-./gradlew :optional:media:gpuTest --rerun -Pgoldberry.skipNative=true \
-    -Dgoldberry.native.library=/path/to/libgoldberry.so \
-    -Pgoldberry.media.libdir=/path/to/media/lib \
-    -Pgoldberry.gpu.videoDriver=offscreen -Pgoldberry.gpu.required=true
-```
-
-This selects lavapipe's reference filtering path. Run again with
-`GALLIVM_PERF` unset to measure the default sampler. On Mesa 26.0.8 the
-default 8-bit filter produced a three-level red, green or blue channel
-delta in some fixtures, and the reference path met the two-level bound.
-[Recorded checks](status.md#local-gpu-and-media-verification)
+[Media GPU parity commands](verification.md#media-gpu-parity-on-linux)
 
 ## 6. Repository drift guards
 
-Run the included-build `./gradlew :build-logic:test` after changing the build,
-release scripts or documentation. It covers the guide, source documentation,
-decision log, module layout, licensing, publication and site. `BookMarkupTest`
-in `:example` inflates guide samples against the real catalogue.
+[Repository checks](verification.md#build-and-test-selection)
 
 ## 7. Connecting Qodana and Codecov
 
@@ -275,20 +203,7 @@ Gradle project into the linter, using the JDK and exclusions in
 `qodana.starter`, enables `unused` at weak-warning severity and describes
 which resource types have owners. [ADR-0498](../book/src/adr/0498-qodana-reads-a-reviewed-profile-and-a-bound-value-may-be-null.md)
 
-The job reports findings at all severities. Its gate allows zero **new
-Critical and High** findings and has no threshold for the overall count.
-The [committed SARIF baseline](../tooling/config/qodana/baseline.sarif.json)
-contains 250 records, of which 248 are `unused` and two are
-`WhileCanBeDoWhile`. Qodana marks fingerprints that match as `unchanged`.
-Moved or refactored code can produce a new fingerprint for an existing
-issue. [Baseline matching](https://www.jetbrains.com/help/qodana/baseline.html) ·
-[Quality gates](https://www.jetbrains.com/help/qodana/quality-gate.html)
-
-For example, the December 5 master run on `a6d3aaed` passed with 288
-findings. Of those, 217 matched the baseline and 71 were new Moderate
-findings, including 69 unused declarations and two loop suggestions. That
-run used the 2026.1 linter. The development checkout now pins 2026.3.
-[Hosted job](https://github.com/DigitalSmile/goldberry/actions/runs/47502560912/job/145619619869)
+[Qodana gate and recorded evidence](verification.md#static-analysis)
 
 The [workflow](../.github/workflows/qodana.yml) checks out the PR head and
 uses incremental analysis for pull requests. Default-branch pushes and

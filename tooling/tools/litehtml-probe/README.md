@@ -52,7 +52,7 @@ The benchmark warms both paths and alternates their order. It reports first
 render and retained resize separately, with phase times, native-to-Java paint
 deliveries and allocated Java heap bytes on the benchmark thread. Timing
 ends before the pixel readback. The HTML test suite compares the full frames.
-[Measured results](../../../docs/status.md#engine-backed-html-probe)
+[Measured results](../../../docs/verification.md#engine-backed-html-probe)
 
 ## Profile text width lookups
 
@@ -74,7 +74,7 @@ after either budget fills.
 
 Read the width attempts, memo hits and synchronous width requests alongside
 the layout times. Retained key bytes measure the text stored in the memo.
-The Java allocation figures describe the benchmark thread. [Measured results](../../../docs/status.md#text-width-profile)
+The Java allocation figures describe the benchmark thread. [Measured results](../../../docs/verification.md#text-width-profile)
 
 ## Check links after resize
 
@@ -130,7 +130,7 @@ Each run writes a resource-only classifier and a named consumer to a new
 adapter from the classpath classifier and exercises its font callbacks. A
 fresh launch with an empty classpath checks that ordinary HTML still works
 and the adapter reports the target-specific dependency. The jar includes
-both upstream licence texts. [Classifier evidence](../../../docs/status.md#platform-classifier-rehearsal)
+both upstream licence texts. [Classifier evidence](../../../docs/verification.md#platform-classifier-rehearsal)
 
 ## Open the retained document view
 

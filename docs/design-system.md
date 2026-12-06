@@ -247,11 +247,12 @@ Durations reference §1.7 tokens (`fast`/`base`/`overlay`); enters use `ease-ent
 
 ## 4. Accessibility baseline
 
-Apply the contrast floors in §1.2, preserve keyboard operation and check
+Apply the contrast floors in §1.2, preserve keyboard operation and support
 layouts through 150% text scale. Honour reduced motion and provide opaque
-materials for reduced transparency. Test the reserved scroll gutter and
-use a 32 px target where the control design calls for it. Semantics roles
-and labels are exercised in widget tests. [Input guide](../book/src/guide/input.md),
+materials for reduced transparency. Reserve the scroll gutter and use a
+32 px target where the control design calls for it.
+[Accessibility checks](verification.md#widget-accessibility-and-layout) ·
+[Input guide](../book/src/guide/input.md),
 [Semantics decision](../book/src/adr/0440-the-accessibility-bridge-is-on-hold-and-the-semantics-tree-stays.md)
 
 ## 5. Governance

@@ -54,7 +54,7 @@ A new optional module is one line in `PublishedModules` in build-logic plus `id 
 | `licenses/` | The verbatim upstream licence texts, vendored by hand |
 | `tools/` | Scripts: the nullness sweep, and `move_package.py` for a package move |
 
-**Which document wins.** `design-system.md` and `core-widgets.md` are the authority on what a widget is. `ARCHITECTURE.md` is a summary of them and says where it departs from them, in its §17.1. The decision log is the authority on why, and a design document describes what. [Status](https://github.com/DigitalSmile/goldberry/blob/master/docs/status.md) says what is built and [TODO](https://github.com/DigitalSmile/goldberry/blob/master/docs/TODO.md) what is not, and the two are kept apart on purpose.
+**Which document wins.** `design-system.md` and `core-widgets.md` are the authority on what a widget is. `ARCHITECTURE.md` is a summary of them and says where it departs from them, in its §17.1. The decision log is the authority on why, and a design document describes what. [Status](https://github.com/DigitalSmile/goldberry/blob/master/docs/status.md) says what is built. [TODO](https://github.com/DigitalSmile/goldberry/blob/master/docs/TODO.md) tracks implementation work. [Verification](https://github.com/DigitalSmile/goldberry/blob/master/docs/verification.md) records checks, commands and results.
 
 **The convention plugins** are seven precompiled Groovy script plugins under `build-logic/src/main/groovy/`, thin over the Java beside them, which carries the logic and its unit tests:
 

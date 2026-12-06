@@ -15,21 +15,9 @@ legend uses ordinary widgets, so it participates in layout and pointer dispatch.
 
 ## 2. The series palette, derived and validated
 
-The series colours use hue angles derived from Nord. The raw aurora and frost
-hues fail the palette tests for distinct series.
-
-| Check | Nord's nine hues, used literally |
-|---|---|
-| Lightness band | **FAIL** — `nord13` at L 0.855, `nord8` at 0.775 |
-| Chroma floor | **FAIL** — six of eight below C 0.10; they read as gray and stop doing identity work |
-| CVD separation | WARN — `nord14`↔`nord13` ΔE 6.5 under protanopia |
-| Normal-vision floor | **FAIL** — `nord9`↔`nord8` ΔE 8.5; two frost blues 5° apart in hue |
-| Contrast vs surface | WARN — six of eight below 3:1 on white |
-
-Five of six checks fail. The reason is visible in one line of measurement: Nord's
-frost family spans **23° of hue** across its four members, and `nord9`/`nord10`
-are 5° apart — the same hue at two lightnesses, which is an elevation ramp rather
-than two identities.
+The series colours use hue angles derived from Nord. The frost hues are
+close together, so the chart palette spaces them for series identity.
+[Palette checks and results](verification.md#chart-palette)
 
 ### 2.1 What ships instead
 
@@ -49,19 +37,11 @@ job. Light and dark are separate steps from the same angles, not a flip.
 | 8 | `nord7` teal | `#0d9999` | `#06a7a7` |
 
 Light steps at OKLCH L 0.62, dark at L 0.66, both at C 0.14 clipped into gamut.
-**All six checks pass in both modes**: worst adjacent CVD ΔE 12.4 (protanopia),
-worst normal-vision ΔE 21.9, every slot ≥ 3:1 on its surface.
-
-**The order is the safety mechanism, and it was searched rather than chosen.** All
-40 320 orderings were scored against the validator in both modes; the sequence
-above is the one maximising the worst adjacent pair. Ordering by hue wheel or by
-Nord's own numbering both collapse — `nord12` orange beside `nord14` green is
-ΔE 0.8 under deuteranopia, which is two series a reader cannot tell apart.
+The palette order maximises the worst adjacent pair in both themes.
 
 Slots follow input series order. The current theme provides eight slots, and
 series beyond eight reuse slot eight. Hiding a series keeps the other colours
-assigned to their original slots. A donut accepts three to eight slices. Under
-a custom theme, check adjacent slots in light and dark modes. Semantic
+assigned to their original slots. A donut accepts three to eight slices. Semantic
 threshold colours follow the theme's danger, warning, success and info tokens.
 [Palette contract](../book/src/components/charts.md#what-the-five-share),
 [Donut chart](../book/src/components/charts.md#donut-chart)

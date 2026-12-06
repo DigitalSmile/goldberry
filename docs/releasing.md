@@ -15,24 +15,13 @@ Use the [release checklist](../AGENTS.md#preparing-a-release) to compact the
 decision log, promote staged guide text, write the changelog and migration
 notes, update the landing page, and review source documentation.
 
-Use JDK 25 for doclint and run the book, repository and site checks:
-
-```sh
-./gradlew :build-logic:test checkMarkdown javadoc
-./gradlew :example:test
-node --test "site/test/*.test.mjs" "book/test/*.test.mjs"
-MDBOOK_OUTPUT__HTML__SITE_URL=/docs/ mdbook build book -d /tmp/goldberry-site/docs
-```
-
-The Showcase suite checks the promoted guide against the actual cards and
-the shipped search index. Regenerate the index after adding or renaming
-a card with `./gradlew :example:test --tests '*SearchIndexTest*' -Dgoldberry.golden.update=true`.
+Run the [release checks](verification.md#release-checks) on the candidate
+revision.
 
 Keep the changelog section under `Unreleased` while preparing the release.
 When cutting the release, promote the section to its version and date,
-update the install coordinates and the preview announcement, and verify
-the generated notes. The landing page reads its version from the numbered
-changelog heading.
+update the install coordinates and the preview announcement. The landing
+page reads its version from the numbered changelog heading.
 
 ## Versions
 
@@ -114,23 +103,14 @@ summary instead of failing.
 
 ## Cutting a release
 
-1. **Rehearse.** Actions → *Release* → *Run workflow* on master. It builds every
-   platform and publishes to the runner's `mavenLocal`. Download the
-   `goldberry-maven` workflow artifact and verify all four classifiers for the
-   desktop, Media and Vector modules. Fix anything red before tagging.
-2. **Check the licences**: `./gradlew checkLicenses -Pgoldberry.releaseCheck=true`
-   must pass. The release run enforces it. A bumped upstream pin in
-   `libs.versions.toml` means re-copying that component's file from the new
-   checkout, since the copyright lines are the upstream's. Verify all matching
-   native classifier jars and layout stamps.
-3. **Write the release's section of `CHANGELOG.md`**: rename `## Unreleased` to
+1. **Complete the [release checks](verification.md#release-checks).**
+2. **Write the release's section of `CHANGELOG.md`.** Rename `## Unreleased` to
    `## <version> — <date>`, or write the section if there is none. It is the body of
    the GitHub Release, through `.github/release-notes.md`, and
    `./gradlew -q :core:releaseNotes` shows what it will be. Move the coordinates
    in the README and in the guide's *Installing* and *Your first Java
-   application* to the version in the same commit; `ReleaseNotesRepositoryTest`
-   holds them to the changelog's newest section.
-4. **Tag the commit that declares the version.** Put the release commit on the
+   application* to the version in the same commit.
+3. **Tag the commit that declares the version.** Put the release commit on the
    default branch before pushing its tag so the version-bump job sees the
    same release line.
    ```sh
@@ -141,12 +121,12 @@ summary instead of failing.
    `release.yml` publishes to a Portal deployment and opens the tag's GitHub
    Release as a **draft** with the notes. `showcase.yml` builds the native images
    and attaches them on the tag push. A manually dispatched Showcase run
-   provides its executables as workflow artifacts for verification.
-5. **Publish in the Portal** (Deployments → the deployment → *Publish*), unless
+   provides its executables as workflow artifacts.
+4. **Publish in the Portal** (Deployments → the deployment → *Publish*), unless
    `CENTRAL_AUTO_RELEASE` is on. Central takes a few minutes to an hour to sync.
    Then **publish the draft GitHub Release**, so the binaries and the artifacts
    appear together.
-6. **Merge the bump.** After a successful release whose tag matches the
+5. **Merge the bump.** After a successful release whose tag matches the
    default branch's version, `release.yml` opens a pull request on a
    `bump/<next-version>` branch. Until it merges, master continues
    publishing snapshots of the just-released version. The bump task is
@@ -166,10 +146,7 @@ The snapshot workflow only follows pushes to `main` and `master`.
 
 ## Rehearsing locally
 
-After updating the Gradle wrapper, check `./gradlew --version` with a fresh
-Gradle user home on JDK 25. Regenerate the wrapper with the published binary
-distribution SHA-256 and compare the wrapper JAR with the checksum for the
-same release. [Gradle release checksums](https://gradle.org/release-checksums/)
+[Wrapper and release checks](verification.md#release-checks)
 
 For a full packaging rehearsal, stage the real CI files under the four
 target directories (`linux-x64`, `linux-aarch64`, `macos-aarch64`,

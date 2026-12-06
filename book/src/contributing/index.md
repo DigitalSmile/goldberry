@@ -70,4 +70,4 @@ A change that chooses between designs gets an architecture decision record besid
 
 Open an issue at <https://github.com/DigitalSmile/goldberry/issues>. A bug report is most useful with the platform, the display scale, and the start-up timeline the toolkit logs at `TRACE`. [Logging and diagnostics](../guide/logging.md) says how to turn that on.
 
-[Status](https://github.com/DigitalSmile/goldberry/blob/master/docs/status.md) says what is built, and [TODO](https://github.com/DigitalSmile/goldberry/blob/master/docs/TODO.md) says what is left out and why. A question that one of those answers is answered there first.
+[Status](https://github.com/DigitalSmile/goldberry/blob/master/docs/status.md) says what is built. [TODO](https://github.com/DigitalSmile/goldberry/blob/master/docs/TODO.md) tracks implementation work, and [Verification](https://github.com/DigitalSmile/goldberry/blob/master/docs/verification.md) lists checks and their results.

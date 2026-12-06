@@ -30,7 +30,7 @@ varied between runs. A bounded document-local width memo reduced layout
 time on three offline documents. Retain widths across resize while their
 shaping inputs match. The probe keys include exact text and size over one
 fixed face. A production key needs the resolved font and its shaping
-inputs. [Text width profile](../../status.md#text-width-profile)
+inputs. [Text width profile](../../verification.md#text-width-profile)
 
 Retain the parsed document across viewport changes. Recompute layout for
 the new viewport and derive link fragments and semantics from that layout

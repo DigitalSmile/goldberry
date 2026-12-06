@@ -116,7 +116,7 @@ To drive it without touching the real compositor:
 > `SDL_VIDEODRIVER=dummy` in the environment does not reliably reach the application. A Gradle `JavaExec` fork inherits the daemon's environment rather than the shell's. Use the property.
 
 > [!CAUTION]
-> GNOME Shell 46 segfaults in its own `wl_client_destroy` path when this client disconnects. An accidental real run on that desktop costs a session. [Status](https://github.com/DigitalSmile/goldberry/blob/master/docs/status.md) has the details.
+> GNOME Shell 46 segfaults in its own `wl_client_destroy` path when this client disconnects. An accidental real run on that desktop costs a session. [Platform verification](https://github.com/DigitalSmile/goldberry/blob/master/docs/verification.md#platform-and-dependency-follow-up) has the details.
 
 ## The native image
 

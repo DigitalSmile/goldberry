@@ -8,8 +8,8 @@ widget, layout and paint code for offscreen use.
 
 The [guide](../book/src/overview/architecture.md) covers the application
 contract. The [decision log](../book/src/adr/README.md) records the design
-tradeoffs. See [status](status.md) for recent evidence and [TODO](TODO.md) for
-open work.
+tradeoffs. See [status](status.md) for delivered work, [TODO](TODO.md) for
+open implementation work and [Verification](verification.md) for evidence.
 
 ## 1. Positioning
 
@@ -233,7 +233,7 @@ behaviour and application tests. Screen-reader bridging is on hold.
 Logic and offscreen suites exercise input and lifecycle through their normal
 entry points. Native tests verify layouts, loading and raster output. A
 module-path launch catches resource and service declaration errors that
-classpath tests can miss. [Testing runbook](testing.md)
+classpath tests can miss. [Testing runbook](testing.md) · [Verification](verification.md)
 
 ## 15. Distribution
 
@@ -248,9 +248,10 @@ deployment targets. Native images of the Showcase are GitHub Release assets.
 
 Release deltas live in the [changelog](../CHANGELOG.md). Between releases,
 [staging](snapshot/README.md) holds guide material and decisions ready for
-promotion. [Project status](status.md) records work and verification.
+promotion. [Project status](status.md) records work and
+[Verification](verification.md) records checks and their results.
 
 ## 17. Known deferrals & open questions
 
 The [limitations guide](../book/src/overview/limitations.md) covers current
-application constraints. [TODO](TODO.md) holds open work and its evidence.
+application constraints. [TODO](TODO.md) holds open work.

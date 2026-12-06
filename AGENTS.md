@@ -18,7 +18,10 @@
 - Add or update unit tests with your changes. Explain durable choices in an
   ADR, update the relevant README or documentation, and record progress in
   [status](docs/status.md) and [TODO](docs/TODO.md). Move resolved TODO entries
-  to **Answered** with their evidence. Preserve existing uncommitted edits.
+  to **Answered** with a link to their evidence. Preserve existing uncommitted edits.
+- Use [Verification](docs/verification.md) to select the applicable checks and
+  acceptance criteria. Record verification commands, results, skips and open
+  checks there. Link to the relevant entry from plans, status and TODO.
 - The package, Maven and module namespace is `dev.goldberry`.
   `:native:libgoldberry` owns low-level desktop and raster bindings. The public
   API uses toolkit value types. Keep native calls off the UI thread when their
@@ -38,19 +41,18 @@
   platform library to native suites with `-Dgoldberry.native.library=<file>`.
   Use `-Pgoldberry.media.libdir=<dir>` and `-Pgoldberry.vector.libdir=<dir>`
   when testing those installed libraries. A test requiring a renderer uses
-  `RendererRequirement`; verify skips separately with the native library
-  path pointing to a nonexistent file.
+  `RendererRequirement`.
+  [Build and test selection](docs/verification.md#build-and-test-selection)
 - Use virtual time (`TestClock`, `DrivenRuntime` or an `Offscreen` session)
   for input, timers and animations. Use behavior assertions with a hang
   guard and put timing measurements in the benchmark source set. Avoid
   duration assertions, test retries and module coverage floors. Install a
   fresh headless backend for each launch in a test.
 - After changing package exports, service declarations, resource ownership
-  or the Gradle binding pipeline, try a module-path launch:
-  `./gradlew :example:run -Pgoldberry.example.frames=3 -Dgoldberry.backend.videoDriver=dummy`.
-  A classpath test cannot cover those boundaries. If incremental compilation
-  reports inaccessible classes that exist, rerun the affected Java tasks
-  before cleaning. Keep the native source cache.
+  or the Gradle binding pipeline, run the module-path launch in
+  [Verification](docs/verification.md#build-and-test-selection).
+  If incremental compilation reports inaccessible classes that exist, rerun
+  the affected Java tasks before cleaning. Keep the native source cache.
 - Ahead-of-time binding rewrites compiled classes in place. Declare a stamp
   as the task output. Gradle must still see javac as the owner of the class
   directory. For a stale native-image input, regenerate the Showcase jar
@@ -58,15 +60,15 @@
 - Use the dedicated native, GPU and benchmark lanes. Keep the CI matrix
   aligned with the artifacts that are published. Read all failures in a CI
   run, including public annotations, and reproduce the relevant lane.
-  [Testing](docs/testing.md)
+  [CI matrix](docs/verification.md#ci-matrix) · [Testing](docs/testing.md)
 
 ## Guide and Javadoc
 
 - The user guide is `book/src/`, the landing page is `site/`, and working
   notes are in `docs/`. The decision log is in `book/src/adr/` and read on
   GitHub. The book describes current user-facing behavior. Keep project
-  status, benchmark verification, implementation history and work plans in
-  the repository notes.
+  status, implementation history and work plans in the repository notes.
+  Record benchmark results in [Verification](docs/verification.md).
 - Use JDK 25 `///` doc comments. A type states what it is, gives a short
   usage example when useful, explains lifetime, ownership, threading,
   defaults and edge cases where relevant, then links the guide. A member
@@ -100,8 +102,8 @@
    [Decision log](book/src/adr/README.md)
 2. Merge staged documentation into the book. Install new pages in
    `SUMMARY.md`, update the catalogue and limitations, and replace
-   placeholders and staging links. Test examples and regenerate relevant
-   book images. Empty the staging manifest when the batch has been consumed.
+   placeholders and staging links. Regenerate relevant book images. Empty
+   the staging manifest when the batch has been consumed.
 3. Compare the public API, supported inputs, native ABIs, artifacts and
    defaults with the latest release tag. Add a section to `CHANGELOG.md` with
    the changes and an actionable **Breaking changes** section. Use
@@ -113,12 +115,9 @@
    update the local preview version when cutting that release.
 5. Audit Javadoc across modules, including packages added since the last
    release. Remove stale decisions and implementation claims, add docs for
-   new API and move guide links to the promoted sections. Build Javadoc on
-   JDK 25 and run `SourceDocsTest`, `BookTest`, `BookMarkupTest`,
-   `DecisionLogTest` and the site checks. Run the full `:example:test` suite
-   against a native library to check Showcase guide links, card coverage and
-   the shipped search index.
-6. Record verification results and open work in `docs/status.md`. Prepare in
-   the working tree. A version bump, a tag, a push and publication each
-   require the user to authorize the release action.
+   new API and move guide links to the promoted sections. Run the
+   [release checks](docs/verification.md#release-checks) and record results
+   and open checks there.
+6. Prepare in the working tree. A version bump, a tag, a push and publication
+   each require the user to authorize the release action.
    [Release runbook](docs/releasing.md)
