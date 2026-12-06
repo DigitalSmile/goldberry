@@ -38,6 +38,27 @@
   flex-shrink: 1;
 }
 
+#large-markdown-preview {
+  gap: 6px;
+  padding: 12px 16px;
+}
+
+.large-markdown-actions {
+  align-self: flex-start;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+#large-markdown-dialog {
+  width: 760px;
+  max-width: 90%;
+}
+
+#large-markdown-scroll-pane,
+#large-markdown-document.md-sectioned {
+  height: 55vh;
+}
+
 #html-offline-open {
   align-self: flex-start;
   flex-shrink: 0;

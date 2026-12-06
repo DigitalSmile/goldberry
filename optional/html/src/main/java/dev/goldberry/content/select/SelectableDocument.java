@@ -3,6 +3,7 @@ package dev.goldberry.content.select;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Consumer;
 
 import org.jspecify.annotations.Nullable;
 
@@ -88,7 +89,8 @@ import dev.goldberry.widgets.core.scroll.ScrollScope;
 /// @param fold what turns the minter, the memo and the overlay into the document's
 ///        widgets — the view's own, because only it knows whether this is Markdown or
 ///        HTML
-public record SelectableDocument(Fold fold) implements Widget.Stateful {
+/// @param onKey optional keyboard behavior supplied by the rendered document
+public record SelectableDocument(Fold fold, @Nullable Consumer<KeyEvent> onKey) implements Widget.Stateful {
 
     /// What a view does with the three things this state owns.
     ///
@@ -108,6 +110,11 @@ public record SelectableDocument(Fold fold) implements Widget.Stateful {
 
     public SelectableDocument {
         Objects.requireNonNull(fold, "fold");
+    }
+
+    /// A selectable document whose content does not need additional keys.
+    public SelectableDocument(Fold fold) {
+        this(fold, null);
     }
 
     @Override
@@ -322,6 +329,13 @@ public record SelectableDocument(Fold fold) implements Widget.Stateful {
             return host.isPresent() && copyTo(host.get().clipboard());
         }
 
+        private void extraKey(KeyEvent event) {
+            var onKey = widget().onKey();
+            if (!event.isConsumed() && onKey != null) {
+                onKey.accept(event);
+            }
+        }
+
         /// The same, against a clipboard somebody else found.
         ///
         /// Split out so a test can drive a copy without standing up a window: a `Host`
@@ -449,6 +463,7 @@ public record SelectableDocument(Fold fold) implements Widget.Stateful {
         @Override
         public void onKey(KeyEvent event) {
             state.onKey(event);
+            state.extraKey(event);
         }
 
         /// A document, which is what a screen reader should call it — and the name is

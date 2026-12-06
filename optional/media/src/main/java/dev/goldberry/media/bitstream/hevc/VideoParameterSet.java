@@ -1,6 +1,7 @@
 package dev.goldberry.media.bitstream.hevc;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 
@@ -114,10 +115,8 @@ public record VideoParameterSet(
             }
             all[i] = new SubLayerOrdering(buffering, reorder, latency);
         }
-        for (var i = 0; i < maxSubLayersMinus1; i++) {
-            if (all[i] == null) {
-                all[i] = all[maxSubLayersMinus1];
-            }
+        if (!present) {
+            Arrays.fill(all, 0, maxSubLayersMinus1, all[maxSubLayersMinus1]);
         }
         return new ArrayList<>(List.of(all));
     }

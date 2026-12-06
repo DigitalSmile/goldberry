@@ -46,6 +46,7 @@ module dev.goldberry.core {
     // choosing a font source, or registering an icon pack, needs to name what it
     // is replacing.
     exports dev.goldberry.assets;
+    exports dev.goldberry.audio;
 
     // The emoji face is not in this jar. Noto Color Emoji is 5 MB that an
     // application which never draws an emoji should not carry, so it ships as

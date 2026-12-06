@@ -17,6 +17,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 
 import dev.goldberry.Host;
 import dev.goldberry.RendererRequirement;
@@ -24,6 +25,7 @@ import dev.goldberry.content.select.word.StyledWords;
 import dev.goldberry.content.select.word.Word;
 import dev.goldberry.css.Stylesheet;
 import dev.goldberry.css.Theme;
+import dev.goldberry.css.Typography;
 import dev.goldberry.css.cascade.CascadeLayer;
 import dev.goldberry.html.view.HtmlStyles;
 import dev.goldberry.html.view.HtmlView;
@@ -38,11 +40,14 @@ import dev.goldberry.input.key.Modifiers;
 import dev.goldberry.markdown.view.MarkdownStyles;
 import dev.goldberry.markdown.view.MarkdownView;
 import dev.goldberry.motion.Clock;
+import dev.goldberry.paint.Box;
 import dev.goldberry.paint.TestFrames;
 import dev.goldberry.paint.tree.RenderTree;
 import dev.goldberry.render.clipboard.Clipboard;
 import dev.goldberry.render.clipboard.PrimarySelection;
 import dev.goldberry.render.model.LogicalRect;
+import dev.goldberry.text.Paragraph;
+import dev.goldberry.text.SpanPaint;
 import dev.goldberry.text.font.Fonts;
 import dev.goldberry.widget.Element;
 import dev.goldberry.widget.ElementTree;
@@ -210,6 +215,35 @@ class SelectionTest {
         mount(MarkdownView.of(DOCUMENT).id("note"));
         // A second frame, so the host has read its style before the first press.
         frame();
+    }
+
+    @Test
+    void virtualGeometryKeepsUnmeasuredTextAndDropsOldPlacements() {
+        var geometry = new WordGeometry();
+        geometry.beginBuild();
+        var first = geometry.word(geometry.beginBlock(0), 0, "first", "");
+        geometry.word(geometry.beginBlock(1), 0, "unmounted", "\n");
+        var last = geometry.word(geometry.beginBlock(2), 0, "last", "\n");
+        geometry.endBuild();
+
+        var font = fonts.of(Typography.INITIAL);
+        var start = new Caret(0, 0);
+        var end = geometry.end();
+        var region = LogicalRect.of(20, 10, 40, 20);
+        geometry.mounted(0, 1);
+        WordGeometry.shaped(first, Paragraph.of(font, "first"));
+        WordGeometry.placed(first, region, region);
+        assertEquals(start, geometry.at(20, 10));
+        assertEquals(1, geometry.rectangles(start, end).size());
+
+        geometry.mounted(2, 3);
+        assertEquals(Caret.NONE, geometry.at(20, 10));
+        assertEquals(List.of(), geometry.rectangles(start, end));
+        WordGeometry.shaped(last, Paragraph.of(font, "last"));
+        WordGeometry.placed(last, region, region);
+        assertEquals(new Caret(2, 0), geometry.at(20, 10));
+        assertEquals(1, geometry.rectangles(start, end).size());
+        assertEquals("first\nunmounted\nlast", geometry.text(start, end));
     }
 
     @Test
@@ -506,6 +540,66 @@ class SelectionTest {
     }
 
     @Test
+    void fencedCodeHighlightsAcrossLinesWithoutChangingTheCopy() {
+        mount(MarkdownView.of("```goldberry-fixture\n  let x = /* one\n two */ 7\n```"));
+
+        var paints = codePaints();
+        assertEquals(
+                List.of("  let x = /* one", " two */ 7"),
+                paints.stream().map(paint -> paint.paragraph().text()).toList());
+        assertEquals(List.of("let", "/* one", " two */"), paintedCode(paints));
+        assertEquals("goldberry-fixture\n  let x = /* one\n two */ 7", state().text());
+    }
+
+    @Test
+    void htmlCodeHighlightsDecodedTextInTheApplicationColour() {
+        var sheets = new ArrayList<>(Controls.stylesheets(Theme.NORD_DARK));
+        sheets.add(HtmlStyles.stylesheet());
+        sheets.add(Stylesheet.parse(CascadeLayer.APPLICATION, ".html-code-line { --gb-code-keyword: #123456; }"));
+        renderer = new WidgetRenderer(sheets, fonts);
+        mount(HtmlView.of("<pre><code class='block language-goldberry-fixture'>  let &lt; 9</code></pre>"));
+
+        var paints = codePaints();
+        assertEquals(List.of("let"), paintedCode(paints));
+        assertEquals(0xFF123456, paints.getFirst().spans().getFirst().argb());
+        assertEquals("  let < 9", state().text());
+    }
+
+    @Test
+    void anInvalidCodeRangeLeavesTheEntireLinePlain() {
+        mount(MarkdownView.of("```goldberry-invalid\n🚀 launch\n```"));
+
+        assertTrue(codePaints().isEmpty());
+        assertEquals("goldberry-invalid\n🚀 launch", state().text());
+    }
+
+    private List<Box.Text> codePaints() {
+        var paints = new ArrayList<Box.Text>();
+        collectCodePaints(renderer.render(tree), paints);
+        return paints;
+    }
+
+    private static void collectCodePaints(Box box, List<Box.Text> paints) {
+        var text = box.text();
+        if (text != null && !text.spans().isEmpty()) {
+            paints.add(text);
+        }
+        for (var child : box.children()) {
+            collectCodePaints(child, paints);
+        }
+    }
+
+    private static List<String> paintedCode(List<Box.Text> paints) {
+        return paints.stream()
+                .flatMap(paint -> paint.spans().stream().map(span -> paintedCode(paint, span)))
+                .toList();
+    }
+
+    private static String paintedCode(Box.Text paint, SpanPaint span) {
+        return paint.paragraph().text().substring(span.start(), span.end());
+    }
+
+    @Test
     @DisplayName("Ctrl+A takes the document and Escape lets it go")
     void selectAllAndClear() {
         router.focusById("note", false);
@@ -697,6 +791,38 @@ class SelectionTest {
         void markdownScrollsOn() {
             inAPane(MarkdownView.of(DOCUMENT.repeat(12)).id("note"));
             scrollsOn();
+        }
+
+        @Test
+        @Timeout(30)
+        void virtualMarkdownDragKeepsItsAnchorAfterTheFirstBlockUnmounts() {
+            var source = new StringBuilder();
+            for (int index = 0; index < 200; index++) {
+                source.append("Paragraph-").append(index).append("\n\n");
+            }
+            renderer.clock(clock);
+            mount(MarkdownView.of(source.toString()).virtualized());
+            frame();
+            frame();
+            var first = words().getFirst();
+            var firstBounds = rectOf(first);
+            router.pointerPressed(firstBounds.left() + 0.1f, firstBounds.top() + 1, PointerEvent.Button.PRIMARY, 1);
+            router.pointerMoved(200, 360);
+            frame();
+            var initial = state().selectedText();
+
+            for (int frame = 0; frame < 100; frame++) {
+                step();
+            }
+            assertFalse(words().stream().anyMatch(word -> word.text().equals(first.text())));
+            router.pointerReleased(200, 360, PointerEvent.Button.PRIMARY, 1);
+            var selection = state();
+            var copied = selection.selectedText();
+            assertTrue(copied.startsWith("Paragraph-0\n"), copied);
+            assertTrue(copied.length() > initial.length(), copied);
+            step();
+            assertFalse(selection.autoScrolling());
+            assertEquals(copied, selection.selectedText());
         }
 
         @Test

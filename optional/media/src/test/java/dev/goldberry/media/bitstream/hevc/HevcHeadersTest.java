@@ -14,8 +14,10 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import dev.goldberry.media.bitstream.BitReader;
+import dev.goldberry.media.bitstream.BitWriter;
 import dev.goldberry.media.bitstream.HeaderTrace;
 import dev.goldberry.media.bitstream.NalUnits;
+import dev.goldberry.media.bitstream.hevc.parameters.SubLayerOrdering;
 import dev.goldberry.media.codec.ColorDescription;
 
 /// The HEVC readers against FFmpeg's `trace_headers` of the same streams,
@@ -32,6 +34,23 @@ class HevcHeadersTest {
 
     private static byte[] rbsp(byte[] nal) {
         return BitReader.unescape(nal, 2, nal.length - 2);
+    }
+
+    @Test
+    void uncodedOrderingInheritsTheHighestSubLayer() {
+        var bits = new BitWriter().ue(4).ue(2).ue(1).finish();
+        var highest = new SubLayerOrdering(4, 2, 1);
+
+        assertEquals(List.of(highest, highest, highest), VideoParameterSet.ordering(new BitReader(bits), false, 2));
+    }
+
+    @Test
+    void codedOrderingKeepsEachSubLayer() {
+        var bits = new BitWriter().ue(1).ue(0).ue(0).ue(4).ue(2).ue(1).finish();
+
+        assertEquals(
+                List.of(new SubLayerOrdering(1, 0, 0), new SubLayerOrdering(4, 2, 1)),
+                VideoParameterSet.ordering(new BitReader(bits), true, 1));
     }
 
     @ParameterizedTest(name = "{0}")

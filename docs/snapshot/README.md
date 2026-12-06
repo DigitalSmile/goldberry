@@ -97,13 +97,22 @@ records its original fragments and destinations.
     to `book/src/adr/` and index it under **Architecture and native boundary**.
     Update its architecture link for the published location.
 
-25. Keep [ADR-0772](adr/0772-markup-document-sources-are-application-owned.md)
+25. Move [ADR-0772](adr/0772-markup-document-sources-are-application-owned.md)
     and [ADR-0774](adr/0774-code-highlighting-colours-existing-document-text.md)
-    staged with the document source and code highlighting changes.
-26. Keep [ADR-0773](adr/0773-the-application-owns-short-sound-playback.md)
-    staged with the short UI sound changes.
-27. Keep [ADR-0775](adr/0775-large-markdown-previews-mount-one-section.md)
-    staged with the sectioned Markdown preview.
+    to `book/src/adr/` and index them under **Text, documents and spelling**.
+    Add [Named document sources](components/content.md#named-document-sources)
+    and [Code highlighting](components/content.md#code-highlighting) to
+    `book/src/components/content.md`. Update both attribute tables for `src=`
+    and remove the old restrictions on source resolution and highlighting.
+26. Move [ADR-0773](adr/0773-the-application-owns-short-sound-playback.md) to
+    `book/src/adr/` and index it under **Media and capture**. Add
+    [Short UI sounds](components/media.md#short-ui-sounds) to
+    `book/src/components/media.md` before **The module**.
+
+27. Move [ADR-0775](adr/0775-large-markdown-previews-mount-one-section.md)
+    to `book/src/adr/` and index it under **Text, documents and spelling**.
+    Put [Large Markdown previews](components/content.md#large-markdown-previews)
+    in the `markdown-view` section of `book/src/components/content.md`.
 28. Move [ADR-0776](adr/0776-html-engine-layout-can-use-the-existing-paint-surface.md)
     to `book/src/adr/` and index it under **Text, documents and spelling**.
     Update the book, status and probe links for the published location.
@@ -117,6 +126,10 @@ records its original fragments and destinations.
     and its opt-in `natives-<target>` classifier in the `goldberry-html` row.
     Move the Java view's Javadoc links to `components/content.html#engine-backed-html`
     and update links to the staged ADR and guide for their published locations.
+30. Move [ADR-0778](adr/0778-continuous-markdown-mounts-a-window-of-blocks.md)
+    to `book/src/adr/` and index it under **Text, documents and spelling**.
+    Include the continuous view in [Large Markdown previews](components/content.md#large-markdown-previews)
+    and move `MarkdownView.virtualized()`'s Javadoc link to that heading.
 
 When staging a new widget, include its guide heading, catalogue row and a
 working example. Place upgrade steps in `changelog-breaking-changes.md`.

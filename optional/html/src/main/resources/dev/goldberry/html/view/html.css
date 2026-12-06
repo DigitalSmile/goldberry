@@ -248,6 +248,10 @@ picture {
 }
 
 .html-code-line {
+  --gb-code-keyword: var(--gb-info-text);
+  --gb-code-string: var(--gb-success-text);
+  --gb-code-number: var(--gb-warning-text);
+  --gb-code-comment: var(--gb-text-muted);
   font-family: "JetBrains Mono";
   font-size: var(--gb-font-code);
   line-height: var(--gb-line-code);

@@ -92,7 +92,7 @@ means is the application's:</p>
 
 <h2>Code</h2>
 
-<pre><code>var document = Html.parse(source);          // no native call at all
+<pre><code class="language-java">var document = Html.parse(source);          // no native call at all
 var links    = document.find("a");          // a walk of the same parse
 var view     = HtmlView.following(model.source()).onLink(app::navigate);</code></pre>
 

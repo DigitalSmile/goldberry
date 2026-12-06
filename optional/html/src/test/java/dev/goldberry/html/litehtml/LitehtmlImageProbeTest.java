@@ -17,6 +17,7 @@ import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
@@ -154,7 +155,7 @@ class LitehtmlImageProbeTest {
             <img src="%s" alt="">
             """.formatted(BADGE);
         var ui = new LinkedBlockingQueue<Runnable>();
-        var released = new AtomicReference<CompletionStage<Void>>();
+        var released = new AtomicReference<CompletionStage<@Nullable Void>>();
         var unresolved = RetainedPane.of(LitehtmlProbe.library(), html, "")
                 .images(_ -> null)
                 .dispatchOn(ui::add)

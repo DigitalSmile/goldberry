@@ -44,7 +44,10 @@ import dev.goldberry.widget.style.Styled;
 ///
 /// @param done whether the author ticked it
 /// @param onToggle what pressing it does, or null for a document nobody has wired
-record TaskMark(boolean done, @Nullable Runnable onToggle) implements Widget.Leaf, Styled, Paints, Handles, Semantics {
+/// @param id the mounted keyboard target when the document is virtualized
+record TaskMark(
+        boolean done, @Nullable Runnable onToggle, @Nullable String id)
+        implements Widget.Leaf, Styled, Paints, Handles, Semantics {
 
     /// The tick's stroke, in logical pixels. Narrower than `checkbox`'s, because the
     /// box is 14px rather than 16 and a tick as thick as a control's reads as a
@@ -53,7 +56,7 @@ record TaskMark(boolean done, @Nullable Runnable onToggle) implements Widget.Lea
 
     /// An inert box, which is what a view with no task handler draws.
     TaskMark(boolean done) {
-        this(done, null);
+        this(done, null, null);
     }
 
     @Override

@@ -38,6 +38,7 @@ class CssColorTest {
         // and the packed form is 0xAARRGGBB
         "'#88c0d080', 0x8088C0D0",
         "'#ff000000', 0x00FF0000",
+        "'#fedcba98', 0x98FEDCBA",
         // and four are the short form with an alpha on the end
         "'#abc8', 0x88AABBCC",
     })

@@ -1,7 +1,31 @@
 # Document views and UI sound
 
+## First implementation
+
+1. Let `html-view` and `markdown-view` resolve `src=` through the application's
+   `Named` registry. A registered `DocumentSource` supplies prepared text at
+   inflation. Preserve the existing `bind=` override and test literal fallback,
+   unknown names and invalid markup. Keep I/O in application code.
+2. Expose a code highlighting provider for named Markdown fences and HTML
+   code blocks. Apply CSS colors to ranges of existing text. Verify the
+   provider path and plain fallback, including selection and copy offsets.
+3. Add a core API for preloaded, short PCM effects. Reuse SDL audio on a
+   bounded worker. Test ownership, queue limits and device failure. Verify
+   playback with SDL's dummy driver before testing with a physical device.
+
 ## Rendering follow-ups
 
+- **Large Markdown previews.** Start with a heading navigator and one mounted
+  section. On the local JDK 25 benchmark, the 500 kB note averaged 190 ms for
+  styling and 67 ms for layout, compared with 19 ms for parsing measured
+  separately. With parsing excluded from both measurements, the sectioned
+  preview mounted 60 elements on the first frame and the full view mounted
+  43,674. The continuous viewport uses a measured window and keeps the full
+  document text order for selection. It supports Tab traversal to distant
+  links and tasks. Revisit incremental parsing if measurements of a live
+  preview show parsing becoming a bottleneck.
+  [Benchmark and renderer checks](status.md#continuous-markdown-viewport) ·
+  [Viewport decision](snapshot/adr/0778-continuous-markdown-mounts-a-window-of-blocks.md)
 - **Engine-backed HTML.** The standalone litehtml v0.10 probe paints an
   offline fixture through Goldberry. It measures and draws text with the
   bundled font, resolves the stylesheet and image in the host, and replays
@@ -23,8 +47,9 @@
   landmarks and links without author IDs. The private view resolves prepared
   images and exercises missing-resource fallbacks. The public Java view and
   its opt-in classifier carry this contract forward in the working tree.
-  Verify the supported paint and resource subset in the consumer artifact
-  and check the remaining classifiers on their targets before publication.
+  The hosted Snapshot built the adapter and verified the packaged classifier
+  on Linux x64 and AArch64, macOS AArch64 and Windows x64.
+  [Hosted classifier checks](https://github.com/DigitalSmile/goldberry/actions/runs/47634303863) ·
   [Batch benchmark](status.md#batch-benchmark) ·
   [Text width profile](status.md#text-width-profile) ·
   [Link and semantics check](status.md#links-and-semantics-after-resize) ·
@@ -35,12 +60,17 @@
   [Probe limits and runbook](../tooling/tools/litehtml-probe/README.md#retained-probe-limits) ·
   [Paint decision](snapshot/adr/0776-html-engine-layout-can-use-the-existing-paint-surface.md) ·
   [View decision](snapshot/adr/0777-engine-backed-html-is-an-explicit-view.md)
+- **Sound assets.** The Showcase consumer fixture plays repeated prepared
+  cues over Media playback and keeps recording active. The default output
+  mixes the streams. An application can prepare PCM once and reuse it, so
+  the cue API continues to accept prepared samples. Desktop audio device
+  checks remain open. [Verification](status.md#ui-sounds-with-media-and-recording)
 
 ## Engine-backed HTML paint and resources
 
 `HtmlLayoutView.of(html)` takes prepared HTML with embedded CSS. The
-application prepares the document before mounting the pane. It owns file
-and network access, relative names and actions passed to `onLink`.
+application may read a named `DocumentSource` before mounting the pane. It
+owns file and network access, relative names and actions passed to `onLink`.
 Use `isAvailable()` to choose a fallback such as `HtmlView`. Defer linked
 stylesheets and `@import` until a consumer needs separate prepared styles.
 [Staged guide](snapshot/components/content.md#engine-backed-html)

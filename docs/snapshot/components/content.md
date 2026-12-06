@@ -1,5 +1,80 @@
 # Markdown, HTML and the web
 
+## Named document sources
+
+Use `src=` on `markdown-view` or `html-view` to refer to a `DocumentSource`
+registered by your application. Prepare the text ahead of inflation. The
+inflater reads it once for that view.
+
+<div class="gb-tabs">
+
+```kdl,ignore
+markdown-view src="help.markdown"
+html-view src="help.html"
+```
+
+```java
+var documents = Named.strict()
+        .bind("help.markdown", (DocumentSource) () -> "# Help")
+        .bind("help.html", (DocumentSource) () -> "<h1>Help</h1>");
+var inflater = Widgets.inflater(Wiring.none().with(documents));
+```
+
+</div>
+
+A view accepts either a positional document or `src=`. You can also use
+`bind=` to show a live property. A null property value falls back to the
+prepared document. An empty string clears the view. Strict wiring rejects an
+unknown name or an object of the wrong type.
+
+Showcase's **Markdown** and **HTML** screens each register the sample document
+under a name and display the editor's bound value when it is available.
+
+## Code highlighting
+
+Register a `dev.goldberry.content.CodeHighlighter` implementation as a Java
+service provider. Markdown passes the language tag on a code fence, such as
+`java`. HTML reads `language-java` on a `code` element inside `pre`.
+Provider ranges refer to UTF-16 offsets in the existing code text. Return an
+empty list for languages the provider does not handle. With no matching
+provider, the block uses its normal monospace colour.
+
+Set `--gb-code-keyword`, `--gb-code-string`, `--gb-code-number` and
+`--gb-code-comment` to theme the built-in colour categories. A provider can
+name additional categories with matching custom properties. Highlighting
+changes paint colour and preserves line layout, selection, and copied text.
+
+Showcase registers a Java provider. Scroll to the code example in either
+document screen to see it colour a named block.
+
+## Large Markdown previews
+
+Call `MarkdownView.of(text).virtualized()` for continuous scrolling through a
+large document. Give the view a bounded width and height so it can supply its
+own vertical scroll bar. It mounts nearby top-level blocks and measures their
+heights as they come into view. A list or table is mounted as one block.
+Selection and copy can span the whole document, including blocks between the
+visible endpoints that were never mounted.
+
+With focus in the document, use the arrow keys, Page Up, Page Down, Home and
+End to scroll. Tab and Shift+Tab can reveal links and task checkboxes beyond
+the mounted window. Use the usual selection and copy shortcuts in the text.
+
+```java
+MarkdownView.of(report).onLink(model::openLink).virtualized()
+```
+
+Call `MarkdownView.of(text).sectioned()` to browse a large document by section.
+The preview displays a section chooser and builds the selected section. Each
+section starts at a heading or continues after 24 top-level blocks. A single
+large list or table stays together. The preview keeps the complete parsed
+document, so a link reference can use a definition from another section.
+
+Use **Previous**, **Next**, or the section chooser to move around. Selection
+and copy cover the displayed section. The **Large Markdown preview** card on
+Showcase's **Markdown** screen offers **Open scrolling preview** and **Browse
+by section** for the same 240-section report.
+
 ## Engine-backed HTML
 
 Use the Java `HtmlLayoutView` for a prepared offline page that needs litehtml's

@@ -172,12 +172,11 @@ module dev.goldberry.natives {
     /// Platform and classifier discovery for the separately shipped HTML engine.
     exports dev.goldberry.natives to dev.goldberry.html;
 
-    /// SDL's audio streams, exported to `:optional:media` and `:optional:mic` and to nobody else.
+    /// SDL's audio streams for UI sound effects, media playback and microphone capture.
     ///
-    /// The toolkit plays and records no audio itself, and SDL, already linked
-    /// in, is a second audio library neither module has to ship. What crosses
-    /// is a direct `ByteBuffer` and frame counts.
+    /// SDL is already linked in. What crosses is a direct `ByteBuffer` and frame counts.
     exports dev.goldberry.natives.sdl.audio to
+            dev.goldberry.core,
             dev.goldberry.media,
             dev.goldberry.mic;
     /// SDL's cameras, to `:optional:camera` alone. A frame is lent as a read-only

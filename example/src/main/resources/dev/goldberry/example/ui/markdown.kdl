@@ -30,7 +30,8 @@ split-pane id="markdown-split" position=0.5 first-min=240 second-min=240 {
         // turns into one changed character of the source on the left.
         text id="markdown-followed" class="caption" bind="md.followed"
         scroll {
-            markdown-view id="markdown-rendered" bind="md.source" \
+            // `src=` names the prepared sample. The live binding overrides it.
+            markdown-view id="markdown-rendered" src="app.markdown-sample" bind="md.source" \
                 link="md.follow" wikilink="md.open-wiki" task="md.toggle-task" images="app.assets"
         }
     }

@@ -14,6 +14,7 @@ import dev.goldberry.example.ui.gallery.GalleryContext;
 import dev.goldberry.html.view.HtmlStyles;
 import dev.goldberry.icon.Icon;
 import dev.goldberry.markdown.view.MarkdownStyles;
+import dev.goldberry.paint.Box;
 import dev.goldberry.text.font.Fonts;
 import dev.goldberry.widget.Element;
 import dev.goldberry.widget.ElementTree;
@@ -53,9 +54,21 @@ final class ContentFixture implements AutoCloseable {
     }
 
     /// One frame: rebuild whatever is dirty, then render, as a window does.
-    void frame() {
+    Box frame() {
         tree.flush();
-        renderer.render(tree);
+        return renderer.render(tree);
+    }
+
+    boolean highlightsJava(String line) {
+        return highlightsJava(frame(), line);
+    }
+
+    private static boolean highlightsJava(Box box, String line) {
+        var text = box.text();
+        if (text != null && text.paragraph().text().startsWith(line)) {
+            return text.spans().stream().anyMatch(span -> span.start() == 0 && span.end() == 3);
+        }
+        return box.children().stream().anyMatch(child -> highlightsJava(child, line));
     }
 
     /// Every widget of `type` on the screen, in tree order.

@@ -150,7 +150,7 @@ class OggTheoraTest {
                 var fromSeek = OggContainerTest.drain(container);
                 var first = fromSeek.getFirst();
                 assertTrue(first.keyframe(), "frame " + frame + ": " + first);
-                assertEquals(frame / 10 * 10, first.pts(), "frame " + frame + " starts at its keyframe");
+                assertEquals(frame / 10 * 10L, first.pts(), "frame " + frame + " starts at its keyframe");
                 assertEquals(all.subList(all.size() - fromSeek.size(), all.size()), fromSeek, "frame " + frame);
             }
         }

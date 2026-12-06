@@ -20,6 +20,7 @@ import dev.goldberry.example.ui.media.cards.CapabilitiesCard;
 import dev.goldberry.example.ui.media.cards.ControlCard;
 import dev.goldberry.example.ui.media.cards.HardwareCard;
 import dev.goldberry.example.ui.media.cards.JavaDecoderCard;
+import dev.goldberry.example.ui.media.cards.SoundCueCard;
 import dev.goldberry.example.ui.media.cards.SourcesCard;
 import dev.goldberry.example.ui.media.cards.StatusCard;
 import dev.goldberry.example.ui.media.cards.SubtitlesCard;
@@ -208,6 +209,9 @@ public record MediaWall(
                 cards.add(new JavaDecoderCard(kind, decoder.enabled(), this));
             }
             cards.add(new CapabilitiesCard(kind, capabilities));
+            if (kind == MediaKind.AUDIO) {
+                cards.add(new SoundCueCard());
+            }
             return cards;
         }
 

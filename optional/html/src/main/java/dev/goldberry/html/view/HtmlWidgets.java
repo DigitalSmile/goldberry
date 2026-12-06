@@ -10,6 +10,7 @@ import java.util.function.Consumer;
 import org.jspecify.annotations.Nullable;
 
 import dev.goldberry.content.ImageSource;
+import dev.goldberry.content.code.CodeLines;
 import dev.goldberry.content.image.Picture;
 import dev.goldberry.content.inline.Words;
 import dev.goldberry.content.select.ParagraphLine;
@@ -339,15 +340,9 @@ final class HtmlWidgets {
         var text = element.rawText();
         // The newline immediately after `<pre>` is not content -- HTML says so, and a
         // fence that opened with a blank line is what ignoring it looks like.
-        var body = text.startsWith("\n") ? text.substring(1) : text;
-        var lines = new ArrayList<Widget>();
-        for (var line : body.stripTrailing().split("\n", -1)) {
-            minter.block();
-            // An empty line still gets a widget: it is a line of the program. A space
-            // rather than an empty string, because a `text` with nothing in it measures
-            // zero high.
-            lines.add(words.whole(line.isEmpty() ? " " : line, Set.of("html-code-line")));
-        }
+        var body = (text.startsWith("\n") ? text.substring(1) : text).stripTrailing();
+        var lines =
+                CodeLines.render(body, List.of(body.split("\n", -1)), codeLanguage(element), "html-code-line", words);
         // In a viewport that moves sideways, so a long line is scrolled to rather
         // than cut short; one child, because a horizontal viewport is a row.
         var scroll = new Scroll(
@@ -356,6 +351,19 @@ final class HtmlWidgets {
                         classes("html-code-scroll"))
                 .tabStopOnlyWhenScrollable();
         return new Column(List.of(scroll), classesOf(element, "html-pre"));
+    }
+
+    private static @Nullable String codeLanguage(Element pre) {
+        for (var child : pre.children()) {
+            if (child instanceof Element code && code.tag().equals("code")) {
+                for (var name : code.classes()) {
+                    if (name.startsWith("language-") && name.length() > "language-".length()) {
+                        return name.substring("language-".length());
+                    }
+                }
+            }
+        }
+        return null;
     }
 
     // --- tables ----------------------------------------------------------------

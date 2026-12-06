@@ -16,6 +16,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import dev.goldberry.RendererRequirement;
+import dev.goldberry.bind.Property;
 import dev.goldberry.bind.runtime.Models;
 import dev.goldberry.input.event.PointerEvent;
 import dev.goldberry.input.event.TextEvent;
@@ -95,6 +96,14 @@ class MarkdownChapterTest {
                 () -> "the preview parses what was typed, and ends with "
                         + after.blocks().getLast());
         assertEquals(before.blocks().size() + 1, after.blocks().size(), "one more block than before, and only one");
+        assertEquals(
+                before,
+                screen.first(MarkdownView.class).bound(Property.of(null)).resolved());
+    }
+
+    @Test
+    void paintsTheJavaFenceWithTheShowcaseProvider() {
+        assertTrue(screen.highlightsJava("var document = Markdown.parse(source);"));
     }
 
     @Test

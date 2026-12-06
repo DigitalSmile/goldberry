@@ -37,6 +37,21 @@
   font-weight: var(--gb-weight-regular);
 }
 
+.md-sectioned {
+  flex-grow: 1;
+  min-height: 0;
+  gap: 8px;
+}
+
+.md-section-navigation {
+  align-items: center;
+  gap: 8px;
+}
+
+.md-section-chooser {
+  flex-grow: 1;
+}
+
 /* Paragraphs inherit the reading face. Hard breaks stack separate shaped
    lines, each with the same available width and baseline spacing. */
 .md-line {
@@ -265,6 +280,10 @@ picture {
 }
 
 .md-code-line {
+  --gb-code-keyword: var(--gb-info-text);
+  --gb-code-string: var(--gb-success-text);
+  --gb-code-number: var(--gb-warning-text);
+  --gb-code-comment: var(--gb-text-muted);
   font-family: "JetBrains Mono";
   font-size: var(--gb-font-code);
   line-height: var(--gb-line-code);
@@ -280,8 +299,7 @@ scroll.md-code-scroll {
   flex-grow: 0;
 }
 
-/* The fence's language, so a reader can see what they are looking at and an
-   application can see what `goldberry-code` would highlight. */
+/* The fence's language names the syntax used for the block. */
 .md-code-language {
   font-size: var(--gb-font-caption);
   line-height: var(--gb-line-caption);

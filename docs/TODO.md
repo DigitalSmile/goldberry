@@ -47,24 +47,9 @@ notifications, global shortcuts and GPU windows. [Desktop verification](gaps/gol
 
 ## Content modules
 
-- **Document inputs and incremental parsing.** Applications pass document
-  text to `markdown-view` and `html-view`. Add a source resolver before
-  accepting `src=` in KDL. Markdown preview reparses the document after an
-  edit and reuses widgets for unchanged blocks. Revisit incremental parsing or
-  viewport virtualization when a large document needs it. [Content guide](../book/src/components/content.md) ·
-  [Block reuse decision](../book/src/adr/0389-a-block-nobody-typed-in-keeps-its-widget.md)
-- **Syntax highlighting.** Code fences retain their language and render in
-  monospace. A highlighter could reach `goldberry-html` through a service.
-  [Markdown guide](../book/src/components/content.md#what-it-does-not-do)
-- **Engine-backed HTML classifiers.** The HTML module exposes the view and
-  packages the separate engine classifier. Collect the hosted verification
-  results for Linux AArch64, macOS AArch64 and Windows x64 before release.
-  [View decision](snapshot/adr/0777-engine-backed-html-is-an-explicit-view.md) ·
-  [Paint and resource contract](document-and-sound-plan.md#engine-backed-html-paint-and-resources) ·
-  [Platform classifier rehearsal](status.md#platform-classifier-rehearsal) ·
-  [Native content decision](../book/src/adr/0190-a-content-module-brings-its-own-natives.md)
-- **Core UI sound effects.** Design the short-effect API using the SDL audio
-  path that Media already uses. [ADR-0462](../book/src/adr/0462-media-audio-leaves-through-a-sink-and-sdl.md)
+- **UI sound hardware checks.** Verify cue playback alongside audible Media
+  playback and microphone capture on desktop audio devices.
+  [Consumer verification](status.md#ui-sounds-with-media-and-recording)
 - **Terminal and plotting.** A terminal needs a PTY capability backed by
   `forkpty` or `openpty` on Unix and ConPTY on Windows. If a plotting module
   bundles colormap tables, record the data provenance in the licence tooling.
@@ -118,6 +103,10 @@ notifications, global shortcuts and GPU windows. [Desktop verification](gaps/gol
   native pins on Linux AArch64, macOS and Windows. Check the PipeWire fallback
   headers on manylinux. The changed Nightly schedule and Qodana image still
   need hosted verification. [December checks](status.md#december-dependency-update)
+- **Hosted analysis follow-up.** Verify the Qodana gate on a commit containing
+  the seven High finding fixes. Reconcile the 79 remaining local CodeQL findings
+  with the hosted branch and continue reviewing them by rule.
+  [Analysis follow-up](status.md#hosted-analysis-follow-up)
 
 ## The native build and its bindings
 
@@ -159,6 +148,16 @@ out of it is usually worth more than the fact that it is fixed.
   pane in `goldberry-html`. Showcase's HTML screen opens a prepared offline
   document and selects `HtmlView` when the classifier is absent.
   [Promotion evidence](status.md#engine-backed-html-promotion)
+
+- **Engine-backed HTML classifiers.** Snapshot ran the adapter build and
+  packaged classifier tests on Linux x64 and AArch64, macOS AArch64 and
+  Windows x64. All eight jobs passed.
+  [Hosted evidence](https://github.com/DigitalSmile/goldberry/actions/runs/47634303863)
+
+- **UI sound coexistence.** A Showcase consumer test mixes repeated PCM cues
+  with Media playback, verifies recording continues when the cue player
+  closes and checks that all SDL audio references are released.
+  [Verification](status.md#ui-sounds-with-media-and-recording)
 
 - **Litehtml prepared images.** The private view resolves original names on
   the layout worker, shares each prepared image between layout and paint,
@@ -216,6 +215,39 @@ out of it is usually worth more than the fact that it is fixed.
 - **Litehtml paint probe.** The opt-in fixture uses Goldberry's existing
   rasterizer for text, images, a border, a three-stop gradient and two nested
   rounded clips. [Probe evidence](status.md#engine-backed-html-probe)
+
+- **Bounded Markdown preview.** `MarkdownView.sectioned()` keeps one mounted
+  section and offers a keyboard navigator. The Showcase Markdown screen opens
+  a 240-section report. [Section decision](snapshot/adr/0775-large-markdown-previews-mount-one-section.md) ·
+  [Benchmark and Showcase status](status.md#sectioned-markdown-and-showcase)
+
+- **Continuous virtual scrolling.** `MarkdownView.virtualized()` mounts the
+  blocks near the viewport. Copy keeps document order, and Tab can reach a
+  distant link or task. The renderer tests exercise selection across an
+  unmounted anchor, replacement of a bound document, and End on a tall block.
+  [Status](status.md#continuous-markdown-viewport) ·
+  [Viewport decision](snapshot/adr/0778-continuous-markdown-mounts-a-window-of-blocks.md)
+
+- **Named document sources.** `html-view` and `markdown-view` resolve `src=`
+  through the application's `Named` registry and keep `bind=` as the live
+  override. [Source decision](snapshot/adr/0772-markup-document-sources-are-application-owned.md) ·
+  [Verification](status.md#document-views-and-ui-sound)
+
+- **Document code highlighting.** `goldberry-html` accepts a syntax provider
+  for Markdown fences and HTML code blocks. It paints token colours over the
+  existing text and selection offsets.
+  [Highlighting decision](snapshot/adr/0774-code-highlighting-colours-existing-document-text.md) ·
+  [Verification](status.md#document-views-and-ui-sound)
+
+- **Core UI sound effects.** Applications can submit preloaded PCM clips to a
+  bounded player that uses the existing SDL audio path in core.
+  [Sound decision](snapshot/adr/0773-the-application-owns-short-sound-playback.md) ·
+  [Verification](status.md#document-views-and-ui-sound)
+
+- **CodeQL CSS and test-range findings.** The isolated CI-equivalent scan
+  reported 79 tracked findings, with 13 cleared and none added. The changes
+  cover validated hex parsing, test array bounds, and integer promotion.
+  [Scan evidence](status.md#hosted-analysis-follow-up)
 
 - **Package granularity and CI test fixtures.** Split internal code by
   responsibility and fixed the timing assumptions in both hosted HTTP failures.

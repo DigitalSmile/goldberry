@@ -74,6 +74,11 @@ public final class WordMinter {
         return new Mark(opened);
     }
 
+    /// Keeps geometry active between two previously minted block boundaries.
+    public void mounted(int first, int past) {
+        geometry.mounted(first, past);
+    }
+
     /// Whether the geometry still holds the blocks between here and `mark`.
     ///
     /// **Asked before anything is skipped**, because the answer is no whenever a

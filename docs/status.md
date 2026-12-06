@@ -309,10 +309,145 @@ passed its scale checks.
 An isolated Linux verification passed 462 HTML tests and nine focused
 Showcase checks. Its HTML gallery image reproduced byte-for-byte.
 
-The HTML workflow builds and checks classifiers on all four target runners.
-Hosted Linux AArch64, macOS AArch64 and Windows x64 results are pending.
+The December 6 Snapshot built the HTML adapter and verified the packaged
+classifier on Linux x64 and AArch64, macOS AArch64 and Windows x64. All eight
+classifier jobs passed. [Snapshot CI](https://github.com/DigitalSmile/goldberry/actions/runs/47634303863)
 [Engine-backed HTML guide](snapshot/components/content.md#engine-backed-html) ·
 [View decision](snapshot/adr/0777-engine-backed-html-is-an-explicit-view.md)
+
+## Sectioned Markdown and Showcase
+
+`MarkdownView.sectioned()` mounts one section of a fully parsed document.
+Readers can move with Previous, Next, or the heading chooser. Links and task
+controls use the ordinary renderer, and selection and copy cover the current
+section. The full view continues to support continuous scrolling and
+cross-section selection.
+[Section decision](snapshot/adr/0775-large-markdown-previews-mount-one-section.md)
+
+On the local JDK 25 first-frame benchmark, a parsed 500 kB note mounted 43,674
+elements in the full view and 60 in the sectioned preview. The corresponding
+means were 1,625 ms and 21 ms on this run, with parsing excluded from both.
+[Benchmark plan](document-and-sound-plan.md#rendering-follow-ups)
+
+Showcase's **Markdown** screen opens a 240-section maintenance log from the
+**Large Markdown preview** card. Its live editor and the **HTML** editor both
+use named source fallbacks and show a Java highlighting provider. **Audio**
+offers **Play cue** in the **Short UI sounds** card.
+[Document examples](snapshot/components/content.md) ·
+[Sound example](snapshot/components/media.md#short-ui-sounds)
+
+JDK 25 passed all 437 HTML tests, 72 Showcase checks, and 11 repository
+documentation checks. The new interaction tests reached distant
+headings, copied the selected section, and activated its links and tasks by
+keyboard. With the renderer absent, the bounded-mount test passed and the two
+interaction cases skipped. The Showcase test reached section 240 and returned
+to the same live editor. SDL's disk driver captured non-silent PCM from the
+**Play cue** button. The Markdown screen painted three frames on the module
+path. The search index now holds 267 cards. The Audio and Markdown gallery
+goldens and the two-theme Markdown and Forms book images were retaken. The
+Forms differences were limited to sidebar card counts.
+
+## Continuous Markdown viewport
+
+`MarkdownView.virtualized()` adds a continuous viewport for a bounded pane.
+It mounts nearby top-level blocks while keeping the document-wide text order
+for selection and copy. On JDK 25 with the Linux renderer, the virtual view
+mounted 232 elements for the parsed 500 kB note, compared with 43,674 for the
+full view and 60 for the sectioned view. Mean first-frame times on that run
+were 70 ms, 1,986 ms and 22 ms respectively, with parsing excluded.
+
+The **Large Markdown preview** card on Showcase's **Markdown** screen opens
+the 240-section report as a continuous preview or a section browser. The
+Showcase test reaches the end of the report by keyboard and closes the
+preview with Escape. The card search entry and Markdown images include
+both entry points.
+
+All 450 applicable HTML tests passed. The 33 cases requiring the optional
+litehtml adapter skipped. The new cases exercised Tab across distant links,
+Home and End, task indices, live document shrink, and copy across unmounted
+content. A held drag retained its selection after the anchor block unmounted.
+With the renderer absent, the bounded-mount test passed and five interaction
+cases skipped. HTML Javadoc, Spotless, Markdown and 39 documentation checks
+passed.
+[Guide draft](snapshot/components/content.md#large-markdown-previews) ·
+[Viewport decision](snapshot/adr/0778-continuous-markdown-mounts-a-window-of-blocks.md)
+
+## Document views and UI sound
+
+`html-view` and `markdown-view` accept application-owned document sources
+through `src=`. A bound value can override the prepared text. Named Markdown
+fences and HTML code blocks can use a syntax highlighting provider without
+changing selection or copy. Core now exposes short PCM effects through an
+application-owned SDL player.
+[Implementation plan](document-and-sound-plan.md) ·
+[Document guide draft](snapshot/components/content.md) ·
+[Sound guide draft](snapshot/components/media.md#short-ui-sounds)
+
+JDK 25 passed all 434 HTML tests, 76 focused core tests and 27 tour tests
+with the installed Linux renderer. The renderer-free check passed six
+document-source cases and skipped the 40 cases that need the renderer. A
+separate named-module provider painted the expected code spans in both views.
+SDL's disk driver captured cues from two players and verified audio subsystem
+release after both closed. The mdBook build and all 23 site and book Node
+tests passed.
+
+The focused Media and Showcase suites passed 29 and 129 cases respectively.
+The two CoreAudio hardware cases skipped on Linux. The offscreen Vulkan lane
+passed 185 GPU cases with one capability skip. Core and HTML Javadoc,
+Spotless, Markdown, and the 39 focused repository documentation checks
+passed. The Markdown Showcase screen presented three frames on the module
+path using SDL's dummy driver.
+
+The JDK 25 Markdown benchmark's 500 kB note contained 5,325 blocks and 43,674
+elements. Styling averaged 190 ms and layout 67 ms. Parsing measured alone
+averaged 19 ms. These local means guide the order of the next experiments.
+They led to the [continuous virtual viewport](#continuous-markdown-viewport).
+
+### UI sounds with Media and recording
+
+The Showcase consumer fixture opens Media and a microphone recording beside
+the core cue player. SDL's disk driver captured both cues mixed over a PCM
+WAV, delivered synthetic input after the cue player closed and released the
+audio subsystem after all owners closed. The fixture passed on JDK 25 with
+the installed Linux native library.
+
+A private Linux PipeWire graph captured the same Media baseline and two
+separate mixed cues through a virtual sink and source. Existing PCM clips
+and backend mixing covered the fixture. Physical audio device checks
+remain open.
+
+## Hosted analysis follow-up
+
+Snapshot on `2d09264c` failed the dark and light HTML guide image comparisons
+on Linux, macOS and Windows. The images now show the offline preview entry
+point. Qodana reported seven new High findings on the same commit. Six had
+working-tree fixes and the seventh exposed a nullability mismatch in the
+litehtml teardown stage. The stage now declares its nullable `Void` result,
+and the retained-image test asserts it. All 483 HTML tests passed locally
+with the renderer and litehtml probe installed. The local pull of the pinned
+Qodana image timed out. Hosted verification of the fixes is pending.
+[Snapshot run](https://github.com/DigitalSmile/goldberry/actions/runs/47634303863) ·
+[Qodana run](https://github.com/DigitalSmile/goldberry/actions/runs/47634303640)
+
+Qodana on `cebc5158` reported 293 findings, including 92 new findings and six
+new High findings. The six High results caused the gate failure. The working
+tree addresses the findings in Showcase bindings, HEVC parsing, FLAC buffers,
+macOS audio visibility and tour host lifetime. The pinned Qodana 2026.3 image
+pull stalled and timed out on retry. The configured gate still needs a hosted
+run of these changes.
+[Qodana run](https://github.com/DigitalSmile/goldberry/actions/runs/47550751885)
+
+The CodeQL workflow completed on the same commit. The prior CI-equivalent
+local report contains 92 findings in tracked files. Numeric conversions
+accounted for 57. An isolated scan of `cebc5158` plus the analysis fixes used
+CodeQL 2.27.6 and Java queries 1.12.2. It evaluated the same 240 queries and
+reported 79 tracked findings. Thirteen cleared and zero were added. The cleared
+findings covered validated CSS hex parsing, test range checks, and arithmetic
+widened before multiplication. The isolated scan did not include the new
+document and sound features. Its SARIF is
+`build/reports/codeql/document-sound-follow-up.sarif`.
+[CodeQL run](https://github.com/DigitalSmile/goldberry/actions/runs/47550751872) ·
+[Local reproduction](testing.md#codeql-and-github-code-scanning)
 
 ## Package granularity and CI follow-up
 

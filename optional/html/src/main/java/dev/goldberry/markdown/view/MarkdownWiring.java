@@ -1,5 +1,6 @@
 package dev.goldberry.markdown.view;
 
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 
@@ -27,6 +28,10 @@ import dev.goldberry.image.Image;
 /// Confined to the UI thread, like everything a build touches.
 final class MarkdownWiring {
 
+    private static final AtomicLong NEXT_VIEW = new AtomicLong();
+
+    private @Nullable String actionPrefix;
+
     private @Nullable Consumer<String> onLink;
 
     private @Nullable Consumer<String> onWikiLink;
@@ -37,6 +42,13 @@ final class MarkdownWiring {
 
     /// What [#signature()] answers, worked out once a build.
     private int signature;
+
+    String actionPrefix() {
+        if (actionPrefix == null) {
+            actionPrefix = "gb-virtual-markdown-" + NEXT_VIEW.getAndIncrement() + "-";
+        }
+        return actionPrefix;
+    }
 
     /// Takes this build's handlers.
     void of(

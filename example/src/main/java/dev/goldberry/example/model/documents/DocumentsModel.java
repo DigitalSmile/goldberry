@@ -3,6 +3,7 @@ package dev.goldberry.example.model.documents;
 import dev.goldberry.bind.Action;
 import dev.goldberry.bind.Bind;
 import dev.goldberry.bind.Model;
+import dev.goldberry.content.DocumentSource;
 import dev.goldberry.example.ui.DocumentAssets;
 import dev.goldberry.example.ui.HtmlSample;
 import dev.goldberry.example.ui.MarkdownSample;
@@ -20,6 +21,9 @@ import dev.goldberry.widgets.markup.Named;
 @SuppressWarnings("UnusedVariable")
 public final class DocumentsModel {
 
+    private final String markdownSample = MarkdownSample.text();
+    private final String htmlSample = HtmlSample.text();
+
     /// The Markdown screen's document, which is **one property read twice**: the
     /// editor on the left writes it through an action and the preview on the right
     /// follows it with `bind=`.
@@ -35,7 +39,7 @@ public final class DocumentsModel {
     /// literal would eat.
     @Bind("md.source")
     @SuppressWarnings("unused")
-    private String markdownSource = MarkdownSample.text();
+    private String markdownSource = markdownSample;
 
     /// The HTML screen's page, which is the same arrangement one tab along: the
     /// editor writes it, `html-view` reads it, and nothing in this application
@@ -46,7 +50,7 @@ public final class DocumentsModel {
     /// down.
     @Bind("html.source")
     @SuppressWarnings("unused")
-    private String htmlSource = HtmlSample.text();
+    private String htmlSource = htmlSample;
 
     /// What the Markdown screen's last pressed link or ticked box reported.
     ///
@@ -71,14 +75,11 @@ public final class DocumentsModel {
     /// The one picture this application ships, for whichever document names it.
     private final DocumentAssets assets = new DocumentAssets();
 
-    /// Registers where both document screens' pictures come from on `named`, and
-    /// answers it.
-    ///
-    /// A **named object** rather than an action or a binding, because an image
-    /// source is neither a method nor a value that changes — which is the third
-    /// registry's whole job.
+    /// Registers the prepared documents and their image source on `named`.
     public Named register(Named named) {
-        return named.bind("app.assets", assets);
+        return named.bind("app.assets", assets)
+                .bind("app.markdown-sample", (DocumentSource) () -> markdownSample)
+                .bind("app.html-sample", (DocumentSource) () -> htmlSample);
     }
 
     /// Everything that *happens* to the two documents.

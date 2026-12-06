@@ -38,13 +38,21 @@ public final class SdlAudioStream implements AutoCloseable {
     private final MemorySegment stream;
     private final int sampleRate;
     private final int channels;
+    private final boolean ownsSubsystem;
     private boolean closed;
 
-    private SdlAudioStream(SdlAudioCalls calls, MemorySegment stream, int sampleRate, int channels) {
+    private SdlAudioStream(
+            SdlAudioCalls calls, MemorySegment stream, int sampleRate, int channels, boolean ownsSubsystem) {
         this.calls = calls;
         this.stream = stream;
         this.sampleRate = sampleRate;
         this.channels = channels;
+        this.ownsSubsystem = ownsSubsystem;
+    }
+
+    /// Whether the library for desktop playback is installed, without opening a device.
+    public static boolean isAvailable() {
+        return NativeLibrary.isAvailable();
     }
 
     /// Opens a stream of `sampleRate` Hz and `channels` channels on the default
@@ -53,13 +61,25 @@ public final class SdlAudioStream implements AutoCloseable {
     /// @throws SdlException when SDL has no audio device to open, or refuses the
     ///                      format
     public static SdlAudioStream open(int sampleRate, int channels) {
+        return open(sampleRate, channels, true);
+    }
+
+    /// Opens a paused stream against a caller-owned audio subsystem reference.
+    /// The caller keeps that reference alive until the stream has closed.
+    public static SdlAudioStream openOnActiveSubsystem(int sampleRate, int channels) {
+        return open(sampleRate, channels, false);
+    }
+
+    private static SdlAudioStream open(int sampleRate, int channels, boolean ownsSubsystem) {
         if (sampleRate <= 0 || channels <= 0) {
             throw new IllegalArgumentException("rate " + sampleRate + ", channels " + channels);
         }
         var sdl = Sdl.get();
-        sdl.initializeSubsystems(List.of(SdlSubsystem.AUDIO));
-        var calls = Holder.CALLS;
+        if (ownsSubsystem) {
+            sdl.initializeSubsystems(List.of(SdlSubsystem.AUDIO));
+        }
         try (var arena = Arena.ofConfined()) {
+            var calls = Holder.CALLS;
             var spec = arena.allocate(Layouts.SDL_AUDIO_SPEC.layout());
             spec.set(JAVA_INT, Layouts.SDL_AUDIO_SPEC.offsetOf("format"), SdlAudioCalls.SDL_AUDIO_F32);
             spec.set(JAVA_INT, Layouts.SDL_AUDIO_SPEC.offsetOf("channels"), channels);
@@ -71,11 +91,18 @@ public final class SdlAudioStream implements AutoCloseable {
                             MemorySegment.NULL,
                             MemorySegment.NULL);
             if (stream.equals(MemorySegment.NULL)) {
-                var reason = sdl.lastError();
-                sdl.quitSubsystems(List.of(SdlSubsystem.AUDIO));
-                throw new SdlException("SDL_OpenAudioDeviceStream", reason);
+                throw new SdlException("SDL_OpenAudioDeviceStream", sdl.lastError());
             }
-            return new SdlAudioStream(calls, stream, sampleRate, channels);
+            return new SdlAudioStream(calls, stream, sampleRate, channels, ownsSubsystem);
+        } catch (RuntimeException | Error failure) {
+            if (ownsSubsystem) {
+                try {
+                    sdl.quitSubsystems(List.of(SdlSubsystem.AUDIO));
+                } catch (RuntimeException | Error cleanup) {
+                    failure.addSuppressed(cleanup);
+                }
+            }
+            throw failure;
         }
     }
 
@@ -150,15 +177,20 @@ public final class SdlAudioStream implements AutoCloseable {
                 calls.setAudioStreamFrequencyRatio().call(stream, ratio));
     }
 
-    /// Closes the stream and its device, and releases the audio subsystem.
+    /// Closes the stream and its device, and releases any audio subsystem reference it owns.
     @Override
     public synchronized void close() {
         if (closed) {
             return;
         }
         closed = true;
-        calls.destroyAudioStream().call(stream);
-        Sdl.get().quitSubsystems(List.of(SdlSubsystem.AUDIO));
+        try {
+            calls.destroyAudioStream().call(stream);
+        } finally {
+            if (ownsSubsystem) {
+                Sdl.get().quitSubsystems(List.of(SdlSubsystem.AUDIO));
+            }
+        }
     }
 
     private synchronized void ensureOpen() {

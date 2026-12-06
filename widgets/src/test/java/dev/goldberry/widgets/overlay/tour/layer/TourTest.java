@@ -14,7 +14,9 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
+import dev.goldberry.GoldberryTestAccess;
 import dev.goldberry.Host;
+import dev.goldberry.Overlay;
 import dev.goldberry.css.ComputedStyle;
 import dev.goldberry.input.event.KeyEvent;
 import dev.goldberry.input.key.Key;
@@ -25,6 +27,7 @@ import dev.goldberry.widget.Element;
 import dev.goldberry.widget.ElementTree;
 import dev.goldberry.widget.Widget;
 import dev.goldberry.widget.attr.Attributes;
+import dev.goldberry.widgets.TestHost;
 import dev.goldberry.widgets.core.Column;
 import dev.goldberry.widgets.core.scroll.Scroll;
 import dev.goldberry.widgets.core.scroll.ScrollAxis;
@@ -475,6 +478,27 @@ class TourTest {
             assertNotNull(overlay);
             assertTrue(overlay.isFilling(), "a tour dims everything except one widget, so it must cover everything");
             assertEquals(1, host.filled.size());
+        }
+
+        @Test
+        void removesTheOverlayWhenTheTourEndsDuringAttachment() {
+            var ended = new int[1];
+            var removed = new int[1];
+            var host = new TestHost() {
+                @Override
+                public Overlay fill(Widget widget) {
+                    var overlay = GoldberryTestAccess.attachedFilling(widget, () -> removed[0]++);
+                    new ElementTree(widget);
+                    return overlay;
+                }
+            };
+
+            var overlay = Tours.start(host, List.of(new Stop("missing", "Missing", "x")), () -> ended[0]++);
+
+            assertNotNull(overlay);
+            assertFalse(overlay.isAttached());
+            assertEquals(1, ended[0]);
+            assertEquals(1, removed[0]);
         }
     }
 

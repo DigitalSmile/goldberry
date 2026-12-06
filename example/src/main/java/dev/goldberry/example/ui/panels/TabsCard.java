@@ -89,9 +89,8 @@ public record TabsCard(NavigationModel model, NavigationModel.Actions actions) i
             var model = widget().model();
             var actions = widget().actions();
             var strip = new ArrayList<Widget>();
-            // A bound field may hold null, and a model with no list has no tabs.
             var names = Models.<List<String>>observable(model, "app.tabs").get();
-            for (var name : names == null ? List.<String>of() : names) {
+            for (var name : names) {
                 strip.add(new Tab(
                                 name,
                                 name,

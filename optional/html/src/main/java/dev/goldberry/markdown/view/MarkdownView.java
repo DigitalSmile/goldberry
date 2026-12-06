@@ -9,8 +9,10 @@ import java.util.function.IntConsumer;
 import org.jspecify.annotations.Nullable;
 
 import dev.goldberry.bind.Observable;
+import dev.goldberry.content.DocumentSource;
 import dev.goldberry.content.ImageSource;
 import dev.goldberry.content.select.SelectableDocument;
+import dev.goldberry.content.source.DocumentInputs;
 import dev.goldberry.kdl.KdlNode;
 import dev.goldberry.markdown.Markdown;
 import dev.goldberry.markdown.MarkdownSyntax;
@@ -20,6 +22,7 @@ import dev.goldberry.widget.Widget;
 import dev.goldberry.widget.attr.Attributed;
 import dev.goldberry.widget.attr.Attributes;
 import dev.goldberry.widget.attr.Bindable;
+import dev.goldberry.widgets.core.scroll.Scroll;
 import dev.goldberry.widgets.markup.Markup;
 import dev.goldberry.widgets.markup.Wiring;
 
@@ -235,6 +238,35 @@ public record MarkdownView(
         return new MarkdownView(document, source, value, onLink, onWikiLink, images, onTask, attributes);
     }
 
+    /// Shows a large document one section at a time, with a keyboard-accessible
+    /// section chooser and its own vertical viewport. Give the preview a bounded
+    /// height in its parent layout.
+    ///
+    /// A top-level heading begins a section. Long runs are split between blocks,
+    /// so one large table, list or code block is still rendered as a whole. Links,
+    /// images and task handlers follow this view's configuration. Task indices
+    /// still refer to the full document.
+    ///
+    /// Selection and copy operate within the current section. Use [#virtualized()]
+    /// for continuous scrolling and whole-document selection in a bounded viewport.
+    public Widget sectioned() {
+        return new SectionedMarkdown(this);
+    }
+
+    /// Scrolls through a large document in its own vertical viewport. Give the
+    /// viewport a bounded width and height. Top-level blocks near the viewport
+    /// are mounted together with their contents. Selection and copy can span
+    /// the complete document.
+    ///
+    /// ```java
+    /// MarkdownView.of(report).onLink(model::openLink).virtualized()
+    /// ```
+    ///
+    /// Read more: [Markdown view](https://goldberry.dev/docs/components/content.html#markdown-view).
+    public Widget virtualized() {
+        return new Virtualized(this);
+    }
+
     /// Returns the document to render using the current value of the binding.
     ///
     /// An absent binding or a null value falls back to the original document.
@@ -273,6 +305,10 @@ public record MarkdownView(
 
     @Override
     public Widget build(BuildContext context) {
+        return buildDocument(false);
+    }
+
+    private Widget buildDocument(boolean virtualized) {
         var document = resolved();
         // **Wrapped rather than returned bare**, because a rendered document is
         // something a reader selects text in — and a selection is state that has to
@@ -280,15 +316,39 @@ public record MarkdownView(
         //
         // A fold per build, because it counts the tasks and the words it has seen as
         // it walks — and a build is exactly one walk of one document.
-        return new SelectableDocument((minter, memo, overlay) -> {
-            // The wiring is the memo's, not this build's: a block handed back from an
-            // earlier keystroke still has to reach the handler the application is
-            // holding now, and an application that writes `onLink(this::open)` in its
-            // own build hands over a new object every frame.
-            var wiring = memo.<MarkdownWiring>held(MarkdownWiring::new);
-            wiring.of(onLink, onWikiLink, images, onTask);
-            return new MarkdownWidgets(wiring, minter).document(document, attributes, overlay, memo);
-        });
+        var selectable = new SelectableDocument(
+                (minter, memo, overlay) -> {
+                    // The wiring is the memo's, not this build's: a block handed back from an
+                    // earlier keystroke still has to reach the handler the application is
+                    // holding now, and an application that writes `onLink(this::open)` in its
+                    // own build hands over a new object every frame.
+                    var wiring = memo.<MarkdownWiring>held(MarkdownWiring::new);
+                    wiring.of(onLink, onWikiLink, images, onTask);
+                    var widgets = new MarkdownWidgets(wiring, minter);
+                    return virtualized
+                            ? widgets.virtualDocument(document, attributes, overlay, memo)
+                            : widgets.document(document, attributes, overlay, memo);
+                },
+                virtualized ? VirtualMarkdown::tab : null);
+        return virtualized ? new Scroll(selectable).tabStopOnlyWhenScrollable() : selectable;
+    }
+
+    private record Virtualized(MarkdownView view) implements Widget.Stateless {
+
+        @Override
+        public @Nullable Observable<?> binding() {
+            return view.binding();
+        }
+
+        @Override
+        public @Nullable Object key() {
+            return view.key();
+        }
+
+        @Override
+        public Widget build(BuildContext context) {
+            return view.buildDocument(true);
+        }
     }
 
     /// Builds a `markdown-view` from markup.
@@ -305,19 +365,20 @@ public record MarkdownView(
     ///
     /// To display a file, load its text in the application and pass it to the view.
     /// The `images=` handle names the [ImageSource] used within the document.
+    /// Without a positional document argument, `src=` may name a [DocumentSource].
     ///
-    /// @throws IllegalArgumentException if the node has children or names an unknown dialect
+    /// @throws IllegalArgumentException if the node has children, invalid source markup or an unknown dialect
     @SuppressWarnings("unused")
     public static Widget inflate(KdlNode node, List<Widget> children, Wiring wiring) {
         if (!children.isEmpty()) {
-            throw new IllegalArgumentException("markdown-view takes its document as its argument, not as children;"
+            throw new IllegalArgumentException("markdown-view takes its document through an argument, src= or bind=;"
                     + " it has " + children.size() + " child node(s)");
         }
         var syntax = syntax(node.stringProperty("syntax"));
-        var literal = Wiring.label(node);
+        var text = DocumentInputs.text(node, wiring);
         var task = wiring.valued(node, "task");
         return new MarkdownView(
-                literal.isEmpty() ? Document.EMPTY : Markdown.parse(literal, syntax),
+                text.isEmpty() ? Document.EMPTY : Markdown.parse(text, syntax),
                 wiring.bound(node),
                 syntax,
                 wiring.valued(node, "link"),

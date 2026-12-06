@@ -51,17 +51,28 @@ public final class Tours {
             onEnd.run();
             return null;
         }
-        // A holder, because the widget needs to remove the overlay that does not
-        // exist until the widget has been built -- the same knot `Menus` unties
-        // the same way.
-        var handle = new Overlay[1];
-        var tour = new Tour(List.copyOf(stops), host, () -> {
-            if (handle[0] != null) {
-                handle[0].remove();
+        // A host can build the tour before returning its overlay.
+        class Completion {
+            private @Nullable Overlay handle;
+            private boolean ended;
+
+            void finish() {
+                if (ended) {
+                    return;
+                }
+                ended = true;
+                if (handle != null) {
+                    handle.remove();
+                }
+                onEnd.run();
             }
-            onEnd.run();
-        });
-        handle[0] = host.fill(tour);
-        return handle[0];
+        }
+        var completion = new Completion();
+        var overlay = host.fill(new Tour(stops, host, completion::finish));
+        completion.handle = overlay;
+        if (completion.ended) {
+            overlay.remove();
+        }
+        return overlay;
     }
 }

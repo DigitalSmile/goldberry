@@ -15,6 +15,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import dev.goldberry.RendererRequirement;
+import dev.goldberry.bind.Property;
 import dev.goldberry.bind.runtime.Models;
 import dev.goldberry.html.model.Element;
 import dev.goldberry.html.view.HtmlView;
@@ -80,6 +81,13 @@ class HtmlChapterTest {
                         .filter(text -> text.equals("Typed just now"))
                         .toList(),
                 "the preview parses what was typed");
+        assertEquals(
+                before, screen.first(HtmlView.class).bound(Property.of(null)).resolved());
+    }
+
+    @Test
+    void paintsTheJavaCodeBlockWithTheShowcaseProvider() {
+        assertTrue(screen.highlightsJava("var document = Html.parse(source);"));
     }
 
     @Test

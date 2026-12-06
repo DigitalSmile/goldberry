@@ -93,7 +93,7 @@ public final class CoreAudio {
     ///
     /// A part the device will not give is counted as zero: a device that says
     /// nothing about its safety offset has none worth waiting for.
-    public Optional<DeviceLatency> defaultOutputLatency() {
+    Optional<DeviceLatency> defaultOutputLatency() {
         var found = defaultOutputDevice();
         if (found.isEmpty()) {
             return Optional.empty();

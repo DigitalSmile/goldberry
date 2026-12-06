@@ -1,6 +1,8 @@
 package dev.goldberry.example.ui.media;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
@@ -18,6 +20,7 @@ import dev.goldberry.example.ShowcaseScene;
 import dev.goldberry.offscreen.Offscreen;
 import dev.goldberry.text.font.Fonts;
 import dev.goldberry.widget.Element;
+import dev.goldberry.widgets.controls.button.Button;
 import dev.goldberry.widgets.panel.card.Card;
 
 /// The Audio and Video screens opened the way the window opens them, through the
@@ -57,7 +60,8 @@ class MediaScreensTest {
                         "audio-status",
                         "audio-tracks",
                         "audio-java-decoder",
-                        "audio-capabilities");
+                        "audio-capabilities",
+                        "audio-ui-sound");
             case VIDEO ->
                 List.of(
                         "video-player-card",
@@ -96,6 +100,13 @@ class MediaScreensTest {
                     walk(session.byId(kind.id("player-card")).orElseThrow()).stream()
                             .anyMatch(element -> player.equals(element.id())),
                     "the player card holds #" + player + " from the document");
+            if (kind == MediaKind.AUDIO) {
+                var cue = assertInstanceOf(
+                        Button.class,
+                        session.byId("audio-ui-sound-play").orElseThrow().widget());
+                assertEquals("Play cue", cue.label());
+                assertNotNull(cue.onPress());
+            }
         }
     }
 

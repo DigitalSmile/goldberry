@@ -237,10 +237,11 @@ public final class Sdl {
         }
     }
 
-    /// Initializes SDL.
+    /// Initializes SDL. Lifecycle calls share a monitor because SDL's subsystem
+    /// references are process-wide.
     ///
     /// @throws SdlException if SDL refuses
-    public void initialize(Collection<SdlSubsystem> subsystems) {
+    public synchronized void initialize(Collection<SdlSubsystem> subsystems) {
         if (!sdlCoreCalls.init().call(SdlSubsystem.mask(subsystems))) {
             throw new SdlException("SDL_Init", lastError());
         }
@@ -249,14 +250,14 @@ public final class Sdl {
     /// Initializes further subsystems on top of an existing [#initialize].
     ///
     /// @throws SdlException if SDL refuses
-    public void initializeSubsystems(Collection<SdlSubsystem> subsystems) {
+    public synchronized void initializeSubsystems(Collection<SdlSubsystem> subsystems) {
         if (!sdlCoreCalls.initSubSystem().call(SdlSubsystem.mask(subsystems))) {
             throw new SdlException("SDL_InitSubSystem", lastError());
         }
     }
 
     /// Shuts specific subsystems down. Cannot fail, by SDL's design.
-    public void quitSubsystems(Collection<SdlSubsystem> subsystems) {
+    public synchronized void quitSubsystems(Collection<SdlSubsystem> subsystems) {
         sdlCoreCalls.quitSubSystem().call(SdlSubsystem.mask(subsystems));
     }
 
@@ -264,13 +265,13 @@ public final class Sdl {
     ///
     /// Usually a superset of what was requested, because SDL initializes implied
     /// subsystems too — video brings events with it.
-    public Set<SdlSubsystem> wasInit() {
+    public synchronized Set<SdlSubsystem> wasInit() {
         return SdlSubsystem.decode(sdlCoreCalls.wasInit().call(0));
     }
 
     /// Shuts SDL down entirely. Process-global: this undoes every initialization,
     /// not only the caller's.
-    public void quit() {
+    public synchronized void quit() {
         sdlCoreCalls.quit().call();
     }
 

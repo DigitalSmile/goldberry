@@ -23,7 +23,8 @@ split-pane id="html-split" position=0.5 first-min=240 second-min=240 {
         // href and stops.
         text id="html-followed" class="caption" bind="html.followed"
         scroll {
-            html-view id="html-rendered" bind="html.source" link="html.follow" images="app.assets"
+            // `src=` names the prepared sample. The live binding overrides it.
+            html-view id="html-rendered" src="app.html-sample" bind="html.source" link="html.follow" images="app.assets"
         }
     }
 }

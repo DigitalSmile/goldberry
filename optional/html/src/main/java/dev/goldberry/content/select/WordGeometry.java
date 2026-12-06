@@ -90,6 +90,7 @@ public final class WordGeometry {
     public static final class Block {
 
         private final List<Entry> words = new ArrayList<>();
+        private int firstWord;
 
         /// How many of them this build registered. Left alone for a block the fold
         /// did not re-walk, which is what makes skipping one safe.
@@ -102,6 +103,9 @@ public final class WordGeometry {
     ///
     /// Derived, and rebuilt only when the blocks change shape.
     private List<Entry> entries = List.of();
+
+    private int firstMountedBlock;
+    private int pastMountedBlock = Integer.MAX_VALUE;
 
     /// How many blocks this build registered or kept.
     private int blockCount;
@@ -181,6 +185,7 @@ public final class WordGeometry {
             entry.text = text;
             entry.prefix = prefix;
             entry.paragraph = null;
+            hidden(entry);
         }
         block.size = Math.max(block.size, position + 1);
         return entry;
@@ -216,12 +221,36 @@ public final class WordGeometry {
     private void flatten() {
         var flat = new ArrayList<Entry>();
         for (var index = 0; index < blocks.size(); index++) {
-            for (var entry : blocks.get(index).words) {
+            var block = blocks.get(index);
+            block.firstWord = flat.size();
+            for (var entry : block.words) {
                 entry.block = index;
                 flat.add(entry);
             }
         }
         entries = flat;
+    }
+
+    /// Limits hit testing and painting to the mounted range. Copy uses every entry.
+    public void mounted(int first, int past) {
+        if (pastMountedBlock != Integer.MAX_VALUE) {
+            var oldFirst = firstWord(firstMountedBlock);
+            var oldPast = firstWord(pastMountedBlock);
+            var before = Math.min(oldPast, firstWord(first));
+            var after = Math.max(oldFirst, firstWord(past));
+            for (int i = oldFirst; i < before; i++) {
+                hidden(entries.get(i));
+            }
+            for (int i = after; i < oldPast; i++) {
+                hidden(entries.get(i));
+            }
+        }
+        firstMountedBlock = first;
+        pastMountedBlock = past;
+    }
+
+    private int firstWord(int block) {
+        return block < blocks.size() ? blocks.get(block).firstWord : entries.size();
     }
 
     /// The shaped paragraph a word drew with, which is what maps an **x** to a
@@ -293,7 +322,8 @@ public final class WordGeometry {
         int nearest = -1;
         InlineRanges.Piece closest = null;
         var best = Double.MAX_VALUE;
-        for (var index = 0; index < entries.size(); index++) {
+        var past = firstWord(pastMountedBlock);
+        for (var index = firstWord(firstMountedBlock); index < past; index++) {
             var entry = entries.get(index);
             if (entry.clip != null && !contains(entry.clip, x, y)) {
                 continue;
@@ -331,7 +361,9 @@ public final class WordGeometry {
         var start = from.min(to);
         var end = from.max(to);
         var rectangles = new ArrayList<LogicalRect>();
-        for (var index = start.word(); index <= end.word() && index < entries.size(); index++) {
+        var first = Math.max(start.word(), firstWord(firstMountedBlock));
+        var past = Math.min(end.word() + 1, firstWord(pastMountedBlock));
+        for (var index = first; index < past; index++) {
             var entry = entries.get(index);
             var rect = entry.rect;
             if (rect == null) {

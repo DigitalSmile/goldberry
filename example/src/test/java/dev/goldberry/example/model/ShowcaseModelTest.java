@@ -145,7 +145,14 @@ class ShowcaseModelTest {
         var named = model.named().bound();
 
         assertEquals(
-                Set.of("app.signup-form", "app.port-rule", "app.assets", "audio.player", "video.player"),
+                Set.of(
+                        "app.signup-form",
+                        "app.port-rule",
+                        "app.assets",
+                        "app.markdown-sample",
+                        "app.html-sample",
+                        "audio.player",
+                        "video.player"),
                 named.keySet());
         assertSame(model.media().audioPlayer(), named.get("audio.player"));
         assertSame(model.media().videoPlayer(), named.get("video.player"));

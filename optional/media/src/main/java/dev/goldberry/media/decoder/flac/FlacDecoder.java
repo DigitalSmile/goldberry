@@ -501,10 +501,9 @@ public final class FlacDecoder implements Decoder {
         }
         var size = Math.max(bytes, planeBytes);
         var grown = Arrays.copyOf(planes, Math.max(channels, planes.length));
-        for (var channel = 0; channel < grown.length; channel++) {
-            if (grown[channel] == null || size > planeBytes) {
-                grown[channel] = arena.allocate(size, 64);
-            }
+        var firstNewPlane = size > planeBytes ? 0 : planes.length;
+        for (var channel = firstNewPlane; channel < grown.length; channel++) {
+            grown[channel] = arena.allocate(size, 64);
         }
         planes = grown;
         planeBytes = size;

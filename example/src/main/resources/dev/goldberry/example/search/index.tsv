@@ -226,6 +226,7 @@ audio	audio-player-card	Audio player	Compact controls over a player: play and pa
 audio	audio-sources	Sources	open takes a Source of a path or a URI and returns at once. Pick a bundled clip, a live stream, one served over HTTP or a file from disk; the last two samples fail on purpose.
 audio	audio-status	Status	A player reports one immutable PlayerStatus: the state, the position, the decoders, the volume, the speed and what has buffered. It is pushed on each change and read for the position while playing.
 audio	audio-java-decoder	A decoder written in Java	An application brings a codec as a DecoderProvider, asked before the built-in decoders. This one decodes 16-bit PCM in Java: play the chime, then switch it off and the same file plays through the built-in PCM decoder. The Status card names the decoder.
+audio	audio-ui-sound	Short UI sounds	Play a short feedback cue with the core sound API. The cue can play while the audio player runs.
 audio	audio-media-controls	Media controls	The transport bar on its own, for a layout of your own. This one drives the same player as the one above, so pressing play on either moves both.
 audio	audio-control	Driven from Java	Every call on a MediaPlayer returns at once, because the engine runs on its own threads. Play, pause, seek, the volume and the speed, from code; the speed moves the pitch with it, as a tape would.
 audio	audio-tracks	Tracks	The probe lists every track in a source, playable or not. Pick Two voices, one file and switch between them here or in the player's menu; the position is kept.
@@ -244,6 +245,7 @@ capture		Capture	goldberry-mic records the system's microphones and goldberry-ca
 capture	capture-microphone	Microphone	A recording is a sample source, and level-meter, spectrum-view and waveform-view draw any source. Pick a microphone, or the test tone where there is none, start it, and record a throwaway clip to play back.
 capture	capture-camera	Camera	A camera is a picture source, and camera-view draws one with what to say while there is no picture. Pick a camera and a mode, or the test card where there is none, start it, and record a throwaway clip to play back.
 markdown		Markdown	A Markdown document drawn as ordinary widgets under the theme. Type on the left and the right follows, because both sides are one property. Press a link or tick a box, and drag across the text to select it.
+markdown	large-markdown-preview	Large Markdown preview	Scroll through a 240-section maintenance log and copy text across sections.
 html		HTML	Edit HTML on the left and see the themed widget preview on the right. Open the offline preview to try the optional HTML layout engine.
 web		Web view	A real web page in the window, drawn by the desktop's own engine over the widget's box. Type an address and press Go, load the page that calls into Java, or open a dialog and watch the page stand aside for it.
 input		Input	Pointer, wheel and keyboard events go through one router that remembers who is hovered, pressed and focused. Each pad here reports what it is told.

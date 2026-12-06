@@ -9,6 +9,7 @@ import java.util.function.Consumer;
 import org.jspecify.annotations.Nullable;
 
 import dev.goldberry.content.ImageSource;
+import dev.goldberry.content.code.CodeLines;
 import dev.goldberry.content.image.Picture;
 import dev.goldberry.content.inline.Words;
 import dev.goldberry.content.select.BlockMemo;
@@ -105,6 +106,9 @@ final class MarkdownWidgets implements BlockMemo.Fold<Block> {
     /// counting from where that block left off.
     private int tasksSeen;
 
+    private @Nullable String actionPrefix;
+    private int actionsSeen;
+
     /// Whether the block being built drew alt text for an image the application could
     /// not find yet — see [BlockMemo.Fold#keep()].
     private boolean imageMissing;
@@ -135,16 +139,45 @@ final class MarkdownWidgets implements BlockMemo.Fold<Block> {
         return new Column(children, with(attributes, "markdown"));
     }
 
+    Widget virtualDocument(Document document, Attributes attributes, Widget overlay, BlockMemo memo) {
+        var prefix = wiring.actionPrefix();
+        actionPrefix = prefix;
+        var blocks = memo.blocks(document.blocks(), this);
+        // A top-level widget can contain several selection blocks, such as a table's cells.
+        var starts = new int[blocks.size() + 1];
+        var actions = new int[starts.length];
+        for (int i = 0; i < blocks.size(); i++) {
+            var mark = (Mark) memo.before(i);
+            starts[i] = mark.words().opened();
+            actions[i] = mark.actions();
+        }
+        starts[blocks.size()] = minter.mark().opened();
+        actions[blocks.size()] = actionsSeen;
+        return new VirtualMarkdown(
+                blocks,
+                with(attributes, "markdown"),
+                overlay,
+                (first, past) -> minter.mounted(starts[first], starts[past]),
+                new VirtualMarkdown.Actions(prefix, actions));
+    }
+
     // --- what the memo asks -----------------------------------------------------
 
-    /// Where this fold is standing, which is three counters and no more.
+    /// Where this fold is standing.
     ///
     /// @param words where the minter is, so a skipped block's entries are kept
     /// @param tasks how many task boxes have been numbered
+    /// @param actions how many keyboard targets have been numbered
+    /// @param actionPrefix the scope of keyboard targets in a virtual document
     /// @param wiring what the view has been given, because a link with no handler is
     ///        drawn inert and is a different widget, and a picture is whatever this
     ///        build's [ImageSource] answered — see [MarkdownWiring#signature()]
-    private record Mark(WordMinter.Mark words, int tasks, int wiring) {}
+    private record Mark(
+            WordMinter.Mark words,
+            int tasks,
+            int actions,
+            @Nullable String actionPrefix,
+            int wiring) {}
 
     @Override
     public Widget build(Block source) {
@@ -159,12 +192,12 @@ final class MarkdownWidgets implements BlockMemo.Fold<Block> {
 
     @Override
     public Object mark() {
-        return new Mark(minter.mark(), tasksSeen, wiring.signature());
+        return new Mark(minter.mark(), tasksSeen, actionsSeen, actionPrefix, wiring.signature());
     }
 
     @Override
     public boolean canResume(Object mark) {
-        return mark instanceof Mark(var minted, var _, var _) && minter.canResume(minted);
+        return mark instanceof Mark(var minted, var _, var _, var _, var _) && minter.canResume(minted);
     }
 
     @Override
@@ -172,6 +205,7 @@ final class MarkdownWidgets implements BlockMemo.Fold<Block> {
         var resumed = (Mark) mark;
         minter.resume(resumed.words());
         tasksSeen = resumed.tasks();
+        actionsSeen = resumed.actions();
     }
 
     private List<Widget> blocks(List<? extends Block> blocks) {
@@ -302,8 +336,9 @@ final class MarkdownWidgets implements BlockMemo.Fold<Block> {
         // document's links does not have to restate the variant.
         classes.add("link");
         classes.addAll(marks);
-        out.add(new Words.Node(
-                new Button(label, null, press, false, Attributes.NONE.classes(classes.toArray(String[]::new))), label));
+        var attributes = Attributes.NONE.classes(classes.toArray(String[]::new));
+        attributes = attributes.id(nextAction());
+        out.add(new Words.Node(new Button(label, null, press, false, attributes), label));
     }
 
     /// An image: the picture when the application can find it, the alt text when it
@@ -380,7 +415,11 @@ final class MarkdownWidgets implements BlockMemo.Fold<Block> {
     private Widget taskMark(boolean done) {
         var index = tasksSeen++;
         var handler = wiring.tasks();
-        return new TaskMark(done, handler == null ? null : () -> handler.accept(index));
+        return handler == null ? new TaskMark(done) : new TaskMark(done, () -> handler.accept(index), nextAction());
+    }
+
+    private @Nullable String nextAction() {
+        return actionPrefix == null ? null : actionPrefix + actionsSeen++;
     }
 
     /// A marker in the gutter — a bullet or a number — as a **word** of the document,
@@ -398,9 +437,7 @@ final class MarkdownWidgets implements BlockMemo.Fold<Block> {
     ///
     /// One per line and not one `text` holding the newlines, because a `text` wraps
     /// and a program does not: the lines are boxes in a column, each clipped at the
-    /// fence's edge. The language, when the author named one, is a caption above them
-    /// — which is also what tells a reader that `goldberry-code` would have
-    /// highlighted it.
+    /// fence's edge. The language names a highlighter and appears as a caption.
     private Widget codeBlock(CodeBlock block) {
         var parts = new ArrayList<Widget>(2);
         var language = block.language();
@@ -408,15 +445,7 @@ final class MarkdownWidgets implements BlockMemo.Fold<Block> {
             minter.block();
             parts.add(words.whole(language, Set.of("md-code-language")));
         }
-        var lines = new ArrayList<Widget>(block.lines().size());
-        for (var line : block.lines()) {
-            minter.block();
-            // An empty line still gets a widget: it is a line of the program, and a
-            // fence that silently closed up its blank lines would be showing
-            // something the author did not write. A space rather than an empty string,
-            // because a `text` with nothing in it measures zero high.
-            lines.add(words.whole(line.isEmpty() ? " " : line, Set.of("md-code-line")));
-        }
+        var lines = CodeLines.render(block.code(), block.lines(), language, "md-code-line", words);
         parts.add(sideways(new Column(lines, classes("md-code-lines")), "md-code-scroll"));
         return new Column(parts, classes("md-code-block"));
     }

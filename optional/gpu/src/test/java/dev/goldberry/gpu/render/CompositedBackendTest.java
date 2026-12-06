@@ -92,7 +92,7 @@ class CompositedBackendTest {
             assertEquals(size, frame.size());
             frame.pixels().putInt(0, 0xFF336699);
             window.present(frame, List.of(DamageRect.all(size)));
-            assertEquals(size.width() * size.height() * 4L, window.lastPresent().uploadBytes(), "the first is whole");
+            assertEquals(4L * size.width() * size.height(), window.lastPresent().uploadBytes(), "the first is whole");
             var again = window.acquireFrame().orElseThrow();
             assertSame(frame, again, "the same buffer, so the frame loop repaints in part");
             assertEquals(0xFF336699, again.pixels().getInt(0), "holding what was painted last");
@@ -116,7 +116,7 @@ class CompositedBackendTest {
             assertInstanceOf(Presentation.Gpu.class, window.presentation());
             var size = window.physicalSize();
             window.present(PixelBuffer.allocate(size, PixelFormat.BGRA32_PREMULTIPLIED), List.of(DamageRect.all(size)));
-            assertEquals(size.width() * size.height() * 4L, window.lastPresent().uploadBytes());
+            assertEquals(4L * size.width() * size.height(), window.lastPresent().uploadBytes());
             window.close();
         } finally {
             System.clearProperty(InPlaceProbe.PROPERTY);

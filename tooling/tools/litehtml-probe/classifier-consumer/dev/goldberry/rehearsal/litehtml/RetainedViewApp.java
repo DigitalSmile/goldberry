@@ -45,7 +45,7 @@ public final class RetainedViewApp implements Application, AutoCloseable {
     private @Nullable Host host;
     private @Nullable Snapshot snapshot;
     private @Nullable LogicalSize wideWindow;
-    private @Nullable CompletionStage<Void> release;
+    private @Nullable CompletionStage<@Nullable Void> release;
     private @Nullable Throwable failure;
     private boolean resizeChecked;
     private int frames;

@@ -35,7 +35,7 @@ public final class RetainedPane implements Widget.Stateful {
     private final Consumer<String> link;
     private final Consumer<Snapshot> snapshot;
     private final Consumer<Throwable> failure;
-    private final Consumer<CompletionStage<Void>> mount;
+    private final Consumer<CompletionStage<@Nullable Void>> mount;
 
     private RetainedPane(
             Input input,
@@ -43,7 +43,7 @@ public final class RetainedPane implements Widget.Stateful {
             Consumer<String> link,
             Consumer<Snapshot> snapshot,
             Consumer<Throwable> failure,
-            Consumer<CompletionStage<Void>> mount) {
+            Consumer<CompletionStage<@Nullable Void>> mount) {
         this.input = input;
         this.ui = ui;
         this.link = link;
@@ -91,8 +91,8 @@ public final class RetainedPane implements Widget.Stateful {
         return new RetainedPane(input, ui, link, snapshot, Objects.requireNonNull(observer), mount);
     }
 
-    /// At mount, supplies a stage that completes after owner-thread teardown.
-    public RetainedPane onMount(Consumer<CompletionStage<Void>> observer) {
+    /// At mount, supplies a stage that completes with `null` after owner-thread teardown.
+    public RetainedPane onMount(Consumer<CompletionStage<@Nullable Void>> observer) {
         return new RetainedPane(input, ui, link, snapshot, failure, Objects.requireNonNull(observer));
     }
 
@@ -151,7 +151,7 @@ public final class RetainedPane implements Widget.Stateful {
 
         private final ExecutorService worker = Executors.newSingleThreadExecutor(
                 Thread.ofVirtual().name("litehtml-layout").factory());
-        private final CompletableFuture<Void> released = new CompletableFuture<>();
+        private final CompletableFuture<@Nullable Void> released = new CompletableFuture<>();
 
         // The native handle and its source belong to the layout worker.
         private @Nullable RetainedDocument retained;

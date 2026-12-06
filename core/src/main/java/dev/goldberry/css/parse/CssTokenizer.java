@@ -374,14 +374,13 @@ public final class CssTokenizer {
         if (!isHexDigit(c)) {
             return String.valueOf(advance());
         }
-        var hex = new StringBuilder();
-        while (hex.length() < 6 && !atEnd() && isHexDigit(peek())) {
-            hex.append(advance());
+        var code = 0;
+        for (var digits = 0; digits < 6 && !atEnd() && isHexDigit(peek()); digits++) {
+            code = (code << 4) | Character.digit(advance(), 16);
         }
         if (!atEnd() && isWhitespace(peek())) {
             advance();
         }
-        var code = Integer.parseInt(hex.toString(), 16);
         if (code == 0 || isSurrogate(code) || code > Character.MAX_CODE_POINT) {
             return String.valueOf(REPLACEMENT);
         }

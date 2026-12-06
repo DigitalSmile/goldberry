@@ -2,6 +2,7 @@ package dev.goldberry.markdown.view;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.function.Supplier;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -16,6 +17,7 @@ import dev.goldberry.css.cascade.CascadeLayer;
 import dev.goldberry.markdown.Markdown;
 import dev.goldberry.paint.TestFrames;
 import dev.goldberry.paint.tree.RenderTree;
+import dev.goldberry.widget.Element;
 import dev.goldberry.widget.ElementTree;
 import dev.goldberry.widget.Widget;
 import dev.goldberry.widget.WidgetRenderer;
@@ -110,6 +112,36 @@ class MarkdownFrameBenchmark {
     @DisplayName("a keystroke in a 50 kB note that splits a word in two")
     void splitting() {
         keystrokes(50_000, 10, 60, true);
+    }
+
+    @Test
+    @DisplayName("the first frame of a 500 kB note in full, sectioned and virtualized")
+    void largeFirstFrame() {
+        var document = Markdown.parse(Notes.of(500_000).text());
+        firstFrame("whole document", () -> new Scroll(MarkdownView.of(document)));
+        firstFrame("sectioned preview", () -> MarkdownView.of(document).sectioned());
+        firstFrame("continuous virtual preview", () -> MarkdownView.of(document).virtualized());
+    }
+
+    private void firstFrame(String label, Supplier<Widget> root) {
+        var samples = new Samples(5);
+        int elements = 0;
+        for (int i = 0; i < 7; i++) {
+            var renderer = renderer();
+            try (var render = RenderTree.create()) {
+                var started = System.nanoTime();
+                var tree = new ElementTree(root.get());
+                tree.flush();
+                render.update(target.frame(), renderer.render(tree));
+                render.paint(target.frame());
+                if (i >= 2) {
+                    samples.add(System.nanoTime() - started);
+                }
+                elements = size(tree);
+            }
+        }
+        System.out.printf(Locale.ROOT, "%n  %s (%d mounted elements)%n", label, elements);
+        samples.report("first frame (parse excluded)");
     }
 
     /// One note, typed in.
@@ -215,7 +247,7 @@ class MarkdownFrameBenchmark {
         return count(tree.root());
     }
 
-    private static int count(dev.goldberry.widget.Element element) {
+    private static int count(Element element) {
         var total = 1;
         for (var child : element.children()) {
             total += count(child);

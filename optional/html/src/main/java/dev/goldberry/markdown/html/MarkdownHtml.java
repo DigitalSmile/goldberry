@@ -64,7 +64,7 @@ import dev.goldberry.markdown.model.WikiLink;
 /// dialect does not:
 ///
 /// - A fenced block's language becomes `class="language-java"`, which is what every
-///   highlighter on the web looks for and what `goldberry-code` will read.
+///   highlighters and `html-view` use to identify the language.
 /// - A task item becomes a `<li class="task">` holding a disabled check box, which is
 ///   how GitHub renders one and means the output needs no stylesheet to read.
 /// - A wiki link becomes `<a href="target" class="wikilink">`, because a target is

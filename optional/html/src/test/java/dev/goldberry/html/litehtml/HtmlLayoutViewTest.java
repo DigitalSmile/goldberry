@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
@@ -170,7 +171,7 @@ class HtmlLayoutViewTest {
         private final LinkedBlockingQueue<Runnable> ui = new LinkedBlockingQueue<>();
         private final List<Snapshot> snapshots = new ArrayList<>();
         private final List<String> links = new ArrayList<>();
-        private final AtomicReference<CompletionStage<Void>> released = new AtomicReference<>();
+        private final AtomicReference<CompletionStage<@Nullable Void>> released = new AtomicReference<>();
 
         RetainedPane view(String html, String css) {
             return RetainedPane.of(LitehtmlProbe.library(), html, css)
@@ -188,7 +189,7 @@ class HtmlLayoutViewTest {
         }
 
         void awaitRelease() throws Exception {
-            released.get().toCompletableFuture().get(5, TimeUnit.SECONDS);
+            assertNull(released.get().toCompletableFuture().get(5, TimeUnit.SECONDS));
         }
 
         Snapshot last() {

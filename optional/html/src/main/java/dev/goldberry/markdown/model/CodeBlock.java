@@ -12,7 +12,7 @@ import org.jspecify.annotations.Nullable;
 /// rather than a list of lines.
 ///
 /// @param language the fence's first word — `java` — or null when the author wrote
-///        none. A highlighter's key; `goldberry-code` is what will read it
+///        none. A key for a [dev.goldberry.content.CodeHighlighter]
 /// @param info everything after the fence, `java {hl=3}` and all, for the
 ///        applications that put their own directives there
 /// @param code the code itself, verbatim

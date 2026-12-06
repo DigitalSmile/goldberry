@@ -161,6 +161,11 @@ public final class BlockMemo {
         return widgets;
     }
 
+    /// Where the fold stood before building the `index`th top-level block.
+    public Object before(int index) {
+        return entries.get(index).before();
+    }
+
     /// The fold's own object, made once and held for as long as this memo is.
     ///
     /// **What a memoized widget must reach the application through.** A block built

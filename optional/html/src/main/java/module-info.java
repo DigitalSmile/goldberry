@@ -99,4 +99,7 @@ module dev.goldberry.html {
     /// the build patches the `provides` into this descriptor from the `@Markup`
     /// annotations rather than asking anybody to keep a list.
     uses dev.goldberry.widgets.markup.WidgetCatalog;
+
+    /// Applications can supply syntax colours for code blocks in either view.
+    uses dev.goldberry.content.CodeHighlighter;
 }

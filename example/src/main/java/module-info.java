@@ -59,6 +59,9 @@ module dev.goldberry.example {
     provides ch.qos.logback.classic.spi.Configurator with
             dev.goldberry.example.logging.ShowcaseLogging;
 
+    provides dev.goldberry.content.CodeHighlighter with
+            dev.goldberry.example.ui.content.ShowcaseJavaHighlighter;
+
     /// So the toolkit can read `showcase.css` and the KDL documents in this package.
     ///
     /// JPMS encapsulates **resources** as well as classes: a file inside a

@@ -7,8 +7,10 @@ import java.util.function.Consumer;
 import org.jspecify.annotations.Nullable;
 
 import dev.goldberry.bind.Observable;
+import dev.goldberry.content.DocumentSource;
 import dev.goldberry.content.ImageSource;
 import dev.goldberry.content.select.SelectableDocument;
+import dev.goldberry.content.source.DocumentInputs;
 import dev.goldberry.html.Html;
 import dev.goldberry.html.model.HtmlDocument;
 import dev.goldberry.html.style.Colours;
@@ -259,17 +261,18 @@ public record HtmlView(
     ///
     /// To display a file, load its text in the application and pass it to the view.
     /// An `images=` handle names the [ImageSource] used within the document.
+    /// Without a positional document argument, `src=` may name a [DocumentSource].
     ///
-    /// @throws IllegalArgumentException if the node has children
+    /// @throws IllegalArgumentException if the node has children or invalid source markup
     @SuppressWarnings("unused")
     public static Widget inflate(KdlNode node, List<Widget> children, Wiring wiring) {
         if (!children.isEmpty()) {
-            throw new IllegalArgumentException("html-view takes its document as its argument, not as children;"
+            throw new IllegalArgumentException("html-view takes its document through an argument, src= or bind=;"
                     + " it has " + children.size() + " child node(s)");
         }
-        var literal = Wiring.label(node);
+        var text = DocumentInputs.text(node, wiring);
         return new HtmlView(
-                literal.isEmpty() ? HtmlDocument.EMPTY : Html.parse(literal),
+                text.isEmpty() ? HtmlDocument.EMPTY : Html.parse(text),
                 wiring.bound(node),
                 wiring.valued(node, "link"),
                 // `images=` names an object rather than an action, because what it

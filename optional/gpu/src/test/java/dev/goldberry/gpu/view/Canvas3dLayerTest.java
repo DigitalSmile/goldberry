@@ -143,7 +143,8 @@ class Canvas3dLayerTest {
             assertNotNull(depth);
             assertEquals(32, depth.width(), "the depth target at the size drawn at");
             assertEquals(2.0, target.aspect(), 1e-9, "the box's aspect");
-            for (var i = 0; i < pixels.length; i += 4) {
+            assertEquals(64 * 32 * 4, pixels.length, "one BGRA pixel for every output position");
+            for (var i = 0; i <= pixels.length - 4; i += 4) {
                 // The clear colour, upscaled into every pixel: BGRA 0.6, 0.4,
                 // 0.2. RCAS's approximated reciprocal may take a level off.
                 assertEquals(153, pixels[i] & 0xFF, 1, "blue at " + i / 4);

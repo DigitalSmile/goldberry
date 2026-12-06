@@ -41,8 +41,9 @@ class MarkedMarkdownTest {
     }
 
     private static MarkedText marked(String text, Object... marks) {
+        assertEquals(0, marks.length % 3, "mark fixtures supply start, end and kind");
         var list = new ArrayList<Mark>();
-        for (var i = 0; i < marks.length; i += 3) {
+        for (var i = 0; i <= marks.length - 3; i += 3) {
             list.add(new Mark((int) marks[i], (int) marks[i + 1], (MarkKind) marks[i + 2]));
         }
         return new MarkedText(text, list);

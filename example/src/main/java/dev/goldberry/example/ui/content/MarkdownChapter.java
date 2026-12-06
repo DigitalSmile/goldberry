@@ -17,8 +17,8 @@ import dev.goldberry.widgets.core.Column;
 /// `text-area` that writes `md.source` and a `markdown-view` that reads it. Nothing
 /// in Java connects them. A live preview is a binding.
 ///
-/// The screen fills its tab rather than sitting in the gallery's viewport: the
-/// preview owns a `scroll` of its own, and a `split-pane` needs a height to divide.
+/// The live preview fills the tab beneath the header. The large-document card
+/// opens a separate preview while the editor keeps its place.
 ///
 /// Read more: [`markdown-view`](https://goldberry.dev/docs/components/content.html#markdown-view).
 ///
@@ -38,7 +38,8 @@ public record MarkdownChapter(GalleryContext context) implements Widget.Stateles
         return new Column(
                 List.of(
                         new ScreenHeader("Markdown", SUMMARY, CHAPTER),
-                        context.documents().document("markdown.kdl")),
+                        context.documents().document("markdown.kdl"),
+                        new LargeMarkdownCard()),
                 Attributes.NONE.id("screen-markdown").classes("screen", "fills"));
     }
 }

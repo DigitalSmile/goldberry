@@ -149,10 +149,13 @@ public final class CssColor {
 
     /// `#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa`.
     private static @Nullable Integer fromHex(String digits) {
+        var packed = 0;
         for (var i = 0; i < digits.length(); i++) {
-            if (Character.digit(digits.charAt(i), 16) < 0) {
+            var digit = Character.digit(digits.charAt(i), 16);
+            if (digit < 0) {
                 return null;
             }
+            packed = (packed << 4) | digit;
         }
         return switch (digits.length()) {
             // Each digit doubled: #abc is #aabbcc, which is why this is not a
@@ -164,12 +167,9 @@ public final class CssColor {
                         | expand(digits.charAt(0)) << 16
                         | expand(digits.charAt(1)) << 8
                         | expand(digits.charAt(2));
-            case 6 -> 0xFF000000 | (int) Long.parseLong(digits, 16);
+            case 6 -> 0xFF000000 | packed;
             // CSS writes the alpha last; the packed form wants it first.
-            case 8 -> {
-                var rgba = Long.parseLong(digits, 16);
-                yield (int) (((rgba & 0xFF) << 24) | (rgba >>> 8));
-            }
+            case 8 -> Integer.rotateRight(packed, 8);
             default -> null;
         };
     }
