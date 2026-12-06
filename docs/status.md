@@ -449,6 +449,33 @@ document and sound features. Its SARIF is
 [CodeQL run](https://github.com/DigitalSmile/goldberry/actions/runs/47550751872) ·
 [Local reproduction](testing.md#codeql-and-github-code-scanning)
 
+### Snapshot follow-up
+
+Snapshot on `3fccbbfe` failed the Java-only Showcase document check and the
+Home screen golden on Linux x64, macOS and Windows. The Windows jobs also
+reported failures in Media HTTP resume, the video status-history assertion and
+the SDL disk-audio fixture. All eight HTML classifier jobs and the Media
+suite on Linux x64, Linux AArch64 and macOS passed. Pages and CodeQL passed.
+
+The Java-only test now parses the KDL resources directly. The renderer-backed
+test still inflates every screen against the application registries. The Home
+golden includes the two new Showcase cards in the inventory text. The retake
+matches the Windows output exactly and the macOS output within tolerance.
+The video end-of-playback test waits for the listener to observe the terminal state
+before it checks the delivered state history. The HTTP drop fixture isolates
+its two deliberate disconnects from stall detection. The sound fixture reads
+the capture after SDL closes its exclusive Windows output handle.
+
+Qodana cleared the previous seven High findings and reported one new High
+finding in the code highlighter. The validator now models the nullable
+entries it handles at the provider boundary. Hosted verification of the
+corrections is pending. On JDK 25, the Java-only Showcase document suite passed
+with the three native cases skipped. With the renderer installed, all 18
+focused Showcase tests and 84 playback and HTTP tests passed. The highlighter
+regression, Spotless and Markdown checks passed.
+[Snapshot run](https://github.com/DigitalSmile/goldberry/actions/runs/47640014001) ·
+[Qodana run](https://github.com/DigitalSmile/goldberry/actions/runs/47640013985)
+
 ## Package granularity and CI follow-up
 
 Core, native bindings, widgets, optional modules and the Showcase now have
@@ -868,6 +895,45 @@ each desktop to measure cadence at the milestone's target refresh rate.
 
 Showcase CI runs a 300-frame resize on Linux, macOS and Windows. CI checks the
 frame count and reports timings. [Showcase workflow](../.github/workflows/showcase.yml)
+
+On 2026-12-06, the same Linux machine ran the JDK 25 module-path Showcase
+with SDL 3.4.22 and Vulkan through XWayland and native Wayland on the same
+99.9 Hz GNOME display. Both runs started at 960×640, requested a resize
+toward 1280×800 and shut down at the 300-frame limit.
+
+| Client | GPU presentations | Late | Resize acknowledgements | Last size | Paint mean / worst (ms) | Estimated fps |
+|---|---:|---:|---:|---|---:|---:|
+| XWayland | 302 | 23 | 125 | 1085×765 | 24.35 / 1150.92 | 39.2 |
+| Native Wayland | 300 | 128 | 288 | 1259×800 | 41.74 / 1461.42 | 22.1 |
+
+The presentation counts include frames in flight at exit. Both runs used
+GPU presentation throughout. The different acknowledged sizes and resize
+counts make this a completion check and leave an equal-work timing
+comparison open. The display exposed 99.9 Hz for these runs.
+
+## Local GPU and Media verification
+
+On 2026-12-06, JDK 25 with the Linux x64 renderer and Mesa 26.0.8 lavapipe
+passed 40 native GPU tests and 185 optional GPU tests. Unavailable capabilities
+accounted for the remaining skips and aborts in those lanes. Media's GPU
+suite passed nine cases and failed ten with lavapipe's default filter. The
+failures were in 8-bit I420 video, including direct and staged plane paths.
+Their worst channel delta against CPU presentation was three. The 10-bit
+and HDR cases passed. With `GALLIVM_PERF=no_aos_sampling`, all 19 passed.
+The 8-bit worst channel delta returned to two with the same shaders and fixtures.
+[Media GPU parity check](testing.md#media-gpu-parity-on-linux)
+
+The host's GeForce GTX 1660 Ti on driver 610.57.04 exposes Vulkan Video
+decode for H.264, H.265 and VP9. It passed all 19 Media GPU parity tests,
+23 applicable Vulkan Video checks and all 18 Vulkan ray-tracing tests. A
+new 10-bit AV1 Main fixture adds a P010 checksum and a profile and extent
+check. Both AV1 hardware decode cases skipped because the device lacks the
+decode extension.
+
+The first Media run alongside lavapipe reported one network playback
+failure. The focused run and the full isolated Media suite passed that
+case. The isolated suite passed 2,099 tests, with 60 skips.
+[GPU worklist](gpu-gaming-plan.md) · [Media worklist](goldberry-media.md#8-open-verification)
 
 ## Module layout
 

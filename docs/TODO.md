@@ -59,6 +59,10 @@ notifications, global shortcuts and GPU windows. [Desktop verification](gaps/gol
   [PDF engine plan](pdf-engine-plan.md)
 - **Media playback.** Follow the codec coverage, hardware decode, frame
   transfer and streaming gaps in the [Media worklist](goldberry-media.md).
+- **Media GPU parity with default lavapipe sampling.** Determine whether the
+  three-level deviation from CPU presentation warrants a shader change. Compare
+  any change against the default filter and measure its cost on hardware.
+  [Local GPU and Media verification](status.md#local-gpu-and-media-verification)
 
 ## Rendering and performance
 
@@ -67,8 +71,10 @@ notifications, global shortcuts and GPU windows. [Desktop verification](gaps/gol
   60 Hz display on each desktop. Showcase CI checks resize completion and
   reports frame timings. [Desktop resize measurements](status.md#desktop-resize-measurements)
 - **Like-for-like Wayland measurements.** ADR-0037 used X11 after the
-  Wayland run crashed the compositor. Measure the same frame on both session
-  types on the same display and machine before comparing present costs.
+  Wayland run crashed the compositor. The December 6 XWayland and native
+  Wayland runs used the same display and machine. Use matching acknowledged
+  window sizes for a comparison of present costs.
+  [Desktop resize measurements](status.md#desktop-resize-measurements) ·
   [X11 text path measurements](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0037-what-the-text-path-costs.md) ·
   [Wayland buffer measurements](../book/src/adr/0031-blend2d-and-the-borrowed-buffer.md)
 - **GPU.** Measure HDR output on a capable display. Verify hardware ray
@@ -104,9 +110,13 @@ notifications, global shortcuts and GPU windows. [Desktop verification](gaps/gol
   headers on manylinux. The changed Nightly schedule and Qodana image still
   need hosted verification. [December checks](status.md#december-dependency-update)
 - **Hosted analysis follow-up.** Verify the Qodana gate on a commit containing
-  the seven High finding fixes. Reconcile the 79 remaining local CodeQL findings
-  with the hosted branch and continue reviewing them by rule.
-  [Analysis follow-up](status.md#hosted-analysis-follow-up)
+  the highlighter validation fix. The latest hosted report cleared the previous
+  seven High findings and reported one new High finding. Reconcile the 79
+  remaining local CodeQL findings with the hosted branch and continue reviewing
+  them by rule. [Analysis follow-up](status.md#hosted-analysis-follow-up)
+- **Snapshot follow-up.** Verify the Java-only Showcase check, the Linux,
+  macOS and Windows Showcase goldens, and the Windows Media and sound checks
+  on the corrected revision. [Snapshot follow-up](status.md#snapshot-follow-up)
 
 ## The native build and its bindings
 

@@ -69,7 +69,7 @@ public final class CodeLines {
         return List.of();
     }
 
-    private static boolean valid(List<Span> spans, String source) {
+    static boolean valid(List<? extends @Nullable Span> spans, String source) {
         int end = 0;
         for (var span : spans) {
             if (span == null

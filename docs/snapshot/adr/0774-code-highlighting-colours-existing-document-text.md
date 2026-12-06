@@ -14,7 +14,9 @@ Splitting code into separate widgets would change its shaping and selection.
 
 Use a service for token ranges in named code blocks. Give the painter colour
 spans over the existing line and use CSS variables to resolve token colours.
-When a provider has no ranges for the language, paint the existing plain code.
+Check each provider's ranges before handing them to the painter. Try the next
+provider when a result is empty or contains an invalid span. Paint plain code
+when no provider supplies valid ranges.
 
 ## Consequences
 

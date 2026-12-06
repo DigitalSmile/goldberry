@@ -224,6 +224,27 @@ Run the module-path launch after changing module exports, services,
 resources or the Gradle binding pipeline. This checks JPMS encapsulation
 under the application launch.
 
+### Media GPU parity on Linux
+
+Run the parity suite headlessly with the installed renderer and Media
+library. Use task-scoped `--rerun` when changing the driver environment so
+the comparison executes on the selected Vulkan implementation.
+
+```sh
+VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.json \
+GALLIVM_PERF=no_aos_sampling MESA_SHADER_CACHE_DISABLE=true \
+./gradlew :optional:media:gpuTest --rerun -Pgoldberry.skipNative=true \
+    -Dgoldberry.native.library=/path/to/libgoldberry.so \
+    -Pgoldberry.media.libdir=/path/to/media/lib \
+    -Pgoldberry.gpu.videoDriver=offscreen -Pgoldberry.gpu.required=true
+```
+
+This selects lavapipe's reference filtering path. Run again with
+`GALLIVM_PERF` unset to measure the default sampler. On Mesa 26.0.8 the
+default 8-bit filter produced a three-level red, green or blue channel
+delta in some fixtures, and the reference path met the two-level bound.
+[Recorded checks](status.md#local-gpu-and-media-verification)
+
 ## 6. Repository drift guards
 
 Run the included-build `./gradlew :build-logic:test` after changing the build,

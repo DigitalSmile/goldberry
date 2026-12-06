@@ -83,7 +83,9 @@ class UiSoundCoexistenceTest {
                     var cue = SoundEffect.mono(clip(SAMPLE_RATE / 8, CUE));
                     assertTrue(sounds.play(cue));
                     assertTrue(sounds.play(cue));
-                    while (mixedCues(output) < 2) {
+                    // Let the device play through its cue queue before closing it.
+                    var playedThrough = player.status().position().plusSeconds(1);
+                    while (player.status().position().compareTo(playedThrough) < 0) {
                         Thread.sleep(10);
                     }
                 }
@@ -92,6 +94,8 @@ class UiSoundCoexistenceTest {
                 assertEquals(PlaybackState.PLAYING, player.status().state());
             }
             assertFalse(sdl.wasInit().contains(SdlSubsystem.AUDIO), "all three audio owners released their references");
+            // SDL opens the disk output exclusively on Windows.
+            assertEquals(2, mixedCues(output));
         } finally {
             hints.keySet().forEach(name -> sdl.setHint(name, ""));
         }

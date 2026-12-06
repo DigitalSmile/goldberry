@@ -319,8 +319,10 @@ class ShowcaseDocumentsTest {
     @Test
     @DisplayName("every document is on the module path and parses")
     void documentsExist() {
-        assertNotNull(bar());
-        documentNames().forEach(name -> assertNotNull(documents.document(name)));
+        for (var name : documentNames()) {
+            var nodes = KdlParser.resource(Documents.class, "/dev/goldberry/example/ui/" + name);
+            assertFalse(nodes.isEmpty(), () -> name + " has no root node");
+        }
     }
 
     @Test

@@ -3,9 +3,8 @@
 # src/test/resources/dev/goldberry/media/platform/fixtures/.
 #
 # Every clip is made from synthetic signals, so the clips are our own content
-# and carry no third-party licence. They are the patent-pool codecs the published
-# natives deliberately do not decode (goldberry-media.md sec. 5): the operating
-# system's decoders play them through …media.platform's providers.
+# and carry no third-party licence. They exercise the operating system's
+# decoders for patent-pool codecs and Vulkan Video decoding for VP9 and AV1.
 #
 #   audio  one second of a 440 Hz sine at amplitude 12000/32768, 48 kHz stereo,
 #          or six channels with a frequency of their own each (below);
@@ -112,10 +111,13 @@ framemd5 clip-vp9-256-10bit.webm p010le
 
 # --- AV1 for the GPU ---------------------------------------------------------
 # For a GPU that decodes AV1 (not every one does): Main profile without film
-# grain, which the built-in decoder applies, hashed as NV12.
+# grain, which the built-in decoder applies, hashed as NV12 or P010.
 $ff -f lavfi -i "$wide" -c:v libaom-av1 -crf 40 -cpu-used 8 -g 10 -row-mt 0 -tiles 1x1 \
     "$out/clip-av1-256.mkv"
 framemd5 clip-av1-256.mkv nv12
+$ff -f lavfi -i "testsrc2=s=256x144:r=25:d=0.4" -c:v libaom-av1 -crf 40 -cpu-used 8 -g 10 -row-mt 0 -tiles 1x1 \
+    -pix_fmt yuv420p10le -profile:v 0 "$out/clip-av1-256-10bit.mkv"
+framemd5 clip-av1-256-10bit.mkv p010le
 
 # --- Audio -------------------------------------------------------------------
 # AAC in Matroska: the configuration arrives as CodecPrivate, not as `esds`.

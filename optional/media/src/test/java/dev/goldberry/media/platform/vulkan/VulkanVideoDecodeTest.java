@@ -26,6 +26,7 @@ import dev.goldberry.media.codec.PixelFormat;
 import dev.goldberry.media.codec.Received;
 import dev.goldberry.media.codec.VideoFrame;
 import dev.goldberry.media.platform.fixtures.Fixtures;
+import dev.goldberry.media.platform.vulkan.profile.VideoProfile;
 import dev.goldberry.media.platform.vulkan.profile.VulkanCodec;
 
 /// Vulkan Video decoding the fixtures, against FFmpeg's own decoder, on a
@@ -76,6 +77,7 @@ class VulkanVideoDecodeTest {
         "clip-vp9-256-10bit.webm, clip-vp9-256-10bit.webm, P010",
         // Only where the GPU decodes AV1; this suite's NVIDIA Turing does not.
         "clip-av1-256.mkv, clip-av1-256.mkv, NV12",
+        "clip-av1-256-10bit.mkv, clip-av1-256-10bit.mkv, P010",
     })
     @DisplayName("every picture is FFmpeg's, byte for byte, in presentation order at its time")
     void bitExact(String name, String reference, PixelFormat format) {
@@ -293,16 +295,24 @@ class VulkanVideoDecodeTest {
             assertEquals(160, claim.width());
             assertEquals(96, claim.height());
         }
-        for (var name : List.of("clip-hevc-256-10bit.mp4", "clip-vp9-256.webm", "clip-av1-256.mkv")) {
-            try (var demuxer = Fixtures.demux(name)) {
-                var claim = provider.claim(demuxer.request(demuxer.info()
-                                .defaultTrack(MediaType.VIDEO)
-                                .orElseThrow()
-                                .index()))
-                        .orElseThrow(() -> new AssertionError(name + " is not claimed"));
-                assertEquals(256, claim.width(), name);
-                assertEquals(144, claim.height(), name);
-            }
+    }
+
+    @ParameterizedTest(name = "{0}: {1} profile {2}, {3} bits")
+    @CsvSource({
+        "clip-hevc-256-10bit.mp4, HEVC, 2, 10",
+        "clip-vp9-256.webm, VP9, 0, 8",
+        "clip-av1-256.mkv, AV1, 0, 8",
+        "clip-av1-256-10bit.mkv, AV1, 0, 10",
+    })
+    @DisplayName("the claim names the profile, coded extent and depth before probing the GPU")
+    void claimsFixture(String name, VulkanCodec codec, int profileIdc, int bitDepth) {
+        try (var demuxer = Fixtures.demux(name)) {
+            var track = demuxer.info().defaultTrack(MediaType.VIDEO).orElseThrow();
+            var claim = provider.claim(demuxer.request(track.index()))
+                    .orElseThrow(() -> new AssertionError(name + " is not claimed"));
+            assertEquals(256, claim.width());
+            assertEquals(144, claim.height());
+            assertEquals(new VideoProfile(codec, profileIdc, bitDepth), claim.profile());
         }
     }
 }

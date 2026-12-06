@@ -239,12 +239,14 @@ class HttpIOTest {
         }
 
         @Test
+        @Timeout(10)
         @DisplayName("a dropped connection resumes by Range at the byte where it broke")
         void resumesAfterADrop() throws IOException {
             server = new TestHttpServer(DATA);
             server.dropAfter = 50_000;
             server.drops = 2;
-            open(Source.of(server.uri("clip.bin")), FAST);
+            // Only the two server closes should cause reconnects, even on a busy runner.
+            open(Source.of(server.uri("clip.bin")), FAST.withStallTimeout(Duration.ofMinutes(1)));
             assertArrayEquals(DATA, readAll(io));
             // Each reconnect asks from the first byte the last one did not deliver:
             // at most where the server broke off, and less by what the client had

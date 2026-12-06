@@ -201,8 +201,9 @@ Java + KDL + CSS parity as for all widgets. Component tokens `--gb-media-*`. Ico
 ## 8. Open verification
 
 - Exercise AV1 through the Vulkan Video provider on hardware that exposes a
-  decode queue for it. Verify the supported 8- and 10-bit paths against the
-  fixtures. [Vulkan Video decision](../book/src/adr/0663-vulkan-video-decodes-on-the-gpu-with-the-headers-read-in-java.md)
+  decode queue for it. `VulkanVideoDecodeTest` uses 256×144 AV1 Main clips
+  with NV12 and P010 frame checksums for the 8- and 10-bit paths.
+  [Vulkan Video decision](../book/src/adr/0663-vulkan-video-decodes-on-the-gpu-with-the-headers-read-in-java.md)
 - Run `:optional:media:gpuTest` on the target GPU driver when changing video
   presentation. The main four-target Media lane runs the codec, module and
   packaging checks. The GPU suite covers CPU/GPU pixel parity.

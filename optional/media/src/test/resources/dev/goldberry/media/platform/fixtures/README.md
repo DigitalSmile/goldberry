@@ -2,10 +2,9 @@
 
 Made by `optional/media/src/test/fixtures/make-platform-fixtures.sh` (a full FFmpeg on
 the developer's machine, `brew install ffmpeg`) from synthetic signals, so every
-clip is our own content and carries no third-party licence. They are the
-patent-pool codecs the published natives deliberately do not decode; the
-operating system's decoders play them (ADR-0472): VideoToolbox and AudioToolbox,
-GStreamer, and Media Foundation (ADR-0489).
+clip is our own content and carries no third-party licence. The clips cover
+patent-pool codecs through VideoToolbox and AudioToolbox, GStreamer, and Media
+Foundation (ADR-0472, ADR-0489), plus VP9 and AV1 through Vulkan Video.
 
 - **audio:** one second of a 440 Hz sine at 12000/32768, 48 kHz stereo; or six
   channels, one frequency each (200, 300, 400, 60, 500 and 600 Hz in FFmpeg's
@@ -31,6 +30,7 @@ hashed as its semi-planar twin (`Fixtures.md5`).
 | `clip-vp9-256.webm` | WebM | VP9 profile 0 at 256×144, two passes with alt-ref frames hidden in superframes, a keyframe every 10 | GPU decoders with a 128×128 floor, hashed as NV12 |
 | `clip-vp9-256-10bit.webm` | WebM | VP9 profile 2 at 256×144; 0.4 s | P010 from a GPU decoder |
 | `clip-av1-256.mkv` | Matroska | AV1 Main at 256×144, no film grain, a keyframe every 10 | a GPU that decodes AV1, hashed as NV12 |
+| `clip-av1-256-10bit.mkv` | Matroska | 10-bit AV1 Main at 256×144, no film grain; 0.4 s | a GPU that decodes 10-bit AV1, hashed as P010 |
 | `tone-aac.mkv` | Matroska | AAC | AAC configured from `CodecPrivate`; seeking |
 | `tone-eac3.mp4` | MP4 | E-AC-3 | E-AC-3 |
 | `tones-aac-5.1.mp4` | MP4 | AAC 5.1 | channel order |

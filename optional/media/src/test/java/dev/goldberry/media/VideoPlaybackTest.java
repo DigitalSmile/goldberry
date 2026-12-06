@@ -274,7 +274,8 @@ class VideoPlaybackTest {
         // An instant sink plays all the audio at once, so the picture outlives the
         // sound and runs out on the system clock from where the sound stopped.
         open("clip-vp9.webm", true);
-        var ended = await(status -> status.state() == PlaybackState.ENDED);
+        // The player's state can be visible before the listener records it.
+        var ended = await(status -> status.state() == PlaybackState.ENDED && states.contains(PlaybackState.ENDED));
         // OPENING, BUFFERING, PLAYING, ENDED; and between PLAYING and ENDED, at
         // most a stall and its recovery. A demux thread starved by the machine
         // lets the queue run dry, and BUFFERING then PLAYING again is what the
