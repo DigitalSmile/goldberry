@@ -93,7 +93,9 @@ public enum HotkeyKey {
     PERIOD('.', "period", 0xBE, 0x2F),
     SLASH('/', "slash", 0xBF, 0x2C),
     MINUS('-', "minus", 0xBD, 0x1B),
-    EQUALS('=', "equal", 0xBB, 0x18);
+    EQUALS('=', "equal", 0xBB, 0x18),
+    /// The keypad has a dedicated plus key on all three platforms.
+    PLUS(0xffab, "KP_Add", 0x6B, 0x45);
 
     private final int keysym;
     private final String keysymName;

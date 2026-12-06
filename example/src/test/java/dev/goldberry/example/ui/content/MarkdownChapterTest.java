@@ -22,10 +22,13 @@ import dev.goldberry.input.event.PointerEvent;
 import dev.goldberry.input.event.TextEvent;
 import dev.goldberry.input.handler.Handles;
 import dev.goldberry.markdown.model.Block;
+import dev.goldberry.markdown.model.Formula;
 import dev.goldberry.markdown.model.Heading;
 import dev.goldberry.markdown.model.Item;
 import dev.goldberry.markdown.model.MarkdownNode;
+import dev.goldberry.markdown.model.Paragraph;
 import dev.goldberry.markdown.view.MarkdownView;
+import dev.goldberry.math.view.MathView;
 
 /// That the Markdown screen is **live**, which is the one thing about it a picture
 /// cannot show: typing on the left changes what is on the right, and ticking a box
@@ -104,6 +107,24 @@ class MarkdownChapterTest {
     @Test
     void paintsTheJavaFenceWithTheShowcaseProvider() {
         assertTrue(screen.highlightsJava("var document = Markdown.parse(source);"));
+    }
+
+    @Test
+    void showsTheKdlMatrixAndParsesTheInlineFraction() {
+        var matrix = screen.first(MathView.class);
+        assertEquals(
+                "\\begin{bmatrix}1&2\\\\3&4\\end{bmatrix}", matrix.formula().source());
+        assertTrue(matrix.formula().error().isEmpty());
+        assertEquals("Matrix with first row 1 and 2, second row 3 and 4", matrix.accessibleName());
+
+        var document = screen.first(MarkdownView.class).resolved();
+        assertTrue(document.blocks().stream()
+                .filter(Paragraph.class::isInstance)
+                .map(Paragraph.class::cast)
+                .flatMap(paragraph -> paragraph.content().stream())
+                .anyMatch(new Formula("\\frac{1}{2}", false)::equals));
+        assertTrue(screen.all(MathView.class).stream()
+                .anyMatch(view -> view.formula().source().equals("\\frac{1}{2}")));
     }
 
     @Test

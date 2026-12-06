@@ -15,6 +15,7 @@ import dev.goldberry.content.select.SelectableDocument;
 import dev.goldberry.content.source.DocumentInputs;
 import dev.goldberry.kdl.KdlNode;
 import dev.goldberry.markdown.Markdown;
+import dev.goldberry.markdown.MarkdownExtension;
 import dev.goldberry.markdown.MarkdownSyntax;
 import dev.goldberry.markdown.model.Document;
 import dev.goldberry.widget.BuildContext;
@@ -364,6 +365,7 @@ public record MarkdownView(
     /// ```
     ///
     /// To display a file, load its text in the application and pass it to the view.
+    /// Set `math=#true` to recognize `$…$` and `$$…$$` formulas.
     /// The `images=` handle names the [ImageSource] used within the document.
     /// Without a positional document argument, `src=` may name a [DocumentSource].
     ///
@@ -375,6 +377,9 @@ public record MarkdownView(
                     + " it has " + children.size() + " child node(s)");
         }
         var syntax = syntax(node.stringProperty("syntax"));
+        if (node.booleanProperty("math")) {
+            syntax = syntax.with(MarkdownExtension.MATH);
+        }
         var text = DocumentInputs.text(node, wiring);
         var task = wiring.valued(node, "task");
         return new MarkdownView(

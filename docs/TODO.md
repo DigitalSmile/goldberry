@@ -93,6 +93,14 @@ integration is on hold.
 Kept rather than deleted: each is a trap somebody hit, and the reasoning that got
 out of it is usually worth more than the fact that it is fixed.
 
+- **TeX formulas.** Fractions, roots, scripts and matrices have a standalone
+  Java and KDL view, baseline-relative layout and opt-in Markdown rendering.
+  [Guide draft](snapshot/math.md) · [Verification](verification.md#tex-formulas-and-markdown)
+
+- **Snapshot shortcut and quality-gate regressions.** Keypad Add now matches
+  `Key.PLUS`, and the five new Qodana gate findings have source fixes.
+  [Verification](verification.md#snapshot-shortcut-and-quality-gate-regressions)
+
 - **Scientific plots.** `goldberry-plot` provides scatter plots, histograms,
   heatmaps, contour plots and box plots in Java and KDL, with shared pointer
   and keyboard inspection, pan and zoom. [Guide draft](snapshot/plots.md) ·

@@ -92,6 +92,7 @@ dependency on the opt-in libraries.
 | `:optional:emoji` | `:core` | |
 | `:optional:gpu` | `:core` and `:widgets` | `:native:libgoldberry` as `implementation` |
 | `:optional:html` | `:widgets` | `:native:libgoldberry` as `implementation` |
+| `:optional:math` | `:widgets` | `:optional:html` as `compileOnly` for its formula renderer service |
 | `:optional:media` | `:widgets` | `:common` and `:native:libgoldberry` as `implementation`, `:optional:gpu` as `compileOnly` |
 | `:optional:mic` | `:widgets` | `:common` and `:native:libgoldberry` as `implementation` |
 | `:optional:plot` | `:widgets` | |
@@ -212,7 +213,7 @@ defines the current tokens, sizes and keyboard conventions.
 Core supplies the widget contract. `:widgets` supplies the main catalogue,
 including controls, forms, collections, navigation, overlays and charts.
 Optional modules add document views, media and capture, SVG, GPU canvases,
-spelling services and scientific plots. The
+spelling services, scientific plots and TeX formulas. The
 [catalogue](../book/src/components/index.md) names the released KDL nodes and
 points to their examples. [Scientific plots guide draft](snapshot/plots.md)
 

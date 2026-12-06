@@ -273,11 +273,11 @@ public final class Paragraph {
         this.advanceBeforeGlyph = segments.length == 1 ? EMPTY_PREFIX : glyphPrefix(run);
         this.spanStarts = spanStarts;
         this.spanFonts = spanFonts;
-        boolean hasPicture = false;
+        boolean hasInline = false;
         for (var segment : segments) {
-            hasPicture |= segment.picture() != null;
+            hasInline |= segment.inline() != null;
         }
-        if (spanFonts == null || (allIn(font, spanFonts) && !hasPicture)) {
+        if (spanFonts == null || (allIn(font, spanFonts) && !hasInline)) {
             this.uniform = true;
             this.spanAscents = null;
             this.spanBelows = null;
@@ -292,17 +292,17 @@ public final class Paragraph {
                 ascents[k] = measured.ascent();
                 belows[k] = measured.lineHeight() - ascents[k];
             }
-            if (hasPicture && !grid) {
+            if (hasInline && !grid) {
                 for (var segment : segments) {
-                    if (segment.picture() != null) {
+                    if (segment.inline() != null) {
                         var starts = Objects.requireNonNull(spanStarts);
                         var index = Arrays.binarySearch(starts, segment.textStart());
                         // Empty spans may share the picture's start.
                         while (starts[index + 1] == starts[index]) {
                             index++;
                         }
-                        ascents[index] = segment.picture().size().height();
-                        belows[index] = 0;
+                        ascents[index] = segment.inline().ascent();
+                        belows[index] = segment.inline().descent();
                     }
                 }
             }
@@ -439,16 +439,19 @@ public final class Paragraph {
             int glyphStart,
             int textStart,
             boolean rtl,
-            @Nullable Picture picture) {
+            @Nullable InlineObject inline) {
         Segment(Font font, ShapedRun run, int glyphStart, int textStart, boolean rtl) {
             this(font, run, glyphStart, textStart, rtl, null);
         }
     }
 
-    private record Picture(Image image, LogicalSize size) {
-        void draw(Frame frame, double x, double baseline, int colour) {
-            frame.drawImage(image, x, baseline - size.height(), size.width(), size.height(), (colour >>> 24) / 255.0);
-        }
+    private record InlineObject(double ascent, double descent, InlinePainter painter) {}
+
+    /// Draws an inline object at its allocated left edge and the shared text baseline.
+    @FunctionalInterface
+    public interface InlinePainter {
+        /// Paints in logical coordinates and receives the resolved text colour.
+        void paint(Frame frame, double x, double baseline, int argb);
     }
 
     /// An inline image occupying one object-replacement character. Its bottom
@@ -458,10 +461,31 @@ public final class Paragraph {
         if (size.isEmpty()) {
             throw new IllegalArgumentException("An inline image needs a positive size");
         }
-        var advance = Math.toIntExact(Math.round((double) size.width() * font.unitsPerEm() / font.size()));
+        return inline(
+                font,
+                size.width(),
+                size.height(),
+                0,
+                direction,
+                (frame, x, baseline, argb) -> frame.drawImage(
+                        image, x, baseline - size.height(), size.width(), size.height(), (argb >>> 24) / 255.0));
+    }
+
+    /// One object-replacement character with its own advance and baseline metrics.
+    /// A joined paragraph wraps it as a unit and includes its ascent and descent
+    /// in the line height. Keep the painter valid for as long as this paragraph is used.
+    ///
+    /// @throws IllegalArgumentException if any dimension is negative or nonfinite
+    public static Paragraph inline(
+            Font font, double width, double ascent, double descent, Directionality direction, InlinePainter painter) {
+        Objects.requireNonNull(painter, "painter");
+        if (width < 0 || ascent < 0 || descent < 0 || !Double.isFinite(width + ascent + descent)) {
+            throw new IllegalArgumentException("Inline dimensions must be finite and nonnegative");
+        }
+        var advance = Math.toIntExact(Math.round(width * font.unitsPerEm() / font.size()));
         var zero = new int[] {0};
         var run = ShapedRun.of(zero, zero, new int[] {advance}, zero, zero, zero);
-        var segment = new Segment(font, run, 0, 0, false, new Picture(image, size));
+        var segment = new Segment(font, run, 0, 0, false, new InlineObject(ascent, descent, painter));
         return new Paragraph(
                 font, "\uFFFC", direction, null, new Segment[] {segment}, new int[] {0, 1}, new Font[] {font}, false);
     }
@@ -831,7 +855,7 @@ public final class Paragraph {
                         glyph + segment.glyphStart(),
                         offset + segment.textStart(),
                         segment.rtl(),
-                        segment.picture()));
+                        segment.inline()));
             }
             for (var k = 0; k < span.spanCount(); k++) {
                 starts.add(offset + span.spanStart(k));
@@ -1315,9 +1339,9 @@ public final class Paragraph {
         if (segments.length == 1) {
             var only = segments[0];
             var count = only.run().length();
-            if (only.picture() != null) {
+            if (only.inline() != null) {
                 if (from < to) {
-                    only.picture().draw(frame, x, baseline, argb);
+                    only.inline().painter().paint(frame, x, baseline, argb);
                 }
             } else if (only.rtl()) {
                 only.font().draw(frame, x, baseline, only.run(), count - to, count - from, argb);
@@ -1335,9 +1359,10 @@ public final class Paragraph {
             var count = segment.run().length();
             var local = start - segment.glyphStart();
             var localEnd = end - segment.glyphStart();
-            if (segment.picture() != null) {
-                segment.picture()
-                        .draw(
+            if (segment.inline() != null) {
+                segment.inline()
+                        .painter()
+                        .paint(
                                 frame,
                                 x + font.toLogical(advanceBeforeGlyph[start] - advanceBeforeGlyph[from]),
                                 baseline,

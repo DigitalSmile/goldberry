@@ -4,6 +4,8 @@ Everything below is **live**. Type in the pane on the left and this side is the
 next frame: the editor writes one property and the preview follows it, which is
 all `bind=` means.
 
+A fraction like $\frac{1}{2}$ shares the baseline with the surrounding words.
+
 ## Text, and what marks it
 
 Prose with *emphasis*, **strength**, ***both at once***, ~~a change of mind~~ and

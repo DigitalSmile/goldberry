@@ -27,8 +27,14 @@
 /* The captions keep their line. Text shrinks by default, and a pane whose
    viewport asks for every pixel took the height out of the two captions over
    it until they were drawn on top of each other. */
-.markdown-pane > text {
+.markdown-pane > text,
+#markdown-matrix-example {
   flex-shrink: 0;
+}
+
+#markdown-matrix-example {
+  align-items: center;
+  gap: 8px;
 }
 
 /* A `text-area`'s height is its rows, so what grows is the box round it;

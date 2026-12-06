@@ -53,6 +53,7 @@ public final class WordGeometry {
 
         private @Nullable Paragraph paragraph;
         private int startInParagraph;
+        private boolean atomic;
 
         private @Nullable LogicalRect rect;
 
@@ -260,8 +261,14 @@ public final class WordGeometry {
     }
 
     public static void shaped(Entry entry, Paragraph paragraph, int start) {
+        shaped(entry, paragraph, start, false);
+    }
+
+    /// An atomic inline object occupies one shaped character and copies its full source.
+    public static void shaped(Entry entry, Paragraph paragraph, int start, boolean atomic) {
         entry.paragraph = paragraph;
         entry.startInParagraph = start;
+        entry.atomic = atomic;
     }
 
     /// Where the last frame put a word, in the window's own coordinates.
@@ -347,9 +354,13 @@ public final class WordGeometry {
         if (entry.text.isEmpty()) {
             return 0;
         }
+        var local = x - piece.bounds().left() - (piece.rtl() ? piece.gapAfter() : 0);
+        if (entry.atomic) {
+            var rightHalf = local >= (piece.bounds().width() - piece.gapAfter()) / 2;
+            return rightHalf != piece.rtl() ? entry.text.length() : 0;
+        }
         var paragraph = Objects.requireNonNull(entry.paragraph);
         var base = entry.startInParagraph;
-        var local = x - piece.bounds().left() - (piece.rtl() ? piece.gapAfter() : 0);
         return paragraph.offsetAt(base + piece.start(), base + piece.end(), local) - base;
     }
 

@@ -25,7 +25,6 @@ These candidates can progress independently once a consuming application supplie
 | Proposed module | First implementation |
 |---|---|
 | `goldberry-maps` | Draw application-supplied raster tiles, route polylines and selectable markers. Fetch and cache visible tiles outside the paint path. |
-| `goldberry-math` | Lay out a documented TeX subset with fractions, roots, scripts and matrices. Expose inline baseline metrics and a standalone display view, then integrate with Markdown. |
 | `goldberry-epub` | Resolve the chapter order, table of contents and chapter-relative assets in a reflowable EPUB. Feed chapters to the existing HTML view. Store reading position using a chapter and an anchor within it. |
 | `goldberry-model3d` | Load a documented subset of static GLB meshes and materials onto `canvas3d`. Add orbit, fit-to-model and mesh picking. |
 
@@ -42,6 +41,11 @@ heatmaps, contours and box plots. The plots share inspection, pan and zoom.
 Spatial indexing for large datasets and terminal emulation remain open work.
 [Scientific plotting](content-widgets.md#4-scientific-plotting) ·
 [Content worklist](TODO.md#content-modules)
+
+The optional `goldberry-math` module lays out fractions, roots, scripts and
+matrices. It provides `math-view`, baseline metrics for custom drawing and
+opt-in Markdown rendering. [Guide draft](snapshot/math.md) ·
+[Verification](verification.md#tex-formulas-and-markdown)
 
 ## Delivering a module
 

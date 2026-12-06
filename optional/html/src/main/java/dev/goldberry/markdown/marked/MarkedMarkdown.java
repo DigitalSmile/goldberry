@@ -19,6 +19,7 @@ import dev.goldberry.markdown.model.Code;
 import dev.goldberry.markdown.model.CodeBlock;
 import dev.goldberry.markdown.model.Document;
 import dev.goldberry.markdown.model.Emphasis;
+import dev.goldberry.markdown.model.Formula;
 import dev.goldberry.markdown.model.Heading;
 import dev.goldberry.markdown.model.HtmlBlock;
 import dev.goldberry.markdown.model.Image;
@@ -537,6 +538,7 @@ public final class MarkedMarkdown {
         private void inline(Inline inline) {
             switch (inline) {
                 case Text(var text) -> text(text);
+                case Formula formula -> text(formula.delimited());
                 case Emphasis(var content) -> styled(content, Style.ITALIC);
                 case Strong(var content) -> styled(content, Style.BOLD);
                 case Struck(var content) -> styled(content, Style.STRIKE);

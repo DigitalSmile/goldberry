@@ -121,6 +121,7 @@ dependencies {
     jacocoAggregation project(':optional:mic')
     jacocoAggregation project(':optional:camera')
     jacocoAggregation project(':optional:plot')
+    jacocoAggregation project(':optional:math')
     jacocoAggregation project(':optional:spell')
     jacocoAggregation project(':optional:vector')
     jacocoAggregation project(':optional:emoji')

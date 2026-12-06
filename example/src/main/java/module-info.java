@@ -43,6 +43,7 @@ module dev.goldberry.example {
     requires dev.goldberry.camera;
 
     requires dev.goldberry.plot;
+    requires dev.goldberry.math;
 
     /// `goldberry-gpu`: the GPU screen's `canvas3d` and the cube it draws with.
     /// It is also what composites the showcase's

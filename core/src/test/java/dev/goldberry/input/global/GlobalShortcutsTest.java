@@ -88,6 +88,17 @@ class GlobalShortcutsTest {
         }
 
         @Test
+        @DisplayName("binds Plus and Shift+Equals as different keys")
+        void plus() {
+            var plus = SystemGlobalShortcuts.hotkey(GlobalShortcut.of("zoom", "Zoom", "Ctrl+Plus"));
+            var equals = SystemGlobalShortcuts.hotkey(GlobalShortcut.of("zoom", "Zoom", "Ctrl+Shift+Equals"));
+
+            assertAll(
+                    () -> assertEquals("CTRL+KP_Add", plus.xdgTrigger()),
+                    () -> assertEquals("CTRL+SHIFT+equal", equals.xdgTrigger()));
+        }
+
+        @Test
         @DisplayName("each outcome becomes its grant, an unsupported refusal an Unsupported")
         void grants() {
             assertAll(

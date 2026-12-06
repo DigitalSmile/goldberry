@@ -75,6 +75,15 @@ class HotkeyCodesTest {
                     () -> assertEquals(0xffc2, HotkeyKey.F5.keysym()),
                     () -> assertEquals(0x74, HotkeyKey.F5.windowsVk()));
         }
+
+        @Test
+        @DisplayName("maps Plus to the keypad add key")
+        void plus() {
+            assertAll(
+                    () -> assertEquals(0xffab, HotkeyKey.PLUS.keysym()),
+                    () -> assertEquals(0x6B, HotkeyKey.PLUS.windowsVk()),
+                    () -> assertEquals(0x45, HotkeyKey.PLUS.macKeyCode()));
+        }
     }
 
     @Nested

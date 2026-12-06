@@ -115,6 +115,9 @@ when running Gradle tasks for these libraries. The development snapshot adds
 scatter plots, histograms, heatmaps, contour plots and box plots.
 [Goldberry Plot](optional/plot)
 
+The snapshot also includes TeX formulas in Java, KDL and Markdown.
+[Goldberry Math](optional/math)
+
 ## Hello, Goldberry
 
 A model holds the values and the actions:

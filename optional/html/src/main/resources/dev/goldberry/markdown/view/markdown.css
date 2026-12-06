@@ -58,6 +58,10 @@
   min-width: 0;
 }
 
+.md-formula-display {
+  text-align: center;
+}
+
 .md-lines {
   flex-direction: column;
   align-items: stretch;

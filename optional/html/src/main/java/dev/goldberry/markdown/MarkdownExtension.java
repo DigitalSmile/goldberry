@@ -13,19 +13,13 @@ import dev.goldberry.natives.md4c.enums.MarkdownFlag;
 /// is [#flags()], and it is the only place in this module that mentions md4c at all:
 /// a parser crosses the native boundary once, and its vocabulary stays on that side.
 ///
-/// What is deliberately **not** here:
-///
-/// - **LaTeX math.** md4c will find `$x$` for you, and then there is nothing in the
-///   toolkit that can set an equation. Offering the extension would mean a model
-///   node that every renderer had to drop.
-/// - **Whitespace collapsing.** The HTML output leaves it to the browser, which
-///   collapses it by specification, and `markdown-view` lays out words with a gap
-///   between them, so a run of spaces has already gone. A flag whose two consumers
-///   both ignore it is a flag that lies.
 public enum MarkdownExtension {
 
     /// `| a | b |` tables, with a `|:--|--:|` row deciding alignment.
     TABLES(Set.of(MarkdownFlag.TABLES)),
+
+    /// `$…$` inline formulas and `$$…$$` display formulas.
+    MATH(Set.of(MarkdownFlag.LATEX_MATH)),
 
     /// `~~struck through~~`.
     STRIKETHROUGH(Set.of(MarkdownFlag.STRIKETHROUGH)),

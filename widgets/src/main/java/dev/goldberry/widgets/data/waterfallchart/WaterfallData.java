@@ -29,7 +29,7 @@ record WaterfallData(List<Bar> bars, double min, double max) {
         var min = 0.0;
         var max = 0.0;
         for (var i = 0; i < changes.size(); i++) {
-            var delta = changes.get(i);
+            double delta = changes.get(i);
             var end = running + delta;
             var label = i < categories.size() ? categories.get(i) : "";
             bars.add(new Bar(label.isBlank() ? Integer.toString(i + 1) : label, delta, running, end, false));

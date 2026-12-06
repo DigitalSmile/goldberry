@@ -102,6 +102,20 @@ class MarkdownViewTest {
         assertTrue(column.classes().contains("mine"), "an id and classes from a document have to survive the build");
     }
 
+    @Test
+    void optInMarkupDisplaysDelimitedSourceWithoutAFormulaProvider() {
+        var node = KdlParser.parse("markdown-view math=#true \"Before $x^2$ after.\"")
+                .getFirst();
+        var view = MarkdownView.inflate(node, List.of(), Wiring.none());
+        var elements = walk(new ElementTree(view).root());
+        assertEquals(
+                "$x^2$",
+                assertInstanceOf(
+                                Word.class,
+                                withClass(elements, "md-code").getFirst().widget())
+                        .text());
+    }
+
     @Nested
     @DisplayName("following a property")
     class Bound {

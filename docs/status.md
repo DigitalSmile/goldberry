@@ -12,11 +12,18 @@ decisions.
 | M1 desktop resize | The 60 fps target remains open | [Desktop resize measurements](verification.md#desktop-resize-measurements) |
 | Widgets, style and desktop shell | KDL and CSS, keyboard and pointer input, menus, overlays, forms, charts and data views | [Component guide](../book/src/components/index.md) |
 | GPU | GPU composition on supported devices, canvas rendering, ray tracing and upscaling | [GPU guide](../book/src/components/gpu.md) |
-| Optional content | HTML and Markdown, emoji, media, capture, SVG, spelling and scientific plots | [Module map](ARCHITECTURE.md#optional-modules) |
+| Optional content | HTML and Markdown, emoji, media, capture, SVG, spelling, scientific plots and TeX formulas | [Module map](ARCHITECTURE.md#optional-modules) |
 | PDF viewer | Design accepted. The first implementation milestone is an attachment thumbnail from the optional AWT-free Java engine. | [Engine plan](pdf-engine-plan.md), [ADR-0765](snapshot/adr/0765-pdf-pages-are-interpreted-in-java.md) |
 | Accessibility | Semantics tree used by widgets and application tests. Platform screen-reader bridge on hold. | [ADR-0440](../book/src/adr/0440-the-accessibility-bridge-is-on-hold-and-the-semantics-tree-stays.md) |
 
 ## Current development
+
+- **TeX formulas.** `goldberry-math` provides `math-view` and inline formulas
+  in opt-in Markdown. Showcase's Markdown screen exercises both forms.
+  [Guide draft](snapshot/math.md) · [Verification](verification.md#tex-formulas-and-markdown)
+- **Snapshot CI.** The keypad plus key has a global shortcut mapping. The
+  five quality-gate warnings from the same commit have source fixes.
+  [Verification](verification.md#snapshot-shortcut-and-quality-gate-regressions)
 
 - **Scientific plots.** `goldberry-plot` provides scatter plots, histograms,
   heatmaps, contour plots and box plots through Java and KDL. Showcase's Plots

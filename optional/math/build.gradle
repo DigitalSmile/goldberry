@@ -1,0 +1,15 @@
+plugins {
+    id 'goldberry.java-conventions'
+    id 'goldberry.weave'
+    id 'goldberry.publish'
+    id 'goldberry.native-tests'
+}
+
+description = 'Goldberry TeX formula layout and display'
+
+dependencies {
+    api project(':widgets')
+    compileOnly project(':optional:html')
+
+    testImplementation testFixtures(project(':core'))
+}

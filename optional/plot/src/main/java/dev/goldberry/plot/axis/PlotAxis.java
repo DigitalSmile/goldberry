@@ -38,7 +38,7 @@ public record PlotAxis(double min, double max, List<Double> ticks) {
                             .round(TICK_PRECISION)
                             .multiply(decimalUnit)
                             .doubleValue();
-                    return tick == 0 ? 0 : tick;
+                    return Double.compare(tick, -0.0) == 0 ? 0.0 : tick;
                 })
                 .filter(Double::isFinite)
                 .distinct()

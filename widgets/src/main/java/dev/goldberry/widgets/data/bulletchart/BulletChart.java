@@ -138,7 +138,10 @@ public record BulletChart(
     }
 
     private static String number(double value) {
-        var text = Double.toString(value == 0 ? 0 : value);
+        if (value == 0) {
+            return "0";
+        }
+        var text = Double.toString(value);
         return text.endsWith(".0") ? text.substring(0, text.length() - 2) : text;
     }
 

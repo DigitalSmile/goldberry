@@ -29,9 +29,14 @@ split-pane id="markdown-split" position=0.5 first-min=240 second-min=240 {
         // `task=` is handed the ordinal of the box, which `Markdown.toggleTask`
         // turns into one changed character of the source on the left.
         text id="markdown-followed" class="caption" bind="md.followed"
+        row id="markdown-matrix-example" {
+            text class="caption" "Display matrix"
+            math-view id="markdown-matrix" name="Matrix with first row 1 and 2, second row 3 and 4" \
+                #"\begin{bmatrix}1&2\\3&4\end{bmatrix}"#
+        }
         scroll {
             // `src=` names the prepared sample. The live binding overrides it.
-            markdown-view id="markdown-rendered" src="app.markdown-sample" bind="md.source" \
+            markdown-view id="markdown-rendered" src="app.markdown-sample" bind="md.source" math=#true \
                 link="md.follow" wikilink="md.open-wiki" task="md.toggle-task" images="app.assets"
         }
     }

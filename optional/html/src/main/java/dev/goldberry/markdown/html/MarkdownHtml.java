@@ -13,6 +13,7 @@ import dev.goldberry.markdown.model.Code;
 import dev.goldberry.markdown.model.CodeBlock;
 import dev.goldberry.markdown.model.Document;
 import dev.goldberry.markdown.model.Emphasis;
+import dev.goldberry.markdown.model.Formula;
 import dev.goldberry.markdown.model.Heading;
 import dev.goldberry.markdown.model.HtmlBlock;
 import dev.goldberry.markdown.model.Image;
@@ -243,6 +244,7 @@ public final class MarkdownHtml {
                 HtmlEscape.text(out, code);
                 out.append("</code>");
             }
+            case Formula formula -> HtmlEscape.text(out, formula.delimited());
             case Emphasis(var content) -> wrap(out, "em", content);
             case Strong(var content) -> wrap(out, "strong", content);
             case Struck(var content) -> wrap(out, "del", content);

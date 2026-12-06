@@ -770,6 +770,94 @@ ten guide images. Without the update flag, all 31 gallery cases, 18 guide
 screens, the Home golden and three search cases passed.
 [Guide draft](snapshot/charts.md#waterfall-chart)
 
+### Snapshot shortcut and quality-gate regressions
+
+Snapshot run `47674123948` at `4194cac7` failed five jobs. The Linux Java,
+Linux native and macOS and Windows build logs all reported the toolkit
+shortcut key `PLUS` absent from the platform lookup. The keypad Add
+mapping gives it its own key across the three platform tables. The main
+keyboard's Shift+Equals chord still has its own mapping. Qodana run
+`47674123782` reported five gating warnings across plot and chart code.
+Those sites now use explicit signed-zero handling, primitive comparisons,
+and corrected coordinate names. [Snapshot workflow](https://github.com/DigitalSmile/goldberry/actions/runs/47674123948) ·
+[Qodana SARIF artifact](https://github.com/DigitalSmile/goldberry/actions/runs/47674123782/artifacts/15998467234) ·
+[Shortcut decision](../book/src/adr/0711-global-shortcuts-are-asked-of-the-desktop.md)
+
+The focused check ran 82 tests on JDK 25 with the existing Linux x64
+renderer. All passed, including 14 core global-shortcut cases, 17 native
+key-code cases, 42 plot cases and nine bullet and waterfall cases. Spotless
+passed for the four touched modules. The Java-only Snapshot lane passed in an
+isolated checkout with the CI fixes. It executed 10,541 tests and skipped
+4,843 cases that require optional libraries or native features. The local
+Qodana 2026.3 full scan reached analysis and hit its container memory limit.
+The five-file retry stopped at JDK 25 module SDK validation. Hosted jobs
+still need a run of the updated tree.
+
+```sh
+native_library="$PWD/native/libgoldberry/build/native-artifacts/linux-x64/libgoldberry.so"
+./gradlew --offline --continue -Pgoldberry.skipNative=true \
+    -Dgoldberry.native.library="$native_library" \
+    :core:test --tests '*GlobalShortcutsTest' \
+    :native:libgoldberry:test --tests '*HotkeyCodesTest' \
+    :optional:plot:test :widgets:test --tests '*BulletChartTest' --tests '*WaterfallChartTest' \
+    :core:spotlessJavaCheck :native:libgoldberry:spotlessJavaCheck \
+    :widgets:spotlessJavaCheck :optional:plot:spotlessJavaCheck
+./gradlew --offline --no-daemon --continue build checkLicenses checkMarkdown \
+    -Pgoldberry.skipNative=true
+```
+
+### TeX formulas and Markdown
+
+- Parse fractions, roots, scripts and rectangular matrices. Check bounds on
+  depth and source length and confirm that invalid TeX remains readable.
+- Lay out a fraction between two words at 16 and 26 logical pixels. Verify
+  one shared baseline, width and room above and below, including wrapped
+  lines. Check a matrix with unequal columns and delimiters.
+- Inflate `math-view` through the widget catalogue, verify binding and
+  semantic text, and keep the view out of keyboard focus order. Check that
+  Markdown is opt-in and copies selected TeX with its source delimiters.
+- Check the Showcase Markdown screen and the optional artifact's BOM and
+  toolkit scope. Launch the Showcase on the module path. Check standalone
+  math without the HTML module and Markdown without a formula provider.
+
+On JDK 25 with the existing Linux x64 renderer, all 24 math tests and 119
+focused core paragraph tests passed. The HTML module ran 455 tests with 33
+litehtml probe and retained-layout cases skipped. Its Markdown cases cover
+the parser opt-in, literal fallback and clipboard delimiters. A direct native
+paint check at 16 and 26 pixels kept ink inside the advertised bounds for a
+nested root and fraction and a parenthesized matrix. A named consumer loaded
+`math-view` from the generated catalogue and rendered with the HTML module
+absent. A separate named Markdown consumer discovered the math renderer by
+service. The generated POMs resolve Math through the BOM, list it as
+optional in the toolkit and keep HTML out of the Math artifact's dependencies.
+
+All 237 targeted Showcase tests passed, including guide markup, increased
+text scale and 52 image comparisons with the update flag unset. The Markdown
+screen presented three frames on the named module with SDL's dummy driver.
+The Showcase gallery golden and the light and dark book screenshots show the
+standalone matrix and the inline fraction. The included build passed all 445
+checks. Math's `check` passed, including PMD, SpotBugs, Spotless and
+Javadoc. With the renderer absent, 23 math tests passed and the literal
+paint case skipped.
+
+```sh
+native_library="$PWD/native/libgoldberry/build/native-artifacts/linux-x64/libgoldberry.so"
+./gradlew --offline --no-daemon :optional:math:check :optional:html:test \
+    :core:test --tests '*Paragraph*Test' -Pgoldberry.skipNative=true \
+    -Dgoldberry.native.library="$native_library"
+./gradlew --offline :optional:math:generatePomFileForMavenPublication \
+    :tooling:bom:generatePomFileForMavenPublication :tooling:toolkit:generatePomFileForMavenPublication \
+    -Pgoldberry.skipNative=true
+./gradlew --offline :example:run -Pgoldberry.skipNative=true \
+    -Pgoldberry.example.screen=markdown -Pgoldberry.example.frames=3 \
+    -Dgoldberry.backend.videoDriver=dummy -Dgoldberry.native.library="$native_library"
+./gradlew --offline :optional:math:test -Pgoldberry.skipNative=true \
+    -Dgoldberry.native.library=/nonexistent/libgoldberry.so
+```
+
+Native Image and hosted desktop checks remain open.
+[Guide draft](snapshot/math.md) · [Decision](snapshot/adr/0784-formulas-share-the-text-baseline.md)
+
 ### Scientific scatter plot
 
 This entry records the first scatter milestone. Current Showcase verification

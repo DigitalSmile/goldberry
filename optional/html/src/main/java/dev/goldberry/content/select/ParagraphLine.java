@@ -216,6 +216,7 @@ public final class ParagraphLine implements Widget.Leaf, Styled, Paints, Located
             List<Placement> visible) {
         var first = group.getFirst();
         var button = first.child() instanceof Button;
+        var object = first.child() != null && paragraph.text().equals("\uFFFC");
         var within = 0;
         for (var word : group) {
             if (within > 0 && word.entry().spaceBefore()) {
@@ -227,11 +228,11 @@ public final class ParagraphLine implements Widget.Leaf, Styled, Paints, Located
             int start = offset + within;
             ranges.add(new InlineRanges.Range(
                     start,
-                    first.child() instanceof Picture ? end : start + word.text().length(),
+                    object ? end : start + word.text().length(),
                     button && source.presence().isHit() ? source.owner() : null,
                     source.cursor(),
                     button ? source.decoration() : Decoration.NONE));
-            WordGeometry.shaped(word.entry(), paragraph, within);
+            WordGeometry.shaped(word.entry(), paragraph, within, object);
             visible.add(new Placement(word, false));
             within += word.text().length();
         }

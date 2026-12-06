@@ -15,6 +15,7 @@ import dev.goldberry.markdown.model.Code;
 import dev.goldberry.markdown.model.CodeBlock;
 import dev.goldberry.markdown.model.Document;
 import dev.goldberry.markdown.model.Emphasis;
+import dev.goldberry.markdown.model.Formula;
 import dev.goldberry.markdown.model.Heading;
 import dev.goldberry.markdown.model.HtmlBlock;
 import dev.goldberry.markdown.model.Image;
@@ -322,11 +323,7 @@ final class MarkdownParser {
             case A -> link(frame);
             case IMG -> image(frame);
             case WIKILINK -> wikiLink(frame);
-            // Unreachable while `MarkdownExtension` offers no LaTeX: md4c cannot
-            // report a math span without the flag. Rendered as code rather than
-            // dropped, so that a dialect grown here later loses no content while
-            // waiting for something that can set an equation.
-            case LATEXMATH, LATEXMATH_DISPLAY -> new Code(frame.text.toString());
+            case LATEXMATH, LATEXMATH_DISPLAY -> new Formula(frame.text.toString(), type == SpanType.LATEXMATH_DISPLAY);
         };
     }
 

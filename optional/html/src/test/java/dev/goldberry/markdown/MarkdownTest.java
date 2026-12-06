@@ -15,6 +15,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
+import dev.goldberry.markdown.html.MarkdownHtml;
 import dev.goldberry.markdown.model.Block;
 import dev.goldberry.markdown.model.BulletList;
 import dev.goldberry.markdown.model.CellAlignment;
@@ -22,6 +23,7 @@ import dev.goldberry.markdown.model.Code;
 import dev.goldberry.markdown.model.CodeBlock;
 import dev.goldberry.markdown.model.Document;
 import dev.goldberry.markdown.model.Emphasis;
+import dev.goldberry.markdown.model.Formula;
 import dev.goldberry.markdown.model.Heading;
 import dev.goldberry.markdown.model.HtmlBlock;
 import dev.goldberry.markdown.model.Image;
@@ -90,6 +92,23 @@ class MarkdownTest {
     void nullIsRefused() {
         assertThrows(NullPointerException.class, () -> Markdown.parse(null));
         assertThrows(NullPointerException.class, () -> Markdown.parse("x", null));
+    }
+
+    @Test
+    void mathIsOptInAndPreservesTeXSource() {
+        var source = "Take $\\frac{1}{2}$ here.\n\n$$\\begin{matrix} a & b \\\\ c & d \\end{matrix}$$";
+        var syntax = MarkdownSyntax.gitHub().with(MarkdownExtension.MATH);
+        var document = Markdown.parse(source, syntax);
+        assertEquals(
+                List.of(
+                        new Paragraph(List.of(text("Take "), new Formula("\\frac{1}{2}", false), text(" here."))),
+                        new Paragraph(List.of(new Formula("\\begin{matrix} a & b \\\\ c & d \\end{matrix}", true)))),
+                document.blocks());
+        assertEquals(List.of(text("Take $\\frac{1}{2}$ here.")), content(source));
+        assertEquals(
+                "<p>Take $\\frac{1}{2}$ here.</p>\n"
+                        + "<p>$$\\begin{matrix} a &amp; b \\\\ c &amp; d \\end{matrix}$$</p>\n",
+                MarkdownHtml.of(document));
     }
 
     @Nested

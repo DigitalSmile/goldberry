@@ -164,7 +164,7 @@ class PublishedModulesTest {
             // face was CC BY-SA, and an application that added the artifact took
             // on an attribution obligation with it.
             var libraries = PublishedModules.libraries(Inclusion.OPTIONAL);
-            assertEquals(List.of("html", "emoji", "gpu", "media", "mic", "camera", "plot", "spell", "vector"),
+            assertEquals(List.of("html", "emoji", "gpu", "media", "mic", "camera", "plot", "math", "spell", "vector"),
                     libraries.stream().map(Library::project).toList());
             for (var library : libraries) {
                 var name = library.project();

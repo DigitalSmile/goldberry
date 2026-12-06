@@ -24,6 +24,7 @@ artifact under `dev.goldberry`.
 | `:optional:emoji` | `goldberry-emoji` | The Noto Color Emoji font provider |
 | `:optional:gpu` | `goldberry-gpu` | The GPU compositor and `canvas3d` |
 | `:optional:html` | `goldberry-html` | Markdown and HTML rendering |
+| `:optional:math` | `goldberry-math` | TeX formulas in standalone views and Markdown |
 | `:optional:media` | `goldberry-media` | Audio and video playback, with `natives-<target>` classifiers |
 | `:optional:mic` | `goldberry-mic` | SDL microphone capture and audio visualization |
 | `:optional:plot` | `goldberry-plot` | Scientific plots |

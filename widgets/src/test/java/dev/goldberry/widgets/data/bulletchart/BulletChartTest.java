@@ -48,6 +48,15 @@ class BulletChartTest {
     }
 
     @Test
+    void reportsNegativeZeroAsZero() {
+        var chart = new BulletChart("Capacity", -0.0, 0, -10, 10, -5, 5);
+
+        assertEquals(
+                "Capacity. Actual 0 · Target 0. Lower -10 to -5 · Middle -5 to 5 · Upper 5 to 10",
+                chart.accessibleName());
+    }
+
+    @Test
     void invalidMeasuresAndScalesAreRefused() {
         assertThrows(IllegalArgumentException.class, () -> new BulletChart(" ", 86, 90, 0, 100, 60, 80));
         assertThrows(IllegalArgumentException.class, () -> new BulletChart("CPU", 86, 90, 0, 100, 80, 60));

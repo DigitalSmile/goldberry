@@ -10,6 +10,9 @@ import dev.goldberry.input.key.Shortcut;
 /// var talk = GlobalShortcut.of("push-to-talk", "Push to talk", "Ctrl+Alt+T");
 /// ```
 ///
+/// A `Plus` trigger uses the numeric keypad's dedicated plus key. On a US
+/// layout, `Shift+Equals` names the corresponding main keyboard combination.
+///
 /// Read more: [Input and focus](https://goldberry.dev/docs/guide/input.html#accelerators).
 ///
 /// @param id          the application's name for it, which every event

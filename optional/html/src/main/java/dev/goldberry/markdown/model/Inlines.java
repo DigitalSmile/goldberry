@@ -30,6 +30,7 @@ public final class Inlines {
             switch (inline) {
                 case Text(var text) -> out.append(text);
                 case Code(var code) -> out.append(code);
+                case Formula formula -> out.append(formula.delimited());
                 case Image(var _, var _, var alt) -> out.append(alt);
                 case LineBreak(var hard) -> out.append(hard ? '\n' : ' ');
                 case RawHtml _ -> {}

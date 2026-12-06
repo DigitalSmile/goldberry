@@ -57,7 +57,8 @@ record PlotDrawing(
                 .max()
                 .orElse(0);
         var left = Math.min(gutter + GAP, size.width() * 0.4) + GAP;
-        var legendWidth = legend != null && legend.width() <= size.width() / 3 ? legend.width() : 0;
+        var visibleLegend = legend != null && legend.width() <= size.width() / 3 ? legend : null;
+        var legendWidth = visibleLegend == null ? 0 : visibleLegend.width();
         var right = size.width() - GAP - legendWidth;
         var top = textHeight + 2 * GAP;
         var bottom = size.height() - 2 * textHeight - 2 * GAP;
@@ -75,8 +76,8 @@ record PlotDrawing(
         paintAxes(frame, geometry, textHeight);
         paintMarks(frame, geometry);
         paintYLabels(frame, geometry, textHeight);
-        if (legendWidth > 0 && legend != null) {
-            paintLegend(frame, geometry, legend, textHeight);
+        if (visibleLegend != null) {
+            paintLegend(frame, geometry, visibleLegend, textHeight);
         }
     }
 

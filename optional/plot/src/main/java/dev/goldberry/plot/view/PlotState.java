@@ -16,6 +16,7 @@ import dev.goldberry.widget.Widget;
 /// Tracks viewport and inspection for one mounted plot.
 public final class PlotState<W extends Widget> extends State<W> {
 
+    private static final PlotAxis EMPTY_AXIS = PlotAxis.fit(0, 0);
     private static final double ZOOM_STEP = 1.25;
     private static final double KEY_PAN = 0.1;
     private static final double DRAG_THRESHOLD = 3;
@@ -23,8 +24,8 @@ public final class PlotState<W extends Widget> extends State<W> {
     private final Function<W, PlotView> describe;
     private final @Nullable Function<W, ?> dataKey;
     private @Nullable PlotView view;
-    private PlotAxis x = PlotAxis.fit(0, 0);
-    private PlotAxis y = x;
+    private PlotAxis x = EMPTY_AXIS;
+    private PlotAxis y = EMPTY_AXIS;
     private Viewport viewport = Viewport.FIT;
     private @Nullable Geometry painted;
     private @Nullable Drag drag;

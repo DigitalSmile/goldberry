@@ -9,7 +9,7 @@ import java.util.List;
 /// Markdown lets its alt text be marked up, because what an alt text *is* is a
 /// string a screen reader says — see [Image#alt()].
 public sealed interface Inline extends MarkdownNode
-        permits Text, Emphasis, Strong, Struck, Underlined, Code, Link, Image, WikiLink, LineBreak, RawHtml {
+        permits Text, Emphasis, Strong, Struck, Underlined, Code, Formula, Link, Image, WikiLink, LineBreak, RawHtml {
 
     /// The inlines inside this one, in order. Empty for a leaf.
     List<Inline> children();

@@ -166,6 +166,15 @@ records its original fragments and destinations.
     `PlotsChapterTest` and `GalleryDocsTest` for the new guide links and
     regenerate the guide search index.
 
+35. Move [ADR-0784](adr/0784-formulas-share-the-text-baseline.md) to
+    `book/src/adr/` and index it under **Text, documents and spelling**.
+    Promote [Mathematical formulas](math.md) to `book/src/components/math.md`
+    and add it to `SUMMARY.md` and the component catalogue. Add `math=#true`
+    to the Markdown attribute table and `goldberry-math` to the optional
+    modules in the installation guide. Retarget the Javadoc and README
+    links to the promoted chapter. Include the sealed Markdown model change
+    from [Breaking changes](changelog-breaking-changes.md) in `CHANGELOG.md`.
+
 When staging a new widget, include its guide heading, catalogue row and a
 working example. Place upgrade steps in `changelog-breaking-changes.md`.
 See [Preparing a release](../releasing.md#preparing-a-release).

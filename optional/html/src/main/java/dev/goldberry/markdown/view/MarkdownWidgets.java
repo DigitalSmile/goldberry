@@ -3,11 +3,13 @@ package dev.goldberry.markdown.view;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.ServiceLoader;
 import java.util.Set;
 import java.util.function.Consumer;
 
 import org.jspecify.annotations.Nullable;
 
+import dev.goldberry.content.FormulaRenderer;
 import dev.goldberry.content.ImageSource;
 import dev.goldberry.content.code.CodeLines;
 import dev.goldberry.content.image.Picture;
@@ -22,6 +24,7 @@ import dev.goldberry.markdown.model.Code;
 import dev.goldberry.markdown.model.CodeBlock;
 import dev.goldberry.markdown.model.Document;
 import dev.goldberry.markdown.model.Emphasis;
+import dev.goldberry.markdown.model.Formula;
 import dev.goldberry.markdown.model.Heading;
 import dev.goldberry.markdown.model.HtmlBlock;
 import dev.goldberry.markdown.model.Image;
@@ -241,6 +244,11 @@ final class MarkdownWidgets implements BlockMemo.Fold<Block> {
         };
     }
 
+    private static final class Formulas {
+        static final @Nullable FormulaRenderer RENDERER =
+                ServiceLoader.load(FormulaRenderer.class).findFirst().orElse(null);
+    }
+
     // --- prose -----------------------------------------------------------------
 
     /// Each hard line is a shaped paragraph and shares the block's style.
@@ -251,6 +259,9 @@ final class MarkdownWidgets implements BlockMemo.Fold<Block> {
         var lines = words.lines(pieces);
         var classes = new ArrayList<String>(extra.length + 2);
         classes.add("md-prose");
+        if (content.size() == 1 && content.getFirst() instanceof Formula formula && formula.display()) {
+            classes.add("md-formula-display");
+        }
         classes.add(lines.size() == 1 ? "md-line" : "md-lines");
         classes.addAll(List.of(extra));
         var attributes = classes(classes.toArray(String[]::new));
@@ -262,6 +273,15 @@ final class MarkdownWidgets implements BlockMemo.Fold<Block> {
             rows.add(ParagraphLine.of(line, classes("md-line")));
         }
         return new Column(rows, attributes);
+    }
+
+    private static Words.Piece formula(Formula formula, Set<String> marks) {
+        var renderer = Formulas.RENDERER;
+        if (renderer == null) {
+            return new Words.Fragment(formula.delimited(), Words.and(marks, "md-code"), true);
+        }
+        var style = Attributes.NONE.classes(marks.toArray(String[]::new));
+        return new Words.Node(renderer.formula(formula.tex(), style), formula.delimited());
     }
 
     /// Walks the inline tree, carrying the marks a fragment is inside down with it.
@@ -276,6 +296,7 @@ final class MarkdownWidgets implements BlockMemo.Fold<Block> {
                 // Whitespace inside a code span is content, so the fragment is atomic:
                 // `a  b` in backticks is two spaces the author wrote.
                 case Code(var code) -> out.add(new Words.Fragment(code, Words.and(marks, "md-code"), true));
+                case Formula formula -> out.add(formula(formula, marks));
                 case Emphasis(var children) -> inlines(out, children, Words.and(marks, "md-em"));
                 case Strong(var children) -> inlines(out, children, Words.and(marks, "md-strong"));
                 case Struck(var children) -> inlines(out, children, Words.and(marks, "md-struck"));

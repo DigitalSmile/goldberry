@@ -37,10 +37,13 @@ import dev.goldberry.input.hit.HitTest;
 import dev.goldberry.input.key.Key;
 import dev.goldberry.input.key.Mod;
 import dev.goldberry.input.key.Modifiers;
+import dev.goldberry.markdown.MarkdownExtension;
+import dev.goldberry.markdown.MarkdownSyntax;
 import dev.goldberry.markdown.view.MarkdownStyles;
 import dev.goldberry.markdown.view.MarkdownView;
 import dev.goldberry.motion.Clock;
 import dev.goldberry.paint.Box;
+import dev.goldberry.paint.InlineRanges;
 import dev.goldberry.paint.TestFrames;
 import dev.goldberry.paint.tree.RenderTree;
 import dev.goldberry.render.clipboard.Clipboard;
@@ -48,6 +51,7 @@ import dev.goldberry.render.clipboard.PrimarySelection;
 import dev.goldberry.render.model.LogicalRect;
 import dev.goldberry.text.Paragraph;
 import dev.goldberry.text.SpanPaint;
+import dev.goldberry.text.bidi.Directionality;
 import dev.goldberry.text.font.Fonts;
 import dev.goldberry.widget.Element;
 import dev.goldberry.widget.ElementTree;
@@ -643,6 +647,44 @@ class SelectionTest {
         press(rectOf(2), 2);
         assertTrue(state.copyTo(clipboard));
         assertEquals("brown", clipboard.text());
+    }
+
+    @Test
+    void copiesFormulaSourceWithItsDelimiters() {
+        var source = "Before $\\frac{1}{2}$ after\n\n$$x^2$$";
+        var syntax = MarkdownSyntax.gitHub().with(MarkdownExtension.MATH);
+        mount(MarkdownView.of(source, syntax));
+        var state = state();
+        state.onKey(new KeyEvent(KeyEvent.Kind.PRESSED, Key.A, Modifiers.of(Mod.CTRL), false, tree.root()));
+
+        var clipboard = new Recording();
+        assertTrue(state.copyTo(clipboard));
+        assertEquals("Before $\\frac{1}{2}$ after\n$$x^2$$", clipboard.text());
+    }
+
+    @Test
+    void selectsTheFullSourceAcrossOneShapedFormulaObject() {
+        var source = "$\\frac{1}{2}$";
+        var geometry = new WordGeometry();
+        geometry.beginBuild();
+        var formula = geometry.word(geometry.beginBlock(0), 0, source, "");
+        geometry.endBuild();
+
+        var font = fonts.of(Typography.INITIAL);
+        var object = Paragraph.inline(font, 40, 15, 5, Directionality.LTR, (_, _, _, _) -> {});
+        WordGeometry.shaped(formula, object, 0, true);
+        var region = LogicalRect.of(20, 10, 40, 20);
+        WordGeometry.placed(formula, List.of(new InlineRanges.Piece(0, 1, region, false, 0)), 0, 0, region);
+
+        var start = geometry.at(21, 20);
+        var end = geometry.at(59, 20);
+        assertEquals(new Caret(0, 0), start);
+        assertEquals(new Caret(0, source.length()), end);
+        assertEquals(source, geometry.text(start, end));
+
+        WordGeometry.placed(formula, List.of(new InlineRanges.Piece(0, 1, region, true, 0)), 0, 0, region);
+        assertEquals(end, geometry.at(21, 20));
+        assertEquals(start, geometry.at(59, 20));
     }
 
     @Test

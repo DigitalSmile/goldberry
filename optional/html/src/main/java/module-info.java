@@ -102,4 +102,7 @@ module dev.goldberry.html {
 
     /// Applications can supply syntax colours for code blocks in either view.
     uses dev.goldberry.content.CodeHighlighter;
+
+    /// Optional TeX layout for the Markdown view.
+    uses dev.goldberry.content.FormulaRenderer;
 }

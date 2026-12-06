@@ -62,6 +62,7 @@ dependencies {
     implementation project(':optional:mic')
     implementation project(':optional:camera')
     implementation project(':optional:plot')
+    implementation project(':optional:math')
     // The Spelling card: the engine behind `spellcheck=`, found by :core as a
     // service, so nothing here names a class of it.
     runtimeOnly project(':optional:spell')
