@@ -23,7 +23,7 @@ public final class TexParser {
     public static final int MAX_LENGTH = 4_096;
     private static final int MAX_DEPTH = 64;
 
-    private static final Map<String, String> SYMBOLS = Map.ofEntries(
+    private static final Map<String, String> SYMBOLS = Map.<String, String>ofEntries(
             entry("alpha", "α"),
             entry("beta", "β"),
             entry("gamma", "γ"),

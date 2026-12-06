@@ -21,6 +21,8 @@ decisions.
 - **TeX formulas.** `goldberry-math` provides `math-view` and inline formulas
   in opt-in Markdown. Showcase's Markdown screen exercises both forms.
   [Guide draft](snapshot/math.md) · [Verification](verification.md#tex-formulas-and-markdown)
+- **Qodana.** The TeX symbol table uses explicit type arguments for its
+  factory call. [Verification](verification.md#tex-parser-quality-gate)
 - **Snapshot CI.** The keypad plus key has a global shortcut mapping. The
   five quality-gate warnings from the same commit have source fixes.
   [Verification](verification.md#snapshot-shortcut-and-quality-gate-regressions)

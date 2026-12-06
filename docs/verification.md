@@ -18,6 +18,8 @@ outcome when updating an entry. Include skips and the capability they need.
 
 ### Hosted follow-up
 
+- **TeX parser quality gate.** Confirm the next hosted Qodana run with the
+  explicit symbol table types. [Finding and local checks](#tex-parser-quality-gate)
 - **Snapshot.** On `ecd37421`, check the Java-only Showcase document test,
   the Linux, macOS and Windows Showcase goldens, and the Windows Media and
   sound tests. [Snapshot](https://github.com/DigitalSmile/goldberry/actions/runs/47647585753) ·
@@ -804,6 +806,46 @@ native_library="$PWD/native/libgoldberry/build/native-artifacts/linux-x64/libgol
     :widgets:spotlessJavaCheck :optional:plot:spotlessJavaCheck
 ./gradlew --offline --no-daemon --continue build checkLicenses checkMarkdown \
     -Pgoldberry.skipNative=true
+```
+
+### TeX parser quality gate
+
+Qodana on `b747013e` reported one new High `JavacQuirks` finding. The
+57-entry TeX symbol table let javac infer the types of its generic varargs
+call from all the entries. `Map.<String, String>ofEntries` specifies the
+types at the call. The parser tests cover aliases, case-sensitive command
+names and distinct glyphs for variant commands.
+[Hosted job](https://github.com/DigitalSmile/goldberry/actions/runs/47680895093/job/146181430442) ·
+[SARIF artifact](https://github.com/DigitalSmile/goldberry/actions/runs/47680895093/artifacts/16000219079) ·
+[Decision](snapshot/adr/0784-formulas-share-the-text-baseline.md)
+
+Snapshot, CodeQL and Pages passed on that revision.
+[Snapshot](https://github.com/DigitalSmile/goldberry/actions/runs/47680895059) ·
+[CodeQL](https://github.com/DigitalSmile/goldberry/actions/runs/47680895050) ·
+[Pages](https://github.com/DigitalSmile/goldberry/actions/runs/47680895071)
+
+On Linux x64 and Temurin 25.0.5.1, all 29 parser cases and Math's Spotless
+check passed in the working tree based on `b747013e`. In the cached
+Qodana 2026.3 image, `javap -p -c` on `JavacQuirksInspectionVisitor`
+confirmed that the inspection skips calls with explicit type arguments.
+The offline scan stopped at Qodana's startup endpoint check.
+
+```sh
+./gradlew --offline --no-daemon -Pgoldberry.skipNative=true \
+    :optional:math:test --tests '*TexParserTest' :optional:math:spotlessJavaCheck
+```
+
+The Java-only build, licence check and Markdown check passed with the native
+libraries explicitly absent. Of 15,429 JUnit cases, 10,579 passed and 4,850
+skipped. The Math suite passed 34 cases with one renderer-dependent skip.
+
+```sh
+absent_dir="$(mktemp -d)/absent"
+./gradlew --offline --no-daemon --continue build checkLicenses checkMarkdown \
+    -Pgoldberry.skipNative=true \
+    -Dgoldberry.native.library="$absent_dir/libgoldberry.so" \
+    -Pgoldberry.media.libdir="$absent_dir/media" \
+    -Pgoldberry.vector.libdir="$absent_dir/vector"
 ```
 
 ### TeX formulas and Markdown

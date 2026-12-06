@@ -9,6 +9,7 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import dev.goldberry.math.tex.Expression.Fraction;
@@ -37,6 +38,24 @@ class TexParserTest {
                 TexParser.parse("𝑥 + \\pi\n \\& \\%"));
         assertEquals(new Row(List.of(new Text("1"), new Text("\u2009"), new Text("2"))), TexParser.parse("1\\,2"));
         assertEquals(new Row(List.of()), TexParser.parse(" \n "));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "gamma,γ",
+        "Gamma,Γ",
+        "epsilon,ϵ",
+        "varepsilon,ε",
+        "phi,ϕ",
+        "varphi,φ",
+        "le,≤",
+        "leq,≤",
+        "to,→",
+        "rightarrow,→",
+        "ldots,…"
+    })
+    void parsesSymbolCommandsAndAliases(String command, String symbol) {
+        assertEquals(new Text(symbol), TexParser.parse("\\" + command));
     }
 
     @Test

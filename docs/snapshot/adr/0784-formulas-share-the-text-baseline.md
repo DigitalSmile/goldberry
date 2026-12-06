@@ -24,6 +24,9 @@ extension preserves TeX source in the document model. The Markdown view
 discovers a renderer through a service. Formula selection uses the visual
 bounds of the object and copies the original delimited source.
 
+Named symbols use an immutable table. Its factory call specifies both type
+arguments so javac can check each entry against a known type.
+
 ## Alternatives considered
 
 An inline raster image could share the wrapping path, but would need
