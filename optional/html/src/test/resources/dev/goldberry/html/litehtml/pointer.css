@@ -1,0 +1,27 @@
+body { margin: 0; background-color: #ffffff; font-size: 16px; }
+a { display: block; color: #ffffff; text-decoration: none; }
+#clip { position: absolute; left: 20px; top: 24px; width: 80px; height: 16px; overflow: hidden; }
+#clipped { width: 130px; height: 32px; background-color: #237b44; }
+#visual-only {
+  position: absolute;
+  left: 175px;
+  top: 24px;
+  width: 45px;
+  height: 30px;
+  background-color: #123b9e;
+}
+#layers { position: absolute; left: 20px; top: 78px; width: 160px; height: 36px; }
+#layers > * { position: absolute; top: 0; height: 36px; }
+#upper { left: 90px; width: 40px; z-index: 2; background-color: #123b9e; }
+#cover { left: 42px; width: 40px; z-index: 3; background-color: #555555; }
+#lower { left: 0; width: 160px; z-index: 1; background-color: #ab2222; }
+#wrapped {
+  position: absolute;
+  left: 20px;
+  top: 140px;
+  width: 120px;
+  height: 32px;
+  line-height: 20px;
+  overflow: hidden;
+}
+#wrapped-link { display: inline; color: #123b9e; }

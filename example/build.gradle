@@ -17,6 +17,22 @@ plugins {
 
 description = 'Goldberry showcase: what the toolkit looks like from an application'
 
+def htmlLibdir = providers.systemProperty('goldberry.html.libdir')
+        .orElse(providers.gradleProperty('goldberry.html.libdir'))
+def includeHtmlEngine = providers.gradleProperty('goldberry.example.html')
+        .map { Boolean.parseBoolean(it) }.getOrElse(false)
+def suppliedHtmlArtifacts = providers.gradleProperty('goldberry.html.artifactsDir').isPresent()
+def skipNative = providers.gradleProperty('goldberry.skipNative')
+        .map { Boolean.parseBoolean(it) }.getOrElse(false)
+
+configurations {
+    htmlEngineNatives {
+        canBeConsumed = false
+        canBeResolved = true
+        description = 'The optional HTML layout engine classifier for the showcase.'
+    }
+}
+
 dependencies {
     implementation project(':core')
     implementation project(':widgets')
@@ -28,6 +44,9 @@ dependencies {
     // how any second widget module announces itself -- and the stylesheet
     // `Showcase.stylesheets()` adds beside the toolkit's own.
     implementation project(':optional:html')
+    if (!skipNative || includeHtmlEngine || htmlLibdir.isPresent() || suppliedHtmlArtifacts) {
+        htmlEngineNatives project(path: ':optional:html', configuration: 'hostNativesJar')
+    }
 
     // The emoji face. An application adds this on
     // purpose; the Emoji screen names the face and its licence anyway, as an
@@ -130,6 +149,7 @@ application {
             '--enable-native-access=dev.goldberry.media',
             // goldberry-vector binds ThorVG.
             '--enable-native-access=dev.goldberry.vector',
+            '--enable-native-access=dev.goldberry.html',
     ]
 
     // macOS drives AppKit from the process's first thread, and the java launcher
@@ -219,6 +239,12 @@ tasks.withType(Test).configureEach {
 }
 
 tasks.named('run') {
+    if (htmlLibdir.isPresent()) {
+        systemProperty 'goldberry.html.libdir', htmlLibdir.get()
+    } else if (includeHtmlEngine || suppliedHtmlArtifacts) {
+        classpath += configurations.htmlEngineNatives
+    }
+
     // The media natives for the Media screen: an explicit directory wins, else
     // what `:optional:media:nativesBuild` produced on this machine. Without either the
     // screen says the natives are not available, which is a supported state.
@@ -450,6 +476,7 @@ tasks.register('nativeImageMetadata', Exec) {
                        '--enable-native-access=dev.goldberry.natives',
                        '--enable-native-access=dev.goldberry.media',
                        '--enable-native-access=dev.goldberry.vector',
+                       '--enable-native-access=dev.goldberry.html',
                        "-agentlib:native-image-agent=config-output-dir=${metadataDir.asFile.absolutePath}",
                        "-Dgoldberry.backend.videoDriver=${videoDriver}",
                        "-Dgoldberry.native.library=${hostLibrary.absolutePath}"]
@@ -475,6 +502,7 @@ def imageName = "goldberry-showcase-${hostTarget}"
 // https://goldberry.dev/docs/native.html#why-the-library-is-carried-rather-than-linked
 configurations {
     hostNatives {
+        extendsFrom htmlEngineNatives
         canBeConsumed = false
         canBeResolved = true
         description = 'Classifier jars with the native libraries the showcase image carries.'
@@ -565,6 +593,7 @@ tasks.register('nativeImage', Exec) {
                 '--enable-native-access=dev.goldberry.natives',
                 '--enable-native-access=dev.goldberry.media',
                 '--enable-native-access=dev.goldberry.vector',
+                '--enable-native-access=dev.goldberry.html',
                 // The pinned GraalVM release fails an unsuccessful build directly.
                 // `--no-fallback` is deprecated and has no effect.
                 // Names the class and the trace that reached it rather than a

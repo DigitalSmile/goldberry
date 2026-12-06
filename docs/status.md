@@ -18,6 +18,302 @@ lists guide changes and decisions queued for the next release.
 The earlier milestone log records implementation history and the original
 measurements. [Status at the module reorganization](https://github.com/DigitalSmile/goldberry/blob/a6d3aaededb60120f7d3658ddf3dfbf4202c5ca6/docs/status.md)
 
+## Engine-backed HTML probe
+
+The standalone CMake target builds litehtml v0.10 from a pinned archive. Its
+private bridge runs the single-fixture test and compares two drawing
+transports. The host supplies bundled-font metrics, an offline stylesheet
+and a named checker image. Goldberry replays the drawings through its font,
+gradient and layer APIs.
+
+On Linux x64, the 256×192 fixture passed its callback and pixel checks for
+text, an image, a solid border, a three-stop linear gradient and two nested
+rounded clips. Separate pixel checks test each rounded cutout and the
+protected border. All 440 HTML tests and 11 repository documentation checks
+passed on JDK 25. Spotless and Markdown checks passed. Renderer-dependent
+probe tests skip when the renderer or the opt-in library is absent.
+[Probe runbook](../tooling/tools/litehtml-probe/README.md) ·
+[Paint decision](snapshot/adr/0776-html-engine-layout-can-use-the-existing-paint-surface.md)
+
+### Batch benchmark
+
+The 12-section offline report renders at 800×840 and resizes the same parsed
+document to 480×960. Tests compared every pixel at both sizes. They also
+verified the media-query badge changed on resize and the stylesheet loaded
+once per document.
+
+Each of two single-worker runs on Linux x64 and an Intel Core i7-4790K used
+Temurin 25.0.5.1, eight warmup pairs and 24 measured pairs with alternating
+transport order. Total time includes layout, paint delivery and raster
+replay, including the offscreen target. The first frame includes parsing.
+Timing ends before the pixel readback. Allocations cover the Java heap on
+the benchmark thread.
+
+| Run and frame | Per-command median | Batched median | Per-command allocated bytes | Batched allocated bytes |
+|---|---:|---:|---:|---:|
+| 1 · First render | 38.861 ms | 40.117 ms | 9,109,120 | 9,095,456 |
+| 1 · Retained resize | 19.083 ms | 18.790 ms | 3,385,176 | 3,373,872 |
+| 2 · First render | 38.503 ms | 38.299 ms | 8,977,864 | 8,964,200 |
+| 2 · Retained resize | 18.497 ms | 17.820 ms | 3,253,832 | 3,242,528 |
+
+Batching delivered 339 first-frame paint rows and 281 resize rows with one
+crossing each. Framing raised the paint payloads from 10,938 to 12,300 bytes
+and from 9,059 to 10,189 bytes. Both modes made 1,835 synchronous lookups on
+first render and 1,819 on resize. Paint delivery took less time with batching
+in both runs. First-render total medians changed direction between runs.
+Resize took 0.3 to 0.7 ms less, and Java allocation fell by 13,664 first-frame
+bytes and 11,304 resize bytes per frame in both runs.
+
+[Batch benchmark runbook](../tooling/tools/litehtml-probe/README.md#compare-drawing-transports)
+
+### Text width profile
+
+The probe keeps completed width measurements in a bounded document-local
+memo. It retains up to 4,096 entries and 512 KiB of UTF-8 key text. The
+operations report, mixed-language article and invoice all had exact pixel
+parity with uncached rendering at 800×840 and 480×960. The article changes
+heading size at the narrow viewport and measures new widths there. Tests
+also verified a cold memo for a new document and host lookup after the
+entry limit. The native trace exercised the key-byte limit.
+
+A single-worker Linux x64 run on the Core i7-4790K used Temurin 25.0.5.1,
+eight warmup pairs and 24 measured pairs per document. Both modes batched
+paint, and the benchmark alternated their order. The table shows uncached
+to memoized results. Times and Java heap bytes are medians. Before-draw
+time includes parsing on first render.
+
+| Document and phase | Host width requests | Before draw (ms) | Total frame (ms) | Java heap bytes |
+|---|---:|---:|---:|---:|
+| Operations report · First render | 1,819 → 386 | 23.667 → 20.744 | 39.466 → 36.044 | 8,917,712 → 6,985,256 |
+| Operations report · Resize | 1,816 → 0 | 7.171 → 2.332 | 17.911 → 13.147 | 3,196,376 → 629,480 |
+| Mixed-language article · First render | 870 → 301 | 23.111 → 21.417 | 31.229 → 29.064 | 9,388,632 → 8,634,256 |
+| Mixed-language article · Resize | 867 → 24 | 8.081 → 5.565 | 14.437 → 11.546 | 3,706,568 → 2,491,448 |
+| Invoice · First render | 762 → 217 | 35.237 → 33.823 | 40.309 → 39.012 | 14,632,584 → 13,911,000 |
+| Invoice · Resize | 754 → 0 | 4.089 → 1.703 | 8.096 → 5.501 | 1,544,424 → 487,936 |
+
+The three memos retained 1,165 to 2,483 bytes of key text after resize.
+Java heap figures describe allocations on the benchmark thread. All 445
+HTML tests, 11 repository documentation checks, Spotless and Markdown checks
+passed on JDK 25. [Width benchmark runbook](../tooling/tools/litehtml-probe/README.md#profile-text-width-lookups)
+
+### Links and semantics after resize
+
+The incident handoff fixture resizes a retained document from 640×300 to
+320×400. Litehtml can replace its render tree during responsive layout, so
+the probe indexes the live render items after each layout. It walks the
+DOM separately to emit stable semantic order and correlates each link with
+its current rendered fragments.
+
+With Goldberry's Linux renderer and JDK 25, the primary link occupied one
+wide-frame region and two narrow-frame regions. The pixel test checked ink
+against those regions. Actual litehtml clicks activated both fragments and
+the fragment-destination link. The gap between fragments and the stale
+wide-frame point missed. The host received both original destinations.
+Landmark and heading order, heading levels, the explicit link label, and
+the text-derived link name stayed consistent. The hidden link was omitted
+and CSS loaded once. [Interaction probe](../tooling/tools/litehtml-probe/README.md#check-links-after-resize)
+
+All 446 HTML tests and 11 repository documentation checks passed. Benchmark
+sources compiled, and Spotless and Markdown checks passed. With the renderer
+absent, the wire test passed and the eight renderer cases skipped.
+
+### Keyboard focus projection
+
+One Goldberry offscreen session projects the retained fixture's named
+landmark, headings and links into the toolkit's semantics tree. It reports
+one focusable element per logical link. Tab and Shift+Tab follow document
+order, and Enter sends the original link destinations to the host. Swapping
+the wide snapshot for the narrow one preserves the focused element and
+updates its presentation bounds to the wrapped fragments.
+[Keyboard probe](../tooling/tools/litehtml-probe/README.md#check-keyboard-focus-and-the-semantics-tree)
+
+All 447 HTML tests and 11 repository documentation checks passed on JDK 25.
+Benchmark sources compiled, and Spotless and Markdown checks passed. With
+the renderer absent, the wire test passed and nine renderer cases skipped.
+
+### Linux x64 classifier rehearsal
+
+The local classifier jar carries the probe at
+`dev/goldberry/html/natives/linux-x64/libgoldberry_litehtml_probe.so` and
+includes the litehtml and Gumbo licence texts. A JDK 25 named consumer ran
+with the current Goldberry HTML and Core Java jars on the module path. It
+parsed ordinary HTML and loaded the adapter through the separate classpath
+classifier, using real bundled-font metrics for the native callback probe.
+A fresh launch without the classifier still parsed ordinary HTML and
+reported which classifier to add. An isolated Gradle build resolved the
+jar through `dev.goldberry:goldberry-html-probe:0-local:natives-linux-x64`
+in a local Maven directory.
+[Classifier rehearsal runbook](../tooling/tools/litehtml-probe/README.md#rehearse-the-platform-classifier)
+
+### Retained application view
+
+The named rehearsal application opens a real Goldberry window with the
+offline incident handoff fixture. A virtual worker owns the native document
+and publishes the finished raster and matching interaction snapshot. Size
+requests coalesce while a layout is running. Stable link IDs keep keyboard
+targets connected to the wrapped fragments. The first rehearsal dispatched
+clicks using each fragment's bounds.
+
+On Linux x64 and JDK 25, the view painted three frames at 640×300. A separate
+window resize run presented the same retained document at 320×400 with two
+playbook fragments and keyboard focus available in both layouts. The adapter
+test also laid out wide → narrow → wide, compared the restored pixels and
+checked close behavior. A separate offscreen check activated links with Enter
+and with clicks inside both fragments. The gap and stale wide point missed.
+All 448 HTML tests, 11 repository documentation checks, Spotless and
+Markdown checks passed. Benchmark sources compiled.
+[View rehearsal](../tooling/tools/litehtml-probe/README.md#open-the-retained-document-view)
+
+The classifier consumer also built and ran with GraalVM Community
+25.4.4.1.1 on Linux x64. The executable loaded the embedded classifier and
+completed the litehtml font callback check against the installed core
+renderer. The retained view built with the same GraalVM and painted three
+frames on the dummy driver, ending at 320×400 after the resize check. The
+view image embeds the classifier and the HTML and CSS fixture.
+[Native Image runbook](../tooling/tools/litehtml-probe/README.md#run-the-classifier-consumer-as-a-native-executable)
+
+### Document semantic identities
+
+The retained probe indexes semantic nodes from the parsed document before
+layout. Generated IDs stay stable when a narrower viewport hides an earlier
+node. The projection preserves nested landmarks, headings and links in
+document order and can paint a page without semantic nodes. Link keyboard
+targets keep their identity when their fragments move. Pointer coordinates
+remain relative to the raster through nested landmarks.
+
+On JDK 25, all 452 HTML tests and 441 build-logic tests passed. Benchmark
+sources compiled, and Spotless and Markdown checks passed. With the
+renderer absent, the wire test passed and 14 renderer cases skipped.
+[View proposal](snapshot/adr/0777-engine-backed-html-is-an-explicit-view.md)
+
+### Platform classifier rehearsal
+
+The private classifier script packages the adapter for the host target. On
+Linux x64 with JDK 25, the named consumer exercised the font callbacks, an
+empty class path produced the target-specific dependency hint, and the
+retained view passed its resize check. The rebuilt GraalVM 25 Native Image
+also presented the narrow 320×400 layout. Target runs on Linux AArch64,
+macOS AArch64 and Windows x64 remain open.
+[Classifier runbook](../tooling/tools/litehtml-probe/README.md#rehearse-the-platform-classifier)
+
+### Mounted document pane
+
+The private `HtmlLayoutView` gets its viewport from the containing pane.
+Its mounted state keeps one layout in flight and coalesces pending requests
+on the UI thread. A virtual worker retains the parsed document and closes
+it on replacement or unmount. An accepted snapshot delivers the raster,
+semantics and link regions together. A replacement gets new semantic IDs.
+
+On Linux x64, the named JVM and GraalVM 25 Native Image rehearsals reflowed
+the incident handoff pane from 640×300 to 320×400 in a fixed 800×480 window.
+The playbook link stayed focusable and wrapped into two fragments. A
+frame-limited JVM run closed while the first layout was loading.
+
+The offscreen tests held pending deliveries to verify resize coalescing,
+focus retention, document replacement and unmount. All 454 HTML tests and
+441 build-logic tests passed on JDK 25. Benchmark sources compiled, and
+Spotless and Markdown checks passed. With the renderer absent, the wire
+test passed and 16 renderer cases skipped.
+[Pane runbook](../tooling/tools/litehtml-probe/README.md#open-the-retained-document-view) ·
+[View proposal](snapshot/adr/0777-engine-backed-html-is-an-explicit-view.md)
+
+### Pointer hits and private limits
+
+The mounted pane asks litehtml for the topmost element at a click on the
+retained worker. A non-link overlay blocks the link beneath it, and an
+overlapping link receives its own original destination. Rectangular overflow
+clips link focus fragments as well as native pointer hits. A pointer can
+activate an `aria-hidden` anchor. The UI discards answers for a superseded
+snapshot.
+
+The report, mixed-language article and invoice passed responsive and restored
+raster checks. The layout accepts up to 4,194,304 viewport pixels. Tests
+also cover invalid prepared inputs and a failed radial-gradient or dashed
+border layout. In both paint failures, the last completed raster stays
+readable. [Private limits](../tooling/tools/litehtml-probe/README.md#retained-probe-limits)
+
+All 466 HTML tests and 441 build-logic tests passed on JDK 25. Benchmark
+sources compiled, and Spotless and Markdown checks passed. With the
+renderer absent, two tests passed and 27 renderer cases skipped. The
+Linux x64 named JVM and GraalVM view rehearsals passed the retained resize
+with the new pointer binding. A separate named consumer invoked that
+binding on both runtimes and checked the original destination, an off-link
+miss and a document whose root used `display: none`.
+
+### Rounded overflow hits
+
+The probe tests rounded overflow using the same fitted Goldberry path it
+paints. It applies the content clip to descendants and the border outline
+to the overflow owner. Temporarily excluding clipped rendering items lets
+litehtml's stacking order select through cutouts. The hit test restores the
+visibility flags before returning. Keyboard focus uses rectangular fragment
+bounds.
+
+The fixture checks the raster and hits at padded, nested corners over a
+lower link. It exercises a floated link and a floated plain cover. A fitted
+content clip that reaches beyond its border curve exercises the engine's
+floated box fallback. [Pointer runbook](../tooling/tools/litehtml-probe/README.md#open-the-retained-document-view)
+
+On Linux x64, a named JDK 25 consumer and its GraalVM 25 Native Image both
+resolved the nested cutouts and the upper link. The rebuilt JVM view still
+passed its fixed-window pane resize check. All 470 HTML tests and 441
+build-logic tests passed on JDK 25. Benchmark sources compiled, and Spotless
+and Markdown checks passed. With the renderer absent, two tests passed and
+31 renderer cases skipped.
+
+### Prepared images
+
+The private view calls `ImageSource` on its layout worker. The retained
+document memoizes prepared images and missing names. Its intrinsic layout
+and replay use the same image. Replacing the resolver mounts a new retained
+document in the same pane.
+
+The image fixtures check a non-square image's flow size, a scaled and
+clipped no-repeat background, and original names after resize. Unavailable
+images render literal alt text, and unavailable CSS images leave their fill
+visible. Image-only links use author alt in their accessible name.
+
+On Linux x64, the named JVM and GraalVM 25 Native Image consumers checked
+the image dimensions, alt text, background fill and cached lookups after
+resize. The mounted test refreshed a missing image on resolver replacement.
+A resolver failure surfaced after the downcall and left the previous raster
+readable. All 474 HTML tests and 441 build-logic tests passed on JDK 25.
+Benchmark sources compiled, and Spotless and Markdown checks passed.
+With the renderer absent, two tests passed and 35 renderer cases skipped.
+[Image runbook](../tooling/tools/litehtml-probe/README.md#use-prepared-images)
+
+### Engine-backed HTML promotion
+
+`HtmlLayoutView` is a public Java widget in `goldberry-html`. It checks for
+the optional classifier without loading it and opens the retained engine
+on the layout worker. The classifier contains the engine ABI and upstream
+notices. The Java artifact declares the FFM and resource metadata for
+Native Image.
+
+Showcase's HTML screen offers **Open offline preview**. The preview uses a
+prepared image and routes link destinations to the field note in the
+dialog. The screen selects `HtmlView` when the classifier is absent.
+
+On Linux x64, the production classifier passed its ABI and licence checks.
+A named consumer painted a prepared image with the classifier on the module
+path and classpath. The same view painted in a GraalVM 25 Native Image,
+and the JVM consumer parsed ordinary HTML with the classifier absent.
+All 475 HTML tests, three classifier tests, 441 build-logic tests, 13
+native-boundary tests and 43 focused Showcase tests passed on JDK 25.
+With the renderer absent, three tests passed and 35 renderer cases
+skipped. The named Showcase HTML screen painted three frames. A headless
+run opened the promoted preview and activated a field note with Enter
+through the production engine. The HTML gallery capture was retaken and
+passed its scale checks.
+
+An isolated Linux verification passed 462 HTML tests and nine focused
+Showcase checks. Its HTML gallery image reproduced byte-for-byte.
+
+The HTML workflow builds and checks classifiers on all four target runners.
+Hosted Linux AArch64, macOS AArch64 and Windows x64 results are pending.
+[Engine-backed HTML guide](snapshot/components/content.md#engine-backed-html) ·
+[View decision](snapshot/adr/0777-engine-backed-html-is-an-explicit-view.md)
+
 ## Package granularity and CI follow-up
 
 Core, native bindings, widgets, optional modules and the Showcase now have

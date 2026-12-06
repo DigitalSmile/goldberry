@@ -1,0 +1,41 @@
+html, body {
+  margin: 0;
+  background-color: #f7f9fc;
+  color: #20242a;
+  font: 16px "Goldberry Probe";
+}
+
+main {
+  display: block;
+  padding: 24px;
+}
+
+h1 {
+  margin: 0 0 16px;
+  font-size: 24px;
+}
+
+h2 {
+  margin: 12px 0 6px;
+  font-size: 18px;
+}
+
+p {
+  margin: 0 0 12px;
+  line-height: 28px;
+}
+
+a {
+  color: #b00035;
+  text-decoration: none;
+}
+
+.hidden {
+  display: none;
+}
+
+@media (max-width: 500px) {
+  .actions {
+    padding-top: 48px;
+  }
+}

@@ -15,10 +15,8 @@ module dev.goldberry.html {
     /// has to be able to say so.
     requires transitive dev.goldberry.widgets;
 
-    /// md4c's wrapper, which `:natives` exports to this module by name and to
-    /// nobody else. **Not** `transitive`: no type of it appears in
-    /// anything exported below, because the model is the toolkit's own vocabulary
-    /// and the translation happens in one package-private class.
+    /// The md4c wrapper and platform classifier discovery. Foreign memory and
+    /// native call types stay behind the toolkit's document and widget APIs.
     requires dev.goldberry.natives;
 
     /// JSpecify's nullness annotations, for the packages under NullAway.
@@ -68,9 +66,8 @@ module dev.goldberry.html {
     /// application's outline, link check and word count are walks of this.
     exports dev.goldberry.html.model;
 
-    /// `html-view` — the widget, and [dev.goldberry.html.view.HtmlStyles]
-    /// beside it. Its parts stay in here for the same reason the Markdown view's
-    /// do: a part is styleable and not constructible.
+    /// The widget-backed [dev.goldberry.html.view.HtmlView], optional
+    /// [dev.goldberry.html.view.HtmlLayoutView] and their styling API.
     exports dev.goldberry.html.view;
 
     /// Marked text as HTML and back, and the `text/html` clipboard format a

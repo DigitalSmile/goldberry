@@ -38,6 +38,25 @@
   flex-shrink: 1;
 }
 
+#html-offline-open {
+  align-self: flex-start;
+  flex-shrink: 0;
+}
+
+#html-offline-dialog {
+  width: 620px;
+  max-width: 90%;
+}
+
+#html-offline-pane {
+  height: 280px;
+  max-height: 55vh;
+}
+
+#html-offline-fallback {
+  height: 100%;
+}
+
 /* --- Web view -------------------------------------------------------------- */
 
 /* Everything under the header: the address bar, the actions, and the page. It

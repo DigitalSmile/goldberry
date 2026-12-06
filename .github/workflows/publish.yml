@@ -64,9 +64,12 @@ jobs:
   vector:
     uses: ./.github/workflows/vector.yml
 
+  html:
+    uses: ./.github/workflows/html.yml
+
   maven:
     name: Maven Central (${{ inputs.release && 'release' || 'snapshot' }})
-    needs: [linux, windows, macos, media, vector]
+    needs: [linux, windows, macos, media, vector, html]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -196,6 +199,20 @@ jobs:
           -Pgoldberry.vector.required=true -Pgoldberry.vector.libdir="$PWD/vector-artifacts/linux-x64"
           --no-daemon
 
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          pattern: html-natives-*
+          path: html-downloads
+
+      - name: Stage the litehtml classifier artifacts
+        run: |
+          mkdir -p html-artifacts
+          for dir in html-downloads/html-natives-*; do
+            target="${dir#html-downloads/html-natives-}"
+            mkdir -p "html-artifacts/$target"
+            cp -R "$dir"/. "html-artifacts/$target/"
+          done
+
       # Every licence file must carry its verbatim upstream text before a release
       # is published. A snapshot warns instead: it is a build of work in progress,
       # and the check exists to stop the permanent thing.
@@ -221,6 +238,7 @@ jobs:
             -Pgoldberry.artifactsDir="$PWD/artifacts" \
             -Pgoldberry.media.artifactsDir="$PWD/media-artifacts" \
             -Pgoldberry.vector.artifactsDir="$PWD/vector-artifacts" \
+            -Pgoldberry.html.artifactsDir="$PWD/html-artifacts" \
             -Pgoldberry.centralAutoRelease=$AUTO_RELEASE \
             $VERSION_ARGS
 
@@ -234,6 +252,7 @@ jobs:
             -Pgoldberry.artifactsDir="$PWD/artifacts" \
             -Pgoldberry.media.artifactsDir="$PWD/media-artifacts" \
             -Pgoldberry.vector.artifactsDir="$PWD/vector-artifacts" \
+            -Pgoldberry.html.artifactsDir="$PWD/html-artifacts" \
             $VERSION_ARGS
 
       - uses: actions/upload-artifact@v7.0.2
@@ -245,5 +264,6 @@ jobs:
             native/gradle-plugin/build/libs/gradle-plugin-*.jar
             optional/media/build/media-natives-jars/goldberry-media-natives-*.jar
             optional/vector/build/vector-natives-jars/goldberry-vector-natives-*.jar
+            optional/html/build/html-natives-jars/goldberry-html-*-natives-*.jar
             **/build/publications/*/pom-default.xml
           if-no-files-found: error

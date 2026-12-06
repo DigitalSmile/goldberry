@@ -1,0 +1,7 @@
+{
+  "resources": [
+    { "glob": "dev/goldberry/html/natives/linux-x64/libgoldberry_litehtml_probe.so" },
+    { "module": "dev.goldberry.rehearsal.litehtml", "glob": "dev/goldberry/rehearsal/litehtml/links.html" },
+    { "module": "dev.goldberry.rehearsal.litehtml", "glob": "dev/goldberry/rehearsal/litehtml/links.css" }
+  ]
+}

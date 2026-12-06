@@ -1,3 +1,6 @@
+import dev.goldberry.build.natives.NativeTarget
+import dev.goldberry.build.toolchain.ToolLookup
+
 plugins {
     id 'goldberry.java-conventions'
     // Published to Maven Central as goldberry-html.
@@ -6,27 +9,17 @@ plugins {
     // its own and an application that puts one in a KDL document finds it through
     // the module path rather than by naming it.
     id 'goldberry.weave'
-    // Every test here parses, and parsing is md4c inside libgoldberry.
     id 'goldberry.native-tests'
 }
 
-description = 'Goldberry HTML: Markdown through md4c, and the content widgets that render it'
+description = 'Goldberry HTML: document widgets, Markdown through md4c and optional litehtml layout'
 
 // ============================================================================
-// The first content module
+// Document content
 // https://goldberry.dev/docs/components/content.html
 //
-// A content module quarantines anything with a heavy native dependency or an
-// attribution obligation into its own artifact, so an application opts in.
-// This one is the first, and the quarantine is thinner than that rule assumed:
-// md4c is one C file under MIT, and it is compiled into `libgoldberry` rather
-// than standing up a second native artifact for a parser measured in
-// kilobytes. There is therefore no `goldberry-natives-html` jar, and this
-// module ships Java only.
-//
-// What is still quarantined is the *dependency direction*: nothing in :core or
-// :widgets knows Markdown exists, and `:native:libgoldberry` exports md4c's wrapper to this
-// module by name and to nobody else.
+// Markdown uses the md4c parser in libgoldberry. Engine-backed HTML separately
+// opts into this module's litehtml classifier.
 // ============================================================================
 dependencies {
     // `markdown-view` builds `column`, `row` and `text` widgets, which are the
@@ -48,7 +41,150 @@ dependencies {
     testImplementation libs.jqwik
 }
 
-def skipNative = providers.gradleProperty('goldberry.skipNative')
-        .map { Boolean.parseBoolean(it) }
-        .getOrElse(false)
+def litehtmlProbeLibrary = providers.systemProperty('goldberry.litehtml.probe.library')
+        .map { rootProject.file(it) }
+tasks.withType(Test).configureEach {
+    if (litehtmlProbeLibrary.isPresent()) {
+        systemProperty 'goldberry.litehtml.probe.library', litehtmlProbeLibrary.get().absolutePath
+        inputs.file(litehtmlProbeLibrary).withPropertyName('litehtmlProbeLibrary')
+                .withPathSensitivity(PathSensitivity.NONE)
+    }
+}
+
+// The optional adapter builds only when explicitly requested.
+def hostTarget = nativeTests.host
+def nativeSource = layout.projectDirectory.dir('src/main/cmake')
+def nativeBuild = layout.buildDirectory.dir("html-natives/${hostTarget.id()}/cmake")
+def nativeInstall = layout.buildDirectory.dir("html-natives/${hostTarget.id()}/install")
+def cmake = ToolLookup.from(providers).fileOrNull('cmake')?.absolutePath ?: 'cmake'
+def offlineSource = providers.gradleProperty('goldberry.html.litehtmlSourceDir').map { file(it) }
+
+def nativesConfigure = tasks.register('nativesConfigure', Exec) {
+    group = 'native'
+    description = 'Configures the litehtml adapter for this host.'
+    inputs.dir nativeSource
+    inputs.dir(offlineSource).optional()
+    outputs.file nativeBuild.map { it.file('CMakeCache.txt') }
+    def arguments = [
+            '-S', nativeSource.asFile.absolutePath,
+            '-B', nativeBuild.get().asFile.absolutePath,
+            '-DCMAKE_BUILD_TYPE=Release',
+            // An empty override restores the pinned archive after an offline build.
+            "-DFETCHCONTENT_SOURCE_DIR_LITEHTML=${offlineSource.map { it.absolutePath }.getOrElse('')}".toString(),
+    ]
+    commandLine([cmake] + arguments)
+}
+
+def nativesCompile = tasks.register('nativesCompile', Exec) {
+    group = 'native'
+    description = 'Compiles the litehtml adapter for this host.'
+    dependsOn nativesConfigure
+    commandLine cmake, '--build', nativeBuild.get().asFile.absolutePath, '--config', 'Release'
+}
+
+def nativesBuild = tasks.register('nativesBuild', Exec) {
+    group = 'native'
+    description = 'Builds and installs the litehtml adapter and its upstream licence texts.'
+    dependsOn nativesCompile
+    commandLine cmake, '--install', nativeBuild.get().asFile.absolutePath,
+            '--config', 'Release', '--component', 'litehtml_adapter',
+            '--prefix', nativeInstall.get().asFile.absolutePath
+}
+
+def installedLibraryDir = providers.gradleProperty('goldberry.html.libdir').map { file(it) }
+def libraryDir = installedLibraryDir.orElse(nativeInstall.map { it.dir('lib').asFile })
+def artifactsDir = providers.gradleProperty('goldberry.html.artifactsDir').map { file(it) }
+def notices = ['gumbo-LICENSE.txt', 'litehtml-LICENSE.txt']
+def libraryName = { NativeTarget target -> target.library().replace('goldberry', 'goldberry_litehtml') }
+def requirements = { NativeTarget target -> [libraryName(target)] + notices }
+
+NativeTarget.ALL.each { target ->
+    def id = target.id()
+    tasks.register("nativesJar${target.taskSuffix()}", Jar) {
+        group = 'native'
+        description = "Packages the litehtml adapter as goldberry-html's natives-${id} classifier."
+        archiveBaseName = 'goldberry-html'
+        archiveClassifier = "natives-${id}"
+        destinationDirectory = layout.buildDirectory.dir('html-natives-jars')
+        manifest {
+            attributes('Automatic-Module-Name': "dev.goldberry.html.natives.${id.replace('-', '_')}")
+        }
+
+        def sourceDir = artifactsDir.isPresent()
+                ? artifactsDir.map { new File(it, id) }
+                : (id == hostTarget.id() ? libraryDir : null)
+        if (id == hostTarget.id() && !artifactsDir.isPresent() && !installedLibraryDir.isPresent()) {
+            dependsOn nativesBuild
+        }
+        if (sourceDir != null) {
+            from(sourceDir) {
+                include libraryName(target)
+                into "dev/goldberry/html/natives/${id}"
+            }
+            from(sourceDir) {
+                include notices
+                into 'META-INF'
+            }
+        }
+        doFirst {
+            def missing = requirements(target).findAll { sourceDir == null || !new File(sourceDir.get(), it).isFile() }
+            if (!missing.isEmpty()) {
+                throw new GradleException("Incomplete litehtml build for ${id}: missing ${missing.join(', ')}. " +
+                        "Run :optional:html:nativesBuild on ${id} or supply -Pgoldberry.html.artifactsDir.")
+            }
+        }
+    }
+}
+
+def hostNativesJar = tasks.named("nativesJar${hostTarget.taskSuffix()}")
+configurations.create('hostNativesJar') {
+    canBeConsumed = true
+    canBeResolved = false
+    description = 'The optional litehtml classifier jar for this host.'
+}
+artifacts {
+    add('hostNativesJar', hostNativesJar)
+}
+
+if (artifactsDir.isPresent()) {
+    def built = NativeTarget.ALL.findAll { target ->
+        requirements(target).every { new File(artifactsDir.get(), "${target.id()}/${it}").isFile() }
+    }
+    def missing = NativeTarget.ALL - built
+    if (!missing.isEmpty()) {
+        def message = "litehtml classifier artifacts missing for ${missing.collect { it.id() }.join(', ')}"
+        if (!project.version.toString().endsWith('-SNAPSHOT')) {
+            throw new GradleException(message)
+        }
+        logger.warn(message)
+    }
+    publishing.publications.withType(MavenPublication).configureEach { publication ->
+        built.each { target ->
+            publication.artifact(tasks.named("nativesJar${target.taskSuffix()}"))
+        }
+    }
+}
+
+tasks.named('test') {
+    useJUnitPlatform { excludeTags 'litehtml-natives-jar' }
+}
+
+def consumerModulePath = files(tasks.named('jar').flatMap { it.archiveFile }, configurations.runtimeClasspath)
+def testNativesJar = tasks.register('testNativesJar', Test) {
+    group = 'verification'
+    description = 'Loads the production litehtml adapter from its host classifier jar.'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath + files(hostNativesJar.flatMap { it.archiveFile })
+    systemProperty 'goldberry.html.classifierTest.target', hostTarget.id()
+    useJUnitPlatform { includeTags 'litehtml-natives-jar' }
+    inputs.files(consumerModulePath).withPropertyName('consumerModulePath')
+    doFirst {
+        systemProperty 'goldberry.html.classifierTest.modulePath', consumerModulePath.asPath
+        systemProperty 'goldberry.html.classifierTest.jar', hostNativesJar.get().archiveFile.get().asFile.absolutePath
+    }
+}
+def hostFiles = artifactsDir.map { new File(it, hostTarget.id()) }.orElse(libraryDir)
+if (requirements(hostTarget).every { new File(hostFiles.get(), it).isFile() }) {
+    tasks.named('check') { dependsOn testNativesJar }
+}
 

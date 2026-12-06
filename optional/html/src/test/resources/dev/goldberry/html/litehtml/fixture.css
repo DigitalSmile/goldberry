@@ -1,0 +1,50 @@
+html, body {
+  margin: 0;
+  background-color: #f7f9fc;
+  font-family: "Goldberry Probe";
+}
+
+.title {
+  position: absolute;
+  margin: 0;
+  left: 16px;
+  top: 12px;
+  font-size: 18px;
+  color: #102030;
+}
+
+.outer {
+  position: absolute;
+  left: 16px;
+  top: 48px;
+  width: 140px;
+  height: 76px;
+  border: 4px solid #264653;
+  border-radius: 20px;
+  background-color: #dce5ed;
+  overflow: hidden;
+}
+
+.inner {
+  margin-left: -8px;
+  margin-top: -8px;
+  width: 120px;
+  height: 76px;
+  border-radius: 20px;
+  overflow: hidden;
+}
+
+.inner img {
+  display: block;
+  width: 136px;
+  height: 92px;
+}
+
+.gradient {
+  position: absolute;
+  left: 16px;
+  top: 143px;
+  width: 200px;
+  height: 26px;
+  background-image: linear-gradient(90deg, #d04030 0%, #f0c050 50%, #2866d0 100%);
+}

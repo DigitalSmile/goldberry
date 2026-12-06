@@ -5,11 +5,10 @@
 side is the next frame: the editor writes one property and <code>html-view</code>
 follows it, which is all <code>bind=</code> means.</p>
 
-<p>There is <em>no engine</em> under this. The page is parsed into a tree of records
-and folded into <code>column</code>, <code>row</code>, <code>text</code> and
-<code>button</code> — the same widgets every control in this window is made of, under
-the same cascade. litehtml is what would buy real inline layout, and it is still
-waiting on a wider native paint surface.</p>
+<p>The live preview parses the page into a tree of records and folds it into
+<code>column</code>, <code>row</code>, <code>text</code> and <code>button</code>.
+Those widgets use the same cascade as the rest of the window. Open the offline
+preview to see a prepared document with litehtml layout when it is available.</p>
 
 <h2>Text, and what marks it</h2>
 

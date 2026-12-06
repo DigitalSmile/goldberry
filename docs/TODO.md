@@ -56,11 +56,13 @@ notifications, global shortcuts and GPU windows. [Desktop verification](gaps/gol
 - **Syntax highlighting.** Code fences retain their language and render in
   monospace. A highlighter could reach `goldberry-html` through a service.
   [Markdown guide](../book/src/components/content.md#what-it-does-not-do)
-- **Engine-backed HTML.** A native litehtml `document_container` would need
-  a C++ adapter drawing through `libgoldberry`. Check its virtual methods
-  against the exported gradients, clip stack and path operations before
-  widening the C surface. [Native module decision](../book/src/adr/0190-a-content-module-brings-its-own-natives.md) ·
-  [Current HTML view](../book/src/components/content.md#html-view)
+- **Engine-backed HTML classifiers.** The HTML module exposes the view and
+  packages the separate engine classifier. Collect the hosted verification
+  results for Linux AArch64, macOS AArch64 and Windows x64 before release.
+  [View decision](snapshot/adr/0777-engine-backed-html-is-an-explicit-view.md) ·
+  [Paint and resource contract](document-and-sound-plan.md#engine-backed-html-paint-and-resources) ·
+  [Platform classifier rehearsal](status.md#platform-classifier-rehearsal) ·
+  [Native content decision](../book/src/adr/0190-a-content-module-brings-its-own-natives.md)
 - **Core UI sound effects.** Design the short-effect API using the SDL audio
   path that Media already uses. [ADR-0462](../book/src/adr/0462-media-audio-leaves-through-a-sink-and-sdl.md)
 - **Terminal and plotting.** A terminal needs a PTY capability backed by
@@ -152,6 +154,68 @@ picker. [ADR-0440](../book/src/adr/0440-the-accessibility-bridge-is-on-hold-and-
 
 Kept rather than deleted: each is a trap somebody hit, and the reasoning that got
 out of it is usually worth more than the fact that it is fixed.
+
+- **Engine-backed HTML promotion.** `HtmlLayoutView` is the opt-in Java
+  pane in `goldberry-html`. Showcase's HTML screen opens a prepared offline
+  document and selects `HtmlView` when the classifier is absent.
+  [Promotion evidence](status.md#engine-backed-html-promotion)
+
+- **Litehtml prepared images.** The private view resolves original names on
+  the layout worker, shares each prepared image between layout and paint,
+  and handles missing image text and background layers.
+  [Prepared-image evidence](status.md#prepared-images)
+
+- **Litehtml rounded overflow hits.** Pointer tests reuse the paint path and
+  check nested corners, padding, overlap and floated content. The hit test
+  allows an exposed lower link and honors the rounded owner's own hit
+  surface. [Rounded overflow evidence](status.md#rounded-overflow-hits)
+
+- **Litehtml pointer hits and private limits.** The retained layout resolves
+  rectangular overflow and CSS stacking, and the UI discards hits from a
+  superseded layout. The report, article and invoice checks exercise retained
+  layout, viewport and input budgets, and unsupported paint behavior.
+  [Pointer and paint evidence](status.md#pointer-hits-and-private-limits)
+
+- **Mounted litehtml pane.** The private view measures a pane independently
+  of the window. Mounted state owns the layout worker, discards stale snapshots
+  after replacement and unmount, and closes the native document on its owner.
+  [Pane evidence](status.md#mounted-document-pane)
+
+- **Litehtml document semantics.** The projection accepts a page with no
+  landmarks and follows nested landmarks in document order. A retained
+  layout assigns stable IDs to links and headings even when the document
+  omits or repeats author IDs. [Projection checks](status.md#document-semantic-identities)
+
+- **Retained litehtml application on Linux.** The named view presents an
+  offline document and a responsive resize through the private classifier.
+  Its native document stays on one worker, which provides the raster and
+  current hit regions together. Both the JVM and Native Image view passed
+  the resize check. [Rehearsal evidence](status.md#retained-application-view)
+
+- **Litehtml keyboard and Linux packaging rehearsal.** A keyed link retained
+  focus across snapshot replacement in the toolkit's semantics tree. A named
+  consumer loaded the private adapter from a Linux x64 classifier.
+  [Keyboard check](status.md#keyboard-focus-projection) ·
+  [Classifier evidence](status.md#linux-x64-classifier-rehearsal)
+
+- **Litehtml link geometry and semantic order.** The offline interaction
+  probe verified actual link activations, wrapped-link gaps, stale hit
+  points and stable names after retained resize.
+  [Probe evidence](status.md#links-and-semantics-after-resize)
+
+- **Repeated litehtml font measurements.** The bounded document-local width
+  memo reduced synchronous width requests on the report, mixed-language
+  article and invoice with identical pixels at both viewport sizes.
+  [Profile and test evidence](status.md#text-width-profile)
+
+- **Batched litehtml drawing comparison.** Both modes produced identical
+  pixels at two viewport sizes. The report measured first-render and resize
+  timing, paint traffic and Java allocation with per-command callbacks and
+  one batch per frame. [Benchmark evidence](status.md#batch-benchmark)
+
+- **Litehtml paint probe.** The opt-in fixture uses Goldberry's existing
+  rasterizer for text, images, a border, a three-stop gradient and two nested
+  rounded clips. [Probe evidence](status.md#engine-backed-html-probe)
 
 - **Package granularity and CI test fixtures.** Split internal code by
   responsibility and fixed the timing assumptions in both hosted HTTP failures.

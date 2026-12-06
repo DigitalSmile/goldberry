@@ -121,6 +121,17 @@ optional `goldberry-vector`, which an application adds by name.
 Each natives jar carries a `vector-NOTICE.txt` under `META-INF/` naming the
 commit that was built.
 
+## Statically linked into `goldberry_litehtml`, in `goldberry-html`'s `natives-<target>` classifiers
+
+Applications add a classifier to use the optional HTML layout engine. The
+classifier carries `META-INF/litehtml-LICENSE.txt` and
+`META-INF/gumbo-LICENSE.txt`.
+
+| Component | Licence | Upstream | Notes |
+|---|---|---|---|
+| [litehtml](licenses/litehtml.txt) | BSD-3-Clause | <https://github.com/litehtml/litehtml> | HTML and CSS layout, pinned to v0.10 |
+| [Gumbo](licenses/gumbo.txt) | Apache-2.0 | <https://github.com/google/gumbo-parser> | HTML parser bundled with litehtml v0.10 |
+
 ## Embedded in the published jars
 
 | Component | Licence | Upstream | Notes |
@@ -185,5 +196,5 @@ for completeness, not obligation.
    not from memory. Copyright lines are part of the licence.
 3. If it ships in a published artifact (linked, statically or dynamically, or
    embedded), add it to `NOTICE`. `NoticeDisclosureTest` in `build-logic`
-   fails when a row of the first three tables is not named there.
+   checks that every component in the redistributed sections is named there.
 4. Run `./gradlew checkLicenses`.

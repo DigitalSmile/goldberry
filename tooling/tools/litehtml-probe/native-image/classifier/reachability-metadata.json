@@ -1,0 +1,19 @@
+{
+  "foreign": {
+    "downcalls": [
+      { "returnType": "jint", "parameterTypes": ["void*", "void*", "jint", "jint", "void*"] }
+    ],
+    "upcalls": [
+      { "returnType": "jdouble", "parameterTypes": ["void*", "jlong"] }
+    ]
+  },
+  "reflection": [
+    {
+      "type": "dev.goldberry.rehearsal.litehtml.ClassifierProbe$FontCallbacks",
+      "methods": [{ "name": "exchange", "parameterTypes": ["java.lang.foreign.MemorySegment", "long"] }]
+    }
+  ],
+  "resources": [
+    { "glob": "dev/goldberry/html/natives/linux-x64/libgoldberry_litehtml_probe.so" }
+  ]
+}

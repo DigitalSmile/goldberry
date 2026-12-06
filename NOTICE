@@ -80,5 +80,14 @@ libgoldberry-vector, STATICALLY LINKS:
 Each natives jar carries META-INF/vector-NOTICE.txt naming the commit that was
 built.
 
+The HTML layout engine ships in goldberry-html's optional natives-<target>
+classifier jars. The goldberry_litehtml library STATICALLY LINKS:
+
+  litehtml       BSD-3-Clause      https://github.com/litehtml/litehtml
+  Gumbo          Apache-2.0        https://github.com/google/gumbo-parser   (inside litehtml)
+
+Each HTML natives jar carries META-INF/litehtml-LICENSE.txt and
+META-INF/gumbo-LICENSE.txt.
+
 Full licence texts and per-component attribution are in THIRD-PARTY-NOTICES.md
 and the licenses/ directory.

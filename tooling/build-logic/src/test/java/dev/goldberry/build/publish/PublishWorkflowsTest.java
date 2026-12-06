@@ -81,9 +81,11 @@ class PublishWorkflowsTest {
                 () -> assertTrue(text.contains("uses: ./.github/workflows/media.yml")),
                 // libgoldberry-vector for goldberry-vector's.
                 () -> assertTrue(text.contains("uses: ./.github/workflows/vector.yml")),
-                () -> assertTrue(text.contains("needs: [linux, windows, macos, media, vector]")),
+                () -> assertTrue(text.contains("uses: ./.github/workflows/html.yml")),
+                () -> assertTrue(text.contains("needs: [linux, windows, macos, media, vector, html]")),
                 () -> assertTrue(text.contains("-Pgoldberry.media.artifactsDir=")),
                 () -> assertTrue(text.contains("-Pgoldberry.vector.artifactsDir=")),
+                () -> assertTrue(text.contains("-Pgoldberry.html.artifactsDir=")),
                 () -> assertTrue(text.contains("publishToMavenCentral")));
     }
 
@@ -97,6 +99,7 @@ class PublishWorkflowsTest {
                 () -> assertTrue(text.contains("native/gradle-plugin/build/libs/gradle-plugin-*.jar")),
                 () -> assertTrue(text.contains("optional/media/build/media-natives-jars/goldberry-media-natives-*.jar")),
                 () -> assertTrue(text.contains("optional/vector/build/vector-natives-jars/goldberry-vector-natives-*.jar")),
+                () -> assertTrue(text.contains("optional/html/build/html-natives-jars/goldberry-html-*-natives-*.jar")),
                 () -> assertTrue(text.contains("**/build/publications/*/pom-default.xml")));
     }
 

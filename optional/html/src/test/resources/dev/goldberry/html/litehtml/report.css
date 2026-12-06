@@ -1,0 +1,103 @@
+html, body {
+  margin: 0;
+  background-color: #edf2f6;
+  color: #17283a;
+  font: 14px "Goldberry Probe";
+}
+
+.heading {
+  position: relative;
+  padding: 18px 150px 14px 24px;
+  background-image: linear-gradient(90deg, #19334a 0%, #274d61 60%, #326b77 100%);
+  color: #ffffff;
+}
+
+.headline {
+  margin: 0 0 6px;
+  font-size: 24px;
+}
+
+.status {
+  position: absolute;
+  right: 18px;
+  top: 14px;
+  width: 106px;
+  padding: 4px 8px;
+  background-color: #25756a;
+  color: #ffffff;
+}
+
+@media (max-width: 500px) {
+  .status {
+    background-color: #27558a;
+  }
+}
+
+.heading p {
+  margin: 0;
+  line-height: 20px;
+}
+
+.report {
+  margin: 14px 20px;
+}
+
+.summary, .entry {
+  margin: 0 0 10px;
+  padding: 10px 12px;
+  border: 1px solid #bdcbd5;
+  background-color: #ffffff;
+}
+
+.summary {
+  position: relative;
+  padding-right: 158px;
+  min-height: 76px;
+}
+
+.figure {
+  position: absolute;
+  right: 12px;
+  top: 10px;
+  width: 120px;
+  height: 66px;
+  border: 3px solid #264653;
+  border-radius: 14px;
+  background-color: #dce5ed;
+  overflow: hidden;
+}
+
+.figure-inner {
+  margin-left: -5px;
+  margin-top: -6px;
+  width: 110px;
+  height: 60px;
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+.figure img {
+  display: block;
+  width: 124px;
+  height: 76px;
+}
+
+.report h2 {
+  margin: 0 0 4px;
+  font-size: 17px;
+  color: #224b62;
+}
+
+.report p {
+  margin: 0 0 4px;
+  line-height: 18px;
+}
+
+.report .detail {
+  margin-bottom: 0;
+  color: #40596c;
+}
+
+.entry.alt {
+  background-color: #f5fafc;
+}

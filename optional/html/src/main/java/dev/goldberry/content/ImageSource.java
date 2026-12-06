@@ -45,10 +45,11 @@ public interface ImageSource {
 
     /// The image `src` names, or null when this source does not have one.
     ///
-    /// Called during a **build**, so it must not block: a source that fetches over a
-    /// network returns null the first time, starts its own work, and sets a property
-    /// the view is bound to — which makes the image arrive on a later frame the same
-    /// way every other value does.
+    /// The widget-backed document views call during a build. The engine-backed
+    /// [dev.goldberry.html.view.HtmlLayoutView] calls on its layout worker and caches
+    /// results, including misses, for the retained document. Return a prepared image
+    /// without blocking. To refresh resources in the engine-backed view, replace the
+    /// resolver.
     ///
     /// @param src the image source supplied by the document model
     @Nullable

@@ -54,7 +54,13 @@ public final class ClassifierJar {
     /// @param resource an absolute resource name, leading slash and all
     public static @Nullable InputStream open(NativePlatform platform, String resource) {
         Objects.requireNonNull(platform, "platform");
+        return open(resource, platform.moduleName());
+    }
+
+    /// Opens a resource from a classifier whose module name is supplied by its owning library.
+    public static @Nullable InputStream open(String resource, String module) {
         Objects.requireNonNull(resource, "resource");
+        Objects.requireNonNull(module, "module");
         if (!resource.startsWith("/")) {
             throw new IllegalArgumentException("a classifier resource is absolute, not " + resource);
         }
@@ -69,7 +75,7 @@ public final class ClassifierJar {
         if (loaded != null) {
             return loaded;
         }
-        return fromModulePath(System.getProperty("jdk.module.path"), platform.moduleName(), relative);
+        return fromModulePath(System.getProperty("jdk.module.path"), module, relative);
     }
 
     /// `resource` from the module called `module` on `modulePath`, or null.

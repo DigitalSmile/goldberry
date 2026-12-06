@@ -244,7 +244,7 @@ capture		Capture	goldberry-mic records the system's microphones and goldberry-ca
 capture	capture-microphone	Microphone	A recording is a sample source, and level-meter, spectrum-view and waveform-view draw any source. Pick a microphone, or the test tone where there is none, start it, and record a throwaway clip to play back.
 capture	capture-camera	Camera	A camera is a picture source, and camera-view draws one with what to say while there is no picture. Pick a camera and a mode, or the test card where there is none, start it, and record a throwaway clip to play back.
 markdown		Markdown	A Markdown document drawn as ordinary widgets under the theme. Type on the left and the right follows, because both sides are one property. Press a link or tick a box, and drag across the text to select it.
-html		HTML	An HTML page parsed in Java and drawn with the same widgets as Markdown, so it follows the theme. Type on the left and the page follows. Press a link, and the line above the page says what the application was handed.
+html		HTML	Edit HTML on the left and see the themed widget preview on the right. Open the offline preview to try the optional HTML layout engine.
 web		Web view	A real web page in the window, drawn by the desktop's own engine over the widget's box. Type an address and press Go, load the page that calls into Java, or open a dialog and watch the page stand aside for it.
 input		Input	Pointer, wheel and keyboard events go through one router that remembers who is hovered, pressed and focused. Each pad here reports what it is told.
 input	input-travel	How an event travels	A press goes down through every ancestor (capture), reaches the deepest box (target), then climbs back up (bubble). consume() stops it at any step.

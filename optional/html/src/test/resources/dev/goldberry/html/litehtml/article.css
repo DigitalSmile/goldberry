@@ -1,0 +1,75 @@
+html, body {
+  margin: 0;
+  background-color: #f3efe9;
+  color: #252337;
+  font: 15px "Goldberry Probe";
+}
+
+.heading {
+  position: relative;
+  padding: 18px 150px 14px 28px;
+  background-image: linear-gradient(90deg, #332751 0%, #555183 60%, #706392 100%);
+  color: #ffffff;
+}
+
+.status {
+  position: absolute;
+  right: 18px;
+  top: 14px;
+  width: 106px;
+  padding: 4px 8px;
+  background-color: #25756a;
+}
+
+.heading h1 {
+  margin: 0 0 7px;
+  font-size: 26px;
+}
+
+.heading .lead {
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.article {
+  max-width: 670px;
+  margin: 16px auto;
+  padding: 16px 24px;
+  background-color: #ffffff;
+  border: 1px solid #d6ccd9;
+}
+
+.article h2 {
+  margin: 15px 0 5px;
+  font-size: 18px;
+  color: #3e325c;
+}
+
+.article p {
+  margin: 0 0 9px;
+  line-height: 21px;
+}
+
+.article .tip {
+  padding: 8px 10px;
+  border: 1px solid #d8cce4;
+  border-radius: 6px;
+  background-color: #f4eff9;
+  font-size: 14px;
+}
+
+.article .control {
+  background-color: #eee8f5;
+  font-size: 14px;
+}
+
+@media (max-width: 500px) {
+  .status {
+    background-color: #27558a;
+  }
+
+  .article h2 {
+    font-size: 16px;
+  }
+}

@@ -168,6 +168,10 @@ module dev.goldberry.natives {
             dev.goldberry.html;
     exports dev.goldberry.natives.md4c.enums to
             dev.goldberry.html;
+
+    /// Platform and classifier discovery for the separately shipped HTML engine.
+    exports dev.goldberry.natives to dev.goldberry.html;
+
     /// SDL's audio streams, exported to `:optional:media` and `:optional:mic` and to nobody else.
     ///
     /// The toolkit plays and records no audio itself, and SDL, already linked
