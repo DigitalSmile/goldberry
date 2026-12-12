@@ -18,6 +18,9 @@ decisions.
 
 ## Current development
 
+- **Shared Java CI trial.** A GitHub-hosted Ubuntu runner prepares the Java
+  artifacts for four platform verifiers. Each verifier waits for its own
+  native build. [Trial and acceptance criteria](verification.md#shared-java-ci-trial)
 - **December 12 CI.** The Gradle plugin declares its execution task's
   cache policy and checks hosted executable permissions with named masks.
   The renderer reuses inline formulas across unchanged Markdown frames.
@@ -61,6 +64,12 @@ decisions.
   text area keeps its position after a wheel or scrollbar movement.
   [ADR-0793](snapshot/adr/0793-word-edits-preserve-whole-graphemes.md) ·
   [Verification](verification.md#unicode-editing-and-text-area-scrolling)
+- **Form values and controls.** Code completion follows the current type
+  and length. Date ranges accept custom separators, time keys stay on visible
+  wheels and validation failures require messages. Free text stays visible
+  in selects and the knob's wheel follows its keyboard steps.
+  [ADR-0794](snapshot/adr/0794-code-completion-belongs-to-the-edit.md) ·
+  [Verification](verification.md#form-values-and-controls)
 - **TeX formulas.** `goldberry-math` provides `math-view` and inline formulas
   in opt-in Markdown. Showcase's Markdown screen exercises both forms.
   [Guide draft](snapshot/math.md) · [Verification](verification.md#tex-formulas-and-markdown)

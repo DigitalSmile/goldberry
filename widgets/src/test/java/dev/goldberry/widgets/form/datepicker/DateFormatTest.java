@@ -3,11 +3,13 @@ package dev.goldberry.widgets.form.datepicker;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.FormatStyle;
+import java.util.List;
 import java.util.Locale;
 
 import org.junit.jupiter.api.DisplayName;
@@ -77,6 +79,26 @@ class DateFormatTest {
             assertEquals("2026-09-08 – 2026-09-21", ISO.format(range));
         }
 
+        @Test
+        @DisplayName("a custom separator round-trips alongside the usual typed spellings")
+        void customSeparator() {
+            var range = DateSelection.range(day(8), day(21));
+            for (var separator : List.of(" / ", "..", "-")) {
+                var format = new DateFormat(DateTimeFormatter.ISO_LOCAL_DATE, separator);
+                assertEquals(range, format.parse(format.format(range), DateSelection.Mode.RANGE), separator);
+                assertEquals(range, format.parse(ISO.format(range), DateSelection.Mode.RANGE));
+                assertEquals(range, format.parse("2026-09-08 to 2026-09-21", DateSelection.Mode.RANGE));
+                assertNull(format.parse("2026-09-08 extra" + separator + "2026-09-21", DateSelection.Mode.RANGE));
+                assertEquals(DateSelection.range(day(8), null), format.parse("2026-09-08", DateSelection.Mode.RANGE));
+            }
+        }
+
+        @Test
+        @DisplayName("a range needs a nonempty separator")
+        void emptySeparator() {
+            assertThrows(IllegalArgumentException.class, () -> new DateFormat(DateTimeFormatter.ISO_LOCAL_DATE, ""));
+        }
+
         /// Parsing is looser than formatting on purpose: a plain hyphen is what a
         /// keyboard has.
         @Test
@@ -103,8 +125,6 @@ class DateFormatTest {
             assertNull(half.last());
         }
 
-        /// The separator cannot be a bare hyphen, because a hyphen is inside an
-        /// ISO date — this is the case that says so.
         @Test
         @DisplayName("a single ISO date is not mistaken for a range")
         void notSplitOnItsOwnHyphens() {

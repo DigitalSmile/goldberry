@@ -49,24 +49,25 @@ public interface Validator<T> {
 
     /// The outcome — valid, or a message saying what is wrong.
     ///
-    /// @param message what to show, or null when the value is acceptable
+    /// @param message a nonblank reason for rejection, or null for success
     record Result(@Nullable String message) {
 
         /// Nothing wrong.
         public static final Result VALID = new Result(null);
+
+        /// @throws IllegalArgumentException if a failure message is blank
+        public Result {
+            if (message != null && message.isBlank()) {
+                throw new IllegalArgumentException("a validation failure needs a nonblank message");
+            }
+        }
 
         /// A failure with `message` on it.
         ///
         /// @throws IllegalArgumentException if the message is blank, because a
         ///         failure nobody can read is [#VALID] with a red border
         public static Result invalid(String message) {
-            Objects.requireNonNull(message, "message");
-            if (message.isBlank()) {
-                throw new IllegalArgumentException(
-                        "an invalid result has to say what is wrong; a blank message is a field"
-                                + " that goes red and does not say why");
-            }
-            return new Result(message);
+            return new Result(Objects.requireNonNull(message, "message"));
         }
 
         /// Whether the value passed.

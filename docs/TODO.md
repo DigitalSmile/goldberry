@@ -7,12 +7,16 @@ Resolved entries move to [Answered](#answered).
 ## December 12 audit
 
 The [audit tracker](ponytail-audit.md#progress) lists the open findings and
-completed batches. Next are findings 32–38 on range separators, code fields,
-time precision, validation, free text and knob steps.
-[Completed checks](verification.md#unicode-editing-and-text-area-scrolling)
+completed batches. Next are findings 39–42 on hosted executable archives,
+generated setters, widget factories and model inheritance.
+[Completed checks](verification.md#form-values-and-controls)
 
 ## Downstream gaps
 
+- **Shared Java CI trial.** Compare time to the last platform check and total
+  runner-minutes with Snapshot on the same revision. Check the four platform
+  reports and the packaged classifiers before deciding whether to adopt it.
+  [Run the trial](verification.md#shared-java-ci-trial)
 - **Gradle and IDE plugins.** Verify portable JVM distributions and host
   executables across the runner matrix. Verify collection from live hosted
   builders. Publish the application and weave markers from
@@ -143,6 +147,12 @@ out of it is usually worth more than the fact that it is fixed.
   preserve whole characters. Scrolling a focused text area keeps the chosen
   view until the next caret move or edit.
   [Verification](verification.md#unicode-editing-and-text-area-scrolling)
+
+- **December 12 audit, findings 32–38.** Date ranges read custom separators.
+  Code fields and time wheels follow their current configuration. Validators
+  reject blank failure messages, free-text selects display custom values and
+  knob wheels reach the same first step as arrow keys.
+  [Verification](verification.md#form-values-and-controls)
 
 - **Gradle plugin publication rehearsal.** Both marker POMs select one
   versioned implementation jar with its sources and Javadoc. The rehearsal

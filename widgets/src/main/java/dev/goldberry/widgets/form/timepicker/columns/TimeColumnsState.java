@@ -47,6 +47,7 @@ final class TimeColumnsState extends State<TimeColumns> implements TimeColumnsBo
     @Override
     protected void didUpdateWidget(TimeColumns previous) {
         super.didUpdateWidget(previous);
+        column = Math.min(column, widget().precision().columns() - 1);
         var wanted = widget().shown();
         if (!wanted.equals(shown)) {
             shown = wanted;

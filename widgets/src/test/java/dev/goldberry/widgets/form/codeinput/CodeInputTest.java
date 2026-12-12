@@ -268,10 +268,64 @@ class CodeInputTest {
             assertEquals(List.of("123456"), completed);
         }
 
-        /// The flag exists for this: a full field rebuilt, or typed into again,
-        /// must not submit the form a second time.
         @Test
-        @DisplayName("and not again while it stays full")
+        @DisplayName("adding boxes lets the next fill complete again without reporting the resize")
+        void completeAfterGrowth() {
+            var changes = new ArrayList<String>();
+            var completed = new ArrayList<String>();
+            var input = new CodeInput(4, changes::add).onComplete(completed::add);
+            var tree = mounted(input);
+            focus(tree, true);
+            type(tree, "1234");
+
+            tree.update(input.length(6));
+            render(tree);
+            type(tree, "56");
+
+            assertEquals(List.of("1234", "123456"), changes);
+            assertEquals(List.of("1234", "123456"), completed);
+        }
+
+        @Test
+        @DisplayName("switching to digits silently keeps only digits and completes with the filtered code")
+        void filterAfterTypeChange() {
+            var changes = new ArrayList<String>();
+            var completed = new ArrayList<String>();
+            var input = new CodeInput(4, changes::add).type(CodeType.ALNUM).onComplete(completed::add);
+            var tree = mounted(input);
+            focus(tree, true);
+            type(tree, "A2B");
+
+            tree.update(input.type(CodeType.DIGITS));
+            render(tree);
+            assertEquals("2", held(tree));
+            type(tree, "1");
+            type(tree, "34");
+
+            assertEquals(List.of("A2B", "21", "2134"), changes);
+            assertEquals(List.of("2134"), completed);
+        }
+
+        @Test
+        @DisplayName("shrinking and switching type filters before truncating without submitting")
+        void filterBeforeShrink() {
+            var changes = new ArrayList<String>();
+            var completed = new ArrayList<String>();
+            var input = new CodeInput(6, changes::add).type(CodeType.ALNUM).onComplete(completed::add);
+            var tree = mounted(input);
+            focus(tree, true);
+            type(tree, "A1B23");
+
+            tree.update(input.type(CodeType.DIGITS).length(3));
+            render(tree);
+
+            assertEquals("123", held(tree));
+            assertEquals(List.of("A1B23"), changes);
+            assertEquals(List.of(), completed);
+        }
+
+        @Test
+        @DisplayName("complete does not fire again while the field stays full")
         void completeOnce() {
             var completed = new ArrayList<String>();
             var tree = mounted(new CodeInput().onComplete(completed::add));

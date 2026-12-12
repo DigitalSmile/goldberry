@@ -33,30 +33,29 @@ final class CodeInputState extends State<CodeInput> implements CodeEditor {
     /// which is every keystroke.
     private String lastOffered = "";
 
-    /// Whether the last edit left every box filled.
-    ///
-    /// What makes `complete` fire on the edit that filled the last box rather
-    /// than on every keystroke into a full field. A `Backspace` sets it back, so
-    /// a code corrected and retyped completes twice, which is right: it is two
-    /// codes.
-    private boolean completed;
-
     @Override
     protected void initState() {
         super.initState();
         var input = widget();
         lastOffered = input.resolved();
         edit = CodeEdit.empty(input.length()).type(lastOffered, input.type());
-        completed = edit.isComplete();
+    }
+
+    @Override
+    protected void didUpdateWidget(CodeInput previous) {
+        super.didUpdateWidget(previous);
+        var input = widget();
+        if (input.type() != previous.type()) {
+            // Filter before shrinking so a rejected character never displaces a valid one.
+            edit = edit.withValue(edit.value(), input.type());
+        }
+        edit = edit.resized(input.length());
     }
 
     @Override
     public Widget build(BuildContext context) {
         host = context.host().orElse(null);
         var input = widget();
-        // Before `follow`, because a length that changed is a different set of
-        // boxes for the same code and `follow` compares against what is held.
-        edit = edit.resized(input.length());
         follow(input);
         return new CodeField(
                 edit, input.mask(), focused && !input.disabled(), input.disabled(), input.attributes(), this);
@@ -82,9 +81,6 @@ final class CodeInputState extends State<CodeInput> implements CodeEditor {
             return;
         }
         edit = edit.withValue(value, input.type());
-        // A code the application set is a code nobody typed, so the next fill of
-        // the last box is still the first one worth reporting.
-        completed = edit.isComplete();
     }
 
     // --- CodeEditor -----------------------------------------------------------
@@ -145,6 +141,7 @@ final class CodeInputState extends State<CodeInput> implements CodeEditor {
         if (next.equals(edit)) {
             return false;
         }
+        var completes = !edit.isComplete() && next.isComplete();
         setState(() -> edit = next);
         var onChange = widget().onChange();
         if (onChange != null) {
@@ -152,14 +149,12 @@ final class CodeInputState extends State<CodeInput> implements CodeEditor {
         }
         // After `change`, so an application that reads its model in `complete`
         // reads the code that completed it rather than the one before.
-        var full = next.isComplete();
-        if (full && !completed) {
+        if (completes) {
             var onComplete = widget().onComplete();
             if (onComplete != null) {
                 onComplete.accept(next.value());
             }
         }
-        completed = full;
         return true;
     }
 }

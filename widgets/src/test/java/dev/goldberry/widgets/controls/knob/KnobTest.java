@@ -352,6 +352,18 @@ class KnobTest {
             assertEquals(35.0, wheeled(new Knob(0, 100, 50, 5, null), 3).getFirst(), 1e-9);
         }
 
+        @Test
+        @DisplayName("a wheel starting between steps counts the nearest step in its direction first")
+        void offGrid() {
+            var maximum = new Knob(0, 10, 10, 3, null);
+            assertEquals(List.of(9.0), wheeled(maximum, 1));
+            assertEquals(List.of(6.0), wheeled(maximum, 2));
+
+            var middle = new Knob(0, 10, 5, 3, null);
+            assertEquals(List.of(6.0), wheeled(middle, -0.3f));
+            assertEquals(List.of(9.0), wheeled(middle, -2));
+        }
+
         /// A continuous knob has no grid to round to, so the fraction survives —
         /// which is the half of the touchpad behaviour that was always right.
         @Test

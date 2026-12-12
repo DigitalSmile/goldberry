@@ -1,5 +1,7 @@
 package dev.goldberry.widgets.form.datepicker;
 
+import java.text.ParsePosition;
+import java.time.DateTimeException;
 import java.time.LocalDate;
 import java.time.chrono.IsoChronology;
 import java.time.format.DateTimeFormatter;
@@ -21,38 +23,25 @@ import dev.goldberry.widgets.panel.calendar.DateSelection;
 /// locale's short date order and separators, requires a full year and rejects
 /// impossible dates. A supplied formatter keeps its own resolution rules.
 ///
-/// ## The one syntax this does invent, and why it had to
-///
-/// A range has two dates and something between them, and no locale service
-/// answers "how does this language join two dates". A
-/// `date-picker range=#true` selects a pair and reports it as one value, so
-/// the pair has to be one string in one field, and something has to separate
-/// them.
-///
-/// It is an **en dash with spaces** — `1 Sep 2026 – 21 Sep 2026` — which is what
-/// a range is typeset as in English and is not a character any locale's date
-/// format contains. Parsing is looser than formatting, and deliberately: a plain
-/// hyphen is accepted too, because it is what a keyboard has. That looseness is
-/// the reason the separator cannot be a hyphen on its own — `9-1-2026` is a date
-/// in some locales, and a separator that could also be inside a date is one that
-/// makes a range unparseable.
+/// A range uses [#RANGE_SEPARATOR] by default. The parser tries the configured
+/// separator first, then accepts the usual dash and `to` spellings as well.
 ///
 /// Read more: [Fields and forms](https://goldberry.dev/docs/components/forms.html#date-picker).
 ///
 /// @param formatter how a single date is written and read
-/// @param separator what joins the two dates of a range
+/// @param separator nonempty literal text joining the dates of a range
 public record DateFormat(DateTimeFormatter formatter, String separator) {
 
     /// What a range is written with — see the class note.
     public static final String RANGE_SEPARATOR = " – ";
 
-    /// The spellings of [#RANGE_SEPARATOR] a user may type, longest first so that
-    /// a spaced dash is not split on its own dash.
-    private static final List<String> ACCEPTED_SEPARATORS = List.of(" – ", " - ", "–", " to ");
-
+    /// @throws IllegalArgumentException if the separator is empty
     public DateFormat {
         Objects.requireNonNull(formatter, "formatter");
         Objects.requireNonNull(separator, "separator");
+        if (separator.isEmpty()) {
+            throw new IllegalArgumentException("a date range needs a nonempty separator");
+        }
     }
 
     /// The locale's short date with a full ISO year, so reopening the grid
@@ -103,22 +92,29 @@ public record DateFormat(DateTimeFormatter formatter, String separator) {
             var date = parseDate(trimmed);
             return date == null ? null : new DateSelection(mode, List.of(date));
         }
-        for (var candidate : ACCEPTED_SEPARATORS) {
-            var at = trimmed.indexOf(candidate);
-            if (at <= 0) {
+        // The separator may also occur inside a date, as in an ISO date joined with a hyphen.
+        var cursor = new ParsePosition(0);
+        LocalDate start;
+        try {
+            start = LocalDate.from(formatter.parse(trimmed, cursor));
+        } catch (DateTimeException refused) {
+            return null;
+        }
+        if (cursor.getIndex() == trimmed.length()) {
+            return DateSelection.range(start, null);
+        }
+        var rest = trimmed.substring(cursor.getIndex());
+        for (var candidate : List.of(separator, " - ", "–", " to ")) {
+            var at = rest.indexOf(candidate);
+            if (at < 0 || !rest.substring(0, at).isBlank()) {
                 continue;
             }
-            var start = parseDate(trimmed.substring(0, at).trim());
-            var end = parseDate(trimmed.substring(at + candidate.length()).trim());
-            if (start != null && end != null) {
+            var end = parseDate(rest.substring(at + candidate.length()).trim());
+            if (end != null) {
                 return DateSelection.range(start, end);
             }
         }
-        // A range field holding one date is a range half chosen, which is a real
-        // state: it is what the field says between the two presses in the grid,
-        // and refusing it would make the first half of a typed range vanish.
-        var single = parseDate(trimmed);
-        return single == null ? null : DateSelection.range(single, null);
+        return null;
     }
 
     private @Nullable LocalDate parseDate(String text) {

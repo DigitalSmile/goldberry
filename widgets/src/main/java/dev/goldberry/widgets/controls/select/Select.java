@@ -100,9 +100,8 @@ import dev.goldberry.widgets.markup.Wiring;
 /// @param source      `bind=` — read-only, so this control cannot write to the
 ///                    model even by accident
 /// @param onChange    what to tell the application, given the picked value
-/// @param placeholder what the closed control reads when nothing is selected.
-///                    Empty for a blank field, which is what a select with a
-///                    value it does not recognise falls back to
+/// @param placeholder what the field shows when it has no selected label or
+///                    accepted free text. Defaults to an empty string
 /// @param multiple    `multiple=#true` — the selection is a *set*, drawn as
 ///                    chips in the closed control. See [#resolvedAll()]
 /// @param autocomplete `autocomplete=#true` — the closed control becomes an
@@ -456,19 +455,23 @@ public record Select(
         return null;
     }
 
-    /// What the closed control reads: the selected option's label, or the
-    /// placeholder.
-    ///
-    /// The label and not the value, because they are different words on purpose —
-    /// `option value="nord-dark" "Nord Dark"` exists so that a model can hold a
-    /// key and a user can read a name.
+    /// The selected label, an unmatched free-text value, or the placeholder.
     public String label() {
+        return labelOr(placeholder);
+    }
+
+    /// The editor supplies an empty fallback because it draws its own placeholder.
+    String labelOr(String fallback) {
         if (isTree()) {
             var found = treeLabel();
-            return found == null ? placeholder : found;
+            return found == null ? fallback : found;
         }
         var option = selected();
-        return option == null ? placeholder : option.label();
+        if (option != null) {
+            return option.label();
+        }
+        var custom = autocomplete && free ? resolved() : null;
+        return custom == null || custom.isEmpty() ? fallback : custom;
     }
 
     @Override

@@ -15,3 +15,8 @@
   Expand stored two-digit years using the application's intended century.
   Built-in date and time formats reject impossible days and hour 24. Supply
   a Java formatter to retain custom parsing rules.
+
+- The `DateFormat` constructor rejects an empty range separator. Supply a
+  nonempty separator or use `DateFormat.of(formatter)` for the default.
+  The `Validator.Result` constructor rejects blank failure messages. Return
+  `Validator.Result.VALID` for success or supply a reason the field can show.

@@ -1,0 +1,59 @@
+// Used only by the dispatchable CI trial. The included build bootstraps Gradle on each host.
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+
+gradle.projectsEvaluated {
+    if (gradle.parent != null) return
+    def root = gradle.rootProject
+    def projects = root.subprojects.findAll { it.plugins.hasPlugin('java') }
+
+    if (root.hasProperty('trialSharedJava')) {
+        // Keep each host's Test/JavaExec configuration, including its JVM flags and native inputs.
+        // Excluding the producer tasks also prunes downloads and generators feeding their outputs.
+        def supplied = ['compileJava', 'processResources', 'compileTestJava', 'processTestResources',
+                        'compileTestFixturesJava', 'processTestFixturesResources', 'testFixturesJar',
+                        'weaveCatalog', 'weaveTestCatalog']
+        def woven = Boolean.parseBoolean(root.providers.gradleProperty('goldberry.nativeImage').orNull)
+        if (!woven) supplied.add('jar')
+        def exclusions = projects.collectMany { p ->
+            p.tasks.names.intersect(supplied).collect { name -> "${p.path}:$name".toString() }
+        }
+        gradle.startParameter.excludedTaskNames += exclusions
+        return
+    }
+
+    root.tasks.register('trialJavaBundle', Zip) {
+        archiveFileName = 'shared-java.zip'
+        destinationDirectory = root.layout.buildDirectory.dir('ci-trial')
+        def modules = new File(gradle.gradleUserHomeDir, 'caches/modules-2')
+        def runtimeJars = [] as Set
+        projects.each { p ->
+            def buildDir = root.relativePath(p.layout.buildDirectory.get().asFile)
+            ['main', 'test', 'testFixtures'].each { name ->
+                def set = p.sourceSets.findByName(name)
+                if (set != null) {
+                    dependsOn p.tasks.named(set.classesTaskName)
+                    from(set.output.classesDirs) { into "$buildDir/classes/java/$name" }
+                    from(set.output.resourcesDir) { into "$buildDir/resources/$name" }
+                }
+            }
+            ['jar', 'testFixturesJar'].findAll { it in p.tasks.names }.each { name ->
+                from(p.tasks.named(name).flatMap { it.archiveFile }) { into "$buildDir/libs" }
+            }
+            def external = p.configurations.testRuntimeClasspath.incoming.artifactView {
+                componentFilter { it instanceof ModuleComponentIdentifier }
+            }.files
+            external.each { jar ->
+                if (jar.toPath().startsWith(modules.toPath())) {
+                    runtimeJars.add(modules.toPath().relativize(jar.toPath()).toString())
+                }
+            }
+        }
+        // Gradle reads this relocatable dependency cache on all three OSes.
+        from(modules) {
+            into 'build/ci-trial/dependencies/modules-2'
+            include(runtimeJars)
+            include 'metadata-*/**'
+            exclude '**/*.lock', '**/gc.properties'
+        }
+    }
+}

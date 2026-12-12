@@ -1108,7 +1108,8 @@ class SelectTest {
         @Test
         @DisplayName("free=#true keeps it and reports it")
         void freeKeepsIt() {
-            var tree = tree(combo("dark", true, LIGHT, DARK));
+            var choice = Property.of("dark");
+            var tree = tree(combo("dark", true, LIGHT, DARK).bound(choice));
             editor(tree).onChange().accept("Purple");
             tree.flush();
 
@@ -1116,6 +1117,19 @@ class SelectTest {
             tree.flush();
 
             assertEquals(List.of("Purple"), changes, "a legal value was thrown away");
+            choice.set(changes.getLast());
+            tree.flush();
+            assertEquals("Purple", editor(tree).value());
+            assertEquals("Purple", field(tree).accessibleName());
+
+            choice.set("light");
+            tree.flush();
+            assertEquals("Light", editor(tree).value());
+
+            choice.set("");
+            tree.flush();
+            assertEquals("", editor(tree).value());
+            assertEquals("Pick", field(tree).accessibleName());
         }
 
         /// Found by running the application: the field took one character and then

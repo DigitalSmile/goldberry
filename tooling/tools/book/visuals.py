@@ -56,7 +56,7 @@ ALT = {
     "radio": ("Three radios: Moria filled, Lothlórien empty, and Follow the system greyed out", "A group with one selected and one disabled."),
     "radio-group": ("Two radios, Moria selected and Lothlórien not, with a caption under them", "A group bound to a value, with a caption as a third child."),
     "segmented": ("A segmented bar with List, Grid filled in the accent, and Map with a map icon", "Three options, the bound one filled."),
-    "select": ("Three selects stacked: Moria chosen in the first, Sindarin and Westron as chips in the second, and a third reading Anywhere in the West", "Single, multiple as chips, and an autocomplete with a placeholder."),
+    "select": ("Three selects showing Moria, the Sindarin and Westron chips, and the custom value Rivendell", "A single choice, multiple choices as chips and an autocomplete with free text."),
     "option": ("A select showing Grid with a grid icon", "The chosen option, drawn with its icon."),
     "list": ("A list of six stops from Hobbiton to Lothlórien, Rivendell highlighted", "Six rows, one selected."),
     "table": ("A table with Name, Realm and Leagues columns and four rows of the Company", "Three columns, the last a fixed width."),

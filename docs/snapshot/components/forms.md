@@ -39,6 +39,17 @@ An empty date selection or collection reaches validators as an empty
 string. A required date picker or multiple-choice select therefore needs
 at least one selection before the application rule runs.
 
+Return `Validator.Result.VALID` for success. A failure needs a nonblank
+message. Both `Validator.Result.invalid(message)` and the public constructor
+reject empty or whitespace-only messages.
+
+## `code-input`
+
+Changing `type` or `length` keeps the accepted characters that fit. For
+example, switching from six alphanumeric boxes to three digit boxes turns
+`A1B23` into `123`. The rebuild sends no events. If you add boxes, filling
+the last one again sends `change` followed by `complete`.
+
 ## `date-picker`
 
 The field uses the locale's short date order and separators with a full
@@ -54,6 +65,10 @@ blank text as a cleared field and parse the rest with
 In Java, a formatter supplied through `DateFormat.of(formatter)` keeps its
 own parsing rules.
 
+For a range, `new DateFormat(DateTimeFormatter.ISO_LOCAL_DATE, " / ")`
+writes and reads `2026-09-08 / 2026-09-21`. The separator must be nonempty.
+The field also accepts the usual en dash, spaced hyphen and ` to ` spellings.
+
 ## `time-picker`
 
 The built-in formats reject invalid times. For example, with seconds shown,
@@ -61,3 +76,7 @@ type `00:00:00` for midnight. Enter and Space accept the time shown on the
 wheels only if it satisfies `min`, `max` and `disabledTimes`. This also applies
 to the fallback shown when the field is empty. A formatter supplied through
 `TimeFormat.of(formatter)` keeps its own parsing rules.
+
+If a change in precision removes the wheel you were using, the arrow keys
+move to the last visible wheel. For example, switching from seconds to
+minutes while editing seconds makes Up and Down adjust minutes.

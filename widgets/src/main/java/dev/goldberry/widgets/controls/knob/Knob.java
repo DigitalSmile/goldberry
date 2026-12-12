@@ -510,9 +510,13 @@ public record Knob(
         // it lowers the value -- the same sign the drag uses.
         var direction = lines > 0 ? -1 : 1;
         var current = resolved();
-        var wanted = step > 0
-                ? current + direction * Math.max(1, Math.round(Math.abs(lines))) * step
-                : current - lines * (max - min) / 100;
+        double wanted;
+        if (step > 0) {
+            var steps = Math.max(1, Math.round(Math.abs(lines)));
+            wanted = stepFrom(current, direction, 0.01) + direction * (steps - 1) * step;
+        } else {
+            wanted = current - lines * (max - min) / 100;
+        }
         if (!moves(current, wanted)) {
             return;
         }

@@ -188,6 +188,24 @@ class TimeColumnsTest {
             assertEquals("31", selected(tree, 1));
         }
 
+        @Test
+        @DisplayName("removing the active wheel moves the keyboard to the last visible wheel")
+        void reducedPrecision() {
+            var tree = mounted(null, TimePrecision.SECONDS, time -> true);
+            key(tree, Key.RIGHT);
+            key(tree, Key.RIGHT);
+            assertTrue(cells(tree, 2).stream().anyMatch(TimeCell::roving));
+
+            for (var precision : List.of(TimePrecision.MINUTES, TimePrecision.HOURS)) {
+                tree.update(new TimeColumns(null, LocalTime.MIDNIGHT, precision, time -> true, committed::add));
+                render(tree);
+                assertTrue(cells(tree, precision.columns() - 1).stream().anyMatch(TimeCell::roving));
+                key(tree, Key.DOWN);
+            }
+
+            assertEquals(List.of(LocalTime.of(0, 1), LocalTime.of(1, 0)), committed);
+        }
+
         /// The ends of the **column**, not of the row: a row has three items and
         /// reaching its ends is what `Left` and `Right` already do in one press.
         @Test

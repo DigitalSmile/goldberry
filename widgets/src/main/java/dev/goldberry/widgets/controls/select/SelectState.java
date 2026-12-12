@@ -18,6 +18,7 @@ import dev.goldberry.widget.Widget;
 import dev.goldberry.widgets.controls.option.Option;
 import dev.goldberry.widgets.controls.selectlist.SelectList;
 import dev.goldberry.widgets.core.scroll.Fitted;
+import dev.goldberry.widgets.form.textinput.TextInput;
 import dev.goldberry.widgets.panel.tree.Tree;
 
 /// Whether a [Select]'s list is open, where the field is, and what typing means.
@@ -148,7 +149,7 @@ final class SelectState extends State<Select> {
 
     /// The editable closed control, or null for a `select` you cannot type in.
     ///
-    /// A real [dev.goldberry.widgets.form.textinput.TextInput], because
+    /// A real [TextInput], because
     /// everything an editable field needs — the edit model, the undo history,
     /// the clipboard, the caret's blink — already lives there and has rules in
     /// it. A second editor would be a second set of those rules.
@@ -156,17 +157,10 @@ final class SelectState extends State<Select> {
         if (!select.autocomplete()) {
             return null;
         }
-        var shown = typedText != null ? typedText : committedLabel(select);
-        return new dev.goldberry.widgets.form.textinput.TextInput(shown, this::typed)
+        var shown = typedText != null ? typedText : select.labelOr("");
+        return new TextInput(shown, this::typed)
                 .placeholder(select.placeholder())
                 .disabled(select.disabled());
-    }
-
-    /// The label of the value the model currently holds — what `Esc` restores to
-    /// and what a refused free-typed value falls back to.
-    private static String committedLabel(Select select) {
-        var option = select.selected();
-        return option == null ? "" : option.label();
     }
 
     /// A keystroke in the editable control.

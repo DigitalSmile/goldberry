@@ -40,6 +40,15 @@ class ValidatorTest {
             assertThrows(IllegalArgumentException.class, () -> Validator.Result.invalid(""));
             assertThrows(IllegalArgumentException.class, () -> Validator.Result.invalid("   "));
         }
+
+        @Test
+        @DisplayName("direct construction accepts success or a visible reason")
+        void directConstruction() {
+            assertEquals(Validator.Result.VALID, new Validator.Result(null));
+            assertEquals(Validator.Result.invalid("Needed"), new Validator.Result("Needed"));
+            assertThrows(IllegalArgumentException.class, () -> new Validator.Result(""));
+            assertThrows(IllegalArgumentException.class, () -> new Validator.Result(" \t "));
+        }
     }
 
     @Nested

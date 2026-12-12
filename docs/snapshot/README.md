@@ -238,6 +238,15 @@ records its original fragments and destinations.
     [scrolling paragraph](components/forms.md#text-area) into **`text-area`**
     in `book/src/components/forms.md`.
 
+45. Move [ADR-0794](adr/0794-code-completion-belongs-to-the-edit.md) to
+    `book/src/adr/` under **Layout, controls and interaction**. Update its
+    link to ADR-0273 and add the reverse link at the completion rule. Merge
+    [code input](components/forms.md#code-input) into `book/src/components/forms.md`
+    and [knob steps](components/values.md#knob) into `book/src/components/values.md`.
+    Include the validator rules in step 42, the range, precision and free-text
+    rules in step 43 and the [constructor changes](changelog-breaking-changes.md)
+    in `CHANGELOG.md`.
+
 When staging a new widget, include its guide heading, catalogue row and a
 working example. Place upgrade steps in `changelog-breaking-changes.md`.
 See [Preparing a release](../releasing.md#preparing-a-release).

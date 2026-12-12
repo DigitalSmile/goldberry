@@ -175,6 +175,41 @@ rewrites class files in place. The Showcase lane also loads the libraries
 and presents 300 frames during a resize in the GraalVM native image.
 [CI diagnostics](testing.md#windows-ci-diagnostics)
 
+### Shared Java CI trial
+
+To try the [experimental workflow](../.github/workflows/shared-java-trial.yml)
+before merging, push the revision to `ci/shared-java-trial`. Once the workflow
+exists on the default branch, choose **Shared Java CI trial → Run workflow**
+in Actions and select the ref. It uses GitHub-hosted machines and uploads the
+rehearsed Maven repository as the `trial-maven` artifact.
+
+Ubuntu builds the ordinary module and fixture JARs, test classes, resources
+and a read-only cache for external test dependencies. A second Ubuntu job
+runs the reflective checks and weaves its own copy for the second suite.
+The four desktop verifiers consume the ordinary bundle. Media, Vector and
+HTML run their existing classifier workflows as controls. The last job checks
+the assembled Java JARs and all sixteen native classifiers against the inputs.
+
+Local verification on December 12 used JDK 25 and separate producer and
+consumer checkouts. `./gradlew -I .github/scripts/shared-java.gradle
+trialJavaBundle -Pgoldberry.skipNative=true` produced a 69.3 MiB archive. With
+`-PtrialSharedJava` and the build cache disabled, the restored classes passed
+the Linux layout, WebView and widget golden checks. The module-path Showcase
+painted three frames with the SDL dummy driver. The full reflective
+`build checkLicenses checkMarkdown`, woven `test testCodeCoverageReport`,
+and `:build-logic:test` passed. `publishToMavenLocal` into an
+isolated repository produced 17 ordinary JARs byte-identical to the shared
+build. The packaging step passed all 20 SVG checks and compared the embedded
+binaries in all 16 classifiers with previously built native artifacts,
+including the HTML builds from [Snapshot #120](https://github.com/DigitalSmile/goldberry/actions/runs/48970502633).
+Actionlint 1.7.12 passed the workflow.
+
+The hosted trial remains open. Compare elapsed time from the start to the
+last platform verdict and sum job execution minutes on the same revision,
+with comparable cache warmth. Record the Maven rehearsal separately because
+Snapshot also uploads to Central. Check the ABI, WebView, golden, GPU,
+Wayland and tray results applicable to each target.
+
 ### Static analysis
 
 - `BoundaryTest` and `DeterminismTest` exercise package boundaries and the
@@ -1753,6 +1788,64 @@ Four SDL popup tests skipped because they need a desktop driver. Spotless,
 PMD, Javadoc, `checkMarkdown` and the guide-link check on six changed Java
 files passed. All 36 completion markers match the seven verified batches
 and the remaining 92 numbers match the open ranges.
+
+#### Form values and controls
+
+On 2026-12-12, tested [findings 32–38](ponytail-audit.md#progress) over
+`86597262` on Linux x64 with Temurin 25.0.5.1 and Gradle 9.9.3.
+
+```sh
+export JAVA_HOME="$HOME/.sdkman/candidates/java/current"
+export GRADLE_USER_HOME="$PWD/build/audit-fixes/gradle"
+corelib="$PWD/native/libgoldberry/build/native/linux-x64/install/lib/libgoldberry.so"
+./gradlew --offline --no-daemon --no-build-cache --max-workers=4 --continue \
+  -Pgoldberry.skipNative=true -Dgoldberry.native.library=/nonexistent/libgoldberry.so \
+  :widgets:test --tests '*DateFormatTest*' --tests '*CodeInputTest*' \
+  --tests '*TimeColumnsTest*' --tests '*ValidatorTest*' --tests '*SelectTest*' \
+  --tests '*KnobTest*' --tests '*DatePickerTest*' --tests '*FormTest*' \
+  --tests '*CodeEditTest*' --tests '*TimePickerTest*' --tests '*KnobChainingTest*' \
+  --tests '*KnobCircularTest*' :widgets:spotlessJavaCheck :widgets:javadoc :widgets:pmdMain
+./gradlew --offline --no-daemon --no-build-cache --max-workers=4 --continue \
+  -Pgoldberry.skipNative=true -Dgoldberry.native.library="$corelib" \
+  -Pgoldberry.media.libdir="$PWD/build/ponytail-audit/media/install/lib" \
+  -Pgoldberry.vector.libdir="$PWD/build/ponytail-audit/vector/install/lib" \
+  :widgets:test :example:test :build-logic:test --rerun checkMarkdown
+./gradlew --offline --no-daemon --no-build-cache --max-workers=4 --continue \
+  -Pgoldberry.skipNative=true -Dgoldberry.native.library="$corelib" \
+  -Pgoldberry.media.libdir="$PWD/build/ponytail-audit/media/install/lib" \
+  -Pgoldberry.vector.libdir="$PWD/build/ponytail-audit/vector/install/lib" \
+  :example:test --tests '*BookPicturesTest*' -Dgoldberry.golden.update=true
+./gradlew --offline --no-daemon --no-build-cache --max-workers=4 --continue \
+  -Pgoldberry.skipNative=true -Dgoldberry.native.library="$corelib" \
+  -Pgoldberry.media.libdir="$PWD/build/ponytail-audit/media/install/lib" \
+  -Pgoldberry.vector.libdir="$PWD/build/ponytail-audit/vector/install/lib" \
+  :example:test --tests '*BookPicturesTest*' :build-logic:test --rerun checkMarkdown
+git diff --name-only -- '*.java' | xargs python3 tooling/tools/book/guide_links.py
+node --test 'book/test/*.test.mjs'
+```
+
+Eight tests failed before the fixes, covering all seven findings. The
+focused run with the renderer passed 288 tests. They check custom separators,
+completion after growth, filtering before shrinking, a disappearing time
+wheel, direct validator construction, free text and its accessible name,
+and wheel steps starting between grid values. A separate JDK probe read
+back 8,106 ranges using seven separators in 1,158 locales.
+
+Without a renderer, 182 focused tests passed and 106 rendering cases
+skipped. Widget Spotless, Javadoc, PMD and the guide-link check on all
+13 changed Java files passed.
+
+All 3,421 widget tests and 447 build-logic tests passed. The first Showcase
+run passed 1,105 tests and skipped one that needs a live microphone. Its
+two failures were the select pictures. The preview binds `Rivendell` as
+free text, and both references still showed the placeholder.
+
+Retook the two select images with the toolkit and checked their alt text.
+With updates off, all 158 book picture tests passed. This brings Showcase
+to 1,107 passes with one skip across the two runs. The final build-logic
+run passed 451 tests, including four added for the separate CI trial.
+`checkMarkdown` and the book lightbox test passed. The eight batches account
+for all 43 completion markers and the 85 open findings match the tracker.
 
 ### Verification documentation consolidation
 

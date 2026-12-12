@@ -359,7 +359,7 @@ axis of its own.
 A `select` is a closed control and a list that opens in a window of its own,
 so it is never clipped by the card it sits in.
 
-<div class="gb-shot"><img class="gb-light" src="../images/select-light.webp" width="640" alt="Three selects stacked: Moria chosen in the first, Sindarin and Westron as chips in the second, and a third reading Anywhere in the West"><img class="gb-dark" src="../images/select-dark.webp" width="640" alt="Three selects stacked: Moria chosen in the first, Sindarin and Westron as chips in the second, and a third reading Anywhere in the West"><p>Single, multiple as chips, and an autocomplete with a placeholder.</p></div>
+<div class="gb-shot"><img class="gb-light" src="../images/select-light.webp" width="640" alt="Three selects showing Moria, the Sindarin and Westron chips, and the custom value Rivendell"><img class="gb-dark" src="../images/select-dark.webp" width="640" alt="Three selects showing Moria, the Sindarin and Westron chips, and the custom value Rivendell"><p>A single choice, multiple choices as chips and an autocomplete with free text.</p></div>
 
 <div class="gb-tabs">
 

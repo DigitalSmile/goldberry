@@ -6,8 +6,8 @@ What this repo does: Goldberry is a Java 25 desktop toolkit for Linux, macOS and
 
 ## Progress
 
-**36 of 128 done · 92 open.** Next up are [findings 32–38](#32-a-custom-range-separator-works-only-when-writing) on form values and controls.
-Open findings are 32–42, 46–57, 59–70 and 72–128.
+**43 of 128 done · 85 open.** Next up are [findings 39–42](#39-valid-hosted-linux-and-macos-executables-fail-collection-at-certain-sizes) on hosted archives and bytecode weaving.
+Open findings are 39–42, 46–57, 59–70 and 72–128.
 The descriptions, source locations and original checks below refer to the audited revision.
 Each completed finding carries a **Done** marker. The table links to the regression checks for each batch.
 
@@ -20,6 +20,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 | 18–22, 28 | [Text input, focus and field validation](verification.md#text-input-focus-and-field-validation) |
 | 23–27 | [Dates, times and option selection](verification.md#dates-times-and-option-selection) |
 | 29–31 | [Unicode editing and text area scrolling](verification.md#unicode-editing-and-text-area-scrolling) |
+| 32–38 | [Form values and controls](verification.md#form-values-and-controls) |
 
 ## Original findings
 
@@ -328,7 +329,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 32. A custom range separator works only when writing
 
-*Reproduced* · [`DateFormat.java:L49–56`](../widgets/src/main/java/dev/goldberry/widgets/form/datepicker/DateFormat.java#L49-L56) · [`DateFormat.java:L71–77`](../widgets/src/main/java/dev/goldberry/widgets/form/datepicker/DateFormat.java#L71-L77) · [`DateFormat.java:L102–117`](../widgets/src/main/java/dev/goldberry/widgets/form/datepicker/DateFormat.java#L102-L117)
+**Done** · *Reproduced* · [`DateFormat.java:L49–56`](../widgets/src/main/java/dev/goldberry/widgets/form/datepicker/DateFormat.java#L49-L56) · [`DateFormat.java:L71–77`](../widgets/src/main/java/dev/goldberry/widgets/form/datepicker/DateFormat.java#L71-L77) · [`DateFormat.java:L102–117`](../widgets/src/main/java/dev/goldberry/widgets/form/datepicker/DateFormat.java#L102-L117)
 
 - **What this is:** Applications can choose the text between two dates.
 - **Problem:** With the ISO date format and separator ` / `, the result `2025-01-01 / 2025-03-01` parsed back as `null`. The parser tries only its built-in separators.
@@ -337,7 +338,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 33. Growing a code field can suppress its next completion event
 
-*Reproduced* · [`CodeInputState.java:L59–68`](../widgets/src/main/java/dev/goldberry/widgets/form/codeinput/CodeInputState.java#L59-L68) · [`CodeInputState.java:L153–172`](../widgets/src/main/java/dev/goldberry/widgets/form/codeinput/CodeInputState.java#L153-L172)
+**Done** · *Reproduced* · [`CodeInputState.java:L59–68`](../widgets/src/main/java/dev/goldberry/widgets/form/codeinput/CodeInputState.java#L59-L68) · [`CodeInputState.java:L153–172`](../widgets/src/main/java/dev/goldberry/widgets/form/codeinput/CodeInputState.java#L153-L172)
 
 - **What this is:** The code field tells the application when its last box fills.
 - **Problem:** Fill four boxes with `1234`, expand to six and type `56`. The field held `123456` but the only completion callback was `1234`, since resizing left `completed` true.
@@ -346,7 +347,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 34. A digits-only code field can complete with letters
 
-*Reproduced* · [`CodeInputState.java:L63–93`](../widgets/src/main/java/dev/goldberry/widgets/form/codeinput/CodeInputState.java#L63-L93) · [`CodeEdit.java:L113–130`](../widgets/src/main/java/dev/goldberry/widgets/form/codeinput/CodeEdit.java#L113-L130)
+**Done** · *Reproduced* · [`CodeInputState.java:L63–93`](../widgets/src/main/java/dev/goldberry/widgets/form/codeinput/CodeInputState.java#L63-L93) · [`CodeEdit.java:L113–130`](../widgets/src/main/java/dev/goldberry/widgets/form/codeinput/CodeEdit.java#L113-L130)
 
 - **What this is:** The field supports both letters and digits or digits alone.
 - **Problem:** Enter `ABC` in a four-box field, switch its type to digits and type `1`. The completion callback received `ABC1` because only new input was checked.
@@ -355,7 +356,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 35. After a precision change the time picker edits an invisible column
 
-*Reproduced* · [`TimeColumnsState.java:L48–63`](../widgets/src/main/java/dev/goldberry/widgets/form/timepicker/columns/TimeColumnsState.java#L48-L63) · [`TimeColumnsState.java:L133–148`](../widgets/src/main/java/dev/goldberry/widgets/form/timepicker/columns/TimeColumnsState.java#L133-L148)
+**Done** · *Reproduced* · [`TimeColumnsState.java:L48–63`](../widgets/src/main/java/dev/goldberry/widgets/form/timepicker/columns/TimeColumnsState.java#L48-L63) · [`TimeColumnsState.java:L133–148`](../widgets/src/main/java/dev/goldberry/widgets/form/timepicker/columns/TimeColumnsState.java#L133-L148)
 
 - **What this is:** Left and Right choose the part of the time that Up and Down change.
 - **Problem:** Select the seconds column, change the same control to hours only and press Down. Starting from midnight, the callback reported `00:00:01` although only hours were visible.
@@ -364,7 +365,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 36. A custom validator can stop submission with no visible message
 
-*Reproduced* · [`Validator.java:L53–75`](../widgets/src/main/java/dev/goldberry/widgets/form/Validator.java#L53-L75) · [`FieldState.java:L198–207`](../widgets/src/main/java/dev/goldberry/widgets/form/field/FieldState.java#L198-L207) · [`FormState.java:L128–136`](../widgets/src/main/java/dev/goldberry/widgets/form/form/FormState.java#L128-L136)
+**Done** · *Reproduced* · [`Validator.java:L53–75`](../widgets/src/main/java/dev/goldberry/widgets/form/Validator.java#L53-L75) · [`FieldState.java:L198–207`](../widgets/src/main/java/dev/goldberry/widgets/form/field/FieldState.java#L198-L207) · [`FormState.java:L128–136`](../widgets/src/main/java/dev/goldberry/widgets/form/form/FormState.java#L128-L136)
 
 - **What this is:** An invalid result should tell the user why a field failed.
 - **Problem:** `new Validator.Result("")` bypasses the factory's blank-message check. In a mounted form, `submit()` returned false and `errors()` returned an empty list.
@@ -373,7 +374,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 37. An accepted custom choice disappears from the editor
 
-*Reproduced* · [`SelectState.java:L155–170`](../widgets/src/main/java/dev/goldberry/widgets/controls/select/SelectState.java#L155-L170) · [`Select.java:L447–458`](../widgets/src/main/java/dev/goldberry/widgets/controls/select/Select.java#L447-L458)
+**Done** · *Reproduced* · [`SelectState.java:L155–170`](../widgets/src/main/java/dev/goldberry/widgets/controls/select/SelectState.java#L155-L170) · [`Select.java:L447–458`](../widgets/src/main/java/dev/goldberry/widgets/controls/select/Select.java#L447-L458)
 
 - **What this is:** Free-text dropdowns allow a model value outside the suggestions.
 - **Problem:** With `free` on and `Purple` bound to a dropdown offering only `Blue`, the editor showed an empty string. It only looks for the label of a matching option.
@@ -382,7 +383,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 38. A knob skips the first reachable step when scrolled from its limit
 
-*Reproduced* · [`Knob.java:L504–520`](../widgets/src/main/java/dev/goldberry/widgets/controls/knob/Knob.java#L504-L520) · [`Knob.java:L565–578`](../widgets/src/main/java/dev/goldberry/widgets/controls/knob/Knob.java#L565-L578)
+**Done** · *Reproduced* · [`Knob.java:L504–520`](../widgets/src/main/java/dev/goldberry/widgets/controls/knob/Knob.java#L504-L520) · [`Knob.java:L565–578`](../widgets/src/main/java/dev/goldberry/widgets/controls/knob/Knob.java#L565-L578)
 
 - **What this is:** A one-line wheel turn and a Down key should both move one step.
 - **Problem:** For a knob ranging from 0 to 10 in steps of 3, a wheel turn from 10 returned 6 while Down returned 9. The wheel subtracts 3 before rounding to the grid.
