@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -25,11 +27,15 @@ import dev.goldberry.widgets.Controls;
 import dev.goldberry.widgets.TestHost;
 import dev.goldberry.widgets.Widgets;
 import dev.goldberry.widgets.controls.TestFont;
+import dev.goldberry.widgets.controls.option.Option;
+import dev.goldberry.widgets.controls.select.Select;
 import dev.goldberry.widgets.core.Column;
+import dev.goldberry.widgets.form.datepicker.DatePicker;
 import dev.goldberry.widgets.form.field.Field;
 import dev.goldberry.widgets.form.form.Form;
 import dev.goldberry.widgets.form.form.FormController;
 import dev.goldberry.widgets.form.textinput.TextInput;
+import dev.goldberry.widgets.panel.calendar.DateSelection;
 
 /// The form's layout contract and its validation model.
 ///
@@ -220,6 +226,33 @@ class FormTest {
     class Submitting {
 
         private final FormController controller = new FormController();
+
+        @Test
+        @DisplayName("required dates and multiple choices need a selection before the application rule runs")
+        void requiredSelections() {
+            var date = Property.of(DateSelection.NONE);
+            var choices = Property.of(List.<String>of());
+            var picker = DatePicker.of(date, null, YearMonth.of(2026, 12));
+            var select = new Select(new Option("Bree")).multiple(true).bound(choices);
+            var form = new Form(
+                            new Field("Date", picker).required(true),
+                            new Field("Cities", select)
+                                    .required(true)
+                                    .validate(Validator.of("[Bree]"::equals, "Pick Bree")))
+                    .controller(controller);
+            var tree = new ElementTree(form);
+
+            assertFalse(controller.submit());
+            assertEquals(List.of(Field.REQUIRED_MESSAGE, Field.REQUIRED_MESSAGE), controller.errors());
+            date.set(DateSelection.of(LocalDate.of(2026, 12, 12)));
+            assertEquals(List.of(Field.REQUIRED_MESSAGE), controller.errors());
+            choices.set(List.of("Bree"));
+            assertTrue(controller.submit());
+            choices.set(List.of());
+            assertFalse(controller.isValid());
+            assertEquals(List.of(Field.REQUIRED_MESSAGE), controller.errors());
+            tree.unmount();
+        }
 
         private Form twoFields(Property<String> name, Property<String> port, Runnable onSave) {
             return new Form(

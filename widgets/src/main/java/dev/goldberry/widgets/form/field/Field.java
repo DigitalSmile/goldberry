@@ -42,8 +42,9 @@ import dev.goldberry.widgets.markup.Wiring;
 ///
 /// A field validates the value of the control inside it, and it learns that value
 /// from [Widget#binding()] — the same `bind=` the control already reads. Nothing
-/// is written twice and no new channel exists: the field walks its children for
-/// the first one with a binding and watches it.
+/// is written twice. The field watches the first control with a binding.
+/// For autocomplete this is the entered or selected value. An empty collection
+/// or date selection reaches the validator as an empty string.
 ///
 /// A field with no bound control validates **nothing** and is a layout contract
 /// only, which is the honest answer rather than an error: `field label="Name"`

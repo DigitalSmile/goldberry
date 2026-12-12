@@ -1,5 +1,6 @@
 package dev.goldberry.widgets.form.field;
 
+import java.util.Collection;
 import java.util.Objects;
 
 import org.jspecify.annotations.Nullable;
@@ -9,8 +10,10 @@ import dev.goldberry.bind.Subscription;
 import dev.goldberry.widget.BuildContext;
 import dev.goldberry.widget.State;
 import dev.goldberry.widget.Widget;
+import dev.goldberry.widgets.controls.option.Suggested;
 import dev.goldberry.widgets.form.Validator;
 import dev.goldberry.widgets.form.form.FormAccess;
+import dev.goldberry.widgets.panel.calendar.DateSelection;
 
 /// What a [Field] holds: whether it has complained, and what about.
 ///
@@ -153,8 +156,9 @@ final class FieldState extends State<Field> implements Validated {
     /// validate that instead.
     private @Nullable Observable<?> boundChild() {
         for (var child : widget().children()) {
-            if (child.binding() != null) {
-                return child.binding();
+            var binding = child instanceof Suggested suggested ? suggested.valueBinding() : child.binding();
+            if (binding != null) {
+                return binding;
             }
         }
         return null;
@@ -171,7 +175,12 @@ final class FieldState extends State<Field> implements Validated {
             return null;
         }
         var current = source.get();
-        return current == null ? null : String.valueOf(current);
+        return switch (current) {
+            case null -> null;
+            case DateSelection selection when selection.isEmpty() -> "";
+            case Collection<?> choices when choices.isEmpty() -> "";
+            default -> current.toString();
+        };
     }
 
     /// The user has finished with this field.

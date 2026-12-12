@@ -397,7 +397,9 @@ public record TextInput(
         // lands in, which is the channel the comment below says a document did
         // not have.
         var suggestions = node.stringProperty("suggestions");
-        return suggestions == null ? field : new Suggested(wiring.bindings().resolve(suggestions), field::suggesting);
+        return suggestions == null
+                ? field
+                : new Suggested(wiring.bindings().resolve(suggestions), field, TextInput::suggesting);
     }
 
     private static TextInput field(KdlNode node, Wiring wiring) {

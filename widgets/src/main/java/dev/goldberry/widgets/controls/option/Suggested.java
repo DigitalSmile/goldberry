@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.BiFunction;
 import java.util.function.Function;
 
 import org.jspecify.annotations.Nullable;
@@ -42,14 +43,53 @@ public record Suggested(@Nullable Observable<?> source, Function<List<Option>, W
         Objects.requireNonNull(field, "field");
     }
 
-    @Override
-    public Widget build(BuildContext context) {
-        return field.apply(options(source == null ? null : source.get()));
+    /// Describes a control whose key and value binding stay the same as the
+    /// options change. The wrapper reads both from `control` without enumerating
+    /// the options. Each build applies `withOptions` to that control.
+    public <W extends Widget> Suggested(
+            @Nullable Observable<?> source, W control, BiFunction<W, List<Option>, W> withOptions) {
+        this(
+                source,
+                new Template<>(
+                        Objects.requireNonNull(control, "control"),
+                        Objects.requireNonNull(withOptions, "withOptions")));
+    }
+
+    private record Template<W extends Widget>(W control, BiFunction<W, List<Option>, W> withOptions)
+            implements Function<List<Option>, Widget> {
+        @Override
+        public Widget apply(List<Option> options) {
+            return withOptions.apply(control, options);
+        }
     }
 
     @Override
+    public Widget build(BuildContext context) {
+        return control();
+    }
+
+    private Widget control() {
+        return field.apply(options(source == null ? null : source.get()));
+    }
+
+    /// The template's key, or null for a standalone factory.
+    @Override
+    public @Nullable Object key() {
+        return field instanceof Template<?> template ? template.control().key() : null;
+    }
+
+    /// The list that causes this wrapper to rebuild.
+    @Override
     public @Nullable Observable<?> binding() {
         return source;
+    }
+
+    /// The wrapped control's value binding for validation, or null when unbound.
+    /// For a standalone factory this evaluates the factory with the current options.
+    public @Nullable Observable<?> valueBinding() {
+        return field instanceof Template<?> template
+                ? template.control().binding()
+                : control().binding();
     }
 
     /// What a bound value offers: its [Option]s as they are, and anything else as

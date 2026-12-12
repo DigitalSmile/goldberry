@@ -1,8 +1,10 @@
 package dev.goldberry.widgets.markup;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
 import java.util.Set;
@@ -18,10 +20,15 @@ import dev.goldberry.kdl.KdlParser;
 import dev.goldberry.widget.ElementTree;
 import dev.goldberry.widget.Widget;
 import dev.goldberry.widgets.Icons;
+import dev.goldberry.widgets.TestHost;
 import dev.goldberry.widgets.Widgets;
 import dev.goldberry.widgets.controls.option.Option;
 import dev.goldberry.widgets.controls.option.Suggested;
 import dev.goldberry.widgets.controls.select.Select;
+import dev.goldberry.widgets.form.edit.TextCommands;
+import dev.goldberry.widgets.form.field.Field;
+import dev.goldberry.widgets.form.form.Form;
+import dev.goldberry.widgets.form.form.FormController;
 import dev.goldberry.widgets.form.textinput.TextInput;
 import dev.goldberry.widgets.panel.list.ListView;
 import dev.goldberry.widgets.panel.table.Column;
@@ -182,6 +189,77 @@ class BoundMarkupTest {
     class Autocomplete {
 
         @Test
+        void standaloneFactoryKeepsOptionsAndValueSeparate() {
+            var matches = Property.of(List.of("Bree"));
+            var text = Property.of("");
+            var suggested = new Suggested(matches, TextInput.of(text, text::set)::suggesting);
+
+            assertSame(matches, suggested.binding());
+            assertSame(text, suggested.valueBinding());
+        }
+
+        @Test
+        @DisplayName("an unbound edit follows a suggested input's id when two fields swap places")
+        void reordersEditedInputs() {
+            bindings.bind("city.matches", Property.of(List.of("Bree")));
+            var host = new TestHost().clipboardText("Bree");
+            var fields = """
+                    column {
+                        text-input id="%s" suggestions="city.matches"
+                        text-input id="%s" suggestions="city.matches"
+                    }
+                    """;
+            var tree = new ElementTree(inflate(fields.formatted("from", "to")), host);
+            var wrapper = tree.root().children().getFirst();
+            var input = wrapper.children().getFirst();
+            var editor = assertInstanceOf(TextCommands.class, input.state().orElseThrow());
+            assertTrue(editor.paste());
+            tree.flush();
+            host.clipboardText("");
+
+            tree.update(inflate(fields.formatted("to", "from")));
+            tree.flush();
+
+            assertSame(wrapper, tree.root().children().getLast());
+            assertSame(input, wrapper.children().getFirst());
+            assertSame(editor, input.state().orElseThrow());
+            assertTrue(editor.selectAll());
+            assertTrue(editor.copy());
+            assertEquals("Bree", host.clipboard().text());
+            tree.unmount();
+        }
+
+        @Test
+        @DisplayName("required fields follow entered and selected values even as the list of matches changes")
+        void validatesControlValues() {
+            var text = Property.of("");
+            var choice = Property.of("");
+            var matches = Property.of(List.<String>of());
+            bindings.bind("city.text", text).bind("city.choice", choice).bind("city.matches", matches);
+            var form = (Form) inflate("""
+                    form {
+                        field required=#true { text-input bind="city.text" suggestions="city.matches" }
+                        field required=#true { select bind="city.choice" options="city.matches" }
+                        field required=#true { text-input suggestions="city.matches" }
+                    }
+                    """);
+            var controller = new FormController();
+            var tree = new ElementTree(form.controller(controller));
+
+            assertFalse(controller.submit());
+            assertEquals(List.of(Field.REQUIRED_MESSAGE, Field.REQUIRED_MESSAGE), controller.errors());
+            matches.set(List.of("Bree"));
+            tree.flush();
+            assertFalse(controller.isValid());
+            text.set("Bree");
+            assertEquals(List.of(Field.REQUIRED_MESSAGE), controller.errors());
+            choice.set("Bree");
+            assertTrue(controller.errors().isEmpty());
+            assertTrue(controller.submit(), "suggestions alone leave the third control unbound");
+            tree.unmount();
+        }
+
+        @Test
         @DisplayName("text-input suggestions= offers what the binding holds, strings and options alike")
         void textInput() {
             bindings.bind("city.matches", Property.<Object>of(List.of("Bree", new Option("bag-end", "Bag End"))));
@@ -202,9 +280,10 @@ class BoundMarkupTest {
             var matches = Property.<Object>of(List.of("Rohan"));
             bindings.bind("realm.matches", matches);
             var tree = new ElementTree(inflate("""
-                    select autocomplete=#true options="realm.matches" { option value="gondor" "Gondor" }
+                    select id="realm" autocomplete=#true options="realm.matches" { option value="gondor" "Gondor" }
                     """));
 
+            assertEquals("realm", tree.root().widget().key());
             var select = (Select) tree.root().children().getFirst().widget();
             assertEquals(
                     List.of("Rohan"),

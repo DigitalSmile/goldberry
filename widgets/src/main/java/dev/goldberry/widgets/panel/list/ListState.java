@@ -493,6 +493,9 @@ final class ListState<T> extends State<ListView<T>> {
     /// window widens to it instead, in [MeasuredWindow#fit].
     private int reaching = -1;
 
+    // A rebuild can put a different row at the same index before the timer fires.
+    private long focusAttempt;
+
     /// How many turns of the loop a reach will wait for its row to be built.
     ///
     /// **Two, and it is a retry rather than a delay**, because the order is not
@@ -514,6 +517,7 @@ final class ListState<T> extends State<ListView<T>> {
     /// window does not hold — `End` on ten thousand, or a typeahead reaching the
     /// far end — has to widen the window and wait for the rebuild.
     private void reach(String id) {
+        reaching = -1;
         if (host == null) {
             return;
         }
@@ -588,7 +592,11 @@ final class ListState<T> extends State<ListView<T>> {
     /// holding it would pin a row nobody is looking at in the window for ever.
     private void reachAgain(String id, int attemptsLeft) {
         var window = Objects.requireNonNull(host, "reach() goes on only with a host");
+        var attempt = ++focusAttempt;
         window.after(Duration.ZERO, () -> {
+            if (!isMounted() || reaching < 0 || attempt != focusAttempt) {
+                return;
+            }
             if (window.focus(rowId(id), true) || attemptsLeft <= 1) {
                 reaching = -1;
                 return;
@@ -635,6 +643,7 @@ final class ListState<T> extends State<ListView<T>> {
     /// A row gained or lost the focus.
     private void focusChanged(String id, boolean focused) {
         if (focused) {
+            reaching = -1;
             focusedId = id;
             focusedAt = -1;
         } else if (id.equals(focusedId)) {

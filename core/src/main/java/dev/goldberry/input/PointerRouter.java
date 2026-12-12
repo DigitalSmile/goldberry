@@ -231,7 +231,8 @@ public final class PointerRouter {
         updateHover(under, pointerX, pointerY);
     }
 
-    /// Puts the keyboard back when whatever had it has left the tree.
+    /// Refreshes the focused widget's text input request and restores focus
+    /// when the previous target has left the tree.
     ///
     /// ## What this fixes, which is more than it sounds
     ///
@@ -266,6 +267,7 @@ public final class PointerRouter {
             restoreTo = null;
         }
         if (focused == null || (focused.isMounted() && isFocusable(focused))) {
+            updateTextInput();
             return;
         }
         // Reachability is checked because a *nested* modal closing leaves an
@@ -1239,6 +1241,7 @@ public final class PointerRouter {
             element = inside;
         }
         if (focused == element && focusFromKeyboard == fromKeyboard) {
+            updateTextInput();
             return;
         }
         var lost = focused;
@@ -1255,10 +1258,6 @@ public final class PointerRouter {
                 mark(focused, PseudoClass.FOCUS_VISIBLE, true);
             }
         }
-        // Before the handlers, not after: `text-input` turns the platform's input
-        // on from its own `onFocusChanged` for the read-only and disabled cases
-        // this cannot see, and whoever speaks last wins. Asking first and letting
-        // a control correct it is the order that leaves both right.
         updateTextInput();
         updateCaretArea();
         // After both pseudo-classes are settled, because a handler may look at

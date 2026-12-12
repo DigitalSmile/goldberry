@@ -532,7 +532,9 @@ public record Select(
         // `options=` names a bound list that replaces the written options each
         // time it changes -- what an autocomplete's `query` is answered with.
         var options = node.stringProperty("options");
-        return options == null ? select : new Suggested(wiring.bindings().resolve(options), select::withOptions);
+        return options == null
+                ? select
+                : new Suggested(wiring.bindings().resolve(options), select, Select::withOptions);
     }
 
     /// This control offering `options` in place of the options it was written with.

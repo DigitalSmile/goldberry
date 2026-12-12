@@ -50,12 +50,6 @@ import dev.goldberry.widgets.form.spelling.SpellingMenu;
 /// **It restarts on every edit and every caret move.** A caret that blinked out
 /// while somebody was typing would be a caret they cannot find, so any change
 /// makes it solid again and the next dark half is [#BLINK] later.
-///
-/// ## Text input follows this field's focus
-///
-/// SDL delivers no committed text until a window asks, and asking is what raises
-/// an on-screen keyboard, so it is turned on when focus arrives here and off when
-/// it leaves. A window whose fields are all unfocused has it off.
 final class TextInputState extends State<TextInput> implements TextEditor, TextCommands {
 
     /// How long each half of the blink lasts.
@@ -364,12 +358,6 @@ final class TextInputState extends State<TextInput> implements TextEditor, TextC
         if (menu != null) {
             menu.close();
         }
-        // The platform's text input is **not** turned off here any more. It is
-        // the router's now, and the router is the one that knows what
-        // has the focus *after* this field has gone: a field that turned it off
-        // on the way out left the router believing it was still on, so the next
-        // field focused agreed with the stale answer and was never told. The
-        // router notices the unmount on the same frame, through `refocus`.
         super.dispose();
     }
 
@@ -652,11 +640,6 @@ final class TextInputState extends State<TextInput> implements TextEditor, TextC
             // stops being where typing *would* go and becomes where it *will*
             // ([#caretMatters]). Set before the select-all below, which scrolls.
             touched();
-        }
-        if (host != null) {
-            host.textInput(gained && !widget().disabled() && !widget().readOnly());
-        }
-        if (gained) {
             // A field reached by Tab selects everything, which is what lets a
             // keyboard user replace a value without reaching for Ctrl+A -- and a
             // field reached by a click does not, because the click has already

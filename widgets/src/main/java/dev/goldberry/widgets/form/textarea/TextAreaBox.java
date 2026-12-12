@@ -256,6 +256,11 @@ record TextAreaBox(
     }
 
     @Override
+    public boolean wantsTextInput() {
+        return !disabled && !readOnly;
+    }
+
+    @Override
     public boolean isDisabled() {
         return disabled;
     }

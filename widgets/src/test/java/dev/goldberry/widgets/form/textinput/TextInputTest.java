@@ -17,6 +17,7 @@ import org.junit.jupiter.api.Timeout;
 
 import dev.goldberry.bind.Property;
 import dev.goldberry.css.Theme;
+import dev.goldberry.input.PointerRouter;
 import dev.goldberry.input.event.KeyEvent;
 import dev.goldberry.input.event.PointerEvent;
 import dev.goldberry.input.event.TextEvent;
@@ -829,24 +830,43 @@ class TextInputTest {
         @DisplayName("asks the platform to start delivering text, and to stop")
         void followsFocus() {
             var tree = mounted(new TextInput());
+            var router = new PointerRouter();
+            router.onTextInputChange(host::textInput);
 
             assertFalse(host.isTextInputActive(), "off until something asks");
 
-            focus(tree, true, true);
+            router.focus(tree.root().children().getFirst(), true);
             assertTrue(host.isTextInputActive());
 
-            focus(tree, false, false);
+            router.focus(null, false);
             assertFalse(host.isTextInputActive());
         }
 
         @Test
-        @DisplayName("a read-only field does not ask — there is nothing to type into it")
-        void readOnlyDoesNotAsk() {
-            var tree = mounted(new TextInput("abc", null).readOnly(true));
+        @DisplayName("a focused field starts and stops requesting text as the model changes editability")
+        void readOnlyWhileFocused() {
+            var input = new TextInput("abc", null);
+            var tree = new ElementTree(input.readOnly(true), host);
+            var router = new PointerRouter();
+            router.onTextInputChange(host::textInput);
+            var field = tree.root().children().getFirst();
+            router.focus(field, true);
+            assertFalse(host.isTextInputActive());
 
-            focus(tree, true, true);
+            tree.update(input);
+            tree.flush();
+            router.refocus();
+            assertSame(field, router.focused());
+            assertTrue(router.textInputActive());
+            assertTrue(host.isTextInputActive());
 
-            assertFalse(host.isTextInputActive(), "or a tablet would raise a keyboard over a field that refuses it");
+            tree.update(input.readOnly(true));
+            tree.flush();
+            router.refocus();
+            assertSame(field, router.focused());
+            assertFalse(router.textInputActive());
+            assertFalse(host.isTextInputActive());
+            tree.unmount();
         }
 
         @Test

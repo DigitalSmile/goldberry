@@ -222,9 +222,6 @@ final class TextAreaState extends State<TextArea> implements AreaEditor, TextCom
         if (menu != null) {
             menu.close();
         }
-        if (focused && host != null) {
-            host.textInput(false);
-        }
         super.dispose();
     }
 
@@ -661,9 +658,6 @@ final class TextAreaState extends State<TextArea> implements AreaEditor, TextCom
             caretMatters = true;
         }
         setState(() -> focused = gained);
-        if (host != null) {
-            host.textInput(gained && !widget().disabled() && !widget().readOnly());
-        }
         if (gained) {
             // **Not** select-all on a keyboard focus, which is what `text-input`
             // does: replacing a whole paragraph because somebody tabbed into it

@@ -6,8 +6,8 @@ Resolved entries move to [Answered](#answered).
 
 ## December 12 audit
 
-Findings 18–42, 46–57, 59–70 and 72–128 in `docs/ponytail-audit.md` remain
-open. The next group covers text input, focus and required fields (18–22).
+Findings 23–27, 29–42, 46–57, 59–70 and 72–128 in `docs/ponytail-audit.md`
+remain open. The next group covers date, time and option selection (23–27).
 [Completed checks](verification.md#december-12-audit)
 
 ## Downstream gaps
@@ -126,6 +126,12 @@ out of it is usually worth more than the fact that it is fixed.
   external subtitle reads and HTML nesting. A failed shortcut worker
   completes pending registrations and releases a late connection.
   [Verification](verification.md#large-inputs-and-desktop-shortcuts)
+
+- **December 12 audit, findings 18–22 and 28.** The router follows the
+  focused control's current request for text input. Removed lists and stale
+  navigation requests leave focus alone. Fields validate entered and selected
+  values, and keyed autocomplete controls retain edits across reordering.
+  [Verification](verification.md#text-input-focus-and-field-validation)
 
 - **Gradle plugin publication rehearsal.** Both marker POMs select one
   versioned implementation jar with its sources and Javadoc. The rehearsal

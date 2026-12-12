@@ -1625,6 +1625,45 @@ PMD passed in all six modules.
   :optional:media:pmdMain :core:pmdMain :optional:math:pmdMain checkMarkdown
 ```
 
+#### Text input, focus and field validation
+
+On 2026-12-12, tested findings 18–22 and 28 over `f2b5b0d2` on Linux x64
+with Temurin 25.0.5.1 and Gradle 9.9.3. Used the private Gradle home and
+installed core library from [the first batch](#december-12-audit).
+
+```sh
+corelib="$PWD/native/libgoldberry/build/native/linux-x64/install/lib/libgoldberry.so"
+./gradlew --offline --no-daemon --no-build-cache --max-workers=4 --continue \
+  -Pgoldberry.skipNative=true -Dgoldberry.native.library="$corelib" \
+  :core:test :widgets:test :core:spotlessJavaCheck :widgets:spotlessJavaCheck \
+  :core:javadoc :widgets:javadoc :core:pmdMain :widgets:pmdMain \
+  :build-logic:test --rerun checkMarkdown
+./gradlew --offline --no-daemon --no-build-cache --max-workers=4 --continue \
+  -Pgoldberry.skipNative=true -Dgoldberry.native.library=/nonexistent/libgoldberry.so \
+  :core:test --tests '*TextInputActivationTest*' :widgets:test \
+  --tests '*TextInputRoutingTest*' --tests '*TextInputTest*' --tests '*TextAreaTest*' \
+  --tests '*ListFocusedRowTest*' --tests '*FormTest*' --tests '*BoundMarkupTest*'
+```
+
+Before the fix, `TextInputActivationTest`, `TextInputRoutingTest`,
+`TextInputTest` and `TextAreaTest` reproduced stale or missing text input
+requests. The tests check a focus transfer through all four editor types,
+removal of the focused control and toggling read-only mode without a focus
+change. Deferred list focus uses the test host's timers to exercise removal,
+new navigation and replacement at the same row index.
+
+All 54 focused tests in `BoundMarkupTest`, `TextInputRoutingTest`,
+`ListFocusedRowTest` and `FormTest` passed. They include an unbound edit
+surviving a reorder, separate value and match bindings, and submission
+with empty and populated date and multiple selections.
+
+The full suites passed 6,347 core, 3,400 widget and 447 build-logic tests.
+Four SDL popup tests require a desktop driver. After two test formatting
+corrections, Spotless, PMD, Javadoc, Markdown and the guide-link check for
+all 23 changed Java files passed. Without the renderer, 42 selected tests
+passed and 164 skipped. Focus transfer, editability changes, keyed control
+reordering and required selections ran in both configurations.
+
 ### Verification documentation consolidation
 
 On 2026-12-06, all 441 build-logic tests passed on JDK 25 with

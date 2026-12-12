@@ -130,6 +130,19 @@ class TextInputActivationTest {
     }
 
     @Test
+    @DisplayName("asking for the same focus again consults the current widget")
+    void sameFocusAfterUpdate() {
+        var tree = new ElementTree(new Item("field", true));
+        router.focusRoot(tree.root());
+        router.focus(tree.root(), true);
+        tree.update(new Item("field", false));
+        tree.flush();
+        router.focus(tree.root(), true);
+
+        assertEquals(List.of(true, false), told);
+    }
+
+    @Test
     @DisplayName("a sink wired late is told the current state at once")
     void aLateSinkIsCaughtUp() {
         router.focus(field, true);

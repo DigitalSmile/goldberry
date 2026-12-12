@@ -44,6 +44,12 @@ decisions.
   refuse pending registrations when they stop.
   [ADR-0790](snapshot/adr/0790-external-subtitles-and-html-have-input-limits.md) ·
   [Verification](verification.md#large-inputs-and-desktop-shortcuts)
+- **Text input and forms.** Each window manages text input across focus
+  changes and rebuilds. Lists ignore superseded focus requests. Required
+  dates, multiple selections and autocomplete fields check the control's
+  value. Keyed autocomplete fields retain edits when moved.
+  [ADR-0791](snapshot/adr/0791-fields-validate-the-controls-value.md) ·
+  [Verification](verification.md#text-input-focus-and-field-validation)
 - **TeX formulas.** `goldberry-math` provides `math-view` and inline formulas
   in opt-in Markdown. Showcase's Markdown screen exercises both forms.
   [Guide draft](snapshot/math.md) · [Verification](verification.md#tex-formulas-and-markdown)

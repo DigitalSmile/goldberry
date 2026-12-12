@@ -14,12 +14,6 @@ import dev.goldberry.widget.Widget;
 /// box is what says where the next character goes, and a focus ring is
 /// instant. So a window with a focused code field asks for no frames at all,
 /// which is the idle frame loop holding for one more control.
-///
-/// ## Text input follows this field's focus
-///
-/// `text-input`'s arrangement, unchanged: SDL delivers no committed text until a
-/// window asks, and asking is what raises an on-screen keyboard, so it is turned
-/// on when focus arrives here and off when it leaves.
 final class CodeInputState extends State<CodeInput> implements CodeEditor {
 
     private CodeEdit edit = CodeEdit.empty(CodeEdit.DEFAULT_LENGTH);
@@ -141,9 +135,6 @@ final class CodeInputState extends State<CodeInput> implements CodeEditor {
             return;
         }
         setState(() -> focused = gained);
-        if (host != null) {
-            host.textInput(gained);
-        }
     }
 
     /// Takes `next` if it differs, tells the application, and asks for a frame.
@@ -170,15 +161,5 @@ final class CodeInputState extends State<CodeInput> implements CodeEditor {
         }
         completed = full;
         return true;
-    }
-
-    @Override
-    protected void dispose() {
-        if (focused && host != null) {
-            // The window would otherwise keep an on-screen keyboard up for a
-            // field that has gone away.
-            host.textInput(false);
-        }
-        super.dispose();
     }
 }

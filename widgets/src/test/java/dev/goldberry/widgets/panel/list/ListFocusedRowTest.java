@@ -281,6 +281,53 @@ class ListFocusedRowTest {
         }
 
         @Test
+        @DisplayName("End cannot request focus after the list is removed")
+        void removedBeforeFocus() {
+            var harness = harness();
+            harness.focus("rows-Row 0");
+            harness.router.keyPressed(Key.END, Modifiers.NONE, false);
+            assertTrue(harness.host.hasPendingTimer());
+
+            harness.tree.unmount();
+            harness.host.tick();
+
+            assertTrue(harness.host.focusRequests().isEmpty());
+        }
+
+        @Test
+        @DisplayName("Home supersedes an End that is waiting for its row")
+        void homeSupersedesEnd() {
+            var harness = harness();
+            harness.focus("rows-Row 1");
+            harness.router.keyPressed(Key.END, Modifiers.NONE, false);
+            harness.router.keyPressed(Key.HOME, Modifiers.NONE, false);
+            harness.settle();
+
+            assertEquals("rows-Row 0", harness.focused());
+            assertEquals(List.of("rows-Row 0"), harness.host.focusRequests());
+        }
+
+        @Test
+        @DisplayName("a new End after the last row changes supersedes the old request at that index")
+        void endAfterReplacement() {
+            var harness = harness();
+            harness.focus("rows-Row 0");
+            harness.router.keyPressed(Key.END, Modifiers.NONE, false);
+
+            var changed = new ArrayList<>(names(COUNT));
+            changed.set(COUNT - 1, "replacement");
+            harness.tree.update(
+                    scrolled(ListView.of(changed).virtualized(ROW_HEIGHT).id("rows")));
+            harness.tree.flush();
+            harness.router.keyPressed(Key.END, Modifiers.NONE, false);
+            harness.frame();
+            harness.host.tickAll();
+
+            assertEquals(List.of("rows-replacement"), harness.host.focusRequests());
+            assertEquals("rows-replacement", harness.focused());
+        }
+
+        @Test
         @DisplayName("End builds the last row on its own, not every row down to it")
         void endBuildsOneRow() {
             var harness = harness();

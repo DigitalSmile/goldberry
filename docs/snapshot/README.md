@@ -216,6 +216,13 @@ records its original fragments and destinations.
     in step 19 and [single-line paste behavior](components/forms.md#text-input)
     in step 38.
 
+42. Move [ADR-0791](adr/0791-fields-validate-the-controls-value.md) into
+    `book/src/adr/` under **Layout, controls and interaction**. Merge
+    [the validation model](components/forms.md#the-validation-model) into
+    `book/src/components/forms.md` and [Keys and text](guide/input.md#keys-and-text-are-different-events)
+    and [Focus](guide/input.md#focus) into the matching sections in
+    `book/src/guide/input.md`.
+
 When staging a new widget, include its guide heading, catalogue row and a
 working example. Place upgrade steps in `changelog-breaking-changes.md`.
 See [Preparing a release](../releasing.md#preparing-a-release).

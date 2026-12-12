@@ -728,10 +728,10 @@ public interface Host {
     /// Asks the platform to start or stop delivering committed text to this
     /// window.
     ///
-    /// What a field calls when focus arrives and when it leaves. Off by default
-    /// and per window — see
-    /// [BackendWindow#textInput(boolean)]
-    /// for why a toolkit must not simply turn it on and leave it on.
+    /// This low-level switch is off by default and local to the window.
+    /// Widgets declare [dev.goldberry.input.handler.Handles#wantsTextInput()]
+    /// so the window's router can manage it across focus changes.
+    /// See [BackendWindow#textInput(boolean)].
     void textInput(boolean active);
 
     /// The font book the renderer is drawing with.

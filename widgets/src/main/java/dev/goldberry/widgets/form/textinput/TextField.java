@@ -232,21 +232,7 @@ record TextField(
 
     // --- the keyboard ---------------------------------------------------------
 
-    /// The editing keys, and the accelerators every platform binds on a field.
-    ///
-    /// **Everything here is consumed**, including the keys that do nothing — a
-    /// field with focus owns its arrows, or `Left` inside one would walk the
-    /// focus scope it sits in and `Home` would scroll the page behind it. The
-    /// exceptions are `Tab`, which is focus traversal and must reach the router,
-    /// and `Enter` and `Escape`, which belong to the form or the dialog around
-    /// this and not to the field.
-    /// The platform's text input is on while a field that can be typed into has
-    /// the keyboard.
-    ///
-    /// Declared as well as set from [TextEditor#focusChanged], which is not
-    /// belt and braces: the router asks this *before* the handlers run and the
-    /// state corrects it afterwards, so the two orders agree and a field that is
-    /// disabled between frames is still right.
+    /// A read-only field can take focus for selection without raising a keyboard.
     @Override
     public boolean wantsTextInput() {
         return !disabled && !readOnly;
@@ -257,7 +243,8 @@ record TextField(
     /// A field is [EditSurface#FIELD]: one line, so `Up` is the start of the text
     /// rather than a line above it — and it must still be taken, or `Up` would
     /// walk out of a vertical focus scope from a field somebody is editing.
-    /// `Enter` is not taken at all, because a form's default button needs it.
+    /// Leave `Tab` to focus traversal and `Enter` and `Escape` to the enclosing
+    /// form or dialog when the suggestions menu has no use for them.
     @Override
     public void onKey(KeyEvent event) {
         if (disabled) {

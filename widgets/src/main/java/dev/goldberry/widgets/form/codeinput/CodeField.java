@@ -88,6 +88,11 @@ record CodeField(
     }
 
     @Override
+    public boolean wantsTextInput() {
+        return !disabled;
+    }
+
+    @Override
     public boolean isDisabled() {
         return disabled;
     }

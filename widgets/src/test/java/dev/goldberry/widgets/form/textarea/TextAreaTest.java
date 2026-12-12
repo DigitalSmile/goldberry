@@ -642,13 +642,9 @@ class TextAreaTest {
         @Test
         @DisplayName("it asks the platform for text input like every editable thing")
         void asksForTextInput() {
-            var tree = mounted(new TextArea());
-
-            assertFalse(host.isTextInputActive());
-            focus(tree, true);
-            assertTrue(host.isTextInputActive());
-            focus(tree, false);
-            assertFalse(host.isTextInputActive());
+            assertTrue(box(mounted(new TextArea())).wantsTextInput());
+            assertFalse(box(mounted(new TextArea().readOnly(true))).wantsTextInput());
+            assertFalse(box(mounted(new TextArea().disabled(true))).wantsTextInput());
         }
 
         @Test

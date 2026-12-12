@@ -150,8 +150,7 @@ interface TextEditor {
     ///         with nothing to paste, it is not
     boolean pastePrimaryAt(double x);
 
-    /// Focus arrived or left. What turns the platform's text input on and off,
-    /// and what starts and stops the blink.
+    /// Focus arrived or left. Starts or stops the caret blink.
     void focusChanged(boolean focused, boolean fromKeyboard);
 
     /// How big the last frame made this field — the width a scroll offset is

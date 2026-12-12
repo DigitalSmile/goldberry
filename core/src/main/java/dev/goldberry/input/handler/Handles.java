@@ -175,18 +175,13 @@ public interface Handles extends Widget {
     /// Whether the **platform's** text input should be on while this widget has
     /// the focus.
     ///
-    /// Not the same question as [#onText]: every focused widget is offered
-    /// committed text, and on a desktop the platform sends it whether or not
-    /// anybody asked. What this turns on is `SDL_StartTextInput` — the input
-    /// method, the dead keys, the on-screen keyboard on the platforms that have
-    /// one — and leaving it on for a board that only wants arrow keys pops a
-    /// keyboard over the board.
+    /// [#onText] receives committed text. This request enables the platform
+    /// services that produce it, including input methods, dead keys and
+    /// on-screen keyboards.
     ///
-    /// False by default, so a widget that is not typed into costs nothing. The
-    /// router asks the focused widget on every focus change and tells the window,
-    /// which is the same one-wire arrangement the cursor has: the router
-    /// knows nothing about the platform and the widget knows nothing about the
-    /// window.
+    /// False by default. The router asks on focus changes and after a frame
+    /// refresh, so a field can change its answer while retaining focus.
+    /// Moving between two editable fields keeps the input method active.
     default boolean wantsTextInput() {
         return false;
     }
