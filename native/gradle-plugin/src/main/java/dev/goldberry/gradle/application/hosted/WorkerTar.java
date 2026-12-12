@@ -37,9 +37,11 @@ final class WorkerTar {
             var mode = octal(header, MODE, 8);
             var padding = (RECORD - size % RECORD) % RECORD;
             var end = Files.size(archive) - RECORD - size;
+            // Python tarfile rounds up to 20 blocks after writing the two mandatory end blocks.
+            var extra = end - padding - 2L * RECORD;
             if (size <= 0 || size > HostedArtifacts.MAX_EXECUTABLE_BYTES
                     || mode > PERMISSION_BITS || (mode & EXECUTE_BITS) == 0
-                    || end < padding + 2L * RECORD || end > 10240 || (end - padding) % RECORD != 0) {
+                    || extra < 0 || extra > 19L * RECORD || extra % RECORD != 0) {
                 throw new IOException("Hosted TAR has an invalid executable size, mode or end marker");
             }
             if (output == null) {

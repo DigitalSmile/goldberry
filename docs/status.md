@@ -70,6 +70,12 @@ decisions.
   in selects and the knob's wheel follows its keyboard steps.
   [ADR-0794](snapshot/adr/0794-code-completion-belongs-to-the-edit.md) ·
   [Verification](verification.md#form-values-and-controls)
+- **Hosted archives and bytecode weaving.** Hosted Unix executables can
+  use the worker's full TAR record padding. The weaver names stale callers,
+  rejects interface factories and checks indirect model inheritance before
+  writing classes.
+  [ADR-0795](snapshot/adr/0795-the-weaver-checks-incremental-setter-calls.md) ·
+  [Verification](verification.md#hosted-archives-and-bytecode-weaving)
 - **TeX formulas.** `goldberry-math` provides `math-view` and inline formulas
   in opt-in Markdown. Showcase's Markdown screen exercises both forms.
   [Guide draft](snapshot/math.md) · [Verification](verification.md#tex-formulas-and-markdown)

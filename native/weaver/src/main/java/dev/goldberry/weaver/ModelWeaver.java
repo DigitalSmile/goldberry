@@ -31,6 +31,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 /// Rewires a `@Model`'s raw fields into bindings, in its own bytecode.
@@ -171,7 +172,7 @@ public final class ModelWeaver {
     /// @throws WeaveException if it is a `@Model` the toolkit refuses, or writes
     ///         to one it may not reach
     public static byte[] weave(byte[] bytes, Map<String, Rewired> models) {
-        return weave(bytes, models, java.util.Set.of());
+        return weave(bytes, models, Set.of());
     }
 
     /// The same, told which models are written to from outside their own nest.
@@ -183,7 +184,7 @@ public final class ModelWeaver {
     /// @param reachedFromOutsideTheNest internal names of the models that need a
     ///                                  setter a sibling class can call
     public static byte[] weave(byte[] bytes, Map<String, Rewired> models,
-            java.util.Set<String> reachedFromOutsideTheNest) {
+            Set<String> reachedFromOutsideTheNest) {
         var classFile = ClassFile.of();
         var model = classFile.parse(bytes);
         var owner = model.thisClass().asSymbol();
@@ -207,7 +208,7 @@ public final class ModelWeaver {
         if (!mine) {
             // Not a model, but it may still assign to one. Rewritten only if it
             // actually does, so the common class is not even re-serialised.
-            if (!writesToAModel(model, models)) {
+            if (models.isEmpty() || model.methods().stream().noneMatch(method -> rewrites(method, owner, models))) {
                 return null;
             }
             return classFile.transformClass(model, rewriteWrites(owner, models));
@@ -227,13 +228,7 @@ public final class ModelWeaver {
                     + " and its fields are the state, so there is nothing to weave into");
         }
         var parent = model.superclass().map(c -> c.asInternalName()).orElse("java/lang/Object");
-        if (models.containsKey(parent)) {
-            throw new WeaveException("@Model " + name + " extends " + parent.replace('/', '.')
-                    + ", which is a @Model too. Each would get its own listener store and the"
-                    + " subclass's would shadow the superclass's, so the inherited @Bind fields"
-                    + " would notify nobody. Put the state in one class, or hold the other as a"
-                    + " field.");
-        }
+        checkParent(name, parent, models);
 
         var claimed = new LinkedHashMap<String, String>();
         var bounds = collectBinds(model, name, claimed);
@@ -266,6 +261,16 @@ public final class ModelWeaver {
         var open = reachedFromOutsideTheNest.contains(model.thisClass().asInternalName());
         return classFile.transformClass(model, rewriteWrites(owner, all)
                 .andThen(addMembers(model, owner, bounds, woven, actions, open)));
+    }
+
+    static void checkParent(String name, String parent, Map<String, Rewired> models) {
+        if (models.containsKey(parent)) {
+            throw new WeaveException("@Model " + name.replace('/', '.') + " extends " + parent.replace('/', '.')
+                    + ", which is a @Model too. Each would get its own listener store and the"
+                    + " subclass's would shadow the superclass's, so the inherited @Bind fields"
+                    + " would notify nobody. Put the state in one class, or hold the other as a"
+                    + " field.");
+        }
     }
 
     /// Opens an already-woven model's setters to its package.
@@ -302,17 +307,6 @@ public final class ModelWeaver {
         });
     }
 
-    /// Whether `model` assigns to any woven `@Bind` field.
-    ///
-    /// The `putfield`s only, which is what decides whether there is anything to
-    /// rewrite. A class whose writes were rewritten on an earlier pass has
-    /// nothing left to do and must not be re-serialised for it — see
-    /// [#modelsWrittenBy(byte\[\],Map)], which asks a wider question for a
-    /// different reason.
-    private static boolean writesToAModel(ClassModel model, Map<String, Rewired> models) {
-        return !modelsWrittenBy(model, models).isEmpty();
-    }
-
     /// Every model `bytes` writes a `@Bind` field of, by internal name.
     ///
     /// What decides a setter's visibility: a model written to only from inside
@@ -326,37 +320,15 @@ public final class ModelWeaver {
     /// with private setters, and left the sibling calling one it could no longer
     /// reach — an `IllegalAccessError` at the first click, from a build that
     /// changed neither class's source.
-    public static java.util.Set<String> modelsWrittenBy(byte[] bytes, Map<String, Rewired> models) {
-        var model = ClassFile.of().parse(bytes);
-        var written = new LinkedHashSet<>(modelsWrittenBy(model, models));
-        if (models.isEmpty()) {
-            return written;
-        }
-        for (var method : model.methods()) {
-            var code = method.code().orElse(null);
-            if (code == null) {
-                continue;
-            }
-            for (var element : code) {
-                if (!(element instanceof InvokeInstruction call)
-                        || !call.name().stringValue().startsWith(SETTER_PREFIX)) {
-                    continue;
-                }
-                var owner = call.owner().asInternalName();
-                var target = models.get(owner);
-                var field = call.name().stringValue().substring(SETTER_PREFIX.length());
-                if (target != null && target.fields().containsKey(field)) {
-                    written.add(owner);
-                }
-            }
-        }
-        return written;
+    ///
+    /// @throws WeaveException if the writer calls a setter the model no longer generates
+    public static Set<String> modelsWrittenBy(byte[] bytes, Map<String, Rewired> models) {
+        return modelsWrittenBy(bytes, models, models.keySet());
     }
 
-    private static java.util.Set<String> modelsWrittenBy(ClassModel model, Map<String, Rewired> models) {
-        if (models.isEmpty()) {
-            return java.util.Set.of();
-        }
+    /// The tree also knows about classes that lost their model annotation.
+    static Set<String> modelsWrittenBy(byte[] bytes, Map<String, Rewired> models, Set<String> localClasses) {
+        var model = ClassFile.of().parse(bytes);
         var written = new LinkedHashSet<String>();
         for (var method : model.methods()) {
             var code = method.code().orElse(null);
@@ -371,6 +343,22 @@ public final class ModelWeaver {
                     if (target != null && target.fields().containsKey(instruction.name().stringValue())) {
                         written.add(owner);
                     }
+                } else if (element instanceof InvokeInstruction call && call.opcode() == Opcode.INVOKEVIRTUAL
+                        && call.name().stringValue().startsWith(SETTER_PREFIX)) {
+                    var owner = call.owner().asInternalName();
+                    if (!localClasses.contains(owner)) {
+                        continue;
+                    }
+                    var target = models.get(owner);
+                    var field = call.name().stringValue().substring(SETTER_PREFIX.length());
+                    var type = target == null ? null : target.fields().get(field);
+                    if (type == null || !call.typeSymbol().equals(MethodTypeDesc.of(ConstantDescs.CD_void, type))) {
+                        throw new WeaveException(model.thisClass().asInternalName().replace('/', '.')
+                                + " calls " + owner.replace('/', '.') + "." + call.name().stringValue()
+                                + call.type().stringValue() + " which is no longer generated. Please recompile"
+                                + " the calling class.");
+                    }
+                    written.add(owner);
                 }
             }
         }
@@ -394,7 +382,10 @@ public final class ModelWeaver {
     /// notified, and the model's setters were never opened to the package that
     /// had started calling them.
     public static Rewired rewired(byte[] bytes) {
-        var model = ClassFile.of().parse(bytes);
+        return rewired(ClassFile.of().parse(bytes));
+    }
+
+    static Rewired rewired(ClassModel model) {
         if (!isModel(model)) {
             return null;
         }

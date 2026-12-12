@@ -3,6 +3,7 @@ package dev.goldberry.weaver;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.goldberry.weaver.models.Detached;
@@ -10,14 +11,20 @@ import dev.goldberry.weaver.models.DetachedTools;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.lang.classfile.ClassFile;
+import java.lang.classfile.ClassTransform;
+import java.lang.classfile.FieldModel;
+import java.lang.classfile.FieldTransform;
 import java.lang.classfile.Opcode;
+import java.lang.classfile.attribute.RuntimeVisibleAnnotationsAttribute;
 import java.lang.classfile.instruction.FieldInstruction;
 import java.lang.classfile.instruction.InvokeInstruction;
+import java.lang.constant.ConstantDescs;
 import java.lang.reflect.AccessFlag;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -223,6 +230,68 @@ class IncrementalWeaveTest {
     @Nested
     @DisplayName("when javac recompiled only the model")
     class ModelOnly {
+
+        @Test
+        @DisplayName("removing a binding requires recompiling its writer before weaving")
+        void removedBinding(@TempDir Path dir) throws ReflectiveOperationException {
+            var tree = Tree.of(dir, Detached.class, DetachedTools.class);
+            tree.weave();
+            var file = ClassFile.of();
+            var recompiled = file.transformClass(file.parse(Woven.bytesOf(Detached.class)), (builder, element) -> {
+                if (element instanceof FieldModel field && field.fieldName().equalsString("count")) {
+                    builder.transformField(field, FieldTransform.dropping(RuntimeVisibleAnnotationsAttribute.class::isInstance));
+                } else {
+                    builder.with(element);
+                }
+            });
+            tree.write(Detached.class, recompiled);
+
+            var failure = assertThrows(WeaveException.class, tree::weave);
+            assertTrue(failure.getMessage().contains("DetachedTools"), failure.getMessage());
+            assertTrue(failure.getMessage().contains("goldberry$set$count"), failure.getMessage());
+            assertTrue(failure.getMessage().contains("recompile"), failure.getMessage());
+            assertArrayEquals(recompiled, tree.read(Detached.class));
+
+            tree.recompile(DetachedTools.class);
+            tree.weave();
+            var tools = tree.read(DetachedTools.class);
+            assertTrue(assignsDirectly(tools, MODEL, "count"));
+            assertTrue(callsSetter(tools, MODEL, "label"));
+            var loaded = Woven.define(Map.of(
+                    Detached.class.getName(), tree.read(Detached.class),
+                    DetachedTools.class.getName(), tools), getClass().getClassLoader());
+            var model = loaded.get(Detached.class.getName());
+            var writer = loaded.get(DetachedTools.class.getName());
+            var values = model.getConstructor().newInstance();
+            writer.getMethod("bump").invoke(writer.getConstructor(model).newInstance(values));
+            assertEquals(1, model.getMethod("count").invoke(values));
+        }
+
+        @Test
+        @DisplayName("a stale writer is detected even when the owner is no longer a model")
+        void removedModel(@TempDir Path dir) {
+            var tree = Tree.of(dir, Detached.class, DetachedTools.class);
+            tree.weave();
+            var file = ClassFile.of();
+            tree.write(Detached.class, file.transformClass(file.parse(Woven.bytesOf(Detached.class)),
+                    ClassTransform.dropping(RuntimeVisibleAnnotationsAttribute.class::isInstance)));
+
+            var failure = assertThrows(WeaveException.class, tree::weave);
+            assertTrue(failure.getMessage().contains("DetachedTools"), failure.getMessage());
+        }
+
+        @Test
+        @DisplayName("a setter for a different field type cannot satisfy the old writer")
+        void changedType(@TempDir Path dir) {
+            var tree = Tree.of(dir, Detached.class, DetachedTools.class);
+            tree.weave();
+            var model = new ModelWeaver.Rewired(Detached.class.describeConstable().orElseThrow(),
+                    Map.of("count", ConstantDescs.CD_long, "label", ConstantDescs.CD_String));
+            var writer = tree.read(DetachedTools.class);
+            var failure = assertThrows(WeaveException.class,
+                    () -> ModelWeaver.modelsWrittenBy(writer, Map.of(MODEL, model)));
+            assertTrue(failure.getMessage().contains("goldberry$set$count"), failure.getMessage());
+        }
 
         @Test
         @DisplayName("it is woven again with setters the sibling can still call")

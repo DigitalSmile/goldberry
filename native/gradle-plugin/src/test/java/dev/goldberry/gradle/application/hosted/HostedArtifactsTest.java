@@ -64,6 +64,35 @@ class HostedArtifactsTest {
         }
     }
 
+    @ParameterizedTest
+    @ValueSource(ints = {1_032_704, 1_032_705, 1_033_216, 1_033_728})
+    void acceptsWorkerTarRecordPadding(int size, @TempDir Path directory) throws IOException {
+        var binary = Arrays.copyOf(BINARY, size);
+        binary[size - 1] = 42;
+        var minimal = tar("app", 0755, '0', binary);
+        // Python tarfile rounds the archive up to a 10 KiB record after the two end blocks.
+        var payload = Arrays.copyOf(minimal, (minimal.length + 10_239) / 10_240 * 10_240);
+        var archive = workerZip(directory, manifest("linux-x64", "app", REVISION, "passed"), "payload.tar", payload);
+
+        var installed = HostedArtifacts.install(archive, "linux-x64", REVISION, directory.resolve("linux-x64"));
+
+        assertArrayEquals(supportsPosix(directory) ? binary : payload, Files.readAllBytes(installed));
+    }
+
+    @Test
+    void rejectsMissingPartialExcessOrNonzeroTarEndBlocks(@TempDir Path directory) throws IOException {
+        var payload = tar("app", 0755, '0');
+        var path = directory.resolve("payload.tar");
+        for (var delta : new int[] {-512, 1, 20 * 512}) {
+            Files.write(path, Arrays.copyOf(payload, payload.length + delta));
+            assertThrows(IOException.class, () -> WorkerTar.verify(path, "app", null));
+        }
+        var nonzero = Arrays.copyOf(payload, payload.length + 19 * 512);
+        nonzero[nonzero.length - 1] = 1;
+        Files.write(path, nonzero);
+        assertThrows(IOException.class, () -> WorkerTar.verify(path, "app", null));
+    }
+
     @Test
     void keepsACompletedTargetWhenAnotherArtifactUsesTheWrongRevision(@TempDir Path directory) throws IOException {
         var selected = directory.resolve("macos-aarch64");
@@ -203,10 +232,14 @@ class HostedArtifactsTest {
     }
 
     private static byte[] tar(String name, int mode, char type) {
-        var bytes = new byte[2048];
+        return tar(name, mode, type, BINARY);
+    }
+
+    private static byte[] tar(String name, int mode, char type, byte[] binary) {
+        var bytes = new byte[(3 + (binary.length + 511) / 512) * 512];
         put(bytes, 0, name);
         put(bytes, 100, String.format(Locale.ROOT, "%07o", mode));
-        put(bytes, 124, String.format(Locale.ROOT, "%011o", BINARY.length));
+        put(bytes, 124, String.format(Locale.ROOT, "%011o", binary.length));
         bytes[156] = (byte) type;
         put(bytes, 257, "ustar\0" + "00");
         Arrays.fill(bytes, 148, 156, (byte) ' ');
@@ -215,7 +248,7 @@ class HostedArtifactsTest {
             checksum += Byte.toUnsignedInt(bytes[index]);
         }
         put(bytes, 148, String.format(Locale.ROOT, "%06o\0 ", checksum));
-        System.arraycopy(BINARY, 0, bytes, 512, BINARY.length);
+        System.arraycopy(binary, 0, bytes, 512, binary.length);
         return bytes;
     }
 

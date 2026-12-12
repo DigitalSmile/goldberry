@@ -6,8 +6,8 @@ What this repo does: Goldberry is a Java 25 desktop toolkit for Linux, macOS and
 
 ## Progress
 
-**43 of 128 done · 85 open.** Next up are [findings 39–42](#39-valid-hosted-linux-and-macos-executables-fail-collection-at-certain-sizes) on hosted archives and bytecode weaving.
-Open findings are 39–42, 46–57, 59–70 and 72–128.
+**47 of 128 done · 81 open.** Next up are [findings 46–49](#46-a-nested-model-edit-can-reach-widgets-in-reverse-order) on notifications, subscriptions and dictionary imports.
+Open findings are 46–57, 59–70 and 72–128.
 The descriptions, source locations and original checks below refer to the audited revision.
 Each completed finding carries a **Done** marker. The table links to the regression checks for each batch.
 
@@ -21,6 +21,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 | 23–27 | [Dates, times and option selection](verification.md#dates-times-and-option-selection) |
 | 29–31 | [Unicode editing and text area scrolling](verification.md#unicode-editing-and-text-area-scrolling) |
 | 32–38 | [Form values and controls](verification.md#form-values-and-controls) |
+| 39–42 | [Hosted archives and bytecode weaving](verification.md#hosted-archives-and-bytecode-weaving) |
 
 ## Original findings
 
@@ -394,7 +395,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 39. Valid hosted Linux and macOS executables fail collection at certain sizes
 
-*Reproduced* · [`WorkerTar.java:L32–47`](../native/gradle-plugin/src/main/java/dev/goldberry/gradle/application/hosted/WorkerTar.java#L32-L47) · [`goldberry-native.yml:L144–146`](../native/gradle-plugin/src/test/fixtures/counter/.github/workflows/goldberry-native.yml#L144-L146)
+**Done** · *Reproduced* · [`WorkerTar.java:L32–47`](../native/gradle-plugin/src/main/java/dev/goldberry/gradle/application/hosted/WorkerTar.java#L32-L47) · [`goldberry-native.yml:L144–146`](../native/gradle-plugin/src/test/fixtures/counter/.github/workflows/goldberry-native.yml#L144-L146)
 
 - **What this is:** The hosted workflow uses Python’s TAR writer to package one Unix executable. The plugin checks the archive before installing it.
 - **Problem:** Python pads the archive to a 10,240-byte boundary after two required end blocks. With a 1,033,216-byte file, the workflow’s writer produced 10,752 trailing bytes and the JDK 25 verifier rejected it, while 1,032,704 and 1,033,728 bytes passed.
@@ -403,7 +404,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 40. An incremental rebuild can leave calls to a removed binding setter
 
-*Reproduced* · [`ModelWeaver.java:L335–352`](../native/weaver/src/main/java/dev/goldberry/weaver/ModelWeaver.java#L335-L352) · [`ModelWeaver.java:L699–726`](../native/weaver/src/main/java/dev/goldberry/weaver/ModelWeaver.java#L699-L726)
+**Done** · *Reproduced* · [`ModelWeaver.java:L335–352`](../native/weaver/src/main/java/dev/goldberry/weaver/ModelWeaver.java#L335-L352) · [`ModelWeaver.java:L699–726`](../native/weaver/src/main/java/dev/goldberry/weaver/ModelWeaver.java#L699-L726)
 
 - **What this is:** The build rewrites assignments to bound fields as calls to generated methods that notify listeners.
 - **Problem:** A JDK 25 probe removed `@Bind` from `count`, kept another binding, recompiled only the model and ran `--models` again. The build succeeded, but the unchanged writer threw `NoSuchMethodError` calling `goldberry$set$count`.
@@ -412,7 +413,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 41. A widget factory on an interface passes weaving and fails at startup
 
-*Reproduced* · [`CatalogWeaver.java:L96–120`](../native/weaver/src/main/java/dev/goldberry/weaver/CatalogWeaver.java#L96-L120) · [`CatalogWeaver.java:L169–178`](../native/weaver/src/main/java/dev/goldberry/weaver/CatalogWeaver.java#L169-L178)
+**Done** · *Reproduced* · [`CatalogWeaver.java:L96–120`](../native/weaver/src/main/java/dev/goldberry/weaver/CatalogWeaver.java#L96-L120) · [`CatalogWeaver.java:L169–178`](../native/weaver/src/main/java/dev/goldberry/weaver/CatalogWeaver.java#L169-L178)
 
 - **What this is:** The build creates a catalogue of factories for the widget names used in markup.
 - **Problem:** A public `@Markup` interface with the specified public static `inflate` method passed `--catalog`. Calling `Widgets.inflater()` on JDK 25 then threw `IncompatibleClassChangeError` because the generated call names a class method.
@@ -421,7 +422,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 42. An unannotated middle class hides a second model from the weaver
 
-*Reproduced* · [`ModelWeaver.java:L225–236`](../native/weaver/src/main/java/dev/goldberry/weaver/ModelWeaver.java#L225-L236) · [`RuntimeBinding.java:L411–420`](../core/src/main/java/dev/goldberry/bind/runtime/RuntimeBinding.java#L411-L420)
+**Done** · *Reproduced* · [`ModelWeaver.java:L225–236`](../native/weaver/src/main/java/dev/goldberry/weaver/ModelWeaver.java#L225-L236) · [`RuntimeBinding.java:L411–420`](../core/src/main/java/dev/goldberry/bind/runtime/RuntimeBinding.java#L411-L420)
 
 - **What this is:** Goldberry rejects a model that inherits another model because each would maintain a separate list of listeners.
 - **Problem:** With a model base class, an ordinary middle class and a model subclass, JDK 25 rejected the unwoven object at binding time. The weaver checked only the direct parent and the same object bound successfully after weaving.

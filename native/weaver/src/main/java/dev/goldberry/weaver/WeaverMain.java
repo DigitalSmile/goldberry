@@ -108,10 +108,8 @@ public final class WeaverMain {
 
     /// Weaves every class under `root`, collecting the names it changed.
     ///
-    /// Two passes. The first only asks which classes are models, because one
-    /// rule needs to know about the others: a `@Model` extending a `@Model`
-    /// breaks silently and has to be refused, and that cannot be seen from
-    /// either class alone.
+    /// The first scan records every superclass in the tree, including ordinary
+    /// classes that can sit between two models in an inheritance chain.
     ///
     /// @throws WeaveException if any `@Model` below it is one the toolkit refuses
     public static void weaveTree(Path root, List<String> woven) throws IOException {
@@ -136,6 +134,7 @@ public final class WeaverMain {
             classes = tree.filter(p -> p.toString().endsWith(".class")).toList();
         }
         var rewired = new LinkedHashMap<String, ModelWeaver.Rewired>();
+        var parents = new HashMap<String, String>();
         var widgets = new LinkedHashMap<String, ClassDesc>();
         var packagePrivateWidgets = new HashSet<ClassDesc>();
         var generated = new HashMap<String, Path>();
@@ -151,15 +150,18 @@ public final class WeaverMain {
                 descriptor = file;
                 continue;
             }
-            var model = models ? ModelWeaver.rewired(bytes) : null;
-            if (model != null) {
-                rewired.put(model.owner().descriptorString()
-                        .substring(1, model.owner().descriptorString().length() - 1), model);
+            var compiled = ClassFile.of().parse(bytes);
+            if (models) {
+                var name = compiled.thisClass().asInternalName();
+                parents.put(name, compiled.superclass().map(parent -> parent.asInternalName()).orElse(null));
+                var model = ModelWeaver.rewired(compiled);
+                if (model != null) {
+                    rewired.put(name, model);
+                }
             }
             if (!catalog) {
                 continue;
             }
-            var compiled = ClassFile.of().parse(bytes);
             var type = compiled.thisClass().asSymbol();
             if (file.getFileName().toString().equals(CatalogWeaver.CATALOG_CLASS + ".class")
                     && CatalogWeaver.isGeneratedCatalog(compiled)) {
@@ -183,10 +185,19 @@ public final class WeaverMain {
         // whose actions are a nested class keeps everything private.
         var open = new HashSet<String>();
         if (models) {
+            for (var name : rewired.keySet()) {
+                var seen = new HashSet<String>();
+                for (var parent = parents.get(name); parent != null; parent = parents.get(parent)) {
+                    if (!seen.add(parent)) {
+                        throw new WeaveException("Cyclic superclass chain for " + name.replace('/', '.'));
+                    }
+                    ModelWeaver.checkParent(name, parent, rewired);
+                }
+            }
             for (var file : classes) {
                 var bytes = Files.readAllBytes(file);
                 var host = ModelWeaver.nestHost(bytes);
-                for (var written : ModelWeaver.modelsWrittenBy(bytes, rewired)) {
+                for (var written : ModelWeaver.modelsWrittenBy(bytes, rewired, parents.keySet())) {
                     if (!ModelWeaver.nestHost(Files.readAllBytes(fileOf(root, written)))
                             .equals(host)) {
                         open.add(written);

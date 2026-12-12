@@ -7,9 +7,9 @@ Resolved entries move to [Answered](#answered).
 ## December 12 audit
 
 The [audit tracker](ponytail-audit.md#progress) lists the open findings and
-completed batches. Next are findings 39–42 on hosted executable archives,
-generated setters, widget factories and model inheritance.
-[Completed checks](verification.md#form-values-and-controls)
+completed batches. Next are findings 46–49 on nested notifications,
+subscription identity and dictionary imports.
+[Completed checks](verification.md#hosted-archives-and-bytecode-weaving)
 
 ## Downstream gaps
 
@@ -153,6 +153,11 @@ out of it is usually worth more than the fact that it is fixed.
   reject blank failure messages, free-text selects display custom values and
   knob wheels reach the same first step as arrow keys.
   [Verification](verification.md#form-values-and-controls)
+
+- **December 12 audit, findings 39–42.** The collector accepts the worker's
+  full range of TAR padding. Weaving checks incremental setter calls, rejects
+  interface factories and follows model ancestors through ordinary classes.
+  [Verification](verification.md#hosted-archives-and-bytecode-weaving)
 
 - **Gradle plugin publication rehearsal.** Both marker POMs select one
   versioned implementation jar with its sources and Javadoc. The rehearsal

@@ -109,7 +109,7 @@ final class Woven {
     }
 
     /// Defines a whole group parent-last, so each of them sees the others.
-    private static Map<String, Class<?>> define(Map<String, byte[]> woven, ClassLoader parent) {
+    static Map<String, Class<?>> define(Map<String, byte[]> woven, ClassLoader parent) {
         var loader = new ClassLoader(parent) {
 
             @Override

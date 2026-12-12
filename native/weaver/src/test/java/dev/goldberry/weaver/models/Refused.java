@@ -188,6 +188,13 @@ public final class Refused {
         }
     }
 
+    public static class Middle extends Base {}
+
+    @Model
+    public static final class Grandchild extends Middle {
+        @Bind("grandchild.value") int other;
+    }
+
     /// Not annotated at all — the weaver has to leave it exactly as it is.
     public static final class NotAModel {
         @SuppressWarnings("unused")

@@ -102,6 +102,23 @@ class CatalogWeaverTest {
     }
 
     @Test
+    @DisplayName("an interface factory fails before the catalog is written")
+    void rejectsInterfaceFactory(@TempDir Path root) throws IOException {
+        var type = "com.example.widgets.Control";
+        var widget = writeWidget(root, type, "control",
+                ClassFile.ACC_PUBLIC | ClassFile.ACC_INTERFACE | ClassFile.ACC_ABSTRACT);
+
+        var failure = assertThrows(WeaveException.class,
+                () -> WeaverMain.weaveTree(root, new ArrayList<>(), false, true));
+
+        assertTrue(failure.getMessage().contains(type));
+        assertTrue(failure.getMessage().contains("interface"));
+        assertTrue(failure.getMessage().contains("class"));
+        assertFalse(Files.exists(widget.resolveSibling("GoldberryCatalog.class")));
+        assertFalse(Files.exists(root.resolve("META-INF/services/dev.goldberry.widgets.markup.WidgetCatalog")));
+    }
+
+    @Test
     @DisplayName("a factory in another package must be public when its catalog is generated")
     void factoriesMustBeAccessibleFromTheirCatalog(@TempDir Path root) throws IOException {
         var type = "com.example.widgets.control.Control";

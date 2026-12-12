@@ -1847,6 +1847,57 @@ run passed 451 tests, including four added for the separate CI trial.
 `checkMarkdown` and the book lightbox test passed. The eight batches account
 for all 43 completion markers and the 85 open findings match the tracker.
 
+#### Hosted archives and bytecode weaving
+
+On 2026-12-12, tested [findings 39–42](ponytail-audit.md#progress) over
+`a972164e` on Linux x64 with Temurin 25.0.5.1 and Gradle 9.9.3. The plugin
+compiles for Java 17. The weaver uses the JDK 25 class-file API.
+Copied the [Phase 4 Maven repository](#phase-4-hosted-build-verification)
+to `build/audit-fixes/weaving/maven` and replaced its plugin and weaver
+with the local builds. TestKit used the existing read-only dependency
+cache through `GRADLE_RO_DEP_CACHE`.
+
+```sh
+export JAVA_HOME="$HOME/.sdkman/candidates/java/current"
+export GRADLE_USER_HOME="$PWD/build/audit-fixes/gradle"
+repo="$PWD/build/audit-fixes/weaving/maven"
+corelib="$PWD/native/libgoldberry/build/native/linux-x64/install/lib/libgoldberry.so"
+./gradlew --offline --no-daemon --no-build-cache --max-workers=4 --continue \
+  -Pgoldberry.skipNative=true -Dmaven.repo.local="$repo" \
+  :native:gradle-plugin:publishToMavenLocal :native:weaver:publishToMavenLocal \
+  :native:weaver:test :native:gradle-plugin:validatePlugins
+./gradlew --offline --no-daemon --no-build-cache --max-workers=4 --continue \
+  -Pgoldberry.skipNative=true -Dgoldberry.native.library="$corelib" \
+  -Pgoldberry.consumer.repository="$repo" -Pgoldberry.consumer.portableRepository="$repo" \
+  -Pgoldberry.consumer.offline=true :native:gradle-plugin:test \
+  :widgets:test --tests '*WidgetCatalogTest*' :example:run \
+  -Pgoldberry.example.frames=3 -Dgoldberry.backend.videoDriver=dummy
+./gradlew --offline --no-daemon --no-build-cache --max-workers=4 --continue \
+  -Pgoldberry.skipNative=true :build-logic:test --rerun checkMarkdown
+git diff --name-only -- '*.java' | xargs python3 tooling/tools/book/guide_links.py
+build/ci-trial-check/actionlint .github/workflows/shared-java-trial.yml
+```
+
+Before the fixes, the collector rejected 1,032,705 and 1,033,216 byte
+executables with valid zero padding. The weaver accepted an interface
+factory, an indirectly inherited model and three stale setter cases.
+The regressions now check the failure before output, including a successful
+write after recompiling the caller. A separate probe verified and extracted
+44 Python USTAR archives across all 20 block alignments. The tests also
+reject short, partial, excessive and nonzero trailers.
+
+All 115 weaver tests, 73 Gradle plugin tests and nine widget catalogue
+tests passed. The opt-in GraalVM counter rebuild was skipped. Plugin
+validation and both Javadoc tasks passed. Showcase painted three frames
+on the module path with SDL's dummy driver. Running `WeaverMain --models`
+twice on a private copy of the Showcase classes changed 17 classes and
+then none. Live hosted builds remain in [Phase 4](#phase-4-hosted-build-verification).
+
+All 451 build-logic tests passed, including the four Shared Java CI trial
+cases. Actionlint 1.7.12 passed the trial workflow. `checkMarkdown` and
+the guide-link check on ten changed Java files passed. The nine audit
+batches account for 47 completion markers, leaving 81 open findings.
+
 ### Verification documentation consolidation
 
 On 2026-12-06, all 441 build-logic tests passed on JDK 25 with

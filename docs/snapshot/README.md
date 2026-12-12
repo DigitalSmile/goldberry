@@ -247,6 +247,16 @@ records its original fragments and destinations.
     rules in step 43 and the [constructor changes](changelog-breaking-changes.md)
     in `CHANGELOG.md`.
 
+46. Move [ADR-0795](adr/0795-the-weaver-checks-incremental-setter-calls.md)
+    to `book/src/adr/` under **Application and binding**. Alongside step 21,
+    merge [incremental builds](ahead-of-time-binding.md#adding-it-to-a-build),
+    [widget factories](ahead-of-time-binding.md#widget-catalogues) and
+    [model inheritance](ahead-of-time-binding.md#what-it-refuses) into the
+    matching sections of `book/src/ahead-of-time-binding.md`. Include the
+    [Unix archive rules](goldberry-gradle-plugin.md#configure-hosted-builds)
+    in step 36 and the [weaver migration](changelog-breaking-changes.md)
+    in `CHANGELOG.md`.
+
 When staging a new widget, include its guide heading, catalogue row and a
 working example. Place upgrade steps in `changelog-breaking-changes.md`.
 See [Preparing a release](../releasing.md#preparing-a-release).

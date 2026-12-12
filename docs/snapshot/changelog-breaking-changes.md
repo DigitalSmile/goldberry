@@ -20,3 +20,9 @@
   nonempty separator or use `DateFormat.of(formatter)` for the default.
   The `Validator.Result` constructor rejects blank failure messages. Return
   `Validator.Result.VALID` for success or supply a reason the field can show.
+
+- The weaver rejects `@Markup` interfaces and indirect model inheritance
+  at build time. Move the annotation and static `inflate` method to a class.
+  Keep one model in the inheritance chain or use composition. If a generated
+  setter no longer matches after a binding change, recompile the caller
+  named in the error.

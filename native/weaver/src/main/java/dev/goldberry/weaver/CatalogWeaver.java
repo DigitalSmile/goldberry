@@ -92,17 +92,22 @@ public final class CatalogWeaver {
 
     /// The node name `bytes` claims, or null if it is not a `@Markup` widget.
     ///
-    /// @throws WeaveException if it is one and has no usable `inflate`
+    /// @throws WeaveException if the name is blank, the owner is an interface
+    ///         or the class has no usable `inflate`
     public static String markupName(byte[] bytes) {
         var model = ClassFile.of().parse(bytes);
         var name = ModelWeaver.annotationValue(model, CD_MARKUP);
         if (name == null) {
             return null;
         }
-        var owner = model.thisClass().asSymbol().displayName();
+        var owner = model.thisClass().asInternalName().replace('/', '.');
         if (name.isBlank()) {
             throw new WeaveException("@Markup on " + owner + " has an empty name;"
                     + " a document has to be able to write it");
+        }
+        if (model.flags().has(AccessFlag.INTERFACE)) {
+            throw new WeaveException("Move @Markup(\"" + name + "\") and inflate from interface "
+                    + owner + " to a class");
         }
         // Java cannot say "and it must have this static method" in an annotation,
         // so the check lands here rather than at the first document that uses the

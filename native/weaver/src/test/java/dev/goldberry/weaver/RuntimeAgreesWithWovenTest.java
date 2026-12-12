@@ -2,6 +2,7 @@ package dev.goldberry.weaver;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.goldberry.bind.registry.ActionRegistry;
@@ -9,12 +10,17 @@ import dev.goldberry.bind.registry.BindingRegistry;
 import dev.goldberry.bind.runtime.Models;
 import dev.goldberry.weaver.models.Counter;
 import dev.goldberry.weaver.models.EveryType;
+import dev.goldberry.weaver.models.Refused;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 /// The two forms of a binding, held to the same answers.
 ///
@@ -122,6 +128,25 @@ class RuntimeAgreesWithWovenTest {
             assertEquals(woven.asked(), runtime.asked(),
                     "the restyles and the frames, in order");
         }
+    }
+
+    @Test
+    @DisplayName("both refuse a model inherited through an unannotated superclass")
+    void indirectModel(@TempDir Path root) throws IOException {
+        var runtime = assertThrows(IllegalStateException.class,
+                () -> Models.bindings(new Refused.Grandchild()));
+        assertTrue(runtime.getMessage().contains(Refused.Base.class.getName()), runtime.getMessage());
+
+        for (var type : List.of(Refused.Base.class, Refused.Middle.class, Refused.Grandchild.class)) {
+            var file = root.resolve(type.getName().replace('.', '/') + ".class");
+            Files.createDirectories(file.getParent());
+            Files.write(file, Woven.bytesOf(type));
+        }
+        var woven = new ArrayList<String>();
+        var error = assertThrows(WeaveException.class, () -> WeaverMain.weaveTree(root, woven, true, false));
+        assertTrue(error.getMessage().contains(Refused.Base.class.getName()), error.getMessage());
+        assertTrue(error.getMessage().contains("Grandchild"), error.getMessage());
+        assertTrue(woven.isEmpty(), "the scan must reject the hierarchy before rewriting classes");
     }
 
     @Test

@@ -338,6 +338,11 @@ executables in `payload.tar` for extraction on the destination. Windows
 executables retain their `.exe` suffix. Hosted executable payloads may be up
 to 512 MiB, with smoke logs up to 4 MiB.
 
+The Unix worker writes one executable in a USTAR archive. The collector
+accepts the two required zero blocks and up to 19 extra zero blocks used
+by Python's `tarfile` to finish a 10 KiB record. It rejects extra files,
+partial blocks and nonzero data after the executable.
+
 ## Use weaving in a library
 
 Use the same `pluginManagement` repositories and apply
