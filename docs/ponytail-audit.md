@@ -6,8 +6,8 @@ What this repo does: Goldberry is a Java 25 desktop toolkit for Linux, macOS and
 
 ## Progress
 
-**57 of 128 done · 71 open.** Next up are [findings 55–57](#55-a-complete-http-range-gets-mistaken-for-a-broken-download-or-the-entire-file) on HTTP ranges and forward-only WAV streams.
-Open findings are 55–57, 59–70, 72–118 and 120–128.
+**60 of 128 done · 68 open.** Next up are [findings 59–64](#59-old-captions-can-reappear-after-switching-to-a-subtitle-file) on captions, capture notifications and decoder seeking.
+Open findings are 59–70, 72–118 and 120–128.
 The descriptions, source locations and original checks below refer to the audited revision.
 Each completed finding carries a **Done** marker. The table links to the regression checks for each batch.
 
@@ -24,6 +24,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 | 39–42 | [Hosted archives and bytecode weaving](verification.md#hosted-archives-and-bytecode-weaving) |
 | 46–49 | [Notifications, subscriptions and dictionary imports](verification.md#notifications-subscriptions-and-dictionary-imports) |
 | 50–54, 119 | [Hot reload and drag offers](verification.md#hot-reload-and-drag-offers) |
+| 55–57 | [HTTP ranges and forward-only WAV](verification.md#http-ranges-and-forward-only-wav) |
 
 ## Original findings
 
@@ -543,7 +544,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 55. A complete HTTP range gets mistaken for a broken download or the entire file
 
-*Reproduced* · [`HttpIO.java:L723–735`](../optional/media/src/main/java/dev/goldberry/media/io/HttpIO.java#L723-L735) · [`HttpIO.java:L824–841`](../optional/media/src/main/java/dev/goldberry/media/io/HttpIO.java#L824-L841) · [`HttpIO.java:L863–873`](../optional/media/src/main/java/dev/goldberry/media/io/HttpIO.java#L863-L873)
+**Done** · *Reproduced* · [`HttpIO.java:L723–735`](../optional/media/src/main/java/dev/goldberry/media/io/HttpIO.java#L723-L735) · [`HttpIO.java:L824–841`](../optional/media/src/main/java/dev/goldberry/media/io/HttpIO.java#L824-L841) · [`HttpIO.java:L863–873`](../optional/media/src/main/java/dev/goldberry/media/io/HttpIO.java#L863-L873)
 
 - **What this is:** A media server can send a file in several partial responses.
 - **Problem:** The reader discards the last byte number of each response. In an eight-byte test, `bytes 0-3/*` ended playback at byte four and `bytes 0-3/8` failed with retries off.
@@ -552,7 +553,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 56. A live WAV stream needs to rewind before it can play
 
-*Reproduced* · [`WavContainer.java:L181–218`](../optional/media/src/main/java/dev/goldberry/media/container/wav/WavContainer.java#L181-L218) · [`ByteReader.java:L80–90`](../optional/media/src/main/java/dev/goldberry/media/container/ByteReader.java#L80-L90)
+**Done** · *Reproduced* · [`WavContainer.java:L181–218`](../optional/media/src/main/java/dev/goldberry/media/container/wav/WavContainer.java#L181-L218) · [`ByteReader.java:L80–90`](../optional/media/src/main/java/dev/goldberry/media/container/ByteReader.java#L80-L90)
 
 - **What this is:** The player reads whole audio frames when a WAV writer has left the final data size unknown.
 - **Problem:** It reads ahead, then seeks back to copy the same packet. A forward-only source delivering 1,024 bytes per read and 8,192 bytes of audio failed at line 217 with “the source cannot seek”.
@@ -561,7 +562,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 57. Extra WAV metadata prevents playback on a pipe
 
-*Reproduced* · [`WavContainer.java:L77–103`](../optional/media/src/main/java/dev/goldberry/media/container/wav/WavContainer.java#L77-L103)
+**Done** · *Reproduced* · [`WavContainer.java:L77–103`](../optional/media/src/main/java/dev/goldberry/media/container/wav/WavContainer.java#L77-L103)
 
 - **What this is:** WAV files can include extra sections before the music starts.
 - **Problem:** Skipping a section uses an absolute seek. A 2,048-byte `JUNK` section on a forward-only stream with 1,024-byte reads failed during open, even with a known audio length.

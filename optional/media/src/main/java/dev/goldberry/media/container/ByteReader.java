@@ -195,19 +195,32 @@ public final class ByteReader {
             throw invalidCount("reads", count);
         }
         requireHeld(count);
-        if (count <= BUFFER_SIZE) {
-            var out = new byte[count];
-            readFully(out, 0, count);
-            return out;
+        return readBytes(count, true);
+    }
+
+    /// Reads up to `limit` bytes, stopping early only at the end of the stream.
+    public byte[] bytesUpTo(long limit) {
+        if (limit < 0 || limit > Integer.MAX_VALUE - 8) {
+            throw invalidCount("reads", limit);
         }
-        var out = new byte[BUFFER_SIZE];
+        return readBytes((int) limit, false);
+    }
+
+    private byte[] readBytes(int count, boolean exact) {
+        var out = new byte[Math.min(BUFFER_SIZE, count)];
         var filled = 0;
         while (filled < count) {
+            if (exact) {
+                require(1);
+            } else if (atEnd()) {
+                return Arrays.copyOf(out, filled);
+            }
             if (filled == out.length) {
                 out = Arrays.copyOf(out, (int) Math.min(count, 2L * out.length));
             }
-            var step = out.length - filled;
-            readFully(out, filled, step);
+            var step = Math.min(out.length - filled, bufferLength - bufferPosition);
+            System.arraycopy(buffer, bufferPosition, out, filled, step);
+            bufferPosition += step;
             filled += step;
         }
         return out;
@@ -255,20 +268,6 @@ public final class ByteReader {
             left -= step;
         }
         return segment;
-    }
-
-    /// Fills `target[offset..offset+length)` with the next bytes.
-    public void readFully(byte[] target, int offset, int length) {
-        var left = length;
-        var at = offset;
-        while (left > 0) {
-            require(1);
-            var step = Math.min(left, bufferLength - bufferPosition);
-            System.arraycopy(buffer, bufferPosition, target, at, step);
-            bufferPosition += step;
-            at += step;
-            left -= step;
-        }
     }
 
     /// Fails when the stream says its size and holds fewer than `count` more

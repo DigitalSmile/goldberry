@@ -32,6 +32,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /// `HttpIO` against a local server: Range, the read-ahead cache, reconnects,
 /// stalls, timeouts, ICY, and the abort.
@@ -52,6 +54,8 @@ class HttpIOTest {
     private static final HttpIO.Options FAST = HttpIO.Options.DEFAULT
             .withReconnects(3, Duration.ofMillis(10), Duration.ofMillis(40))
             .withStallTimeout(Duration.ofMillis(300));
+    private static final HttpIO.Options NO_RETRIES =
+            HttpIO.Options.DEFAULT.withReconnects(0, Duration.ofSeconds(1), Duration.ofSeconds(1));
 
     private static HttpClient client;
     private TestHttpServer server;
@@ -133,6 +137,55 @@ class HttpIOTest {
     @Nested
     @DisplayName("a server that answers Range")
     class Ranged {
+
+        @ParameterizedTest
+        @ValueSource(booleans = {true, false})
+        @Timeout(10)
+        @DisplayName("complete partial responses continue without reconnects, even with an unknown total")
+        void continuesRanges(boolean knownTotal) throws IOException {
+            var bytes = pattern(8);
+            server = new TestHttpServer(bytes);
+            server.rangeLength = 4;
+            server.rangeTotal = knownTotal;
+            open(Source.of(server.uri("clip.bin")), NO_RETRIES);
+
+            assertArrayEquals(bytes, readAll(io));
+            assertEquals(OptionalLong.of(bytes.length), io.size());
+            assertEquals(
+                    knownTotal ? List.of("bytes=0-", "bytes=4-") : List.of("bytes=0-", "bytes=4-", "bytes=8-"),
+                    server.requests());
+        }
+
+        @Test
+        @Timeout(10)
+        @DisplayName("a body shorter than its advertised range is a failure even with an unknown total")
+        void shortRange() throws IOException {
+            server = new TestHttpServer(pattern(4));
+            server.contentRange = "bytes 0-7/*";
+            open(Source.of(server.uri("clip.bin")), NO_RETRIES);
+            assertThrows(IOException.class, () -> readAll(io));
+            assertEquals(List.of("bytes=0-"), server.requests());
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"bytes 0-8/8", "bytes 0-9223372036854775807/*", "bytes 0-99999999999999999999/*"})
+        @DisplayName("rejects an end outside the resource or the addressable byte range")
+        void invalidRangeEnd(String header) throws IOException {
+            server = new TestHttpServer(pattern(8));
+            server.contentRange = header;
+            assertThrows(IOException.class, () -> open(Source.of(server.uri("clip.bin")), NO_RETRIES));
+        }
+
+        @Test
+        @Timeout(10)
+        @DisplayName("a response cannot add bytes beyond its promised range to the cache")
+        void oversizedRange() throws IOException {
+            server = new TestHttpServer(pattern(8));
+            server.contentRange = "bytes 0-3/*";
+            open(Source.of(server.uri("clip.bin")), NO_RETRIES);
+            assertThrows(IOException.class, () -> readAll(io));
+            assertTrue(io.position() <= 4);
+        }
 
         @Test
         @DisplayName("is seekable, knows its size, is not live, and reads every byte")

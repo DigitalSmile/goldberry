@@ -7,9 +7,9 @@ Resolved entries move to [Answered](#answered).
 ## December 12 audit
 
 The [audit tracker](ponytail-audit.md#progress) lists the open findings and
-completed batches. Next are findings 55–57 on HTTP ranges and forward-only
-WAV streams.
-[Completed checks](verification.md#hot-reload-and-drag-offers)
+completed batches. Next are findings 59–64 on captions, capture
+notifications and decoder seeking.
+[Completed checks](verification.md#http-ranges-and-forward-only-wav)
 
 ## Downstream gaps
 
@@ -176,6 +176,11 @@ out of it is usually worth more than the fact that it is fixed.
   broken edit clears the parse error. Desktop drags respect explicit files,
   serve the advertised UTF-8 bytes and remove incomplete temporary PNGs.
   [Verification](verification.md#hot-reload-and-drag-offers)
+
+- **December 12 audit, findings 55–57.** Complete HTTP ranges advance to the
+  next missing byte even when the total is unknown. WAV files with unset
+  audio lengths or padded header chunks play through forward-only sources.
+  [Verification](verification.md#http-ranges-and-forward-only-wav)
 
 - **Gradle plugin publication rehearsal.** Both marker POMs select one
   versioned implementation jar with its sources and Javadoc. The rehearsal

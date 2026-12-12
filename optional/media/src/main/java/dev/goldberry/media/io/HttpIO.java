@@ -34,7 +34,9 @@ import org.jspecify.annotations.Nullable;
 /// ## What it does
 ///
 /// - **Range requests for seeking.** The first request asks for `bytes=0-`. A
-///   `206` answer makes the resource seekable and says its length. A `200` means
+///   `206` answer makes the resource seekable. Each complete range is followed
+///   by the next until the server reports the end, even if the total length
+///   was initially unknown. A `200` means
 ///   the server ignores `Range`: the stream is then [#isSeekable()] false and
 ///   plays front to back.
 /// - **A read-ahead cache** ([ReadAheadCache]). A fetcher thread reads ahead of
@@ -160,10 +162,10 @@ public final class HttpIO implements MediaIO {
     /// @param body    the response body, from `start`
     /// @param start   the resource offset of the body's first byte
     /// @param total   the resource's length, or -1
-    /// @param ranged  whether the server answered the `Range`
+    /// @param rangeEnd exclusive end of this response's range, or -1 for a full response
     /// @param icy     whether the server speaks ICY: any `icy-` header
     /// @param metaint the ICY metadata interval, or 0 for none
-    private record Answer(InputStream body, long start, long total, boolean ranged, boolean icy, int metaint) {}
+    private record Answer(InputStream body, long start, long total, long rangeEnd, boolean icy, int metaint) {}
 
     /// How a connection's life ended, as the fetcher sees it.
     private sealed interface Outcome {
@@ -205,6 +207,7 @@ public final class HttpIO implements MediaIO {
     /// Where the connection in hand writes next. For a stream that cannot seek,
     /// where the stream carries on.
     private long fetchPosition;
+    private long rangeEnd;
     private @Nullable InputStream body;
     /// Bumped to abandon the connection in hand.
     private int generation;
@@ -226,9 +229,10 @@ public final class HttpIO implements MediaIO {
         this.source = source;
         this.client = client;
         this.options = options;
-        this.seekable = first.ranged();
+        this.rangeEnd = first.rangeEnd();
+        this.seekable = rangeEnd >= 0;
         this.size = first.total();
-        this.live = first.icy() || (!first.ranged() && first.total() < 0);
+        this.live = first.icy() || (!seekable && size < 0);
         this.radio = first.icy();
         this.cache = new ReadAheadCache(options.cacheSize());
         this.readAhead = options.readAhead();
@@ -607,6 +611,7 @@ public final class HttpIO implements MediaIO {
             }
             body = stream;
             fetchPosition = start;
+            rangeEnd = answer.rangeEnd();
             lastProgress = System.nanoTime();
             stalled = false;
             if (answer.total() >= 0 && size < 0) {
@@ -657,6 +662,9 @@ public final class HttpIO implements MediaIO {
                     if (read < 0) {
                         return endedLocked(at, progressed);
                     }
+                    if (rangeEnd >= 0 && read > rangeEnd - at) {
+                        return new Outcome.Failed(new IOException("response exceeds its Content-Range"), progressed);
+                    }
                     var title = announced;
                     if (title != null) {
                         announced = null;
@@ -676,7 +684,8 @@ public final class HttpIO implements MediaIO {
                     progressed = true;
                     cache.evict(position);
                     changed.signalAll();
-                    if (seekable && cache.firstMissing(position) != at) {
+                    // A complete range leaves the next missing byte to the normal read-ahead loop.
+                    if (at == rangeEnd || (seekable && cache.firstMissing(position) != at)) {
                         return new Outcome.Done();
                     }
                 } finally {
@@ -716,14 +725,13 @@ public final class HttpIO implements MediaIO {
         }
     }
 
-    /// The body ended at `at`: the end of the resource, or a connection that
-    /// closed early, or a radio station that hung up. A station's stream has no
-    /// end, so its ending is a drop; any other stream of unknown length ends
-    /// where its body does.
+    /// A range that reaches its declared end already finished in [#pump].
+    /// An earlier EOF is a drop, even when the resource length is unknown.
     private Outcome endedLocked(long at, boolean progressed) {
-        if (size >= 0 && at < size) {
+        var expected = rangeEnd > at ? rangeEnd : size;
+        if (at < expected) {
             return new Outcome.Failed(
-                    new EOFException("the connection closed at byte " + at + " of " + size), progressed);
+                    new EOFException("the connection closed at byte " + at + " of " + expected), progressed);
         }
         if (radio) {
             return new Outcome.Failed(new EOFException("the station hung up at byte " + at), progressed);
@@ -823,22 +831,26 @@ public final class HttpIO implements MediaIO {
             return switch (response.statusCode()) {
                 case 206 -> {
                     var range = contentRange(headers, source);
-                    if (range[0] != start) {
+                    if (range.start() != start) {
                         throw new IOException("asked " + source.description() + " for bytes from " + start
-                                + " and was sent bytes from " + range[0]);
+                                + " and was sent bytes from " + range.start());
                     }
-                    yield new Answer(body, start, range[1], true, icy, Math.max(metaint, 0));
+                    yield new Answer(body, start, range.total(), range.end(), icy, Math.max(metaint, 0));
                 }
-                case 200 -> new Answer(body, 0, number(headers, "Content-Length"), false, icy, Math.max(metaint, 0));
+                case 200 -> new Answer(body, 0, number(headers, "Content-Length"), -1, icy, Math.max(metaint, 0));
                 // Asked from the end or past it: nothing to send, which is an end.
                 case 416 -> {
-                    var total = contentRange(headers, source)[1];
+                    var range = contentRange(headers, source);
+                    if (range.start() >= 0 || range.total() > start) {
+                        throw new IOException(source.description() + " sent an inconsistent Content-Range");
+                    }
                     try {
                         body.close();
                     } catch (IOException e) {
                         throw transportFailure("closing", source, e);
                     }
-                    yield new Answer(InputStream.nullInputStream(), start, total >= 0 ? total : start, true, icy, 0);
+                    var total = range.total() >= 0 ? range.total() : start;
+                    yield new Answer(InputStream.nullInputStream(), start, total, start, icy, 0);
                 }
                 default -> throw new HttpStatusException(response.statusCode(), source.uri());
             };
@@ -859,8 +871,10 @@ public final class HttpIO implements MediaIO {
         };
     }
 
-    /// `{first byte, total}` from `Content-Range`, with -1 for what it leaves out.
-    private static long[] contentRange(HttpHeaders headers, Source source) throws IOException {
+    /// Half-open offsets and resource length, with -1 for absent values.
+    private record ContentRange(long start, long end, long total) {}
+
+    private static ContentRange contentRange(HttpHeaders headers, Source source) throws IOException {
         var value = headers.firstValue("Content-Range")
                 .orElseThrow(() -> new IOException(source.description() + " sent a range with no Content-Range"));
         var matcher = CONTENT_RANGE.matcher(value.strip());
@@ -868,9 +882,16 @@ public final class HttpIO implements MediaIO {
             throw new IOException(source.description() + " sent an unreadable Content-Range");
         }
         try {
-            var first = matcher.group(1) == null ? -1 : Long.parseLong(matcher.group(1));
             var total = matcher.group(3).equals("*") ? -1 : Long.parseLong(matcher.group(3));
-            return new long[] {first, total};
+            if (matcher.group(1) == null) {
+                return new ContentRange(-1, -1, total);
+            }
+            var first = Long.parseLong(matcher.group(1));
+            var last = Long.parseLong(matcher.group(2));
+            if (last < first || last == Long.MAX_VALUE || (total >= 0 && last >= total)) {
+                throw new IOException(source.description() + " sent an inconsistent Content-Range");
+            }
+            return new ContentRange(first, last + 1, total);
         } catch (NumberFormatException _) {
             // The original exception repeats the server's raw header value.
             throw new IOException(

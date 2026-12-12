@@ -2130,6 +2130,75 @@ remaining 71 numbers match the open ranges. The
 [live desktop checks](#native-drag-out-checks) and other operating systems
 remain open.
 
+#### HTTP ranges and forward-only WAV
+
+On 2026-12-12, tested [findings 55–57](ponytail-audit.md#progress) over
+`05d26328` on Linux x64 with Temurin 25.0.5.1 and Gradle 9.9.3.
+
+```sh
+export JAVA_HOME="$HOME/.sdkman/candidates/java/current"
+export GRADLE_USER_HOME="$PWD/build/audit-fixes/gradle"
+corelib="$PWD/native/libgoldberry/build/native/linux-x64/install/lib/libgoldberry.so"
+media="$PWD/build/ponytail-audit/media/install/lib"
+./gradlew --offline --no-daemon --no-build-cache --max-workers=4 --continue \
+  -Pgoldberry.skipNative=true -Dgoldberry.native.library=/nonexistent/libgoldberry.so \
+  :optional:media:test --tests '*HttpIOTest*' --tests '*WavContainerTest*' \
+  --tests '*ByteReaderTest*' --tests '*ContainersTest*' :optional:media:spotlessJavaCheck
+./gradlew --offline --no-daemon --no-build-cache --max-workers=4 --continue \
+  -Pgoldberry.skipNative=true -Dgoldberry.native.library="$corelib" \
+  -Pgoldberry.media.libdir="$media" -Pgoldberry.media.required=true \
+  :optional:media:check :optional:media:spotlessJavaCheck :optional:media:pmdMain :optional:media:javadoc
+export XDG_RUNTIME_DIR="$(mktemp -d)"
+export VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.json
+export VK_ICD_FILENAMES="$VK_DRIVER_FILES"
+./gradlew --offline --no-daemon --no-build-cache --max-workers=4 --continue \
+  -Pgoldberry.skipNative=true -Dgoldberry.native.library="$corelib" \
+  -Pgoldberry.media.libdir="$media" -Pgoldberry.media.required=true \
+  -Dgoldberry.gpu.videoDriver=offscreen -Dgoldberry.gpu.required=true \
+  :optional:media:gpuTest --rerun :build-logic:test --rerun checkMarkdown
+GALLIVM_PERF=no_aos_sampling MESA_SHADER_CACHE_DISABLE=true \
+  ./gradlew --offline --no-daemon --no-build-cache --max-workers=4 --continue \
+  -Pgoldberry.skipNative=true -Dgoldberry.native.library="$corelib" \
+  -Pgoldberry.media.libdir="$media" -Pgoldberry.media.required=true \
+  -Dgoldberry.gpu.videoDriver=offscreen -Dgoldberry.gpu.required=true \
+  :optional:media:gpuTest --rerun checkMarkdown
+git ls-files -mo --exclude-standard -- optional/media | grep '\.java$' | \
+  xargs python3 tooling/tools/book/guide_links.py
+```
+
+Seven regression cases failed before the fixes. With reconnects disabled,
+the loopback server now delivers eight bytes in two complete responses.
+A known total takes two requests. An unknown total takes one more to
+confirm the end with `416`. A short body still fails. The WAV tests check
+1,024-byte reads, both unset sizes, a partial final frame, padded metadata
+and format extensions, a short format chunk and truncated declared audio.
+An additional JDK 25 probe checked packet bytes, timestamps, frame counts
+and end of stream for 180 combinations of source and WAV properties.
+
+All 64 focused tests passed without the core native library. The first
+format check flagged three line wraps in the new WAV test. Spotless
+passed after those corrections. The guide-link scan passed for all seven
+changed Java files.
+
+The full Media check passed. The main suite passed 2,116 tests with
+60 skips for other platforms, Vulkan Video and sanitizers. The suite
+without the GPU module passed 1,350 with 77 skips, including the GPU
+interfaces and export checks covered by the main suite. Both native
+classifier tests passed. PMD and Javadoc passed. The advisory SpotBugs
+report listed 46 warnings outside the changed classes and could not
+resolve two JSpecify annotations.
+
+The default environment supplied no graphics device for the check task.
+With offscreen lavapipe, nine Media GPU tests passed and ten reproduced
+the [known three-level colour difference](#local-gpu-and-media-verification)
+with default sampling. Compiling `HttpIO`, `ByteReader` and `WavContainer`
+from `05d26328` into a separate directory and placing it first on the
+`GpuTestLauncher` class path produced identical deltas and failures.
+The reference sampler passed all 19 tests. No physical GPU or external
+media service was used. All 454 build-logic tests and `checkMarkdown`
+passed. The twelve audit batches account for 60 completed findings
+and 68 open.
+
 ### Verification documentation consolidation
 
 On 2026-12-06, all 441 build-logic tests passed on JDK 25 with

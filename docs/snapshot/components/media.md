@@ -39,3 +39,13 @@ required by the server.
 `player.loadSubtitles(source)` accepts external SubRip and WebVTT files
 up to 16 MiB. A larger file raises `IOException` and leaves the current
 subtitles in place. The limit also applies when a server omits the size.
+
+A server can deliver one file in several HTTP ranges. Playback requests
+the next missing byte as each range finishes, even when the server has
+yet to report the file size. These requests work with reconnects disabled.
+A response that ends early still uses the reconnect policy.
+
+WAV playback works on forward-only sources, including pipes with metadata
+before the audio. If the writer leaves the audio size unset and the source
+length is unknown, playback delivers all complete frames and drops any
+incomplete final frame.

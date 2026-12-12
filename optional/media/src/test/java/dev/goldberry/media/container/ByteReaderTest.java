@@ -72,10 +72,22 @@ class ByteReaderTest {
     }
 
     @Test
+    @DisplayName("a bounded read stops at its limit or the end, growing only as bytes arrive")
+    void readsUpTo() {
+        var in = over(100_000, false);
+        assertEquals(7, in.bytesUpTo(1)[0]);
+        assertEquals(1, in.position());
+        assertEquals(99_999, in.bytesUpTo(Integer.MAX_VALUE - 8).length);
+        assertEquals(0, in.bytesUpTo(1).length);
+        assertInvalidData(() -> in.bytesUpTo(1L << 40));
+    }
+
+    @Test
     @DisplayName("a negative count, offset or skip is invalid data, which only a damaged size makes")
     void negative() {
         var in = over(16, true);
         assertInvalidData(() -> in.bytes(-23_542_674));
+        assertInvalidData(() -> in.bytesUpTo(-1));
         assertInvalidData(() -> in.skip(-1_890_553_129L));
         assertInvalidData(() -> in.seek(-1));
         try (var arena = Arena.ofConfined()) {

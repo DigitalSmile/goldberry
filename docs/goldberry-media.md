@@ -110,7 +110,30 @@ No native code performs I/O. Every Source resolves to a MediaIO, which the conta
 
 As built (ADR-0465):
 
-- **`HttpIO`.** The first request asks for `bytes=0-`: a `206` makes the stream seekable and gives its length, a `200` means the server ignores Range. A virtual thread fetches the first byte the reader lacks into the Read-ahead cache, at most `readAhead` (8 MB) past the reader, raised once the source is open to 30 s at its mean bitrate as far as the cache has room (`MediaIO.readAhead`, `engine.PrefetchWindow`, ADR-0657), in a cache of `cacheSize` (32 MB) that evicts other extents farthest first and then what has been read. A seek inside the cache opens no connection; one outside it abandons the connection in hand and opens a Range at the new place. A connection that fails, closes short, or delivers nothing for `stallTimeout` (10 s) is made again after a doubling backoff (250 ms to 8 s, eight in a row), resuming at the byte it broke at; a `4xx` other than 408 and 429 is final at once. A read waits no longer than the Source's timeout. Plain `http:` speaks HTTP/1.1, so a radio server is never offered an `h2c` upgrade.
+- **`HttpIO`** asks for `bytes=0-`. A `206` makes the stream seekable. Its
+  `Content-Range` gives the last byte in the response and may also give the
+  resource length. A `200` means the server ignored the range request.
+  After a complete range, the fetcher continues at the next missing byte.
+  When the total is unknown, a `416` can establish the end.
+- **Read-ahead.** A virtual thread fills the cache up to `readAhead` (8 MB)
+  past the reader. Once the source opens, `engine.PrefetchWindow` raises the
+  limit to 30 seconds at the mean bitrate, subject to available space
+  (`MediaIO.readAhead`, ADR-0657). The cache holds `cacheSize` (32 MB) and
+  evicts distant extents first, then bytes already read. A seek within the
+  cache uses the buffered bytes. A seek outside it abandons the current
+  connection and requests the new range.
+- **Reconnects.** A connection that fails, closes short of its promised
+  length or delivers nothing for `stallTimeout` (10 s) resumes at the first
+  missing byte after a doubling backoff (250 ms to 8 s, eight attempts).
+  Other than 408, 429 and a range ending in 416, a `4xx` is final. The
+  source timeout bounds each read. Plain `http:` uses HTTP/1.1 so radio
+  servers receive no `h2c` upgrade.
+- **WAV.** On a forward-only source, `ByteReader.skip` consumes metadata,
+  format extensions and padding in order. For an unsized data chunk on a
+  stream of unknown length, the reader accumulates up to 4,096 frames per
+  packet and discards any incomplete final frame.
+  [Stream lengths](snapshot/adr/0800-stream-readers-follow-declared-lengths.md) ·
+  [Verification](verification.md#http-ranges-and-forward-only-wav)
 - **ICY** is not a MediaIO of its own. `HttpIO` asks with `Icy-MetaData: 1`, and when `icy-metaint` comes back reads the body through `IcyStream`, which takes the metadata out before the cache. Titles are kept by the offset they took effect at, so `nowPlaying` is the title at the demuxer's position, not the fetcher's. A station that hangs up is a drop, and reconnected.
 - **Live.** `isLive` is true for an ICY server, or a response with neither a length nor Range. A server that ignores Range but gives a length is unseekable and not live: it ends.
 - **Buffering.** The high Water mark: BUFFERING becomes PLAYING when every track has been demuxed `highWaterMark` past the clock, the source has ended, or the queues are full. The low Water mark is empty: a track stalls when its decoder runs out of packets with more to come, and only then does playback go back to BUFFERING, with the sink paused and the free-running clock held. `bufferedAhead` is the least any playing track has demuxed past the clock.

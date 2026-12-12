@@ -29,6 +29,7 @@ import com.sun.net.httpserver.HttpServer;
 /// - [#ranges] off: every answer is a `200` with the whole resource, as a server
 ///   that ignores `Range`.
 /// - [#contentLength] off: a `200` is sent chunked, with no length.
+/// - [#rangeLength] limits each `206` body. [#rangeTotal] off hides the resource length until a `416`.
 /// - [#status]: every request is answered with that status and no body.
 /// - [#contentRange]: when not empty, the `Content-Range` every `206` sends,
 ///   whatever was asked for, as a server that gets it wrong.
@@ -68,6 +69,9 @@ public final class TestHttpServer implements AutoCloseable {
 
     /// When not empty, the `Content-Range` every `206` sends instead of its own.
     public volatile String contentRange = "";
+
+    volatile int rangeLength = Integer.MAX_VALUE;
+    volatile boolean rangeTotal = true;
 
     /// How many body bytes a dropped connection sends; -1 for none dropped.
     public volatile long dropAfter = -1;
@@ -161,28 +165,28 @@ public final class TestHttpServer implements AutoCloseable {
                 exchange.sendResponseHeaders(416, -1);
                 return;
             }
-            var length = data.length - start;
+            var end = partial ? (int) Math.min(data.length, start + rangeLength) : data.length;
+            var length = end - start;
             if (partial) {
                 var sent = contentRange;
-                headers.set(
-                        "Content-Range",
-                        sent.isEmpty() ? "bytes " + start + "-" + (data.length - 1) + "/" + data.length : sent);
+                var actual = "bytes " + start + "-" + (end - 1) + "/" + (rangeTotal ? data.length : "*");
+                headers.set("Content-Range", sent.isEmpty() ? actual : sent);
                 exchange.sendResponseHeaders(206, length);
             } else {
                 exchange.sendResponseHeaders(200, contentLength ? length : 0);
             }
-            send(exchange.getResponseBody(), (int) start);
+            send(exchange.getResponseBody(), (int) start, end);
         } catch (IOException e) {
             // The client went away: an abandoned connection, which is expected.
         }
     }
 
-    private void send(OutputStream out, int start) throws IOException {
+    private void send(OutputStream out, int start, int end) throws IOException {
         var drop = dropAfter >= 0 && dropped.getAndIncrement() < drops ? dropAfter : -1;
         var at = start;
         var sent = 0L;
-        while (at < data.length) {
-            var count = Math.min(BLOCK, data.length - at);
+        while (at < end) {
+            var count = Math.min(BLOCK, end - at);
             if (drop >= 0) {
                 count = (int) Math.min(count, drop - sent);
                 if (count <= 0) {

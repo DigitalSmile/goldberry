@@ -93,6 +93,11 @@ decisions.
   [Watch events](snapshot/adr/0798-only-watched-files-delay-hot-reload.md) ·
   [Drag files](snapshot/adr/0799-explicit-files-define-a-drag-offer.md) ·
   [Verification](verification.md#hot-reload-and-drag-offers)
+- **Media streams.** HTTP playback follows complete ranges without using
+  reconnect attempts. WAV playback reads complete frames and skips padded
+  metadata on forward-only sources.
+  [ADR-0800](snapshot/adr/0800-stream-readers-follow-declared-lengths.md) ·
+  [Verification](verification.md#http-ranges-and-forward-only-wav)
 - **TeX formulas.** `goldberry-math` provides `math-view` and inline formulas
   in opt-in Markdown. Showcase's Markdown screen exercises both forms.
   [Guide draft](snapshot/math.md) · [Verification](verification.md#tex-formulas-and-markdown)

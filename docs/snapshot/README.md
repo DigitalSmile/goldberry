@@ -283,6 +283,12 @@ records its original fragments and destinations.
     Include the [file list migration](changelog-breaking-changes.md)
     in `CHANGELOG.md`.
 
+51. Move [ADR-0800](adr/0800-stream-readers-follow-declared-lengths.md)
+    into `book/src/adr/` under **Media and capture**. Link it from the
+    range request rule in ADR-0465. Include the
+    [HTTP range and WAV paragraphs](components/media.md#tracks-subtitles-and-the-network)
+    alongside the diagnostics in step 19 in `book/src/components/media.md`.
+
 When staging a new widget, include its guide heading, catalogue row and a
 working example. Place upgrade steps in `changelog-breaking-changes.md`.
 See [Preparing a release](../releasing.md#preparing-a-release).

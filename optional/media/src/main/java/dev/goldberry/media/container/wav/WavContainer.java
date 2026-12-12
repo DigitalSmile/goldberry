@@ -1,6 +1,8 @@
 package dev.goldberry.media.container.wav;
 
 import java.lang.foreign.Arena;
+import java.lang.foreign.MemorySegment;
+import java.lang.foreign.ValueLayout;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
@@ -74,11 +76,21 @@ public final class WavContainer implements Container {
         var align = 0;
         long start = -1;
         long end = -1;
-        while (start < 0 && !in.atEnd()) {
+        while (!in.atEnd()) {
             var id = fourcc();
             var size = in.u32LittleEndian();
             var chunkStart = in.position();
+            if (id.equals("data")) {
+                start = chunkStart;
+                // Streaming writers leave the size at zero or all ones.
+                var known = size != 0 && size != 0xFFFFFFFFL;
+                end = known ? start + size : in.size().orElse(-1);
+                break;
+            }
             if (id.equals("fmt ")) {
+                if (size < 16) {
+                    throw new MediaException(new MediaError.InvalidData("a WAV fmt chunk shorter than 16 bytes"));
+                }
                 formatTag = in.u16LittleEndian();
                 channels = in.u16LittleEndian();
                 rate = (int) in.u32LittleEndian();
@@ -91,16 +103,9 @@ public final class WavContainer implements Container {
                     in.u32LittleEndian(); // channel mask
                     formatTag = in.u16LittleEndian(); // the sub-format GUID's first two bytes
                 }
-                in.seek(chunkStart + size + (size & 1));
-            } else if (id.equals("data")) {
-                start = chunkStart;
-                // A size of 0 or all ones is a stream whose writer never came
-                // back to fill it in: the data runs to the end.
-                var known = size != 0 && size != 0xFFFFFFFFL;
-                end = known ? start + size : in.size().orElse(-1);
-            } else {
-                in.seek(chunkStart + size + (size & 1));
             }
+            var remaining = size - (in.position() - chunkStart);
+            in.skip(remaining + (size & 1));
         }
         if (start < 0 || formatTag < 0) {
             throw new MediaException(new MediaError.InvalidData("a WAV with no fmt or data chunk"));
@@ -145,7 +150,6 @@ public final class WavContainer implements Container {
                 rate, channels, sampleFormat, OptionalInt.empty(), OptionalLong.of((long) rate * blockAlign * 8));
         var track = new Track(0, codec, codecName, params, duration, true, false);
         this.info = new MediaInfo(source, duration, List.of(track), io.isSeekable(), io.isLive());
-        in.seek(dataStart);
     }
 
     /// Opens a WAV over `io`, positioned at its start.
@@ -185,37 +189,26 @@ public final class WavContainer implements Container {
         }
         var frames = (int) Math.min(FRAMES_PER_PACKET, left / blockAlign);
         var bytes = (long) frames * blockAlign;
-        if (dataEnd < 0) {
-            // An unsized stream: take what is there, a whole number of frames.
-            bytes = available(bytes);
-            frames = (int) (bytes / blockAlign);
+        var streamed = dataEnd < 0 ? in.bytesUpTo(bytes) : null;
+        if (streamed != null) {
+            frames = streamed.length / blockAlign;
             if (frames == 0) {
                 return null;
             }
-            bytes = (long) frames * blockAlign;
         }
         @SuppressWarnings({"MustBeClosedChecker", "resource"})
         var arena = Arena.ofShared();
-        var data = in.segment(arena, bytes);
-        var pts = nextFrame;
-        nextFrame += frames;
-        return Packet.owning(data, 0, pts, pts, frames, true, timeBase, arena::close);
-    }
-
-    /// How many of `wanted` bytes can be read before the stream ends, for a
-    /// stream whose length nobody stated: read ahead one byte at a time is too
-    /// slow, so this asks for the whole packet and trims to what arrived.
-    private long available(long wanted) {
-        var count = 0L;
-        while (count < wanted && !in.atEnd()) {
-            // ByteReader buffers 64 KB; atEnd() fills it, so stepping by one is
-            // a field read after the first.
-            in.peek();
-            count++;
-            in.skip(1);
+        try {
+            var data = streamed == null
+                    ? in.segment(arena, bytes)
+                    : arena.allocateFrom(ValueLayout.JAVA_BYTE, streamed).asSlice(0, (long) frames * blockAlign);
+            var pts = nextFrame;
+            nextFrame += frames;
+            return Packet.owning(data, 0, pts, pts, frames, true, timeBase, arena::close);
+        } catch (RuntimeException | Error failure) {
+            arena.close();
+            throw failure;
         }
-        in.seek(in.position() - count);
-        return count;
     }
 
     @Override
@@ -240,7 +233,7 @@ public final class WavContainer implements Container {
         if (stream != 0) {
             throw new IllegalArgumentException("no track " + stream);
         }
-        return new DecoderRequest(codec, codecName, params, java.lang.foreign.MemorySegment.NULL, timeBase);
+        return new DecoderRequest(codec, codecName, params, MemorySegment.NULL, timeBase);
     }
 
     @Override
