@@ -136,7 +136,8 @@ public final class HotReload implements AutoCloseable {
 
     static boolean affectsSources(Set<Path> names, List<WatchEvent<?>> events) {
         for (var event : events) {
-            if (event.kind() == StandardWatchEventKinds.OVERFLOW || names.contains(event.context())) {
+            if (event.kind() == StandardWatchEventKinds.OVERFLOW
+                    || (event.context() instanceof Path path && names.contains(path))) {
                 return true;
             }
         }

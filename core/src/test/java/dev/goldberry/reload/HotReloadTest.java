@@ -23,6 +23,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
@@ -67,7 +68,7 @@ class HotReloadTest {
     @Test
     @DisplayName("only watched names or lost events start or extend the quiet period")
     void filtersDirectoryEvents() {
-        record Event<T>(Kind<T> kind, T context) implements WatchEvent<T> {
+        record Event<T>(Kind<T> kind, @Nullable T context) implements WatchEvent<T> {
             @Override
             public int count() {
                 return 1;
@@ -79,8 +80,10 @@ class HotReloadTest {
         var rename = new Event<>(StandardWatchEventKinds.ENTRY_CREATE, Path.of("ui.kdl"));
         var edit = new Event<>(StandardWatchEventKinds.ENTRY_MODIFY, Path.of("app.css"));
         var overflow = new Event<>(StandardWatchEventKinds.OVERFLOW, null);
+        var unnamed = new Event<>(StandardWatchEventKinds.ENTRY_MODIFY, null);
 
         assertFalse(HotReload.affectsSources(names, List.of(noise)));
+        assertFalse(HotReload.affectsSources(names, List.of(unnamed)));
         assertTrue(HotReload.affectsSources(names, List.of(noise, rename)));
         assertTrue(HotReload.affectsSources(names, List.of(edit)));
         assertTrue(HotReload.affectsSources(names, List.of(overflow)));
@@ -95,7 +98,7 @@ class HotReloadTest {
         var source = ReloadableSource.load(file, css -> Stylesheet.parse(CascadeLayer.APPLICATION, css));
 
         var pending = new CompletableFuture<Runnable>();
-        var applied = new AtomicReference<ReloadableSource<?>>();
+        var applied = new AtomicReference<@Nullable ReloadableSource<?>>();
         try (var _ = HotReload.watch(List.of(source), pending::complete, applied::set)) {
             var temp = Files.writeString(directory.resolve("app.tmp"), "button { color: blue }\ninput { color: red }");
             Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING);

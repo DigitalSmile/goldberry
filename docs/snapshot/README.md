@@ -309,6 +309,10 @@ records its original fragments and destinations.
     `book/src/components/microphone.md`. Include the
     [capture migration](changelog-breaking-changes.md) in `CHANGELOG.md`.
 
+55. Move [ADR-0804](adr/0804-macos-verifies-html-and-vector-on-the-build-runner.md)
+    into `book/src/adr/` under **Build, testing and release**. Adjust its
+    link to the CI matrix for the published location.
+
 When staging a new widget, include its guide heading, catalogue row and a
 working example. Place upgrade steps in `changelog-breaking-changes.md`.
 See [Preparing a release](../releasing.md#preparing-a-release).

@@ -118,7 +118,8 @@ public final class ReloadableSource<T> {
             return Optional.of(parsed);
         } catch (RuntimeException e) {
             // Logged once per distinct failure, not once per keystroke.
-            if (lastFailure == null || !Objects.equals(lastFailure.getMessage(), e.getMessage())) {
+            var previous = lastFailure;
+            if (previous == null || !Objects.equals(previous.getMessage(), e.getMessage())) {
                 LOG.warn("{} did not parse; keeping the last good version: {}", file.getFileName(), e.getMessage());
             }
             lastFailure = e;

@@ -62,6 +62,33 @@ class PublishWorkflowsTest {
                         name + " must build, then test, then upload native-" + target + " for publish.yml"));
     }
 
+    @ParameterizedTest(name = "{0} verifies its macOS classifier on the build runner")
+    @CsvSource({"html, testNativesJar", "vector, check"})
+    void macClassifierUsesTheBuildRunner(String module, String task) {
+        var jobs = Repository.workflow(module + ".yml").split("\n  test:\n", 2);
+        assertEquals(2, jobs.length);
+        var build = jobs[0];
+        var tests = jobs[1];
+        var artifact = "name: " + module + "-natives-${{ matrix.target }}";
+        var upload = build.indexOf(artifact);
+        var download = build.indexOf("uses: actions/download-artifact");
+        var verify = build.indexOf("./gradlew :optional:" + module + ":" + task);
+        assertTrue(upload >= 0 && upload < download && download < verify);
+        assertTrue(build.substring(upload, download)
+                .contains("overwrite: ${{ runner.os == 'macOS' && github.run_attempt != '1' }}"));
+        assertTrue(build.substring(download, verify).contains(artifact));
+        assertTrue(build.substring(download, verify).contains("if: runner.os == 'macOS'\n        run: &verify"));
+        assertTrue(build.contains("-Pgoldberry." + module + ".libdir="));
+        assertFalse(build.contains("continue-on-error: true"));
+        assertTrue(build.contains("target: macos-aarch64"));
+        assertFalse(tests.contains("target: macos-aarch64"));
+        assertTrue(tests.contains("needs: natives"));
+        assertTrue(tests.contains("run: *verify"));
+        for (var target : new String[]{"linux-x64", "linux-aarch64", "windows-x64"}) {
+            assertTrue(tests.contains("target: " + target), target);
+        }
+    }
+
     @ParameterizedTest(name = "{0} calls publish.yml")
     @ValueSource(strings = {"snapshot.yml", "release.yml"})
     @DisplayName("snapshots and releases go through the one publishing workflow")

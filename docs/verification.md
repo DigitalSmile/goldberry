@@ -18,8 +18,11 @@ outcome when updating an entry. Include skips and the capability they need.
 
 ### Hosted follow-up
 
-- **HTML classifier.** Confirm the next hosted Snapshot completes all four
-  HTML classifier checks. [Local reproduction](#html-classifier-downloads)
+- **Snapshot and Qodana.** Confirm the next hosted run verifies all four
+  HTML and Vector classifiers, including the macOS checks in the build
+  jobs. Check the full Qodana gate on the same revision.
+  [Runner capacity and inspections](#macos-classifiers-and-hot-reload-inspections) ·
+  [Previous dependency failure](#html-classifier-downloads)
 - **Nightly.** Confirm the settled document benchmark on the next
   scheduled run. [December 12 CI](#december-12-ci)
 - **TeX parser quality gate.** Confirm the next hosted Qodana run with the
@@ -162,7 +165,7 @@ behavior and rendering tests and Showcase examples.
 |---|---|---|
 | Java-only | [Linux](../.github/workflows/linux.yml) | Build, licences and Markdown, then woven tests and aggregate coverage |
 | Per-platform | [Linux](../.github/workflows/linux.yml), [macOS](../.github/workflows/macos.yml), [Windows](../.github/workflows/windows.yml) | Native build and verification, ABI probes, widget and raster tests. Linux verifies Wayland through Weston and GPU on lavapipe. macOS runs Metal GPU tests, and Windows runs the live tray suite |
-| Native optional libraries | [Media](../.github/workflows/media.yml) and [Vector](../.github/workflows/vector.yml) | Build and test the optional classifiers on the four targets and run sanitizer lanes |
+| Native optional libraries | [Media](../.github/workflows/media.yml), [Vector](../.github/workflows/vector.yml) and [HTML](../.github/workflows/html.yml) | Build and test classifiers on all four targets. HTML and Vector verify macOS artifacts on their build runners. Media and Vector also run sanitizer lanes. |
 | Native Showcase | [Showcase](../.github/workflows/showcase.yml) | Verify embedded libraries, present frames while resizing and package the three desktop executables. Runs on tags or on dispatch |
 | Repository analysis | [CodeQL](../.github/workflows/codeql.yml) and [Qodana](../.github/workflows/qodana.yml) | Separate static analysis scans |
 | Nightly | [Nightly](../.github/workflows/nightly.yml) | PIT mutation testing, SpotBugs reports and benchmarks when relevant inputs change. Dispatch can run the workflow on demand |
@@ -1595,6 +1598,76 @@ ZIP test exhausted the machine's temporary storage quota on the first run.
 With `java.io.tmpdir` pointed at a workspace directory, 73 plugin tests
 passed, including the Groovy and Kotlin TestKit builds. The opt-in
 GraalVM image rebuild skipped.
+
+#### macOS classifiers and hot reload inspections
+
+On 2026-12-12, [Snapshot on `29fd5777`](https://github.com/DigitalSmile/goldberry/actions/runs/48996924759)
+passed 33 jobs. The [HTML](https://github.com/DigitalSmile/goldberry/actions/runs/48996924759/job/150704946492)
+and [Vector](https://github.com/DigitalSmile/goldberry/actions/runs/48996924759/job/150704937017)
+macOS verification jobs never acquired a runner. Both check annotations
+reported limited macOS arm64 capacity. Neither job started a step.
+Publication skipped. The new workflow keeps each macOS build runner for
+artifact download and verification. [ADR-0804](snapshot/adr/0804-macos-verifies-html-and-vector-on-the-build-runner.md)
+
+The [Qodana SARIF report](https://github.com/DigitalSmile/goldberry/actions/runs/48996924732/artifacts/16627095164)
+identified two new High findings. `HotReload` now checks for a `Path`
+before looking up an event context. `ReloadableSource` compares the message
+on the same previous exception it checked for null. The baseline and
+severity thresholds are unchanged.
+
+On Linux x64, used Temurin 25.0.5.1, Gradle 9.9.3 and the Linux libraries
+from the [four-runner trial](#shared-java-ci-trial). The working tree
+included the capture fixes in `58558291`.
+
+```sh
+export JAVA_HOME="$HOME/.sdkman/candidates/java/current"
+export GRADLE_USER_HOME="$PWD/build/audit-fixes/gradle"
+corelib="$PWD/native/libgoldberry/build/native/linux-x64/install/lib/libgoldberry.so"
+native="$PWD/build/four-runner-check/native"
+./gradlew --offline --no-daemon --no-build-cache --max-workers=4 --continue \
+  -Pgoldberry.skipNative=true -Dgoldberry.native.library=/nonexistent/libgoldberry.so \
+  :core:test --tests 'dev.goldberry.reload.*' :core:spotlessJavaCheck
+./gradlew --offline --no-daemon --no-build-cache --max-workers=4 --continue \
+  -Pgoldberry.skipNative=true -Dgoldberry.native.library="$corelib" \
+  -Dgoldberry.native.required=true -Pgoldberry.html.libdir="$native/html-natives/linux-x64" \
+  -Pgoldberry.vector.libdir="$native/vector-natives/linux-x64" -Pgoldberry.vector.required=true \
+  :core:test :core:pmdMain :core:spotlessJavaCheck :core:javadoc \
+  :optional:html:testNativesJar --rerun :optional:vector:check \
+  :optional:vector:testNativesJar --rerun :build-logic:test --rerun
+build/ci-trial-check/actionlint .github/workflows/html.yml .github/workflows/vector.yml
+```
+
+For the isolated checkout, copied the Linux x64 artifacts to
+`html-native/` and `vector-natives/`, the workflow download destinations.
+
+```sh
+./gradlew --offline --no-daemon --no-build-cache --max-workers=4 --continue \
+  -Pgoldberry.skipNative=true -Pgoldberry.html.libdir="$PWD/html-native" \
+  -Pgoldberry.vector.libdir="$PWD/vector-natives" -Pgoldberry.vector.required=true \
+  -Dgoldberry.native.library=/nonexistent/libgoldberry.so \
+  :core:test --tests 'dev.goldberry.reload.*' :core:spotlessJavaCheck \
+  :optional:html:testNativesJar :optional:vector:check :build-logic:test --rerun checkMarkdown
+```
+
+The core suite passed 6,367 tests with four desktop popup cases skipped.
+All 456 build-logic tests passed, including two workflow tests that
+failed on the old matrix. HTML passed three classifier cases. Vector
+passed 316 tests and two classifier cases, skipping the sanitizer lane.
+Its advisory SpotBugs report listed three warnings in unchanged Vector
+code and two unresolved JSpecify annotations. Actionlint 1.7.12 passed.
+
+The isolated checkout passed `checkMarkdown`, 456 build-logic tests,
+18 reload tests and the five classifier cases. Vector passed 307 tests,
+skipping nine that need the renderer and one sanitizer case. The expanded
+workflow steps retained the original JDK, artifact names, target matrix
+and Gradle commands. All twelve changed local documentation links resolved.
+
+The pinned Qodana CLI needed its startup endpoint even in air-gapped
+mode. The offline IntelliJ IDEA 2026.3.1 inspection compared two JDK 25
+modules containing the original and corrected reload sources. It reported
+`SuspiciousMethodCalls` at the original line 139 and `DataFlowIssue` at
+the original line 121. Both findings were absent from the corrected files.
+The full hosted scan and macOS runner allocation remain open.
 
 ### December 12 audit
 

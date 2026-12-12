@@ -18,6 +18,11 @@ decisions.
 
 ## Current development
 
+- **Snapshot and Qodana.** HTML and Vector verify the uploaded macOS
+  classifiers on their respective build runners. Hot reload checks event
+  paths and reads the previous parse error once per failure.
+  [ADR-0804](snapshot/adr/0804-macos-verifies-html-and-vector-on-the-build-runner.md) ·
+  [Verification](verification.md#macos-classifiers-and-hot-reload-inspections)
 - **Shared Java CI trial.** Four GitHub-hosted runners each build and test
   their full set of native libraries. Linux x64 also supplies the Java code
   to all four and rehearses publication. [Trial and acceptance criteria](verification.md#shared-java-ci-trial)

@@ -109,6 +109,11 @@ integration is on hold.
 Kept rather than deleted: each is a trap somebody hit, and the reasoning that got
 out of it is usually worth more than the fact that it is fixed.
 
+- **macOS classifier jobs and hot reload inspections.** Reused the HTML
+  and Vector build runners for macOS verification. Checked the event
+  context type and captured the last parse error before comparing it.
+  [Checks and hosted follow-up](verification.md#macos-classifiers-and-hot-reload-inspections)
+
 - **Gradle download backoff.** The main build, standalone build logic
   and counter fixture share the 15-second initial delay. The HTML and
   chart tests use the jqwik API and engine directly.

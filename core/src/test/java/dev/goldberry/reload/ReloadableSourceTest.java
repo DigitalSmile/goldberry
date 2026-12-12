@@ -2,6 +2,7 @@ package dev.goldberry.reload;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -104,6 +105,25 @@ class ReloadableSourceTest {
             // must not go blank while somebody types.
             assertEquals(good, source.current());
             assertTrue(source.lastFailure().isPresent());
+        }
+
+        @Test
+        @DisplayName("the latest parse error is kept even when two failures have no message")
+        void repeatedFailure() throws IOException {
+            var file = write("number", "42");
+            var source = ReloadableSource.load(file, text -> {
+                if (text.isBlank()) {
+                    throw new IllegalArgumentException();
+                }
+                return Integer.parseInt(text);
+            });
+
+            Files.writeString(file, "");
+            assertTrue(source.reload().isEmpty());
+            var first = source.lastFailure().orElseThrow();
+            assertTrue(source.reload().isEmpty());
+            assertNotSame(first, source.lastFailure().orElseThrow());
+            assertEquals(42, source.current());
         }
 
         @Test
