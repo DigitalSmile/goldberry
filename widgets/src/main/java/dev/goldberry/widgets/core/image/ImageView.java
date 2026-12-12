@@ -6,6 +6,7 @@ import java.util.Objects;
 
 import org.jspecify.annotations.Nullable;
 
+import dev.goldberry.image.internal.ResourceKeys;
 import dev.goldberry.kdl.KdlNode;
 import dev.goldberry.widget.State;
 import dev.goldberry.widget.Widget;
@@ -165,10 +166,7 @@ public record ImageView(
     ///         whole numbers with a positive size
     @SuppressWarnings("unused")
     public static Widget inflate(KdlNode node, List<Widget> children, Wiring wiring) {
-        var loader = Thread.currentThread().getContextClassLoader();
-        if (loader == null) {
-            loader = ImageView.class.getClassLoader();
-        }
+        var loader = ResourceKeys.loader(ImageView.class);
         var src = node.stringProperty("src");
         var srcset = node.stringProperty("srcset");
         if ((src == null) == (srcset == null)) {

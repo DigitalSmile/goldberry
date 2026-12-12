@@ -9,7 +9,7 @@ plugins {
     // and, being a `java-platform`, cannot apply `java-library`.
     id 'goldberry.versioning'
     id 'java-library'
-    id 'jacoco'
+    id 'goldberry.test-coverage'
     id 'com.diffplug.spotless'
     id 'net.ltgt.errorprone'
     id 'pmd'
@@ -328,66 +328,6 @@ tasks.matching { it.name in ['pmdTest', 'pmdTestFixtures', 'pmdBenchmark'] }.con
 // an explicit exclusion says that where a stack trace did not.
 tasks.withType(Pmd).configureEach {
     exclude '**/module-info.java'
-}
-
-// ============================================================================
-// Coverage
-// https://goldberry.dev/docs/contributing/testing.html#what-check-runs
-//
-// Per module, aggregated at the root. The interesting rule is the *merge*: the
-// suite runs twice -- once binding reflectively, which is what a jar does, and
-// once over woven classes, which is what a native image does -- and
-// a line is uncovered only if NEITHER mode reached it. JaCoCo appends to one
-// exec file across both tasks, so that merge costs nothing and happens by
-// construction.
-//
-// No coverage gate, global or per module. A floor is read from a figure that
-// moves with which tests a machine ran -- which decoders it has, which library
-// it loaded -- and the same commit measured a point under :optional:media's on one
-// runner and over it on three. Coverage is reported, aggregated and uploaded,
-// and read by a person; it fails nothing.
-// https://goldberry.dev/docs/contributing/testing.html#advisory-dashboards
-// ============================================================================
-jacoco {
-    toolVersion = catalog.findVersion('jacoco').get().requiredVersion
-}
-
-// Which binding mode this invocation runs in -- the property the weaver reads.
-// A jar binds `@Bind` reflectively; a native image runs over woven classes.
-// Both modes are first-class, and coverage is one report across them.
-def bindingMode = providers.gradleProperty('goldberry.nativeImage')
-        .map { it.isEmpty() || Boolean.parseBoolean(it) }
-        .getOrElse(false) ? 'woven' : 'reflective'
-
-tasks.withType(Test).configureEach {
-    // Benchmarks print numbers; counting their lines as covered would be a
-    // coverage figure that goes up when somebody adds a benchmark.
-    jacoco.enabled = name != 'benchmark'
-
-    // A file per mode, so the second run does not overwrite the first. This is
-    // the whole mechanism behind "a line is uncovered only if NEITHER mode
-    // reached it": two invocations leave two exec files and the report reads
-    // both. One invocation leaves one, and the report is still correct -- it
-    // simply describes one mode.
-    jacoco.destinationFile = layout.buildDirectory
-            .file("jacoco/${name}-${bindingMode}.exec").get().asFile
-}
-
-// The report reads every exec file, not the one this invocation happened to
-// write. `JacocoReportBase` is the type the report tasks share.
-tasks.withType(JacocoReportBase).configureEach {
-    executionData.setFrom(fileTree(layout.buildDirectory.dir('jacoco')) {
-        include '**/*.exec'
-    })
-}
-
-tasks.withType(JacocoReport).configureEach {
-    reports {
-        // XML for the aggregate and for anything that imports it; HTML because
-        // the question "which branch is missed" is not answerable from a number.
-        xml.required = true
-        html.required = true
-    }
 }
 
 // ============================================================================

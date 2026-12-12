@@ -148,21 +148,7 @@ class FormTest {
         }
 
         @Test
-        @DisplayName("it complains when the keyboard leaves it")
-        void complainsOnBlur() {
-            var name = Property.of("");
-            var tree = mounted(required("Name", name));
-            var router = routed(tree);
-
-            router.focus(find(tree, "text-input"), true);
-            router.focus(null, true);
-            render(tree);
-
-            assertTrue(invalid(tree));
-        }
-
-        @Test
-        @DisplayName("once it has complained it forgives on the next keystroke")
+        @DisplayName("a required field complains on blur and forgives on the next keystroke")
         void livesAfterComplaining() {
             var name = Property.of("");
             var tree = mounted(required("Name", name));
@@ -312,19 +298,6 @@ class FormTest {
         }
 
         @Test
-        @DisplayName("submitting makes an untouched field speak")
-        void checksTheUnvisited() {
-            var tree = mounted(twoFields(Property.of(""), Property.of(""), null));
-
-            controller.submit();
-            render(tree);
-
-            // The one moment a field complains without having been left first.
-            // Otherwise a form submits with an untouched required field empty.
-            assertTrue(invalid(tree));
-        }
-
-        @Test
         @DisplayName("it runs the handler once everything passes")
         void submitsWhenValid() {
             var saved = new boolean[1];
@@ -350,7 +323,7 @@ class FormTest {
         }
 
         @Test
-        @DisplayName("resetting forgets the complaints")
+        @DisplayName("submitting flags untouched fields and resetting clears the complaints")
         void resets() {
             var tree = mounted(twoFields(Property.of(""), Property.of(""), null));
             controller.submit();

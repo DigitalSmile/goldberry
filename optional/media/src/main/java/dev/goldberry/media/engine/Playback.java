@@ -40,6 +40,7 @@ import dev.goldberry.media.codec.PictureLimit;
 import dev.goldberry.media.codec.TrackParams;
 import dev.goldberry.media.container.Container;
 import dev.goldberry.media.container.Containers;
+import dev.goldberry.media.decoder.Decoders;
 import dev.goldberry.media.io.HttpStatusException;
 import dev.goldberry.media.io.MediaIO;
 import dev.goldberry.media.io.MediaIOProvider;
@@ -876,11 +877,7 @@ public final class Playback implements AutoCloseable {
             }
             if (pendingSeek.get() != null) {
                 seeking = true;
-                var request = pendingSeek.getAndSet(null);
-                if (request != null) {
-                    seekTo(opened, request);
-                }
-                seeking = false;
+                seekTo(opened, Objects.requireNonNull(pendingSeek.getAndSet(null)));
                 ended = false;
                 continue;
             }
@@ -1172,6 +1169,7 @@ public final class Playback implements AutoCloseable {
             // Asked while the source was still opening, and now known to be a
             // seek that cannot be made: dropped, and the position is the clock's.
             seekingToNanos = Frame.NO_PTS;
+            seeking = false;
             return;
         }
         opened.seek(request.targetNanos());
@@ -1180,9 +1178,9 @@ public final class Playback implements AutoCloseable {
         // still starts over from there: only a wrap with nothing after it stops one.
         readSinceWrap = true;
         serial++;
-        // Before the flushes, so a decode thread that takes its flush at once
-        // already finds the new Serial the latest.
+        // A worker can acknowledge the flush immediately and resume a paused sink.
         latestSerial = serial;
+        seeking = false;
         var pictures = frames;
         if (pictures != null) {
             pictures.flush(serial);

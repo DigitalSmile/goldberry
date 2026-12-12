@@ -1,6 +1,7 @@
 package dev.goldberry.widgets.text;
 
-import static dev.goldberry.widgets.TestLoop.later;
+import static dev.goldberry.widgets.TestLoop.afterFirstFrame;
+import static dev.goldberry.widgets.TestLoop.afterPump;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.util.List;
@@ -100,14 +101,14 @@ class UserSelectCopyTest {
         var copy = PrimaryModifier.current() == Mod.META ? SDL_GUI : SDL_CTRL;
         Goldberry.launch(new TestApp(
                 new Column(List.of(new Text(WORDS)), Attributes.NONE),
-                host -> later(200, () -> {
+                host -> afterFirstFrame(host, () -> {
                     backend.post(new BackendEvent.PointerMoved(window(), 12, 8, 0));
                     click(12, 8, 1);
                     click(12, 8, 2);
                     click(12, 8, 3);
-                    later(150, () -> {
+                    afterPump(host, () -> {
                         backend.post(new BackendEvent.KeyPressed(window(), Key.C.sdlKeycode(), copy, false));
-                        later(150, Goldberry::stop);
+                        afterPump(host, Goldberry::stop);
                     });
                 })));
 

@@ -13,6 +13,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import dev.goldberry.media.platform.fixtures.BindingSurface;
+import dev.goldberry.media.platform.linux.decoder.GStreamerVideoProvider;
 import dev.goldberry.media.platform.linux.ffm.LinuxBindings;
 
 /// The GStreamer package's foreign-call surface, as the metadata generator
@@ -39,13 +40,14 @@ class LinuxBindingsTest {
     @Test
     @DisplayName("lists every class in the package that links a downcall")
     void bindingsAreComplete() {
-        assertEquals(new HashSet<>(LinuxBindings.BINDINGS), new HashSet<>(BindingSurface.linking(LinuxBindings.class)));
+        assertTrue(BindingSurface.classes(LinuxDecoders.class).contains(GStreamerVideoProvider.class));
+        assertEquals(new HashSet<>(LinuxBindings.BINDINGS), new HashSet<>(BindingSurface.linking(LinuxDecoders.class)));
     }
 
     @Test
     @DisplayName("declares no callback: GStreamer is driven from the decode thread")
     void noUpcalls() {
         assertTrue(LinuxBindings.UPCALLS.isEmpty());
-        assertTrue(BindingSurface.callbacks(LinuxBindings.class).isEmpty());
+        assertTrue(BindingSurface.callbacks(LinuxDecoders.class).isEmpty());
     }
 }

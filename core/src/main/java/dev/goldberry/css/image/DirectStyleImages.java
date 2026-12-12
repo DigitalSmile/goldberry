@@ -10,6 +10,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import dev.goldberry.Goldberry;
 import dev.goldberry.image.Image;
 import dev.goldberry.image.ImageAddress;
+import dev.goldberry.image.internal.ResourceKeys;
 
 /// The provider this module carries, for an application with no widget
 /// catalogue on its path: it reads the file itself and keeps what it decoded.
@@ -25,17 +26,28 @@ final class DirectStyleImages implements StyleImages {
 
     private final Map<String, CompletableFuture<Image>> entries = new ConcurrentHashMap<>();
 
+    static String key(ImageAddress address, ClassLoader loader) {
+        var path = address.toString();
+        return path.startsWith(SCHEME)
+                ? SCHEME + ResourceKeys.id(loader) + ":" + path.substring(SCHEME.length())
+                : path;
+    }
+
     @Override
     public CompletableFuture<Image> load(ImageAddress address) {
-        var key = address.toString();
+        return cached(address, ResourceKeys.loader(DirectStyleImages.class)).copy();
+    }
+
+    private CompletableFuture<Image> cached(ImageAddress address, ClassLoader loader) {
+        var key = key(address, loader);
         var existing = entries.get(key);
         if (existing != null) {
             return existing;
         }
         var region = address.region();
         var started = region == null
-                ? decode(address.path())
-                : load(new ImageAddress(address.path(), null)).thenApply(image -> image.cropped(region));
+                ? decode(address.path(), loader)
+                : cached(new ImageAddress(address.path(), null), loader).thenApply(image -> image.cropped(region));
         var raced = entries.putIfAbsent(key, started);
         if (raced != null) {
             return raced;
@@ -48,12 +60,12 @@ final class DirectStyleImages implements StyleImages {
         return started;
     }
 
-    private static CompletableFuture<Image> decode(String path) {
+    private static CompletableFuture<Image> decode(String path, ClassLoader loader) {
         if (Goldberry.isUiThread()) {
-            return Goldberry.async(() -> read(path));
+            return Goldberry.async(() -> read(path, loader));
         }
         try {
-            return CompletableFuture.completedFuture(read(path));
+            return CompletableFuture.completedFuture(read(path, loader));
         } catch (RuntimeException e) {
             return CompletableFuture.failedFuture(e);
         }
@@ -61,16 +73,12 @@ final class DirectStyleImages implements StyleImages {
 
     /// Reads and decodes `path`: a resource on the application's class loader
     /// for `classpath:`, a file otherwise.
-    static Image read(String path) {
+    private static Image read(String path, ClassLoader loader) {
         if (!path.startsWith(SCHEME)) {
             return Image.decode(Path.of(path));
         }
         var name = path.substring(SCHEME.length());
         name = name.startsWith("/") ? name.substring(1) : name;
-        var loader = Thread.currentThread().getContextClassLoader();
-        if (loader == null) {
-            loader = DirectStyleImages.class.getClassLoader();
-        }
         try (var in = loader.getResourceAsStream(name)) {
             if (in == null) {
                 throw new UncheckedIOException(new IOException("no image resource \"" + name + "\""));

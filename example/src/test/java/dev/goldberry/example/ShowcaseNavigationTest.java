@@ -21,7 +21,7 @@ import dev.goldberry.example.ui.shell.ReadingSize;
 @DisplayName("getting around the showcase")
 class ShowcaseNavigationTest {
 
-    private final ShowcaseModel model = new ShowcaseModel();
+    private final ShowcaseModel model = new ShowcaseModel(HomeScreen.NAME, Gallery.names());
     private final ShowcaseActions actions = new ShowcaseActions(model);
 
     @Test

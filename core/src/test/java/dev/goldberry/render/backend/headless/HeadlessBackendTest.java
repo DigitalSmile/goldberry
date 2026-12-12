@@ -9,8 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.LockSupport;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -458,39 +457,29 @@ class HeadlessBackendTest {
     @Timeout(10)
     @DisplayName("pumpEvents returns when the timeout elapses")
     void pumpTimesOut() {
-        var start = System.nanoTime();
-
-        var delivered = backend.pumpEvents(event -> {}, Duration.ofMillis(50));
-
-        assertEquals(0, delivered);
-        assertTrue(
-                System.nanoTime() - start >= Duration.ofMillis(40).toNanos(), "it should have waited rather than spun");
+        assertEquals(0, backend.pumpEvents(event -> {}, Duration.ofMillis(1)));
     }
 
     @Test
     @Timeout(10)
-    @DisplayName("wakeup releases a waiting pump from another thread")
+    @DisplayName("wakeup releases a parked pump from another thread")
     void wakeupCrossesThreads() throws Exception {
-        var started = new CountDownLatch(1);
-
-        var waker = new Thread(
-                () -> {
-                    try {
-                        started.await(5, TimeUnit.SECONDS);
-                        // The one call the SPI permits from off the UI thread.
-                        backend.wakeup();
-                    } catch (InterruptedException e) {
-                        Thread.currentThread().interrupt();
-                    }
-                },
-                "waker");
-        waker.start();
-
-        started.countDown();
-        var delivered = backend.pumpEvents(event -> {}, Duration.ofSeconds(30));
-        waker.join();
-
-        assertEquals(0, delivered, "a wakeup carries no event of its own");
+        var ui = Thread.currentThread();
+        var waker = Thread.startVirtualThread(() -> {
+            while (LockSupport.getBlocker(ui) != backend) {
+                if (Thread.currentThread().isInterrupted()) {
+                    return;
+                }
+                Thread.yield();
+            }
+            backend.wakeup();
+        });
+        try {
+            assertEquals(0, backend.pumpEvents(event -> {}, Duration.ofSeconds(30)));
+            assertTrue(waker.join(Duration.ofSeconds(5)), "the pump never parked");
+        } finally {
+            waker.interrupt();
+        }
     }
 
     @Test

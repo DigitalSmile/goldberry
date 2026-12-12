@@ -36,19 +36,6 @@ class GallerySectionsTest {
     }
 
     @Test
-    @DisplayName("step through the screens in order, wrapping at either end")
-    void step() {
-        var first = Gallery.TABS.getFirst().name();
-        var last = Gallery.TABS.getLast().name();
-
-        assertEquals(Gallery.TABS.get(1).name(), Gallery.step(first, 1));
-        assertEquals(first, Gallery.step(last, 1));
-        assertEquals(last, Gallery.step(first, -1));
-        assertEquals(first, Gallery.step("home", 1), "from Home, Next is the first screen");
-        assertEquals(last, Gallery.step("home", -1), "and Previous the last");
-    }
-
-    @Test
     @DisplayName("know which names are screens")
     void has() {
         assertTrue(Gallery.has("buttons"));

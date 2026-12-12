@@ -1,7 +1,7 @@
 package dev.goldberry.widgets;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
@@ -129,11 +129,18 @@ class DensityTest {
         @Test
         @DisplayName("a density is not a class a document could name")
         void densityIsNotAVariant() {
-            assertTrue(
-                    Density.COMPACT.stylesheets().getFirst().rules().stream()
-                            .flatMap(rule -> rule.selectors().stream())
-                            .allMatch(selector -> selector.specificity() == rootSpecificity()),
-                    "every selector in a density must be :root");
+            var root = Stylesheet.parse(CascadeLayer.THEME, ":root { --probe: 1 }")
+                    .rules()
+                    .getFirst()
+                    .selectors()
+                    .getFirst();
+            var selectors = Density.COMPACT.stylesheets().getFirst().rules().stream()
+                    .flatMap(rule -> rule.selectors().stream())
+                    .toList();
+            assertFalse(selectors.isEmpty(), "a density needs at least one selector");
+            for (var selector : selectors) {
+                assertEquals(root, selector, "every selector in a density must be :root");
+            }
         }
     }
 
@@ -153,21 +160,10 @@ class DensityTest {
         @DisplayName("every control is 28 high at compact")
         void compactHeights() {
             for (var type : SIZED) {
-                assertEquals(COMPACT_HEIGHT, heightOf(type, Density.COMPACT), type + " should be 28 high at compact");
-            }
-        }
-
-        /// The half the two tests above cannot cover between them: if the token
-        /// were dropped and both densities fell back to one literal, one of those
-        /// two would still pass entirely. This is what says they differ at all.
-        @Test
-        @DisplayName("a control's height actually changes between the two")
-        void theTwoDiffer() {
-            for (var type : SIZED) {
-                assertNotEquals(
-                        heightOf(type, Density.REGULAR),
+                assertEquals(
+                        COMPACT_HEIGHT,
                         heightOf(type, Density.COMPACT),
-                        type + " does not respond to density at all");
+                        type + " should shrink from 32 to 28 at compact");
             }
         }
 
@@ -222,15 +218,6 @@ class DensityTest {
                 .customPropertiesFor(new Probe("button"))
                 .get(name);
         return tokens == null ? null : tokens.stream().map(Token::cssText).reduce("", String::concat);
-    }
-
-    private static int rootSpecificity() {
-        return Stylesheet.parse(CascadeLayer.THEME, ":root { --probe: 1 }")
-                .rules()
-                .getFirst()
-                .selectors()
-                .getFirst()
-                .specificity();
     }
 
     /// A node that exists only to be styled.

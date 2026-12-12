@@ -1,15 +1,10 @@
-/// The steps a frame runs, shared by everything that runs them.
+/// Frame preparation and presentation shared inside Core.
 ///
-/// One type, [FrameSequence][dev.goldberry.frame.FrameSequence],
-/// which holds the list of steps a frame runs before it is painted, in the order
-/// that is right. A window runs them and an offscreen render runs them, from the
-/// one copy, so neither can skip a step the other has.
+/// [FrameSequence] runs the steps before a window or offscreen render paints.
+/// [DragGhost] draws the drag preview and [GpuLayers] retains placements
+/// outside the damage of a partial repaint.
 ///
-/// **Its own package, and not exported.** It names the element tree, the cascade,
-/// the render tree, the paint pipeline and the hit test, so it cannot live inside
-/// any one of them without pointing that package at the other four. It is a seam
-/// between two callers in this module rather than a promise to an application;
-/// what an application wants is
+/// This package is internal to Core. Applications can drive a frame through
 /// [Offscreen][dev.goldberry.offscreen.Offscreen].
 ///
 /// `@NullMarked`, which puts this package under NullAway.

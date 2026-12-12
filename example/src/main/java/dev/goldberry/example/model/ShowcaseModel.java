@@ -23,7 +23,7 @@ import dev.goldberry.widgets.markup.Named;
 /// more slice does not change thirty signatures.
 ///
 /// ```java
-/// var model = new ShowcaseModel();
+/// var model = new ShowcaseModel("home", List.of("buttons", "forms"));
 /// var actions = new ShowcaseActions(model);
 /// model.controls().clicks(); // 0
 /// actions.controls().click();
@@ -66,9 +66,9 @@ public record ShowcaseModel(
 
     /// A showcase that has done nothing yet: every slice at its starting value,
     /// and players that have opened nothing.
-    public ShowcaseModel() {
+    public ShowcaseModel(String home, List<String> screens) {
         this(
-                new ShellModel(),
+                new ShellModel(home, screens),
                 new AppearanceModel(),
                 new ControlsModel(),
                 new FormsModel(),

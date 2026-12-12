@@ -8,7 +8,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
-import java.util.concurrent.CompletableFuture;
+import java.time.Duration;
+import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -217,15 +218,29 @@ class PacketQueueTest {
     }
 
     @Test
-    @DisplayName("abort wakes a waiting take for good and closes what is queued")
-    void abort() throws Exception {
+    @DisplayName("abort wakes a take waiting on an empty queue")
+    void abortWakesConsumer() throws Exception {
         var queue = new PacketQueue(20_000_000L, 1 << 20);
-        queue.put(packet(20), 0);
-        queue.take(1, TimeUnit.SECONDS);
-        var consumer = CompletableFuture.supplyAsync(() -> queue.take(10, TimeUnit.SECONDS));
-        Thread.sleep(50);
-        queue.put(packet(20), 0);
-        consumer.get(1, TimeUnit.SECONDS);
+        var take = new FutureTask<>(() -> queue.take(1, TimeUnit.MINUTES));
+        var consumer = Thread.startVirtualThread(take);
+        try {
+            var deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+            while (consumer.getState() != Thread.State.TIMED_WAITING) {
+                assertTrue(consumer.isAlive() && System.nanoTime() < deadline, "take never waited");
+                Thread.yield();
+            }
+            queue.abort();
+            assertTrue(consumer.join(Duration.ofSeconds(5)), "abort did not wake the waiting consumer");
+            assertNull(take.resultNow());
+        } finally {
+            consumer.interrupt();
+        }
+    }
+
+    @Test
+    @DisplayName("abort closes queued packets and rejects all subsequent input")
+    void abort() {
+        var queue = new PacketQueue(20_000_000L, 1 << 20);
         queue.put(packet(20), 0);
         queue.abort();
         assertEquals(1, closed.get());

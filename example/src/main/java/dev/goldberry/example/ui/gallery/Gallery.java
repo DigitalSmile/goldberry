@@ -135,17 +135,6 @@ public final class Gallery {
         return TABS.stream().filter(tab -> tab.section() == section).toList();
     }
 
-    /// The screen `steps` along from `name` in the sidebar's order, wrapping at
-    /// either end; the first screen for a name that is not a screen, such as
-    /// Home.
-    public static String step(String name, int steps) {
-        var at = names().indexOf(name);
-        if (at < 0) {
-            return steps >= 0 ? TABS.getFirst().name() : TABS.getLast().name();
-        }
-        return TABS.get(Math.floorMod(at + steps, TABS.size())).name();
-    }
-
     /// Whether `name` is one of the gallery's screens.
     public static boolean has(String name) {
         return BY_NAME.containsKey(name);

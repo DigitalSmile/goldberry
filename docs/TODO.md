@@ -6,11 +6,6 @@ Resolved entries move to [Answered](#answered).
 
 ## Downstream gaps
 
-- **Shared Java CI trial.** Confirm the run uses exactly four runner jobs,
-  including the optional libraries, sanitizers and packaging. Compare time
-  to the last platform check and total runner-minutes with Snapshot on the
-  same revision. Check the four reports and the packaged classifiers.
-  [Run the trial](verification.md#shared-java-ci-trial)
 - **Gradle and IDE plugins.** Verify portable JVM distributions and host
   executables across the runner matrix. Verify collection from live hosted
   builders. Publish the application and weave markers from
@@ -101,6 +96,14 @@ integration is on hold.
 
 Kept rather than deleted: each is a trap somebody hit, and the reasoning that got
 out of it is usually worth more than the fact that it is fixed.
+
+- **Test and dependency audit.** Addressed [all 25 findings](test-and-dependency-audit.md)
+  and moved the two internal helpers, 80 test classes and four support
+  types. [Verification and remaining platform checks](verification.md#audit-fixes)
+
+- **Shared Java CI trial.** Retired the trial with its workflow and removed
+  the four stale assertions and script input. [Historical results](verification.md#shared-java-ci-trial) ·
+  [Current workflow tests](verification.md#audit-fixes)
 
 - **macOS classifier jobs and hot reload inspections.** Reused the HTML
   and Vector build runners for macOS verification. Checked the event

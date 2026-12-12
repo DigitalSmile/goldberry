@@ -6,12 +6,8 @@ import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
 
-import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.domain.JavaMethod;
 import com.tngtech.archunit.core.domain.JavaModifier;
-import com.tngtech.archunit.core.importer.ClassFileImporter;
-import com.tngtech.archunit.core.importer.ImportOption;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -134,20 +130,11 @@ class RestyleSweepTest {
 
     private static final String ROOT = "dev.goldberry.";
 
-    private static JavaClasses classes;
-
-    @BeforeAll
-    static void importClasses() {
-        classes = new ClassFileImporter()
-                .withImportOption(new ImportOption.DoNotIncludeTests())
-                .importPackages("dev.goldberry");
-    }
-
     /// Every concrete `Styled` that declares `restyle` itself, by its name below
     /// [#ROOT].
     private static Set<String> overrides() {
         var found = new TreeSet<String>();
-        for (var type : classes) {
+        for (var type : Production.CLASSES) {
             if (type.isInterface() || !type.isAssignableTo(Styled.class)) {
                 continue;
             }

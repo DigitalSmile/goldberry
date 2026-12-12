@@ -1,12 +1,16 @@
 package dev.goldberry.widgets.menu;
 
-import static dev.goldberry.widgets.TestLoop.later;
+import static dev.goldberry.widgets.TestLoop.afterFirstFrame;
+import static dev.goldberry.widgets.TestLoop.afterPopups;
+import static dev.goldberry.widgets.TestLoop.afterPump;
+import static dev.goldberry.widgets.TestLoop.afterRepaint;
 import static dev.goldberry.widgets.TestLoop.popups;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
@@ -25,6 +29,7 @@ import dev.goldberry.RendererRequirement;
 import dev.goldberry.css.Stylesheet;
 import dev.goldberry.css.Theme;
 import dev.goldberry.input.key.Key;
+import dev.goldberry.junit.DrivenRuntime;
 import dev.goldberry.render.backend.headless.HeadlessBackend;
 import dev.goldberry.render.backend.headless.HeadlessPopup;
 import dev.goldberry.render.backend.headless.HeadlessWindow;
@@ -80,12 +85,18 @@ class MenusTest {
     }
 
     private HeadlessBackend backend;
+    private DrivenRuntime runtime;
+
+    private void afterHover(Host host, int count, Runnable then) {
+        runtime.afterTheNextPump(
+                () -> runtime.elapsed(Duration.ofMillis(150), () -> afterPopups(host, backend, count, then)));
+    }
 
     @BeforeEach
     void setUp() {
         RendererRequirement.enforce();
         backend = new HeadlessBackend();
-        GoldberryTestAccess.install(backend);
+        runtime = DrivenRuntime.install(backend);
     }
 
     @AfterEach
@@ -130,7 +141,7 @@ class MenusTest {
             Menus.open(host, ANCHOR, new Menu(items, dev.goldberry.widget.attr.Attributes.NONE))
                     .orElseThrow();
 
-            later(200, () -> {
+            afterPopups(host, backend, 1, () -> {
                 height[0] = popups(backend).getFirst().size().height();
                 Goldberry.stop();
             });
@@ -158,7 +169,7 @@ class MenusTest {
             Menus.open(host, ANCHOR, new Menu(new Item("First", () -> {}), new Item("Second", () -> {})))
                     .orElseThrow();
 
-            later(200, () -> {
+            afterPopups(host, backend, 1, () -> {
                 height[0] = popups(backend).getFirst().size().height();
                 Goldberry.stop();
             });
@@ -181,10 +192,10 @@ class MenusTest {
                     new Item("First", () -> chosen.add("first")), new Item("Second", () -> chosen.add("second")));
             var popup = Menus.open(host, ANCHOR, menu).orElseThrow();
 
-            later(200, () -> {
+            afterPopups(host, backend, 1, () -> {
                 // The first row: 4px of the menu's padding, then half a row down.
                 click((HeadlessWindow) popups(backend).getFirst(), 40, 20);
-                later(200, () -> {
+                afterPopups(host, backend, 0, () -> {
                     openAfter[0] = popup.isOpen();
                     Goldberry.stop();
                 });
@@ -206,11 +217,11 @@ class MenusTest {
             var menu = new Menu(new Item("Plain", () -> {}), new Item("More").submenu(new Item("Inner", () -> {})));
             Menus.open(host, ANCHOR, menu).orElseThrow();
 
-            later(200, () -> {
+            afterPopups(host, backend, 1, () -> {
                 // The second row, which is the one with children.
                 var first = (HeadlessWindow) popups(backend).getFirst();
                 backend.post(new BackendEvent.PointerMoved(first, 40, 52, 0));
-                later(300, () -> {
+                afterHover(host, 2, () -> {
                     count[0] = popups(backend).size();
                     Goldberry.stop();
                 });
@@ -234,13 +245,13 @@ class MenusTest {
                     new Item("More").submenu(new Item("Inner", () -> chosen.add("inner"))));
             Menus.open(host, ANCHOR, menu).orElseThrow();
 
-            later(200, () -> {
+            afterPopups(host, backend, 1, () -> {
                 backend.post(new BackendEvent.PointerMoved(
                         (HeadlessWindow) popups(backend).getFirst(), 40, 52, 0));
-                later(300, () -> {
+                afterHover(host, 2, () -> {
                     var submenu = popups(backend).get(1);
                     click((HeadlessWindow) submenu, 40, 20);
-                    later(200, () -> {
+                    afterPopups(host, backend, 0, () -> {
                         left[0] = (int) popups(backend).stream()
                                 .filter(HeadlessPopup::isOpen)
                                 .count();
@@ -268,17 +279,17 @@ class MenusTest {
             var menu = new Menu(new Item("Plain", () -> {}), new Item("More").submenu(new Item("Inner", () -> {})));
             Menus.open(host, ANCHOR, menu).orElseThrow();
 
-            later(200, () -> {
+            afterPopups(host, backend, 1, () -> {
                 var first = (HeadlessWindow) popups(backend).getFirst();
                 // Onto the row with children, and wait for it to open.
                 backend.post(new BackendEvent.PointerMoved(first, 40, 52, 0));
-                later(300, () -> {
+                afterHover(host, 2, () -> {
                     openWhileHovering[0] = (int) popups(backend).stream()
                             .filter(HeadlessPopup::isOpen)
                             .count();
                     // And back up to the row without one.
                     backend.post(new BackendEvent.PointerMoved(first, 40, 20, 0));
-                    later(300, () -> {
+                    afterHover(host, 1, () -> {
                         openAfterMovingAway[0] = (int) popups(backend).stream()
                                 .filter(HeadlessPopup::isOpen)
                                 .count();
@@ -335,8 +346,7 @@ class MenusTest {
     /// its way somewhere. A keypress has travelled past nothing, and waiting the
     /// same 150 ms made `Right` feel broken.
     ///
-    /// The assertion is the timing: 100 ms after the key, which is inside the
-    /// delay the old code would still have been waiting out.
+    /// Read the result of the key without advancing the hover clock.
     @Test
     @Timeout(20)
     @DisplayName("a keyboard Right opens a submenu at once, not after the pointer's delay")
@@ -346,12 +356,12 @@ class MenusTest {
             var menu = new Menu(new Item("Plain", () -> {}), new Item("More").submenu(new Item("Inner", () -> {})));
             Menus.open(host, ANCHOR, menu).orElseThrow();
 
-            later(300, () -> {
+            afterPopups(host, backend, 1, () -> {
                 // The menu focuses its first row when it opens, so one Down is
                 // the row with children.
                 press(Key.DOWN);
                 press(Key.RIGHT);
-                later(100, () -> {
+                afterPump(host, () -> {
                     openSoonAfter[0] = openCount(popups(backend));
                     Goldberry.stop();
                 });
@@ -373,13 +383,13 @@ class MenusTest {
             var menu = new Menu(new Item("Plain", () -> {}), new Item("More").submenu(new Item("Inner", () -> {})));
             Menus.open(host, ANCHOR, menu).orElseThrow();
 
-            later(300, () -> {
+            afterPopups(host, backend, 1, () -> {
                 press(Key.DOWN);
                 press(Key.RIGHT);
-                later(300, () -> {
+                afterPopups(host, backend, 2, () -> {
                     afterOpening[0] = openCount(popups(backend));
                     press(Key.LEFT);
-                    later(300, () -> {
+                    afterPopups(host, backend, 1, () -> {
                         afterBack[0] = openCount(popups(backend));
                         Goldberry.stop();
                     });
@@ -403,9 +413,9 @@ class MenusTest {
             Menus.open(host, ANCHOR, new Menu(new Item("Plain", () -> {}), new Item("Other", () -> {})))
                     .orElseThrow();
 
-            later(300, () -> {
+            afterPopups(host, backend, 1, () -> {
                 press(Key.LEFT);
-                later(200, () -> {
+                afterPump(host, () -> {
                     stillOpen[0] = openCount(popups(backend));
                     Goldberry.stop();
                 });
@@ -433,18 +443,19 @@ class MenusTest {
             var menu = new Menu(new Item("Plain", () -> {}), new Item("More").submenu(new Item("Inner", () -> {})));
             Menus.open(host, ANCHOR, menu).orElseThrow();
 
-            later(300, () -> {
+            afterPopups(host, backend, 1, () -> {
                 var first = (HeadlessWindow) popups(backend).getFirst();
                 before[0] = pixel(first, (int) first.size().width() - 30, 52);
                 backend.post(new BackendEvent.PointerMoved(first, 40, 52, 0));
-                later(400, () -> {
+                afterHover(host, 2, () -> {
                     // Into the submenu, which is where a pointer goes next — and
                     // out of the menu that opened it, so the row keeps nothing
                     // but the mark.
+                    var frame = first.presentCount();
                     backend.post(new BackendEvent.PointerExited(first));
                     backend.post(new BackendEvent.PointerMoved(
                             (HeadlessWindow) popups(backend).get(1), 20, 20, 0));
-                    later(400, () -> {
+                    afterRepaint(host, first, frame, () -> {
                         after[0] = pixel(first, (int) first.size().width() - 30, 52);
                         Goldberry.stop();
                     });
@@ -479,17 +490,17 @@ class MenusTest {
         var backAgain = new float[1];
         Goldberry.launch(new TestApp(
                 bar,
-                host -> later(400, () -> {
+                host -> afterFirstFrame(host, () -> {
                     // F10 is the keyboard's way into the bar, and it opens the
                     // first heading that can open.
                     press(Key.F10);
-                    later(400, () -> {
+                    afterPopups(host, backend, 1, () -> {
                         fileHeight[0] = openPopup().size().height();
                         press(Key.RIGHT);
-                        later(400, () -> {
+                        afterPopups(host, backend, 1, () -> {
                             editHeight[0] = openPopup().size().height();
                             press(Key.LEFT);
-                            later(400, () -> {
+                            afterPopups(host, backend, 1, () -> {
                                 backAgain[0] = openPopup().size().height();
                                 Goldberry.stop();
                             });
@@ -531,12 +542,12 @@ class MenusTest {
         var afterShortcut = new long[1];
         Goldberry.launch(new TestApp(
                 bar,
-                host -> later(400, () -> {
+                host -> afterFirstFrame(host, () -> {
                     tap(dev.goldberry.input.tap.ModifierKey.ALT);
-                    later(400, () -> {
+                    afterPopups(host, backend, 1, () -> {
                         afterFirst[0] = openCount(popups(backend));
                         tap(dev.goldberry.input.tap.ModifierKey.ALT);
-                        later(400, () -> {
+                        afterPopups(host, backend, 0, () -> {
                             afterSecond[0] = openCount(popups(backend));
                             // And `Alt+F` is a shortcut rather than a tap, so it
                             // must leave the bar exactly as it found it.
@@ -551,7 +562,7 @@ class MenusTest {
                                     ownerWindow(), Key.F.sdlKeycode(), dev.goldberry.input.key.Mod.ALT.bit()));
                             backend.post(new BackendEvent.KeyReleased(
                                     ownerWindow(), dev.goldberry.input.tap.ModifierKey.ALT.leftKeycode(), 0));
-                            later(400, () -> {
+                            afterPump(host, () -> {
                                 afterShortcut[0] = openCount(popups(backend));
                                 Goldberry.stop();
                             });
@@ -582,18 +593,18 @@ class MenusTest {
             var menu = new Menu(new Item("Plain", () -> {}), new Item("More").submenu(new Item("Inner", () -> {})));
             Menus.open(host, ANCHOR, menu).orElseThrow();
 
-            later(300, () -> {
+            afterPopups(host, backend, 1, () -> {
                 // Onto the row that leads somewhere, which is what opens it —
                 // hover opens a submenu, and that is the shortest way to a chain.
                 backend.post(new BackendEvent.PointerMoved(
                         (HeadlessWindow) popups(backend).getFirst(), 40, 52, 0));
-                later(400, () -> {
+                afterHover(host, 2, () -> {
                     afterOpen[0] = openCount(popups(backend));
                     press(Key.ESCAPE);
-                    later(300, () -> {
+                    afterPopups(host, backend, 1, () -> {
                         afterFirst[0] = openCount(popups(backend));
                         press(Key.ESCAPE);
-                        later(300, () -> {
+                        afterPopups(host, backend, 0, () -> {
                             afterSecond[0] = openCount(popups(backend));
                             Goldberry.stop();
                         });
@@ -617,9 +628,9 @@ class MenusTest {
             var menu = new Menu(new Item("Nope", () -> chosen.add("nope")).disabled(true));
             var popup = Menus.open(host, ANCHOR, menu).orElseThrow();
 
-            later(200, () -> {
+            afterPopups(host, backend, 1, () -> {
                 click((HeadlessWindow) popups(backend).getFirst(), 40, 20);
-                later(200, () -> {
+                afterPump(host, () -> {
                     stillOpen[0] = popup.isOpen();
                     Goldberry.stop();
                 });

@@ -23,7 +23,7 @@ import dev.goldberry.natives.sdl.window.SdlWindowFlag;
 /// What a display looks like depends on the machine, so what is asserted is the
 /// binding: the symbols are exported and link, the display list SDL allocates is
 /// read and freed, and each call answers rather than throws. A run with no video
-/// subsystem skips itself, as [SdlClipboardTest] does.
+/// subsystem skips itself, as `SdlClipboardTest` does.
 class SdlDisplayTest {
 
     @BeforeAll

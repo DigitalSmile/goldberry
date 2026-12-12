@@ -47,16 +47,10 @@ class ReleaseNotesTest {
     class Sections {
 
         @Test
-        @DisplayName("are read in order, by the heading's first word, with nothing from before the first")
+        @DisplayName("are read in order by the heading's first word, skipping the commented template")
         void inOrder() {
             assertEquals(List.of("Unreleased", "2026.3", "2026.2"),
                     ReleaseNotes.sections(CHANGELOG).stream().map(ReleaseNotes.Section::name).toList());
-        }
-
-        @Test
-        @DisplayName("leave out the template a comment holds, though it looks like a section")
-        void notTheTemplate() {
-            assertTrue(ReleaseNotes.sections(CHANGELOG).stream().noneMatch(section -> section.name().equals("2026.9")));
         }
 
         @Test

@@ -144,9 +144,26 @@ jq -r '.runs[].results[].ruleId' "$scan_dir/codeql.sarif" | sort | uniq -c
 
 ## 3. Coverage
 
-The JaCoCo test tasks write separate execution data for reflective and
-woven binding. `testCodeCoverageReport` merges it for the modules named in
-the root aggregation. The reports are published as CI artifacts. Module
+Run both commands on the same sources to reproduce the Linux report.
+
+```sh
+./gradlew test -Pgoldberry.skipNative=true
+./gradlew test testCodeCoverageReport -Pgoldberry.skipNative=true \
+    -Pgoldberry.nativeImage=true -Pgoldberry.coverage.both=true
+```
+
+The [project list](../tooling/build-logic/src/main/java/dev/goldberry/build/testing/BindingCoverage.java)
+covers Common, Core, Widgets, the ten optional libraries, Weaver and
+Showcase. The report excludes the native bindings and generated widget
+catalogues. Each suite saves its classes with the probes in `build/jacoco`.
+The aggregate counts a line once when either mode reaches it. For rewritten
+methods, instruction and branch counts come from the better covered version
+of each line. Per-project reports use the current binding mode.
+
+Without `goldberry.coverage.both`, `./gradlew coverage` uses the complete
+modes available locally. Rerun both commands after changing sources.
+Open `build/reports/jacoco/testCodeCoverageReport/html/index.html`.
+CI keeps the HTML and XML as artifacts. Module
 coverage floors were removed in
 [ADR-0560](../book/src/adr/0560-no-test-compares-a-duration-with-a-bound-and-no-module-has-a-coverage-floor.md).
 

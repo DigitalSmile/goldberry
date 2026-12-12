@@ -1,5 +1,6 @@
 package dev.goldberry.media.engine;
 
+import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 
 import org.jspecify.annotations.Nullable;
@@ -16,6 +17,7 @@ import dev.goldberry.media.codec.Received;
 import dev.goldberry.media.codec.TrackParams;
 import dev.goldberry.media.codec.VideoFrame;
 import dev.goldberry.media.container.Container;
+import dev.goldberry.media.decoder.Decoders;
 import dev.goldberry.media.picture.PictureForm;
 import dev.goldberry.media.picture.YuvConverter;
 
@@ -117,6 +119,7 @@ final class VideoWorker {
     /// decoder's picture leaves unspecified.
     private final ColorDescription trackColour;
     private @Nullable YuvConverter converter;
+    private @Nullable Decoder activeDecoder;
 
     /// The Serial this thread is playing.
     private int serial;
@@ -173,10 +176,9 @@ final class VideoWorker {
     /// The thread's whole life: open the decoder, then decode until the playback
     /// stops, or another track takes over.
     void play() {
-        Decoder decoder;
         try {
             var resolved = Decoders.open(demuxer, stream, playback.decoderProviders(), 0, playback.hardwareDecoding());
-            decoder = resolved.decoder();
+            activeDecoder = resolved.decoder();
             report(resolved.provider());
         } catch (MediaException e) {
             playback.fail(e.error(), e);
@@ -185,6 +187,7 @@ final class VideoWorker {
         try {
             converter = new YuvConverter();
             while (running()) {
+                var decoder = Objects.requireNonNull(activeDecoder);
                 if (playback.paused() && queuedSinceFlush) {
                     var flush = queue.takeFlush();
                     if (flush == null) {
@@ -221,7 +224,7 @@ final class VideoWorker {
                                 if (retired) {
                                     return;
                                 }
-                                decoder = fallBack(decoder, e);
+                                fallBack(decoder, e);
                             }
                         }
                     }
@@ -238,7 +241,7 @@ final class VideoWorker {
                             if (retired) {
                                 return;
                             }
-                            decoder = fallBack(decoder, e);
+                            fallBack(decoder, e);
                             continue;
                         }
                         queuePending();
@@ -261,7 +264,7 @@ final class VideoWorker {
                             if (retired) {
                                 return;
                             }
-                            decoder = fallBack(decoder, e);
+                            fallBack(decoder, e);
                             continue;
                         }
                         queuePending();
@@ -286,7 +289,9 @@ final class VideoWorker {
             if (converter != null) {
                 converter.close();
             }
-            decoder.close();
+            if (activeDecoder != null) {
+                activeDecoder.close();
+            }
         }
     }
 
@@ -295,17 +300,17 @@ final class VideoWorker {
     /// since the next decoder has none of the pictures the coming packets refer
     /// to. The packets queued before the seek are dropped until its flush.
     ///
-    /// @return the next decoder
     /// @throws MediaException when no rung is left, which fails the playback
-    private Decoder fallBack(Decoder failed, RuntimeException failure) {
+    private void fallBack(Decoder failed, RuntimeException failure) {
         LOG.warn("video decoder failed mid-stream; trying the next", failure);
+        activeDecoder = null;
         failed.close();
         skip++;
         var resolved = Decoders.open(demuxer, stream, playback.decoderProviders(), skip, playback.hardwareDecoding());
+        activeDecoder = resolved.decoder();
         report(resolved.provider());
         awaitingKeyframe = true;
         playback.reseek(resumeNanos());
-        return resolved.decoder();
     }
 
     private void flushTo(PacketQueue.Item.Flush flush, Decoder decoder) {

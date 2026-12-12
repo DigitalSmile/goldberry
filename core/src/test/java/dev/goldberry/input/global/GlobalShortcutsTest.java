@@ -208,7 +208,8 @@ class GlobalShortcutsTest {
             assertEquals(List.of(), heard);
             executor.runAll();
             assertEquals(
-                    List.of(new Grant.Granted("talk", "CTRL+ALT+t"), new Grant.Granted("mute", "F9")), answer.join());
+                    List.of(new Grant.Granted("talk", "CTRL+ALT+t"), new Grant.Granted("mute", "F9")),
+                    answer.resultNow());
             assertEquals(
                     List.of(
                             new GlobalShortcutEvent("talk", GlobalShortcutEvent.Kind.PRESSED),
@@ -228,7 +229,7 @@ class GlobalShortcutsTest {
             assertEquals(List.of(), backend.binds);
             executor.runAll();
             assertEquals(1, backend.binds.size());
-            assertTrue(answer.join().getFirst().isGranted());
+            assertTrue(answer.resultNow().getFirst().isGranted());
         }
 
         @Test

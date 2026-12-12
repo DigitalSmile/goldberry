@@ -3,8 +3,6 @@
 ///
 /// Read more: [Spell checking](https://goldberry.dev/docs/components/forms.html#spell-checking).
 module dev.goldberry.spell {
-    requires dev.goldberry.common;
-
     requires transitive dev.goldberry.core;
 
     requires org.apache.lucene.analysis.common;

@@ -1,10 +1,13 @@
 package dev.goldberry.widgets.core.image;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.net.URL;
+import java.net.URLClassLoader;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -19,11 +22,16 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import dev.goldberry.image.Image;
+import dev.goldberry.image.ImageAddress;
 import dev.goldberry.junit.DrivenRuntime;
+import dev.goldberry.junit.ImageResources;
 import dev.goldberry.render.model.PhysicalRect;
 import dev.goldberry.render.model.PhysicalSize;
+import dev.goldberry.widgets.core.image.style.SharedStyleImages;
 
 /// The shared loader's memory: a source decoded once is handed to every view
 /// that asks for it.
@@ -52,15 +60,78 @@ class ImageCacheTest {
     }
 
     @Test
-    @DisplayName("two views asking for one source in the same frame share one decode")
+    @DisplayName("canceling a request leaves the one decode available to other views")
     void oneDecodePerKey() {
-        var cache = cache(1 << 20);
+        var cache = cache(4);
 
         var first = cache.load(named("a"));
         var second = cache.load(named("a"));
+        var third = cache.load(named("a"));
+        assertTrue(first.cancel(false));
+        assertTrue(second.cancel(false));
+        var pixels = square(1);
+        pending.get("a").complete(pixels);
 
-        assertSame(first, second);
+        assertSame(pixels, third.resultNow());
+        assertSame(pixels, cache.load(named("a")).resultNow());
         assertEquals(List.of("a"), started);
+        cache.load(named("b"));
+        pending.get("b").complete(square(1));
+        assertEquals(4, cache.held(), "the first image was evicted");
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, 255})
+    void classpathImagesAndStylesShareOnlyWithinOneLoader(int first) {
+        var styles = new SharedStyleImages();
+        var sheet = ImageAddress.parse("classpath:logo.gif");
+        var region = ImageAddress.parse("classpath:logo.gif#xywh=1,0,1,1");
+        var missing = new ImageResources(-1);
+        assertTrue(missing.asContext(() -> styles.load(sheet)).isCompletedExceptionally());
+        for (var red : List.of(first, 255 - first)) {
+            var loader = new ImageResources(red);
+            for (var address : List.of(sheet, region)) {
+                var source = ImageSource.parse(address.toString(), loader);
+                assertNotEquals(ImageSource.parse(address.toString(), missing), source);
+                var image = ImageLoader.shared().load(source).resultNow();
+                assertEquals(0xff000000 | (red << 16), image.argb(0, 0));
+                assertSame(image, loader.asContext(() -> styles.load(address)).resultNow());
+            }
+        }
+        assertTrue(missing.asContext(() -> styles.load(region)).isCompletedExceptionally());
+    }
+
+    @Test
+    void classesWithTheSameNameCanAnchorDifferentResources() throws Exception {
+        var urls = new URL[] {getClass().getProtectionDomain().getCodeSource().getLocation()};
+        try (var a = new URLClassLoader(urls, null);
+                var b = new URLClassLoader(urls, null)) {
+            var name = getClass().getName();
+            var first = ImageSource.resource(a.loadClass(name), "logo.gif");
+            var second = ImageSource.resource(b.loadClass(name), "logo.gif");
+            var cache = cache(100);
+            cache.load(first);
+            cache.load(second);
+            assertEquals(2, started.size());
+        }
+    }
+
+    @Test
+    void bytesOwnTheirContents() {
+        var input = new ImageResources(255).gif();
+        var value = new ImageSource.Bytes(input);
+        var copy = (ImageSource.Bytes) ImageSource.bytes(input);
+        var key = value.key();
+        var hash = value.hashCode();
+        input[0] = 0;
+        value.data()[0] = 0;
+        copy.data()[0] = 0;
+        assertEquals(value, copy);
+        for (var source : List.of(value, copy)) {
+            assertEquals(key, source.key());
+            assertEquals(hash, source.hashCode());
+            assertEquals(0xffff0000, source.load().argb(0, 0));
+        }
     }
 
     @Test
@@ -154,13 +225,15 @@ class ImageCacheTest {
             var sheet = named("kit");
 
             var left = cache.load(ImageSource.region(sheet, PhysicalRect.of(0, 0, 4, 4)));
-            var right = cache.load(ImageSource.region(sheet, PhysicalRect.of(4, 0, 4, 4)));
+            var region = ImageSource.region(sheet, PhysicalRect.of(4, 0, 4, 4));
+            var right = cache.load(region);
+            assertTrue(cache.load(region).cancel(false));
             pending.get("kit").complete(Image.ofArgb(8, 4, new int[32]));
 
             assertEquals(List.of("kit"), started, "the sheet is read once, under its own key");
-            assertEquals(new PhysicalSize(4, 4), left.join().size());
-            assertEquals(new PhysicalSize(4, 4), right.join().size());
-            assertSame(right, cache.load(ImageSource.region(sheet, PhysicalRect.of(4, 0, 4, 4))));
+            assertEquals(new PhysicalSize(4, 4), left.resultNow().size());
+            assertEquals(new PhysicalSize(4, 4), right.resultNow().size());
+            assertSame(right.resultNow(), cache.load(region).resultNow());
             assertEquals(List.of("kit"), started);
         }
 

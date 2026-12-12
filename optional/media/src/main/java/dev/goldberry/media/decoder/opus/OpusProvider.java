@@ -4,7 +4,6 @@ import dev.goldberry.media.codec.CodecId;
 import dev.goldberry.media.codec.Decoder;
 import dev.goldberry.media.codec.DecoderProvider;
 import dev.goldberry.media.codec.DecoderRequest;
-import dev.goldberry.media.decoder.BuiltInDecoders;
 import dev.goldberry.media.ffm.MediaNatives;
 
 /// Opus through libopus, for every Opus track, while `libgoldberry-media` is
@@ -13,7 +12,7 @@ public final class OpusProvider implements DecoderProvider {
 
     @Override
     public String name() {
-        return BuiltInDecoders.OPUS;
+        return "opus";
     }
 
     @Override

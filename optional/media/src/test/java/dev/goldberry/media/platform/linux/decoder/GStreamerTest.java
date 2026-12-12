@@ -13,6 +13,7 @@ import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 
 import dev.goldberry.media.HardwareDecoding;
 import dev.goldberry.media.codec.MediaType;
@@ -25,6 +26,7 @@ import dev.goldberry.media.platform.linux.ffm.GstLayout;
 /// GStreamer itself, as the providers find it: the layout the bindings rely on,
 /// the registry, and choosing among decoders.
 @DisplayName("GStreamer, bound")
+@Timeout(60)
 class GStreamerTest {
 
     private GStreamer gs;

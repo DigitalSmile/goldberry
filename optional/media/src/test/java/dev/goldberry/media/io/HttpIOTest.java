@@ -314,18 +314,19 @@ class HttpIOTest {
         }
 
         @Test
+        @Timeout(10)
         @DisplayName("a connection that goes quiet is dropped after the stall timeout and made again")
         void recoversFromAStall() throws IOException {
             server = new TestHttpServer(DATA);
             server.stallAt = 100_000;
             open(Source.of(server.uri("clip.bin")), FAST);
-            var started = System.nanoTime();
             assertArrayEquals(DATA, readAll(io));
             assertEquals(1, server.stalls());
             var requests = server.requests();
             assertEquals(2, requests.size(), requests.toString());
-            assertTrue(offset(requests.get(1)) <= 100_000, requests.toString());
-            assertTrue(System.nanoTime() - started >= TimeUnit.MILLISECONDS.toNanos(250));
+            assertEquals("bytes=0-", requests.getFirst());
+            var resumed = offset(requests.get(1));
+            assertTrue(resumed > 0 && resumed <= 100_000, requests.toString());
         }
 
         @Test

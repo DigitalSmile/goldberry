@@ -26,9 +26,9 @@ import dev.goldberry.widget.ElementTree;
 import dev.goldberry.widget.Widget;
 import dev.goldberry.widget.WidgetRenderer;
 import dev.goldberry.widget.attr.Attributes;
+import dev.goldberry.widget.style.Styled;
 import dev.goldberry.widgets.Controls;
 import dev.goldberry.widgets.controls.TestFont;
-import dev.goldberry.widgets.panel.tabs.strip.TabPager;
 
 /// A tab strip wider than its window has a chevron at each end.
 class TabPagerTest {
@@ -128,8 +128,8 @@ class TabPagerTest {
         var pagers = pagers();
 
         assertEquals(2, pagers.size());
-        assertTrue(((TabPager) pagers.get(0).widget()).isDisabled(), "nothing before the first tab");
-        assertFalse(((TabPager) pagers.get(1).widget()).isDisabled());
+        assertTrue(((Styled) pagers.get(0).widget()).isDisabled(), "nothing before the first tab");
+        assertFalse(((Styled) pagers.get(1).widget()).isDisabled());
     }
 
     @Test
@@ -146,6 +146,6 @@ class TabPagerTest {
             frame();
         }
 
-        assertFalse(((TabPager) pagers().get(0).widget()).isDisabled(), "the strip moved away from its start");
+        assertFalse(((Styled) pagers().get(0).widget()).isDisabled(), "the strip moved away from its start");
     }
 }

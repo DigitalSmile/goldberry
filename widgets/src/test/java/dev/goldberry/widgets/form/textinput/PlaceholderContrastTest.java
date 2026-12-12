@@ -21,7 +21,7 @@ import dev.goldberry.widgets.panel.card.Card;
 /// A placeholder has to be dimmer than a value **and** readable, and both of
 /// those are numbers.
 ///
-/// [dev.goldberry.widgets.ContrastTest] cannot do this one,
+/// `dev.goldberry.widgets.theme.ContrastTest` cannot do this one,
 /// and says so in its own words: a translucent fill has no contrast ratio,
 /// because the answer depends on what it is composited over. `--gb-text-placeholder`
 /// and `--gb-surface-sunken` are **both** translucent — deliberately, so a field

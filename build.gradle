@@ -1,9 +1,9 @@
+import dev.goldberry.build.testing.BindingCoverage
+
 plugins {
-    // Aggregates every module's coverage into one report.
-    // https://goldberry.dev/docs/contributing/testing.html#advisory-dashboards
-    // The root applies it and nothing else: it has no source of its own, which is
-    // exactly the shape this plugin is for.
-    id 'jacoco-report-aggregation'
+    // The conventions also bring JMH onto the root classpath. Keep Core's plugin version visible.
+    alias(libs.plugins.jmh) apply false
+    id 'goldberry.test-coverage' apply false
 }
 
 // The root project is a container only. Shared configuration lives in the
@@ -96,45 +96,41 @@ tasks.register('checkLicenses') {
 // Coverage, aggregated
 // https://goldberry.dev/docs/contributing/testing.html#advisory-dashboards
 //
-// One XML and one HTML for the whole project, so "is this line reached by
-// anything" is a question with a single answer -- a line covered by :widgets'
-// tests and not by :core's is covered.
-//
-// `:native:libgoldberry` is deliberately absent. Its module is generated FFM bindings whose
-// real test is the layout probe agreeing across four platforms, not a line
-// count; including it would put thousands of trivially-uncovered accessor lines
-// into the denominator and make every other module's figure meaningless.
-//
-// `:tooling:assets` and `:native:weaver` are build-time tools. The
-// weaver is included anyway -- the weaver *itself* is covered normally, and only
-// its *output* classes are excluded, those having no source to map back to.
-//
-// `:optional:emoji` is a shipped module with a suite and a floor of its own and belongs
-// here; it was missing until the 2026-09-18 review counted the rows against the
-// settings file.
-// ============================================================================
-dependencies {
-    jacocoAggregation project(':common')
-    jacocoAggregation project(':core')
-    jacocoAggregation project(':widgets')
-    jacocoAggregation project(':optional:html')
-    jacocoAggregation project(':optional:mic')
-    jacocoAggregation project(':optional:camera')
-    jacocoAggregation project(':optional:plot')
-    jacocoAggregation project(':optional:math')
-    jacocoAggregation project(':optional:spell')
-    jacocoAggregation project(':optional:vector')
-    jacocoAggregation project(':optional:emoji')
-    jacocoAggregation project(':optional:gpu')
-    jacocoAggregation project(':native:weaver')
-    jacocoAggregation project(':example')
-}
-
-reporting {
-    reports {
-        testCodeCoverageReport(JacocoCoverageReport) {
-            testSuiteName = 'test'
+// Resolve the exact tested projects. Following runtime dependencies brings
+// in the generated native bindings and loses the build-time weaver.
+def covered = BindingCoverage.PROJECTS.collect { project(it) }
+tasks.register('testCodeCoverageReport') {
+    group = 'verification'
+    description = 'Combine reflective and woven test coverage by source line.'
+    dependsOn covered.collect { "${it.path}:test" }
+    def roots = covered.collect { it.projectDir }
+    def reports = layout.buildDirectory.dir('reports/jacoco/testCodeCoverageReport')
+    def modes = ['reflective', 'woven']
+    def requireBoth = providers.gradleProperty('goldberry.coverage.both').map { it.toBoolean() }.getOrElse(false)
+    inputs.property('requireBoth', requireBoth)
+    roots.each { root ->
+        inputs.dir(new File(root, 'src/main/java'))
+        modes.each { mode ->
+            inputs.files(new File(root, "build/jacoco/test-${mode}.exec"),
+                    new File(root, "build/jacoco/${mode}"))
         }
+    }
+    outputs.dir(reports)
+    doLast {
+        def available = modes.findAll { mode ->
+            roots.every { new File(it, "build/jacoco/test-${mode}.exec").isFile() &&
+                    new File(it, "build/jacoco/${mode}").isDirectory() }
+        }
+        if (!available || (requireBoth && available != modes)) {
+            throw new GradleException("Incomplete test coverage. Complete binding modes: ${available}")
+        }
+        logger.lifecycle("Coverage for ${BindingCoverage.PROJECTS} in ${available}")
+        def output = reports.get().asFile
+        // A previous selection can leave obsolete class pages in the uploaded artifact.
+        if (!new File(output, 'html').deleteDir()) {
+            throw new GradleException("Could not replace the coverage pages in ${output}")
+        }
+        BindingCoverage.write(roots, available, output)
     }
 }
 

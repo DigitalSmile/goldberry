@@ -36,7 +36,7 @@ import dev.goldberry.widget.style.Styled;
 ///   A modal without a scrim trapped the keyboard and let every click through.
 ///
 /// In `:core` and built from bare widgets rather than from `dialog`, for
-/// [FocusTrapTest]'s reason: the mechanism is the router's and has to hold for
+/// `FocusTrapTest`'s reason: the mechanism is the router's and has to hold for
 /// whatever declares itself modal next.
 class ModalPointerTest {
 
@@ -261,19 +261,11 @@ class ModalPointerTest {
             assertFalse(router.isModal());
         }
 
-        @Test
-        @DisplayName("says yes while something modal is mounted")
-        void yesWhileModal() {
-            build(true);
-
-            assertTrue(router.isModal());
-        }
-
         /// The answer is recomputed from the tree on every frame rather than
         /// latched when a dialog opens, which is what lets a modal that goes
         /// away by any route at all give the window back.
         @Test
-        @DisplayName("and says no again once it is gone, without being told")
+        @DisplayName("says yes while a modal is mounted and no again when it goes")
         void noAgainWhenItGoes() {
             build(true);
             assertTrue(router.isModal());

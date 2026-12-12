@@ -1,6 +1,8 @@
 package dev.goldberry.widgets.controls.select;
 
-import static dev.goldberry.widgets.TestLoop.later;
+import static dev.goldberry.widgets.TestLoop.afterFirstFrame;
+import static dev.goldberry.widgets.TestLoop.afterPopups;
+import static dev.goldberry.widgets.TestLoop.afterPump;
 import static dev.goldberry.widgets.TestLoop.popups;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -133,9 +135,9 @@ class SelectPopupTest {
         var open = new int[1];
         Goldberry.launch(new TestApp(
                 themes(Property.of("dark"), new ArrayList<>()),
-                host -> later(200, () -> {
+                host -> afterFirstFrame(host, () -> {
                     click(ownerWindow(), 40, FIELD_Y);
-                    later(200, () -> {
+                    afterPopups(host, backend, 1, () -> {
                         open[0] = popups(backend).size();
                         Goldberry.stop();
                     });
@@ -153,11 +155,11 @@ class SelectPopupTest {
         var openAfter = new int[1];
         Goldberry.launch(new TestApp(
                 themes(value, picked),
-                host -> later(200, () -> {
+                host -> afterFirstFrame(host, () -> {
                     click(ownerWindow(), 40, FIELD_Y);
-                    later(200, () -> {
+                    afterPopups(host, backend, 1, () -> {
                         click((HeadlessWindow) popups(backend).getFirst(), 40, FIRST_ROW_Y);
-                        later(200, () -> {
+                        afterPopups(host, backend, 0, () -> {
                             openAfter[0] = (int) popups(backend).stream()
                                     .filter(HeadlessPopup::isOpen)
                                     .count();
@@ -185,12 +187,12 @@ class SelectPopupTest {
         var picked = new ArrayList<String>();
         Goldberry.launch(new TestApp(
                 themes(Property.of("dark"), picked),
-                host -> later(200, () -> {
+                host -> afterFirstFrame(host, () -> {
                     click(ownerWindow(), 40, FIELD_Y);
-                    later(300, () -> {
+                    afterPopups(host, backend, 1, () -> {
                         backend.post(new BackendEvent.KeyPressed(ownerWindow(), Key.DOWN.sdlKeycode(), 0, false));
                         backend.post(new BackendEvent.KeyPressed(ownerWindow(), Key.ENTER.sdlKeycode(), 0, false));
-                        later(200, Goldberry::stop);
+                        afterPopups(host, backend, 0, Goldberry::stop);
                     });
                 })));
 
@@ -212,12 +214,12 @@ class SelectPopupTest {
         var openAfter = new int[1];
         Goldberry.launch(new TestApp(
                 themes(value, picked),
-                host -> later(200, () -> {
+                host -> afterFirstFrame(host, () -> {
                     click(ownerWindow(), 40, FIELD_Y);
-                    later(300, () -> {
+                    afterPopups(host, backend, 1, () -> {
                         backend.post(new BackendEvent.KeyPressed(ownerWindow(), Key.DOWN.sdlKeycode(), 0, false));
                         backend.post(new BackendEvent.KeyPressed(ownerWindow(), Key.DOWN.sdlKeycode(), 0, false));
-                        later(200, () -> {
+                        afterPump(host, () -> {
                             openAfter[0] = (int) popups(backend).stream()
                                     .filter(HeadlessPopup::isOpen)
                                     .count();
@@ -239,11 +241,11 @@ class SelectPopupTest {
         var openAfter = new int[1];
         Goldberry.launch(new TestApp(
                 themes(Property.of("dark"), picked),
-                host -> later(200, () -> {
+                host -> afterFirstFrame(host, () -> {
                     click(ownerWindow(), 40, FIELD_Y);
-                    later(300, () -> {
+                    afterPopups(host, backend, 1, () -> {
                         backend.post(new BackendEvent.KeyPressed(ownerWindow(), Key.ESCAPE.sdlKeycode(), 0, false));
-                        later(200, () -> {
+                        afterPopups(host, backend, 0, () -> {
                             openAfter[0] = (int) popups(backend).stream()
                                     .filter(HeadlessPopup::isOpen)
                                     .count();
@@ -264,12 +266,12 @@ class SelectPopupTest {
         var everOpened = new int[1];
         Goldberry.launch(new TestApp(
                 themes(Property.of("dark"), new ArrayList<>()),
-                host -> later(200, () -> {
+                host -> afterFirstFrame(host, () -> {
                     click(ownerWindow(), 40, FIELD_Y);
-                    later(300, () -> {
+                    afterPopups(host, backend, 1, () -> {
                         everOpened[0] = popups(backend).size();
                         click(ownerWindow(), 40, FIELD_Y);
-                        later(200, () -> {
+                        afterPopups(host, backend, 0, () -> {
                             openAfter[0] = (int) popups(backend).stream()
                                     .filter(HeadlessPopup::isOpen)
                                     .count();
@@ -289,9 +291,9 @@ class SelectPopupTest {
         var open = new int[1];
         Goldberry.launch(new TestApp(
                 themes(Property.of("dark"), new ArrayList<>()).disabled(true),
-                host -> later(200, () -> {
+                host -> afterFirstFrame(host, () -> {
                     click(ownerWindow(), 40, FIELD_Y);
-                    later(200, () -> {
+                    afterPump(host, () -> {
                         open[0] = popups(backend).size();
                         Goldberry.stop();
                     });
@@ -307,14 +309,14 @@ class SelectPopupTest {
         var picked = new ArrayList<String>();
         Goldberry.launch(new TestApp(
                 themes(Property.of("dim"), picked),
-                host -> later(200, () -> {
+                host -> afterFirstFrame(host, () -> {
                     click(ownerWindow(), 40, FIELD_Y);
-                    later(200, () -> {
+                    afterPopups(host, backend, 1, () -> {
                         // The third row: still `dim`, and clicking it asks for the
                         // value it already has -- which a control must treat as a
                         // request rather than as a toggle.
                         click((HeadlessWindow) popups(backend).getFirst(), 40, FIRST_ROW_Y + ROW_HEIGHT * 2);
-                        later(200, Goldberry::stop);
+                        afterPopups(host, backend, 0, Goldberry::stop);
                     });
                 })));
 

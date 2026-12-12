@@ -2,10 +2,6 @@ package dev.goldberry.widgets.arch;
 
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 
-import com.tngtech.archunit.core.domain.JavaClasses;
-import com.tngtech.archunit.core.importer.ClassFileImporter;
-import com.tngtech.archunit.core.importer.ImportOption;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -37,27 +33,6 @@ import org.junit.jupiter.api.Test;
 /// [Tests and gates](https://goldberry.dev/docs/contributing/testing.html#the-test-kinds).
 class BoundaryTest {
 
-    /// Every Goldberry class on the test classpath, tests excluded.
-    ///
-    /// `DoNotIncludeTests` matters more than it looks: a test *should* be able to
-    /// hold a `MemorySegment`, print to stdout and read a clock, and a rule that
-    /// forbade it would be a rule everybody switches off.
-    ///
-    /// Jars are **not** excluded, and that is the whole reason this works: Gradle
-    /// puts the sibling modules on the test path as jars, so `DoNotIncludeJars`
-    /// left the importer holding `:widgets` and nothing else — and three of these
-    /// rules then passed by matching no classes at all, which ArchUnit is right to
-    /// treat as a failure. The package filter is what keeps the import to
-    /// Goldberry's own code.
-    private static JavaClasses classes;
-
-    @BeforeAll
-    static void importClasses() {
-        classes = new ClassFileImporter()
-                .withImportOption(new ImportOption.DoNotIncludeTests())
-                .importPackages("dev.goldberry");
-    }
-
     // --- the native boundary -------------------------------------------------
 
     @Test
@@ -72,7 +47,7 @@ class BoundaryTest {
                 .because("the FFM boundary is the point of :natives existing."
                         + " Pixels cross as a ByteBuffer, which is what"
                         + " MemorySegment.asByteBuffer() produces without copying")
-                .check(classes);
+                .check(Production.CLASSES);
     }
 
     @Test
@@ -86,7 +61,7 @@ class BoundaryTest {
                 .resideInAPackage("java.lang.foreign..")
                 .because("an arena outside :natives is native memory with no owner:"
                         + " every native lifetime sits behind a wrapper that closes it")
-                .check(classes);
+                .check(Production.CLASSES);
     }
 
     // --- the arrows between modules ------------------------------------------
@@ -109,7 +84,7 @@ class BoundaryTest {
                 .because(":natives is bindings and a superbuild. It requires"
                         + " :common and slf4j and nothing else, which is what lets"
                         + " :core and a binding generator both use it")
-                .check(classes);
+                .check(Production.CLASSES);
     }
 
     @Test
@@ -130,7 +105,7 @@ class BoundaryTest {
                 .because(":common is what both halves need and neither owns."
                         + " It requires nothing of Goldberry's, which is the only"
                         + " reason :natives and :core can both use it")
-                .check(classes);
+                .check(Production.CLASSES);
     }
 
     @Test
@@ -150,7 +125,7 @@ class BoundaryTest {
                 .resideInAPackage("..goldberry.widgets..")
                 .because("the catalog is built on :core and :core knows nothing"
                         + " of it — which is what makes a second catalog possible")
-                .check(classes);
+                .check(Production.CLASSES);
     }
 
     // --- the seam between a widget and a backend -----------------------------
@@ -167,7 +142,7 @@ class BoundaryTest {
                 .because("a widget is a value. Reaching sdl3 or headless"
                         + " from one would make the catalog untestable without a"
                         + " backend and unusable on a second")
-                .check(classes);
+                .check(Production.CLASSES);
     }
 
     @Test
@@ -185,6 +160,6 @@ class BoundaryTest {
                 .because("starting a tour, opening a menu and floating a HUD"
                         + " all need a Host, and a widget has none. That seam is why"
                         + " Menus.open and Tours.start take one")
-                .check(classes);
+                .check(Production.CLASSES);
     }
 }

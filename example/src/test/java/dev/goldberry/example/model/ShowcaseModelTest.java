@@ -26,6 +26,8 @@ import dev.goldberry.bind.runtime.Models;
 import dev.goldberry.example.ShowcaseWiring;
 import dev.goldberry.example.media.ShowcasePlayers;
 import dev.goldberry.example.model.controls.ControlsModel;
+import dev.goldberry.example.ui.gallery.Gallery;
+import dev.goldberry.example.ui.home.HomeScreen;
 
 /// The split itself: what has to stay true for a model of eight slices to
 /// read, to a document, as the one model it replaced.
@@ -37,7 +39,7 @@ class ShowcaseModelTest {
     /// `opens a.b.c to x, y;` across however many lines it is written on.
     private static final Pattern OPENS = Pattern.compile("opens\\s+([\\w.]+)\\s+to\\s+([^;]+);", Pattern.DOTALL);
 
-    private final ShowcaseModel model = new ShowcaseModel();
+    private final ShowcaseModel model = new ShowcaseModel(HomeScreen.NAME, Gallery.names());
     private final ShowcaseActions actions = new ShowcaseActions(model);
 
     @AfterEach

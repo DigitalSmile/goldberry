@@ -1,6 +1,7 @@
 package dev.goldberry.widgets;
 
-import static dev.goldberry.widgets.TestLoop.later;
+import static dev.goldberry.widgets.TestLoop.afterFirstFrame;
+import static dev.goldberry.widgets.TestLoop.afterPopups;
 import static dev.goldberry.widgets.TestLoop.popups;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -120,14 +121,14 @@ class OpenedFromWidgetsTest {
                 new Select("", value -> {}, new Option("london", "London"), new Option("paris", "Paris"))
                         .withAttributes(Attributes.NONE.id("city")),
                 classes,
-                host -> later(200, () -> {
+                host -> afterFirstFrame(host, () -> {
                     var field = host.anchor("city").orElseThrow().bounds();
                     var x = field.left() + 20;
                     var y = field.top() + 8;
                     backend.post(new BackendEvent.PointerMoved(main(), x, y, 0));
                     backend.post(new BackendEvent.PointerPressed(main(), x, y, 1, 1, 0));
                     backend.post(new BackendEvent.PointerReleased(main(), x, y, 1, 1, 0));
-                    later(300, () -> {
+                    afterPopups(host, backend, 1, () -> {
                         popups(backend).stream()
                                 .filter(HeadlessPopup::isOpen)
                                 .findFirst()
@@ -145,16 +146,16 @@ class OpenedFromWidgetsTest {
         Goldberry.launch(new TestApp(
                 new Button("More").withAttributes(Attributes.NONE.id("more")),
                 classes,
-                host -> later(200, () -> {
+                host -> afterFirstFrame(host, () -> {
                     var menu = new Menu(
                             new Item("Plain", () -> {}),
                             new Item("Share").submenu(new Item("Mail", () -> {}), new Item("Link", () -> {})));
                     Menus.open(host, "more", menu).orElseThrow();
-                    later(300, () -> {
+                    afterPopups(host, backend, 1, () -> {
                         // The first row has the focus, so one Down is the branch.
                         press(Key.DOWN);
                         press(Key.RIGHT);
-                        later(300, () -> {
+                        afterPopups(host, backend, 2, () -> {
                             var open = popups(backend).stream()
                                     .filter(HeadlessPopup::isOpen)
                                     .toList();

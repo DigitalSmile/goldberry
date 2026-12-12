@@ -26,6 +26,7 @@ import dev.goldberry.widgets.Controls;
 import dev.goldberry.widgets.Widgets;
 import dev.goldberry.widgets.controls.TestFont;
 import dev.goldberry.widgets.core.Column;
+import dev.goldberry.widgets.data.ChartParts;
 import dev.goldberry.widgets.data.Series;
 
 /// The `line-chart`: the first chart with axes, and the first with more than
@@ -45,18 +46,21 @@ class LineChartTest {
     }
 
     @Test
+    void everyChartModeSelectsItsPlot() {
+        for (var mode : ChartParts.Mode.values()) {
+            var plot = (ChartPlot) ChartParts.of(two(), List.of(), mode).getFirst();
+            assertEquals(mode.name(), plot.mode().name());
+        }
+    }
+
+    @Test
     @DisplayName("a legend appears for two series and not for one")
     void theLegendIsARuleNotAnOption() {
         // With one line the title names it and a legend box repeats it; with two
         // the colour is the only thing telling them apart, so identity must not
         // be colour alone.
-        // Through `ChartParts`, which is where the rule lives and what all four
-        // charts call -- a chart itself is a stateful widget now and has no
-        // children of its own to count.
-        var one = dev.goldberry.widgets.data.ChartParts.of(
-                List.of(Series.of("Downloads", 1, 2, 3)), List.of(), dev.goldberry.widgets.data.ChartParts.Mode.LINE);
-        var two = dev.goldberry.widgets.data.ChartParts.of(
-                two(), List.of(), dev.goldberry.widgets.data.ChartParts.Mode.LINE);
+        var one = ChartParts.of(List.of(Series.of("Downloads", 1, 2, 3)), List.of(), ChartParts.Mode.LINE);
+        var two = ChartParts.of(two(), List.of(), ChartParts.Mode.LINE);
 
         assertEquals(1, one.size(), "one series: the plot and nothing else");
         assertTrue(one.getFirst() instanceof ChartPlot);
@@ -67,9 +71,8 @@ class LineChartTest {
     @Test
     @DisplayName("the legend names every series, in the order their colours were assigned")
     void legendEntriesFollowTheSeriesOrder() {
-        var legend = (ChartLegend) dev.goldberry.widgets.data.ChartParts.of(
-                        two(), List.of(), dev.goldberry.widgets.data.ChartParts.Mode.LINE)
-                .getLast();
+        var legend = (ChartLegend)
+                ChartParts.of(two(), List.of(), ChartParts.Mode.LINE).getLast();
 
         var entries = legend.children();
         assertEquals(2, entries.size());

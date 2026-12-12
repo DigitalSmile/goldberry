@@ -3,7 +3,6 @@ package dev.goldberry.gpu;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -13,6 +12,8 @@ import java.nio.ByteOrder;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Random;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 
@@ -1230,29 +1231,18 @@ class GpuApiTest {
 
         @Test
         @DisplayName("any call from another thread than the device's")
-        void otherThreads() throws InterruptedException {
-            var failure = new AtomicReference<Throwable>();
-            var texture = device.createTexture(TextureSpec.sampled(TextureFormat.R8_UNORM, 1, 1));
-            var closer = Thread.ofPlatform().start(() -> {
-                try {
-                    texture.close();
-                } catch (Throwable t) {
-                    failure.set(t);
-                }
-            });
-            closer.join();
-            assertInstanceOf(WrongThreadException.class, failure.get());
-            assertFalse(texture.isClosed());
-            texture.close();
-            var thread = Thread.ofPlatform().start(() -> {
-                try {
-                    device.beginFrame();
-                } catch (Throwable t) {
-                    failure.set(t);
-                }
-            });
-            thread.join();
-            assertInstanceOf(WrongThreadException.class, failure.get());
+        void otherThreads() throws Exception {
+            try (var texture = device.createTexture(TextureSpec.sampled(TextureFormat.R8_UNORM, 1, 1))) {
+                refusedOffThread(texture::close);
+                assertFalse(texture.isClosed());
+            }
+            refusedOffThread(device::beginFrame);
+        }
+
+        private static void refusedOffThread(Runnable operation) throws Exception {
+            var check = new FutureTask<>(() -> assertThrows(WrongThreadException.class, operation::run));
+            Thread.startVirtualThread(check);
+            check.get(5, TimeUnit.SECONDS);
         }
     }
 

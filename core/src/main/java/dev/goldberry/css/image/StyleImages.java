@@ -32,7 +32,8 @@ import dev.goldberry.image.ImageAddress;
 /// frame later. Outside a running toolkit — a test, an offscreen render — the
 /// load happens in the caller and the first frame already has it.
 ///
-/// A picture that cannot be read is said once and not asked for again.
+/// A picture that cannot be read is reported once. For `classpath:` images,
+/// both successful and failed lookups belong to the requesting context class loader.
 ///
 /// Read more: [Styling](https://goldberry.dev/docs/guide/styling.html#backgrounds-and-gradients).
 public interface StyleImages {

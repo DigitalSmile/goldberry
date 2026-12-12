@@ -51,7 +51,9 @@ class ResizeComparisonTest(unittest.TestCase):
     def test_geometry_includes_logical_size(self):
         first = transitions([opened(), painted("4x4"), resized("5.0x5.0", "5x5"), painted("5x5")])
         second = transitions([opened(), painted("4x4"), resized("4.9x4.9", "5x5"), painted("5x5")])
-        self.assertFalse(first.keys() & second.keys())
+        start = Geometry("4.0x4.0", "4x4")
+        self.assertEqual({(start, Geometry("5.0x5.0", "5x5"))}, first.keys())
+        self.assertEqual({(start, Geometry("4.9x4.9", "5x5"))}, second.keys())
 
     def test_rejects_multiple_windows_and_scale_changes(self):
         with self.assertRaisesRegex(ValueError, "multiple windows"):

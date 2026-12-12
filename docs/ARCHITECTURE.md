@@ -96,7 +96,7 @@ dependency on the opt-in libraries.
 | `:optional:media` | `:widgets` | `:common` and `:native:libgoldberry` as `implementation`, `:optional:gpu` as `compileOnly` |
 | `:optional:mic` | `:widgets` | `:common` and `:native:libgoldberry` as `implementation` |
 | `:optional:plot` | `:widgets` | |
-| `:optional:spell` | `:core` | `:common` as `implementation` |
+| `:optional:spell` | `:core` | |
 | `:optional:vector` | `:core` and `:widgets` | `:common` as `implementation` |
 
 Media declares `requires transitive static dev.goldberry.gpu` so clients can

@@ -28,7 +28,7 @@ import dev.goldberry.widget.style.Styled;
 /// What the router does when the element under a **still** pointer leaves the
 /// tree: it lets go of what the pointer was over.
 ///
-/// [FocusTrapTest] is the same test for the keyboard, and this file exists
+/// `FocusTrapTest` is the same test for the keyboard, and this file exists
 /// because the pointer had the identical hole with a different symptom: a
 /// tooltip that stayed open over content that had been replaced, until the user
 /// moved the mouse.

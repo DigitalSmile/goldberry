@@ -1,11 +1,12 @@
 package dev.goldberry.build.version;
 
 import dev.goldberry.build.repository.Repository;
-import org.junit.jupiter.api.BeforeEach;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -21,32 +22,58 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @DisplayName("the release workflow's bump job")
 class ReleaseBumpWorkflowTest {
 
-    private String release;
+    private final String release = Repository.workflow("release.yml");
+    private final String bump = block(block(release, "jobs"), "bump");
 
-    @BeforeEach
-    void read() {
-        release = Repository.workflow("release.yml");
+    private static String block(String yaml, String key) {
+        return yaml.lines()
+                .filter(line -> !line.isBlank() && !line.stripLeading().startsWith("#"))
+                .dropWhile(line -> !line.stripTrailing().equals(key + ":"))
+                .skip(1)
+                .takeWhile(line -> line.startsWith("  "))
+                .map(line -> line.substring(2).stripTrailing())
+                .collect(Collectors.joining("\n"));
+    }
+
+    @Test
+    void ignoresOtherJobsAndCommentedGrants() {
+        var jobs = """
+                publish:
+                  runs-on: ubuntu-24.04
+                bump:
+                  needs: publish
+                  # if: github.event_name == 'push'
+                  # permissions:
+                  #   contents: write
+                notes:
+                  if: github.event_name == 'push'
+                  permissions:
+                    contents: write
+                    pull-requests: write
+                """;
+        assertEquals("needs: publish", block(jobs, "bump"));
     }
 
     @Test
     @DisplayName("runs only after a successful publish, and only for a tag")
     void onlyAfterARealRelease() {
         assertAll(
-                () -> assertTrue(release.contains("needs: publish"),
+                () -> assertTrue(bump.lines().anyMatch("needs: publish"::equals),
                         "the bump must not run when the release failed"),
-                () -> assertTrue(release.contains("if: github.event_name == 'push'"),
+                () -> assertTrue(bump.lines().anyMatch("if: github.event_name == 'push'"::equals),
                         "a workflow_dispatch rehearsal publishes nothing and must propose no bump"));
     }
 
     @Test
     @DisplayName("has the two permissions it needs, against a workflow that grants neither")
     void permissions() {
+        var grants = block(bump, "permissions").lines().toList();
         assertAll(
-                () -> assertTrue(release.contains("permissions:\n  contents: read"),
+                () -> assertEquals("contents: read", block(release, "permissions"),
                         "the workflow's own default must stay read-only"),
-                () -> assertTrue(release.contains("      contents: write"),
+                () -> assertTrue(grants.contains("contents: write"),
                         "the job pushes a branch"),
-                () -> assertTrue(release.contains("      pull-requests: write"),
+                () -> assertTrue(grants.contains("pull-requests: write"),
                         "the job opens a pull request"));
     }
 
@@ -54,10 +81,10 @@ class ReleaseBumpWorkflowTest {
     @DisplayName("bumps the default branch, not the tag it was triggered by")
     void bumpsTheDefaultBranch() {
         assertAll(
-                () -> assertTrue(release.contains("ref: ${{ github.event.repository.default_branch }}"),
+                () -> assertTrue(bump.contains("ref: ${{ github.event.repository.default_branch }}"),
                         "checking out the tag would bump a detached commit nobody reads"),
-                () -> assertTrue(release.contains("--base \"${{ github.event.repository.default_branch }}\"")
-                                || release.contains("--base \"$DEFAULT_BRANCH\""),
+                () -> assertTrue(bump.contains("--base \"${{ github.event.repository.default_branch }}\"")
+                                || bump.contains("--base \"$DEFAULT_BRANCH\""),
                         "the pull request targets the default branch"));
     }
 
@@ -67,7 +94,7 @@ class ReleaseBumpWorkflowTest {
         // The whole reason VersionBump exists in Java. A `sed` that incremented
         // the last number would turn 2026.1.1 into 2026.1.2 correctly and 2026.3
         // into 2026.4 in a year when it should be 2027.1.
-        assertTrue(release.contains(":core:bumpVersion"), "release.yml must call the task");
+        assertTrue(bump.contains(":core:bumpVersion"), "release.yml must call the task");
     }
 
     @Test
@@ -80,7 +107,7 @@ class ReleaseBumpWorkflowTest {
                 .filter(line -> line.startsWith(VersionBump.PROPERTY + "="))
                 .count();
         assertAll(
-                () -> assertTrue(release.contains("sed -n 's/^goldberryVersion=//p' gradle.properties"),
+                () -> assertTrue(bump.contains("sed -n 's/^goldberryVersion=//p' gradle.properties"),
                         "the guard's pattern is the one this test checks"),
                 () -> assertTrue(declared == 1,
                         "gradle.properties declares " + VersionBump.PROPERTY + " " + declared

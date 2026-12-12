@@ -2,6 +2,7 @@ package dev.goldberry.widgets.data.view;
 
 import java.util.List;
 import java.util.Set;
+import java.util.function.IntConsumer;
 
 import org.jspecify.annotations.Nullable;
 
@@ -12,6 +13,8 @@ import dev.goldberry.widget.attr.Attributes;
 import dev.goldberry.widget.style.Paints;
 import dev.goldberry.widget.style.Styled;
 import dev.goldberry.widgets.data.ChartSpec;
+import dev.goldberry.widgets.data.Series;
+import dev.goldberry.widgets.data.linechart.ChartLegend;
 
 /// A chart's own box — the column its plot and legend sit in.
 ///
@@ -30,15 +33,21 @@ import dev.goldberry.widgets.data.ChartSpec;
 /// @param cssType    the chart's own type, from [ChartSpec#chartType()]
 /// @param parts      the plot, and the legend when there is one
 /// @param attributes the chart's, so a rule naming the chart still matches
-record ChartView(String cssType, List<Widget> parts, Attributes attributes) implements Widget.Leaf, Styled, Paints {
+public record ChartView(String cssType, List<Widget> parts, Attributes attributes)
+        implements Widget.Leaf, Styled, Paints {
 
     /// The canonical constructor, written out so that the parameters taking null for a default can say so.
-    ChartView(String cssType, @Nullable List<Widget> parts, @Nullable Attributes attributes) {
+    public ChartView(String cssType, @Nullable List<Widget> parts, @Nullable Attributes attributes) {
         parts = List.copyOf(parts == null ? List.of() : parts);
         attributes = attributes == null ? Attributes.NONE : attributes;
         this.cssType = cssType;
         this.parts = parts;
         this.attributes = attributes;
+    }
+
+    /// The plot alone for a single series, otherwise the plot and its key.
+    public static List<Widget> parts(Widget plot, List<Series> series, int isolated, @Nullable IntConsumer onIsolate) {
+        return series.size() > 1 ? List.of(plot, new ChartLegend(series, isolated, onIsolate)) : List.of(plot);
     }
 
     @Override

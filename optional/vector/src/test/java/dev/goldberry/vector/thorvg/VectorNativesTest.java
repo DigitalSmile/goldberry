@@ -15,6 +15,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import dev.goldberry.vector.VectorNativesRequirement;
 import dev.goldberry.vector.thorvg.library.BuildProperties;
+import dev.goldberry.vector.thorvg.library.BuildPropertiesTest;
 import dev.goldberry.vector.thorvg.library.VectorLibrary;
 import dev.goldberry.vector.thorvg.library.VectorPlatform;
 

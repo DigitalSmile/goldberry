@@ -12,6 +12,7 @@ import org.slf4j.Logger;
 import dev.goldberry.bind.Subscription;
 import dev.goldberry.image.Image;
 import dev.goldberry.image.ImageAddress;
+import dev.goldberry.image.internal.ResourceKeys;
 import dev.goldberry.image.scalable.PictureArrivals;
 import dev.goldberry.log.Logs;
 
@@ -101,13 +102,17 @@ final class Registry {
     ///                 what the stylesheet named, and a `@2x` variant is only
     ///                 looked for
     private static Attempt attempt(ImageAddress address, boolean required) {
-        var key = address.toString();
+        var images = provider();
+        var key = DirectStyleImages.key(address, ResourceKeys.loader(images.getClass()));
         if (FAILED.contains(key)) {
             return Attempt.FAILED;
         }
+        if (PENDING.contains(key)) {
+            return Attempt.PENDING;
+        }
         CompletableFuture<Image> future;
         try {
-            future = provider().load(address);
+            future = images.load(address);
         } catch (RuntimeException e) {
             failed(key, e, required);
             return Attempt.FAILED;

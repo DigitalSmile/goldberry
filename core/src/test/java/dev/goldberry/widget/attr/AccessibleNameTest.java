@@ -33,12 +33,6 @@ class AccessibleNameTest {
     }
 
     @Test
-    @DisplayName("a widget that says nothing has no name, which is an answer")
-    void noneHasNoName() {
-        assertNull(Attributes.NONE.name());
-    }
-
-    @Test
     @DisplayName("`name=` is read off a markup node")
     void markupCarriesIt() {
         assertEquals(

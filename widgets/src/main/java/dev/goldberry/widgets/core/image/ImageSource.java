@@ -14,6 +14,7 @@ import org.jspecify.annotations.Nullable;
 
 import dev.goldberry.image.Image;
 import dev.goldberry.image.ImageAddress;
+import dev.goldberry.image.internal.ResourceKeys;
 import dev.goldberry.render.model.PhysicalRect;
 
 /// Where an [ImageView]'s pixels come from: a path, a classpath resource, bytes,
@@ -34,7 +35,8 @@ import dev.goldberry.render.model.PhysicalRect;
 public sealed interface ImageSource {
 
     /// What the cache calls this source, or **null for a source with nothing to
-    /// remember**. Equal keys are the same pixels.
+    /// remember**. Resource keys include the anchor class or loader's identity
+    /// and are meaningful only within this process.
     ///
     /// A key names the *work*: a path, a resource, a digest of some bytes, a name
     /// the application gave its own supplier. Two views naming the same work share
@@ -72,7 +74,7 @@ public sealed interface ImageSource {
     /// Encoded bytes already in hand — a download, a paste, a database row.
     /// Copied, so an array the caller reuses does not change a picture.
     static ImageSource bytes(byte[] data) {
-        return new Bytes(data.clone());
+        return new Bytes(data);
     }
 
     /// An image that is already decoded. Drawn on the first frame, with no loading
@@ -169,7 +171,22 @@ public sealed interface ImageSource {
 
         @Override
         public String key() {
-            return anchor != null ? "resource:" + anchor.getName() + ":" + name : SCHEME + name;
+            return anchor != null
+                    ? "resource:" + ResourceKeys.id(anchor) + ":" + anchor.getName() + ":" + name
+                    : SCHEME + ResourceKeys.id(Objects.requireNonNull(loader)) + ":" + name;
+        }
+
+        @Override
+        public boolean equals(Object other) {
+            return other instanceof Resource resource
+                    && anchor == resource.anchor
+                    && loader == resource.loader
+                    && name.equals(resource.name);
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(anchor, System.identityHashCode(loader), name);
         }
 
         @Override
@@ -217,11 +234,17 @@ public sealed interface ImageSource {
 
     /// See [ImageSource#bytes]. Keyed by a digest of the bytes, so equal bytes
     /// from two places share one decode.
-    @SuppressWarnings("ArrayRecordComponent") // copied on the way in; equals and hashCode are by content
+    @SuppressWarnings("ArrayRecordComponent") // copied in both directions and compared by content
     record Bytes(byte[] data) implements ImageSource {
 
         public Bytes {
-            Objects.requireNonNull(data, "data");
+            data = Objects.requireNonNull(data, "data").clone();
+        }
+
+        /// A copy of the encoded image.
+        @Override
+        public byte[] data() {
+            return data.clone();
         }
 
         @Override
@@ -242,7 +265,7 @@ public sealed interface ImageSource {
 
         @Override
         public boolean equals(Object other) {
-            return other instanceof Bytes(var bytes) && Arrays.equals(data, bytes);
+            return other instanceof Bytes bytes && Arrays.equals(data, bytes.data);
         }
 
         @Override

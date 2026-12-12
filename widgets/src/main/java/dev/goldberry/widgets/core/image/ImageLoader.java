@@ -27,7 +27,8 @@ public interface ImageLoader {
     /// virtual thread while the toolkit is running, and in the caller when it is
     /// not — a test, or an offscreen render with no event loop, where there is no
     /// UI thread to come back to and a picture that arrived "later" would never be
-    /// photographed.
+    /// photographed. Each caller gets its own future. Canceling it leaves the
+    /// shared decode and every other caller's result intact.
     static ImageLoader shared() {
         return ImageCache.SHARED;
     }

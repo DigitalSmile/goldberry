@@ -29,6 +29,7 @@ import dev.goldberry.example.model.ShowcaseModel;
 import dev.goldberry.example.nativeimage.NativeLibraryCheck;
 import dev.goldberry.example.ui.AppMenu;
 import dev.goldberry.example.ui.Screen;
+import dev.goldberry.example.ui.gallery.Gallery;
 import dev.goldberry.example.ui.home.GuideParts;
 import dev.goldberry.example.ui.home.HomeScreen;
 import dev.goldberry.example.ui.overlays.ShowcaseTour;
@@ -128,7 +129,7 @@ public final class Showcase implements Application {
     /// a button looks.
     private final List<Stylesheet> styles = ShowcaseStyles.sheets();
 
-    private final ShowcaseModel model = new ShowcaseModel();
+    private final ShowcaseModel model = new ShowcaseModel(HomeScreen.NAME, Gallery.names());
     private final ShowcaseActions actions = new ShowcaseActions(model);
 
     /// The four commands `overlays.kdl` presses by name. Not on the model,

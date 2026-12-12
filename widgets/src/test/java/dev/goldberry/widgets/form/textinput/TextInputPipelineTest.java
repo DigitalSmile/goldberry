@@ -1,6 +1,7 @@
 package dev.goldberry.widgets.form.textinput;
 
-import static dev.goldberry.widgets.TestLoop.later;
+import static dev.goldberry.widgets.TestLoop.afterFirstFrame;
+import static dev.goldberry.widgets.TestLoop.afterPump;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -124,16 +125,16 @@ class TextInputPipelineTest {
 
         Goldberry.launch(new TestApp(
                 field,
-                host -> later(200, () -> {
+                host -> afterFirstFrame(host, () -> {
                     click(40, FIELD_Y);
-                    later(150, () -> {
+                    afterPump(host, () -> {
                         // Two events, because that is what a keyboard produces: one
                         // character each, translated by the platform's own layout and
                         // compose handling before it reaches us; a key and the
                         // text it produces are two different events.
                         typeText("G");
                         typeText("o");
-                        later(200, Goldberry::stop);
+                        afterPump(host, Goldberry::stop);
                     });
                 })));
 
@@ -149,10 +150,10 @@ class TextInputPipelineTest {
 
         Goldberry.launch(new TestApp(
                 field,
-                host -> later(200, () -> {
+                host -> afterFirstFrame(host, () -> {
                     active[0] = window().isTextInputActive();
                     click(40, FIELD_Y);
-                    later(150, () -> {
+                    afterPump(host, () -> {
                         active[1] = window().isTextInputActive();
                         Goldberry.stop();
                     });
@@ -171,13 +172,13 @@ class TextInputPipelineTest {
 
         Goldberry.launch(new TestApp(
                 field,
-                host -> later(200, () -> {
+                host -> afterFirstFrame(host, () -> {
                     click(40, FIELD_Y);
-                    later(150, () -> {
+                    afterPump(host, () -> {
                         press(Key.END);
                         press(Key.BACKSPACE);
                         press(Key.BACKSPACE);
-                        later(200, Goldberry::stop);
+                        afterPump(host, Goldberry::stop);
                     });
                 })));
 
@@ -193,16 +194,16 @@ class TextInputPipelineTest {
 
         Goldberry.launch(new TestApp(
                 field,
-                host -> later(200, () -> {
+                host -> afterFirstFrame(host, () -> {
                     // Nine points in: past the field's 8pt padding by a hair, so the
                     // nearest caret position is the very start of the text. What is being
                     // tested is the whole chain — the router hit-tests the painted frame,
                     // the field turns a local x into a text offset through the paragraph
                     // it shaped, and the two agree about where the padding is.
                     click(9, FIELD_Y);
-                    later(150, () -> {
+                    afterPump(host, () -> {
                         typeText("!");
-                        later(200, Goldberry::stop);
+                        afterPump(host, Goldberry::stop);
                     });
                 })));
 

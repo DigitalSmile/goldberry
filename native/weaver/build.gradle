@@ -1,5 +1,6 @@
 plugins {
     id 'java-library'
+    id 'goldberry.test-coverage'
     // Published as `goldberry-weaver`: an application's build runs it, through
     // the `dev.goldberry.weave` plugin or by hand.
     id 'goldberry.publish'

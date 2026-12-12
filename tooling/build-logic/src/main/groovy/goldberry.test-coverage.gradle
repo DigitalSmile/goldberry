@@ -1,0 +1,58 @@
+import dev.goldberry.build.testing.BindingCoverage
+
+plugins {
+    id 'java'
+    id 'jacoco'
+}
+
+def catalog = extensions.getByType(VersionCatalogsExtension).named('libs')
+jacoco {
+    toolVersion = catalog.findVersion('jacoco').get().requiredVersion
+}
+
+// Which binding mode this invocation runs in -- the property the weaver reads.
+// A jar binds `@Bind` reflectively; a native image runs over woven classes.
+// Both modes are first-class, and coverage is one report across them.
+def bindingMode = providers.gradleProperty('goldberry.nativeImage')
+        .map { it.isEmpty() || Boolean.parseBoolean(it) }
+        .getOrElse(false) ? 'woven' : 'reflective'
+
+tasks.withType(Test).configureEach {
+    // Benchmarks print numbers; counting their lines as covered would be a
+    // coverage figure that goes up when somebody adds a benchmark.
+    jacoco.enabled = name != 'benchmark'
+
+    // Changing the binding mode must invalidate the test even on a build cache hit.
+    inputs.property('bindingMode', bindingMode)
+    jacoco.destinationFile = layout.buildDirectory
+            .file("jacoco/${name}-${bindingMode}.exec").get().asFile
+}
+
+// The model weaver rewrites classes in place. Only the matching bytecode
+// can decode the probes in a mode's execution file.
+if (BindingCoverage.PROJECTS.contains(project.path)) {
+    def snapshot = tasks.register('testCoverageClasses', Sync) {
+        dependsOn tasks.named('classes')
+        from sourceSets.main.output.classesDirs
+        include '**/*.class'
+        exclude '**/GoldberryCatalog.class'
+        into layout.buildDirectory.dir("jacoco/${bindingMode}")
+    }
+    tasks.named('test') { dependsOn snapshot }
+}
+
+// Local reports describe this invocation's bytecode.
+tasks.withType(JacocoReportBase).configureEach {
+    executionData.setFrom(fileTree(layout.buildDirectory.dir('jacoco')) {
+        include "*-${bindingMode}.exec"
+    })
+}
+
+tasks.withType(JacocoReport).configureEach {
+    reports {
+        // XML for the aggregate and for anything that imports it; HTML because
+        // the question "which branch is missed" is not answerable from a number.
+        xml.required = true
+        html.required = true
+    }
+}

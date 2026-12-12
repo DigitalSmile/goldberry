@@ -13,13 +13,13 @@ import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 import dev.goldberry.media.codec.CodecId;
 import dev.goldberry.media.codec.MediaType;
 import dev.goldberry.media.codec.PixelFormat;
-import dev.goldberry.media.codec.Received;
 import dev.goldberry.media.codec.VideoFrame;
 import dev.goldberry.media.platform.fixtures.Fixtures;
 import dev.goldberry.media.platform.windows.decoder.MediaFoundationVideoProvider;
@@ -33,6 +33,7 @@ import dev.goldberry.media.platform.windows.ffm.MfGuids;
 /// the bytes, the crop, the plane layout and the reordering at once. Runs on
 /// Windows only; HEVC needs the HEVC Video Extensions, and skips without them.
 @DisplayName("Media Foundation video, against FFmpeg's decoder")
+@Timeout(60)
 class MediaFoundationVideoDecodeTest {
 
     private final MediaFoundationVideoProvider provider = new MediaFoundationVideoProvider();
@@ -114,16 +115,7 @@ class MediaFoundationVideoDecodeTest {
             var track = demuxer.info().defaultTrack(MediaType.VIDEO).orElseThrow();
             demuxer.select(Set.of(track.index()));
             try (var decoder = provider.open(demuxer.request(track.index()))) {
-                // Some pictures in, some out.
-                var sent = 0;
-                while (sent < 7) {
-                    if (decoder.receive() instanceof Received.NeedsInput) {
-                        try (var packet = demuxer.read()) {
-                            assertTrue(decoder.send(packet));
-                        }
-                        sent++;
-                    }
-                }
+                Fixtures.warmUp(demuxer, decoder, 7);
                 // A seek: keyframes are every ten pictures, so 0.5 s lands on 0.4 s.
                 decoder.flush();
                 demuxer.seek(500_000_000L);

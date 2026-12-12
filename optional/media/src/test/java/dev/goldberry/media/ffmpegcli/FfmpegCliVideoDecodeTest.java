@@ -3,7 +3,6 @@ package dev.goldberry.media.ffmpegcli;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -118,16 +117,7 @@ class FfmpegCliVideoDecodeTest {
             var track = demuxer.info().defaultTrack(MediaType.VIDEO).orElseThrow();
             demuxer.select(Set.of(track.index()));
             try (var decoder = provider.open(demuxer.request(track.index()))) {
-                // Some pictures in, some out.
-                var sent = 0;
-                while (sent < 7) {
-                    if (decoder.receive() instanceof Received.NeedsInput) {
-                        try (var packet = demuxer.read()) {
-                            assertTrue(decoder.send(packet));
-                        }
-                        sent++;
-                    }
-                }
+                Fixtures.warmUp(demuxer, decoder, 7);
                 // A seek: keyframes are every ten pictures, so 0.5 s lands on 0.4 s.
                 decoder.flush();
                 demuxer.seek(500_000_000L);
@@ -152,20 +142,7 @@ class FfmpegCliVideoDecodeTest {
     @Test
     @DisplayName("a decoder can be flushed after the end, and decodes the stream again")
     void flushAfterTheEnd() {
-        try (var demuxer = Fixtures.demux("clip-hevc.mp4")) {
-            var track = demuxer.info().defaultTrack(MediaType.VIDEO).orElseThrow();
-            demuxer.select(Set.of(track.index()));
-            try (var decoder = provider.open(demuxer.request(track.index()))) {
-                var first = new ArrayList<String>();
-                Fixtures.run(demuxer, decoder, frame -> first.add(Fixtures.md5((VideoFrame) frame)));
-                assertEquals(Received.ENDED, decoder.receive(), "ended stays ended");
-                decoder.flush();
-                demuxer.seek(0);
-                var second = new ArrayList<String>();
-                Fixtures.run(demuxer, decoder, frame -> second.add(Fixtures.md5((VideoFrame) frame)));
-                assertEquals(first, second);
-            }
-        }
+        Fixtures.replayVideo("clip-hevc.mp4", provider::open);
     }
 
     @Test

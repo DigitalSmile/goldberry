@@ -13,13 +13,13 @@ import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 import dev.goldberry.media.codec.CodecId;
 import dev.goldberry.media.codec.ColorDescription;
 import dev.goldberry.media.codec.MediaType;
-import dev.goldberry.media.codec.Received;
 import dev.goldberry.media.codec.VideoFrame;
 import dev.goldberry.media.platform.fixtures.Fixtures;
 
@@ -31,6 +31,7 @@ import dev.goldberry.media.platform.fixtures.Fixtures;
 /// decoder the system ranks first. The hashes are of NV12 and P010, and a
 /// planar picture is hashed as its semi-planar twin ([Fixtures#md5]).
 @DisplayName("GStreamer, against FFmpeg's decoder")
+@Timeout(60)
 class GStreamerVideoDecodeTest {
 
     private final GStreamerVideoProvider provider = new GStreamerVideoProvider();
@@ -125,16 +126,7 @@ class GStreamerVideoDecodeTest {
             var track = demuxer.info().defaultTrack(MediaType.VIDEO).orElseThrow();
             demuxer.select(Set.of(track.index()));
             try (var decoder = provider.open(demuxer.request(track.index()))) {
-                // Some pictures in, some out.
-                var sent = 0;
-                while (sent < 7) {
-                    if (decoder.receive() instanceof Received.NeedsInput) {
-                        try (var packet = demuxer.read()) {
-                            assertTrue(decoder.send(packet));
-                        }
-                        sent++;
-                    }
-                }
+                Fixtures.warmUp(demuxer, decoder, 7);
                 // A seek: keyframes are every ten pictures, so 0.5 s lands on 0.4 s.
                 decoder.flush();
                 demuxer.seek(500_000_000L);
@@ -159,19 +151,7 @@ class GStreamerVideoDecodeTest {
     @Test
     @DisplayName("a decoder can be flushed after the end, and decodes the stream again")
     void flushAfterTheEnd() {
-        try (var demuxer = Fixtures.demux("clip-hevc.mp4")) {
-            var track = demuxer.info().defaultTrack(MediaType.VIDEO).orElseThrow();
-            demuxer.select(Set.of(track.index()));
-            try (var decoder = provider.open(demuxer.request(track.index()))) {
-                var first = new ArrayList<String>();
-                Fixtures.run(demuxer, decoder, frame -> first.add(Fixtures.md5((VideoFrame) frame)));
-                decoder.flush();
-                demuxer.seek(0);
-                var second = new ArrayList<String>();
-                Fixtures.run(demuxer, decoder, frame -> second.add(Fixtures.md5((VideoFrame) frame)));
-                assertEquals(first, second);
-            }
-        }
+        Fixtures.replayVideo("clip-hevc.mp4", provider::open);
     }
 
     @Test

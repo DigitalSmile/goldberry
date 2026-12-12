@@ -25,7 +25,7 @@ import dev.goldberry.text.font.Font;
 
 /// `text-decoration`, drawn where the face says its rules go.
 ///
-/// The half that has to be measured in **ink**, like [ParagraphFlowTest]: a rule
+/// The half that has to be measured in **ink**, like `ParagraphFlowTest`: a rule
 /// one pixel out of place renders perfectly and is wrong. What a rule is, in
 /// pixels, is a row of the frame that is inked all the way across the text — which
 /// glyphs never are, since a line of type has gaps in it. Every assertion here is

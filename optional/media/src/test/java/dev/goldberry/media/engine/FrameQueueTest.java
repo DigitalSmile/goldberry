@@ -14,6 +14,7 @@ import java.lang.foreign.MemorySegment;
 import java.lang.foreign.ValueLayout;
 import java.util.ArrayList;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.function.LongSupplier;
 
@@ -57,15 +58,14 @@ class FrameQueueTest {
     }
 
     /// An `obtain` on another thread, which a full queue keeps waiting.
-    private static CompletableFuture<FrameQueue.Slot> waitingObtain(FrameQueue frames) {
-        var result = CompletableFuture.supplyAsync(
-                () -> frames.obtain(SMALL, 0, STOPPED),
-                runnable -> Thread.ofVirtual().start(runnable));
-        try {
-            Thread.sleep(50);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-        }
+    private static CompletableFuture<FrameQueue.Slot> waitingObtain(FrameQueue frames) throws InterruptedException {
+        var waiting = new CountDownLatch(1);
+        LongSupplier clock = () -> {
+            waiting.countDown();
+            return 0;
+        };
+        var result = CompletableFuture.supplyAsync(() -> frames.obtain(SMALL, 0, clock), Thread::startVirtualThread);
+        assertTrue(waiting.await(5, TimeUnit.SECONDS), "obtain never reached the full queue");
         assertFalse(result.isDone(), "a full queue gives no buffer");
         return result;
     }

@@ -346,6 +346,14 @@ records its original fragments and destinations.
     in `book/src/components/media.md`. Include the remaining
     [migration notes](changelog-breaking-changes.md) in `CHANGELOG.md`.
 
+61. Move [ADR-0808](adr/0808-image-requests-share-pixels-within-a-resource-owner.md)
+    into `book/src/adr/` under **Drawing and GPU**. Include the resource
+    ownership paragraphs with the [Images](guide/text.md#images) merge in step 58.
+62. Move [ADR-0809](adr/0809-coverage-pairs-probes-with-the-tested-classes.md)
+    into `book/src/adr/` under **Build, testing and release** and update
+    [Advisory dashboards](../../book/src/contributing/testing.md#advisory-dashboards)
+    with the [coverage scope and commands](../testing.md#3-coverage).
+
 When staging a new widget, include its guide heading, catalogue row and a
 working example. Place upgrade steps in `changelog-breaking-changes.md`.
 See [Preparing a release](../releasing.md#preparing-a-release).

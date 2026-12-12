@@ -70,7 +70,7 @@ final class ImageCache implements ImageLoader {
         synchronized (this) {
             var existing = entries.get(key);
             if (existing != null) {
-                return existing;
+                return existing.copy();
             }
             started = new CompletableFuture<>();
             entries.put(key, started);
@@ -90,7 +90,7 @@ final class ImageCache implements ImageLoader {
                 started.complete(image);
             }
         });
-        return started;
+        return started.copy();
     }
 
     /// How many bytes the finished entries hold.

@@ -17,6 +17,7 @@ import org.slf4j.Logger;
 
 import dev.goldberry.bind.Subscription;
 import dev.goldberry.bind.internal.Registration;
+import dev.goldberry.frame.GpuLayers;
 import dev.goldberry.frame.pacing.AnimationPacing;
 import dev.goldberry.image.Image;
 import dev.goldberry.image.scalable.ScalableRasters;

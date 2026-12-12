@@ -1,6 +1,8 @@
 package dev.goldberry.media.platform.fixtures;
 
 import static java.lang.foreign.ValueLayout.JAVA_BYTE;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -163,22 +165,65 @@ public final class Fixtures {
         }
     }
 
+    /// Feeds exactly `packets` packets before a flush, discarding any frames produced.
+    public static void warmUp(Container demuxer, Decoder decoder, int packets) {
+        assertTrue(packets > 0);
+        drive(demuxer, decoder, packets, _ -> {});
+    }
+
     /// Runs the Engine's decode loop until the decoder ends.
     public static void run(Container demuxer, Decoder decoder, Consumer<Frame> consumer) {
-        var ended = false;
-        while (!ended) {
+        drive(demuxer, decoder, 0, consumer);
+    }
+
+    private static void drive(Container demuxer, Decoder decoder, int stopAfter, Consumer<Frame> consumer) {
+        var sent = 0;
+        var frames = 0;
+        var draining = false;
+        while (stopAfter == 0 || sent < stopAfter) {
             switch (decoder.receive()) {
-                case Received.Decoded(var frame) -> consumer.accept(frame);
+                case Received.Decoded(var frame) -> {
+                    // One-second fixtures have 25 pictures or about 48 audio packets. Allow split frames.
+                    assertTrue(++frames <= 128, "too many frames after " + sent + " packets");
+                    consumer.accept(frame);
+                }
                 case Received.NeedsInput _ -> {
+                    assertFalse(draining, "decoder requested input after the end marker");
                     try (var packet = demuxer.read()) {
                         if (packet == null) {
+                            assertEquals(0, stopAfter, "fixture ran out after " + sent + " packets");
                             decoder.sendEnd();
+                            draining = true;
                         } else {
-                            assertTrue(decoder.send(packet), "a decoder that asked for input refused it");
+                            assertTrue(decoder.send(packet), "decoder refused packet " + sent + " after requesting it");
+                            sent++;
                         }
                     }
                 }
-                case Received.Ended _ -> ended = true;
+                case Received.Ended _ -> {
+                    assertTrue(draining, "decoder ended before the end marker after " + sent + " packets");
+                    assertTrue(frames > 0, "decoder produced no frames");
+                    return;
+                }
+            }
+        }
+    }
+
+    /// A complete first pass and an identical replay after flushing the decoder.
+    public static void replayVideo(String name, Function<DecoderRequest, Decoder> open) {
+        try (var demuxer = demux(name)) {
+            var track = demuxer.info().defaultTrack(MediaType.VIDEO).orElseThrow();
+            demuxer.select(Set.of(track.index()));
+            try (var decoder = open.apply(demuxer.request(track.index()))) {
+                var first = new ArrayList<String>();
+                run(demuxer, decoder, frame -> first.add(md5((VideoFrame) frame)));
+                assertEquals(frameHashes(name).size(), first.size(), "the whole stream first");
+                assertEquals(Received.ENDED, decoder.receive(), "ended stays ended");
+                decoder.flush();
+                demuxer.seek(0);
+                var second = new ArrayList<String>();
+                run(demuxer, decoder, frame -> second.add(md5((VideoFrame) frame)));
+                assertEquals(first, second);
             }
         }
     }

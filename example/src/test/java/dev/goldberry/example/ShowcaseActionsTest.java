@@ -13,6 +13,8 @@ import org.junit.jupiter.api.Test;
 import dev.goldberry.bind.runtime.Models;
 import dev.goldberry.example.model.ShowcaseActions;
 import dev.goldberry.example.model.ShowcaseModel;
+import dev.goldberry.example.ui.gallery.Gallery;
+import dev.goldberry.example.ui.home.HomeScreen;
 
 /// What the showcase's actions say when a document hands them something they
 /// cannot take.
@@ -35,7 +37,7 @@ class ShowcaseActionsTest {
     @Test
     @DisplayName("the road's click is bound on the actions record and counts on the model")
     void theRoadsClickCounts() {
-        var model = new ShowcaseModel();
+        var model = new ShowcaseModel(HomeScreen.NAME, Gallery.names());
         var actions = new ShowcaseActions(model);
         var click = Models.actions(actions.controls()).resolve("app.click");
         var clicks = Models.observable(model.controls(), "app.clicks");

@@ -17,6 +17,8 @@ import dev.goldberry.bind.registry.BindingRegistry;
 import dev.goldberry.bind.runtime.Models;
 import dev.goldberry.example.model.ShowcaseActions;
 import dev.goldberry.example.model.ShowcaseModel;
+import dev.goldberry.example.ui.gallery.Gallery;
+import dev.goldberry.example.ui.home.HomeScreen;
 
 /// What the binding schema costs, before and after a raw field was woven into
 /// a binding.
@@ -451,7 +453,7 @@ class BindingBenchmark {
     @Test
     @DisplayName("the showcase's own model, end to end")
     void showcaseModel() {
-        var model = new ShowcaseModel();
+        var model = new ShowcaseModel(HomeScreen.NAME, Gallery.names());
         // Held for the whole loop: a registry is a weak window onto its model
         // (RuntimeBinding), and a record built inline was collected mid-run.
         var actions = new ShowcaseActions(model);

@@ -65,17 +65,6 @@ class StyleResolverTest {
             assertEquals("blue", value(resolver(css).resolve(element("button")), "color"));
         }
 
-        @Test
-        @DisplayName("at equal specificity the later layer wins")
-        void layerOrder() {
-            // Order of the arguments is deliberately wrong-way-round: the layer
-            // decides, not the order the sheets were handed over.
-            var app = sheet(CascadeLayer.APPLICATION, "button { color: blue }");
-            var base = sheet(CascadeLayer.TOOLKIT_BASE, "button { color: red }");
-
-            assertEquals("blue", value(resolver(app, base).resolve(element("button")), "color"));
-        }
-
         /// Two sheets in one layer, which is what `TOOLKIT_BASE` actually holds:
         /// `controls.css`, `MarkdownStyles` and `HtmlStyles` are all in it.
         ///

@@ -17,6 +17,7 @@ import dev.goldberry.widget.style.Styled;
 import dev.goldberry.widgets.data.ChartParts;
 import dev.goldberry.widgets.data.Series;
 import dev.goldberry.widgets.data.SeriesPalette;
+import dev.goldberry.widgets.data.view.ChartView;
 import dev.goldberry.widgets.markup.Markup;
 import dev.goldberry.widgets.markup.Wiring;
 
@@ -168,10 +169,7 @@ public record DonutChart(List<Series> slices, dev.goldberry.widgets.data.ChartSt
             values.add(slice.values().isEmpty() ? 0 : slice.values().getFirst());
             labels.add(slice.name());
         }
-        // A legend unconditionally: a donut with no slices never reaches here,
-        // because a ring of nothing is the message above, and one with slices has
-        // names that only the legend carries.
-        return List.of(new DonutPlot(values, labels), new dev.goldberry.widgets.data.linechart.ChartLegend(slices));
+        return ChartView.parts(new DonutPlot(values, labels), slices, -1, null);
     }
 
     @Override

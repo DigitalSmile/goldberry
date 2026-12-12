@@ -1,6 +1,9 @@
 package dev.goldberry.widgets.form.edit;
 
-import static dev.goldberry.widgets.TestLoop.later;
+import static dev.goldberry.widgets.TestLoop.afterFirstFrame;
+import static dev.goldberry.widgets.TestLoop.afterPopups;
+import static dev.goldberry.widgets.TestLoop.afterPump;
+import static dev.goldberry.widgets.TestLoop.afterRepaint;
 import static dev.goldberry.widgets.TestLoop.popups;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -123,17 +126,19 @@ class TextFieldMenuTest {
 
         Goldberry.launch(new TestApp(
                 new Column(List.of(field), Attributes.NONE),
-                host -> later(200, () -> {
+                host -> afterFirstFrame(host, () -> {
                     rightClick(100, 16);
-                    later(200, () -> {
+                    afterPopups(host, backend, 1, () -> {
                         openAfterRightClick[0] = open();
                         // Another application copies. Until now only Select all could
                         // run, so it holds the focus; Paste is the row above it.
+                        var popup = popups(backend).getFirst();
+                        var frame = popup.presentCount();
                         backend.clipboard().text(" world");
-                        later(150, () -> {
+                        afterRepaint(host, popup, frame, () -> {
                             press(Key.UP);
                             press(Key.ENTER);
-                            later(200, Goldberry::stop);
+                            afterPopups(host, backend, 0, Goldberry::stop);
                         });
                     });
                 })));
@@ -152,19 +157,19 @@ class TextFieldMenuTest {
 
         Goldberry.launch(new TestApp(
                 new Column(List.of(field), Attributes.NONE),
-                host -> later(200, () -> {
+                host -> afterFirstFrame(host, () -> {
                     rightClick(100, 16);
                     // No selection and an empty clipboard: Select all is the only row
                     // that can run, so it has the focus.
-                    later(200, () -> {
+                    afterPopups(host, backend, 1, () -> {
                         press(Key.ENTER);
-                        later(150, () -> {
+                        afterPopups(host, backend, 0, () -> {
                             rightClick(100, 16);
                             // Everything is selected now, so Cut is the first row that
                             // can run.
-                            later(200, () -> {
+                            afterPopups(host, backend, 1, () -> {
                                 press(Key.ENTER);
-                                later(200, Goldberry::stop);
+                                afterPopups(host, backend, 0, Goldberry::stop);
                             });
                         });
                     });
@@ -184,13 +189,13 @@ class TextFieldMenuTest {
 
         Goldberry.launch(new TestApp(
                 new Column(List.of(area), Attributes.NONE),
-                host -> later(200, () -> {
+                host -> afterFirstFrame(host, () -> {
                     backend.clipboard().text("!");
                     rightClick(100, 16);
-                    later(200, () -> {
+                    afterPopups(host, backend, 1, () -> {
                         // Paste and Select all can run; Paste comes first.
                         press(Key.ENTER);
-                        later(200, Goldberry::stop);
+                        afterPopups(host, backend, 0, Goldberry::stop);
                     });
                 })));
 
@@ -207,9 +212,9 @@ class TextFieldMenuTest {
 
         Goldberry.launch(new TestApp(
                 new Column(List.of(field), Attributes.NONE),
-                host -> later(200, () -> {
+                host -> afterFirstFrame(host, () -> {
                     rightClick(100, 16);
-                    later(200, () -> {
+                    afterPump(host, () -> {
                         count[0] = open();
                         Goldberry.stop();
                     });
@@ -229,9 +234,9 @@ class TextFieldMenuTest {
 
         Goldberry.launch(new TestApp(panel, host -> {
             host.onContextMenu((menu, at) -> asked.add(menu));
-            later(200, () -> {
+            afterFirstFrame(host, () -> {
                 rightClick(100, 16);
-                later(200, () -> {
+                afterPopups(host, backend, 1, () -> {
                     count[0] = open();
                     Goldberry.stop();
                 });

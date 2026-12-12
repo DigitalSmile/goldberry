@@ -5,9 +5,9 @@ import java.util.concurrent.CompletableFuture;
 import dev.goldberry.css.image.StyleImages;
 import dev.goldberry.image.Image;
 import dev.goldberry.image.ImageAddress;
+import dev.goldberry.image.internal.ResourceKeys;
 import dev.goldberry.widgets.core.image.ImageLoader;
 import dev.goldberry.widgets.core.image.ImageSource;
-import dev.goldberry.widgets.core.image.ImageView;
 
 /// The pictures a stylesheet names, read through the `image` widget's shared
 /// loader: one bounded cache for the process, so a `url()` in a stylesheet and
@@ -25,10 +25,7 @@ public final class SharedStyleImages implements StyleImages {
 
     @Override
     public CompletableFuture<Image> load(ImageAddress address) {
-        var loader = Thread.currentThread().getContextClassLoader();
-        if (loader == null) {
-            loader = ImageView.class.getClassLoader();
-        }
+        var loader = ResourceKeys.loader(SharedStyleImages.class);
         return ImageLoader.shared().load(ImageSource.parse(address.toString(), loader));
     }
 }

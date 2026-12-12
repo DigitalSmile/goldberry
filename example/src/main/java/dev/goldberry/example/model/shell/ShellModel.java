@@ -1,12 +1,11 @@
 package dev.goldberry.example.model.shell;
 
 import java.util.List;
+import java.util.Objects;
 
 import dev.goldberry.bind.Action;
 import dev.goldberry.bind.Bind;
 import dev.goldberry.bind.Model;
-import dev.goldberry.example.ui.gallery.Gallery;
-import dev.goldberry.example.ui.home.HomeScreen;
 import dev.goldberry.example.ui.shell.ReadingSize;
 import dev.goldberry.example.ui.shell.navigation.NavHistory;
 
@@ -25,12 +24,14 @@ public final class ShellModel {
     /// How many screens Home offers to go back to.
     private static final int RECENT = 4;
 
+    private final List<String> screens;
+
     /// Which screen is showing: Home, or one of the gallery's. The sidebar,
     /// `Ctrl+1`, a menu row, the search palette and Back are five ways to set
     /// one value rather than five copies of a selection.
     @Bind("app.screen")
     @SuppressWarnings("unused")
-    private String screen = HomeScreen.NAME;
+    private String screen;
 
     /// Where Back and Forward go. Not bound: nothing draws it, and the actions
     /// that read it are the only way it changes.
@@ -78,7 +79,16 @@ public final class ShellModel {
     @SuppressWarnings("unused")
     private boolean hud;
 
-    /// The screen showing: [HomeScreen#NAME] or a gallery screen's name.
+    /// Starts on `home` with the gallery screens in sidebar order.
+    public ShellModel(String home, List<String> screens) {
+        this.screen = Objects.requireNonNull(home, "home");
+        this.screens = List.copyOf(screens);
+        if (this.screens.isEmpty()) {
+            throw new IllegalArgumentException("the gallery needs at least one screen");
+        }
+    }
+
+    /// The name of the current screen, including Home.
     public String screen() {
         return screen;
     }
@@ -106,7 +116,7 @@ public final class ShellModel {
     /// The gallery screens visited lately, most recent first, each once.
     public List<String> recentScreens() {
         return history.behind().stream()
-                .filter(Gallery::has)
+                .filter(screens::contains)
                 .distinct()
                 .limit(RECENT)
                 .toList();
@@ -152,14 +162,24 @@ public final class ShellModel {
         @Action("app.next-screen")
         @SuppressWarnings("unused")
         public void nextScreen() {
-            pickScreen(Gallery.step(values.screen, 1));
+            step(1);
         }
 
         /// The screen above this one in the sidebar, wrapping at the top.
         @Action("app.previous-screen")
         @SuppressWarnings("unused")
         public void previousScreen() {
-            pickScreen(Gallery.step(values.screen, -1));
+            step(-1);
+        }
+
+        private void step(int direction) {
+            var screens = values.screens;
+            var at = screens.indexOf(values.screen);
+            if (at < 0) {
+                pickScreen(direction > 0 ? screens.getFirst() : screens.getLast());
+            } else {
+                pickScreen(screens.get(Math.floorMod(at + direction, screens.size())));
+            }
         }
 
         /// The sidebar with its labels, or the rail of icons.

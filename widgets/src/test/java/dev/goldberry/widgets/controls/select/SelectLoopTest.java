@@ -1,6 +1,9 @@
 package dev.goldberry.widgets.controls.select;
 
-import static dev.goldberry.widgets.TestLoop.later;
+import static dev.goldberry.widgets.TestLoop.afterFirstFrame;
+import static dev.goldberry.widgets.TestLoop.afterPopups;
+import static dev.goldberry.widgets.TestLoop.afterPump;
+import static dev.goldberry.widgets.TestLoop.afterRepaint;
 import static dev.goldberry.widgets.TestLoop.popups;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -170,16 +173,18 @@ class SelectLoopTest {
 
         Goldberry.launch(new TestApp(
                 new Owner(new Select("o3", value -> {}, options).withAttributes(Attributes.NONE.id("long")), rebuild),
-                host -> later(200, () -> {
+                host -> afterFirstFrame(host, () -> {
                     var anchor = host.anchor("long").orElseThrow().bounds();
                     click(main(), anchor.left() + 20, anchor.top() + 8);
-                    later(300, () -> {
+                    afterPopups(host, backend, 1, () -> {
                         popups(backend)
                                 .forEach(popup -> heights.add(popup.size().height()));
+                        var firstFrame = main().presentCount();
                         rebuild.get().run();
-                        later(300, () -> {
+                        afterRepaint(host, main(), firstFrame, () -> {
+                            var secondFrame = main().presentCount();
                             rebuild.get().run();
-                            later(300, () -> {
+                            afterRepaint(host, main(), secondFrame, () -> {
                                 popups(backend)
                                         .forEach(popup ->
                                                 heights.add(popup.size().height()));
@@ -206,11 +211,11 @@ class SelectLoopTest {
                         .autocomplete(query -> {})
                         .placeholder("Pick a city")
                         .withAttributes(Attributes.NONE.id("city")),
-                host -> later(200, () -> {
+                host -> afterFirstFrame(host, () -> {
                     anchor[0] = host.anchor("city").orElseThrow().bounds();
                     // A click on the field, which focuses the editor and opens.
                     click(main(), anchor[0].left() + 20, anchor[0].top() + 8);
-                    later(300, () -> {
+                    afterPopups(host, backend, 1, () -> {
                         top[0] = popups(backend).isEmpty()
                                 ? Float.NaN
                                 : popups(backend).getFirst().offset().y();
@@ -253,11 +258,11 @@ class SelectLoopTest {
                         .autocomplete(query -> {})
                         .placeholder("Pick a city")
                         .withAttributes(Attributes.NONE.id("city")),
-                host -> later(200, () -> {
+                host -> afterFirstFrame(host, () -> {
                     main().moveTo(new dev.goldberry.render.model.LogicalPoint(220, 160));
                     anchor[0] = host.anchor("city").orElseThrow().bounds();
                     click(main(), anchor[0].left() + 20, anchor[0].top() + 8);
-                    later(300, () -> {
+                    afterPopups(host, backend, 1, () -> {
                         top[0] = popups(backend).isEmpty()
                                 ? Float.NaN
                                 : popups(backend).getFirst().offset().y();
@@ -299,16 +304,16 @@ class SelectLoopTest {
                         .autocomplete(typed::add)
                         .placeholder("Pick a city")
                         .withAttributes(Attributes.NONE.id("city")),
-                host -> later(200, () -> {
+                host -> afterFirstFrame(host, () -> {
                     var field = host.anchor("city").orElseThrow().bounds();
                     click(main(), field.left() + 20, field.top() + 8);
-                    later(250, () -> {
+                    afterPump(host, () -> {
                         backend.post(new BackendEvent.TextInput(main(), "L"));
-                        later(150, () -> {
+                        afterPopups(host, backend, 1, () -> {
                             // The list is open now. This is the keystroke that
                             // used to go to the popup's window instead.
                             backend.post(new BackendEvent.TextInput(main(), "o"));
-                            later(250, Goldberry::stop);
+                            afterPump(host, Goldberry::stop);
                         });
                     });
                 })));
@@ -330,15 +335,13 @@ class SelectLoopTest {
                         .autocomplete(query -> {})
                         .placeholder("Pick a city")
                         .withAttributes(Attributes.NONE.id("city")),
-                host -> later(200, () -> {
+                host -> afterFirstFrame(host, () -> {
                     var field = host.anchor("city").orElseThrow().bounds();
                     click(main(), field.left() + 20, field.top() + 8);
-                    later(300, () -> {
-                        if (!popups(backend).isEmpty()) {
-                            // The first row, inside the popup's own window.
-                            click((HeadlessWindow) popups(backend).getFirst(), 40, 16);
-                        }
-                        later(250, Goldberry::stop);
+                    afterPopups(host, backend, 1, () -> {
+                        // The first row, inside the popup's own window.
+                        click(popups(backend).getFirst(), 40, 16);
+                        afterPump(host, Goldberry::stop);
                     });
                 })));
 
@@ -365,19 +368,16 @@ class SelectLoopTest {
                                 TreeNode.leaf("dk", "Denmark"))))
                         .placeholder("Choose a region")
                         .withAttributes(Attributes.NONE.id("region")),
-                host -> later(200, () -> {
+                host -> afterFirstFrame(host, () -> {
                     var field = host.anchor("region").orElseThrow().bounds();
                     click(main(), field.left() + 20, field.top() + 8);
-                    later(300, () -> {
-                        before[0] = popups(backend).isEmpty()
-                                ? Float.NaN
-                                : popups(backend).getFirst().size().height();
-                        if (!popups(backend).isEmpty()) {
-                            // The first row is the branch; clicking it opens it,
-                            // because in a leaf-only tree it is not an answer.
-                            click((HeadlessWindow) popups(backend).getFirst(), 40, 16);
-                        }
-                        later(400, () -> {
+                    afterPopups(host, backend, 1, () -> {
+                        var popup = popups(backend).getFirst();
+                        var frame = popup.presentCount();
+                        before[0] = popup.size().height();
+                        // The first row is a branch in a leaf-only tree.
+                        click(popup, 40, 16);
+                        afterRepaint(host, popup, frame, () -> {
                             after[0] = popups(backend).isEmpty()
                                     ? Float.NaN
                                     : popups(backend).getFirst().size().height();
@@ -428,16 +428,18 @@ class SelectLoopTest {
                                 new Option("london", "London"),
                                 new Option("paris", "Paris"))
                         .withAttributes(Attributes.NONE.id("city")),
-                host -> later(200, () -> {
+                host -> afterFirstFrame(host, () -> {
                     var field = host.anchor("city").orElseThrow().bounds();
                     click(main(), field.left() + 20, field.top() + 8);
-                    later(400, () -> {
+                    afterPopups(host, backend, 1, () -> {
+                        var popup = popups(backend).getFirst();
+                        var frame = popup.presentCount();
                         before.set(pixels(popups(backend).getFirst()));
                         // At the **popup's** window: a plain select puts the
                         // keyboard on the row its value names when it opens, and
                         // the list reads the letter before that row does.
                         backend.post(new BackendEvent.TextInput(popups(backend).getFirst(), "p"));
-                        later(400, () -> {
+                        afterRepaint(host, popup, frame, () -> {
                             after.set(pixels(popups(backend).getFirst()));
                             Goldberry.stop();
                         });

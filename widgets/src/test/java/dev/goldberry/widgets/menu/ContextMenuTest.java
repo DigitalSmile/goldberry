@@ -1,6 +1,8 @@
 package dev.goldberry.widgets.menu;
 
-import static dev.goldberry.widgets.TestLoop.later;
+import static dev.goldberry.widgets.TestLoop.afterFirstFrame;
+import static dev.goldberry.widgets.TestLoop.afterPopups;
+import static dev.goldberry.widgets.TestLoop.afterPump;
 import static dev.goldberry.widgets.TestLoop.popups;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -111,10 +113,10 @@ class ContextMenuTest {
         Goldberry.launch(new TestApp(page, host -> {
             Menus.contextMenus(
                     host, Map.of("rows", new Menu(new Item("Rename", () -> {}), new Item("Delete", () -> {}))));
-            later(150, () -> {
+            afterFirstFrame(host, () -> {
                 backend.post(new BackendEvent.PointerMoved(window(), 120, 90, 0));
                 backend.post(new BackendEvent.PointerPressed(window(), 120, 90, 3, 1, 0));
-                later(200, () -> {
+                afterPopups(host, backend, 1, () -> {
                     count[0] = popups(backend).size();
                     if (!popups(backend).isEmpty()) {
                         offset[0] = popups(backend).getFirst().offset();
@@ -142,10 +144,10 @@ class ContextMenuTest {
 
         Goldberry.launch(new TestApp(page, host -> {
             Menus.contextMenus(host, Map.of("rows", new Menu(new Item("Rename", () -> {}))));
-            later(150, () -> {
+            afterFirstFrame(host, () -> {
                 backend.post(new BackendEvent.PointerMoved(window(), 120, 90, 0));
                 backend.post(new BackendEvent.PointerPressed(window(), 120, 90, 1, 1, 0));
-                later(200, () -> {
+                afterPump(host, () -> {
                     count[0] = popups(backend).size();
                     Goldberry.stop();
                 });
@@ -168,10 +170,10 @@ class ContextMenuTest {
 
         Goldberry.launch(new TestApp(page, host -> {
             Menus.contextMenus(host, Map.of("rows", new Menu(new Item("Rename", () -> {}))));
-            later(150, () -> {
+            afterFirstFrame(host, () -> {
                 backend.post(new BackendEvent.PointerMoved(window(), 120, 90, 0));
                 backend.post(new BackendEvent.PointerPressed(window(), 120, 90, 3, 1, 0));
-                later(200, () -> {
+                afterPump(host, () -> {
                     count[0] = popups(backend).size();
                     Goldberry.stop();
                 });
@@ -214,14 +216,14 @@ class ContextMenuTest {
         Goldberry.launch(new TestApp(focusableRow(), host -> {
             Menus.contextMenus(
                     host, Map.of("rows", new Menu(new Item("Rename", () -> {}), new Item("Delete", () -> {}))));
-            later(150, () -> {
+            afterFirstFrame(host, () -> {
                 // By id rather than by Tab: this test is about the menu key, and
                 // routing focus through a traversal would make a focus bug look
                 // like a menu bug.
                 host.focus("target", true);
-                later(100, () -> {
+                afterPump(host, () -> {
                     backend.post(new BackendEvent.KeyPressed(window(), keycode, modifiers, false));
-                    later(200, () -> {
+                    afterPump(host, () -> {
                         count[0] = popups(backend).size();
                         if (!popups(backend).isEmpty()) {
                             offset[0] = popups(backend).getFirst().offset();
@@ -297,11 +299,11 @@ class ContextMenuTest {
 
         Goldberry.launch(new TestApp(page, host -> {
             Menus.contextMenus(host, Map.of("rows", new Menu(new Item("Rename", () -> {}))));
-            later(150, () -> {
+            afterFirstFrame(host, () -> {
                 host.focus("target", true);
-                later(100, () -> {
+                afterPump(host, () -> {
                     backend.post(new BackendEvent.KeyPressed(window(), MENU_KEY, 0, false));
-                    later(200, () -> {
+                    afterPump(host, () -> {
                         count[0] = popups(backend).size();
                         Goldberry.stop();
                     });
@@ -324,9 +326,9 @@ class ContextMenuTest {
 
         Goldberry.launch(new TestApp(page, host -> {
             Menus.contextMenus(host, Map.of("rows", new Menu(new Item("Rename", () -> {}))));
-            later(150, () -> {
+            afterFirstFrame(host, () -> {
                 backend.post(new BackendEvent.KeyPressed(window(), MENU_KEY, 0, false));
-                later(200, () -> {
+                afterPump(host, () -> {
                     count[0] = popups(backend).size();
                     Goldberry.stop();
                 });
@@ -352,10 +354,10 @@ class ContextMenuTest {
 
         Goldberry.launch(new TestApp(page, host -> {
             Menus.contextMenus(host, Map.of("rows", new Menu(new Item("Rename", () -> {}))));
-            later(150, () -> {
+            afterFirstFrame(host, () -> {
                 backend.post(new BackendEvent.PointerMoved(window(), 120, 90, 0));
                 backend.post(new BackendEvent.PointerPressed(window(), 120, 90, 3, 1, 0));
-                later(200, () -> {
+                afterPump(host, () -> {
                     count[0] = popups(backend).size();
                     survived[0] = true;
                     Goldberry.stop();

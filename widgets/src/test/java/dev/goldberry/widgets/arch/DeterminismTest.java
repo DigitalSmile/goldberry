@@ -2,10 +2,6 @@ package dev.goldberry.widgets.arch;
 
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 
-import com.tngtech.archunit.core.domain.JavaClasses;
-import com.tngtech.archunit.core.importer.ClassFileImporter;
-import com.tngtech.archunit.core.importer.ImportOption;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -66,15 +62,6 @@ class DeterminismTest {
     /// job.
     private static final String FIXTURES = "..goldberry.golden..";
 
-    private static JavaClasses classes;
-
-    @BeforeAll
-    static void importClasses() {
-        classes = new ClassFileImporter()
-                .withImportOption(new ImportOption.DoNotIncludeTests())
-                .importPackages("dev.goldberry");
-    }
-
     @Test
     @DisplayName("nothing in the deterministic layer reads a clock")
     void noClockUnderAnAssertion() {
@@ -88,7 +75,7 @@ class DeterminismTest {
                 .because("a virtual clock is what lets a motion test assert a"
                         + " mid-transition frame. A painter that read the real one would"
                         + " draw whatever the machine happened to be doing")
-                .check(classes);
+                .check(Production.CLASSES);
     }
 
     @Test
@@ -104,7 +91,7 @@ class DeterminismTest {
                 .because("a time axis is time, and which zone it is drawn in is"
                         + " the application's answer. One seam is what makes passing UTC"
                         + " enough to pin a chart's picture")
-                .check(classes);
+                .check(Production.CLASSES);
     }
 
     @Test
@@ -122,7 +109,7 @@ class DeterminismTest {
                 .callMethod(Math.class, "random")
                 .because("seeded randomness or none. An unseeded source anywhere"
                         + " under a golden makes the image a different image each run")
-                .check(classes);
+                .check(Production.CLASSES);
     }
 
     @Test
@@ -136,7 +123,7 @@ class DeterminismTest {
                 .because("no locale dependence. Every label this toolkit formats is"
                         + " in the root locale, so a golden taken in Istanbul matches one"
                         + " taken in Reykjavik — the dotted capital I is not hypothetical")
-                .check(classes);
+                .check(Production.CLASSES);
     }
 
     @Test
@@ -156,6 +143,6 @@ class DeterminismTest {
                 .because("a library that writes to stdout has taken a decision"
                         + " belonging to the application. :tooling:assets is a build-time tool"
                         + " whose console output IS its product")
-                .check(classes);
+                .check(Production.CLASSES);
     }
 }

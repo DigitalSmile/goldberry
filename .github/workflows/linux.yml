@@ -73,18 +73,12 @@ jobs:
       #
       # A second invocation rather than a second task, because weaving rewrites
       # the compiled classes in place: one build cannot hold both forms.
-      # Coverage survives it, because the exec file is named for the mode and the
-      # report reads every file it finds, so the two modes are merged.
-      - name: The suite again, woven
+      # Each run saves the classes that match its probes. Generate the report
+      # while the woven run is current and require both sets of inputs.
+      - name: The suite again, woven, and aggregate coverage
         run: |
-          ./gradlew test -Pgoldberry.skipNative=true -Pgoldberry.nativeImage=true \
-            --no-daemon
-
-      # One report over both modes: a line is uncovered only if NEITHER reached
-      # it. Uploaded and read, not gated: no module has a coverage floor.
-      # https://goldberry.dev/docs/contributing/testing.html#advisory-dashboards
-      - name: Aggregate coverage
-        run: ./gradlew testCodeCoverageReport -Pgoldberry.skipNative=true --no-daemon
+          ./gradlew test testCodeCoverageReport -Pgoldberry.skipNative=true -Pgoldberry.nativeImage=true \
+            -Pgoldberry.coverage.both=true --no-daemon
 
       - uses: actions/upload-artifact@v7.0.2
         if: always()

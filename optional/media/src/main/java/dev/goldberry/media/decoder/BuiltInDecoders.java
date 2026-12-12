@@ -32,12 +32,6 @@ import dev.goldberry.media.decoder.vpx.VpxProvider;
 /// no and the Engine names the codec as unsupported.
 public final class BuiltInDecoders {
 
-    /// The provider names, as [dev.goldberry.media.MediaCapabilities] and a
-    /// player's status report them.
-    public static final String DAV1D = "dav1d";
-
-    public static final String OPUS = "opus";
-
     private static final List<DecoderProvider> PROVIDERS = List.of(
             new Dav1dProvider(),
             new VpxProvider(),

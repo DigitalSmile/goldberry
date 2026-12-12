@@ -18,12 +18,15 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import dev.goldberry.RendererRequirement;
 import dev.goldberry.css.background.Background;
 import dev.goldberry.css.background.BackgroundPosition;
 import dev.goldberry.image.Image;
 import dev.goldberry.image.ImageAddress;
+import dev.goldberry.junit.ImageResources;
 import dev.goldberry.layout.Length;
 import dev.goldberry.paint.Box;
 import dev.goldberry.paint.TestFrames;
@@ -61,6 +64,7 @@ class StyleImagesTest {
         try (var _ = StyleImages.onArrival(() -> told[0]++)) {
             assertNull(StyleImages.resolve(url, 1));
             assertNull(StyleImages.resolve(url, 1));
+            assertEquals(List.of("classpath:/ui/leather.png"), asked);
             pending.get("classpath:/ui/leather.png").complete(square(4));
 
             assertEquals(1, told[0], "watched once however many frames asked");
@@ -119,6 +123,49 @@ class StyleImagesTest {
         assertNull(StyleImages.resolve(url, 1));
 
         assertEquals(List.of("gone.png"), asked);
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, 255})
+    void classpathLookupsAreLocalToTheLoader(int first) {
+        Registry.use(new DirectStyleImages());
+        var sheet = new CssImage.Url("classpath:/logo.gif");
+        var crop = new CssImage.Url("classpath:/logo.gif#xywh=1,0,1,1");
+        var missing = new ImageResources(-1);
+        assertNull(missing.asContext(() -> StyleImages.resolve(sheet, 1)));
+        for (var red : List.of(first, 255 - first)) {
+            var loader = new ImageResources(red);
+            var whole = loader.asContext(() -> StyleImages.resolve(sheet, 1)).image();
+            var region = loader.asContext(() -> StyleImages.resolve(crop, 1)).image();
+            assertEquals(0xff000000 | (red << 16), whole.argb(0, 0));
+            assertEquals(whole.argb(1, 0), region.argb(0, 0));
+            loader.asContext(() -> StyleImages.provider().load(sheet.address())).obtrudeValue(square(1));
+            assertSame(
+                    whole, loader.asContext(() -> StyleImages.resolve(sheet, 1)).image());
+        }
+        assertNull(missing.asContext(() -> StyleImages.resolve(sheet, 1)));
+    }
+
+    @Test
+    void eachLoaderGetsAnArrivalForItsOwnPendingImage() {
+        var first = new CompletableFuture<Image>();
+        var second = new CompletableFuture<Image>();
+        var a = new ImageResources(0);
+        var b = new ImageResources(255);
+        Registry.use(_ -> Thread.currentThread().getContextClassLoader() == a ? first : second);
+        var url = new CssImage.Url("classpath:/logo.gif");
+        var told = new int[1];
+        try (var _ = StyleImages.onArrival(() -> told[0]++)) {
+            assertNull(a.asContext(() -> StyleImages.resolve(url, 1)));
+            assertNull(b.asContext(() -> StyleImages.resolve(url, 1)));
+            first.completeExceptionally(new IllegalStateException("missing"));
+            second.complete(square(4));
+            assertEquals(2, told[0]);
+            assertNull(a.asContext(() -> StyleImages.resolve(url, 1)));
+            assertSame(
+                    second.resultNow(),
+                    b.asContext(() -> StyleImages.resolve(url, 1)).image());
+        }
     }
 
     @Test

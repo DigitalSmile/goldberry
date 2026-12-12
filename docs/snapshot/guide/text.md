@@ -24,6 +24,15 @@ original image if the doubled rectangle exceeds the integer range.
 Calling `ImageAddress.atDensity` directly raises `ArithmeticException`
 on overflow.
 
+Two plugins can use the same `classpath:` path for different images.
+The widget and stylesheet loaders keep the pictures and crops separate
+by class loader. For a resource relative to a class, the class identifies
+the owner. Treat `ImageSource.key()` as a cache key for this process only.
+
+The shared loader returns a separate future for each request. Canceling
+one leaves other views free to use the decoded image. An encoded byte
+source keeps a private copy, so you can reuse the original array.
+
 ### The clipboard
 
 `clipboard.write(Map.of())` clears both text and byte formats. In a

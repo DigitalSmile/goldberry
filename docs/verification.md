@@ -182,30 +182,9 @@ and presents 300 frames during a resize in the GraalVM native image.
 
 ### Shared Java CI trial
 
-To try the [experimental workflow](../.github/workflows/shared-java-trial.yml)
-before merging, push the revision to `ci/shared-java-trial`. Once the workflow
-exists on the default branch, choose **Shared Java CI trial → Run workflow**
-in Actions and select the ref. It uses GitHub-hosted machines and uploads the
-rehearsed Maven repository as the `trial-maven` artifact.
-
-Each matrix entry occupies one VM. The four jobs start independently.
-
-| VM | Work on that runner |
-|---|---|
-| Linux x64 | Start the x64 native builds, compile and upload the shared Java bundle, run reflective and woven checks in a separate worktree, verify the x64 natives and run both sanitizer suites. After the three peer jobs pass, rehearse Maven publication and verify all sixteen classifiers. |
-| Linux ARM64 | Build all ARM64 natives and run integration, classifier and GPU checks with the shared Java bundle. |
-| macOS ARM64 | Build the Apple Silicon libraries and run integration, classifier, Metal and tray checks with the shared Java bundle. |
-| Windows x64 | Build core and WebView with MSVC, HTML with Visual Studio, and Media and Vector with UCRT64. Run integration, classifier and tray checks with the shared Java bundle. |
-
-Each VM builds the independent core, Media, Vector and HTML projects in
-parallel. On macOS and Windows the core build also produces WebView. Each
-Linux VM runs the manylinux and WebKitGTK builds in two local containers.
-The shared Java archive includes the Gradle conventions JAR, so peers can
-load the build logic along with the precompiled tests. It is available as
-soon as Linux x64 uploads it. Peers can finish their native builds before
-downloading it. A retry reuses the
-run's original Java archive. Each peer uploads its verified native payload
-before exiting. Linux x64 collects those payloads on the same VM.
+The [removal of the trial](https://github.com/DigitalSmile/goldberry/commit/73c9bf849045643bf1dcf424b3f58ae2ffe6de31)
+retired this four-runner workflow. The following results are historical.
+The [CI matrix](#ci-matrix) covers the active workflows.
 
 The initial artifact handoff verification on December 12 used JDK 25 and
 separate producer and consumer checkouts. `./gradlew -I .github/scripts/shared-java.gradle
@@ -237,18 +216,12 @@ those binaries with archived peer artifacts. The byte comparisons passed
 for all 17 Java JARs and all 16 native classifiers.
 
 The native and optional GPU lanes passed on lavapipe. The default sampler
-reproduced the three-level Media pixel difference. The trial runs the Media
+reproduced the three-level Media pixel difference. The trial ran the Media
 comparison with the documented reference sampler. One reference run still
 failed the staged-frame assertion in `VideoOnGpuTest.stagedPlanes`. The
 restored consumer subsequently passed all 19 cases with each of the archived
-and freshly built native libraries. Watch that assertion in the hosted trial.
+and freshly built native libraries.
 [Media GPU parity](#media-gpu-parity-on-linux)
-
-The hosted trial remains open. Compare elapsed time from the start to the
-last platform verdict and sum job execution minutes on the same revision,
-with comparable cache warmth. Record the Maven rehearsal separately because
-Snapshot also uploads to Central. Check the ABI, WebView, golden, GPU,
-Wayland and tray results applicable to each target.
 
 ### Static analysis
 
@@ -1460,6 +1433,217 @@ this.
 Each result describes the revision or run it names. See [Open verification](#open-verification)
 and the checks above for work still pending.
 
+### Audit fixes
+
+On 12 December 2026, working tree over `73c9bf84`, Linux x64, Temurin
+25.0.5.1 and Gradle 9.9.3. The [original audit](test-and-dependency-audit.md)
+records the 25 findings against the previous sources. The checks below
+use the installed Linux x64 renderer and the same Media and Vector builds
+as that audit. No classifier or ABI changed.
+
+```sh
+export JAVA_HOME="$HOME/.sdkman/candidates/java/current"
+export GRADLE_USER_HOME="$PWD/build/audit-repair/gradle"
+export VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.json
+flags=(--offline --max-workers=2 --no-build-cache --continue -Pgoldberry.skipNative=true
+  -Pgoldberry.media.libdir="$PWD/build/ponytail-audit/media/install/lib"
+  -Pgoldberry.vector.libdir="$PWD/build/ponytail-audit/vector/install/lib")
+./gradlew "${flags[@]}" test :build-logic:test :optional:media:testWithoutGpu \
+  testCodeCoverageReport checkLicenses checkMarkdown
+./gradlew "${flags[@]}" :optional:spell:generatePomFileForMavenPublication \
+  :optional:spell:generateMetadataFileForMavenPublication
+./gradlew "${flags[@]}" :example:run :example:compileBenchmarkJava \
+  -Pgoldberry.example.frames=3 -Dgoldberry.backend.videoDriver=dummy
+./gradlew "${flags[@]}" :native:libgoldberry:gpuTest :optional:gpu:gpuTest \
+  -Pgoldberry.gpu.videoDriver=offscreen -Pgoldberry.gpu.required=true
+xvfb-run -a dbus-run-session -- ./gradlew "${flags[@]}" :native:libgoldberry:test \
+  --tests '*Webview*Test' --tests '*ProbeProcessTest' --tests '*SdlTray*Test' \
+  --tests '*TrayRequirementTest' -Dgoldberry.webview.required=true -Dgoldberry.tray.required=true
+export GALLIVM_PERF=no_aos_sampling MESA_SHADER_CACHE_DISABLE=true
+flags+=(-Pgoldberry.gpu.videoDriver=offscreen -Pgoldberry.gpu.required=true)
+./gradlew "${flags[@]}" build checkLicenses checkMarkdown :build-logic:test
+./gradlew "${flags[@]}" test testCodeCoverageReport -Pgoldberry.nativeImage=true \
+  -Pgoldberry.coverage.both=true :build-logic:test checkMarkdown
+node --test site/test/*.test.mjs book/test/*.test.mjs
+python3 -B -m unittest discover -s tooling/tools/render -p 'test_*.py'
+build/ci-trial-check/actionlint .github/workflows/linux.yml
+git diff --check
+```
+
+- **Build.** The full offscreen build passed with the existing native
+  installs. PMD, Javadoc and Spotless passed. Advisory SpotBugs reports
+  still list findings and missing JSpecify annotations. Moved the image
+  key lock to the private owner list and checked that the new class-lock
+  warning disappeared.
+- **Ordinary suites.** The reflective and woven runs each passed 15,516
+  cases across the 18 main-build projects, with 177 capability skips and
+  zero failures. Counting the latest 455 included-build cases once gives
+  15,971 passes across 19 projects in each mode. The separate
+  Media run without GPU passed 1,345 and skipped 98. Checked both Media
+  suites for uncaught worker exceptions. Neither reported one.
+- **Workflow and test quality.** The included build passed all 455 cases,
+  including the negative release-job fixture and the two-version JaCoCo
+  fixture. It used the full suite with no exclusions. Actionlint, 30 site and
+  guide cases, four resize tests, licence checks, Markdown and Java
+  formatting checks passed. Used `spotlessJavaCheck` on the nine changed
+  projects that apply Spotless.
+  Removed one trailing blank line in the plugin plan to clear the audit's
+  formatting failure.
+- **Coverage.** Checked the [project list](testing.md#3-coverage) against
+  published libraries and Showcase. Both modes supplied 15 execution files
+  and matching class directories, including Weaver. The XML contained
+  3,603 distinct class entries, including 17 with different bytecode between
+  runs. It contained no native bindings or generated widget catalogues.
+  Independently analyzed each mode with JaCoCo and compared the sets of
+  covered package, source file and line numbers. The combined XML matched
+  the union exactly. Of 85,532 covered lines, ten appeared only in the
+  reflective run and five only in the woven run. The two-version fixture
+  exercises a different line in each mode and checks the complexity of a
+  method with two decisions on one line. Another test rejects a missing
+  execution session and an empty class directory.
+  [Report semantics](snapshot/adr/0809-coverage-pairs-probes-with-the-tested-classes.md)
+- **Images.** The 24 cache and style cases passed. Ten failed on the old
+  production code. Named-module probes selected each CSS provider in turn
+  and checked two loader orders, missing resources and crops. The tests
+  also cover independent cancellation, retry, eviction and both ways of
+  mutating a byte array. [Image ownership](snapshot/adr/0808-image-requests-share-pixels-within-a-resource-owner.md)
+- **Media.** The first full run found a paused seek stuck at two seconds
+  despite a playing status. Holding the demux thread after the flush
+  reproduced it. Publishing the seek state before the worker can acknowledge
+  the flush passed that schedule. The video error path also logged an
+  uncaught second close. Three audio and video failure cases counted two
+  closes before the fix and one after. All 86 focused playback cases then
+  passed with clean stderr. In separate copies, delaying the three queue
+  workers by 275 ms on one scheduler worker passed. Removing the abort
+  signal, bypassing the audible tail, changing the decoder label or adding
+  an unlisted Linux sibling callback each failed the expected check.
+  Fixture tests cover early end, missing packets, repeated input after
+  EOF, empty replay and excess output. The sanitizer selector
+  `dev.goldberry.media.decoder.*` includes the moved `DecodersTest`.
+- **Widgets and packages.** The nine UI suites and the spelling menu passed
+  all 62 cases with one virtual thread scheduler worker. Injecting a popup
+  assertion reached JUnit. Replacing `:root` with a class failed the density
+  selector check. With `-Dgoldberry.native.library=/nonexistent/libgoldberry.so`,
+  37 moved or loop suites found 253 cases, 47 passed, 167 aborted and 39
+  were under aborted containers. Every abort cited missing Blend2D.
+  The module-path Showcase painted three frames with the dummy driver
+  and the benchmark sources compiled. Compared the old and new names
+  of 86 classes in the Gradle outputs. All 86 new names resolved and the
+  old class files were absent. `jdeps -verbose:class -filter:none` on
+  Core, Media, Showcase and Spell confirmed the new implementation
+  names and the removal of the shell model's screen factory references.
+- **Desktop and GPU.** Ubuntu Xvfb extracted locally under the build directory
+  ran all 44 selected tests with no skips, including six live tray tests,
+  three WebKitGTK probes and two process guards. On lavapipe the native
+  and optional GPU launchers passed 40 of 48 and 186 of 187 respectively.
+  Other cases were skipped, aborted or unstarted. No failures. A no-op
+  instead of the second wrong-thread call failed the second assertion.
+- **Showcase GPU reference.** With no display, six SDL GPU cases failed
+  at video startup. The offscreen driver exposed the known PNG filter
+  failure in `gallery-gpu-drawn.png`. Rendered only
+  `GalleryGoldenTest.gpuDrawn` with the toolkit's update flag in an
+  isolated working directory. The result matched the
+  [pre-audit render](#december-12-audit) byte for byte,
+  SHA-256 `c430c95e6a38100ed1511e773dfe45dd19f995d0ea99b0d4a3a2c460bf8fd62a`.
+  Compared every pixel with the checked-in reference. All 1,870 changed
+  pixels were inside the last chapter chip, from (988, 107) through
+  (1199, 134). Its title changed to “GPU rendering APIs and costs” in
+  `3f37f5fb`. Replaced that single reference with the toolkit render.
+  Tolerances and decoder checks are unchanged. All nine Showcase GPU
+  tests then passed, alongside all 19 Media GPU tests on the reference
+  sampler. Media and Vector each passed both host classifier tests.
+- **Spell.** All 27 dictionary tests passed on the module path. A temporary
+  consumer requiring only Core resolved the Spell provider through service
+  binding and checked UTF-8 and Latin-1 dictionaries and suggestions.
+  Checked `jar --describe-module`, the generated POM and Gradle metadata,
+  including file hashes. Core is the sole direct Goldberry dependency.
+
+The live checks used Linux software rendering. Hardware decoding, physical
+GPU and audio devices, sanitizers, macOS first-thread behavior, Windows,
+ARM and hosted artifact uploads remain separate platform checks.
+
+### Test and dependency audit
+
+On 12 December 2026 at `73c9bf84`, Linux x64, Temurin 25.0.5.1 and Gradle
+9.9.3, the [audit](test-and-dependency-audit.md) checked the tracked Java
+sources with the JDK compiler and compared class references with CodeGraph,
+module descriptors and build configuration. No implementation changes.
+
+```sh
+export JAVA_HOME="$HOME/.sdkman/candidates/java/current"
+# Use a private Gradle home with the wrapper and dependencies already cached.
+export GRADLE_USER_HOME="$PWD/build/gb-audit-dec12/gradle"
+flags=(--offline --no-daemon --no-build-cache --max-workers=2 --continue -Pgoldberry.skipNative=true)
+media="$PWD/build/ponytail-audit/media/install/lib"
+vector="$PWD/build/ponytail-audit/vector/install/lib"
+./gradlew "${flags[@]}" test :build-logic:test testCodeCoverageReport
+./gradlew "${flags[@]}" -Pgoldberry.media.libdir="$media" -Pgoldberry.vector.libdir="$vector" \
+  :optional:media:test :optional:vector:test :common:test --rerun :native:weaver:test --rerun \
+  :optional:spell:test --rerun :tooling:assets:test --rerun :native:gradle-plugin:test --rerun
+VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.json ./gradlew "${flags[@]}" \
+  -Pgoldberry.media.libdir="$media" -Pgoldberry.gpu.videoDriver=offscreen -Pgoldberry.gpu.required=true \
+  :native:libgoldberry:gpuTest --rerun :optional:gpu:gpuTest --rerun :optional:media:testWithoutGpu
+"$JAVA_HOME/bin/jdeps" -verbose:class -filter:none */build/classes/java/main/dev */*/build/classes/java/main/dev
+node --test site/test/*.test.mjs book/test/*.test.mjs
+python3 -B -m unittest discover -s tooling/tools/render -p 'test_*.py'
+./gradlew "${flags[@]}" checkMarkdown :build-logic:test --rerun
+git diff --check
+```
+
+The first run had six failures. The second passed with the recorded Media
+and Vector libraries. The combined ordinary XML results across 19 suites
+were 15,976 passed, 158 skipped and four failed. All four belong to
+`SharedJavaWorkflowTest`, whose workflow was removed in the audited commit.
+The default core library was the existing Linux x64 install. No native
+libraries were rebuilt. The GPU runs reported 40 and 186 successful cases
+with zero failures. Media without GPU passed 1,338 and skipped 98. Node
+passed 30 and Python passed four. The [scope notes](test-and-dependency-audit.md#checks-and-limits)
+list capability skips, negative checks and unrun lanes.
+
+An isolated Gradle task printed `testCodeCoverageReport.executionData.files`
+after configuration. The default invocation selected only the 15 reflective
+files. With `-Pgoldberry.nativeImage=true` it selected only the 15 woven
+files. Temporary
+copies of 14 relocated test classes passed all 118 cases before and after
+the moves with the renderer. See the [implementation checks](#audit-fixes).
+
+The final included-build run repeated the four trial failures, with 452
+tests passing. `checkMarkdown` reported only the extra blank line at the
+end of [the existing plugin plan](gradle-plugin-building-plan.md), confirmed
+unchanged from the reviewed commit. The audit's four Markdown files passed
+the formatting check individually. Local link targets, source ranges,
+inventory totals and `git diff --check` passed.
+
+#### Package size review
+
+On the same revision and JDK, the [package census](test-and-dependency-audit.md#packages-over-ten-types)
+used `git ls-files '*.java'` and `JavacTask.parse()` to group direct top-level
+declarations by package and source set. Above ten types, 22 production
+packages contained 375 types and 24 test packages contained 433. Counting
+only ordinary class declarations gave six and 23 packages respectively.
+
+In scratch directories, compiled all 717 Core and 382 Media source files
+with `javac --release 25 -proc:none -parameters -Xlint:exports --module-path`
+using the original module descriptors and the two proposed moves. Compared
+`jdeps -verbose:class -filter:none` output with the original production graph.
+After translating the two names, all 4,701 outgoing type references matched.
+Four new package pairs took the total from 3,982 to 3,986. The membership of
+all 38 circular groups was unchanged.
+
+Compiled the [test selection](test-and-dependency-audit.md#proposed-test-moves)
+and its callers with JDK 25. Ran JUnit Platform 6.1.3 from each project
+directory before and after, removing the old class names from the trial
+outputs and using SDL's dummy driver. The native metadata tests locate
+`main` beside `test`. The first flat scratch layout failed seven checks.
+Restoring the sibling directories fixed the harness. The final results
+matched case by case, with 315 passes in Core, 88 in Widgets, 18 in the
+Showcase, 30 in the native project and 10 in Media. Six tray and three
+WebView cases aborted on assumptions. The GPU-tagged first-thread tray
+subclass compiled but was outside this selection.
+
+These experiments used temporary copies. See the [audit fixes](#audit-fixes)
+for the changes in the working tree.
+
 ### December 12 CI
 
 On `a8f39aef`, [Snapshot](https://github.com/DigitalSmile/goldberry/actions/runs/48966194164)
@@ -1564,7 +1748,7 @@ On 2026-12-12, verified the repository defaults over `c1dbd84d` on Linux
 x64 with Temurin 25.0.5.1 and Gradle 9.9.3. The main build, standalone
 build logic used by Pages and counter fixture each set
 `systemProp.org.gradle.internal.repository.initial.backoff=15000`.
-The [Shared Java trial](#shared-java-ci-trial) uses the main build's default
+The [Shared Java trial](#shared-java-ci-trial) used the main build's default
 in both its producer and consumer checkouts.
 
 All three configuration checks failed before the change. A loopback Maven
@@ -2486,7 +2670,8 @@ Compiling the twelve original production files from `b8a88193` and putting
 them first on the same test class path produced a byte-identical render to
 the patched one (SHA-256 `c430c95e6a38100ed1511e773dfe45dd19f995d0ea99b0d4a3a2c460bf8fd62a`).
 All nine tests passed against that original render in isolation. The
-repository image is unchanged and still needs separate review.
+repository image stayed unchanged in that run. See the later
+[reference comparison and replacement](#audit-fixes).
 
 **Build logic and Markdown.** The shared tree had four failures in
 `SharedJavaWorkflowTest` because a separate staged edit removes the trial

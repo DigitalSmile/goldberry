@@ -29,7 +29,7 @@ import dev.goldberry.widget.style.Styled;
 /// @param end      whether this pages towards the end of the strip
 /// @param enabled  whether there is anything further that way
 /// @param onPage   asked to page
-public record TabPager(boolean end, boolean enabled, Runnable onPage)
+record TabPager(boolean end, boolean enabled, Runnable onPage)
         implements Widget.Leaf, Styled, Paints, Handles, Semantics {
 
     @Override

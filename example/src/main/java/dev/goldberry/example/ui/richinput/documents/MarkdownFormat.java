@@ -14,7 +14,7 @@ import dev.goldberry.text.mark.MarkedText;
 /// ```java
 /// new RichInput(draft, onChange).clipboardFormats(List.of(new MarkdownFormat(), MarkedHtml.format()));
 /// ```
-public record MarkdownFormat() implements MarkedFormat {
+record MarkdownFormat() implements MarkedFormat {
 
     /// The type it is offered under.
     public static final String MIME = "text/markdown";

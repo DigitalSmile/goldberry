@@ -20,9 +20,6 @@ description = 'Goldberry spell: spell checking for text fields, over Hunspell di
 // and the application brings the ones it needs.
 // ============================================================================
 dependencies {
-    // Logging.
-    implementation project(':common')
-
     // The interfaces this module implements: `api`, because a `HunspellChecker`
     // is a `SpellChecker` an application may hold.
     api project(':core')

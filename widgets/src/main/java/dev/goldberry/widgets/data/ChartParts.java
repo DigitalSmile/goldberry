@@ -2,23 +2,25 @@ package dev.goldberry.widgets.data;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.IntConsumer;
 
 import org.jspecify.annotations.Nullable;
 
+import dev.goldberry.widget.State;
 import dev.goldberry.widget.Widget;
-import dev.goldberry.widgets.data.linechart.ChartLegend;
 import dev.goldberry.widgets.data.linechart.ChartPlot;
 import dev.goldberry.widgets.data.linechart.ChartSeries;
 import dev.goldberry.widgets.data.view.ChartMessage;
 import dev.goldberry.widgets.data.view.ChartState;
+import dev.goldberry.widgets.data.view.ChartView;
 
 /// What every chart is made of: a plot, and a legend when there is more than
 /// one series.
 ///
 /// Four widgets asking the same two questions — *what are my children* and *how
 /// do I read the inline `series` data a document wrote* — and four copies of the
-/// answers would be four chances for one chart to grow a legend rule the others
-/// do not have. The rule is the same for all of them and lives here.
+/// answers would let their legends drift apart. [ChartView] pairs each plot
+/// with its legend, including the donut's.
 ///
 /// Read more: [Charts](https://goldberry.dev/docs/components/charts.html#what-the-five-share).
 public final class ChartParts {
@@ -28,7 +30,9 @@ public final class ChartParts {
     public enum Mode {
         LINE,
         AREA,
-        BAR
+        BAR;
+
+        private final ChartPlot.Mode plot = ChartPlot.Mode.valueOf(name());
     }
 
     private ChartParts() {}
@@ -38,15 +42,12 @@ public final class ChartParts {
     /// Here rather than exposed directly because [ChartState] is this package's
     /// and the charts are not: a chart says "my state is the chart state" and
     /// does not get to know what is in it.
-    public static dev.goldberry.widget.State<?> state() {
+    public static State<?> state() {
         return new ChartState();
     }
 
     /// The plot, plus a legend when it is needed — for a chart nobody can
     /// interact with.
-    ///
-    /// What `donut-chart` builds, and what a test that only cares about the
-    /// shape asks for.
     public static List<Widget> of(List<Series> series, List<String> categories, Mode mode) {
         return of(series, categories, mode, -1, null);
     }
@@ -66,11 +67,7 @@ public final class ChartParts {
     /// @param onIsolate what a legend entry's click reports, or null for a
     ///                  legend that is a key rather than a control
     public static List<Widget> of(
-            List<Series> series,
-            List<String> categories,
-            Mode mode,
-            int isolated,
-            java.util.function.@Nullable IntConsumer onIsolate) {
+            List<Series> series, List<String> categories, Mode mode, int isolated, @Nullable IntConsumer onIsolate) {
 
         return of(series, categories, mode, isolated, onIsolate, ChartOptions.DEFAULTS);
     }
@@ -85,28 +82,15 @@ public final class ChartParts {
             List<String> categories,
             Mode mode,
             int isolated,
-            java.util.function.@Nullable IntConsumer onIsolate,
+            @Nullable IntConsumer onIsolate,
             ChartOptions options) {
 
         var message = messageFor(options.status(), hasData(series));
         if (message != null) {
             return List.of(message);
         }
-        var parts = new ArrayList<Widget>(2);
-        parts.add(new ChartPlot(
-                series,
-                categories,
-                switch (mode) {
-                    case LINE -> ChartPlot.Mode.LINE;
-                    case AREA -> ChartPlot.Mode.AREA;
-                    case BAR -> ChartPlot.Mode.BAR;
-                },
-                options,
-                isolated));
-        if (series.size() > 1) {
-            parts.add(new ChartLegend(series, isolated, onIsolate));
-        }
-        return List.copyOf(parts);
+        var plot = new ChartPlot(series, categories, mode.plot, options, isolated);
+        return ChartView.parts(plot, series, isolated, onIsolate);
     }
 
     /// A document's inline data, read out of the `series` nodes the inflater built.

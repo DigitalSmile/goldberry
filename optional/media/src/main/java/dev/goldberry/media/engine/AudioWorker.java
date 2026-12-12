@@ -21,6 +21,7 @@ import dev.goldberry.media.codec.Frame;
 import dev.goldberry.media.codec.Packet;
 import dev.goldberry.media.codec.Received;
 import dev.goldberry.media.container.Container;
+import dev.goldberry.media.decoder.Decoders;
 
 /// The audio decode thread of one [Playback].
 ///
@@ -207,7 +208,9 @@ final class AudioWorker {
                 playback.fail(new MediaError.InvalidData(e.toString()), e);
             }
         } finally {
-            decoder().close();
+            if (decoder != null) {
+                decoder.close();
+            }
         }
     }
 
@@ -228,12 +231,7 @@ final class AudioWorker {
             throw e;
         } catch (RuntimeException e) {
             LOG.warn("audio decoder failed mid-stream; trying the next", e);
-            decoder().close();
-            skip++;
-            var resolved =
-                    Decoders.open(demuxer, stream, playback.decoderProviders(), skip, playback.hardwareDecoding());
-            decoder = resolved.decoder();
-            playback.audioDecoder(resolved.provider());
+            replaceDecoder();
             return pts;
         }
     }
@@ -246,12 +244,18 @@ final class AudioWorker {
     /// @throws MediaException when no rung is left, which fails the playback
     private void fallBackAtEnd(RuntimeException failure) {
         LOG.warn("audio decoder failed as it drained; trying the next", failure);
-        decoder().close();
+        replaceDecoder();
+        playback.reseek(playback.presentationNanos());
+    }
+
+    private void replaceDecoder() {
+        var failed = decoder();
+        decoder = null;
+        failed.close();
         skip++;
         var resolved = Decoders.open(demuxer, stream, playback.decoderProviders(), skip, playback.hardwareDecoding());
         decoder = resolved.decoder();
         playback.audioDecoder(resolved.provider());
-        playback.reseek(playback.presentationNanos());
     }
 
     /// The decoder [#play()] opened.

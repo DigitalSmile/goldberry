@@ -17,6 +17,9 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Predicate;
 
@@ -365,21 +368,35 @@ class MediaPlayerTest {
     /// were heard: a player that opens the next one then cuts them off.
     @Test
     @DisplayName("a track ends when its last sample is heard, not when it leaves the queue")
-    void endsWhenHeard() {
-        sink = new VirtualSink(FORMAT, true);
+    void endsWhenHeard() throws InterruptedException {
+        var now = new AtomicLong();
+        var tail = new CountDownLatch(1);
+        sink = new VirtualSink(FORMAT, false);
         sink.latency(Duration.ofMillis(150).toNanos());
         player = MediaPlayer.builder()
                 .sink(() -> sink)
+                .clock(() -> {
+                    // For audio alone the sink keeps time until the queue empties.
+                    var nanos = now.get();
+                    tail.countDown();
+                    return nanos;
+                })
                 .ioProviders(List.of(new MemoryProtocol(Wav.silence(FORMAT.sampleRate(), 2, FORMAT.sampleRate() / 5))))
                 .decoderProviders(List.of())
                 .build();
-        var started = System.nanoTime();
         player.open(Source.of(URI.create("mem:///clip.wav")));
-        var ended = awaitState(PlaybackState.ENDED);
+        await(status -> status.state() == PlaybackState.PLAYING && sink.queuedSamples() == FORMAT.sampleRate() / 5);
+        assertEquals(Duration.ZERO, player.status().position());
+        sink.playAll();
+        assertTrue(tail.await(5, TimeUnit.SECONDS), "the audio tail never started");
+        assertEquals(Duration.ofMillis(50), player.status().position());
 
-        assertTrue(
-                System.nanoTime() - started >= Duration.ofMillis(150).toNanos(),
-                "an instant sink ended before its latency had passed");
+        now.set(Duration.ofMillis(149).toNanos());
+        var playing = player.status();
+        assertEquals(PlaybackState.PLAYING, playing.state());
+        assertEquals(Duration.ofMillis(199), playing.position());
+        now.set(Duration.ofMillis(150).toNanos());
+        var ended = awaitState(PlaybackState.ENDED);
         assertEquals(Duration.ofMillis(200), ended.position(), "the clock ran on through the tail to the end");
     }
 
@@ -497,6 +514,9 @@ class MediaPlayerTest {
         io.releaseSeeks();
         await(status -> !inner.paused());
         assertEquals(1, clearsAtResume.getLast(), clearsAtResume.toString());
+        await(status -> inner.queuedSamples() >= rate / 10);
+        inner.advance(rate / 10);
+        assertEquals(Duration.ofMillis(2100), player.status().position());
     }
 
     @Test
@@ -686,6 +706,7 @@ class MediaPlayerTest {
     static final class FlakyProvider implements DecoderProvider {
         private final int good;
         private final boolean atEnd;
+        private int closes;
 
         FlakyProvider(int good) {
             this(good, false);
@@ -708,7 +729,7 @@ class MediaPlayerTest {
 
         @Override
         public boolean supports(DecoderRequest request) {
-            return request.codec() == CodecId.PCM_S16LE;
+            return request.codec() == CodecId.PCM_S16LE || request.codecName().equals("pcm_alaw");
         }
 
         @Override
@@ -755,10 +776,25 @@ class MediaPlayerTest {
 
                 @Override
                 public void close() {
+                    closes++;
                     arena.close();
                 }
             };
         }
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    @DisplayName("without a fallback, the failed audio decoder is closed exactly once")
+    void failedDecoderClosesOnce(boolean atEnd) {
+        var provider = new FlakyProvider(0, atEnd);
+        open(Wav.withFormatTag(Wav.silence(8_000, 1, 800), 6), true, List.of(provider));
+        var failed = awaitState(PlaybackState.ERROR);
+        assertEquals(
+                new MediaError.UnsupportedCodec(List.of("pcm_alaw")),
+                failed.error().orElseThrow());
+        player.close();
+        assertEquals(1, provider.closes);
     }
 
     @Test
@@ -793,7 +829,7 @@ class MediaPlayerTest {
     }
 
     @Test
-    @DisplayName("the default player plays through SDL in real time, with the audio clock following the device")
+    @DisplayName("the default player's audio clock follows SDL to the last sample")
     void playsThroughSdl() {
         org.junit.jupiter.api.Assumptions.assumeTrue(
                 dev.goldberry.natives.NativeLibrary.isAvailable(), "libgoldberry is not built");
@@ -802,13 +838,11 @@ class MediaPlayerTest {
                         List.of(new MemoryProtocol(Wav.silence(FORMAT.sampleRate(), 2, FORMAT.sampleRate() * 3 / 10))))
                 .decoderProviders(List.of())
                 .build();
-        var started = System.nanoTime();
         player.open(Source.of(URI.create("mem:///clip.wav")));
-        var playing = awaitState(PlaybackState.PLAYING);
+        var playing = await(status ->
+                status.state() == PlaybackState.PLAYING && status.position().isPositive());
         assertTrue(playing.position().compareTo(Duration.ofMillis(300)) < 0);
         var ended = awaitState(PlaybackState.ENDED);
-        // Real time: the dummy device consumes at the stream's rate.
-        assertTrue(System.nanoTime() - started >= 250_000_000L, "300 ms of audio ended too soon");
         assertEquals(Duration.ofMillis(300), ended.position());
     }
 

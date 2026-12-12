@@ -246,6 +246,7 @@ module dev.goldberry.core {
     // an Image in `paint` would have pointed that dependency both ways.
     exports dev.goldberry.image;
     exports dev.goldberry.image.png;
+    exports dev.goldberry.image.internal to dev.goldberry.widgets;
 
     // A picture with more than one frame in it. Its own package for `image.png`'s
     // reason: the *sequence* is a value with arithmetic of its own (which frame

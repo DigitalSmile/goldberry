@@ -845,10 +845,13 @@ class VideoPlaybackTest {
     @Test
     @DisplayName("a provider failing mid-stream, with nothing after it, is UnsupportedCodec naming the codec")
     void providerFailsMidStream() {
-        open("clip-h264-aac.mp4", false, MediaClock.system(), List.of(new FakeProvider(3)));
+        var provider = new FakeProvider(3);
+        open("clip-h264-aac.mp4", false, MediaClock.system(), List.of(provider));
         var failed = await(status -> status.state() == PlaybackState.ERROR);
         assertEquals(
                 new MediaError.UnsupportedCodec(List.of("h264")), failed.error().orElseThrow());
+        player.close();
+        assertEquals(1, provider.videoCloses);
     }
 
     /// A test provider for H.264 and AAC: grey pictures and silence, one per
@@ -856,6 +859,7 @@ class VideoPlaybackTest {
     /// packets.
     static final class FakeProvider implements DecoderProvider {
         private final int good;
+        private int videoCloses;
 
         FakeProvider(int good) {
             this.good = good;
@@ -873,7 +877,7 @@ class VideoPlaybackTest {
 
         @Override
         public Decoder open(DecoderRequest request) {
-            return request.params().type() == MediaType.VIDEO ? new Pictures(good) : new Silence();
+            return request.params().type() == MediaType.VIDEO ? new Pictures(good, () -> videoCloses++) : new Silence();
         }
     }
 
@@ -884,12 +888,14 @@ class VideoPlaybackTest {
         private final MemorySegment u = arena.allocate(80 * 45).fill((byte) 128);
         private final MemorySegment v = arena.allocate(80 * 45).fill((byte) 128);
         private final int good;
+        private final Runnable onClose;
         private int sent;
         private long pending = Frame.NO_PTS;
         private boolean ending;
 
-        Pictures(int good) {
+        Pictures(int good, Runnable onClose) {
             this.good = good;
+            this.onClose = onClose;
         }
 
         @Override
@@ -935,6 +941,7 @@ class VideoPlaybackTest {
 
         @Override
         public void close() {
+            onClose.run();
             arena.close();
         }
     }

@@ -18,6 +18,7 @@ import java.util.function.Function;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 
 import dev.goldberry.media.bitstream.ParameterSets;
 import dev.goldberry.media.bitstream.ParameterSetsTest;
@@ -38,6 +39,7 @@ import dev.goldberry.media.platform.macos.video.VideoToolboxProvider;
 /// The decoders when things go wrong, and when a stream is played twice: what
 /// the Engine's fallback ladder and its seeks rely on.
 @DisplayName("The platform decoders, failing and recovering")
+@Timeout(60)
 class DecoderFailureTest {
 
     private static final TrackParams VIDEO = new TrackParams.Video(

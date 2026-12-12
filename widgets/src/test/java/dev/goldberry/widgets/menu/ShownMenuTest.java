@@ -1,6 +1,8 @@
 package dev.goldberry.widgets.menu;
 
-import static dev.goldberry.widgets.TestLoop.later;
+import static dev.goldberry.widgets.TestLoop.afterPopups;
+import static dev.goldberry.widgets.TestLoop.afterPump;
+import static dev.goldberry.widgets.TestLoop.afterRepaint;
 import static dev.goldberry.widgets.TestLoop.popups;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -106,16 +108,18 @@ class ShownMenuTest {
                                     new Item("Paste", () -> chosen.add("stale")).disabled(true),
                                     new Item("Other", () -> chosen.add("other"))))
                     .orElseThrow();
-            later(200, () -> {
+            afterPopups(host, backend, 1, () -> {
+                var popup = popups(backend).getFirst();
+                var frame = popup.presentCount();
                 shown.update(new Menu(
                         new Item("Paste", () -> chosen.add("paste")), new Item("Other", () -> chosen.add("other"))));
-                later(150, () -> {
+                afterRepaint(host, popup, frame, () -> {
                     popupsAfterUpdate[0] = popups(backend).size();
                     // The focus stayed on Other, the one row that could run;
                     // Paste is above it now that it can run too.
                     press(Key.UP);
                     press(Key.ENTER);
-                    later(150, Goldberry::stop);
+                    afterPopups(host, backend, 0, Goldberry::stop);
                 });
             });
         }));
@@ -133,11 +137,11 @@ class ShownMenuTest {
         Goldberry.launch(new TestApp(host -> {
             var shown = Menus.show(host, ANCHOR, new Menu(new Item("One", () -> {})))
                     .orElseThrow();
-            later(150, () -> {
+            afterPopups(host, backend, 1, () -> {
                 shown.close();
                 shown.close();
                 shown.update(new Menu(new Item("Two", () -> {})));
-                later(100, () -> {
+                afterPump(host, () -> {
                     open[0] = shown.isOpen() || popups(backend).stream().anyMatch(HeadlessPopup::isOpen);
                     Goldberry.stop();
                 });

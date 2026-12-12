@@ -14,13 +14,13 @@ import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import dev.goldberry.media.codec.AudioFrame;
 import dev.goldberry.media.codec.Frame;
 import dev.goldberry.media.codec.MediaType;
-import dev.goldberry.media.codec.Received;
 import dev.goldberry.media.codec.SampleFormat;
 import dev.goldberry.media.platform.fixtures.Fixtures;
 import dev.goldberry.media.platform.fixtures.Tones;
@@ -30,6 +30,7 @@ import dev.goldberry.media.platform.fixtures.Tones;
 /// channel each tone was put in, and timing that runs on without a gap or an
 /// overlap, whichever decoder the system ranks first.
 @DisplayName("GStreamer, on the fixtures' audio")
+@Timeout(60)
 class GStreamerAudioDecodeTest {
 
     private static final int RATE = 48_000;
@@ -135,14 +136,7 @@ class GStreamerAudioDecodeTest {
             var track = demuxer.info().defaultTrack(MediaType.AUDIO).orElseThrow();
             demuxer.select(Set.of(track.index()));
             try (var decoder = provider.open(demuxer.request(track.index()))) {
-                for (var sent = 0; sent < 5; ) {
-                    if (decoder.receive() instanceof Received.NeedsInput) {
-                        try (var packet = demuxer.read()) {
-                            assertTrue(decoder.send(packet));
-                        }
-                        sent++;
-                    }
-                }
+                Fixtures.warmUp(demuxer, decoder, 5);
                 decoder.flush();
                 demuxer.seek(600_000_000L);
                 var pts = new ArrayList<Long>();
