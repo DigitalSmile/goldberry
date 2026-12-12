@@ -8,3 +8,10 @@
 - The Gradle plugin resolves the weaver from the selected plugin release.
   Remove any `weaverVersion` assignment from `goldberry { }` when upgrading.
   Use the plugin version in `plugins { }` to select the matching release.
+
+- The default date picker requires a full year. For markup `change` handlers,
+  parse nonblank single dates with
+  `DateFormat.of(Locale.getDefault(Locale.Category.FORMAT)).formatter()`.
+  Expand stored two-digit years using the application's intended century.
+  Built-in date and time formats reject impossible days and hour 24. Supply
+  a Java formatter to retain custom parsing rules.

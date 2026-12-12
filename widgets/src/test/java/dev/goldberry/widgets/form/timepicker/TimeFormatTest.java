@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
+import java.time.format.FormatStyle;
 import java.util.Locale;
 
 import org.junit.jupiter.api.DisplayName;
@@ -56,11 +57,19 @@ class TimeFormatTest {
     @DisplayName("the default at minute precision is the locale's short form")
     void localeShortForm() {
         var uk = TimeFormat.of(Locale.UK, TimePrecision.MINUTES);
-        var expected = DateTimeFormatter.ofLocalizedTime(java.time.format.FormatStyle.SHORT)
+        var expected = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
                 .withLocale(Locale.UK)
                 .format(LocalTime.of(9, 30));
 
         assertEquals(expected, uk.format(LocalTime.of(9, 30)));
+    }
+
+    @Test
+    @DisplayName("only a supplied formatter may roll hour 24 over to midnight")
+    void midnight() {
+        assertNull(TimeFormat.of(Locale.UK, TimePrecision.MINUTES).parse("24:00"));
+        assertNull(TimeFormat.of(Locale.US, TimePrecision.SECONDS).parse("24:00:00"));
+        assertEquals(LocalTime.MIDNIGHT, HH_MM.parse("24:00"));
     }
 
     /// The one place this class writes a pattern, and only because no

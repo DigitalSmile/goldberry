@@ -73,7 +73,7 @@ ALT = {
     "field": ("A horizontal form: Name and Port labels beside their fields, and an Enlist button aligned with the fields", "Two labelled fields and an actions row."),
     "form": ("A form with a Name field and a Port field, each showing its placeholder", "Two fields under a controller."),
     "code-input": ("Three code inputs: six boxes with 1, 2 and 3 typed, six masked boxes, and five boxes for letters and digits", "Digits, masked, and alphanumeric."),
-    "date-picker": ("A date picker field reading 9/14/26 with a chevron", "Closed, showing its bound date."),
+    "date-picker": ("A date picker field reading 9/14/2026 with a chevron", "Closed, showing its bound date."),
     "time-picker": ("A time picker field reading 9:30 with a chevron", "Closed, showing its bound time."),
     "color-picker": ("Two colour swatches, one frost blue and one translucent red, each with a chevron", "A bound colour and one with alpha."),
     "menubar": ("A menu bar with File, View and Help", "The bar at rest. A menu opens on press."),

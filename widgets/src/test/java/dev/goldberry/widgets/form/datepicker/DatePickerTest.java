@@ -36,6 +36,8 @@ import dev.goldberry.widgets.TestHost;
 import dev.goldberry.widgets.Widgets;
 import dev.goldberry.widgets.controls.TestFont;
 import dev.goldberry.widgets.form.parts.picker.PickerField;
+import dev.goldberry.widgets.form.parts.picker.PickerPanel;
+import dev.goldberry.widgets.panel.calendar.CalendarView;
 import dev.goldberry.widgets.panel.calendar.DateSelection;
 
 /// The typed date field, driven the way a user drives it.
@@ -269,6 +271,52 @@ class DatePickerTest {
     @Nested
     @DisplayName("the grid")
     class Popover {
+
+        private CalendarView calendar(ElementTree tree) {
+            box(tree).located(FIELD_BOUNDS, FIELD_BOUNDS);
+            box(tree).picker().toggle();
+            var panel = (PickerPanel) host.opened.getLast().content();
+            return (CalendarView) panel.content();
+        }
+
+        @Test
+        @DisplayName("a rejected typed date cannot start a range in the grid")
+        void rejectedStart() {
+            var chosen = new ArrayList<DateSelection>();
+            var tree = mounted(new DatePicker(SEPTEMBER, chosen::add)
+                    .format(ISO)
+                    .range(true)
+                    .between(SEPTEMBER.atDay(10), null));
+
+            type(tree, "2026-09-09");
+            var grid = calendar(tree);
+            assertEquals("2026-09-09", shown(tree));
+            assertTrue(grid.selection().isEmpty());
+
+            grid.onSelect().accept(grid.selection().with(SEPTEMBER.atDay(12)));
+            assertEquals(List.of(DateSelection.range(SEPTEMBER.atDay(12), null)), chosen);
+            assertEquals("2026-09-12", shown(tree));
+        }
+
+        @Test
+        @DisplayName("the picker rechecks both ends when a range starts on a newly disabled date")
+        void disabledAfterOpening() {
+            var chosen = new ArrayList<DateSelection>();
+            var picker = new DatePicker(SEPTEMBER, chosen::add)
+                    .format(ISO)
+                    .range(true)
+                    .value("2026-09-10");
+            var tree = mounted(picker);
+            var grid = calendar(tree);
+            assertEquals(SEPTEMBER.atDay(10), grid.selection().first());
+
+            tree.update(picker.disabledDates(SEPTEMBER.atDay(10)::equals));
+            render(tree);
+            grid.onSelect().accept(grid.selection().with(SEPTEMBER.atDay(12)));
+
+            assertTrue(chosen.isEmpty());
+            assertEquals("2026-09-10", shown(tree));
+        }
 
         /// A `TestHost` has no popup windows, which is the same answer a golden
         /// image and a layout preview get: the control stays closed rather than

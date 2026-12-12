@@ -4,6 +4,7 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.FormatStyle;
+import java.util.Locale;
 
 import org.jspecify.annotations.Nullable;
 
@@ -11,6 +12,7 @@ import dev.goldberry.bind.Action;
 import dev.goldberry.bind.Bind;
 import dev.goldberry.bind.Model;
 import dev.goldberry.css.value.CssColor;
+import dev.goldberry.widgets.form.datepicker.DateFormat;
 
 /// What the Forms screen's pickers hold — the departure's date and time, and a
 /// colour — each beside the line that says what the picker made of it.
@@ -75,8 +77,7 @@ public final class PickersModel {
         ///
         /// A **`String`**, and it has to be: valued actions cross as text,
         /// so a document is handed the *formatted* date and Java is handed the
-        /// `DateSelection`. The toolkit invents no date syntax, so the
-        /// application that chose the format is the one that reads it back.
+        /// `DateSelection`. Read it with the same full year the picker writes.
         @Action("trip.set-date")
         @SuppressWarnings("unused")
         void setTripDate(String value) {
@@ -85,7 +86,9 @@ public final class PickersModel {
                 values.tripStatus = "Nothing chosen";
                 return;
             }
-            var date = LocalDate.parse(value, DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT));
+            var date = LocalDate.parse(
+                    value,
+                    DateFormat.of(Locale.getDefault(Locale.Category.FORMAT)).formatter());
             values.tripDate = date;
             values.tripStatus = "Leaving on " + date;
         }

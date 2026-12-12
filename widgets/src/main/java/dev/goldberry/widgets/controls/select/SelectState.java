@@ -199,13 +199,8 @@ final class SelectState extends State<Select> {
         setState(() -> typedText = null);
     }
 
-    /// A free-typed value is refused unless `free=#true`.
-    ///
-    /// Called when the editable control loses the keyboard, which is the moment a
-    /// half-typed value stops being an attempt and starts being an answer. A
-    /// `free` control keeps whatever was typed and reports it; every other one
-    /// puts the committed value back, because a combobox is a **set** of values
-    /// and text naming none of them is a mistake rather than a new member.
+    /// On blur, an exact label or value follows the option's enabled state.
+    /// `free=#true` accepts only unmatched text as a new value.
     void settle() {
         var select = widget();
         if (!select.autocomplete() || typedText == null) {
@@ -217,20 +212,9 @@ final class SelectState extends State<Select> {
                 .findFirst()
                 .orElse(null);
         if (match != null) {
-            // **Reported, which it was not.** This branch used to fall in with
-            // the refusal below on the reasoning that "a match is already the
-            // committed value, or is about to be reported by whatever chose it".
-            // Neither holds: typing selects nothing (see [#typed]), so a user who
-            // types an option's name in full and tabs away has named a value the
-            // control is holding none of. The editor sprang back to the old label
-            // and the application was told nothing -- a keyboard user could not
-            // reach by typing what a pointer reaches by clicking.
-            //
-            // The list goes first, for [#choose]'s reason: an application that
-            // opens something from its `change` handler must not open it behind a
-            // popup window.
+            // Close the list before a change handler can open another window.
             restore();
-            if (!match.value().equals(select.resolved())) {
+            if (!match.disabled() && !match.value().equals(select.resolved())) {
                 report(select, match.value());
             }
             return;

@@ -751,7 +751,7 @@ not built, because a masked code must not have a way out.
 A `date-picker` is a `text-input` that parses, with a calendar in a popover.
 The typed field is the source of truth.
 
-<div class="gb-shot"><img class="gb-light" src="../images/date-picker-light.webp" width="640" alt="A date picker field reading 9/14/26 with a chevron"><img class="gb-dark" src="../images/date-picker-dark.webp" width="640" alt="A date picker field reading 9/14/26 with a chevron"><p>Closed, showing its bound date.</p></div>
+<div class="gb-shot"><img class="gb-light" src="../images/date-picker-light.webp" width="640" alt="A date picker field reading 9/14/2026 with a chevron"><img class="gb-dark" src="../images/date-picker-dark.webp" width="640" alt="A date picker field reading 9/14/2026 with a chevron"><p>Closed, showing its bound date.</p></div>
 
 <div class="gb-tabs">
 

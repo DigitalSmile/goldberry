@@ -223,6 +223,14 @@ records its original fragments and destinations.
     and [Focus](guide/input.md#focus) into the matching sections in
     `book/src/guide/input.md`.
 
+43. Move [ADR-0792](adr/0792-pickers-validate-the-displayed-value.md) into
+    `book/src/adr/` under **Layout, controls and interaction**. In
+    `book/src/components/forms.md`, replace the [date picker parsing paragraph](components/forms.md#date-picker)
+    and add the [time picker rules](components/forms.md#time-picker).
+    Add the [autocomplete rules](components/choices.md#select) to **`select`**
+    in `book/src/components/choices.md`. Include the date migration in
+    [Breaking changes](changelog-breaking-changes.md) in step 36.
+
 When staging a new widget, include its guide heading, catalogue row and a
 working example. Place upgrade steps in `changelog-breaking-changes.md`.
 See [Preparing a release](../releasing.md#preparing-a-release).

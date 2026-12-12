@@ -298,11 +298,9 @@ public record Select(
 
     /// This select keeping a typed value its options do not offer.
     ///
-    /// **False by default**: a combobox is a set of values with a faster way to
-    /// reach them, so text that names none of them is a mistake rather than a
-    /// new value, and the last committed one comes back. `free=#true` is the
-    /// other reading — the suggestions are a convenience and any value is legal,
-    /// which is what a free-text field always is.
+    /// By default, leaving the field restores the committed value when no
+    /// option matches. An exact match for a disabled option's label or value
+    /// always restores the committed value, even with `free=#true`.
     public Select free(boolean value) {
         return new Select(
                 this.value,

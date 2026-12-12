@@ -1,9 +1,12 @@
 package dev.goldberry.widgets.form.datepicker;
 
 import java.time.LocalDate;
+import java.time.chrono.IsoChronology;
 import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeFormatterBuilder;
 import java.time.format.DateTimeParseException;
 import java.time.format.FormatStyle;
+import java.time.format.ResolverStyle;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -14,12 +17,9 @@ import dev.goldberry.widgets.panel.calendar.DateSelection;
 
 /// What a [DatePicker]'s field says, and what it makes of what was typed into it.
 ///
-/// The application owns this: parsing and formatting take a `java.time`
-/// formatter it supplies, defaulting to the locale's short form, and **the
-/// toolkit does not invent a date syntax**. So there is no
-/// pattern written down here and no list of accepted spellings. There is one
-/// [DateTimeFormatter], used in both directions, and it came from
-/// [DateTimeFormatter#ofLocalizedDate] unless somebody said otherwise.
+/// One [DateTimeFormatter] writes and reads the field. The default keeps the
+/// locale's short date order and separators, requires a full year and rejects
+/// impossible dates. A supplied formatter keeps its own resolution rules.
 ///
 /// ## The one syntax this does invent, and why it had to
 ///
@@ -55,11 +55,15 @@ public record DateFormat(DateTimeFormatter formatter, String separator) {
         Objects.requireNonNull(separator, "separator");
     }
 
-    /// The default: the locale's short form.
+    /// The locale's short date with a full ISO year, so reopening the grid
+    /// preserves the century.
     public static DateFormat of(Locale locale) {
         Objects.requireNonNull(locale, "locale");
-        return new DateFormat(
-                DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT).withLocale(locale), RANGE_SEPARATOR);
+        var pattern = DateTimeFormatterBuilder.getLocalizedDateTimePattern(
+                FormatStyle.SHORT, null, IsoChronology.INSTANCE, locale);
+        // A strict year-of-era (y) cannot resolve a date without an era.
+        return of(DateTimeFormatter.ofPattern(pattern.replaceFirst("y+", "uuuu"), locale)
+                .withResolverStyle(ResolverStyle.STRICT));
     }
 
     /// An application's own formatter, for both directions.

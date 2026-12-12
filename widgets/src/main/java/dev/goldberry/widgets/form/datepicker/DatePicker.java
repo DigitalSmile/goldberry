@@ -484,8 +484,7 @@ public record DatePicker(
     ///
     /// The formatter itself is deliberately absent: the application supplies
     /// it, and a `DateTimeFormatter` is not something KDL can carry. A
-    /// document therefore gets the locale's short form, which is the documented
-    /// default rather than a gap.
+    /// document uses [DateFormat#of(Locale)] with the default format locale.
     @SuppressWarnings("unused")
     public static Widget inflate(KdlNode node, List<Widget> children, Wiring wiring) {
         var format = DateFormat.of(Locale.getDefault(Locale.Category.FORMAT));

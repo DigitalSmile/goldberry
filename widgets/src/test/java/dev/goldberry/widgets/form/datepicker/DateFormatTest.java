@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.time.format.FormatStyle;
 import java.util.Locale;
 
 import org.junit.jupiter.api.DisplayName;
@@ -17,12 +18,6 @@ import dev.goldberry.widgets.panel.calendar.DateSelection;
 
 /// What a `date-picker`'s field says and what it makes of what was typed —
 /// with no widget, no font and no frame.
-///
-/// **ISO throughout**, and deliberately: the toolkit does not invent a date
-/// syntax, so a test that asserted `01/09/2026` would be asserting a
-/// `java.time` locale table rather than anything this class decides. What this
-/// class does decide is the *range* separator and what happens to text that does
-/// not parse, and those are what is here.
 class DateFormatTest {
 
     private static final DateFormat ISO = DateFormat.of(DateTimeFormatter.ISO_LOCAL_DATE);
@@ -134,19 +129,43 @@ class DateFormatTest {
     @DisplayName("the default")
     class LocaleDefault {
 
-        /// The default is the locale's short form. Asserted against
-        /// `java.time`'s own answer rather than against a literal, for the reason
-        /// in the class note.
         @Test
-        @DisplayName("is the locale's short form, whatever that is here")
+        @DisplayName("keeps the locale's order and separators")
         void shortForm() {
             var uk = DateFormat.of(Locale.UK);
-            var expected = DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.SHORT)
+            var expected = DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT)
                     .withLocale(Locale.UK)
                     .format(day(14));
 
             assertEquals(expected, uk.format(day(14)));
             assertEquals(day(14), uk.parse(expected, DateSelection.Mode.SINGLE).first());
         }
+
+        @Test
+        @DisplayName("years a century apart survive a round trip in a two-digit locale")
+        void fullYear() {
+            var us = DateFormat.of(Locale.US);
+            var range = DateSelection.range(LocalDate.of(1999, 1, 1), LocalDate.of(2099, 1, 1));
+            assertEquals("1/1/1999 – 1/1/2099", us.format(range));
+            assertEquals(range, us.parse(us.format(range), DateSelection.Mode.RANGE));
+            assertNull(us.parse("1/1/99", DateSelection.Mode.SINGLE));
+        }
+
+        @Test
+        @DisplayName("only real days commit under the default resolver")
+        void strictDays() {
+            var us = DateFormat.of(Locale.US);
+            assertNull(us.parse("2/31/26", DateSelection.Mode.SINGLE));
+            assertNull(us.parse("2/31/2026", DateSelection.Mode.SINGLE));
+            assertNull(us.parse("2/29/1900", DateSelection.Mode.SINGLE));
+            assertEquals(DateSelection.of(LocalDate.of(2000, 2, 29)), us.parse("2/29/2000", DateSelection.Mode.SINGLE));
+        }
+    }
+
+    @Test
+    @DisplayName("a supplied formatter keeps its own year and day resolution")
+    void customResolver() {
+        var custom = DateFormat.of(DateTimeFormatter.ofPattern("M/d/yy", Locale.US));
+        assertEquals(DateSelection.of(LocalDate.of(2026, 2, 28)), custom.parse("2/31/26", DateSelection.Mode.SINGLE));
     }
 }

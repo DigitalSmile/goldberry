@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.function.Predicate;
 
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -39,7 +40,7 @@ class TimeColumnsTest {
 
     private final List<LocalTime> committed = new ArrayList<>();
 
-    private ElementTree mounted(LocalTime value, TimePrecision precision, Predicate<LocalTime> allows) {
+    private ElementTree mounted(@Nullable LocalTime value, TimePrecision precision, Predicate<LocalTime> allows) {
         var tree = new ElementTree(new TimeColumns(value, LocalTime.MIDNIGHT, precision, allows, committed::add), host);
         render(tree);
         return tree;
@@ -259,6 +260,20 @@ class TimeColumnsTest {
             key(tree, Key.ENTER);
 
             assertEquals(List.of(LocalTime.of(9, 30)), committed);
+        }
+
+        @Test
+        @DisplayName("Enter and Space consume the key without committing an out-of-range fallback")
+        void refusedFallback() {
+            var tree = mounted(null, TimePrecision.MINUTES, time -> time.getHour() >= 9);
+
+            for (var key : List.of(Key.ENTER, Key.SPACE)) {
+                var event = new KeyEvent(KeyEvent.Kind.PRESSED, key, Modifiers.NONE, false, null);
+                box(tree).onKey(event);
+                assertTrue(event.isConsumed());
+            }
+
+            assertTrue(committed.isEmpty());
         }
 
         @Test

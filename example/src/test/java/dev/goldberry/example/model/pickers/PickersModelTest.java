@@ -7,11 +7,13 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.FormatStyle;
+import java.util.Locale;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import dev.goldberry.bind.runtime.Models;
+import dev.goldberry.widgets.form.datepicker.DateFormat;
 
 /// The date, the time and the colour: each parsed back from the text its
 /// picker committed, and each beside the line that says what it made of it.
@@ -24,12 +26,13 @@ class PickersModelTest {
     @Test
     @DisplayName("a committed date is parsed in the format the application chose, and a blank one clears it")
     void theDate() {
-        var date = LocalDate.of(2026, 10, 25);
+        var date = LocalDate.of(1999, 10, 25);
 
-        actions.setTripDate(DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT).format(date));
+        actions.setTripDate(
+                DateFormat.of(Locale.getDefault(Locale.Category.FORMAT)).format(date));
         assertEquals(date, Models.observable(model, "trip.date").get());
         assertEquals(
-                "Leaving on 2026-10-25", Models.observable(model, "trip.status").get());
+                "Leaving on 1999-10-25", Models.observable(model, "trip.status").get());
 
         actions.setTripDate(" ");
         assertNull(Models.observable(model, "trip.date").get());

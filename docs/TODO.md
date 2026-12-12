@@ -6,9 +6,10 @@ Resolved entries move to [Answered](#answered).
 
 ## December 12 audit
 
-Findings 23–27, 29–42, 46–57, 59–70 and 72–128 in `docs/ponytail-audit.md`
-remain open. The next group covers date, time and option selection (23–27).
-[Completed checks](verification.md#december-12-audit)
+The [audit tracker](ponytail-audit.md#progress) lists the open findings and
+completed batches. Next are findings 29–31 on caret positions, word edits
+and manual scrolling in a focused text area.
+[Completed checks](verification.md#dates-times-and-option-selection)
 
 ## Downstream gaps
 
@@ -132,6 +133,11 @@ out of it is usually worth more than the fact that it is fixed.
   navigation requests leave focus alone. Fields validate entered and selected
   values, and keyed autocomplete controls retain edits across reordering.
   [Verification](verification.md#text-input-focus-and-field-validation)
+
+- **December 12 audit, findings 23–27.** Pickers check time fallbacks
+  and both range endpoints. Default formats retain the century and reject
+  impossible dates and times. Typing a disabled option cannot select it.
+  [Verification](verification.md#dates-times-and-option-selection)
 
 - **Gradle plugin publication rehearsal.** Both marker POMs select one
   versioned implementation jar with its sources and Javadoc. The rehearsal

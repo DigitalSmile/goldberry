@@ -22,9 +22,8 @@ import dev.goldberry.widget.Widget;
 /// and a field that only caught up on `Enter` would be showing a stale time next
 /// to a wheel showing the real one.
 ///
-/// `Enter` therefore commits what is already committed, which is not a no-op: it
-/// is what closes the popover, and a control that offered no way to say "done"
-/// from the keyboard would be one a keyboard cannot finish with.
+/// `Enter` and `Space` report the displayed time only if the picker allows it.
+/// An empty field can open on a fallback outside the allowed range.
 final class TimeColumnsState extends State<TimeColumns> implements TimeColumnsBox.TimeKeys {
 
     /// How many values each column has, in column order.
@@ -157,7 +156,9 @@ final class TimeColumnsState extends State<TimeColumns> implements TimeColumnsBo
 
     @Override
     public boolean commit() {
-        widget().onCommit().accept(shown);
+        if (widget().allows().test(shown)) {
+            widget().onCommit().accept(shown);
+        }
         return true;
     }
 }

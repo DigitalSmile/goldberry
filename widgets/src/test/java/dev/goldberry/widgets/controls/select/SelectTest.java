@@ -13,6 +13,8 @@ import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import dev.goldberry.Host;
 import dev.goldberry.Placement;
@@ -1074,9 +1076,21 @@ class SelectTest {
             assertEquals(List.of("light"), changes);
         }
 
-        /// The other half of the same branch, and the one the old comment was
-        /// right about: typing the name of the value already held is not a
-        /// change, so the editor simply goes back to showing the model.
+        @ParameterizedTest
+        @CsvSource({"Blue, false", "b, false", "Blue, true", "b, true"})
+        @DisplayName("typing a disabled option's label or value restores the committed choice on blur")
+        void disabledMatch(String typed, boolean free) {
+            var tree = tree(combo("dark", free, new Option("b", "Blue").disabled(true), DARK));
+            editor(tree).onChange().accept(typed);
+            tree.flush();
+
+            field(tree).onFocusWithin(false, true);
+            tree.flush();
+
+            assertEquals(List.of(), changes);
+            assertEquals("Dark", editor(tree).value());
+        }
+
         @Test
         @DisplayName("typing the committed value's own name reports nothing")
         void theCommittedValueIsNotAChange() {
@@ -1091,8 +1105,6 @@ class SelectTest {
             assertEquals("Dark", editor(tree).value());
         }
 
-        /// The other reading, which a free-text field always is: the
-        /// suggestions are a convenience and any value is legal.
         @Test
         @DisplayName("free=#true keeps it and reports it")
         void freeKeepsIt() {

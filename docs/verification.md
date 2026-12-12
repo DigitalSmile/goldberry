@@ -1664,6 +1664,58 @@ all 23 changed Java files passed. Without the renderer, 42 selected tests
 passed and 164 skipped. Focus transfer, editability changes, keyed control
 reordering and required selections ran in both configurations.
 
+#### Dates, times and option selection
+
+On 2026-12-12, tested [findings 23–27](ponytail-audit.md#progress) over
+`8ffdf4cc` on Linux x64 with Temurin 25.0.5.1 and Gradle 9.9.3.
+Used the private Gradle home from [the first batch](#december-12-audit).
+
+```sh
+corelib="$PWD/native/libgoldberry/build/native/linux-x64/install/lib/libgoldberry.so"
+media="$PWD/build/ponytail-audit/media/install/lib"
+vector="$PWD/build/ponytail-audit/vector/install/lib"
+./gradlew --offline --no-daemon --no-build-cache --max-workers=4 --continue \
+  -Pgoldberry.skipNative=true -Dgoldberry.native.library="$corelib" \
+  -Pgoldberry.media.libdir="$media" -Pgoldberry.vector.libdir="$vector" \
+  :example:test --tests '*BookPicturesTest*' --tests '*ScreenPicturesTest*' \
+  -Dgoldberry.golden.update=true :widgets:spotlessJavaCheck :example:spotlessJavaCheck \
+  :widgets:javadoc :widgets:pmdMain :example:pmdMain
+./gradlew --offline --no-daemon --no-build-cache --max-workers=4 --continue \
+  -Pgoldberry.skipNative=true -Dgoldberry.native.library=/nonexistent/libgoldberry.so \
+  :widgets:test --tests '*DateFormatTest*' --tests '*TimeFormatTest*' \
+  --tests '*DatePickerTest*' --tests '*TimePickerTest*' \
+  --tests '*TimeColumnsTest*' --tests '*SelectTest*'
+./gradlew --offline --no-daemon --no-build-cache --max-workers=4 --continue \
+  -Pgoldberry.skipNative=true -Dgoldberry.native.library="$corelib" \
+  -Pgoldberry.media.libdir="$media" -Pgoldberry.vector.libdir="$vector" \
+  :widgets:test :example:test :build-logic:test --rerun checkMarkdown
+git diff --name-only -- '*.java' | xargs python3 tooling/tools/book/guide_links.py
+node --test 'book/test/*.test.mjs'
+```
+
+Before the formatter change the US range showed `1/1/99` at both ends,
+`2/29/2000` failed to parse and `24:00` became midnight. All 152
+focused widget tests passed with the renderer after the fixes. They cover
+Enter and Space on a refused fallback, a rejected or newly disabled first
+day, strict default formats, custom resolvers and disabled option labels
+and values with free text both on and off. A separate JDK probe round-tripped
+five dates and three times in all 1,158 available locales. Without a renderer
+96 focused tests passed and 56 that need rendering skipped.
+
+The first Showcase comparison found the two extra year digits in the light
+and dark date picker and Forms screen images. Each differed by 585 pixels.
+Retook those four images and verified the generated alt text against the
+book. All 178 picture tests ran during regeneration. After formatting four
+files, Spotless and PMD passed in both modules. Widget Javadoc, the 14 Java
+files' guide links and the book lightbox test passed.
+
+With image updates off, the full suites passed 3,411 widget, 1,107 Showcase
+and 447 build-logic tests, including all four new image comparisons. One
+Showcase test needs a live microphone and skipped. `checkMarkdown` passed.
+The audit's 33 completion markers match the six verified batches. The
+remaining 95 numbers match the open ranges and all 283 local file references
+resolve.
+
 ### Verification documentation consolidation
 
 On 2026-12-06, all 441 build-logic tests passed on JDK 25 with

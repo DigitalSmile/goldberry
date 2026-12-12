@@ -1,7 +1,6 @@
 package dev.goldberry.widgets.form.datepicker;
 
 import java.time.LocalDate;
-import java.time.YearMonth;
 
 import org.jspecify.annotations.Nullable;
 
@@ -114,11 +113,10 @@ final class DatePickerState extends State<DatePicker> implements PickerField.Pic
         return widget().format().parse(text, widget().mode());
     }
 
-    /// What the grid should show — the parsed value when there is one, and
-    /// nothing when the field is mid-word.
+    /// Only a reachable selection can supply the first day of a range.
     private DateSelection selection() {
         var value = parsed();
-        return value == null ? DateSelection.empty(widget().mode()) : value;
+        return value != null && reachable(value) ? value : DateSelection.empty(widget().mode());
     }
 
     /// The calendar in the popover, configured from this picker.
@@ -127,13 +125,11 @@ final class DatePickerState extends State<DatePicker> implements PickerField.Pic
     /// and the grid: one predicate, two readers, and no way for them to disagree.
     private Widget calendar() {
         var picker = widget();
-        var start = selection().first();
-        return new PickerPanel(
-                new CalendarView(selection(), this::chose, start == null ? picker.month() : YearMonth.from(start))
-                        .today(picker.today())
-                        .between(picker.min(), picker.max())
-                        .disabledDates(picker.disabledDates())
-                        .locale(picker.locale()));
+        return new PickerPanel(CalendarView.of(selection(), this::chose, picker.month())
+                .today(picker.today())
+                .between(picker.min(), picker.max())
+                .disabledDates(picker.disabledDates())
+                .locale(picker.locale()));
     }
 
     // --- the field ------------------------------------------------------------
@@ -258,6 +254,9 @@ final class DatePickerState extends State<DatePicker> implements PickerField.Pic
     /// value, because a range needs a second press and closing after the first
     /// would make it unpickable.
     private void chose(DateSelection value) {
+        if (!reachable(value)) {
+            return;
+        }
         var shown = widget().format().format(value);
         setState(() -> text = shown);
         commit(value, shown);

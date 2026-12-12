@@ -50,6 +50,12 @@ decisions.
   value. Keyed autocomplete fields retain edits when moved.
   [ADR-0791](snapshot/adr/0791-fields-validate-the-controls-value.md) ·
   [Verification](verification.md#text-input-focus-and-field-validation)
+- **Dates, times and option selection.** Default date fields keep the full
+  year. Built-in formats reject invalid days and times. Pickers check range
+  endpoints and fallback times, and autocomplete respects disabled choices.
+  [Audit progress](ponytail-audit.md#progress) ·
+  [ADR-0792](snapshot/adr/0792-pickers-validate-the-displayed-value.md) ·
+  [Verification](verification.md#dates-times-and-option-selection)
 - **TeX formulas.** `goldberry-math` provides `math-view` and inline formulas
   in opt-in Markdown. Showcase's Markdown screen exercises both forms.
   [Guide draft](snapshot/math.md) · [Verification](verification.md#tex-formulas-and-markdown)
