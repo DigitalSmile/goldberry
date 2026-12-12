@@ -25,6 +25,10 @@ range. Edits elsewhere can leave the suggestion usable. If a dictionary
 fails, the warning names the operation, language and exception class. It
 omits the word and the exception message.
 
+`PersonalDictionary.addAll` checks every word before adding any. If a
+word is invalid, the dictionary stays unchanged. A successful import
+notifies listeners once if it added at least one new word.
+
 ## `field`
 
 ### The validation model

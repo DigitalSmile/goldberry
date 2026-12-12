@@ -257,6 +257,14 @@ records its original fragments and destinations.
     in step 36 and the [weaver migration](changelog-breaking-changes.md)
     in `CHANGELOG.md`.
 
+47. Move [ADR-0796](adr/0796-listeners-follow-registration-and-write-order.md)
+    to `book/src/adr/` under **Application and binding**. Merge the
+    [listener rules](applications.md#values) into **Values** in
+    `book/src/applications.md`. Include the
+    [dictionary import paragraph](components/forms.md#the-menu) in step 38
+    and the [setter upgrade note](ahead-of-time-binding.md#adding-it-to-a-build)
+    in step 46.
+
 When staging a new widget, include its guide heading, catalogue row and a
 working example. Place upgrade steps in `changelog-breaking-changes.md`.
 See [Preparing a release](../releasing.md#preparing-a-release).

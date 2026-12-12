@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Consumer;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -107,6 +108,25 @@ class WindowFrameListenerTest {
         assertEquals(FRAMES, always[0], "the other listener is untouched");
         subscription[0].close();
         assertThrows(NullPointerException.class, () -> window.onFrame(null));
+    }
+
+    @Test
+    @Timeout(10)
+    @DisplayName("closing the last frame registration twice leaves the first one in place")
+    void duplicateRegistration() {
+        var window = Window.open(WindowSpec.of("frames", LogicalSize.of(80f, 60f)));
+        var heard = new ArrayList<String>();
+        Consumer<FrameSample> repeated = _ -> heard.add("first");
+        window.onFrame(repeated);
+        window.onFrame(_ -> heard.add("second"));
+        var last = window.onFrame(repeated);
+        last.close();
+        last.close();
+
+        window.onPaint(_ -> Goldberry.stop());
+        Goldberry.run();
+
+        assertEquals(List.of("first", "second"), heard);
     }
 
     @Test

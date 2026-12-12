@@ -16,6 +16,7 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
 import dev.goldberry.bind.Subscription;
+import dev.goldberry.bind.internal.Registration;
 import dev.goldberry.frame.pacing.AnimationPacing;
 import dev.goldberry.image.Image;
 import dev.goldberry.input.PointerRouter;
@@ -122,17 +123,17 @@ public final class Window implements AutoCloseable {
     /// handler, because a window is one place and a drop concerns whatever is
     /// under the pointer: a board and a settings panel in the same window both
     /// have a use for one, and neither should overwrite the other's.
-    private final List<Consumer<FileDrop>> dropListeners = new ArrayList<>();
+    private final List<Registration<Consumer<FileDrop>>> dropListeners = new ArrayList<>();
 
     /// Everything listening for dropped text, a list for [#dropListeners]'
     /// reason.
-    private final List<Consumer<TextDrop>> textDropListeners = new ArrayList<>();
+    private final List<Registration<Consumer<TextDrop>>> textDropListeners = new ArrayList<>();
 
     /// Everything listening for each presented frame. Replaced whole on every
     /// subscription and cancellation, so the frame path walks an immutable
     /// list by index and allocates nothing, and a listener may unsubscribe
     /// itself from inside its own call.
-    private List<Consumer<FrameSample>> frameListeners = List.of();
+    private List<Registration<Consumer<FrameSample>>> frameListeners = List.of();
 
     /// The paths of the gesture currently in progress, in the order they
     /// arrived. Cleared at the end of every gesture, whether or not anything was
@@ -681,9 +682,7 @@ public final class Window implements AutoCloseable {
     ///
     /// Read more: [Dropped files and text](https://goldberry.dev/docs/guide/input.html#dropped-files-and-text).
     public Subscription onFileDrop(Consumer<FileDrop> listener) {
-        Objects.requireNonNull(listener, "listener");
-        dropListeners.add(listener);
-        return () -> dropListeners.remove(listener);
+        return Registration.add(dropListeners, listener);
     }
 
     /// Called when text is dropped on this window.
@@ -710,9 +709,7 @@ public final class Window implements AutoCloseable {
     ///
     /// Read more: [Dropped files and text](https://goldberry.dev/docs/guide/input.html#dropped-files-and-text).
     public Subscription onTextDrop(Consumer<TextDrop> listener) {
-        Objects.requireNonNull(listener, "listener");
-        textDropListeners.add(listener);
-        return () -> textDropListeners.remove(listener);
+        return Registration.add(textDropListeners, listener);
     }
 
     /// Decides what happens when the user asks to close the window.
@@ -980,13 +977,13 @@ public final class Window implements AutoCloseable {
     ///
     /// Read more: [Measuring](https://goldberry.dev/docs/performance/measuring.html#per-frame-timings-at-trace).
     public Subscription onFrame(Consumer<FrameSample> listener) {
-        Objects.requireNonNull(listener, "listener");
+        var entry = new Registration<>(listener);
         var added = new ArrayList<>(frameListeners);
-        added.add(listener);
+        added.add(entry);
         frameListeners = List.copyOf(added);
         return () -> {
             var kept = new ArrayList<>(frameListeners);
-            if (kept.remove(listener)) {
+            if (kept.remove(entry)) {
                 frameListeners = List.copyOf(kept);
             }
         };
@@ -1000,7 +997,7 @@ public final class Window implements AutoCloseable {
         }
         var newest = frames.newest();
         for (var i = 0; i < listeners.size(); i++) {
-            listeners.get(i).accept(newest);
+            listeners.get(i).listener().accept(newest);
         }
     }
 
@@ -1596,7 +1593,7 @@ public final class Window implements AutoCloseable {
 
     /// Everything following [#isFullscreen], a list for [#dropListeners]' reason:
     /// a video player and the application's own toolbar can both care.
-    private final List<Consumer<Boolean>> fullscreenListeners = new ArrayList<>();
+    private final List<Registration<Consumer<Boolean>>> fullscreenListeners = new ArrayList<>();
 
     /// Whether the window fills its display **as the platform last reported it**.
     ///
@@ -1643,9 +1640,7 @@ public final class Window implements AutoCloseable {
     /// window.onFullscreenChanged(full -> toolbar.setVisible(!full));
     /// ```
     public Subscription onFullscreenChanged(Consumer<Boolean> listener) {
-        Objects.requireNonNull(listener, "listener");
-        fullscreenListeners.add(listener);
-        return () -> fullscreenListeners.remove(listener);
+        return Registration.add(fullscreenListeners, listener);
     }
 
     void handleFullscreenChanged(boolean value) {
@@ -1656,8 +1651,8 @@ public final class Window implements AutoCloseable {
         // Over a copy: a listener that reacts by closing its own subscription, as
         // a player leaving fullscreen does, must not be a
         // `ConcurrentModificationException`.
-        for (var listener : List.copyOf(fullscreenListeners)) {
-            listener.accept(value);
+        for (var entry : List.copyOf(fullscreenListeners)) {
+            entry.listener().accept(value);
         }
         // What fills the screen changed shape even when the size event that
         // follows says nothing new (a window already as big as its display).
@@ -1733,16 +1728,16 @@ public final class Window implements AutoCloseable {
             LOG.debug("{} file(s) dropped at {}", drop.count(), at);
             // Copied, so a listener that unsubscribes itself from inside its own
             // handler does not disturb the walk.
-            for (var listener : List.copyOf(dropListeners)) {
-                listener.accept(drop);
+            for (var entry : List.copyOf(dropListeners)) {
+                entry.listener().accept(drop);
             }
         }
         if (!droppingText.isEmpty()) {
             var drop = new TextDrop(List.copyOf(droppingText), at);
             droppingText.clear();
             LOG.debug("{} line(s) of text dropped at {}", drop.count(), at);
-            for (var listener : List.copyOf(textDropListeners)) {
-                listener.accept(drop);
+            for (var entry : List.copyOf(textDropListeners)) {
+                entry.listener().accept(drop);
             }
         }
     }
@@ -1762,14 +1757,14 @@ public final class Window implements AutoCloseable {
         modifierTaps.interrupted();
         if (changed) {
             // Over a copy, for `handleFullscreenChanged`'s reason.
-            for (var listener : List.copyOf(focusListeners)) {
-                listener.accept(value);
+            for (var entry : List.copyOf(focusListeners)) {
+                entry.listener().accept(value);
             }
         }
     }
 
     /// Everything following [#isFocused], for [#fullscreenListeners]' reason.
-    private final List<Consumer<Boolean>> focusListeners = new ArrayList<>();
+    private final List<Registration<Consumer<Boolean>>> focusListeners = new ArrayList<>();
 
     /// Called with the new state each time this window gains or loses the
     /// keyboard focus; on the UI thread.
@@ -1783,16 +1778,14 @@ public final class Window implements AutoCloseable {
     /// window.onFocusChanged(focused -> ticker.paused(!focused));
     /// ```
     public Subscription onFocusChanged(Consumer<Boolean> listener) {
-        Objects.requireNonNull(listener, "listener");
-        focusListeners.add(listener);
-        return () -> focusListeners.remove(listener);
+        return Registration.add(focusListeners, listener);
     }
 
     /// Whether the window cannot be seen, as the platform last reported it.
     private boolean occluded;
 
     /// Everything following [#isOccluded].
-    private final List<Consumer<Boolean>> occlusionListeners = new ArrayList<>();
+    private final List<Registration<Consumer<Boolean>>> occlusionListeners = new ArrayList<>();
 
     /// Whether the window cannot be seen at all: covered entirely by other
     /// windows, on a Space or a workspace nobody is looking at, hidden or
@@ -1816,9 +1809,7 @@ public final class Window implements AutoCloseable {
     /// window.onOcclusionChanged(hidden -> feed.paused(hidden));
     /// ```
     public Subscription onOcclusionChanged(Consumer<Boolean> listener) {
-        Objects.requireNonNull(listener, "listener");
-        occlusionListeners.add(listener);
-        return () -> occlusionListeners.remove(listener);
+        return Registration.add(occlusionListeners, listener);
     }
 
     void handleOcclusionChanged(boolean value) {
@@ -1826,8 +1817,8 @@ public final class Window implements AutoCloseable {
             return;
         }
         occluded = value;
-        for (var listener : List.copyOf(occlusionListeners)) {
-            listener.accept(value);
+        for (var entry : List.copyOf(occlusionListeners)) {
+            entry.listener().accept(value);
         }
         if (!value) {
             // Seen again: whatever was waiting for it, an animation above all,
@@ -1842,7 +1833,7 @@ public final class Window implements AutoCloseable {
     private boolean powerRead;
 
     /// Everything following [#powerState].
-    private final List<Consumer<PowerState>> powerListeners = new ArrayList<>();
+    private final List<Registration<Consumer<PowerState>>> powerListeners = new ArrayList<>();
 
     /// Where the machine's power comes from, how much battery is left, and
     /// whether the desktop is saving power: the last reading.
@@ -1870,9 +1861,7 @@ public final class Window implements AutoCloseable {
     /// window.onPowerChanged(power -> sparkles.setVisible(!power.onBattery()));
     /// ```
     public Subscription onPowerChanged(Consumer<PowerState> listener) {
-        Objects.requireNonNull(listener, "listener");
-        powerListeners.add(listener);
-        return () -> powerListeners.remove(listener);
+        return Registration.add(powerListeners, listener);
     }
 
     /// Reads the power again and tells the listeners when it changed.
@@ -1885,8 +1874,8 @@ public final class Window implements AutoCloseable {
         if (now.equals(before)) {
             return false;
         }
-        for (var listener : List.copyOf(powerListeners)) {
-            listener.accept(now);
+        for (var entry : List.copyOf(powerListeners)) {
+            entry.listener().accept(now);
         }
         return true;
     }

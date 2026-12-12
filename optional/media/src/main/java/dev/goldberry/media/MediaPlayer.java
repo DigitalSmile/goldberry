@@ -15,6 +15,7 @@ import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
+import dev.goldberry.bind.internal.Registration;
 import dev.goldberry.log.Logs;
 import dev.goldberry.media.audio.AudioSink;
 import dev.goldberry.media.audio.SdlAudioSink;
@@ -71,7 +72,7 @@ public final class MediaPlayer implements AutoCloseable, PictureSource {
     private final List<DecoderProvider> decoderProviders;
     private final @Nullable List<MediaIOProvider> ioProviders;
     private volatile HardwareDecoding hardwareDecoding;
-    private final CopyOnWriteArrayList<Consumer<PlayerStatus>> listeners = new CopyOnWriteArrayList<>();
+    private final List<Registration<Consumer<PlayerStatus>>> listeners = new CopyOnWriteArrayList<>();
     private final Object lock = new Object();
     private @Nullable Playback playback;
     private @Nullable AudioSink sink;
@@ -536,9 +537,7 @@ public final class MediaPlayer implements AutoCloseable, PictureSource {
     ///
     /// @return what removes the listener
     public AutoCloseable onStatus(Consumer<PlayerStatus> listener) {
-        Objects.requireNonNull(listener, "listener");
-        listeners.add(listener);
-        return () -> listeners.remove(listener);
+        return Registration.add(listeners, listener);
     }
 
     /// Stops playback and frees everything. The player cannot be reopened.
@@ -586,9 +585,9 @@ public final class MediaPlayer implements AutoCloseable, PictureSource {
 
     private void publish() {
         var status = status();
-        for (var listener : listeners) {
+        for (var entry : listeners) {
             try {
-                listener.accept(status);
+                entry.listener().accept(status);
             } catch (RuntimeException e) {
                 // A listener's bug must not stop playback, or the other listeners.
                 LOG.warn("a MediaPlayer status listener failed", e);

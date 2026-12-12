@@ -1898,6 +1898,63 @@ cases. Actionlint 1.7.12 passed the trial workflow. `checkMarkdown` and
 the guide-link check on ten changed Java files passed. The nine audit
 batches account for 47 completion markers, leaving 81 open findings.
 
+#### Notifications, subscriptions and dictionary imports
+
+On 2026-12-12, tested [findings 46–49](ponytail-audit.md#progress) over
+`abb09325` on Linux x64 with Temurin 25.0.5.1 and Gradle 9.9.3.
+
+```sh
+export JAVA_HOME="$HOME/.sdkman/candidates/java/current"
+export GRADLE_USER_HOME="$PWD/build/audit-fixes/gradle"
+corelib="$PWD/native/libgoldberry/build/native/linux-x64/install/lib/libgoldberry.so"
+media="$PWD/build/ponytail-audit/media/install/lib"
+vector="$PWD/build/ponytail-audit/vector/install/lib"
+./gradlew --offline --no-daemon --no-build-cache --max-workers=4 --continue \
+  -Pgoldberry.skipNative=true -Dgoldberry.native.library="$corelib" \
+  -Pgoldberry.media.libdir="$media" -Pgoldberry.vector.libdir="$vector" \
+  :core:test :native:weaver:test :widgets:test :optional:media:test \
+  :optional:camera:test :optional:mic:test :example:run \
+  -Pgoldberry.example.frames=3 -Dgoldberry.backend.videoDriver=dummy
+./gradlew --offline --no-daemon --no-build-cache --max-workers=4 --continue \
+  -Pgoldberry.skipNative=true -Dgoldberry.native.library=/nonexistent/libgoldberry.so \
+  -Pgoldberry.media.libdir="$media" -Pgoldberry.vector.libdir="$vector" \
+  :core:test --tests '*PropertyTest*' --tests '*SubscriptionTest*' \
+  --tests '*WindowFrameListenerTest*' --tests '*FullscreenStateTest*' \
+  --tests '*PointerRouterTest*' --tests '*ScalableRastersTest*' \
+  --tests '*SpellCheckTest*' --tests '*SpellCheckersTest*' \
+  :native:weaver:test --tests '*ModelWeaverTest*' :widgets:test --tests '*CrosshairGroupTest*' \
+  :optional:media:test --tests '*PictureViewTest*' \
+  :optional:camera:test --tests '*CamerasTest*' --tests '*SyntheticCameraTest*' \
+  :optional:mic:test --tests '*MicrophonesTest*' --tests '*RecordingTest*' --tests '*SyntheticSourceTest*' \
+  :core:spotlessJavaCheck :widgets:spotlessJavaCheck :optional:media:spotlessJavaCheck \
+  :optional:mic:spotlessJavaCheck :optional:camera:spotlessJavaCheck \
+  :core:javadoc :widgets:javadoc :optional:media:javadoc :optional:camera:javadoc \
+  :optional:mic:javadoc :native:weaver:javadoc :core:pmdMain :widgets:pmdMain \
+  :optional:media:pmdMain :optional:camera:pmdMain :optional:mic:pmdMain \
+  :build-logic:test --rerun checkMarkdown
+git ls-files -mo --exclude-standard -- core native/weaver optional widgets | \
+  grep '\.java$' | xargs python3 tooling/tools/book/guide_links.py
+```
+
+Before the fixes, 22 focused tests failed across the six modules. Queuing
+only field callbacks still let a restyle callback reverse two writes.
+The additional woven theme test reproduced that case. With all three
+phases queued together, both nested writes and listener snapshots passed.
+A separate model woven with each of the previous and current weaver jars
+delivered restyle, field value and repaint in order on the updated core.
+
+The full runs passed 6,360 core, 117 weaver, 3,421 widget, 2,103 Media,
+54 Camera and 79 Microphone tests. Four SDL popup tests needed a desktop
+driver. The 60 Media skips require macOS, Windows, Vulkan Video or the
+sanitizer lane. Showcase presented three frames on the module path with
+the dummy driver.
+
+Without the core native library, 218 focused tests passed and 20 skipped
+for rendering, window, audio or image decoding support. All 450 build-logic
+tests, Spotless, PMD, Javadoc, `checkMarkdown` and the guide-link scan of 39
+changed Java files passed. The ten verified batches account for all 51
+completion markers. The remaining 77 numbers match the open ranges.
+
 ### Verification documentation consolidation
 
 On 2026-12-06, all 441 build-logic tests passed on JDK 25 with

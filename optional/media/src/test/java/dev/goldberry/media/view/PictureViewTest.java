@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -20,6 +21,7 @@ import org.junit.jupiter.api.Test;
 import dev.goldberry.RendererRequirement;
 import dev.goldberry.css.ComputedStyle;
 import dev.goldberry.media.MediaPlayer;
+import dev.goldberry.media.PlayerStatus;
 import dev.goldberry.media.picture.PictureSource;
 import dev.goldberry.media.picture.PushedPictures;
 import dev.goldberry.media.picture.VideoPicture;
@@ -86,7 +88,11 @@ class PictureViewTest {
         void listeners() throws Exception {
             var source = new PushedPictures();
             var heard = new AtomicInteger();
-            var subscription = source.onPicture(heard::incrementAndGet);
+            Runnable listener = heard::incrementAndGet;
+            var first = source.onPicture(listener);
+            var subscription = source.onPicture(listener);
+            first.close();
+            first.close();
             var pusher = Thread.ofPlatform().start(() -> source.push(solid(1, 1, 0xFF00FF00, 0)));
             pusher.join();
             assertEquals(1, heard.get());
@@ -109,6 +115,22 @@ class PictureViewTest {
             source.clear();
 
             assertEquals(List.of(true, false), heard);
+        }
+
+        @Test
+        @DisplayName("closing one status subscription twice leaves a second copy active")
+        void duplicateStatus() throws Exception {
+            try (var player = MediaPlayer.builder().build()) {
+                var heard = new AtomicInteger();
+                Consumer<PlayerStatus> listener = _ -> heard.incrementAndGet();
+                var first = player.onStatus(listener);
+                try (var _ = player.onStatus(listener)) {
+                    first.close();
+                    first.close();
+                    player.setMuted(true);
+                    assertEquals(1, heard.get());
+                }
+            }
         }
 
         @Test

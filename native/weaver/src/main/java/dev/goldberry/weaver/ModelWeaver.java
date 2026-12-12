@@ -877,32 +877,16 @@ public final class ModelWeaver {
 
                     code.labelBinding(changed)
                             .aload(0).loadLocal(kind, 1).putfield(owner, bound.field(), type);
-                    if (bound.restyle()) {
-                        // Before `fire`, so a window has dropped its resolved
-                        // styles by the time it is asked for the frame that will
-                        // use them.
-                        code.aload(0).invokevirtual(owner, "boundListeners",
-                                        MethodTypeDesc.of(CD_FIELD_LISTENERS))
-                                .invokevirtual(CD_FIELD_LISTENERS, "restyled",
-                                        MethodTypeDesc.of(ConstantDescs.CD_void));
-                    }
                     code.aload(0).invokevirtual(owner, "boundListeners",
                                     MethodTypeDesc.of(CD_FIELD_LISTENERS))
                             .loadConstant(bound.slot())
                             .loadLocal(kind, 1);
                     box(code, type);
-                    code.invokevirtual(CD_FIELD_LISTENERS, "fire",
-                            MethodTypeDesc.of(ConstantDescs.CD_void,
-                                    ConstantDescs.CD_int, ConstantDescs.CD_Object));
-                    if (bound.repaint()) {
-                        // Per field, and emitted rather than decided at run time:
-                        // a value declared `repaint = false` costs not a branch
-                        // but an instruction that is not there.
-                        code.aload(0).invokevirtual(owner, "boundListeners",
-                                        MethodTypeDesc.of(CD_FIELD_LISTENERS))
-                                .invokevirtual(CD_FIELD_LISTENERS, "repainted",
-                                        MethodTypeDesc.of(ConstantDescs.CD_void));
-                    }
+                    code.loadConstant(bound.restyle() ? 1 : 0)
+                            .loadConstant(bound.repaint() ? 1 : 0)
+                            .invokevirtual(CD_FIELD_LISTENERS, "changed",
+                                    MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_int,
+                                            ConstantDescs.CD_Object, ConstantDescs.CD_boolean, ConstantDescs.CD_boolean));
                     code.return_();
                 });
     }

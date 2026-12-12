@@ -9,11 +9,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 
 import org.jspecify.annotations.Nullable;
 
 import dev.goldberry.bind.Subscription;
+import dev.goldberry.bind.internal.Registration;
 import dev.goldberry.css.select.Selector.PseudoClass;
 import dev.goldberry.input.dragout.DragHandOff;
 import dev.goldberry.input.dragout.DragOut;
@@ -663,7 +665,7 @@ public final class PointerRouter {
     /// may cancel itself, or another, from inside a notification, and iterating a
     /// snapshot is what makes that safe without a copy per notification. Hovers
     /// are frequent and registrations are not.
-    private final List<Runnable> pointingListeners = new java.util.concurrent.CopyOnWriteArrayList<>();
+    private final List<Registration<Runnable>> pointingListeners = new CopyOnWriteArrayList<>();
 
     /// Called when the pointer moves to a different node, or focus does.
     ///
@@ -689,14 +691,12 @@ public final class PointerRouter {
     /// @return a registration to close; a listener that outlives what it points at
     ///         is the leak this exists to prevent
     public Subscription onPointingChanged(Runnable listener) {
-        Objects.requireNonNull(listener, "listener");
-        pointingListeners.add(listener);
-        return () -> pointingListeners.remove(listener);
+        return Registration.add(pointingListeners, listener);
     }
 
     private void notifyPointing() {
-        for (var listener : pointingListeners) {
-            listener.run();
+        for (var entry : pointingListeners) {
+            entry.listener().run();
         }
     }
 

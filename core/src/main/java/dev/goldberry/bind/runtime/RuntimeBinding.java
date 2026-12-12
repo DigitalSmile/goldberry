@@ -334,15 +334,9 @@ final class RuntimeBinding implements BoundModel {
                     continue;
                 }
                 changed = true;
-                if (bound.restyle) {
-                    listeners.restyled();
-                }
                 // Boxed here and only here -- once the field is known to have
                 // moved, which is what the woven setter does too.
-                listeners.fire(i, bound.read(owner));
-                if (bound.repaint) {
-                    listeners.repainted();
-                }
+                listeners.changed(i, bound.read(owner), bound.restyle, bound.repaint);
             }
         } finally {
             sweeping = false;

@@ -11,6 +11,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -30,10 +31,14 @@ class SyntheticCameraTest {
 
     @Test
     @DisplayName("takes a picture per frame of the time it is advanced by, carrying the rest over")
-    void advances() {
+    void advances() throws Exception {
         var camera = SyntheticCamera.of(64, 48);
         var told = new AtomicInteger();
-        camera.onPicture(told::incrementAndGet);
+        Runnable listener = told::incrementAndGet;
+        var first = camera.onPicture(listener);
+        camera.onPicture(listener);
+        first.close();
+        first.close();
         assertTrue(camera.shownPicture().isEmpty());
         assertEquals(3, camera.advance(Duration.ofMillis(100)));
         assertEquals(0, camera.advance(Duration.ofMillis(30)), "a little under a frame is owed");
@@ -86,10 +91,14 @@ class SyntheticCameraTest {
 
     @Test
     @DisplayName("takes no pictures until approved, none once denied, lost or closed, and says each change")
-    void status() {
+    void status() throws Exception {
         var camera = SyntheticCamera.asking(32, 24);
         var heard = new ArrayList<CameraStatus>();
-        camera.onStatus(heard::add);
+        Consumer<CameraStatus> listener = heard::add;
+        var first = camera.onStatus(listener);
+        camera.onStatus(listener);
+        first.close();
+        first.close();
         assertEquals(0, camera.advance(Duration.ofSeconds(1)));
         camera.approve();
         assertEquals(30, camera.advance(Duration.ofSeconds(1)));

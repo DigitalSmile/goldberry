@@ -95,7 +95,11 @@ class ScalableRastersTest {
     @DisplayName("shares its arrivals with the stylesheet's pictures, and tells the listeners")
     void arrivals() {
         var heard = new AtomicInteger();
-        try (var _ = PictureArrivals.onArrival(heard::incrementAndGet)) {
+        Runnable listener = heard::incrementAndGet;
+        var first = PictureArrivals.onArrival(listener);
+        try (var _ = StyleImages.onArrival(listener)) {
+            first.close();
+            first.close();
             var before = PictureArrivals.generation();
             PictureArrivals.arrived();
             assertAll(

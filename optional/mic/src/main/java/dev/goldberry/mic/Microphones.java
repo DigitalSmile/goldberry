@@ -10,6 +10,7 @@ import java.util.function.Consumer;
 
 import org.slf4j.Logger;
 
+import dev.goldberry.bind.internal.Registration;
 import dev.goldberry.log.Logs;
 import dev.goldberry.mic.backend.CaptureBackend;
 import dev.goldberry.mic.backend.CaptureLostException;
@@ -44,7 +45,7 @@ public final class Microphones implements AutoCloseable {
     private final AutoCloseable watch;
     private final Map<Integer, Microphone> known = new ConcurrentHashMap<>();
     private final Set<Recording> recordings = ConcurrentHashMap.newKeySet();
-    private final List<Consumer<? super MicrophoneChange>> listeners = new CopyOnWriteArrayList<>();
+    private final List<Registration<Consumer<? super MicrophoneChange>>> listeners = new CopyOnWriteArrayList<>();
     private boolean closed;
 
     Microphones(CaptureBackend backend) {
@@ -89,9 +90,7 @@ public final class Microphones implements AutoCloseable {
     ///
     /// @return what removes the listener
     public AutoCloseable onChange(Consumer<? super MicrophoneChange> listener) {
-        Objects.requireNonNull(listener, "listener");
-        listeners.add(listener);
-        return () -> listeners.remove(listener);
+        return Registration.add(listeners, listener);
     }
 
     /// Records the system's choice.
@@ -165,9 +164,9 @@ public final class Microphones implements AutoCloseable {
                 yield new MicrophoneChange.Removed(gone);
             }
         };
-        for (var listener : listeners) {
+        for (var entry : listeners) {
             try {
-                listener.accept(change);
+                entry.listener().accept(change);
             } catch (RuntimeException e) {
                 LOG.warn("a microphone listener failed", e);
             }

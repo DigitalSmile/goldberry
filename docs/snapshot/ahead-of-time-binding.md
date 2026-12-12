@@ -8,6 +8,11 @@ build may report that a class still calls a generated setter such as
 model, then rerun the weaver. A clean build of the affected module also
 recompiles the caller.
 
+After upgrading the weaver, recompile previously woven models to pick up
+the new setter code. Use matching versions of the weaver and core library.
+Each new setter reports the value, restyle and repaint options together,
+so a listener that changes the model cannot reverse the order of updates.
+
 ## Widget catalogues
 
 A package-private markup widget can share its package with the generated

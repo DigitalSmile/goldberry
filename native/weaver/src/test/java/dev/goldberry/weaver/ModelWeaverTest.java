@@ -70,6 +70,26 @@ class ModelWeaverTest {
     class Rewiring {
 
         @Test
+        @DisplayName("each write reaches every observer and requests its frame before the next delivery")
+        void nestedWrites() {
+            var model = Model.of(Counter.class);
+            var clicks = model.path("app.clicks");
+            var order = new ArrayList<String>();
+            clicks.subscribe(value -> {
+                if (value.equals(1)) {
+                    model.press("app.click");
+                    assertEquals(2, clicks.get());
+                }
+            });
+            clicks.subscribe(value -> order.add("click " + value));
+            Models.onRepaint(model.instance(), () -> order.add("frame"));
+
+            model.press("app.click");
+
+            assertEquals(List.of("click 1", "frame", "click 2", "frame"), order);
+        }
+
+        @Test
         @DisplayName("a plain field write notifies")
         void writeNotifies() {
             var model = Model.of(Counter.class);
@@ -228,6 +248,24 @@ class ModelWeaverTest {
     @Nested
     @DisplayName("a restyle is declared, not subscribed to")
     class Restyle {
+
+        @Test
+        @DisplayName("a restyle callback can change the theme without reversing its notifications")
+        void nestedRestyle() {
+            var model = Model.of(Counter.class);
+            var theme = model.path("app.theme");
+            var seen = watch(theme);
+            Models.onRestyle(model.instance(), () -> {
+                if ("light".equals(theme.get())) {
+                    model.send("app.pick-theme", "dark");
+                }
+            });
+
+            model.send("app.pick-theme", "light");
+
+            assertEquals(List.of("light", "dark"), seen);
+            assertEquals(theme.get(), seen.getLast());
+        }
 
         @Test
         @DisplayName("a @Bind(restyle = true) field asks for one")

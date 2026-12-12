@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import dev.goldberry.bind.Subscription;
+import dev.goldberry.bind.internal.Registration;
 
 /// One crosshair across several charts: a value every chart in the group reads,
 /// so linking them is cheap.
@@ -46,7 +47,7 @@ import dev.goldberry.bind.Subscription;
 /// Read more: [Charts](https://goldberry.dev/docs/components/charts.html#what-the-five-share).
 public final class CrosshairGroup {
 
-    private final List<Runnable> listeners = new ArrayList<>(4);
+    private final List<Registration<Runnable>> listeners = new ArrayList<>(4);
     private int hovered = -1;
 
     /// A group with nothing in it yet — an application makes one and hands it to
@@ -72,8 +73,8 @@ public final class CrosshairGroup {
         // Over a copy: a listener that disposes its chart mid-notification would
         // otherwise be removing from the list being walked, and a dashboard that
         // rebuilds while a pointer is moving does exactly that.
-        for (var listener : List.copyOf(listeners)) {
-            listener.run();
+        for (var entry : List.copyOf(listeners)) {
+            entry.listener().run();
         }
     }
 
@@ -87,9 +88,7 @@ public final class CrosshairGroup {
     /// The returned [Subscription] must be closed when the chart goes, or the
     /// group holds the last window's charts alive and rebuilds them.
     public Subscription subscribe(Runnable onChange) {
-        java.util.Objects.requireNonNull(onChange, "onChange");
-        listeners.add(onChange);
-        return () -> listeners.remove(onChange);
+        return Registration.add(listeners, onChange);
     }
 
     /// How many charts are listening. For a test, and for a leak that would

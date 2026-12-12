@@ -31,6 +31,22 @@ class SyntheticSourceTest {
     }
 
     @Test
+    @DisplayName("closing one sample subscription twice leaves a second copy active")
+    void duplicateSamples() throws Exception {
+        var source = new SyntheticSource(SampleFormat.VOICE, Signal.silence(), 480);
+        var positions = new ArrayList<Long>();
+        SampleListener listener = block -> positions.add(block.position());
+        var first = source.onSamples(listener);
+        try (var _ = source.onSamples(listener)) {
+            first.close();
+            first.close();
+            source.advance(Duration.ofMillis(10));
+        }
+        source.advance(Duration.ofMillis(10));
+        assertEquals(List.of(0L), positions);
+    }
+
+    @Test
     @DisplayName("delivers whole blocks only, carrying the remainder to the next advance")
     void wholeBlocks() throws Exception {
         var source = new SyntheticSource(SampleFormat.VOICE, Signal.tone(1_000, 0.5), 480);

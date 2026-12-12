@@ -19,6 +19,7 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
 import dev.goldberry.bind.Subscription;
+import dev.goldberry.bind.internal.Registration;
 import dev.goldberry.log.Logs;
 
 /// The application's spell checkers, one per language, and each language's
@@ -48,7 +49,7 @@ public final class SpellCheckers {
     private static final Map<String, SpellChecker> CHECKERS = new ConcurrentHashMap<>();
     private static final Map<String, PersonalDictionary> PERSONAL = new ConcurrentHashMap<>();
     private static final Set<String> REPORTED = ConcurrentHashMap.newKeySet();
-    private static final List<Runnable> LISTENERS = new CopyOnWriteArrayList<>();
+    private static final List<Registration<Runnable>> LISTENERS = new CopyOnWriteArrayList<>();
     private static final AtomicLong REVISION = new AtomicLong();
     private static volatile @Nullable Locale defaultLanguage;
 
@@ -171,15 +172,13 @@ public final class SpellCheckers {
     /// Calls `listener` whenever a checker is installed or taken away, on the
     /// thread that did it. Close the answer to stop.
     public static Subscription onChange(Runnable listener) {
-        Objects.requireNonNull(listener, "listener");
-        LISTENERS.add(listener);
-        return () -> LISTENERS.remove(listener);
+        return Registration.add(LISTENERS, listener);
     }
 
     private static void changed() {
         REVISION.incrementAndGet();
-        for (var listener : LISTENERS) {
-            listener.run();
+        for (var entry : LISTENERS) {
+            entry.listener().run();
         }
     }
 }

@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -136,6 +137,23 @@ class FullscreenStateTest {
         window.handleFullscreenChanged(false);
         assertEquals(List.of(true), first, "closed, and still told");
         assertEquals(List.of(true, false), second);
+    }
+
+    @Test
+    @DisplayName("closing one of two identical registrations twice keeps the other in order")
+    void duplicateRegistration() {
+        var window = open();
+        var heard = new ArrayList<String>();
+        Consumer<Boolean> repeated = _ -> heard.add("first");
+        window.onFullscreenChanged(repeated);
+        window.onFullscreenChanged(_ -> heard.add("second"));
+        var last = window.onFullscreenChanged(repeated);
+        last.close();
+        last.close();
+
+        window.handleFullscreenChanged(true);
+
+        assertEquals(List.of("first", "second"), heard);
     }
 
     /// A player leaves fullscreen by closing its own subscription from inside

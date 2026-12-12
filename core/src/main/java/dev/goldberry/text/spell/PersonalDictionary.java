@@ -11,6 +11,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicLong;
 
 import dev.goldberry.bind.Subscription;
+import dev.goldberry.bind.internal.Registration;
 
 /// The words a user has added to one language with *Add to dictionary*.
 ///
@@ -36,7 +37,7 @@ public final class PersonalDictionary {
 
     private final Locale locale;
     private final Set<String> words = ConcurrentHashMap.newKeySet();
-    private final List<Runnable> listeners = new CopyOnWriteArrayList<>();
+    private final List<Registration<Runnable>> listeners = new CopyOnWriteArrayList<>();
     private final AtomicLong revision = new AtomicLong();
 
     PersonalDictionary(Locale locale) {
@@ -57,13 +58,11 @@ public final class PersonalDictionary {
         return added;
     }
 
-    /// Adds every one of `all`, telling the listeners once.
+    /// Checks every word before adding any. Listeners hear one change if
+    /// at least one word is new. Invalid input leaves the dictionary unchanged.
     public void addAll(Collection<String> all) {
-        var added = false;
-        for (var word : all) {
-            added |= words.add(requireWord(word));
-        }
-        if (added) {
+        var checked = all.stream().map(PersonalDictionary::requireWord).toList();
+        if (words.addAll(checked)) {
             changed();
         }
     }
@@ -95,15 +94,13 @@ public final class PersonalDictionary {
 
     /// Calls `listener` after every change. Close the answer to stop.
     public Subscription onChange(Runnable listener) {
-        Objects.requireNonNull(listener, "listener");
-        listeners.add(listener);
-        return () -> listeners.remove(listener);
+        return Registration.add(listeners, listener);
     }
 
     private void changed() {
         revision.incrementAndGet();
-        for (var listener : listeners) {
-            listener.run();
+        for (var entry : listeners) {
+            entry.listener().run();
         }
     }
 

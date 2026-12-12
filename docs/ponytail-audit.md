@@ -6,8 +6,8 @@ What this repo does: Goldberry is a Java 25 desktop toolkit for Linux, macOS and
 
 ## Progress
 
-**47 of 128 done · 81 open.** Next up are [findings 46–49](#46-a-nested-model-edit-can-reach-widgets-in-reverse-order) on notifications, subscriptions and dictionary imports.
-Open findings are 46–57, 59–70 and 72–128.
+**51 of 128 done · 77 open.** Next up are [findings 50–54](#50-failed-watcher-setup-leaks-operating-system-handles) on file watching, live editing and drag offers.
+Open findings are 50–57, 59–70 and 72–128.
 The descriptions, source locations and original checks below refer to the audited revision.
 Each completed finding carries a **Done** marker. The table links to the regression checks for each batch.
 
@@ -22,6 +22,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 | 29–31 | [Unicode editing and text area scrolling](verification.md#unicode-editing-and-text-area-scrolling) |
 | 32–38 | [Form values and controls](verification.md#form-values-and-controls) |
 | 39–42 | [Hosted archives and bytecode weaving](verification.md#hosted-archives-and-bytecode-weaving) |
+| 46–49 | [Notifications, subscriptions and dictionary imports](verification.md#notifications-subscriptions-and-dictionary-imports) |
 
 ## Original findings
 
@@ -458,7 +459,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 46. A nested model edit can reach widgets in reverse order
 
-*Reproduced* · [`FieldListeners.java:L223–231`](../core/src/main/java/dev/goldberry/bind/runtime/FieldListeners.java#L223-L231) · [`ModelWeaver.java:L890–913`](../native/weaver/src/main/java/dev/goldberry/weaver/ModelWeaver.java#L890-L913)
+**Done** · *Reproduced* · [`FieldListeners.java:L223–231`](../core/src/main/java/dev/goldberry/bind/runtime/FieldListeners.java#L223-L231) · [`ModelWeaver.java:L890–913`](../native/weaver/src/main/java/dev/goldberry/weaver/ModelWeaver.java#L890-L913)
 
 - **What this is:** Generated model setters call the field’s listeners immediately. A listener can change that same field again.
 - **Problem:** In a `FieldListeners.fire` probe the first listener changed A to B. The second received B followed by stale A, whereas `Property.set` queues the second change.
@@ -467,7 +468,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 47. Closing a subscription twice cancels a different registration
 
-*Reproduced* · [`Subscription.java:L3–14`](../core/src/main/java/dev/goldberry/bind/Subscription.java#L3-L14) · [`PictureArrivals.java:L39–45`](../core/src/main/java/dev/goldberry/image/scalable/PictureArrivals.java#L39-L45) · [`PersonalDictionary.java:L96–101`](../core/src/main/java/dev/goldberry/text/spell/PersonalDictionary.java#L96-L101) · [`MediaPlayer.java:L535–542`](../optional/media/src/main/java/dev/goldberry/media/MediaPlayer.java#L535-L542) · [`ClipboardListeners.java:L31–43`](../core/src/main/java/dev/goldberry/render/clipboard/ClipboardListeners.java#L31-L43)
+**Done** · *Reproduced* · [`Subscription.java:L3–14`](../core/src/main/java/dev/goldberry/bind/Subscription.java#L3-L14) · [`PictureArrivals.java:L39–45`](../core/src/main/java/dev/goldberry/image/scalable/PictureArrivals.java#L39-L45) · [`PersonalDictionary.java:L96–101`](../core/src/main/java/dev/goldberry/text/spell/PersonalDictionary.java#L96-L101) · [`MediaPlayer.java:L535–542`](../optional/media/src/main/java/dev/goldberry/media/MediaPlayer.java#L535-L542) · [`ClipboardListeners.java:L31–43`](../core/src/main/java/dev/goldberry/render/clipboard/ClipboardListeners.java#L31-L43)
 
 - **What this is:** The public `Subscription` contract says the second close does nothing.
 - **Problem:** I registered the same picture callback twice, closed the first subscription twice and fired an arrival. It ran zero times because each close removed another matching entry.
@@ -476,7 +477,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 48. Unsubscribing one observer can remove another
 
-*Reproduced* · [`Property.java:L119–133`](../core/src/main/java/dev/goldberry/bind/Property.java#L119-L133) · [`FieldListeners.java:L111–156`](../core/src/main/java/dev/goldberry/bind/runtime/FieldListeners.java#L111-L156) · [`FieldListeners.java:L188–207`](../core/src/main/java/dev/goldberry/bind/runtime/FieldListeners.java#L188-L207)
+**Done** · *Reproduced* · [`Property.java:L119–133`](../core/src/main/java/dev/goldberry/bind/Property.java#L119-L133) · [`FieldListeners.java:L111–156`](../core/src/main/java/dev/goldberry/bind/runtime/FieldListeners.java#L111-L156) · [`FieldListeners.java:L188–207`](../core/src/main/java/dev/goldberry/bind/runtime/FieldListeners.java#L188-L207)
 
 - **What this is:** Each subscription should detach its own callback.
 - **Problem:** I registered two different consumers that compare equal and closed the second. Only the second ran on the next change because `remove` matched the first equal object.
@@ -485,7 +486,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 49. A failed dictionary import changes words without telling any field
 
-*Reproduced* · [`PersonalDictionary.java:L60–68`](../core/src/main/java/dev/goldberry/text/spell/PersonalDictionary.java#L60-L68)
+**Done** · *Reproduced* · [`PersonalDictionary.java:L60–68`](../core/src/main/java/dev/goldberry/text/spell/PersonalDictionary.java#L60-L68)
 
 - **What this is:** An application loads its saved personal words in one batch.
 - **Problem:** Adding `["good", " "]` threw, but “good” remained installed, the revision stayed zero and no listener was called. Adding “good” again cannot trigger a change because the word is already present.

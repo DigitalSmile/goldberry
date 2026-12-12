@@ -7,9 +7,9 @@ Resolved entries move to [Answered](#answered).
 ## December 12 audit
 
 The [audit tracker](ponytail-audit.md#progress) lists the open findings and
-completed batches. Next are findings 46–49 on nested notifications,
-subscription identity and dictionary imports.
-[Completed checks](verification.md#hosted-archives-and-bytecode-weaving)
+completed batches. Next are findings 50–54 on file watching, live editing
+and drag offers.
+[Completed checks](verification.md#notifications-subscriptions-and-dictionary-imports)
 
 ## Downstream gaps
 
@@ -158,6 +158,11 @@ out of it is usually worth more than the fact that it is fixed.
   full range of TAR padding. Weaving checks incremental setter calls, rejects
   interface factories and follows model ancestors through ordinary classes.
   [Verification](verification.md#hosted-archives-and-bytecode-weaving)
+
+- **December 12 audit, findings 46–49.** Nested changes reach observers
+  in write order. Closing a registration leaves equal and repeated callbacks
+  active. Dictionary imports check every word before making changes.
+  [Verification](verification.md#notifications-subscriptions-and-dictionary-imports)
 
 - **Gradle plugin publication rehearsal.** Both marker POMs select one
   versioned implementation jar with its sources and Javadoc. The rehearsal

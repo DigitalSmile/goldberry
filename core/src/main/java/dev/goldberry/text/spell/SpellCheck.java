@@ -16,6 +16,7 @@ import org.slf4j.Logger;
 
 import dev.goldberry.Goldberry;
 import dev.goldberry.bind.Subscription;
+import dev.goldberry.bind.internal.Registration;
 import dev.goldberry.log.Logs;
 
 /// One field's spell checking: which words of each line are misspelled,
@@ -82,7 +83,7 @@ public final class SpellCheck implements AutoCloseable {
     private final PersonalDictionary personal;
     private final Threads threads;
     private final Subscription watching;
-    private final List<Runnable> listeners = new CopyOnWriteArrayList<>();
+    private final List<Registration<Runnable>> listeners = new CopyOnWriteArrayList<>();
 
     private final Map<String, List<Misspelling>> known = new LinkedHashMap<>(64, 0.75f, true) {
         @Override
@@ -194,9 +195,7 @@ public final class SpellCheck implements AutoCloseable {
     /// Calls `listener` on the UI thread when lines have been checked, so the
     /// field paints them. Close the answer to stop.
     public Subscription onChecked(Runnable listener) {
-        Objects.requireNonNull(listener, "listener");
-        listeners.add(listener);
-        return () -> listeners.remove(listener);
+        return Registration.add(listeners, listener);
     }
 
     /// Stops listening to the dictionary and drops every answer. Idempotent; a
@@ -281,8 +280,8 @@ public final class SpellCheck implements AutoCloseable {
     }
 
     private void tell() {
-        for (var listener : listeners) {
-            listener.run();
+        for (var entry : listeners) {
+            entry.listener().run();
         }
     }
 }

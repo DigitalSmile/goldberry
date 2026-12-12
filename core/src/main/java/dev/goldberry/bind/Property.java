@@ -1,12 +1,14 @@
 package dev.goldberry.bind;
 
-import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Consumer;
 
 import org.jspecify.annotations.Nullable;
+
+import dev.goldberry.bind.internal.NotificationQueue;
+import dev.goldberry.bind.internal.Registration;
 
 /// One observable value, for state that has no model class to live in.
 ///
@@ -50,12 +52,10 @@ import org.jspecify.annotations.Nullable;
 /// @param <T> the value type
 public final class Property<T extends @Nullable Object> implements Observable<T> {
 
-    private final List<Consumer<? super T>> listeners = new ArrayList<>();
-    private final ArrayDeque<Change<T>> changes = new ArrayDeque<>();
+    private final List<Registration<Consumer<? super T>>> listeners = new ArrayList<>();
+    private final NotificationQueue changes = new NotificationQueue();
 
     private T value;
-
-    private record Change<T extends @Nullable Object>(T value, List<Consumer<? super T>> listeners) {}
 
     private Property(T initial) {
         this.value = initial;
@@ -89,24 +89,8 @@ public final class Property<T extends @Nullable Object> implements Observable<T>
             return false;
         }
         value = next;
-        if (listeners.isEmpty()) {
-            return true;
-        }
-        var notifying = !changes.isEmpty();
-        changes.addLast(new Change<>(next, List.copyOf(listeners)));
-        if (!notifying) {
-            try {
-                while (!changes.isEmpty()) {
-                    var change = changes.getFirst();
-                    for (var listener : change.listeners()) {
-                        listener.accept(change.value());
-                    }
-                    changes.removeFirst();
-                }
-            } finally {
-                changes.clear();
-            }
-        }
+        changes.enqueue(listeners, listener -> listener.accept(next));
+        changes.deliver();
         return true;
     }
 
@@ -118,20 +102,7 @@ public final class Property<T extends @Nullable Object> implements Observable<T>
     /// widget rebuilding itself while it is being built.
     @Override
     public Subscription subscribe(Consumer<? super T> listener) {
-        Objects.requireNonNull(listener, "listener");
-        listeners.add(listener);
-        return new Subscription() {
-
-            private boolean closed;
-
-            @Override
-            public void close() {
-                if (!closed) {
-                    closed = true;
-                    listeners.remove(listener);
-                }
-            }
-        };
+        return Registration.add(listeners, listener);
     }
 
     /// How many listeners are registered.

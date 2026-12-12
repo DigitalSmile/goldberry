@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Consumer;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -45,11 +46,15 @@ class MicrophonesTest {
         try (var microphones = new Microphones(backend)) {
             microphones.list();
             var changes = new CopyOnWriteArrayList<String>();
-            var subscription = microphones.onChange(change -> changes.add(
+            Consumer<MicrophoneChange> listener = change -> changes.add(
                     switch (change) {
                         case MicrophoneChange.Added(var microphone) -> "+" + microphone.name();
                         case MicrophoneChange.Removed(var microphone) -> "-" + microphone.name();
-                    }));
+                    });
+            var first = microphones.onChange(listener);
+            var subscription = microphones.onChange(listener);
+            first.close();
+            first.close();
             backend.raise(new DeviceEvent.Added(11));
             backend.raise(new DeviceEvent.Removed(3));
             backend.raise(new DeviceEvent.Removed(11));

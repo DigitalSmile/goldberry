@@ -64,12 +64,53 @@ class SpellCheckersTest {
     @DisplayName("installing and taking away tells the listeners")
     void listeners() {
         var told = new AtomicInteger();
-        try (var _ = SpellCheckers.onChange(told::incrementAndGet)) {
+        Runnable listener = told::incrementAndGet;
+        var first = SpellCheckers.onChange(listener);
+        try (var _ = SpellCheckers.onChange(listener)) {
+            first.close();
+            first.close();
             SpellCheckers.install(WordListChecker.english("a"));
             assertTrue(SpellCheckers.uninstall(Locale.US));
             assertFalse(SpellCheckers.uninstall(Locale.US));
         }
         assertEquals(2, told.get());
+    }
+
+    @Test
+    @DisplayName("closing one personal dictionary subscription twice leaves the other live")
+    void duplicateDictionaryListener() {
+        var dictionary = new PersonalDictionary(Locale.ENGLISH);
+        var told = new AtomicInteger();
+        Runnable listener = told::incrementAndGet;
+        var first = dictionary.onChange(listener);
+        try (var _ = dictionary.onChange(listener)) {
+            first.close();
+            first.close();
+            dictionary.add("one");
+        }
+        dictionary.add("two");
+        assertEquals(1, told.get());
+    }
+
+    @Test
+    @DisplayName("a failed import preserves the words and revision and sends no notification")
+    void failedImport() {
+        var dictionary = new PersonalDictionary(Locale.ENGLISH);
+        dictionary.add("existing");
+        var revision = dictionary.revision();
+        var told = new AtomicInteger();
+        try (var _ = dictionary.onChange(told::incrementAndGet)) {
+            assertThrows(IllegalArgumentException.class, () -> dictionary.addAll(List.of("good", " ")));
+            assertEquals(List.of("existing"), dictionary.words());
+            assertEquals(revision, dictionary.revision());
+            assertEquals(0, told.get());
+
+            dictionary.addAll(List.of("good", "good", "other"));
+            dictionary.addAll(List.of("good"));
+            assertEquals(List.of("existing", "good", "other"), dictionary.words());
+            assertEquals(revision + 1, dictionary.revision());
+            assertEquals(1, told.get());
+        }
     }
 
     @Test

@@ -92,7 +92,11 @@ class SpellCheckTest {
         @DisplayName("a change to the dictionary tells the field and forgets every line")
         void dictionaryChangeRepaints() {
             var told = new AtomicInteger();
-            check.onChecked(told::incrementAndGet);
+            Runnable listener = told::incrementAndGet;
+            var first = check.onChecked(listener);
+            check.onChecked(listener);
+            first.close();
+            first.close();
             assertEquals(1, check.misspellings("the quikc").size());
 
             personal.add("quikc");

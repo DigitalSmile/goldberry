@@ -8,6 +8,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
+import dev.goldberry.bind.internal.Registration;
 import dev.goldberry.log.Logs;
 
 /// A [PictureSource] an application pushes pictures into: a call's tiles, a
@@ -36,7 +37,7 @@ public final class PushedPictures implements PictureSource {
 
     private volatile @Nullable Picture shown;
 
-    private final List<Runnable> listeners = new CopyOnWriteArrayList<>();
+    private final List<Registration<Runnable>> listeners = new CopyOnWriteArrayList<>();
 
     /// A source with nothing to show yet.
     public PushedPictures() {}
@@ -54,9 +55,9 @@ public final class PushedPictures implements PictureSource {
     }
 
     private void notifyListeners() {
-        for (var listener : listeners) {
+        for (var entry : listeners) {
             try {
-                listener.run();
+                entry.listener().run();
             } catch (RuntimeException e) {
                 LOG.warn("a picture listener failed", e);
             }
@@ -70,8 +71,6 @@ public final class PushedPictures implements PictureSource {
 
     @Override
     public AutoCloseable onPicture(Runnable listener) {
-        Objects.requireNonNull(listener, "listener");
-        listeners.add(listener);
-        return () -> listeners.remove(listener);
+        return Registration.add(listeners, listener);
     }
 }

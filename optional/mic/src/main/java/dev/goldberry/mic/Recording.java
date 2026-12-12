@@ -13,6 +13,7 @@ import java.util.function.Consumer;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
+import dev.goldberry.bind.internal.Registration;
 import dev.goldberry.log.Logs;
 import dev.goldberry.mic.backend.CaptureLostException;
 import dev.goldberry.mic.backend.CaptureStream;
@@ -48,8 +49,8 @@ public final class Recording implements SampleSource, AutoCloseable {
     private final ByteBuffer incoming;
     private final FloatBuffer block;
     private final long blockNanos;
-    private final List<SampleListener> listeners = new CopyOnWriteArrayList<>();
-    private final List<Consumer<? super RecordingStatus>> statusListeners = new CopyOnWriteArrayList<>();
+    private final List<Registration<SampleListener>> listeners = new CopyOnWriteArrayList<>();
+    private final List<Registration<Consumer<? super RecordingStatus>>> statusListeners = new CopyOnWriteArrayList<>();
     private final Thread thread;
     private final Runnable closed;
     private volatile RecordingStatus status = new RecordingStatus.Active();
@@ -106,9 +107,7 @@ public final class Recording implements SampleSource, AutoCloseable {
 
     @Override
     public AutoCloseable onSamples(SampleListener listener) {
-        Objects.requireNonNull(listener, "listener");
-        listeners.add(listener);
-        return () -> listeners.remove(listener);
+        return Registration.add(listeners, listener);
     }
 
     /// Tells `listener` each time the status changes, on whichever thread
@@ -116,9 +115,7 @@ public final class Recording implements SampleSource, AutoCloseable {
     ///
     /// @return what removes the listener
     public AutoCloseable onStatus(Consumer<? super RecordingStatus> listener) {
-        Objects.requireNonNull(listener, "listener");
-        statusListeners.add(listener);
-        return () -> statusListeners.remove(listener);
+        return Registration.add(statusListeners, listener);
     }
 
     /// Copies as many whole frames as fit in `into`, oldest first, out of what
@@ -218,9 +215,9 @@ public final class Recording implements SampleSource, AutoCloseable {
         }
         ring.write(block, frames);
         var sample = new SampleBlock(block, spec.format(), frames, at, System.nanoTime());
-        for (var listener : listeners) {
+        for (var entry : listeners) {
             try {
-                listener.onSamples(sample);
+                entry.listener().onSamples(sample);
             } catch (RuntimeException e) {
                 LOG.warn("a sample listener failed", e);
             }
@@ -246,9 +243,9 @@ public final class Recording implements SampleSource, AutoCloseable {
 
     private void change(RecordingStatus next) {
         status = next;
-        for (var listener : statusListeners) {
+        for (var entry : statusListeners) {
             try {
-                listener.accept(next);
+                entry.listener().accept(next);
             } catch (RuntimeException e) {
                 LOG.warn("a status listener failed", e);
             }

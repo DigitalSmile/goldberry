@@ -2,7 +2,6 @@ package dev.goldberry.bind.runtime;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 import java.util.function.Consumer;
 
 import org.jspecify.annotations.Nullable;
@@ -11,12 +10,14 @@ import dev.goldberry.bind.Model;
 import dev.goldberry.bind.Observable;
 import dev.goldberry.bind.Property;
 import dev.goldberry.bind.Subscription;
+import dev.goldberry.bind.internal.NotificationQueue;
+import dev.goldberry.bind.internal.Registration;
 import dev.goldberry.bind.registry.BindingRegistry;
 
 /// The listeners of one woven model, one slot per `@Bind` field.
 ///
 /// A model woven by the toolkit ([Model]) keeps exactly one of these, and every
-/// rewritten field write ends in a [#fire] on the slot that field was given. It
+/// rewritten field write ends in a [#changed] on the slot that field was given. It
 /// is the whole of the "raw field behaves like a [Property]" trick: the cell is
 /// the field itself — already there, already the right type, already the thing
 /// the author's own code reads and writes — and this is only the part a plain
@@ -42,8 +43,10 @@ import dev.goldberry.bind.registry.BindingRegistry;
 /// [What it does](https://goldberry.dev/docs/ahead-of-time-binding.html#what-it-does).
 public final class FieldListeners {
 
+    private final NotificationQueue changes = new NotificationQueue();
+
     /// One list per woven field, allocated when something first subscribes.
-    private final @Nullable List<Consumer<Object>>[] slots;
+    private final @Nullable List<Registration<Consumer<@Nullable Object>>>[] slots;
 
     /// One [BoundField] per woven field, created the first time a path is
     /// resolved and kept.
@@ -58,18 +61,15 @@ public final class FieldListeners {
 
     /// Listeners waiting to be told a frame is wanted.
     ///
-    /// Called from the setter of a field the weaver saw declared `@Bind` without
-    /// `repaint = false`. **Which fields ask is decided in the build**, so a value
-    /// nothing displays costs not a branch here but an instruction that is not
-    /// there.
-    private @Nullable List<Runnable> repaint;
+    /// A field asks for a frame unless declared with `repaint = false`.
+    private @Nullable List<Registration<Runnable>> repaint;
 
     /// Listeners for a change to a field declared `@Bind(restyle = true)`.
     ///
     /// Separate from [#repaint] because a restyle is much more expensive than
     /// a repaint — every resolved style is thrown away — and the common case is a
     /// change that moves no rule at all.
-    private @Nullable List<Runnable> restyle;
+    private @Nullable List<Registration<Runnable>> restyle;
 
     /// A store for a model with `fields` woven `@Bind` fields.
     ///
@@ -81,7 +81,7 @@ public final class FieldListeners {
         }
         // A wildcard array is reifiable, so this is the one array creation that
         // needs a cast rather than a raw type.
-        this.slots = (@Nullable List<Consumer<Object>>[]) new List<?>[fields];
+        this.slots = (@Nullable List<Registration<Consumer<@Nullable Object>>>[]) new List<?>[fields];
         this.views = new Observable<?>[fields];
     }
 
@@ -109,66 +109,25 @@ public final class FieldListeners {
     /// Fired once per *change*, not once per write: a write that assigns the
     /// value already there notifies nobody, here as everywhere.
     public Subscription onRepaint(Runnable listener) {
-        Objects.requireNonNull(listener, "listener");
         if (repaint == null) {
             repaint = new ArrayList<>(2);
         }
-        // The list, not the field, for the subscription to hold: made once and
-        // never replaced, so the two are the same list.
-        var listeners = repaint;
-        listeners.add(listener);
-        return new Subscription() {
-
-            private boolean closed;
-
-            @Override
-            public void close() {
-                if (!closed) {
-                    closed = true;
-                    listeners.remove(listener);
-                }
-            }
-        };
+        return Registration.add(repaint, listener);
     }
 
     /// Registers `listener`, called after a `@Bind(restyle = true)` field
     /// changes.
     public Subscription onRestyle(Runnable listener) {
-        Objects.requireNonNull(listener, "listener");
         if (restyle == null) {
             restyle = new ArrayList<>(1);
         }
-        // The list, not the field, for the subscription to hold: made once and
-        // never replaced, so the two are the same list.
-        var listeners = restyle;
-        listeners.add(listener);
-        return new Subscription() {
-
-            private boolean closed;
-
-            @Override
-            public void close() {
-                if (!closed) {
-                    closed = true;
-                    listeners.remove(listener);
-                }
-            }
-        };
+        return Registration.add(restyle, listener);
     }
 
-    /// Notifies the restyle listeners.
-    ///
-    /// Called from the setter of a field the weaver saw declared
-    /// `@Bind(restyle = true)`, before [#fire] tells anybody else — so a window
-    /// has dropped its resolved styles by the time the frame it is about to be
-    /// asked for is built.
+    /// Notifies the restyle listeners. Earlier woven setters call this before [#fire].
     public void restyled() {
-        if (restyle == null || restyle.isEmpty()) {
-            return;
-        }
-        for (var listener : List.copyOf(restyle)) {
-            listener.run();
-        }
+        changes.enqueue(restyle, Runnable::run);
+        changes.deliver();
     }
 
     /// How many fields this store has slots for — the weaver's count, which a
@@ -186,62 +145,43 @@ public final class FieldListeners {
     /// being built.
     @SuppressWarnings("unchecked")
     public Subscription subscribe(int field, Consumer<?> listener) {
-        Objects.requireNonNull(listener, "listener");
-        var typed = (Consumer<Object>) listener;
+        var typed = (Consumer<@Nullable Object>) listener;
         var list = slots[field];
         if (list == null) {
             list = new ArrayList<>(2);
             slots[field] = list;
         }
-        list.add(typed);
-        var target = list;
-        return new Subscription() {
-
-            private boolean closed;
-
-            @Override
-            public void close() {
-                if (!closed) {
-                    closed = true;
-                    target.remove(typed);
-                }
-            }
-        };
+        return Registration.add(list, typed);
     }
 
-    /// Notifies one field's listeners.
-    ///
-    /// Called from the setter the weaver synthesised, **after** the field has
-    /// been written and only when the value actually changed — the comparison
-    /// happens in the generated setter, where the field's real type is known and
-    /// an `int` can be compared as an `int` rather than boxed to be asked.
+    /// Notifies one field's listeners without asking for a restyle or a frame.
+    public void fire(int field, @Nullable Object value) {
+        changed(field, value, false, false);
+    }
+
+    /// Reports a changed value after the field has been written. Captures
+    /// restyle, field and repaint listeners together, in that order.
     ///
     /// Listeners are notified over a snapshot, so one that unsubscribes — or
     /// subscribes — while being called does not disturb the notification in
-    /// progress. This is [Property#set]'s rule, and it has to be the same one:
-    /// the two are the same binding seen from two sides.
-    public void fire(int field, Object value) {
-        var list = slots[field];
-        if (list == null || list.isEmpty()) {
-            return;
+    /// progress. As with [Property#set], a nested write updates the value
+    /// immediately and delivers its snapshot after earlier notifications.
+    public void changed(int field, @Nullable Object value, boolean needsRestyle, boolean needsRepaint) {
+        var listeners = slots[field];
+        if (needsRestyle) {
+            changes.enqueue(restyle, Runnable::run);
         }
-        for (var listener : List.copyOf(list)) {
-            listener.accept(value);
+        changes.enqueue(listeners, listener -> listener.accept(value));
+        if (needsRepaint) {
+            changes.enqueue(repaint, Runnable::run);
         }
+        changes.deliver();
     }
 
-    /// Asks for a frame.
-    ///
-    /// Called from the setter of a field that was not declared
-    /// `@Bind(repaint = false)`, after [#fire] — so whatever a widget does with
-    /// the new value has already happened when the window is asked to draw it.
+    /// Asks for a frame. Earlier woven setters call this after [#fire].
     public void repainted() {
-        if (repaint == null || repaint.isEmpty()) {
-            return;
-        }
-        for (var listener : List.copyOf(repaint)) {
-            listener.run();
-        }
+        changes.enqueue(repaint, Runnable::run);
+        changes.deliver();
     }
 
     /// How many listeners one field has.

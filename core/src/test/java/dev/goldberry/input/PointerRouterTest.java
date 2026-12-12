@@ -491,16 +491,19 @@ class PointerRouterTest {
         /// requires: a state that unsubscribes in `dispose()` and a caller that
         /// unsubscribes itself must not fight.
         @Test
-        @DisplayName("closing twice is harmless")
+        @DisplayName("closing twice leaves a duplicate registration in its original position")
         void closingTwice() {
             var told = new ArrayList<String>();
-            var only = router.onPointingChanged(() -> told.add("x"));
+            Runnable repeated = () -> told.add("first");
+            router.onPointingChanged(repeated);
+            router.onPointingChanged(() -> told.add("second"));
+            var last = router.onPointingChanged(repeated);
 
-            only.close();
-            only.close();
+            last.close();
+            last.close();
             router.pointerMoved(30, 30);
 
-            assertEquals(List.of(), told);
+            assertEquals(List.of("first", "second"), told);
         }
 
         /// The reason the list is copy-on-write, and it is not threads: a

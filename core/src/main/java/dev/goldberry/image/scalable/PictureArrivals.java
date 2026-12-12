@@ -1,11 +1,11 @@
 package dev.goldberry.image.scalable;
 
 import java.util.List;
-import java.util.Objects;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicLong;
 
 import dev.goldberry.bind.Subscription;
+import dev.goldberry.bind.internal.Registration;
 
 /// How many pictures have arrived since the process started, and who is told
 /// when one more does: a picture a stylesheet named, decoded, or a raster of a
@@ -18,7 +18,7 @@ public final class PictureArrivals {
 
     private static final AtomicLong GENERATION = new AtomicLong();
 
-    private static final List<Runnable> LISTENERS = new CopyOnWriteArrayList<>();
+    private static final List<Registration<Runnable>> LISTENERS = new CopyOnWriteArrayList<>();
 
     private PictureArrivals() {}
 
@@ -31,17 +31,13 @@ public final class PictureArrivals {
     /// on the calling thread.
     public static void arrived() {
         GENERATION.incrementAndGet();
-        for (var listener : LISTENERS) {
-            listener.run();
+        for (var entry : LISTENERS) {
+            entry.listener().run();
         }
     }
 
     /// Runs `listener` on every arrival, until the answer is closed.
     public static Subscription onArrival(Runnable listener) {
-        Objects.requireNonNull(listener, "listener");
-        LISTENERS.add(listener);
-        return () -> {
-            var _ = LISTENERS.remove(listener);
-        };
+        return Registration.add(LISTENERS, listener);
     }
 }

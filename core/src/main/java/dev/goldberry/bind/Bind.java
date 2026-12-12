@@ -104,7 +104,7 @@ public @interface Bind {
     /// the byte count nothing shows, and a switch on the class would have to be
     /// wrong about one of them.
     ///
-    /// Decided in the **build**: a field that does not ask has no call to emit,
-    /// so it costs an instruction that is not there rather than a branch that is.
+    /// The woven setter passes this flag with the changed value, so the
+    /// model can deliver all notifications for one write in order.
     boolean repaint() default true;
 }

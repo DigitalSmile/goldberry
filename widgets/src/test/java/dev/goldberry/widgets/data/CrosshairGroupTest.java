@@ -57,7 +57,11 @@ class CrosshairGroupTest {
         var group = new CrosshairGroup();
         var heard = new int[1];
 
-        var subscription = group.subscribe(() -> heard[0]++);
+        Runnable listener = () -> heard[0]++;
+        var first = group.subscribe(listener);
+        var subscription = group.subscribe(listener);
+        first.close();
+        first.close();
         group.hover(3);
         group.hover(3);
         group.hover(4);

@@ -17,6 +17,7 @@ import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.LockSupport;
 import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -214,12 +215,16 @@ class CamerasTest {
 
     @Test
     @DisplayName("lose a camera that is unplugged, or that stops, and tell the change")
-    void unplugged() {
+    void unplugged() throws Exception {
         backend.devices.add(FakeCameraBackend.camera(3, "Cam", CameraPosition.UNKNOWN, VGA));
         backend.devices.add(FakeCameraBackend.camera(4, "Other", CameraPosition.UNKNOWN, VGA));
         try (var cameras = new Cameras(backend)) {
             var changes = new ArrayList<CameraChange>();
-            cameras.onChange(changes::add);
+            Consumer<CameraChange> listener = changes::add;
+            var duplicate = cameras.onChange(listener);
+            cameras.onChange(listener);
+            duplicate.close();
+            duplicate.close();
             var first = cameras.open(backend.devices.getFirst(), CameraSpec.PREVIEW);
             var second = cameras.open(backend.devices.get(1), CameraSpec.PREVIEW);
             backend.raise(new DeviceEvent.Removed(3));

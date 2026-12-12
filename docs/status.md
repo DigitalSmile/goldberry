@@ -76,6 +76,11 @@ decisions.
   writing classes.
   [ADR-0795](snapshot/adr/0795-the-weaver-checks-incremental-setter-calls.md) ·
   [Verification](verification.md#hosted-archives-and-bytecode-weaving)
+- **Notifications and subscriptions.** Nested writes queue their own
+  listener snapshots. Closing a subscription removes only that registration.
+  Invalid imports leave the personal dictionary and its revision unchanged.
+  [ADR-0796](snapshot/adr/0796-listeners-follow-registration-and-write-order.md) ·
+  [Verification](verification.md#notifications-subscriptions-and-dictionary-imports)
 - **TeX formulas.** `goldberry-math` provides `math-view` and inline formulas
   in opt-in Markdown. Showcase's Markdown screen exercises both forms.
   [Guide draft](snapshot/math.md) · [Verification](verification.md#tex-formulas-and-markdown)

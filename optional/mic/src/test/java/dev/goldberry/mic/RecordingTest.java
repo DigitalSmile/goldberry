@@ -17,6 +17,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.LockSupport;
 import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -25,6 +26,7 @@ import org.junit.jupiter.api.Timeout;
 import dev.goldberry.mic.backend.CaptureDevice;
 import dev.goldberry.mic.backend.DeviceEvent;
 import dev.goldberry.mic.source.SampleFormat;
+import dev.goldberry.mic.source.SampleListener;
 
 /// A recording over the fake backend: blocks in order and whole, the pull
 /// buffer beside them, pause and resume, loss and close. The capture thread
@@ -77,12 +79,18 @@ class RecordingTest {
 
     @Test
     @DisplayName("changing one listener's view leaves both blocks intact for the next listener and the pull buffer")
-    void independentSampleViews() throws InterruptedException {
+    void independentSampleViews() throws Exception {
         var backend = new FakeBackend();
         try (var microphones = new Microphones(backend);
                 var recording = microphones.record(new RecordingSpec(STEREO, 2, RecordingSpec.BUFFER))) {
             var heard = new CopyOnWriteArrayList<Integer>();
             var delivered = new CountDownLatch(2);
+            var positions = new CopyOnWriteArrayList<Long>();
+            SampleListener listener = block -> positions.add(block.position());
+            var first = recording.onSamples(listener);
+            recording.onSamples(listener);
+            first.close();
+            first.close();
             recording.onSamples(block -> block.samples().limit(1).get());
             recording.onSamples(block -> {
                 heard.add(block.samples().remaining());
@@ -91,6 +99,7 @@ class RecordingTest {
             var samples = ramp(8);
             backend.opened.getFirst().feed(samples);
             delivered.await();
+            assertEquals(List.of(0L, 2L), positions);
             assertEquals(List.of(4, 4), heard);
             var into = FloatBuffer.allocate(8);
             assertEquals(4, recording.read(into));
@@ -120,12 +129,16 @@ class RecordingTest {
 
     @Test
     @DisplayName("pauses and resumes the device, telling the status listeners each time")
-    void pauseAndResume() {
+    void pauseAndResume() throws Exception {
         var backend = new FakeBackend();
         try (var microphones = new Microphones(backend);
                 var recording = microphones.record(RecordingSpec.voice())) {
             var statuses = new CopyOnWriteArrayList<RecordingStatus>();
-            recording.onStatus(statuses::add);
+            Consumer<RecordingStatus> listener = statuses::add;
+            var first = recording.onStatus(listener);
+            recording.onStatus(listener);
+            first.close();
+            first.close();
             recording.pause();
             recording.pause();
             recording.resume();

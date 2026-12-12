@@ -11,6 +11,7 @@ import java.util.function.Consumer;
 
 import org.slf4j.Logger;
 
+import dev.goldberry.bind.internal.Registration;
 import dev.goldberry.camera.backend.CameraBackend;
 import dev.goldberry.camera.backend.CameraLostException;
 import dev.goldberry.camera.backend.DeviceEvent;
@@ -44,7 +45,7 @@ public final class Cameras implements AutoCloseable {
     private final AutoCloseable watch;
     private final Map<Integer, CameraInfo> known = new ConcurrentHashMap<>();
     private final Set<DeviceCamera> opened = ConcurrentHashMap.newKeySet();
-    private final List<Consumer<? super CameraChange>> listeners = new CopyOnWriteArrayList<>();
+    private final List<Registration<Consumer<? super CameraChange>>> listeners = new CopyOnWriteArrayList<>();
     private boolean closed;
 
     Cameras(CameraBackend backend) {
@@ -98,9 +99,7 @@ public final class Cameras implements AutoCloseable {
     ///
     /// @return what removes the listener
     public AutoCloseable onChange(Consumer<? super CameraChange> listener) {
-        Objects.requireNonNull(listener, "listener");
-        listeners.add(listener);
-        return () -> listeners.remove(listener);
+        return Registration.add(listeners, listener);
     }
 
     /// Opens the [#preferred()] camera.
@@ -213,9 +212,9 @@ public final class Cameras implements AutoCloseable {
     }
 
     private void tell(CameraChange change) {
-        for (var listener : listeners) {
+        for (var entry : listeners) {
             try {
-                listener.accept(change);
+                entry.listener().accept(change);
             } catch (RuntimeException e) {
                 LOG.warn("a camera listener failed", e);
             }

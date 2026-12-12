@@ -157,6 +157,12 @@ module dev.goldberry.core {
     // have to be able to name what they call.
     exports dev.goldberry.bind.registry;
     exports dev.goldberry.bind.runtime;
+    // Listener registrations are shared only by the toolkit's event sources.
+    exports dev.goldberry.bind.internal to
+            dev.goldberry.widgets,
+            dev.goldberry.media,
+            dev.goldberry.camera,
+            dev.goldberry.mic;
 
     // The flexbox vocabulary a `Box` and a `ComputedStyle` are written in. Its
     // own package rather than part of `css` or `paint`, because both of those

@@ -8,6 +8,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 
 import org.slf4j.Logger;
 
+import dev.goldberry.bind.internal.Registration;
 import dev.goldberry.log.Logs;
 
 /// A [SampleSource] that makes its samples from a [Signal], and delivers them
@@ -27,7 +28,7 @@ public final class SyntheticSource implements SampleSource {
 
     private final SampleFormat format;
     private final int blockFrames;
-    private final List<SampleListener> listeners = new CopyOnWriteArrayList<>();
+    private final List<Registration<SampleListener>> listeners = new CopyOnWriteArrayList<>();
     private final float[] block;
     private volatile Signal signal;
     private long position;
@@ -59,9 +60,7 @@ public final class SyntheticSource implements SampleSource {
 
     @Override
     public AutoCloseable onSamples(SampleListener listener) {
-        Objects.requireNonNull(listener, "listener");
-        listeners.add(listener);
-        return () -> listeners.remove(listener);
+        return Registration.add(listeners, listener);
     }
 
     /// Plays `signal` from the next block on, without starting it over.
@@ -99,9 +98,9 @@ public final class SyntheticSource implements SampleSource {
         var view = FloatBuffer.wrap(block).asReadOnlyBuffer();
         var sample = new SampleBlock(view, format, blockFrames, position, nanoTime);
         position += blockFrames;
-        for (var listener : listeners) {
+        for (var entry : listeners) {
             try {
-                listener.onSamples(sample);
+                entry.listener().onSamples(sample);
             } catch (RuntimeException e) {
                 LOG.warn("a sample listener failed", e);
             }
