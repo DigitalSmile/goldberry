@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test;
 import dev.goldberry.css.Theme;
 import dev.goldberry.input.event.KeyEvent;
 import dev.goldberry.input.event.PointerEvent;
+import dev.goldberry.input.event.TextEvent;
 import dev.goldberry.input.hit.Extent;
 import dev.goldberry.input.key.Key;
 import dev.goldberry.input.key.Mod;
@@ -117,6 +118,52 @@ class TextAreaScrollbarTest {
 
         assertTrue(state(tree).scrolledBy() > 0);
         assertEquals(state(tree).scrolledBy(), bar(tree).offset(), 0.001);
+    }
+
+    @Test
+    @DisplayName("a focused area keeps the wheel position until the caret moves")
+    void wheelPausesCaretTracking() {
+        var tree = mounted(new TextArea(lines(40), null).rows(3, 4));
+        box(tree).onFocusChanged(true, true);
+        render(tree);
+        var bottom = state(tree).scrolledBy();
+        var before = box(tree).edit();
+
+        var event = PointerEvent.wheel(10, 10, 0, -1, null);
+        event.localTo(new PointerEvent.Local(10, 10, 240, 100));
+        box(tree).onPointer(event);
+        var scrolled = state(tree).scrolledBy();
+        assertTrue(scrolled < bottom);
+        render(tree);
+        assertEquals(before, box(tree).edit());
+        assertEquals(scrolled, state(tree).scrolledBy(), 0.001);
+        assertEquals(scrolled, bar(tree).offset(), 0.001);
+
+        box(tree).onKey(new KeyEvent(KeyEvent.Kind.PRESSED, Key.LEFT, Modifiers.NONE, false, null));
+        render(tree);
+        assertEquals(bottom, state(tree).scrolledBy(), 0.001);
+    }
+
+    @Test
+    @DisplayName("typing and undo bring the caret back after scrolling with the thumb")
+    void thumbPausesCaretTracking() {
+        var tree = mounted(new TextArea(lines(40), null).rows(3, 4));
+        box(tree).onFocusChanged(true, true);
+        render(tree);
+        var bottom = state(tree).scrolledBy();
+
+        bar(tree).onScroll().accept(0);
+        render(tree);
+        assertEquals(0, state(tree).scrolledBy(), 0.001);
+        box(tree).onText(new TextEvent("!", null));
+        render(tree);
+        assertEquals(bottom, state(tree).scrolledBy(), 0.001);
+
+        bar(tree).onScroll().accept(0);
+        render(tree);
+        assertTrue(state(tree).undo());
+        render(tree);
+        assertEquals(bottom, state(tree).scrolledBy(), 0.001);
     }
 
     @Test

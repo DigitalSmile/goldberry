@@ -1,6 +1,8 @@
 package dev.goldberry.text.edit;
 
 import java.text.BreakIterator;
+import java.text.StringCharacterIterator;
+import java.util.Locale;
 import java.util.Objects;
 
 /// A string being edited, and where the caret and the selection are in it.
@@ -34,9 +36,8 @@ import java.util.Objects;
 /// written as `e` plus a combining accent deletes both, and `Left` never lands
 /// between the halves of a surrogate pair. Word movement uses the word instance
 /// in the root locale, so `Ctrl+Left` does the same thing on every machine.
-/// Offsets that arrive from outside — a click, an application setting a value —
-/// are snapped to the nearest legal position rather than refused, because they
-/// come from geometry and geometry has no opinion about clusters.
+/// Both offsets are clamped to the text. An offset inside a grapheme moves
+/// to its start. Word commands expand their ranges to whole graphemes.
 ///
 /// Read more: [Selection and editing](https://goldberry.dev/docs/guide/text.html#selection-and-editing).
 ///
@@ -48,10 +49,10 @@ public record TextEdit(String text, int anchor, int caret) {
     /// An empty field.
     public static final TextEdit EMPTY = new TextEdit("", 0, 0);
 
-    public TextEdit {
-        Objects.requireNonNull(text, "text");
-        anchor = Math.clamp(anchor, 0, text.length());
-        caret = Math.clamp(caret, 0, text.length());
+    public TextEdit(String text, int anchor, int caret) {
+        this.text = Objects.requireNonNull(text, "text");
+        this.anchor = snap(text, anchor, false);
+        this.caret = caret == anchor ? this.anchor : snap(text, caret, false);
     }
 
     /// `text` with the caret at its end and nothing selected — a field that has
@@ -112,14 +113,13 @@ public record TextEdit(String text, int anchor, int caret) {
 
     // --- moving ---------------------------------------------------------------
 
-    /// The caret at `offset`, snapped to the nearest legal position.
+    /// The caret at `offset`, snapped back to the start of a grapheme if needed.
     ///
     /// @param extend whether this extends the selection (`Shift` is held) or
     ///               collapses it — which is the whole difference between a click
     ///               and a shift-click, and between `Left` and `Shift+Left`
     public TextEdit caretTo(int offset, boolean extend) {
-        var target = snap(Math.clamp(offset, 0, text.length()));
-        return new TextEdit(text, extend ? anchor : target, target);
+        return new TextEdit(text, extend ? anchor : offset, offset);
     }
 
     /// One position left. Collapses a selection to its **start** when not
@@ -233,7 +233,7 @@ public record TextEdit(String text, int anchor, int caret) {
         if (to == BreakIterator.DONE) {
             to = text.length();
         }
-        return new TextEdit(text, from, to);
+        return new TextEdit(text, from, snap(text, to, true));
     }
 
     // --- editing --------------------------------------------------------------
@@ -306,10 +306,7 @@ public record TextEdit(String text, int anchor, int caret) {
         if (replacement.equals(text)) {
             return this;
         }
-        var edit = new TextEdit(replacement, anchor, caret);
-        // Clamping in the constructor can land on an illegal position when the
-        // new text ends inside a cluster, so snap after rather than trusting it.
-        return new TextEdit(replacement, edit.snap(edit.anchor), edit.snap(edit.caret));
+        return new TextEdit(replacement, anchor, caret);
     }
 
     private TextEdit deleteBetween(int from, int to) {
@@ -322,30 +319,33 @@ public record TextEdit(String text, int anchor, int caret) {
 
     // --- boundaries -----------------------------------------------------------
 
-    /// `offset` if a caret may sit there, otherwise the legal position before it.
-    ///
-    /// Before rather than after, so a caret snapped out of a cluster does not step
-    /// over a character the user can see.
-    private int snap(int offset) {
+    private static int snap(String text, int offset, boolean forward) {
+        if (offset <= 0 || offset >= text.length()) {
+            return Math.clamp(offset, 0, text.length());
+        }
+        // CRLF is the only pair of ASCII characters that can share a grapheme.
+        char before = text.charAt(offset - 1);
+        if (before < 128 && before != '\r' && text.charAt(offset) < 128) {
+            return offset;
+        }
+        // The JDK indexes every grapheme in the supplied text. A line feed ends a cluster.
+        int start = text.lastIndexOf('\n', offset - 1) + 1;
+        int newline = text.indexOf('\n', offset);
+        int end = newline < 0 ? text.length() : newline + 1;
         var graphemes = BreakIterator.getCharacterInstance();
-        graphemes.setText(text);
+        graphemes.setText(new StringCharacterIterator(text, start, end, start));
         if (graphemes.isBoundary(offset)) {
             return offset;
         }
-        return boundaryOrStart(graphemes.preceding(offset));
+        return forward ? graphemes.following(offset) : graphemes.preceding(offset);
     }
 
     private int nextPosition(int offset) {
-        var graphemes = BreakIterator.getCharacterInstance();
-        graphemes.setText(text);
-        var next = graphemes.following(offset);
-        return next == BreakIterator.DONE ? text.length() : next;
+        return snap(text, offset + 1, true);
     }
 
     private int previousPosition(int offset) {
-        var graphemes = BreakIterator.getCharacterInstance();
-        graphemes.setText(text);
-        return boundaryOrStart(graphemes.preceding(offset));
+        return snap(text, offset - 1, false);
     }
 
     /// The start of the word before `offset`.
@@ -364,7 +364,7 @@ public record TextEdit(String text, int anchor, int caret) {
             return 0;
         }
         var words = words();
-        return boundaryOrStart(words.preceding(at));
+        return snap(text, boundaryOrStart(words.preceding(at)), false);
     }
 
     /// Past the end of the word after `offset`, whitespace included.
@@ -376,14 +376,16 @@ public record TextEdit(String text, int anchor, int caret) {
             return text.length();
         }
         var words = words();
-        var at = words.following(offset);
-        if (at == BreakIterator.DONE) {
+        var boundary = words.following(offset);
+        if (boundary == BreakIterator.DONE) {
             return text.length();
         }
+        var end = snap(text, boundary, true);
+        var at = end;
         while (at < text.length() && Character.isWhitespace(text.charAt(at))) {
             at++;
         }
-        return at;
+        return at == end ? end : snap(text, at, true);
     }
 
     private BreakIterator words() {
@@ -391,7 +393,7 @@ public record TextEdit(String text, int anchor, int caret) {
         // Ctrl+Left does, and a field's keyboard behaviour changing with the
         // machine's locale is the kind of difference nobody can reproduce. The
         // same argument `hud` makes for formatting its numbers in the root locale.
-        var words = BreakIterator.getWordInstance(java.util.Locale.ROOT);
+        var words = BreakIterator.getWordInstance(Locale.ROOT);
         words.setText(text);
         return words;
     }

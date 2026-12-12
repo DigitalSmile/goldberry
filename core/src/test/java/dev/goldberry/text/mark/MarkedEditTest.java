@@ -39,6 +39,17 @@ class MarkedEditTest {
         return edit;
     }
 
+    @Test
+    @DisplayName("removing the gap between two regional indicators keeps both halves of the flag")
+    void joiningGraphemes() {
+        var text = MarkedText.of("🇩 🇪").mark(0, 2, BOLD);
+        var after = new MarkedEdit(text, 2, 2, null).delete();
+        assertEquals("🇩🇪", after.text());
+        assertEquals(text.marks(), after.value().marks());
+        assertEquals(0, after.caret());
+        assertEquals(after, new MarkedEdit(text, 3, 3, null).backspace());
+    }
+
     @Nested
     @DisplayName("typing")
     class Typing {

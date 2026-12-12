@@ -7,9 +7,9 @@ Resolved entries move to [Answered](#answered).
 ## December 12 audit
 
 The [audit tracker](ponytail-audit.md#progress) lists the open findings and
-completed batches. Next are findings 29–31 on caret positions, word edits
-and manual scrolling in a focused text area.
-[Completed checks](verification.md#dates-times-and-option-selection)
+completed batches. Next are findings 32–38 on range separators, code fields,
+time precision, validation, free text and knob steps.
+[Completed checks](verification.md#unicode-editing-and-text-area-scrolling)
 
 ## Downstream gaps
 
@@ -138,6 +138,11 @@ out of it is usually worth more than the fact that it is fixed.
   and both range endpoints. Default formats retain the century and reject
   impossible dates and times. Typing a disabled option cannot select it.
   [Verification](verification.md#dates-times-and-option-selection)
+
+- **December 12 audit, findings 29–31.** Initial selections and word edits
+  preserve whole characters. Scrolling a focused text area keeps the chosen
+  view until the next caret move or edit.
+  [Verification](verification.md#unicode-editing-and-text-area-scrolling)
 
 - **Gradle plugin publication rehearsal.** Both marker POMs select one
   versioned implementation jar with its sources and Javadoc. The rehearsal

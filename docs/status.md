@@ -56,6 +56,11 @@ decisions.
   [Audit progress](ponytail-audit.md#progress) ·
   [ADR-0792](snapshot/adr/0792-pickers-validate-the-displayed-value.md) ·
   [Verification](verification.md#dates-times-and-option-selection)
+- **Unicode editing and text area scrolling.** Plain and rich text keep
+  whole characters when placing a selection or deleting a word. A focused
+  text area keeps its position after a wheel or scrollbar movement.
+  [ADR-0793](snapshot/adr/0793-word-edits-preserve-whole-graphemes.md) ·
+  [Verification](verification.md#unicode-editing-and-text-area-scrolling)
 - **TeX formulas.** `goldberry-math` provides `math-view` and inline formulas
   in opt-in Markdown. Showcase's Markdown screen exercises both forms.
   [Guide draft](snapshot/math.md) · [Verification](verification.md#tex-formulas-and-markdown)

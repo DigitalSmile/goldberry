@@ -8,6 +8,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /// The editing model a text field is built on, with no widget, no font and no
 /// window.
@@ -225,6 +227,47 @@ class TextEditTest {
     @Nested
     @DisplayName("graphemes")
     class Graphemes {
+
+        @Test
+        @DisplayName("both initial offsets snap back to whole characters and keep selection direction")
+        void initialOffsets() {
+            assertEquals("", new TextEdit("🥐", 1, 1).delete().text());
+
+            var reversed = new TextEdit("a🥐e\u0301z", 4, 2);
+            assertEquals(3, reversed.anchor());
+            assertEquals(1, reversed.caret());
+            assertEquals("🥐", reversed.selectedText());
+            assertEquals("abe\u0301z", reversed.insert("b").text());
+        }
+
+        @Test
+        @DisplayName("a line break and the adjacent graphemes each take one step")
+        void lineBoundaries() {
+            var edit = TextEdit.atStart("a\r\ne\u0301").right(false);
+            assertEquals(1, edit.caret());
+            assertEquals(3, edit.right(false).caret());
+            assertEquals(5, edit.right(false).right(false).caret());
+            assertEquals("ae\u0301", edit.delete().text());
+            assertEquals(3, edit.toEnd(false).left(false).caret());
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"🇩🇪", "👩‍💻", "👋🏽"})
+        @DisplayName("word movement, deletion and double-click keep a whole emoji")
+        void wholeWord(String emoji) {
+            assertEquals("", TextEdit.of(emoji).deleteWordBefore().text());
+            assertEquals("", TextEdit.atStart(emoji).deleteWordAfter().text());
+            var text = "a " + emoji + " b";
+            var before = new TextEdit(text, 2, 2);
+            var after = before.wordRight(false);
+            assertEquals(text.length() - 1, after.caret());
+            assertEquals(before, after.wordLeft(false));
+            assertEquals("a b", before.deleteWordAfter().text());
+            assertEquals("a b", after.deleteWordBefore().text());
+            for (int offset = 2; offset < 2 + emoji.length(); offset++) {
+                assertEquals(emoji, before.wordAt(offset).selectedText(), "offset " + offset);
+            }
+        }
 
         @Test
         @DisplayName("backspace deletes a whole combining sequence")

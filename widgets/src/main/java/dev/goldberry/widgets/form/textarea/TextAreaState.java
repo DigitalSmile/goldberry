@@ -79,18 +79,8 @@ final class TextAreaState extends State<TextArea> implements AreaEditor, TextCom
     /// rather than a `scroll` around it.
     private final EdgeScroll edge = new EdgeScroll();
 
-    /// Whether the caret is worth chasing yet.
-    ///
-    /// **False until somebody touches this control**, and the reason is what a
-    /// `text-area` holding a *document* looks like without it. [TextEdit#of] puts
-    /// the caret at the end of the text it is given — right for a field somebody is
-    /// about to type into — and [#laidOut] keeps the caret's line in view, so an
-    /// area opened on a hundred-line note showed its **last** line and a reader had
-    /// to scroll up to find the beginning.
-    ///
-    /// A press, a key or the focus arriving sets it, which is exactly when the
-    /// caret becomes something the reader is looking for. Until then the content
-    /// starts where the content starts.
+    /// A document opens at the top. Focus, edits and caret moves bring the
+    /// caret into view until the reader scrolls the text by hand.
     private boolean caretMatters;
 
     /// The x a run of `Up`/`Down` is trying to stay at, or `NaN` for "no run in
@@ -261,9 +251,6 @@ final class TextAreaState extends State<TextArea> implements AreaEditor, TextCom
         }
         var before = edit;
         edit = pushed;
-        // The application moved the caret, so the content follows it -- the same
-        // rule a keystroke gets (see [#caretMatters]).
-        caretMatters = true;
         if (!before.text().equals(pushed.text())) {
             // Recorded, so `Ctrl+Z` undoes a shortcut as it undoes a keystroke --
             // an application's `**` is an edit and belongs in the same history.
@@ -275,7 +262,7 @@ final class TextAreaState extends State<TextArea> implements AreaEditor, TextCom
         // during a rebuild. What a bound model holds stays the application's, and
         // [#follow] keeps comparing against what it last offered.
         preferredColumn = Double.NaN;
-        solid();
+        revealCaret();
     }
 
     /// What it holds, for a test.
@@ -416,7 +403,7 @@ final class TextAreaState extends State<TextArea> implements AreaEditor, TextCom
             return !text.isEmpty();
         }
         setState(() -> preedit.set(text, caret, clauseStart, clauseLength));
-        solid();
+        revealCaret();
         return true;
     }
 
@@ -621,26 +608,14 @@ final class TextAreaState extends State<TextArea> implements AreaEditor, TextCom
 
     @Override
     public boolean scrollByLines(double lines) {
-        var maximum = maximumScroll();
-        if (maximum <= 0) {
-            // Nothing to scroll. Reported so the wheel is *not* consumed and the
-            // page behind this keeps it — a control that swallowed every wheel
-            // would trap the scroll the moment the pointer crossed it.
-            return false;
-        }
         // A line of *this* control's text, which is why the conversion is here
         // and not at the caller: a `mono` area at 13px and a body one at 15px
         // move different distances for the same turn of the wheel, and both of
         // them move a line at a time.
         var lineHeight = document == null ? 0 : document.font().lineHeight();
-        if (lineHeight <= 0) {
+        if (lineHeight <= 0 || !scrollTo(scrollOffset + lines * lineHeight)) {
             return false;
         }
-        var next = Math.clamp(scrollOffset + lines * lineHeight, 0, maximum);
-        if (next == scrollOffset) {
-            return false;
-        }
-        setState(() -> scrollOffset = next);
         if (edge.isHeld()) {
             // A wheel mid-drag moved the text under a pointer that did not move, and
             // the selection follows what arrived — at the wheel's pace, which is the
@@ -652,18 +627,13 @@ final class TextAreaState extends State<TextArea> implements AreaEditor, TextCom
 
     @Override
     public void focusChanged(boolean gained, boolean fromKeyboard) {
-        if (gained) {
-            // From here on the caret is what the reader is looking for, so the
-            // content follows it.
-            caretMatters = true;
-        }
         setState(() -> focused = gained);
         if (gained) {
             // **Not** select-all on a keyboard focus, which is what `text-input`
             // does: replacing a whole paragraph because somebody tabbed into it
             // is a different scale of accident from replacing a name, and the
             // next keystroke would do it.
-            solid();
+            revealCaret();
         } else {
             // A drag whose release went somewhere else -- another window took the
             // focus with the button down -- must not go on scrolling by itself.
@@ -721,10 +691,6 @@ final class TextAreaState extends State<TextArea> implements AreaEditor, TextCom
         var lineHeight = shaped.font().lineHeight();
         var offset = scrollOffset;
 
-        // The caret is only chased once this control has been touched -- see
-        // [#caretMatters]. An untouched area shows the top of its value, which is
-        // what a reader handed a document expects and what every text box on the
-        // web does.
         if (caretMatters) {
             var caretLine = lineIndex(edit.caret());
             var caretTop = caretLine * lineHeight;
@@ -1035,11 +1001,14 @@ final class TextAreaState extends State<TextArea> implements AreaEditor, TextCom
         return new ScrollBar(true, viewport, content, scrollOffset, this::scrollTo, draggingBar, this::dragBar);
     }
 
-    private void scrollTo(double offset) {
+    private boolean scrollTo(double offset) {
         var next = Math.clamp(offset, 0, maximumScroll());
-        if (next != scrollOffset) {
-            setState(() -> scrollOffset = next);
+        if (next == scrollOffset) {
+            return false;
         }
+        caretMatters = false;
+        setState(() -> scrollOffset = next);
+        return true;
     }
 
     private void dragBar(boolean held) {
@@ -1066,9 +1035,6 @@ final class TextAreaState extends State<TextArea> implements AreaEditor, TextCom
         if (filtered && !accepts(next.text())) {
             return false;
         }
-        // A press, a key or an edit: whichever it was, the caret is now where the
-        // reader is working and the content follows it (see [#caretMatters]).
-        caretMatters = true;
         var before = edit;
         setState(() -> edit = next);
         if (!before.text().equals(next.text())) {
@@ -1082,7 +1048,7 @@ final class TextAreaState extends State<TextArea> implements AreaEditor, TextCom
         // it is cleared here rather than in each of them — and why `moveLine`
         // sets it back *after* calling this.
         preferredColumn = Double.NaN;
-        solid();
+        revealCaret();
         return true;
     }
 
@@ -1096,7 +1062,7 @@ final class TextAreaState extends State<TextArea> implements AreaEditor, TextCom
             widget().report(restored.text());
         }
         widget().reportEdit(restored);
-        solid();
+        revealCaret();
         return true;
     }
 
@@ -1114,7 +1080,8 @@ final class TextAreaState extends State<TextArea> implements AreaEditor, TextCom
 
     // --- the blink -------------------------------------------------------------
 
-    private void solid() {
+    private void revealCaret() {
+        caretMatters = true;
         if (!focused) {
             return;
         }

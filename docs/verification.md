@@ -1716,6 +1716,44 @@ The audit's 33 completion markers match the six verified batches. The
 remaining 95 numbers match the open ranges and all 283 local file references
 resolve.
 
+#### Unicode editing and text area scrolling
+
+On 2026-12-12, tested [findings 29–31](ponytail-audit.md#progress) over
+`9791566e` on Linux x64 with Temurin 25.0.5.1 and Gradle 9.9.3.
+
+```sh
+export JAVA_HOME="$HOME/.sdkman/candidates/java/current"
+export GRADLE_USER_HOME="$PWD/build/audit-fixes/gradle"
+corelib="$PWD/native/libgoldberry/build/native/linux-x64/install/lib/libgoldberry.so"
+./gradlew --offline --no-daemon --no-build-cache --max-workers=4 --continue \
+  -Pgoldberry.skipNative=true -Dgoldberry.native.library=/nonexistent/libgoldberry.so \
+  :core:test --tests '*TextEditTest*' --tests '*MarkedEditTest*' --tests '*MarkedEditPropertyTest*' \
+  :widgets:test --tests '*TextAreaScrollbarTest*' --tests '*TextAreaTest*' --tests '*TextAreaEditSeamTest*' \
+  :core:spotlessJavaCheck :widgets:spotlessJavaCheck :core:javadoc :widgets:javadoc \
+  :core:pmdMain :widgets:pmdMain
+./gradlew --offline --no-daemon --no-build-cache --max-workers=4 --continue \
+  -Pgoldberry.skipNative=true -Dgoldberry.native.library="$corelib" \
+  :core:test :widgets:test :build-logic:test --rerun checkMarkdown
+git diff --name-only -- '*.java' | xargs python3 tooling/tools/book/guide_links.py
+```
+
+Before the fixes, five core cases reproduced a split surrogate, stalled
+forward word movement on three emoji and a caret inside a newly joined
+flag. Both scrollbar regressions failed. Layout moved the wheel position
+from 598.93 back to 653.38 and discarded a thumb drag to the top.
+
+All 64 focused core and 71 widget tests passed with the renderer. Without
+it, 69 passed and 66 rendering cases skipped. Tests cover reversed
+selections, CRLF, combining marks, flag and emoji word commands, retained
+marks, manual scrolling, typing, moving the caret and undo. A separate
+probe compared 4,968 offsets with the JDK's character boundaries.
+
+The full suites passed 6,353 core, 3,413 widget and 447 build-logic tests.
+Four SDL popup tests skipped because they need a desktop driver. Spotless,
+PMD, Javadoc, `checkMarkdown` and the guide-link check on six changed Java
+files passed. All 36 completion markers match the seven verified batches
+and the remaining 92 numbers match the open ranges.
+
 ### Verification documentation consolidation
 
 On 2026-12-06, all 441 build-logic tests passed on JDK 25 with

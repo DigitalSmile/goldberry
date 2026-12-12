@@ -48,8 +48,9 @@ public record MarkedEdit(
 
     public MarkedEdit {
         Objects.requireNonNull(value, "value");
-        anchor = Math.clamp(anchor, 0, value.length());
-        caret = Math.clamp(caret, 0, value.length());
+        var selection = new TextEdit(value.text(), anchor, caret);
+        anchor = selection.anchor();
+        caret = selection.caret();
         if (typing != null) {
             typing = Set.copyOf(typing);
             for (var kind : typing) {
@@ -244,22 +245,22 @@ public record MarkedEdit(
 
     /// The selection, or one position back, removed. `Backspace`.
     public MarkedEdit backspace() {
-        return deleted(plain().backspace());
+        return deleted(hasSelection() ? plain() : plain().left(true));
     }
 
     /// The selection, or one position forward, removed. `Delete`.
     public MarkedEdit delete() {
-        return deleted(plain().delete());
+        return deleted(hasSelection() ? plain() : plain().right(true));
     }
 
     /// The word before the caret removed. `Ctrl+Backspace`.
     public MarkedEdit deleteWordBefore() {
-        return deleted(plain().deleteWordBefore());
+        return deleted(hasSelection() ? plain() : plain().wordLeft(true));
     }
 
     /// The word after the caret removed. `Ctrl+Delete`.
     public MarkedEdit deleteWordAfter() {
-        return deleted(plain().deleteWordAfter());
+        return deleted(hasSelection() ? plain() : plain().wordRight(true));
     }
 
     /// `kind` turned on over the selection, or off when all of it has it
@@ -326,8 +327,7 @@ public record MarkedEdit(
         if (replacement.equals(value)) {
             return this;
         }
-        var plain = plain().withText(replacement.text());
-        var next = new MarkedEdit(replacement, plain.anchor(), plain.caret(), null);
+        var next = new MarkedEdit(replacement, anchor, caret, null);
         return next.moved(next.plain(), 0);
     }
 
@@ -353,15 +353,11 @@ public record MarkedEdit(
         return new MarkedEdit(next, at, at, null);
     }
 
-    /// The deletion `after` made to the plain text, made to the marked one:
-    /// the removed chars run from `after`'s caret for as many chars as the text
-    /// lost, widened over any atom they touch.
-    private MarkedEdit deleted(TextEdit after) {
-        var removed = value.length() - after.text().length();
-        if (removed == 0) {
-            return after.caret() == caret && after.anchor() == anchor ? this : moved(after, 0);
-        }
-        return replaced(after.caret(), after.caret() + removed, MarkedText.EMPTY, Set.of());
+    /// Use the original range because deletion can join graphemes and move the resulting caret.
+    private MarkedEdit deleted(TextEdit selection) {
+        return selection.hasSelection()
+                ? replaced(selection.start(), selection.end(), MarkedText.EMPTY, Set.of())
+                : this;
     }
 
     @Override

@@ -6,8 +6,8 @@ What this repo does: Goldberry is a Java 25 desktop toolkit for Linux, macOS and
 
 ## Progress
 
-**33 of 128 done · 95 open.** Next up are [findings 29–31](#29-an-initial-caret-position-can-split-a-character-in-half) on Unicode editing and text area scrolling.
-Open findings are 29–42, 46–57, 59–70 and 72–128.
+**36 of 128 done · 92 open.** Next up are [findings 32–38](#32-a-custom-range-separator-works-only-when-writing) on form values and controls.
+Open findings are 32–42, 46–57, 59–70 and 72–128.
 The descriptions, source locations and original checks below refer to the audited revision.
 Each completed finding carries a **Done** marker. The table links to the regression checks for each batch.
 
@@ -19,6 +19,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 | 14–17, 71 | [Large inputs and desktop shortcuts](verification.md#large-inputs-and-desktop-shortcuts) |
 | 18–22, 28 | [Text input, focus and field validation](verification.md#text-input-focus-and-field-validation) |
 | 23–27 | [Dates, times and option selection](verification.md#dates-times-and-option-selection) |
+| 29–31 | [Unicode editing and text area scrolling](verification.md#unicode-editing-and-text-area-scrolling) |
 
 ## Original findings
 
@@ -300,7 +301,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 29. An initial caret position can split a character in half
 
-*Reproduced* · [`TextEdit.java:L31–55`](../core/src/main/java/dev/goldberry/text/edit/TextEdit.java#L31-L55) · [`TextEdit.java:L271–279`](../core/src/main/java/dev/goldberry/text/edit/TextEdit.java#L271-L279)
+**Done** · *Reproduced* · [`TextEdit.java:L31–55`](../core/src/main/java/dev/goldberry/text/edit/TextEdit.java#L31-L55) · [`TextEdit.java:L271–279`](../core/src/main/java/dev/goldberry/text/edit/TextEdit.java#L271-L279)
 
 - **What this is:** The public text edit value holds a string and the two ends of a selection.
 - **Problem:** `new TextEdit("🥐", 1, 1).delete()` left a lone `U+D83E`. The constructor clamps numbers to the string length but accepts offsets inside one character.
@@ -309,7 +310,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 30. Word commands can cut a flag or a joined emoji apart
 
-*Reproduced* · [`TextEdit.java:L225–237`](../core/src/main/java/dev/goldberry/text/edit/TextEdit.java#L225-L237) · [`TextEdit.java:L282–295`](../core/src/main/java/dev/goldberry/text/edit/TextEdit.java#L282-L295) · [`TextEdit.java:L358–386`](../core/src/main/java/dev/goldberry/text/edit/TextEdit.java#L358-L386)
+**Done** · *Reproduced* · [`TextEdit.java:L225–237`](../core/src/main/java/dev/goldberry/text/edit/TextEdit.java#L225-L237) · [`TextEdit.java:L282–295`](../core/src/main/java/dev/goldberry/text/edit/TextEdit.java#L282-L295) · [`TextEdit.java:L358–386`](../core/src/main/java/dev/goldberry/text/edit/TextEdit.java#L358-L386)
 
 - **What this is:** Word selection and word deletion use a different Java text iterator from single-character movement.
 - **Problem:** On JDK 25, `TextEdit.of("🇩🇪").deleteWordBefore()` left `🇩` and `wordAt(0)` selected only `🇩`. The same split occurs inside joined emoji.
@@ -318,7 +319,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 31. Scrolling away from the caret snaps the text area back
 
-*Reproduced* · [`TextAreaState.java:L626–647`](../widgets/src/main/java/dev/goldberry/widgets/form/textarea/TextAreaState.java#L626-L647) · [`TextAreaState.java:L727–745`](../widgets/src/main/java/dev/goldberry/widgets/form/textarea/TextAreaState.java#L727-L745) · [`TextAreaState.java:L1044–1049`](../widgets/src/main/java/dev/goldberry/widgets/form/textarea/TextAreaState.java#L1044-L1049)
+**Done** · *Reproduced* · [`TextAreaState.java:L626–647`](../widgets/src/main/java/dev/goldberry/widgets/form/textarea/TextAreaState.java#L626-L647) · [`TextAreaState.java:L727–745`](../widgets/src/main/java/dev/goldberry/widgets/form/textarea/TextAreaState.java#L727-L745) · [`TextAreaState.java:L1044–1049`](../widgets/src/main/java/dev/goldberry/widgets/form/textarea/TextAreaState.java#L1044-L1049)
 
 - **What this is:** The area scrolls its contents to keep the caret visible during editing.
 - **Problem:** After focusing a long area, a three-line wheel movement changed its offset from 653.38 to 598.93 pixels. The next layout pushed it back to 653.38 because caret tracking stayed on.

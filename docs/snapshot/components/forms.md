@@ -10,6 +10,12 @@ Pasting into a single line turns tabs into spaces. A run of spaces and
 tabs containing a line break becomes one space. Other runs retain their
 length. The field applies its length limit after this conversion.
 
+## `text-area`
+
+Scroll with the wheel or drag the scrollbar to read another part of a
+focused text area. The view stays there even if the caret is off screen.
+Moving the caret, typing or undoing an edit brings it back into view.
+
 ## Spell checking
 
 ### The menu

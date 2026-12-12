@@ -231,6 +231,13 @@ records its original fragments and destinations.
     in `book/src/components/choices.md`. Include the date migration in
     [Breaking changes](changelog-breaking-changes.md) in step 36.
 
+44. Move [ADR-0793](adr/0793-word-edits-preserve-whole-graphemes.md)
+    to `book/src/adr/` under **Text, documents and spelling**. Merge
+    [Selection and editing](guide/text.md#selection-and-editing) into the
+    matching section of `book/src/guide/text.md` and the
+    [scrolling paragraph](components/forms.md#text-area) into **`text-area`**
+    in `book/src/components/forms.md`.
+
 When staging a new widget, include its guide heading, catalogue row and a
 working example. Place upgrade steps in `changelog-breaking-changes.md`.
 See [Preparing a release](../releasing.md#preparing-a-release).
