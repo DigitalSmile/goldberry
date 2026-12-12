@@ -26,3 +26,7 @@
   Keep one model in the inheritance chain or use composition. If a generated
   setter no longer matches after a binding change, recompile the caller
   named in the error.
+
+- A drag that offers an image and files now sends exactly the listed paths
+  to file managers. If you relied on an extra temporary PNG alongside other
+  files, export the image and include its path in `withFiles`.

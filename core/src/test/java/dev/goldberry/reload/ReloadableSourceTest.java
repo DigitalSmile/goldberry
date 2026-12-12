@@ -2,6 +2,7 @@ package dev.goldberry.reload;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -119,6 +120,23 @@ class ReloadableSourceTest {
             Files.writeString(file, "button { color: blue }");
             assertTrue(source.reload().isPresent());
             assertTrue(source.lastFailure().isEmpty());
+        }
+
+        @Test
+        @DisplayName("undoing a broken edit clears the error without applying the same value again")
+        void cancelsBrokenEdit() throws IOException {
+            var file = write("a.css", "button { color: red }");
+            var source = stylesheet(file);
+            var good = source.current();
+
+            Files.writeString(file, "button { color:");
+            assertTrue(source.reload().isEmpty());
+            assertTrue(source.lastFailure().isPresent());
+
+            Files.writeString(file, "button { color: red }");
+            assertTrue(source.reload().isEmpty());
+            assertTrue(source.lastFailure().isEmpty());
+            assertSame(good, source.current());
         }
 
         @Test

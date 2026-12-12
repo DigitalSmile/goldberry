@@ -11,9 +11,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import dev.goldberry.input.dragout.DragOffer;
 import dev.goldberry.input.dragout.DragOperation;
@@ -36,6 +38,20 @@ class DragOutDataTest {
     }
 
     @Test
+    @DisplayName("UTF8_STRING serves the application's UTF-8 bytes with or without built-in text")
+    void customUtf8() {
+        var utf8 = "café".getBytes(StandardCharsets.UTF_8);
+        var offer = DragOffer.data(OfferedData.TEXT_UTF8, () -> utf8);
+        var data = DragOutData.data(offer);
+
+        assertArrayEquals(utf8, data.bytes("UTF8_STRING"));
+        assertEquals(List.of(OfferedData.TEXT_UTF8, "UTF8_STRING"), data.types());
+        var overridden = DragOutData.data(offer.withText("plain"));
+        assertEquals(List.of(OfferedData.TEXT_UTF8, OfferedData.TEXT, "UTF8_STRING"), overridden.types());
+        assertArrayEquals(utf8, overridden.bytes("UTF8_STRING"));
+    }
+
+    @Test
     @DisplayName("answers null for a type it does not offer")
     void notOffered() {
         assertEquals(null, DragOutData.data(DragOffer.text("x")).bytes("image/png"));
@@ -54,6 +70,34 @@ class DragOutDataTest {
         var types = DragOutData.data(offer).types();
         assertEquals(List.of(UriList.MIME, OfferedData.PNG), types);
         Files.deleteIfExists(file);
+    }
+
+    @Test
+    @DisplayName("an exported picture keeps its named file and encodes only on request")
+    void exportedPicture(@TempDir Path folder) throws Exception {
+        var png = new byte[] {(byte) 0x89, 'P', 'N', 'G'};
+        var file = Files.write(folder.resolve("goldberry-picture.png"), png);
+        var encoded = new AtomicInteger();
+        var offer = DragOffer.files(file).withImage(() -> {
+            encoded.incrementAndGet();
+            return png;
+        });
+
+        var data = DragOutData.data(DragOutData.withImageFile(offer));
+        assertArrayEquals(UriList.of(file).encode(), data.bytes(UriList.MIME));
+        assertEquals(0, encoded.get());
+        assertArrayEquals(png, data.bytes(OfferedData.PNG));
+        assertEquals(1, encoded.get());
+    }
+
+    @Test
+    @DisplayName("a failed image supplier leaves the original offer available")
+    void failedImage() {
+        var offer = DragOffer.image(() -> {
+            throw new IllegalStateException("encode");
+        });
+
+        assertSame(offer, DragOutData.withImageFile(offer));
     }
 
     @Test

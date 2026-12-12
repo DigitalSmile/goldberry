@@ -1,6 +1,7 @@
 package dev.goldberry.reload;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -34,6 +35,8 @@ import dev.goldberry.log.Logs;
 /// at start-up a broken stylesheet is a bug worth stopping for; at 2pm on a
 /// Tuesday with the editor open it is just Tuesday.
 ///
+/// [Hot reload](https://goldberry.dev/docs/guide/markup.html#hot-reload)
+///
 /// @param <T> what the file parses into — a `Stylesheet`, a list of `KdlNode`
 public final class ReloadableSource<T> {
 
@@ -44,7 +47,7 @@ public final class ReloadableSource<T> {
 
     private T current;
     private String lastText;
-    private @Nullable RuntimeException lastFailure;
+    private volatile @Nullable RuntimeException lastFailure;
 
     private ReloadableSource(Path file, Function<String, T> parser, T initial, String initialText) {
         this.file = file;
@@ -59,7 +62,7 @@ public final class ReloadableSource<T> {
     /// to, and an application that starts with a broken stylesheet should say so
     /// rather than render unthemed and leave somebody guessing.
     ///
-    /// @throws java.io.UncheckedIOException if the file cannot be read
+    /// @throws UncheckedIOException if the file cannot be read
     /// @throws RuntimeException whatever `parser` throws
     public static <T> ReloadableSource<T> load(Path file, Function<String, T> parser) {
         Objects.requireNonNull(file, "file");
@@ -78,7 +81,7 @@ public final class ReloadableSource<T> {
         return file;
     }
 
-    /// Why the last reload failed, if it did and nothing has succeeded since.
+    /// The last parse error, cleared by a successful parse or a return to the last good text.
     public Optional<RuntimeException> lastFailure() {
         return Optional.ofNullable(lastFailure);
     }
@@ -100,9 +103,7 @@ public final class ReloadableSource<T> {
         }
 
         if (text.equals(lastText)) {
-            // Editors write on every autosave and a watcher reports the same
-            // change more than once; re-styling the tree for an identical file
-            // is work nobody asked for.
+            lastFailure = null;
             return Optional.empty();
         }
 
@@ -121,9 +122,6 @@ public final class ReloadableSource<T> {
                 LOG.warn("{} did not parse; keeping the last good version: {}", file.getFileName(), e.getMessage());
             }
             lastFailure = e;
-            // Deliberately NOT stored as lastText: the next save is a change
-            // against the last good text, so a file edited back to something
-            // valid still reloads.
             return Optional.empty();
         }
     }
@@ -132,7 +130,7 @@ public final class ReloadableSource<T> {
         try {
             return Files.readString(file, StandardCharsets.UTF_8);
         } catch (IOException e) {
-            throw new java.io.UncheckedIOException("could not read " + file, e);
+            throw new UncheckedIOException("could not read " + file, e);
         }
     }
 }

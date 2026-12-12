@@ -7,9 +7,9 @@ Resolved entries move to [Answered](#answered).
 ## December 12 audit
 
 The [audit tracker](ponytail-audit.md#progress) lists the open findings and
-completed batches. Next are findings 50–54 on file watching, live editing
-and drag offers.
-[Completed checks](verification.md#notifications-subscriptions-and-dictionary-imports)
+completed batches. Next are findings 55–57 on HTTP ranges and forward-only
+WAV streams.
+[Completed checks](verification.md#hot-reload-and-drag-offers)
 
 ## Downstream gaps
 
@@ -170,6 +170,12 @@ out of it is usually worth more than the fact that it is fixed.
   in write order. Closing a registration leaves equal and repeated callbacks
   active. Dictionary imports check every word before making changes.
   [Verification](verification.md#notifications-subscriptions-and-dictionary-imports)
+
+- **December 12 audit, findings 50–54 and 119.** Failed watcher setup closes
+  the service. Unrelated writes leave the quiet period alone. Undoing a
+  broken edit clears the parse error. Desktop drags respect explicit files,
+  serve the advertised UTF-8 bytes and remove incomplete temporary PNGs.
+  [Verification](verification.md#hot-reload-and-drag-offers)
 
 - **Gradle plugin publication rehearsal.** Both marker POMs select one
   versioned implementation jar with its sources and Javadoc. The rehearsal

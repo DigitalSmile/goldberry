@@ -2,6 +2,7 @@ package dev.goldberry.render.backend.sdl3.dragout;
 
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
@@ -39,8 +40,10 @@ public final class DragOutData {
     public static DragData data(DragOffer offer) {
         var offered = OfferedData.of(offer);
         var types = new ArrayList<>(offered.types());
-        if (types.contains(OfferedData.TEXT_UTF8)) {
-            types.add(types.indexOf(OfferedData.TEXT) + 1, UTF8_STRING);
+        int utf8 = types.indexOf(OfferedData.TEXT_UTF8);
+        boolean addAlias = utf8 >= 0 && !types.contains(UTF8_STRING);
+        if (addAlias) {
+            types.add(Math.max(utf8, types.indexOf(OfferedData.TEXT)) + 1, UTF8_STRING);
         }
         var list = List.copyOf(types);
         return new DragData() {
@@ -51,7 +54,8 @@ public final class DragOutData {
 
             @Override
             public byte @Nullable [] bytes(String mime) {
-                return offered.bytes(mime).orElse(null);
+                var type = addAlias && UTF8_STRING.equals(mime) ? OfferedData.TEXT_UTF8 : mime;
+                return offered.bytes(type).orElse(null);
             }
         };
     }
@@ -81,20 +85,28 @@ public final class DragOutData {
                 };
     }
 
-    /// `offer`, with its image also written to a PNG file, for the targets that
-    /// take only files. The file is made once per drag and goes when the
-    /// process exits.
+    /// Only offers without files need a temporary PNG for file-only targets.
+    /// It lasts until the process exits.
     public static DragOffer withImageFile(DragOffer offer) {
         var image = offer.image();
-        if (image == null) {
+        if (image == null || !offer.files().isEmpty()) {
             return offer;
         }
+        Path file = null;
         try {
-            var file = Files.createTempFile("goldberry-drag-", ".png");
-            Files.write(file, image.get());
+            var png = image.get();
+            file = Files.createTempFile("goldberry-drag-", ".png");
+            Files.write(file, png);
             file.toFile().deleteOnExit();
             return offer.withFiles(file);
         } catch (IOException | RuntimeException e) {
+            if (file != null) {
+                try {
+                    Files.deleteIfExists(file);
+                } catch (IOException | RuntimeException cleanup) {
+                    e.addSuppressed(cleanup);
+                }
+            }
             LOG.warn("a drag's image could not be written to a file; it is offered as image/png only", e);
             return offer;
         }

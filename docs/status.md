@@ -86,6 +86,13 @@ decisions.
   Invalid imports leave the personal dictionary and its revision unchanged.
   [ADR-0796](snapshot/adr/0796-listeners-follow-registration-and-write-order.md) ·
   [Verification](verification.md#notifications-subscriptions-and-dictionary-imports)
+- **Hot reload and drag offers.** Saving a watched file takes effect even
+  while a neighbouring log changes. Returning to the last good text clears
+  the error. A Showcase picture reaches a file manager as one named file.
+  Desktop targets can request custom UTF-8 bytes by the `UTF8_STRING` alias.
+  [Watch events](snapshot/adr/0798-only-watched-files-delay-hot-reload.md) ·
+  [Drag files](snapshot/adr/0799-explicit-files-define-a-drag-offer.md) ·
+  [Verification](verification.md#hot-reload-and-drag-offers)
 - **TeX formulas.** `goldberry-math` provides `math-view` and inline formulas
   in opt-in Markdown. Showcase's Markdown screen exercises both forms.
   [Guide draft](snapshot/math.md) · [Verification](verification.md#tex-formulas-and-markdown)

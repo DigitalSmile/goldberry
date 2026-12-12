@@ -2,17 +2,24 @@ package dev.goldberry.reload;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.file.ClosedWatchServiceException;
 import java.nio.file.FileSystems;
+import java.nio.file.Path;
 import java.nio.file.StandardWatchEventKinds;
+import java.nio.file.WatchEvent;
+import java.nio.file.WatchKey;
 import java.nio.file.WatchService;
 import java.time.Duration;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
 import dev.goldberry.log.Logs;
@@ -36,8 +43,8 @@ import dev.goldberry.log.Logs;
 /// Saving a file is rarely one event. Editors truncate then write, or write a
 /// temporary file and rename it, and a watcher reports each step — so a naive
 /// reload parses an empty file, fails, and logs a scary message about markup the
-/// author never wrote. Events are therefore coalesced over a short quiet period
-/// before anything is read.
+/// author never wrote. Only changes to watched files and event queue overflows
+/// start or extend the quiet period. After it, every source is checked.
 ///
 /// ## A caveat worth knowing
 ///
@@ -54,16 +61,25 @@ public final class HotReload implements AutoCloseable {
     private static final Duration QUIET_PERIOD = Duration.ofMillis(120);
 
     private final WatchService service;
-    private volatile @Nullable Thread watcher;
+    private final Map<WatchKey, Set<Path>> names = new HashMap<>();
+    private final Thread watcher;
     private volatile boolean running = true;
 
-    private HotReload(WatchService service) {
+    private HotReload(
+            WatchService service,
+            List<ReloadableSource<?>> sources,
+            Executor executor,
+            Consumer<ReloadableSource<?>> onReload) {
         this.service = service;
+        this.watcher = Thread.ofPlatform()
+                .daemon()
+                .name("goldberry-hot-reload")
+                .unstarted(() -> loop(sources, executor, onReload));
     }
 
     /// Watches every source and applies it on `executor` when it changes.
     ///
-    /// @param sources  the files to watch; each keeps its own last good value
+    /// @param sources  the files to watch, copied at startup. Each keeps its own last good value
     /// @param executor where the callback runs — [dev.goldberry.Goldberry#ui()]
     ///                 in an application
     /// @param onReload given the source that changed, after its value has been
@@ -78,64 +94,82 @@ public final class HotReload implements AutoCloseable {
             throw new IllegalArgumentException("nothing to watch");
         }
 
-        WatchService service;
         try {
-            service = FileSystems.getDefault().newWatchService();
-            // Directories, not files: a WatchService cannot watch a file, and an
-            // editor that renames a temporary file into place would break the
-            // registration if it could.
-            for (var directory : sources.stream()
-                    .map(s -> s.file().toAbsolutePath().getParent())
-                    .distinct()
-                    .toList()) {
-                directory.register(service, StandardWatchEventKinds.ENTRY_MODIFY, StandardWatchEventKinds.ENTRY_CREATE);
-            }
+            return start(FileSystems.getDefault().newWatchService(), sources, executor, onReload);
         } catch (IOException e) {
             throw new UncheckedIOException("could not watch for changes", e);
         }
+    }
 
-        // One instance, and the thread reads its `running` flag -- two of these
-        // sharing a service would mean close() stopping a flag nobody loops on.
-        var reload = new HotReload(service);
-        var thread = new Thread(() -> reload.loop(sources, executor, onReload), "goldberry-hot-reload");
-        // Daemon: hot reload must never be the reason a process refuses to exit.
-        thread.setDaemon(true);
-        reload.watcher = thread;
-        thread.start();
-        return reload;
+    static HotReload start(
+            WatchService service,
+            List<ReloadableSource<?>> sources,
+            Executor executor,
+            Consumer<ReloadableSource<?>> onReload)
+            throws IOException {
+        try {
+            var watched = List.copyOf(sources);
+            var reload = new HotReload(service, watched, executor, onReload);
+            // Paths to the same directory can share a key, even through an alias.
+            for (var source : watched) {
+                var file = source.file().toAbsolutePath();
+                var directory = Objects.requireNonNull(file.getParent());
+                var key = directory.register(
+                        service, StandardWatchEventKinds.ENTRY_MODIFY, StandardWatchEventKinds.ENTRY_CREATE);
+                reload.names.computeIfAbsent(key, _ -> new HashSet<>()).add(file.getFileName());
+            }
+            reload.watcher.start();
+            return reload;
+        } catch (IOException | RuntimeException | Error failure) {
+            // Suppress any close failure on the original startup exception.
+            try (service) {
+                throw failure;
+            }
+        }
+    }
+
+    private boolean changed(WatchKey key) {
+        var events = key.pollEvents();
+        key.reset();
+        return affectsSources(Objects.requireNonNull(names.get(key)), events);
+    }
+
+    static boolean affectsSources(Set<Path> names, List<WatchEvent<?>> events) {
+        for (var event : events) {
+            if (event.kind() == StandardWatchEventKinds.OVERFLOW || names.contains(event.context())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void loop(List<ReloadableSource<?>> sources, Executor executor, Consumer<ReloadableSource<?>> onReload) {
 
         while (running) {
             try {
-                var key = service.poll(200, TimeUnit.MILLISECONDS);
-                if (key == null) {
+                if (!changed(service.take())) {
                     continue;
                 }
-                key.pollEvents();
-                key.reset();
 
-                // Drain whatever else arrives during the quiet period rather than
-                // reloading once per event: one save is several events, and the
-                // first of them often sees a truncated file.
                 var deadline = System.nanoTime() + QUIET_PERIOD.toNanos();
-                while (running && System.nanoTime() < deadline) {
-                    var more = service.poll(
-                            Math.max(1, (deadline - System.nanoTime()) / 1_000_000), TimeUnit.MILLISECONDS);
+                while (running) {
+                    var remaining = deadline - System.nanoTime();
+                    if (remaining <= 0) {
+                        break;
+                    }
+                    var more = service.poll(remaining, TimeUnit.NANOSECONDS);
                     if (more == null) {
                         break;
                     }
-                    more.pollEvents();
-                    more.reset();
-                    deadline = System.nanoTime() + QUIET_PERIOD.toNanos();
+                    if (changed(more)) {
+                        deadline = System.nanoTime() + QUIET_PERIOD.toNanos();
+                    }
                 }
 
-                // Every source is re-read rather than only the one the event
-                // named: an editor's rename-into-place reports a change to a
-                // temporary name, and reading a file that did not change costs a
-                // string compare (see ReloadableSource#reload).
                 for (var source : sources) {
+                    if (!running) {
+                        return;
+                    }
                     if (source.reload().isPresent()) {
                         LOG.info("reloaded {}", source.file().getFileName());
                         executor.execute(() -> apply(onReload, source));
@@ -144,7 +178,7 @@ public final class HotReload implements AutoCloseable {
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 return;
-            } catch (java.nio.file.ClosedWatchServiceException e) {
+            } catch (ClosedWatchServiceException e) {
                 return;
             } catch (RuntimeException e) {
                 // The watcher thread outliving one bad reload matters more than
@@ -174,10 +208,6 @@ public final class HotReload implements AutoCloseable {
         } catch (IOException e) {
             LOG.debug("closing the watch service failed", e);
         }
-        // Read once: the field is volatile, and two reads are two answers.
-        var thread = watcher;
-        if (thread != null) {
-            thread.interrupt();
-        }
+        watcher.interrupt();
     }
 }

@@ -2069,6 +2069,67 @@ tests, Spotless, PMD, Javadoc, `checkMarkdown` and the guide-link scan of 39
 changed Java files passed. The ten verified batches account for all 51
 completion markers. The remaining 77 numbers match the open ranges.
 
+#### Hot reload and drag offers
+
+On 2026-12-12, tested [findings 50–54 and 119](ponytail-audit.md#progress)
+over `55f11550` on Linux x64 with Temurin 25.0.5.1 and Gradle 9.9.3.
+
+```sh
+export JAVA_HOME="$HOME/.sdkman/candidates/java/current"
+export GRADLE_USER_HOME="$PWD/build/audit-fixes/gradle"
+corelib="$PWD/native/libgoldberry/build/native/linux-x64/install/lib/libgoldberry.so"
+media="$PWD/build/ponytail-audit/media/install/lib"
+vector="$PWD/build/ponytail-audit/vector/install/lib"
+./gradlew --offline --no-daemon --no-build-cache --max-workers=4 --continue \
+  -Pgoldberry.skipNative=true -Dgoldberry.native.library="$corelib" \
+  -Dgoldberry.native.required=true -Pgoldberry.media.libdir="$media" \
+  -Pgoldberry.vector.libdir="$vector" :core:test :example:test \
+  :core:spotlessJavaCheck :core:pmdMain :core:javadoc
+./gradlew --offline --no-daemon --no-build-cache --max-workers=4 --continue \
+  -Pgoldberry.skipNative=true -Dgoldberry.native.library=/nonexistent/libgoldberry.so \
+  :core:test --tests 'dev.goldberry.reload.*' --tests '*DragOut*' \
+  --tests '*DragOfferTest' --tests '*OfferedDataTest' --tests '*DragDataTest' \
+  :core:spotlessJavaCheck :build-logic:test --rerun checkMarkdown
+./gradlew --offline --no-daemon --no-build-cache --max-workers=4 --continue \
+  -Pgoldberry.skipNative=true -Dgoldberry.native.library="$corelib" \
+  -Dgoldberry.native.required=true -Pgoldberry.media.libdir="$media" \
+  -Pgoldberry.vector.libdir="$vector" :example:run -Pgoldberry.example.frames=3 \
+  -Dgoldberry.backend.videoDriver=dummy checkMarkdown
+git ls-files -mo --exclude-standard -- core | grep '\.java$' | \
+  xargs python3 tooling/tools/book/guide_links.py
+```
+
+The undo test reproduced the stale parse error. A separate JVM counted
+`/proc/self/fd` after one and nine failed watcher starts. The original
+count rose from 13 to 37. The fixed count stayed at 10. With a sibling
+log written every 25 ms, a replacement stylesheet originally reached
+the callback only after logging stopped. It now arrives during the writes.
+Unit tests also cover a later directory failing registration, event
+overflow, replacement by rename and delivery through the supplied executor.
+A watch service that threw on close preserved the registration exception
+and attached the close error as a suppressed exception.
+
+Against the original drag adapter, two of nine adapter tests failed.
+The file list included a second PNG and the custom UTF-8 alias returned
+no bytes. Both passed after the fix. In separate JVMs with private
+temporary directories, a throwing supplier and a 64 KiB image write
+under `ulimit -f 16` with `SIGXFSZ` ignored originally left an empty file
+and a 16 KiB partial file. Both checks now leave the directory empty
+and return the original offer.
+
+The core suite passed 6,366 tests and skipped four SDL popup tests
+requiring a desktop driver. Showcase passed 1,107 tests including the
+drag card and skipped one live microphone case. The module-path launch
+painted three CPU frames with the dummy driver and shut down cleanly.
+Without the native library, 57 focused tests passed and 17 window and
+router tests skipped.
+All 454 build-logic tests, Spotless, PMD, Javadoc, `checkMarkdown` and the
+guide-link scan of seven changed Java files passed.
+The eleven batches account for all 57 completion markers. The
+remaining 71 numbers match the open ranges. The
+[live desktop checks](#native-drag-out-checks) and other operating systems
+remain open.
+
 ### Verification documentation consolidation
 
 On 2026-12-06, all 441 build-logic tests passed on JDK 25 with

@@ -29,3 +29,24 @@ cancels the move.
 If the desktop shortcut worker stops, queued registration requests
 complete with `Grant.Unsupported` for each shortcut. A connection that
 opens after startup timed out or was interrupted closes on its own thread.
+
+## Dragging out of the window
+
+| Offer | Carried as |
+|-------|------------|
+| `image(png)` | A PNG image. When the offer has no files, Goldberry also writes a temporary PNG for file managers. |
+
+Goldberry asks your `dragOut` supplier for the offer once at drag start.
+The suppliers for individual formats run on the UI thread when a target
+requests them. Making a temporary PNG also calls the image supplier at
+drag start. If the file cannot be written, the target can still request
+the image bytes.
+
+Use `withFiles` to give the target the exact files to copy. In the
+example above, a file manager gets just `frame.exportedPath()`. An image
+editor can still request `image/png`. To include other documents alongside
+the picture, list the exported picture and the documents together.
+
+On X11 and Wayland, a target asking for `UTF8_STRING` gets the bytes
+offered as `text/plain;charset=utf-8`, including bytes supplied by
+`DragOffer.data`.

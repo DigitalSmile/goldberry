@@ -1,15 +1,26 @@
 package dev.goldberry.reload;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
+import java.nio.file.ClosedWatchServiceException;
+import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardWatchEventKinds;
+import java.nio.file.WatchEvent;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.DisplayName;
@@ -38,44 +49,67 @@ class HotReloadTest {
     Path directory;
 
     @Test
+    @DisplayName("failed registration closes the service and its earlier directory watches")
+    void failedRegistrationClosesService() throws IOException {
+        var first = ReloadableSource.load(Files.writeString(directory.resolve("a"), "1"), Integer::parseInt);
+        var folder = Files.createDirectory(directory.resolve("sub"));
+        var second = ReloadableSource.load(Files.writeString(folder.resolve("b"), "2"), Integer::parseInt);
+        Files.delete(second.file());
+        Files.delete(folder);
+
+        try (var service = FileSystems.getDefault().newWatchService()) {
+            assertThrows(
+                    IOException.class, () -> HotReload.start(service, List.of(first, second), Runnable::run, _ -> {}));
+            assertThrows(ClosedWatchServiceException.class, service::poll);
+        }
+    }
+
+    @Test
+    @DisplayName("only watched names or lost events start or extend the quiet period")
+    void filtersDirectoryEvents() {
+        record Event<T>(Kind<T> kind, T context) implements WatchEvent<T> {
+            @Override
+            public int count() {
+                return 1;
+            }
+        }
+
+        var names = Set.of(Path.of("app.css"), Path.of("ui.kdl"));
+        var noise = new Event<>(StandardWatchEventKinds.ENTRY_MODIFY, Path.of("app.log"));
+        var rename = new Event<>(StandardWatchEventKinds.ENTRY_CREATE, Path.of("ui.kdl"));
+        var edit = new Event<>(StandardWatchEventKinds.ENTRY_MODIFY, Path.of("app.css"));
+        var overflow = new Event<>(StandardWatchEventKinds.OVERFLOW, null);
+
+        assertFalse(HotReload.affectsSources(names, List.of(noise)));
+        assertTrue(HotReload.affectsSources(names, List.of(noise, rename)));
+        assertTrue(HotReload.affectsSources(names, List.of(edit)));
+        assertTrue(HotReload.affectsSources(names, List.of(overflow)));
+    }
+
+    @Test
     @Timeout(TIMEOUT_SECONDS + 15)
     @DisplayName("an edit is noticed and applied on the given executor")
-    void noticesAnEdit() throws IOException, InterruptedException {
+    void noticesAnEdit() throws Exception {
         var file = directory.resolve("app.css");
         Files.writeString(file, "button { color: red }");
         var source = ReloadableSource.load(file, css -> Stylesheet.parse(CascadeLayer.APPLICATION, css));
 
-        var applied = new CountDownLatch(1);
-        var appliedOn = new AtomicReference<String>();
-        // Stands in for Goldberry.ui(): the point is that the callback does not
-        // run on the watcher thread, because everything it would touch is
-        // confined to the UI thread.
-        Runnable[] pending = new Runnable[1];
-        java.util.concurrent.Executor executor = task -> {
-            pending[0] = task;
-            appliedOn.set(Thread.currentThread().getName());
+        var pending = new CompletableFuture<Runnable>();
+        var applied = new AtomicReference<ReloadableSource<?>>();
+        try (var _ = HotReload.watch(List.of(source), pending::complete, applied::set)) {
+            var temp = Files.writeString(directory.resolve("app.tmp"), "button { color: blue }\ninput { color: red }");
+            Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING);
+
+            var task = pending.get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
+            assertNull(applied.get());
             task.run();
-            applied.countDown();
-        };
-
-        var watcher = HotReload.watch(List.of(source), executor, s -> {});
-        try {
-            // Written after the watcher is up, or the change can land before the
-            // directory is registered.
-            Thread.sleep(200);
-            Files.writeString(file, "button { color: blue }\ninput { color: red }");
-
-            assertTrue(applied.await(TIMEOUT_SECONDS, TimeUnit.SECONDS), "the edit was never noticed");
-        } finally {
-            watcher.close();
+            assertSame(source, applied.get());
+            assertEquals(2, source.current().rules().size());
         }
-
-        assertEquals(2, source.current().rules().size());
-        assertTrue(pending[0] != null, "the callback was never handed to the executor");
     }
 
     @Test
-    @Timeout(30)
+    @Timeout(TIMEOUT_SECONDS + 15)
     @DisplayName("a broken edit does not reach the callback at all")
     void brokenEditIsNotApplied() throws IOException, InterruptedException {
         var file = directory.resolve("app.css");
@@ -83,20 +117,23 @@ class HotReloadTest {
         var source = ReloadableSource.load(file, css -> Stylesheet.parse(CascadeLayer.APPLICATION, css));
         var good = source.current();
 
-        var applications = new java.util.concurrent.atomic.AtomicInteger();
-
-        var watcher = HotReload.watch(List.of(source), Runnable::run, s -> applications.incrementAndGet());
-        try {
-            Thread.sleep(200);
+        var other = ReloadableSource.load(Files.writeString(directory.resolve("other"), "before"), String::strip);
+        var checked = new CountDownLatch(1);
+        var applications = new AtomicInteger();
+        try (var _ = HotReload.watch(List.of(source, other), Runnable::run, changed -> {
+            if (changed == other) {
+                checked.countDown();
+            } else {
+                applications.incrementAndGet();
+            }
+        })) {
             Files.writeString(file, "button { color:");
-            // Nothing to wait for: the assertion is that nothing happens.
-            Thread.sleep(1500);
-        } finally {
-            watcher.close();
+            Files.writeString(other.file(), "after");
+            assertTrue(checked.await(TIMEOUT_SECONDS, TimeUnit.SECONDS));
+            assertTrue(source.lastFailure().isPresent());
+            assertEquals(0, applications.get(), "a broken file must not reach the callback");
+            assertSame(good, source.current());
         }
-
-        assertEquals(0, applications.get(), "a broken file must not reach the callback");
-        assertEquals(good, source.current());
     }
 
     @Test
@@ -108,19 +145,15 @@ class HotReloadTest {
     @Test
     @Timeout(30)
     @DisplayName("close stops the watcher, and is idempotent")
-    void closeStops() throws IOException, InterruptedException {
+    void closeStops() throws IOException {
         var file = directory.resolve("app.css");
         Files.writeString(file, "button { color: red }");
         var source = ReloadableSource.load(file, css -> Stylesheet.parse(CascadeLayer.APPLICATION, css));
-        var applications = new java.util.concurrent.atomic.AtomicInteger();
-
-        var reload = HotReload.watch(List.of(source), Runnable::run, s -> applications.incrementAndGet());
-        reload.close();
-        reload.close();
-
-        Files.writeString(file, "button { color: blue }");
-        Thread.sleep(1000);
-
-        assertEquals(0, applications.get(), "a closed watcher must stop noticing edits");
+        try (var service = FileSystems.getDefault().newWatchService()) {
+            var reload = HotReload.start(service, List.of(source), Runnable::run, _ -> {});
+            reload.close();
+            reload.close();
+            assertThrows(ClosedWatchServiceException.class, service::poll);
+        }
     }
 }

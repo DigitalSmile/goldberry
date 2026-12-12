@@ -6,8 +6,8 @@ What this repo does: Goldberry is a Java 25 desktop toolkit for Linux, macOS and
 
 ## Progress
 
-**51 of 128 done · 77 open.** Next up are [findings 50–54](#50-failed-watcher-setup-leaks-operating-system-handles) on file watching, live editing and drag offers.
-Open findings are 50–57, 59–70 and 72–128.
+**57 of 128 done · 71 open.** Next up are [findings 55–57](#55-a-complete-http-range-gets-mistaken-for-a-broken-download-or-the-entire-file) on HTTP ranges and forward-only WAV streams.
+Open findings are 55–57, 59–70, 72–118 and 120–128.
 The descriptions, source locations and original checks below refer to the audited revision.
 Each completed finding carries a **Done** marker. The table links to the regression checks for each batch.
 
@@ -23,6 +23,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 | 32–38 | [Form values and controls](verification.md#form-values-and-controls) |
 | 39–42 | [Hosted archives and bytecode weaving](verification.md#hosted-archives-and-bytecode-weaving) |
 | 46–49 | [Notifications, subscriptions and dictionary imports](verification.md#notifications-subscriptions-and-dictionary-imports) |
+| 50–54, 119 | [Hot reload and drag offers](verification.md#hot-reload-and-drag-offers) |
 
 ## Original findings
 
@@ -495,7 +496,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 50. Failed watcher setup leaks operating system handles
 
-*Reproduced* · [`HotReload.java:L81–105`](../core/src/main/java/dev/goldberry/reload/HotReload.java#L81-L105)
+**Done** · *Reproduced* · [`HotReload.java:L81–105`](../core/src/main/java/dev/goldberry/reload/HotReload.java#L81-L105)
 
 - **What this is:** Hot reload opens one file watcher before registering the source directories.
 - **Problem:** I removed a source directory between load and watch. Eight failed attempts took the Linux process from 9 to 33 open file descriptors, the handles used for files and watches.
@@ -504,7 +505,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 51. Unrelated writes can prevent an edit from appearing
 
-*Source trace* · [`HotReload.java:L87–92`](../core/src/main/java/dev/goldberry/reload/HotReload.java#L87-L92) · [`HotReload.java:L112–143`](../core/src/main/java/dev/goldberry/reload/HotReload.java#L112-L143)
+**Done** · *Source trace* · [`HotReload.java:L87–92`](../core/src/main/java/dev/goldberry/reload/HotReload.java#L87-L92) · [`HotReload.java:L112–143`](../core/src/main/java/dev/goldberry/reload/HotReload.java#L112-L143)
 
 - **What this is:** A short quiet period groups the multiple changes an editor makes in one save.
 - **Problem:** The code discards event names and restarts the 120 ms wait for every file in the directory. A log written every 50 ms beside a stylesheet can postpone its reload indefinitely.
@@ -513,7 +514,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 52. Cancelling a broken edit leaves a stale error
 
-*Reproduced* · [`ReloadableSource.java:L91–127`](../core/src/main/java/dev/goldberry/reload/ReloadableSource.java#L91-L127)
+**Done** · *Reproduced* · [`ReloadableSource.java:L91–127`](../core/src/main/java/dev/goldberry/reload/ReloadableSource.java#L91-L127)
 
 - **What this is:** The watcher keeps the last good value and exposes the most recent parse error.
 - **Problem:** With `42 → bad → 42`, the final save compared equal to the last good text and skipped clearing `lastFailure()`. I still got the error for `bad`.
@@ -522,7 +523,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 53. Dragging one Showcase picture offers two PNG files
 
-*Reproduced* · [`DragOutExports.java:L60–64`](../example/src/main/java/dev/goldberry/example/ui/input/drag/DragOutExports.java#L60-L64) · [`DragOutData.java:L87–97`](../core/src/main/java/dev/goldberry/render/backend/sdl3/dragout/DragOutData.java#L87-L97) · [`DragOffer.java:L112–116`](../core/src/main/java/dev/goldberry/input/dragout/DragOffer.java#L112-L116)
+**Done** · *Reproduced* · [`DragOutExports.java:L60–64`](../example/src/main/java/dev/goldberry/example/ui/input/drag/DragOutExports.java#L60-L64) · [`DragOutData.java:L87–97`](../core/src/main/java/dev/goldberry/render/backend/sdl3/dragout/DragOutData.java#L87-L97) · [`DragOffer.java:L112–116`](../core/src/main/java/dev/goldberry/input/dragout/DragOffer.java#L112-L116)
 
 - **What this is:** Showcase supplies both an image and a named file. Each desktop adapter also makes a file from the image.
 - **Problem:** The fallback appends another path even when the same picture was already exported. The image-plus-file probe returned two file paths.
@@ -531,7 +532,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 54. A drag advertises text it cannot supply
 
-*Reproduced* · [`DragOutData.java:L39–55`](../core/src/main/java/dev/goldberry/render/backend/sdl3/dragout/DragOutData.java#L39-L55) · [`OfferedData.java:L47–86`](../core/src/main/java/dev/goldberry/render/dragout/OfferedData.java#L47-L86)
+**Done** · *Reproduced* · [`DragOutData.java:L39–55`](../core/src/main/java/dev/goldberry/render/backend/sdl3/dragout/DragOutData.java#L39-L55) · [`OfferedData.java:L47–86`](../core/src/main/java/dev/goldberry/render/dragout/OfferedData.java#L47-L86)
 
 - **What this is:** Some desktop clients request UTF-8 text by the older name `UTF8_STRING`.
 - **Problem:** With only a custom `text/plain;charset=utf-8` supplier, the returned types included the older name. Requesting its bytes returned `null`.
@@ -1130,7 +1131,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 119. A failed image drag leaves a temporary file behind
 
-*Source trace* · [`DragOutData.java:L87–100`](../core/src/main/java/dev/goldberry/render/backend/sdl3/dragout/DragOutData.java#L87-L100)
+**Done** · *Source trace* · [`DragOutData.java:L87–100`](../core/src/main/java/dev/goldberry/render/backend/sdl3/dragout/DragOutData.java#L87-L100)
 
 - **What this is:** An image is written to a temporary PNG for desktop targets that accept files.
 - **Problem:** The file exists before the image supplier runs. If that supplier throws or the write fails, the catch returns the original offer before cleanup is registered.

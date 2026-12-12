@@ -269,6 +269,20 @@ records its original fragments and destinations.
     into `book/src/adr/` under **Build, testing and release** alongside
     ADR-0357 and ADR-0560.
 
+49. Move [ADR-0798](adr/0798-only-watched-files-delay-hot-reload.md)
+    into `book/src/adr/` under **Application and binding**. Link it from
+    ADR-0051 at the quiet period rule. Replace the paragraph after the
+    Java example in **Hot reload** in `book/src/guide/markup.md` with
+    [the reload rules](guide/markup.md#hot-reload).
+
+50. Move [ADR-0799](adr/0799-explicit-files-define-a-drag-offer.md)
+    into `book/src/adr/` under **Windows and desktop integration**. Link it
+    from ADR-0714 at D4. Replace the image row and the supplier paragraph in
+    **Dragging out of the window** in `book/src/guide/input.md` with the
+    [file and format rules](guide/input.md#dragging-out-of-the-window).
+    Include the [file list migration](changelog-breaking-changes.md)
+    in `CHANGELOG.md`.
+
 When staging a new widget, include its guide heading, catalogue row and a
 working example. Place upgrade steps in `changelog-breaking-changes.md`.
 See [Preparing a release](../releasing.md#preparing-a-release).

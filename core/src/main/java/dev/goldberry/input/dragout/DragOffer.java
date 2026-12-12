@@ -27,13 +27,15 @@ import org.jspecify.annotations.Nullable;
 /// - **files** that exist, as `text/uri-list`, `CF_HDROP` or file URLs;
 /// - **links**, as `text/uri-list` and as text;
 /// - **text**, as UTF-8 text;
-/// - an **image**, as `image/png`, and also as a PNG file for the targets that
-///   take only files (Explorer, most file managers);
+/// - an **image**, as `image/png`. If there are no files, the desktop adapter
+///   also writes a temporary PNG for targets that take only files.
 /// - **bytes** under any MIME type the application names.
 ///
-/// Everything but the paths is asked for when a target takes it: the suppliers
-/// run on the UI thread, once per request, so an image that is never dropped
-/// is never encoded.
+/// Suppliers run on the UI thread on each request. Creating a temporary file
+/// also requests the PNG bytes at drag start. Supply the exported paths with
+/// [#withFiles(Path...)] to control exactly which files the target receives.
+///
+/// [Dragging out of the window](https://goldberry.dev/docs/guide/input.html#dragging-out-of-the-window)
 ///
 /// @param files      files that exist, absolute
 /// @param links      links, in order
@@ -93,7 +95,7 @@ public record DragOffer(
         return empty().withText(text);
     }
 
-    /// An offer of a PNG image, encoded when a target asks for it.
+    /// An offer of a PNG image, also written to a temporary file unless files are supplied.
     public static DragOffer image(Supplier<byte[]> png) {
         return empty().withImage(png);
     }
@@ -133,7 +135,7 @@ public record DragOffer(
         return new DragOffer(files, links, Objects.requireNonNull(value, "value"), image, data, operations, picture);
     }
 
-    /// This, offering a PNG image encoded when a target asks for it.
+    /// This, offering a PNG image on the same terms as [#image(Supplier)].
     public DragOffer withImage(Supplier<byte[]> png) {
         return new DragOffer(files, links, text, Objects.requireNonNull(png, "png"), data, operations, picture);
     }
