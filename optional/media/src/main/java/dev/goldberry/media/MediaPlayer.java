@@ -422,8 +422,8 @@ public final class MediaPlayer implements AutoCloseable, PictureSource {
     /// **Reads the whole file on the calling thread**, so a network one is loaded
     /// off the UI thread.
     ///
-    /// @throws IOException           when the file cannot be read, or is neither
-    ///                               format
+    /// @throws IOException           when the file exceeds 16 MiB, cannot be read,
+    ///                               or is neither format
     /// @throws IllegalStateException when nothing is open
     public void loadSubtitles(Source file) throws IOException {
         Objects.requireNonNull(file, "file");

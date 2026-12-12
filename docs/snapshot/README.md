@@ -207,6 +207,15 @@ records its original fragments and destinations.
     file resolution and handoff limits in the [launch paragraphs](guide/windows.md#opening-links-and-one-running-copy)
     merged into `book/src/guide/windows.md` in step 18.
 
+41. Move [ADR-0790](adr/0790-external-subtitles-and-html-have-input-limits.md)
+    to `book/src/adr/` under **Text, documents and spelling**. Merge the
+    [HTML nesting rule](components/content.md#html-view) under **`html-view`**
+    in `book/src/components/content.md` and the [shortcut worker paragraph](guide/input.md#global-shortcuts)
+    under **Global shortcuts** in `book/src/guide/input.md`. Include the
+    [external subtitle limit](components/media.md#tracks-subtitles-and-the-network)
+    in step 19 and [single-line paste behavior](components/forms.md#text-input)
+    in step 38.
+
 When staging a new widget, include its guide heading, catalogue row and a
 working example. Place upgrade steps in `changelog-breaking-changes.md`.
 See [Preparing a release](../releasing.md#preparing-a-release).

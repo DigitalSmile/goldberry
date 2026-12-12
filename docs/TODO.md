@@ -6,8 +6,8 @@ Resolved entries move to [Answered](#answered).
 
 ## December 12 audit
 
-Findings 14–42, 46–57 and 59–128 in `docs/ponytail-audit.md` remain open.
-The next group covers large pastes, subtitles, shortcuts and deep HTML (14–17).
+Findings 18–42, 46–57, 59–70 and 72–128 in `docs/ponytail-audit.md` remain
+open. The next group covers text input, focus and required fields (18–22).
 [Completed checks](verification.md#december-12-audit)
 
 ## Downstream gaps
@@ -121,6 +121,11 @@ out of it is usually worth more than the fact that it is fixed.
   lock and the sender's choice of file. Both ends enforce the same limits,
   incomplete transfers expire, and shutdown releases the lock on cleanup
   failure. [Verification](verification.md#single-instance-handoff)
+
+- **December 12 audit, findings 14–17 and 71.** Bounded paste processing,
+  external subtitle reads and HTML nesting. A failed shortcut worker
+  completes pending registrations and releases a late connection.
+  [Verification](verification.md#large-inputs-and-desktop-shortcuts)
 
 - **Gradle plugin publication rehearsal.** Both marker POMs select one
   versioned implementation jar with its sources and Javadoc. The rehearsal

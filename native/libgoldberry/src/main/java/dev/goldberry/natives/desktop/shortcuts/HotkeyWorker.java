@@ -40,11 +40,16 @@ abstract class HotkeyWorker implements HotkeyBackend {
     final boolean start() {
         thread.start();
         try {
-            opened.await(5, TimeUnit.SECONDS);
+            if (opened.await(5, TimeUnit.SECONDS)) {
+                return open && !closing;
+            }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }
-        return open;
+        if (stopAccepting()) {
+            wake();
+        }
+        return false;
     }
 
     /// Opens the connection, on the worker's thread.
@@ -80,11 +85,7 @@ abstract class HotkeyWorker implements HotkeyBackend {
         var copy = List.copyOf(hotkeys);
         Objects.requireNonNull(listener, "listener");
         var outcome = new CompletableFuture<List<HotkeyOutcome>>();
-        if (closing || !open) {
-            outcome.complete(HotkeyBackend.refuseAll(copy, HotkeyOutcome.Refusal.UNSUPPORTED, name() + " is closed"));
-            return outcome;
-        }
-        submit(() -> {
+        var accepted = enqueue(() -> {
             if (closing) {
                 outcome.complete(
                         HotkeyBackend.refuseAll(copy, HotkeyOutcome.Refusal.UNSUPPORTED, name() + " is closed"));
@@ -103,25 +104,31 @@ abstract class HotkeyWorker implements HotkeyBackend {
                 outcome.complete(HotkeyBackend.refuseAll(copy, HotkeyOutcome.Refusal.UNSUPPORTED, e.toString()));
             }
         });
+        if (accepted) {
+            wake();
+        } else {
+            outcome.complete(HotkeyBackend.refuseAll(copy, HotkeyOutcome.Refusal.UNSUPPORTED, name() + " is closed"));
+        }
         return outcome;
     }
 
-    /// Runs `task` on the worker's thread.
-    final void submit(Runnable task) {
-        tasks.add(task);
-        wake();
+    private synchronized boolean enqueue(Runnable task) {
+        return open && !closing && tasks.add(task);
     }
 
-    final boolean isClosing() {
-        return closing;
+    private synchronized boolean stopAccepting() {
+        if (closing) {
+            return false;
+        }
+        closing = true;
+        return true;
     }
 
     @Override
     public final void close() {
-        if (closing) {
+        if (!stopAccepting()) {
             return;
         }
-        closing = true;
         wake();
         if (Thread.currentThread() != thread) {
             try {
@@ -151,10 +158,11 @@ abstract class HotkeyWorker implements HotkeyBackend {
                     awaitEvents();
                 }
             }
-            runTasks();
         } catch (RuntimeException e) {
             LOG.warn("{} stopped", name(), e);
         } finally {
+            stopAccepting();
+            runTasks();
             var current = state;
             if (current != null) {
                 current.releaseAll();

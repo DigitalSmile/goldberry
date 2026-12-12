@@ -18,9 +18,8 @@ outcome when updating an entry. Include skips and the capability they need.
 
 ### Hosted follow-up
 
-- **December 12 CI.** Confirm Snapshot on Linux, macOS and Windows, the
-  Qodana gate and the next scheduled document benchmark on the updated
-  revision. [Failed jobs and local checks](#december-12-ci)
+- **Nightly.** Confirm the settled document benchmark on the next
+  scheduled run. [December 12 CI](#december-12-ci)
 - **TeX parser quality gate.** Confirm the next hosted Qodana run with the
   explicit symbol table types. [Finding and local checks](#tex-parser-quality-gate)
 - **Snapshot.** On `ecd37421`, check the Java-only Showcase document test,
@@ -1439,7 +1438,14 @@ renders, 434 requests in a frame and a cache capacity of 512.
 Compared all four High annotations with the changed plugin sources and
 verified the three masks against the original numeric values. The pinned
 Qodana 2026.3 container stopped before analysis because its startup endpoint
-was unavailable offline. Hosted Qodana, Snapshot and Nightly remain open.
+was unavailable offline. [Hosted Qodana on `68e456aa`](https://github.com/DigitalSmile/goldberry/actions/runs/48970502544)
+passed with no new High or Critical warnings. The 92 new Moderate findings
+remain advisory. [Pages](https://github.com/DigitalSmile/goldberry/actions/runs/48970502600)
+and [CodeQL](https://github.com/DigitalSmile/goldberry/actions/runs/48970502674)
+also passed. All 36 [Snapshot jobs](https://github.com/DigitalSmile/goldberry/actions/runs/48970502633)
+succeeded, including the three previously failing builds and the upload
+to Maven Central. Uploads skip the local publication rehearsal and its
+consumer test. The scheduled Nightly check remains open.
 
 ### December 12 audit
 
@@ -1569,6 +1575,55 @@ check for the six changed Java files passed. Spotless passed after wrapping
 lines in the claim and child JVM test. The trailing-space case excludes Windows
 and the failed-unlink case uses POSIX. The [desktop checks](#downstream-desktop-verification)
 for registered links on macOS remain open.
+
+#### Large inputs and desktop shortcuts
+
+On 2026-12-12, tested findings 14–17 and 71 over `68e456aa` with Temurin
+25.0.5.1, Gradle 9.9.3 and the Linux x64 core, Media and litehtml libraries.
+Used the same private Gradle home as [the first batch](#december-12-audit).
+
+```sh
+corelib="$PWD/native/libgoldberry/build/native/linux-x64/install/lib/libgoldberry.so"
+./gradlew --offline --no-daemon --no-build-cache --max-workers=4 --continue \
+  -Pgoldberry.skipNative=true -Dgoldberry.native.library="$corelib" \
+  -Dgoldberry.native.required=true -Pgoldberry.media.libdir="$PWD/build/ponytail-audit/media/install/lib" \
+  -Dgoldberry.litehtml.probe.library="$PWD/build/litehtml-probe/libgoldberry_litehtml_probe.so" \
+  :native:libgoldberry:test :widgets:test :optional:html:test :optional:media:test \
+  :native:libgoldberry:spotlessJavaCheck :widgets:spotlessJavaCheck \
+  :optional:html:spotlessJavaCheck :optional:media:spotlessJavaCheck \
+  :core:test --tests '*GlobalShortcutsTest*' :build-logic:test --rerun \
+  checkMarkdown :optional:media:javadoc :optional:html:javadoc
+```
+
+The paste cases use 200,000 spaces in a ten-character field, tabs and
+Unicode line breaks. Subtitle tests read an exact 16 MiB file, reject a
+known oversized file before reading and stop an unknown-length file at
+the first excess byte. Both failure paths close the source. HTML tests
+exercise text and tag queries on 10,000 nested elements and render a
+styled paragraph past the limit. A simulated shortcut worker loses its
+event connection with a registration queued or completes startup after
+the caller was interrupted.
+
+The first paste test used the renderer's thread-confined font on JUnit's
+timeout thread. It now drives the mounted field directly. The final reports
+show 3,392 widget, 492 HTML, 2,102 Media, 829 native, 14 core shortcut and
+447 build-logic tests passed. The 60 Media and 45 native skips require other
+platforms, desktop services, codecs, hardware or sanitizer builds. Formatting,
+Javadoc, Markdown and guide links in all 11 changed Java files passed.
+Live global shortcut checks remain in [T-16](#downstream-desktop-verification).
+
+With the renderer absent, the long-indent regression still ran. The
+selected suites passed 68 cases and skipped 116 renderer-dependent cases.
+PMD passed in all six modules.
+
+```sh
+./gradlew --offline --no-daemon --no-build-cache --max-workers=4 --continue \
+  -Pgoldberry.skipNative=true -Dgoldberry.native.library=/nonexistent/libgoldberry.so \
+  :widgets:test --tests '*TextInputTest*' :optional:html:test --tests '*HtmlTest*' \
+  --tests '*HtmlAuthorStylesTest*' :optional:math:test --tests '*MathViewTest*' \
+  :widgets:pmdMain :native:libgoldberry:pmdMain :optional:html:pmdMain \
+  :optional:media:pmdMain :core:pmdMain :optional:math:pmdMain checkMarkdown
+```
 
 ### Verification documentation consolidation
 

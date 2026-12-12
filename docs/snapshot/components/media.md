@@ -35,3 +35,7 @@ screen's media player is running.
 HTTP playback diagnostics show the server origin and, when available, the
 HTTP status. Requests still use the full source URL, including any signature
 required by the server.
+
+`player.loadSubtitles(source)` accepts external SubRip and WebVTT files
+up to 16 MiB. A larger file raises `IOException` and leaves the current
+subtitles in place. The limit also applies when a server omits the size.

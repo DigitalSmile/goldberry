@@ -38,6 +38,12 @@ decisions.
   expire so the next launch can reach the window.
   [ADR-0789](snapshot/adr/0789-single-instance-launches-share-one-lock-channel.md) ·
   [Verification](verification.md#single-instance-handoff)
+- **Large inputs and desktop shortcuts.** Single-line paste preserves
+  indentation without repeated scans. External subtitles have a 16 MiB
+  limit. Parsed HTML keeps at most 128 elements open. Shortcut workers
+  refuse pending registrations when they stop.
+  [ADR-0790](snapshot/adr/0790-external-subtitles-and-html-have-input-limits.md) ·
+  [Verification](verification.md#large-inputs-and-desktop-shortcuts)
 - **TeX formulas.** `goldberry-math` provides `math-view` and inline formulas
   in opt-in Markdown. Showcase's Markdown screen exercises both forms.
   [Guide draft](snapshot/math.md) · [Verification](verification.md#tex-formulas-and-markdown)

@@ -29,6 +29,8 @@ import dev.goldberry.media.io.Source;
 /// [Tracks and the network](https://goldberry.dev/docs/components/media.html#tracks-subtitles-and-the-network).
 public final class Subtitles {
 
+    static final int MAX_FILE_BYTES = 16 * 1024 * 1024;
+
     /// A subtitle file's format.
     public enum Format {
         /// SubRip, `.srt`: numbered cues, `00:00:01,500 --> 00:00:03,000`.
@@ -55,19 +57,22 @@ public final class Subtitles {
     /// Reads the whole file on the calling thread, so a network source is read
     /// off the UI thread.
     ///
-    /// @throws IOException when the file cannot be read, or is neither SubRip nor
-    ///                     WebVTT
+    /// @throws IOException when the file exceeds 16 MiB, cannot be read, or is
+    ///                     neither SubRip nor WebVTT
     public static List<Cue> read(Source source, List<? extends MediaIOProvider> providers) throws IOException {
-        byte[] bytes;
+        String text;
         try (var io = MediaIOs.open(source, providers)) {
+            checkSize(io.size().orElse(0));
             var out = new ByteArrayOutputStream();
             var buffer = ByteBuffer.allocate(16 * 1024);
-            while (io.read(buffer.clear()) >= 0) {
+            while (io.read(buffer) >= 0) {
+                checkSize(out.size() + buffer.position());
                 out.write(buffer.array(), 0, buffer.position());
+                // One extra byte distinguishes an exact fit from an oversized stream.
+                buffer.clear().limit(Math.min(buffer.capacity(), MAX_FILE_BYTES - out.size() + 1));
             }
-            bytes = out.toByteArray();
+            text = out.toString(StandardCharsets.UTF_8);
         }
-        var text = new String(bytes, StandardCharsets.UTF_8);
         if (text.startsWith("﻿")) {
             text = text.substring(1);
         }
@@ -75,6 +80,12 @@ public final class Subtitles {
             throw new IOException(source.description() + " is neither SubRip nor WebVTT");
         }
         return parse(text);
+    }
+
+    private static void checkSize(long bytes) throws IOException {
+        if (bytes > MAX_FILE_BYTES) {
+            throw new IOException("Subtitle file exceeds 16 MiB");
+        }
     }
 
     /// The format a file is in: WebVTT when it says so on its first line, else by

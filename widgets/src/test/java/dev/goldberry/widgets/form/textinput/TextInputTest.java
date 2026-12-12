@@ -13,6 +13,7 @@ import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 
 import dev.goldberry.bind.Property;
 import dev.goldberry.css.Theme;
@@ -617,6 +618,32 @@ class TextInputTest {
             key(tree, Key.V, Modifiers.of(Mod.CTRL));
 
             assertEquals("Yoga laid", text(tree));
+        }
+
+        @Test
+        @DisplayName("only whitespace runs with a line break collapse, including Unicode breaks")
+        void pasteSpacing() {
+            host.clipboardText("  a\t b \r\n\t c\u0085d\u2028 \u2029e\t\t");
+            var tree = mounted(new TextInput());
+
+            key(tree, Key.V, Modifiers.of(Mod.CTRL));
+
+            assertEquals("  a  b c d e  ", text(tree));
+        }
+
+        @Test
+        @Timeout(value = 10, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+        @DisplayName("a long pasted indent keeps the spaces that fit the field")
+        void longIndent() {
+            host.clipboardText(" ".repeat(200_000));
+            var tree = new ElementTree(new TextInput().maxLength(10), host);
+            try {
+                var input = (TextInputState) tree.root().state().orElseThrow();
+                assertTrue(input.paste());
+                assertEquals(" ".repeat(10), input.heldText());
+            } finally {
+                tree.unmount();
+            }
         }
 
         /// The crash this replaced: `Paragraph.of` refused right-to-left text,

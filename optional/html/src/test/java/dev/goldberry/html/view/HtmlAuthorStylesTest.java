@@ -154,6 +154,14 @@ class HtmlAuthorStylesTest {
     class OnScreen {
 
         @Test
+        @DisplayName("a styled paragraph beyond the nesting limit still reaches the renderer")
+        void deeplyNested() {
+            var html = "<div>".repeat(256) + "<p style=\"color: #ff0000\">deep</p>";
+            var view = HtmlView.of(html).authorStyles(AuthorStyles.AS_WRITTEN);
+            assertEquals(RED, word(view, "", "deep").text().argb());
+        }
+
+        @Test
         @DisplayName("a mail's own rule beats the application's more specific one for the same element")
         void beatsTheApplication() {
             var view =

@@ -9,6 +9,7 @@ import java.io.IOException;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -16,6 +17,8 @@ import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import dev.goldberry.media.codec.CodecId;
 import dev.goldberry.media.io.MediaIO;
@@ -121,12 +124,35 @@ class SubtitlesTest {
     @DisplayName("reads a file through any protocol, past a byte-order mark, and refuses what is not subtitles")
     void readsAFile() throws IOException {
         var srt = "﻿1\n00:00:01,000 --> 00:00:02,000\nÇa va?\n".getBytes(StandardCharsets.UTF_8);
-        var cues = Subtitles.read(Source.of(URI.create("mem:///film.srt")), List.of(serving(srt)));
+        var cues = Subtitles.read(Source.of(URI.create("mem:///film.srt")), serving(new MemoryIO(srt)));
         assertEquals(List.of(new Cue(ms(1_000), ms(2_000), "Ça va?")), cues);
         var notes = "nothing timed".getBytes(StandardCharsets.UTF_8);
         assertThrows(
                 IOException.class,
-                () -> Subtitles.read(Source.of(URI.create("mem:///notes.txt")), List.of(serving(notes))));
+                () -> Subtitles.read(Source.of(URI.create("mem:///notes.txt")), serving(new MemoryIO(notes))));
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void closesOversizedFilesAsSoonAsTheLimitIsKnown(boolean sizeKnown) {
+        var io = new MemoryIO(new byte[Subtitles.MAX_FILE_BYTES + 2]);
+        io.sizeKnown = sizeKnown;
+        io.chunk = 8191;
+        var file = Source.of(URI.create("mem:///film.vtt"));
+        assertThrows(IOException.class, () -> Subtitles.read(file, serving(io)));
+        assertEquals(sizeKnown ? 0 : Subtitles.MAX_FILE_BYTES + 1, io.position());
+        assertEquals(1, io.closes);
+    }
+
+    @Test
+    void acceptsAFileExactlyAtTheLimit() throws IOException {
+        var bytes = new byte[Subtitles.MAX_FILE_BYTES];
+        var cue = "00:00:01,000 --> 00:00:02,000\nHello".getBytes(StandardCharsets.UTF_8);
+        System.arraycopy(cue, 0, bytes, 0, cue.length);
+        Arrays.fill(bytes, cue.length, bytes.length, (byte) ' ');
+        var file = Source.of(URI.create("mem:///film.srt"));
+        var cues = Subtitles.read(file, serving(new MemoryIO(bytes)));
+        assertEquals(List.of(new Cue(ms(1_000), ms(2_000), "Hello")), cues);
     }
 
     @Nested
@@ -199,8 +225,8 @@ class SubtitlesTest {
         assertThrows(IllegalArgumentException.class, () -> new Cue(ms(1), ms(2), " "));
     }
 
-    private static MediaIOProvider serving(byte[] bytes) {
-        return new MediaIOProvider() {
+    private static List<MediaIOProvider> serving(MediaIO io) {
+        return List.of(new MediaIOProvider() {
             @Override
             public Set<String> schemes() {
                 return Set.of("mem");
@@ -208,8 +234,8 @@ class SubtitlesTest {
 
             @Override
             public MediaIO open(Source source) {
-                return new MemoryIO(bytes);
+                return io;
             }
-        };
+        });
     }
 }

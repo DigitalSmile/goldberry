@@ -75,6 +75,13 @@ and copy cover the displayed section. The **Large Markdown preview** card on
 Showcase's **Markdown** screen offers **Open scrolling preview** and **Browse
 by section** for the same 240-section report.
 
+## `html-view`
+
+The Java HTML parser keeps up to 128 elements open at once. At the limit,
+opening another element closes the innermost one and starts its sibling.
+Text and elements stay in order, but rules that depend on ancestry can
+match differently. Void and self-closing tags need no extra slot.
+
 ## Engine-backed HTML
 
 Use the Java `HtmlLayoutView` for a prepared offline page that needs litehtml's

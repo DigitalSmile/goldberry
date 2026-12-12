@@ -85,6 +85,32 @@ class HtmlTest {
         }
 
         @Test
+        @DisplayName("deep nesting preserves every element and the text before and after the closing tags")
+        void deepNesting() {
+            var depth = 10_000;
+            var html = "<div>".repeat(depth) + "a<span>b</span><script>ignored</script>c" + "</div>".repeat(depth)
+                    + "<p>after</p>";
+            var document = Html.parse(html);
+            assertEquals("a b c after", document.text());
+            var divs = document.find("div");
+            assertEquals(depth, divs.size());
+            assertEquals("abc", divs.getFirst().rawText());
+            assertEquals("a", divs.getLast().text());
+        }
+
+        @Test
+        @DisplayName("the 129th opening becomes a sibling while void and self-closing tags stay inside")
+        void nestingBoundary() {
+            var document = Html.parse("<div>".repeat(127) + "<section>a<br><i/>b<span>c</span>");
+            var parent = document.find("div").getLast();
+            var section = document.find("section").getFirst();
+            var span = document.find("span").getFirst();
+            assertEquals(List.of(section, span), parent.children());
+            assertEquals("ab", section.rawText());
+            assertEquals("c", span.text());
+        }
+
+        @Test
         @DisplayName("a void element has no children and takes no close tag")
         void voidElement() {
             var nodes = nodesOf("<p>a<br>b</p>");

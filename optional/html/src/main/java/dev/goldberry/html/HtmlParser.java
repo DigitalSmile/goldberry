@@ -37,6 +37,9 @@ import dev.goldberry.html.model.Tags;
 /// alternative is a renderer that fails on a page a browser draws.
 final class HtmlParser {
 
+    // Keep recursive model queries and widget construction within a bounded depth.
+    private static final int MAX_OPEN_ELEMENTS = 128;
+
     /// What is open, innermost first.
     private final Deque<Frame> open = new ArrayDeque<>();
 
@@ -90,6 +93,9 @@ final class HtmlParser {
             // unclosed element is closed at the end of the file below.
             add(new Element(tag, attributes, List.of()));
             return;
+        }
+        if (open.size() == MAX_OPEN_ELEMENTS) {
+            pop();
         }
         open.push(new Frame(tag, attributes));
     }

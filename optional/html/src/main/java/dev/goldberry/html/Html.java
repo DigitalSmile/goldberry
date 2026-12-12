@@ -15,8 +15,10 @@ import dev.goldberry.html.model.HtmlDocument;
 /// ```
 ///
 /// The parser preserves fragments, ignores unmatched closing tags and closes
-/// misnested elements innermost first. It retains style rules, link targets
-/// and image sources in the model.
+/// misnested elements innermost first. It keeps at most 128 elements open.
+/// Opening another closes the innermost element and starts its sibling.
+/// Void and self-closing tags need no slot. The model retains style rules,
+/// link targets and image sources.
 ///
 /// [dev.goldberry.html.view.HtmlView] renders the model as widgets and
 /// scopes supported author styles to their own document. The application

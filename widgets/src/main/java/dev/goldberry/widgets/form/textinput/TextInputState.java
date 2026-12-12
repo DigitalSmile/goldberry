@@ -2,6 +2,7 @@ package dev.goldberry.widgets.form.textinput;
 
 import java.time.Duration;
 import java.util.List;
+import java.util.regex.Pattern;
 
 import org.jspecify.annotations.Nullable;
 
@@ -64,6 +65,9 @@ final class TextInputState extends State<TextInput> implements TextEditor, TextC
     /// property for it, and the motion durations are about things moving from
     /// one place to another, which a caret does not do.
     private static final Duration BLINK = Duration.ofMillis(530);
+
+    // Start only at the first space of a run. Retrying at every space makes a long indent quadratic.
+    private static final Pattern PASTED_BREAK = Pattern.compile("(?<! ) *+\\v[ \\v]*+");
 
     private TextEdit edit = TextEdit.EMPTY;
     private final EditHistory<TextEdit> history = new EditHistory<>();
@@ -879,7 +883,7 @@ final class TextInputState extends State<TextInput> implements TextEditor, TextC
         // Newlines and tabs become spaces rather than being refused: a single
         // line cannot hold them, and a paste that silently did nothing because
         // the copied cell had a trailing newline is the worse outcome.
-        var flattened = pasted.replaceAll("\\s*\\R\\s*", " ").replace('\t', ' ');
+        var flattened = PASTED_BREAK.matcher(pasted.replace('\t', ' ')).replaceAll(" ");
         var room = room();
         var insertion = room < 0 ? flattened : MaxLength.clip(flattened, room);
         if (insertion.isEmpty()) {
