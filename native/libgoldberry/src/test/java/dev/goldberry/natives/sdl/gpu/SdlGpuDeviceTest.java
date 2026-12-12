@@ -291,8 +291,8 @@ class SdlGpuDeviceTest {
     }
 
     @Test
-    @DisplayName("records an upload from a buffer mapped persistently, and refuses one mapped the ordinary way")
-    void uploadsFromAPersistentMapping() {
+    @DisplayName("both mapping modes must release the upload buffer before recording a copy")
+    void uploadsOnlyAfterUnmapping() {
         var region = new SdlGpuRegion(0, 0, 16, 8);
         var bytes = new byte[16 * 8 * 4];
         new Random(13).nextBytes(bytes);
@@ -300,13 +300,18 @@ class SdlGpuDeviceTest {
                 var persistent = device.createTransferBuffer(SdlGpuTransferUsage.UPLOAD, bytes.length);
                 var ordinary = device.createTransferBuffer(SdlGpuTransferUsage.UPLOAD, bytes.length);
                 var download = device.createTransferBuffer(SdlGpuTransferUsage.DOWNLOAD, bytes.length)) {
-            persistent.mapPersistently().put(bytes);
+            var painted = persistent.mapPersistently();
+            painted.put(bytes);
             assertTrue(persistent.isPersistentlyMapped());
             ordinary.map(false);
             assertFalse(ordinary.isPersistentlyMapped());
             var commands = device.acquireCommandBuffer();
             try (var pass = commands.beginCopyPass()) {
                 assertThrows(IllegalStateException.class, () -> pass.upload(ordinary, 0, texture, region, false));
+                assertThrows(IllegalStateException.class, () -> pass.upload(persistent, 0, texture, region, false));
+                persistent.unmap();
+                assertFalse(persistent.isPersistentlyMapped());
+                assertThrows(IllegalStateException.class, () -> painted.get(0));
                 pass.upload(persistent, 0, texture, region, false);
                 pass.download(texture, region, download, 0);
             }
@@ -318,8 +323,7 @@ class SdlGpuDeviceTest {
             download.unmap();
             assertArrayEquals(bytes, back);
             assertThrows(IllegalStateException.class, download::mapPersistently, "only an upload buffer");
-            persistent.unmap();
-            assertFalse(persistent.isPersistentlyMapped());
+            assertEquals(bytes[0], persistent.mapPersistently().get(0));
         }
     }
 
@@ -784,6 +788,9 @@ class SdlGpuDeviceTest {
                             IllegalArgumentException.class,
                             () -> pass.upload(upload, 0, texture, new SdlGpuRegion(2, 2, 4, 4), false));
                     assertThrows(IllegalArgumentException.class, () -> pass.upload(upload, 4, texture, whole, false));
+                    var pixel = new SdlGpuRegion(0, 0, 1, 1);
+                    assertThrows(IllegalArgumentException.class, () -> pass.upload(upload, 1, texture, pixel, false));
+                    pass.upload(upload, 4, texture, pixel, false);
                     assertThrows(IllegalArgumentException.class, () -> pass.upload(download, 0, texture, whole, false));
                     assertThrows(IllegalArgumentException.class, () -> pass.download(texture, whole, upload, 0));
                 }

@@ -36,3 +36,11 @@
   advances that would produce more than `Integer.MAX_VALUE` pictures.
   Set recording blocks to at most one second before rounding, and keep
   the buffer's total interleaved sample count within `Integer.MAX_VALUE`.
+
+- Unmap transfer buffers before recording a texture upload, including
+  buffers mapped through `mapPersistently()`. Align the byte offset to the
+  texture's texel size or compressed block size. Acquire a fresh view of a
+  composited frame after presenting it. Backend clients can check
+  `retainsFrameContents(previous, current)` before repainting only the damage.
+  Move calls that repaint, upload or close the same `RasterTexture` outside
+  its paint callback. These calls now throw `IllegalStateException` during paint.

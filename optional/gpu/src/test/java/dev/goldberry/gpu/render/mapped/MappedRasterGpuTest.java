@@ -2,6 +2,7 @@ package dev.goldberry.gpu.render.mapped;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.ByteBuffer;
@@ -88,6 +89,7 @@ class MappedRasterGpuTest {
             var first = raster.lend();
             scribble(first, List.of(new SdlGpuRegion(0, 0, SIZE.width(), SIZE.height())), random);
             raster.upload(texture, List.of(new SdlGpuRegion(0, 0, SIZE.width(), SIZE.height())));
+            assertThrows(IllegalStateException.class, () -> first.pixels().get(0));
             for (var frame = 0; frame < 3; frame++) {
                 var pixels = raster.lend();
                 scribble(pixels, DAMAGE, random);

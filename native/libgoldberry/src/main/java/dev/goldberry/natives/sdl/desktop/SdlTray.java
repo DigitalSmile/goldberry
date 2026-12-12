@@ -187,7 +187,7 @@ public final class SdlTray implements AutoCloseable {
             }
             var handlers = new ArrayList<Row>();
             try (var scratch = Arena.ofConfined()) {
-                nodes = fill(menu, items, scratch, handlers);
+                nodes = fill(menu, items, scratch, handlers, null);
             }
             rows = List.copyOf(handlers);
         } catch (RuntimeException | Error e) {
@@ -201,8 +201,13 @@ public final class SdlTray implements AutoCloseable {
 
     /// Adds every row of `items` to `menu`, recursing into submenus, and answers
     /// the entries it made. Each row with a handler is appended to `handlers`,
-    /// whose index its stub carries.
-    private List<Node> fill(MemorySegment menu, List<SdlTrayItem> items, Arena scratch, List<Row> handlers) {
+    /// whose index its stub carries. A rebuild tracks top-level entries for rollback.
+    private List<Node> fill(
+            MemorySegment menu,
+            List<SdlTrayItem> items,
+            Arena scratch,
+            List<Row> handlers,
+            @Nullable List<MemorySegment> inserted) {
         var made = new ArrayList<Node>(items.size());
         for (var item : items) {
             var label =
@@ -212,12 +217,15 @@ public final class SdlTray implements AutoCloseable {
             if (MemorySegment.NULL.equals(entry)) {
                 throw new SdlException("SDL_InsertTrayEntryAt", Sdl.get().lastError());
             }
+            if (inserted != null) {
+                inserted.add(entry);
+            }
             if (item.kind() == SdlTrayItem.Kind.SUBMENU) {
                 var submenu = trayCalls.createTraySubmenu().call(entry);
                 if (MemorySegment.NULL.equals(submenu)) {
                     throw new SdlException("SDL_CreateTraySubmenu", Sdl.get().lastError());
                 }
-                made.add(new Node(entry, item, fill(submenu, item.children(), scratch, handlers)));
+                made.add(new Node(entry, item, fill(submenu, item.children(), scratch, handlers, null)));
                 continue;
             }
             made.add(new Node(entry, item, List.of()));
@@ -239,8 +247,9 @@ public final class SdlTray implements AutoCloseable {
 
     /// Gives the menu a new description, keeping the icon where it is.
     ///
-    /// The same shape is changed in place; another shape replaces the rows. Asked
-    /// from inside a row's handler, the change waits until the handler returns.
+    /// The same shape is changed in place. A different shape replaces the rows
+    /// and leaves the menu empty if insertion fails. A change requested inside a
+    /// handler waits until the outermost handler exits, even if it throws.
     ///
     /// @param items the menu's rows, as [#open] takes them
     public void rows(List<SdlTrayItem> items) {
@@ -277,8 +286,14 @@ public final class SdlTray implements AutoCloseable {
         stubs = Arena.ofShared();
         generation++;
         var handlers = new ArrayList<Row>();
+        var inserted = new ArrayList<MemorySegment>(items.size());
         try (var scratch = Arena.ofConfined()) {
-            nodes = fill(menu, items, scratch, handlers);
+            nodes = fill(menu, items, scratch, handlers, inserted);
+        } catch (RuntimeException | Error e) {
+            for (var entry : inserted) {
+                trayCalls.removeTrayEntry().call(entry);
+            }
+            throw e;
         }
         rows = List.copyOf(handlers);
     }
@@ -464,16 +479,11 @@ public final class SdlTray implements AutoCloseable {
             try {
                 row.onChosen().chosen(checked);
             } finally {
-                if (onOwner) {
-                    dispatching--;
+                if (onOwner && --dispatching == 0 && pending != null && !closed) {
+                    var next = pending;
+                    pending = null;
+                    apply(next);
                 }
-            }
-            // A description given from inside the handler, now that SDL's own
-            // callback is the only thing left on the stack above this one.
-            var next = pending;
-            if (onOwner && dispatching == 0 && next != null && !closed) {
-                pending = null;
-                apply(next);
             }
         } catch (Throwable t) {
             // An exception escaping an upcall takes the process with it, and the

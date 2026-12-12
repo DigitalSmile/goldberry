@@ -1,8 +1,9 @@
 package dev.goldberry.gpu.render;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
-import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
@@ -81,7 +82,7 @@ class CompositedBackendTest {
     }
 
     @Test
-    @DisplayName("painting in place, lends one frame per size, keeps what was painted in it, and presents it")
+    @DisplayName("painting in place remaps the same raster for partial repaint and expires the previous loan")
     void paintsInPlace() {
         System.setProperty(InPlaceProbe.PROPERTY, "on");
         try (var backend = new Sdl3Backend()) {
@@ -94,7 +95,9 @@ class CompositedBackendTest {
             window.present(frame, List.of(DamageRect.all(size)));
             assertEquals(4L * size.width() * size.height(), window.lastPresent().uploadBytes(), "the first is whole");
             var again = window.acquireFrame().orElseThrow();
-            assertSame(frame, again, "the same buffer, so the frame loop repaints in part");
+            assertThrows(IllegalStateException.class, () -> frame.pixels().get(0));
+            assertTrue(window.retainsFrameContents(frame, again));
+            assertFalse(window.retainsFrameContents(PixelBuffer.allocate(size, frame.format()), again));
             assertEquals(0xFF336699, again.pixels().getInt(0), "holding what was painted last");
             again.pixels().putInt(0, 0xFF112233);
             window.present(again, List.of(new DamageRect(0, 0, 1, 1)));

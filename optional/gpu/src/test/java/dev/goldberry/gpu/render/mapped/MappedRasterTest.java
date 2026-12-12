@@ -2,7 +2,7 @@ package dev.goldberry.gpu.render.mapped;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -76,10 +76,26 @@ class MappedRasterTest {
         final List<Boolean> whole = new ArrayList<>();
         final List<HeldCopy> pending = new ArrayList<>();
         final AtomicBoolean closed = new AtomicBoolean();
+        final ByteBuffer memory = ByteBuffer.allocateDirect(512 * SIZE.height());
+        boolean mapped;
         int stride;
 
         @Override
+        public ByteBuffer map() {
+            assertFalse(mapped);
+            mapped = true;
+            return memory.duplicate();
+        }
+
+        @Override
+        public void unmap() {
+            assertTrue(mapped);
+            mapped = false;
+        }
+
+        @Override
         public MappedRaster.PendingCopy submit(List<SdlGpuRegion> regions, int rowBytes, boolean all) {
+            assertFalse(mapped, "unmap before recording");
             copies.add(regions);
             whole.add(all);
             stride = rowBytes;
@@ -113,8 +129,7 @@ class MappedRasterTest {
     }
 
     private static MappedRaster raster(InPlaceLayout layout, Recorder recorder) {
-        return new MappedRaster(
-                SIZE, layout, ByteBuffer.allocateDirect(layout.stride(SIZE.width()) * SIZE.height()), recorder);
+        return new MappedRaster(SIZE, layout, recorder);
     }
 
     @Test
@@ -125,16 +140,40 @@ class MappedRasterTest {
         var recorder = new Recorder();
         try (var raster = raster(BANDS, recorder)) {
             var pixels = raster.lend();
+            pixels.pixels().putInt(0, 123);
             raster.upload(SIZE.width(), SIZE.height(), List.of(new SdlGpuRegion(3, 4, 5, 6)), recorder);
             assertTrue(raster.copyInFlight());
             var copy = recorder.pending.getFirst();
             var lent = CompletableFuture.supplyAsync(raster::lend);
             copy.entered.await();
             assertFalse(lent.isDone(), "the paint went ahead of an unfinished copy");
+            assertFalse(recorder.mapped);
             copy.signalled.countDown();
-            assertSame(pixels, lent.join(), "the same memory, holding last frame's pixels");
+            var next = lent.join();
+            assertNotSame(pixels, next);
+            assertEquals(123, next.pixels().getInt(0));
             assertFalse(raster.copyInFlight());
             assertEquals(1, recorder.pending.getFirst().finished);
+        }
+    }
+
+    @Test
+    @DisplayName("a failed recording leaves the painted pixels available for CPU fallback")
+    void recoversAfterRecordingFails() {
+        var recorder = new Recorder();
+        try (var raster = raster(BANDS, recorder)) {
+            var lent = raster.lend();
+            lent.pixels().putInt(0, 123);
+            var damage = List.of(new SdlGpuRegion(0, 0, 1, 1));
+            MappedRaster.Submit failed = (_, _, _) -> {
+                assertFalse(recorder.mapped);
+                throw new IllegalStateException("recording failed");
+            };
+            assertThrows(IllegalStateException.class, () -> raster.upload(SIZE.width(), SIZE.height(), damage, failed));
+            assertFalse(raster.copyInFlight());
+            var recovered = raster.lend();
+            assertNotSame(lent, recovered);
+            assertEquals(123, recovered.pixels().getInt(0));
         }
     }
 
@@ -176,6 +215,7 @@ class MappedRasterTest {
         var recorder = new Recorder();
         try (var raster = raster(BANDS, recorder)) {
             raster.upload(SIZE.width(), SIZE.height(), List.of(), recorder);
+            assertTrue(recorder.mapped);
             assertFalse(raster.copyInFlight());
             assertThrows(
                     IllegalArgumentException.class,

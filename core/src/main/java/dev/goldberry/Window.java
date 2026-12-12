@@ -896,12 +896,7 @@ public final class Window implements AutoCloseable {
         return this;
     }
 
-    /// The buffer the previous frame was painted into, by identity.
-    ///
-    /// A backend may promise it retains contents and still hand back a *different*
-    /// buffer — rotating between two, or reallocating after a resize. Identity is
-    /// what catches that, and it is checked separately from the promise because
-    /// they fail independently.
+    /// The previous paint target. Its mapping may already have expired.
     private @Nullable PixelBuffer lastTarget;
 
     /// Whether the frame currently being painted may be repainted in part.
@@ -918,7 +913,7 @@ public final class Window implements AutoCloseable {
     ///
     /// 1. the backend promises the buffer keeps its contents
     ///    ([BackendWindow#retainsFrameContents()]);
-    /// 2. it is the *same* buffer as last frame, not a rotated or reallocated one;
+    /// 2. the underlying storage is the same as last frame, even if remapped;
     /// 3. there was a last frame at this size at all.
     ///
     /// When it is false the answer is a full repaint, which is what every frame
@@ -1076,17 +1071,10 @@ public final class Window implements AutoCloseable {
         // before anything is drawn -- and recorded on the window rather than
         // passed, because the painter is an application's lambda and this is one
         // more argument it should not have to thread through.
-        // Two sources, two answers. A buffer the backend lent is the backend's
-        // to promise about. The fallback buffer is *this* window's -- allocated
-        // here, reused here, and disturbed by nothing between frames -- so it
-        // retains by construction, whatever the backend says about its own.
-        //
-        // Two conjuncts, not three. `target.size().equals(size)` stood here and
-        // is always true by the time it is read: the borrowed branch above
-        // *reassigns* `size` to the buffer's own, and the cached branch allocates
-        // a new buffer whenever the sizes disagree. A condition that cannot be
-        // false says nothing about the frame.
-        partialRepaint = (borrowed.isEmpty() || window.retainsFrameContents()) && target == lastTarget;
+        var previous = lastTarget;
+        partialRepaint = borrowed.isEmpty()
+                ? target == previous
+                : previous != null && window.retainsFrameContents(previous, target);
         lastTarget = target;
 
         var allocated = traced ? System.nanoTime() : 0L;

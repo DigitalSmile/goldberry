@@ -2,6 +2,7 @@ package dev.goldberry.natives;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -13,6 +14,7 @@ import java.lang.module.ModuleFinder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Properties;
 import java.util.jar.Attributes;
 import java.util.jar.JarEntry;
 import java.util.jar.JarOutputStream;
@@ -21,6 +23,8 @@ import java.util.jar.Manifest;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.api.parallel.ResourceLock;
+import org.junit.jupiter.api.parallel.Resources;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
@@ -32,6 +36,8 @@ import org.junit.jupiter.params.provider.CsvSource;
 /// read from there.
 @DisplayName("reading a classifier jar")
 class ClassifierJarTest {
+
+    private static final NativePlatform LINUX = NativePlatform.of("Linux", "amd64");
 
     private static final String LIBRARY = "dev/goldberry/natives/linux-x64/libgoldberry.so";
 
@@ -63,7 +69,7 @@ class ClassifierJarTest {
     @Test
     @DisplayName("a jar with the manifest is an automatic module by that name, with no package to open")
     void isAModule(@TempDir Path dir) throws IOException {
-        var jar = classifierJar(dir, "dev.goldberry.natives.linux_x64");
+        var jar = classifierJar(dir, LINUX);
 
         var module =
                 ModuleFinder.of(jar).find("dev.goldberry.natives.linux_x64").orElseThrow();
@@ -77,7 +83,7 @@ class ClassifierJarTest {
     @Test
     @DisplayName("the library is read from the module path when its module was not resolved")
     void readsFromTheModulePath(@TempDir Path dir) throws IOException {
-        var jar = classifierJar(dir, "dev.goldberry.natives.linux_x64");
+        var jar = classifierJar(dir, LINUX);
         var elsewhere = Files.createDirectories(dir.resolve("elsewhere"));
         var path = elsewhere + File.pathSeparator + jar;
 
@@ -88,9 +94,34 @@ class ClassifierJarTest {
     }
 
     @Test
+    @ResourceLock(Resources.SYSTEM_PROPERTIES)
+    @DisplayName("an explicit native library path takes precedence over an available classifier")
+    void overrideTakesPrecedence(@TempDir Path dir) throws IOException {
+        var platform = NativePlatform.current();
+        var jar = classifierJar(dir, platform);
+        var library = dir.resolve(platform.libraryFileName());
+        var saved = System.getProperties();
+        try {
+            System.setProperties((Properties) saved.clone());
+            System.setProperty("jdk.module.path", jar.toString());
+            System.clearProperty(NativeLibrary.LIBRARY_PATH_PROPERTY);
+            assertTrue(NativeLibrary.isAvailable());
+
+            System.setProperty(NativeLibrary.LIBRARY_PATH_PROPERTY, "bad\0path");
+            assertFalse(NativeLibrary.isAvailable());
+            System.setProperty(NativeLibrary.LIBRARY_PATH_PROPERTY, library.toString());
+            assertFalse(NativeLibrary.isAvailable());
+            Files.createFile(library);
+            assertTrue(NativeLibrary.isAvailable());
+        } finally {
+            System.setProperties(saved);
+        }
+    }
+
+    @Test
     @DisplayName("a module path without the platform's module, or without the file in it, has nothing")
     void absent(@TempDir Path dir) throws IOException {
-        var jar = classifierJar(dir, "dev.goldberry.natives.linux_x64").toString();
+        var jar = classifierJar(dir, LINUX).toString();
 
         assertNull(ClassifierJar.fromModulePath(null, "dev.goldberry.natives.linux_x64", LIBRARY));
         assertNull(ClassifierJar.fromModulePath("", "dev.goldberry.natives.linux_x64", LIBRARY));
@@ -107,13 +138,13 @@ class ClassifierJarTest {
     }
 
     /// A jar laid out the way `nativeJar*` lays one out, with the manifest it writes.
-    private static Path classifierJar(Path dir, String moduleName) throws IOException {
-        var jar = dir.resolve("goldberry-natives-2026.3-linux-x64.jar");
+    private static Path classifierJar(Path dir, NativePlatform platform) throws IOException {
+        var jar = dir.resolve("goldberry-natives-2026.3-" + platform.classifier() + ".jar");
         var manifest = new Manifest();
         manifest.getMainAttributes().put(Attributes.Name.MANIFEST_VERSION, "1.0");
-        manifest.getMainAttributes().put(new Attributes.Name("Automatic-Module-Name"), moduleName);
+        manifest.getMainAttributes().put(new Attributes.Name("Automatic-Module-Name"), platform.moduleName());
         try (var out = new JarOutputStream(Files.newOutputStream(jar), manifest)) {
-            out.putNextEntry(new JarEntry(LIBRARY));
+            out.putNextEntry(new JarEntry(NativeLibrary.resourcePath(platform).substring(1)));
             out.write(CONTENT);
             out.closeEntry();
         }

@@ -117,6 +117,14 @@ decisions.
   before rounding to whole frames.
   [ADR-0803](snapshot/adr/0803-synthetic-capture-follows-elapsed-time.md) ·
   [Verification](verification.md#synthetic-capture-and-time-conversion)
+- **GPU transfers and native desktop services.** Composited windows and
+  raster textures release paint mappings before upload and retain pixels
+  across remaps. Texture uploads reject misaligned offsets. Invalid
+  clipboard offers release their memory, and native library discovery
+  honours explicit paths. Tray handlers drain queued changes on exit
+  and incomplete replacement menus leave no stray rows.
+  [ADR-0805](snapshot/adr/0805-upload-mappings-end-before-the-copy.md) ·
+  [Verification](verification.md#gpu-transfers-and-native-desktop-services)
 - **TeX formulas.** `goldberry-math` provides `math-view` and inline formulas
   in opt-in Markdown. Showcase's Markdown screen exercises both forms.
   [Guide draft](snapshot/math.md) · [Verification](verification.md#tex-formulas-and-markdown)

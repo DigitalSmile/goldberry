@@ -70,12 +70,17 @@ public interface BackendWindow extends AutoCloseable {
     /// consecutive `acquireFrame` calls at an unchanged size return a buffer whose
     /// contents were not disturbed between them.
     ///
-    /// It says nothing about the buffer being the *same* buffer: a backend may
-    /// legitimately rotate between two and copy. The caller checks identity
-    /// separately, because a buffer that changed underneath is a repaint whatever
-    /// this returns.
+    /// [#retainsFrameContents(PixelBuffer, PixelBuffer)] also checks whether
+    /// two acquisitions refer to the same storage.
     default boolean retainsFrameContents() {
         return false;
+    }
+
+    /// Whether the current loan holds the previous frame in the same storage.
+    /// Backends that remap a retained raster may return a fresh view each time.
+    /// The previous loan has expired and its bytes must not be read.
+    default boolean retainsFrameContents(PixelBuffer previous, PixelBuffer current) {
+        return previous == current && retainsFrameContents();
     }
 
     /// Hands a rasterized frame to the platform.

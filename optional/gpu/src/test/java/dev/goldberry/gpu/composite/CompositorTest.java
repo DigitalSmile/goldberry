@@ -5,7 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
-import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -362,7 +361,8 @@ class CompositorTest {
             assertEquals(32 * 16 * 4, claimed.lastPresent().uploadBytes(), "the first frame goes up whole");
 
             var again = claimed.lendFrame(size).orElseThrow();
-            assertSame(lent, again, "one buffer at one size");
+            assertNotSame(lent, again, "a fresh view after the upload");
+            assertThrows(IllegalStateException.class, () -> lent.pixels().get(0));
             var damage = List.of(new DamageRect(3, 2, 5, 4), new DamageRect(20, 10, 12, 6));
             write(again, second, damage);
             claimed.present(again, damage, List.of());

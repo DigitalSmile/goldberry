@@ -6,8 +6,8 @@ What this repo does: Goldberry is a Java 25 desktop toolkit for Linux, macOS and
 
 ## Progress
 
-**71 of 128 done · 57 open.** Next up are [findings 70 and 72–76](#70-the-gpu-uploads-window-pixels-while-the-cpu-still-has-them-mapped) on GPU transfers and native desktop services.
-Open findings are 70, 72–118 and 120–128.
+**77 of 128 done · 51 open.** Next up are [findings 77–82](#77-a-popup-can-outlive-its-owner-on-a-different-backend) on window ownership, resize events, headless clipboard offers and 3D directions.
+Open findings are 77–118 and 120–128.
 The descriptions, source locations and original checks below refer to the audited revision.
 Each completed finding carries a **Done** marker. The table links to the regression checks for each batch.
 
@@ -27,6 +27,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 | 55–57 | [HTTP ranges and forward-only WAV](verification.md#http-ranges-and-forward-only-wav) |
 | 59–64 | [Captions, capture notifications and decoder seeking](verification.md#captions-capture-notifications-and-decoder-seeking) |
 | 65–69 | [Synthetic capture and time conversion](verification.md#synthetic-capture-and-time-conversion) |
+| 70, 72–76 | [GPU transfers and native desktop services](verification.md#gpu-transfers-and-native-desktop-services) |
 
 ## Original findings
 
@@ -683,7 +684,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 70. The GPU uploads window pixels while the CPU still has them mapped
 
-*API contract* · [`MappedRaster.java:L97–106`](../optional/gpu/src/main/java/dev/goldberry/gpu/render/mapped/MappedRaster.java#L97-L106) · [`MappedRaster.java:L256–264`](../optional/gpu/src/main/java/dev/goldberry/gpu/render/mapped/MappedRaster.java#L256-L264) · [`SdlGpuCommandBuffer.java:L2047–2050`](../native/libgoldberry/src/main/java/dev/goldberry/natives/sdl/gpu/SdlGpuCommandBuffer.java#L2047-L2050)
+**Done** · *API contract* · [`MappedRaster.java:L97–106`](../optional/gpu/src/main/java/dev/goldberry/gpu/render/mapped/MappedRaster.java#L97-L106) · [`MappedRaster.java:L256–264`](../optional/gpu/src/main/java/dev/goldberry/gpu/render/mapped/MappedRaster.java#L256-L264) · [`SdlGpuCommandBuffer.java:L2047–2050`](../native/libgoldberry/src/main/java/dev/goldberry/natives/sdl/gpu/SdlGpuCommandBuffer.java#L2047-L2050)
 
 - **What this is:** In-place painting lets Java write directly into the memory used to upload a frame to the graphics card.
 - **Problem:** `MappedRaster.record` uploads while the painter still has access to the buffer. [SDL’s transfer buffer contract](https://wiki.libsdl.org/SDL3/SDL_MapGPUTransferBuffer) requires releasing that access before recording the upload.
@@ -701,7 +702,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 72. A malformed clipboard copy leaks native memory
 
-*Source trace* · [`SdlClipboard.java:L312–340`](../native/libgoldberry/src/main/java/dev/goldberry/natives/sdl/desktop/SdlClipboard.java#L312-L340) · [`SdlClipboard.java:L405–410`](../native/libgoldberry/src/main/java/dev/goldberry/natives/sdl/desktop/SdlClipboard.java#L405-L410)
+**Done** · *Source trace* · [`SdlClipboard.java:L312–340`](../native/libgoldberry/src/main/java/dev/goldberry/natives/sdl/desktop/SdlClipboard.java#L312-L340) · [`SdlClipboard.java:L405–410`](../native/libgoldberry/src/main/java/dev/goldberry/natives/sdl/desktop/SdlClipboard.java#L405-L410)
 
 - **What this is:** A copy can offer several formats. Java puts their bytes in an arena, a block of native memory that must be closed.
 - **Problem:** Supply an image first and a null value second in an ordered map. The image is copied before validation fails, and `discard(id)` finds no arena because registration happens after the loop.
@@ -710,7 +711,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 73. A texture upload accepts a starting byte inside a pixel
 
-*API contract* · [`CopyPass.java:L262–285`](../optional/gpu/src/main/java/dev/goldberry/gpu/CopyPass.java#L262-L285) · [`SdlGpuCommandBuffer.java:L2042–2067`](../native/libgoldberry/src/main/java/dev/goldberry/natives/sdl/gpu/SdlGpuCommandBuffer.java#L2042-L2067)
+**Done** · *API contract* · [`CopyPass.java:L262–285`](../optional/gpu/src/main/java/dev/goldberry/gpu/CopyPass.java#L262-L285) · [`SdlGpuCommandBuffer.java:L2042–2067`](../native/libgoldberry/src/main/java/dev/goldberry/natives/sdl/gpu/SdlGpuCommandBuffer.java#L2042-L2067)
 
 - **What this is:** An upload can read a picture starting at a specified byte in a larger buffer.
 - **Problem:** A one-pixel RGBA image takes four bytes. A five-byte buffer, offset 1 and row length 4 pass both checks, although [SDL requires pixel-aligned upload data](https://wiki.libsdl.org/SDL3/SDL_UploadToGPUTexture).
@@ -719,7 +720,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 74. An invalid native library override still passes the availability check
 
-*Reproduced* · [`NativeLibrary.java:L105–137`](../native/libgoldberry/src/main/java/dev/goldberry/natives/NativeLibrary.java#L105-L137)
+**Done** · *Reproduced* · [`NativeLibrary.java:L105–137`](../native/libgoldberry/src/main/java/dev/goldberry/natives/NativeLibrary.java#L105-L137)
 
 - **What this is:** Before using native services, the application can check whether the platform library is present.
 - **Problem:** With a classpath resource present and `goldberry.native.library` set to a missing file, a JDK 25 probe returned `true` from `isAvailable()`. Loading then threw `UnsatisfiedLinkError` because the explicit path takes priority.
@@ -728,7 +729,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 75. A tray handler that throws leaves an old menu update queued
 
-*Source trace* · [`SdlTray.java:L247–255`](../native/libgoldberry/src/main/java/dev/goldberry/natives/sdl/desktop/SdlTray.java#L247-L255) · [`SdlTray.java:L461–483`](../native/libgoldberry/src/main/java/dev/goldberry/natives/sdl/desktop/SdlTray.java#L461-L483)
+**Done** · *Source trace* · [`SdlTray.java:L247–255`](../native/libgoldberry/src/main/java/dev/goldberry/natives/sdl/desktop/SdlTray.java#L247-L255) · [`SdlTray.java:L461–483`](../native/libgoldberry/src/main/java/dev/goldberry/natives/sdl/desktop/SdlTray.java#L461-L483)
 
 - **What this is:** Menu changes requested by a tray click are deferred until the handler returns.
 - **Problem:** A handler queues menu A and throws. The catch skips the pending update, so a later direct change to menu B can be overwritten by A on the next successful click.
@@ -737,7 +738,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 76. A failed tray rebuild leaves partial rows on screen
 
-*Source trace* · [`SdlTray.java:L205–221`](../native/libgoldberry/src/main/java/dev/goldberry/natives/sdl/desktop/SdlTray.java#L205-L221) · [`SdlTray.java:L266–283`](../native/libgoldberry/src/main/java/dev/goldberry/natives/sdl/desktop/SdlTray.java#L266-L283)
+**Done** · *Source trace* · [`SdlTray.java:L205–221`](../native/libgoldberry/src/main/java/dev/goldberry/natives/sdl/desktop/SdlTray.java#L205-L221) · [`SdlTray.java:L266–283`](../native/libgoldberry/src/main/java/dev/goldberry/natives/sdl/desktop/SdlTray.java#L266-L283)
 
 - **What this is:** Changing the menu structure removes the old native rows and inserts the replacement rows.
 - **Problem:** If the second insertion fails, the first row is already in the native menu. Java records the rows only when the whole operation succeeds, so a retry cannot remove that partial row.

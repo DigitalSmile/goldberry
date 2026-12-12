@@ -7,9 +7,9 @@ Resolved entries move to [Answered](#answered).
 ## December 12 audit
 
 The [audit tracker](ponytail-audit.md#progress) lists the open findings and
-completed batches. Next are findings 70 and 72–76 on GPU transfers and
-native desktop services.
-[Completed checks](verification.md#synthetic-capture-and-time-conversion)
+completed batches. Next are findings 77–82 on window ownership, resize
+events, headless clipboard offers and 3D directions.
+[Completed checks](verification.md#gpu-transfers-and-native-desktop-services)
 
 ## Downstream gaps
 
@@ -198,6 +198,12 @@ out of it is usually worth more than the fact that it is fixed.
   camera ends the current advance. Audio conversions preserve long
   recordings and reject oversized blocks and buffers.
   [Verification](verification.md#synthetic-capture-and-time-conversion)
+
+- **December 12 audit, findings 70 and 72–76.** Texture uploads check
+  mapping lifetime and alignment. Clipboard offers release partially
+  copied bytes on failure. An explicit library path controls availability.
+  Tray updates survive a throwing handler and clean up failed insertions.
+  [Verification](verification.md#gpu-transfers-and-native-desktop-services)
 
 - **Gradle plugin publication rehearsal.** Both marker POMs select one
   versioned implementation jar with its sources and Javadoc. The rehearsal

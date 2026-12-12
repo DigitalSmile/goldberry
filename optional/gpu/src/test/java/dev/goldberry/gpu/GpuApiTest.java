@@ -349,6 +349,7 @@ class GpuApiTest {
                     assertThrows(IllegalStateException.class, () -> mapped.get(0), "unmapping ends the mapping");
                     frame.copyPass(copy -> {
                         copy.upload(texture, buffer, 512, rowBytes);
+                        assertThrows(IllegalArgumentException.class, () -> copy.upload(texture, buffer, 1, rowBytes));
                         assertThrows(IllegalArgumentException.class, () -> copy.upload(texture, buffer, 512, 70));
                         assertThrows(
                                 IllegalArgumentException.class, () -> copy.upload(texture, buffer, 1024, rowBytes));

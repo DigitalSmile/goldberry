@@ -167,6 +167,27 @@ class RasterTextureTest {
     }
 
     @Test
+    @DisplayName("a paint keeps its pixels until the painter returns, even on failure")
+    void paintOwnsItsPixels() {
+        for (var way : ways()) {
+            try (var tile = way.apply(device, SIZE);
+                    var frame = device.beginFrame()) {
+                assertThrows(
+                        IllegalArgumentException.class,
+                        () -> tile.paint(paint -> {
+                            assertThrows(IllegalStateException.class, () -> tile.paint(_ -> {}));
+                            assertThrows(IllegalStateException.class, tile::close);
+                            frame.copyPass(copy -> assertThrows(IllegalStateException.class, () -> tile.upload(copy)));
+                            paint.fill(RED);
+                            throw new IllegalArgumentException("failed paint");
+                        }));
+                frame.submit();
+                assertEquals(RED, pixel(readBack(tile), 0, 0));
+            }
+        }
+    }
+
+    @Test
     @DisplayName("keeps its damage as bounds once there are too many regions, and the whole when one covers it")
     void damageStaysSmall() {
         try (var tile = RasterTexture.create(device, SIZE)) {

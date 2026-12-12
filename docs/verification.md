@@ -2401,6 +2401,101 @@ All 454 build-logic tests, `checkMarkdown` and the 19 local links in the
 documentation changes passed. The fourteen verified batches account for
 all 71 completion markers. The remaining 57 findings match the open ranges.
 
+#### GPU transfers and native desktop services
+
+On 2026-12-12, tested [findings 70 and 72–76](ponytail-audit.md#progress)
+over `b8a88193` on Linux x64 with Temurin 25.0.5.1, Gradle 9.9.3 and
+offscreen lavapipe. The changes use the existing SDL bindings.
+
+```sh
+export JAVA_HOME="$HOME/.sdkman/candidates/java/current"
+export GRADLE_USER_HOME="$PWD/build/audit-fixes/gradle"
+export XDG_RUNTIME_DIR="$(mktemp -d)"
+export VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.json
+corelib="$PWD/native/libgoldberry/build/native/linux-x64/install/lib/libgoldberry.so"
+media="$PWD/build/ponytail-audit/media/install/lib"
+vector="$PWD/build/ponytail-audit/vector/install/lib"
+SDL_VIDEO_DRIVER=dummy ./gradlew --offline --no-daemon --no-build-cache \
+  --max-workers=4 --continue -Pgoldberry.skipNative=true \
+  -Dgoldberry.native.library="$corelib" -Dgoldberry.native.required=true \
+  :native:libgoldberry:test --rerun --tests '*SdlClipboard*Test*' \
+  --tests '*SdlTray*Test*' --tests '*ClassifierJarTest*' --tests '*NativeLibraryTest*'
+./gradlew --offline --no-daemon --no-build-cache --max-workers=4 --continue \
+  -Pgoldberry.skipNative=true -Dgoldberry.native.library="$corelib" \
+  -Dgoldberry.native.required=true -Pgoldberry.media.libdir="$media" \
+  -Pgoldberry.vector.libdir="$vector" -Pgoldberry.gpu.videoDriver=offscreen \
+  -Pgoldberry.gpu.required=true :native:libgoldberry:check :core:check \
+  :optional:gpu:check :native:libgoldberry:javadoc :core:javadoc :optional:gpu:javadoc \
+  :native:libgoldberry:gpuTest --rerun :optional:gpu:gpuTest --rerun \
+  :example:gpuTest --rerun -x :build-logic:test
+GALLIVM_PERF=no_aos_sampling MESA_SHADER_CACHE_DISABLE=true \
+  ./gradlew --offline --no-daemon --no-build-cache --max-workers=4 --continue \
+  -Pgoldberry.skipNative=true -Dgoldberry.native.library="$corelib" \
+  -Dgoldberry.native.required=true -Pgoldberry.media.libdir="$media" \
+  -Pgoldberry.vector.libdir="$vector" -Pgoldberry.gpu.videoDriver=offscreen \
+  -Pgoldberry.gpu.required=true :native:libgoldberry:check :core:check \
+  :optional:gpu:check :optional:media:gpuTest --rerun :example:run \
+  -Pgoldberry.example.frames=3 -Dgoldberry.backend.videoDriver=offscreen \
+  checkMarkdown -x :build-logic:test
+./gradlew --offline --no-daemon --no-build-cache --max-workers=4 --continue \
+  -Pgoldberry.skipNative=true -Dgoldberry.native.library=/nonexistent/libgoldberry.so \
+  :native:libgoldberry:test --tests '*ClassifierJarTest*' --tests '*NativeLibraryTest*' \
+  --tests '*SdlClipboardOfferTest*' --tests '*SdlTrayFailureTest*' \
+  :optional:gpu:test --tests '*MappedRasterTest*' \
+  :core:test --tests '*WindowDamageTest*' --tests '*DetachedFrameTest*'
+./gradlew --offline --no-daemon --no-build-cache --max-workers=4 --continue \
+  -Pgoldberry.skipNative=true :build-logic:test --rerun checkMarkdown
+git ls-files -mo --exclude-standard -- core native/libgoldberry optional/gpu | \
+  grep '\.java$' | xargs python3 tooling/tools/book/guide_links.py
+```
+
+Before the fix, the native upload test accepted a mapped transfer buffer
+and all three raster layouts left the old view readable. Tests now check
+the unmap before recording, expired views, fence ordering, retained pixels
+and partial repaint. The native test accepts a four-byte pixel at offset
+4 and rejects it at offset 1. The public API also checks the padded case.
+
+The dummy video driver passed 38 focused tests, including all 12 clipboard
+round trips. Six tests need a live notification area. The clipboard failure
+test checks the arena's lifetime directly. A temporary classifier exercises
+the library override with missing, malformed and existing paths. Both tray
+tests failed on the original revision and passed using simulated SDL calls.
+They cover a throwing handler and a refused second insertion followed by
+a successful retry.
+
+The native, Core and GPU suites passed 833, 6,367 and 277 tests respectively.
+The 49 skips need platform-specific desktop services, displays or WebView.
+With an explicitly missing native library, 24 focused tests passed and
+eight skipped the SDL or renderer checks they require.
+Spotless passed after correcting line wraps and import order. PMD, Javadoc
+and all 23 Java guide-link checks passed. SpotBugs reported existing Core
+warnings outside the changed classes and unresolved JSpecify annotations.
+
+The first full check omitted the video driver and six backend tests failed
+at SDL startup. With `offscreen`, the native and optional GPU lanes passed
+40 and 186 tests. The remaining cases require X11, macOS or texture format
+support. The Media GPU lane passed all 19 with the reference sampler.
+The module-path Showcase launch painted three frames in place on Vulkan.
+Metal, Direct3D 12, physical GPUs and a live desktop tray remain unchecked.
+
+**Showcase reference.** Eight of nine Showcase GPU tests passed with the
+checked-in images. The reader rejects PNG filter 1 in `gallery-gpu-drawn.png`.
+In a temporary copy, writing all 1,080,000 identical pixels with the test
+harness's unfiltered PNG writer exposed an existing 1,870-pixel difference.
+Compiling the twelve original production files from `b8a88193` and putting
+them first on the same test class path produced a byte-identical render to
+the patched one (SHA-256 `c430c95e6a38100ed1511e773dfe45dd19f995d0ea99b0d4a3a2c460bf8fd62a`).
+All nine tests passed against that original render in isolation. The
+repository image is unchanged and still needs separate review.
+
+**Build logic and Markdown.** The shared tree had four failures in
+`SharedJavaWorkflowTest` because a separate staged edit removes the trial
+workflow. The Markdown check flagged a trailing blank line in the staged
+`docs/gradle-plugin-building-plan.md`. In a temporary archive of `b8a88193`
+with just the audit changes applied, all 456 build-logic tests and
+`checkMarkdown` passed. All 25 added local links resolved. The fifteen
+batches account for 77 completion markers and 51 open findings.
+
 ### Verification documentation consolidation
 
 On 2026-12-06, all 441 build-logic tests passed on JDK 25 with

@@ -47,12 +47,10 @@ public interface CompositedWindow extends AutoCloseable {
     /// window stages its frames instead: the caller paints into a buffer of its
     /// own and [#present] copies from it.
     ///
-    /// At one size it is the same buffer every frame, holding what was painted
-    /// into it last, so a partial repaint works as it does in a buffer of the
-    /// caller's. A new size is a new buffer, whose pixels are undefined. Waits
-    /// for the GPU to finish copying the last frame out of it, which it has in
-    /// all but a GPU-bound frame. The buffer is good until the next call, or
-    /// until [#close].
+    /// At one size the raster retains the previous pixels for partial repaint.
+    /// A new size has undefined pixels. Lending waits for the GPU to finish
+    /// copying and may map a fresh view of the same storage. The loan expires
+    /// on [#present], the next lend or [#close], whichever comes first.
     ///
     /// @throws RuntimeException when the GPU fails: a lost device. The caller
     ///                          closes this and presents on the CPU

@@ -6,6 +6,7 @@ import java.io.UncheckedIOException;
 import java.lang.foreign.Arena;
 import java.lang.foreign.SymbolLookup;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.Optional;
@@ -100,23 +101,18 @@ public final class NativeLibrary {
 
     /// Whether the library is present without attempting to load it.
     ///
-    /// Lets tests that need real native code skip cleanly on a machine where the
-    /// superbuild has not run, rather than failing the build.
+    /// An explicit [#LIBRARY_PATH_PROPERTY] takes precedence over packaged
+    /// libraries, even when the path is invalid or the file is missing.
     public static boolean isAvailable() {
-        var explicit = System.getProperty(LIBRARY_PATH_PROPERTY);
-        if (explicit != null && Files.isRegularFile(Path.of(explicit))) {
-            return true;
-        }
         try {
-            // The same two lookups `load` does, or this answers "no" for a library
-            // that is there -- which is what it did for a module-path run before
-            // the system-class-loader fallback existed.
+            var explicit = System.getProperty(LIBRARY_PATH_PROPERTY);
+            if (explicit != null) {
+                return Files.isRegularFile(Path.of(explicit));
+            }
             try (var in = openClassifierResource(resourcePath(NativePlatform.current()))) {
                 return in != null;
-            } catch (IOException e) {
-                return false;
             }
-        } catch (UnsupportedOperationException e) {
+        } catch (IOException | InvalidPathException | UnsupportedOperationException e) {
             return false;
         }
     }

@@ -20,7 +20,7 @@ import dev.goldberry.natives.sdl.gpu.texture.SdlGpuTextureUsage;
 ///   a composited present counts as `upload`: the copy and the recording, not
 ///   the submit, which the composite shares.
 /// - **In place** is the prototype of phase 2: the frame lives in an upload
-///   transfer buffer, persistently mapped, and the regions are recorded
+///   transfer buffer, unmapped after painting, and the regions are recorded
 ///   straight out of it with the frame's stride as their pitch, in a command
 ///   buffer of their own submitted with a fence (D4 (a)). Its stage counts that
 ///   submit, since it is a cost the path adds. **Bands** widens each region to

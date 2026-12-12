@@ -72,14 +72,9 @@ public final class SdlGpuTransferBuffer extends SdlGpuResource {
         return pointer.reinterpret(size, arena, null).asByteBuffer().order(ByteOrder.nativeOrder());
     }
 
-    /// Maps an upload buffer for as long as it stays open, without cycling: the
-    /// memory a raster is painted in and copied from, frame after frame. A copy
-    /// pass records uploads from it while it is mapped, which SDL allows and
-    /// [#map]'s mapping does not, so the painter never pays to map it again.
-    ///
-    /// The caller keeps the GPU's reads and its own writes apart: a copy
-    /// recorded from it reads the memory when the GPU runs it, so the next
-    /// write waits for that copy's fence.
+    /// Maps an upload buffer without cycling until [#unmap] or close. As
+    /// with [#map], unmap before recording an upload and wait for the GPU
+    /// to finish reading before writing the same memory again.
     ///
     /// @throws IllegalStateException when it is already mapped, or is not an
     ///                               upload buffer
@@ -93,8 +88,7 @@ public final class SdlGpuTransferBuffer extends SdlGpuResource {
         return mapped;
     }
 
-    /// Whether it is mapped by [#mapPersistently], so a copy may read it while
-    /// mapped.
+    /// Whether its current mapping came from [#mapPersistently].
     public boolean isPersistentlyMapped() {
         return persistent && mapping != null;
     }

@@ -19,9 +19,8 @@ import dev.goldberry.render.model.PhysicalSize;
 import dev.goldberry.render.model.PixelFormat;
 
 /// A BGRA raster painted where the GPU copies from: one upload transfer
-/// buffer the size of the raster, mapped for as long as it is open and lent
-/// as a [PixelBuffer] Blend2D paints into, whose damaged regions are copied
-/// into a texture with no copy on the CPU.
+/// buffer the size of the raster. Blend2D paints into a [PixelBuffer] view.
+/// Upload unmaps it before recording the GPU copy of the damaged regions.
 ///
 /// **One raster, the copy submitted alone.** [#upload] records the copies in a
 /// command buffer of its own and submits it with a fence; [#lend] waits for
@@ -41,6 +40,10 @@ public final class MappedRaster implements AutoCloseable {
     /// Records and submits the copies of one upload, and answers what to wait
     /// on: the GPU half, apart so the waiting can be tested without a GPU.
     interface Copier {
+
+        ByteBuffer map();
+
+        void unmap();
 
         /// Submits copies of `regions` of the raster, its rows `stride` bytes
         /// apart, into `texture`.
@@ -74,22 +77,22 @@ public final class MappedRaster implements AutoCloseable {
 
     private final PhysicalSize size;
     private final InPlaceLayout layout;
-    private final PixelBuffer pixels;
+    private @Nullable PixelBuffer pixels;
     private final Copier copier;
     /// The copies not yet known to have finished, oldest first: one, unless a
     /// caller's frame is still recording.
     private final List<PendingCopy> pending = new ArrayList<>(2);
     private boolean closed;
 
-    MappedRaster(PhysicalSize size, InPlaceLayout layout, ByteBuffer memory, Copier copier) {
+    MappedRaster(PhysicalSize size, InPlaceLayout layout, Copier copier) {
         this.size = Objects.requireNonNull(size, "size");
         this.layout = Objects.requireNonNull(layout, "layout");
         this.copier = Objects.requireNonNull(copier, "copier");
-        this.pixels = new PixelBuffer(size, PixelFormat.BGRA32_PREMULTIPLIED, layout.stride(size.width()), memory);
+        this.pixels = map();
     }
 
     /// A raster of `size` on `device`, laid out as `layout` says: an upload
-    /// buffer of the stride times the height, mapped until [#close].
+    /// buffer of the stride times the height, initially mapped for painting.
     ///
     /// @throws IllegalArgumentException when the raster is past 2 GiB
     /// @throws dev.goldberry.natives.sdl.SdlException when SDL refuses the
@@ -102,8 +105,8 @@ public final class MappedRaster implements AutoCloseable {
         }
         var buffer = device.createTransferBuffer(SdlGpuTransferUsage.UPLOAD, (int) bytes);
         try {
-            return new MappedRaster(size, layout, buffer.mapPersistently(), new SdlCopier(device, buffer));
-        } catch (RuntimeException e) {
+            return new MappedRaster(size, layout, new SdlCopier(device, buffer));
+        } catch (RuntimeException | Error e) {
             buffer.close();
             throw e;
         }
@@ -121,13 +124,29 @@ public final class MappedRaster implements AutoCloseable {
 
     /// The pixels to paint, once the last upload's copy has finished, or while
     /// its frame has not been submitted: they still hold what was painted
-    /// last.
+    /// last. A nonempty upload ends the loan and invalidates the view.
     ///
     /// @throws IllegalStateException when it is closed
     public PixelBuffer lend() {
         requireOpen();
         finishPending();
+        if (pixels == null) {
+            pixels = map();
+        }
         return pixels;
+    }
+
+    private PixelBuffer map() {
+        return new PixelBuffer(size, PixelFormat.BGRA32_PREMULTIPLIED, layout.stride(size.width()), copier.map());
+    }
+
+    /// Ends the current paint loan, including a repaint while an earlier
+    /// upload is still waiting for its caller to submit the frame.
+    public void unmap() {
+        if (pixels != null) {
+            pixels = null;
+            copier.unmap();
+        }
     }
 
     /// Whether an upload's copy has been recorded and not yet waited for.
@@ -200,7 +219,8 @@ public final class MappedRaster implements AutoCloseable {
         var whole = copies.size() == 1
                 && copies.getFirst().width() == size.width()
                 && copies.getFirst().height() == size.height();
-        pending.add(submit.submit(copies, pixels.stride(), whole));
+        unmap();
+        pending.add(submit.submit(copies, layout.stride(size.width()), whole));
         return copies;
     }
 
@@ -235,6 +255,16 @@ public final class MappedRaster implements AutoCloseable {
     private record SdlCopier(SdlGpuDevice device, SdlGpuTransferBuffer buffer) implements Copier {
 
         @Override
+        public ByteBuffer map() {
+            return buffer.map(false);
+        }
+
+        @Override
+        public void unmap() {
+            buffer.unmap();
+        }
+
+        @Override
         public PendingCopy copy(SdlGpuTexture texture, List<SdlGpuRegion> regions, int stride, boolean whole) {
             var commands = device.acquireCommandBuffer();
             try {
@@ -245,9 +275,8 @@ public final class MappedRaster implements AutoCloseable {
                 return new FencedCopy(fence);
             } finally {
                 if (!commands.isFinished()) {
-                    // Recording threw. SDL requires the buffer be submitted
-                    // or cancelled; what was recorded is harmless to submit.
-                    commands.submit();
+                    // A partial upload would read the raster without a fence.
+                    commands.cancel();
                 }
             }
         }

@@ -77,6 +77,8 @@ sealed class Sdl3Window implements BackendWindow permits Sdl3Popup {
     /// The buffer handed out by the last [#acquireFrame()], so [#present] can
     /// recognise it coming back and skip the copy.
     private @Nullable PixelBuffer acquired;
+    /// The last loan presented successfully. Its pixels may already be unmapped.
+    private @Nullable PixelBuffer previousLoan;
 
     /// 0 = not asked yet, [#UNAVAILABLE] = asked and refused. See [#refreshRate()].
     private float refreshRate;
@@ -242,12 +244,21 @@ sealed class Sdl3Window implements BackendWindow permits Sdl3Popup {
         return true;
     }
 
+    @Override
+    public boolean retainsFrameContents(PixelBuffer previous, PixelBuffer current) {
+        if (composited == null) {
+            return BackendWindow.super.retainsFrameContents(previous, current);
+        }
+        return previous == previousLoan
+                && current == acquired
+                && previous.size().equals(current.size());
+    }
+
     /// The window surface, while this window presents through it. While it is
     /// composited, the compositor's own frame where it paints in place, in
     /// memory the GPU copies from, and otherwise empty: the frame loop then
     /// paints into a buffer of its own, which it keeps between frames. Either
-    /// way partial repaint goes on working, since both are the same buffer
-    /// frame after frame at one size.
+    /// way the pixels survive between frames at one size.
     ///
     /// Where a window enters the composited mode, because this is the one call
     /// made before a frame is painted: the surface is given up and the window
@@ -276,7 +287,9 @@ sealed class Sdl3Window implements BackendWindow permits Sdl3Popup {
                 return Optional.empty();
             }
             try {
-                return gpu.lendFrame(size);
+                var loan = gpu.lendFrame(size);
+                acquired = loan.orElse(null);
+                return loan;
             } catch (RuntimeException e) {
                 LOG.warn("the GPU failed lending \"{}\" a frame: it presents on the CPU from now on", title, e);
                 leaveComposited("its GPU frame could not be lent: " + e.getMessage());
@@ -404,13 +417,21 @@ sealed class Sdl3Window implements BackendWindow permits Sdl3Popup {
         }
         try {
             gpu.present(frame, damage, layers);
+            previousLoan = frame == acquired ? frame : null;
             lastPresent = gpu.lastPresent();
         } catch (RuntimeException e) {
             LOG.warn("the GPU failed presenting \"{}\": it presents on the CPU from now on", title, e);
-            // Copied out first: the frame may be the compositor's own, whose
-            // memory goes with it.
-            var kept = detached(frame);
-            leaveComposited("its GPU present failed: " + e.getMessage());
+            PixelBuffer kept;
+            try {
+                // Upload may already have unmapped the lent frame.
+                kept = detached(frame == acquired ? gpu.lendFrame(size).orElseThrow() : frame);
+            } catch (RuntimeException lost) {
+                LOG.warn("could not recover the GPU frame for \"{}\", repainting on the CPU", title, lost);
+                requestFrame();
+                return;
+            } finally {
+                leaveComposited("its GPU present failed: " + e.getMessage());
+            }
             try {
                 video().present(
                                 handle,
@@ -481,6 +502,8 @@ sealed class Sdl3Window implements BackendWindow permits Sdl3Popup {
         cpuOnly = reason;
         var gpu = composited;
         composited = null;
+        previousLoan = null;
+        acquired = null;
         presentMode = surfacePresentMode();
         layers = List.of();
         lastPresent = PresentTimings.NONE;

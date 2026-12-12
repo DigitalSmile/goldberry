@@ -308,12 +308,16 @@ public final class SdlClipboard {
         if (byMime.isEmpty()) {
             return clear();
         }
+        return offer(byMime, Arena.ofShared());
+    }
 
+    /// Takes ownership of the arena. Only registered offers can be released by SDL.
+    boolean offer(Map<String, byte[]> byMime, Arena arena) {
         var id = nextOfferId.getAndIncrement();
-        var arena = Arena.ofShared();
+        MemorySegment types;
         try {
             var payloads = new LinkedHashMap<String, Payload>();
-            var types = arena.allocate(ValueLayout.ADDRESS, byMime.size());
+            types = arena.allocate(ValueLayout.ADDRESS, byMime.size());
             var index = 0;
             for (var entry : byMime.entrySet()) {
                 var mime = Objects.requireNonNull(entry.getKey(), "mime");
@@ -324,7 +328,12 @@ public final class SdlClipboard {
                 types.setAtIndex(ValueLayout.ADDRESS, index++, arena.allocateFrom(mime));
             }
             offers.put(id, new Offer(arena, Map.copyOf(payloads)));
+        } catch (RuntimeException | Error e) {
+            arena.close();
+            throw e;
+        }
 
+        try {
             var accepted = sdlClipboardCalls
                     .setClipboardData()
                     .call(dataStub, cleanupStub, MemorySegment.ofAddress(id), types, byMime.size());

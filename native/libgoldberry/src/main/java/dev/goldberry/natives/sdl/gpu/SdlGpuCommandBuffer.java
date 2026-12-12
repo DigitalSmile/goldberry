@@ -1586,8 +1586,9 @@ public final class SdlGpuCommandBuffer {
         }
     }
 
-    /// A copy pass: uploads into textures and downloads out of them. Closing it
-    /// ends the pass, and the command buffer records again.
+    /// Records uploads and downloads using unmapped transfer buffers. A texture
+    /// upload must start at a multiple of the texel size, or the block size
+    /// for compressed textures. Closing the pass resumes command recording.
     public final class CopyPass implements AutoCloseable {
 
         private final MemorySegment pass;
@@ -2044,9 +2045,8 @@ public final class SdlGpuCommandBuffer {
             if (buffer.usage() != usage) {
                 throw new IllegalArgumentException(buffer + " is not an " + usage + " buffer");
             }
-            if (buffer.isMapped() && !buffer.isPersistentlyMapped()) {
-                throw new IllegalStateException(
-                        buffer + " is mapped; a copy reads only unmapped buffers, or one mapped persistently");
+            if (buffer.isMapped()) {
+                throw new IllegalStateException(buffer + " is mapped; SDL copies only unmapped buffers");
             }
             texture.requireSubresource(level, layer);
             var levelWidth = texture.levelWidth(level);
@@ -2055,6 +2055,10 @@ public final class SdlGpuCommandBuffer {
                 throw new IllegalArgumentException(region + " is outside level " + level + " of " + texture);
             }
             var format = texture.format();
+            if (usage == SdlGpuTransferUsage.UPLOAD && offset % format.bytesPerBlock() != 0) {
+                throw new IllegalArgumentException(
+                        "offset " + offset + " must be a multiple of " + format.bytesPerBlock() + " for " + format);
+            }
             if (!onBlocks(region.x(), region.width(), format.blockWidth(), levelWidth)
                     || !onBlocks(region.y(), region.height(), format.blockHeight(), levelHeight)) {
                 throw new IllegalArgumentException(region + " of level " + level + " of " + texture

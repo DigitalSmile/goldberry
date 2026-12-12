@@ -56,8 +56,9 @@ import dev.goldberry.render.model.PixelFormat;
 /// wait, and the frame copies what was painted since. A frame discarded with
 /// its upload in it loses that damage: paint it again.
 ///
-/// **One thread**, the device's, like everything made on it. Close it once the
-/// frame of its last upload is submitted or discarded.
+/// **One thread**, the device's. Finish painting before submitting a frame
+/// that reads this raster. Close it once the frame of its last upload is
+/// submitted or discarded.
 ///
 /// Read more: [Raster textures](https://goldberry.dev/docs/components/gpu.html#raster-textures).
 public final class RasterTexture implements AutoCloseable {
@@ -78,6 +79,7 @@ public final class RasterTexture implements AutoCloseable {
     private final GpuTexture texture;
     private final Memory memory;
     private final List<PhysicalRect> damage = new ArrayList<>();
+    private boolean painting;
     private boolean closed;
 
     private RasterTexture(PhysicalSize size, GpuTexture texture, Memory memory) {
@@ -146,7 +148,7 @@ public final class RasterTexture implements AutoCloseable {
 
     /// Paints the whole raster with `painter`, at a scale of one.
     ///
-    /// @throws IllegalStateException when it is closed
+    /// @throws IllegalStateException when it is closed or already being painted
     public void paint(Consumer<Frame> painter) {
         paint(List.of(PhysicalRect.of(size)), new DisplayScale(1f), painter);
     }
@@ -156,7 +158,7 @@ public final class RasterTexture implements AutoCloseable {
     /// the next [#upload] copies. Empty regions are skipped.
     ///
     /// @throws IllegalArgumentException when a region is outside the raster
-    /// @throws IllegalStateException    when it is closed
+    /// @throws IllegalStateException    when it is closed or already being painted
     public void paint(List<PhysicalRect> regions, Consumer<Frame> painter) {
         paint(regions, new DisplayScale(1f), painter);
     }
@@ -165,12 +167,12 @@ public final class RasterTexture implements AutoCloseable {
     /// logical unit is `scale` pixels, as in a window's frame.
     ///
     /// @throws IllegalArgumentException when a region is outside the raster
-    /// @throws IllegalStateException    when it is closed
+    /// @throws IllegalStateException    when it is closed or already being painted
     public void paint(List<PhysicalRect> regions, DisplayScale scale, Consumer<Frame> painter) {
         Objects.requireNonNull(regions, "regions");
         Objects.requireNonNull(scale, "scale");
         Objects.requireNonNull(painter, "painter");
-        requireOpen();
+        requireIdle();
         var painted = new ArrayList<PhysicalRect>(regions.size());
         for (var region : regions) {
             if (!region.fitsWithin(size)) {
@@ -191,6 +193,7 @@ public final class RasterTexture implements AutoCloseable {
         damaged(painted);
         var frame = Frame.over(pixels, scale);
         var factor = scale.factor();
+        painting = true;
         try {
             for (var region : painted) {
                 frame.save();
@@ -206,7 +209,14 @@ public final class RasterTexture implements AutoCloseable {
                 }
             }
         } finally {
-            frame.end();
+            try {
+                frame.end();
+            } finally {
+                painting = false;
+                if (memory instanceof InPlace(var raster)) {
+                    raster.unmap();
+                }
+            }
         }
     }
 
@@ -219,11 +229,11 @@ public final class RasterTexture implements AutoCloseable {
     /// it. Nothing is recorded when nothing was painted.
     ///
     /// @throws IllegalArgumentException when `copy` is another device's
-    /// @throws IllegalStateException    when it is closed, or the pass has
-    ///                                  ended
+    /// @throws IllegalStateException    when it is closed, is being painted,
+    ///                                  or the pass has ended
     public void upload(CopyPass copy) {
         Objects.requireNonNull(copy, "copy");
-        requireOpen();
+        requireIdle();
         if (damage.isEmpty()) {
             return;
         }
@@ -244,11 +254,14 @@ public final class RasterTexture implements AutoCloseable {
 
     /// Waits for the last upload's frame where it is painted in place, then
     /// releases the raster and the texture. Idempotent.
+    ///
+    /// @throws IllegalStateException when it is being painted
     @Override
     public void close() {
         if (closed) {
             return;
         }
+        requireIdle();
         closed = true;
         try {
             if (memory instanceof InPlace(var raster)) {
@@ -318,9 +331,12 @@ public final class RasterTexture implements AutoCloseable {
         }
     }
 
-    private void requireOpen() {
+    private void requireIdle() {
         if (closed) {
             throw new IllegalStateException(this + " is closed");
+        }
+        if (painting) {
+            throw new IllegalStateException(this + " is being painted");
         }
     }
 }

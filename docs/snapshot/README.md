@@ -313,6 +313,16 @@ records its original fragments and destinations.
     into `book/src/adr/` under **Build, testing and release**. Adjust its
     link to the CI matrix for the published location.
 
+56. Move [ADR-0805](adr/0805-upload-mappings-end-before-the-copy.md) into
+    `book/src/adr/` under **Drawing and GPU**. Link it from ADR-0731 and
+    ADR-0732 to update the mapping lifetime. Merge [Uploads](components/gpu.md#uploads),
+    [Raster textures](components/gpu.md#raster-textures) and
+    [window painting](components/gpu.md#a-composited-window-paints-in-place-too)
+    into the matching sections of `book/src/components/gpu.md`. Replace the
+    instruction to reopen a tray in `book/src/components/menus.md` with
+    [menu updates](components/menus.md#the-tray-icon). Include the
+    [transfer changes](changelog-breaking-changes.md) in `CHANGELOG.md`.
+
 When staging a new widget, include its guide heading, catalogue row and a
 working example. Place upgrade steps in `changelog-breaking-changes.md`.
 See [Preparing a release](../releasing.md#preparing-a-release).
