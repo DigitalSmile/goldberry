@@ -50,6 +50,12 @@ path with the Java dependencies. Put host classifiers on the compiler's
 classpath. The JVM lifecycle and the native tasks can share a build because
 the native task owns its staged copy.
 
+Running an executable and collecting live tracing data both require a
+fresh process on the host. The shared execution task declares that its
+results cannot be restored from the build cache. Automatic JDK selection
+asks Gradle for Native Image capability so compatible distributions from
+different vendors can qualify.
+
 For a hosted build, resolve the application's pushed commit separately from
 the workflow ref. Use the dispatched run ID for progress and retrieval so
 concurrent workflow runs cannot supply artifacts to each other. The

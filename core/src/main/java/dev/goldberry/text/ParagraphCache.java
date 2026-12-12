@@ -4,6 +4,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Supplier;
 
 import dev.goldberry.text.bidi.Directionality;
 import dev.goldberry.text.font.Font;
@@ -125,8 +126,9 @@ public final class ParagraphCache {
         }
     }
 
-    /// Both kinds of entry, [Key] and [Joined], in one recency order: a frame's
-    /// working set is all of its text, whichever way it was asked for.
+    private record Inline(Object key, double textScale) {}
+
+    /// Text, inline objects and joins share one recency order.
     private final Map<Object, Paragraph> entries;
     private final Thread owner = Thread.currentThread();
 
@@ -262,17 +264,30 @@ public final class ParagraphCache {
             return Objects.requireNonNull(spans.getFirst(), "span");
         }
 
-        requestsThisFrame++;
         var key = new Joined(List.copyOf(spans));
+        return cached(key, () -> Paragraph.join(key.spans()));
+    }
+
+    /// Reuses an inline object at this text scale, including its painter, until eviction.
+    /// Supply an immutable, type-specific key covering the content, font and layout style.
+    /// The factory may shape text through this cache and is never retained.
+    public Paragraph inline(Object key, double textScale, Supplier<Paragraph> layout) {
+        requireOwner();
+        Objects.requireNonNull(layout, "layout");
+        return cached(new Inline(Objects.requireNonNull(key, "key"), textScale), layout);
+    }
+
+    private Paragraph cached(Object key, Supplier<Paragraph> layout) {
+        requestsThisFrame++;
         var held = entries.get(key);
         if (held != null) {
             hits++;
             return held;
         }
-        var joined = Paragraph.join(key.spans());
+        var result = Objects.requireNonNull(layout.get(), "paragraph");
         misses++;
-        entries.put(key, joined);
-        return joined;
+        entries.put(key, result);
+        return result;
     }
 
     /// Marks the end of a frame, and grows the cache to fit what that frame

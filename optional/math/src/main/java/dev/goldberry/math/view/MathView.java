@@ -8,10 +8,13 @@ import org.jspecify.annotations.Nullable;
 
 import dev.goldberry.bind.Observable;
 import dev.goldberry.css.ComputedStyle;
+import dev.goldberry.css.Typography;
 import dev.goldberry.kdl.KdlNode;
 import dev.goldberry.math.Formula;
 import dev.goldberry.paint.Box;
 import dev.goldberry.text.Paragraph;
+import dev.goldberry.text.bidi.Directionality;
+import dev.goldberry.text.font.Font;
 import dev.goldberry.widget.Widget;
 import dev.goldberry.widget.attr.Attributed;
 import dev.goldberry.widget.attr.Attributes;
@@ -101,18 +104,22 @@ public record MathView(Formula formula, @Nullable Observable<?> source, Attribut
         return value == null ? formula.source() : String.valueOf(value);
     }
 
+    private record Span(String tex, Font font, Typography typography, Directionality direction) {}
+
     @Override
     public Box render(ComputedStyle style, List<Box> children, Context context) {
-        var tex = tex();
-        var current = formula.source().equals(tex) ? formula : Formula.of(tex);
-        var typography = style.typography();
-        var font = context.font(style);
-        var layout = current.layout(
-                font.size(),
-                (text, size) -> context.paragraph(
-                        style.typography(typography.size(typography.size() * (size / font.size()))), text));
-        var paragraph = Paragraph.inline(
-                font, layout.width(), layout.ascent(), layout.descent(), style.directionality(), layout::paint);
+        var key = new Span(tex(), context.font(style), style.typography(), style.directionality());
+        var paragraph = context.inline(key, () -> {
+            var current = formula.source().equals(key.tex()) ? formula : Formula.of(key.tex());
+            var typography = key.typography();
+            var font = key.font();
+            var layout = current.layout(
+                    font.size(),
+                    (text, size) -> context.paragraph(
+                            style.typography(typography.size(typography.size() * (size / font.size()))), text));
+            return Paragraph.inline(
+                    font, layout.width(), layout.ascent(), layout.descent(), key.direction(), layout::paint);
+        });
         return Box.text(paragraph, style.color()).style(style);
     }
 

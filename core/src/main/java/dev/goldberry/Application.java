@@ -321,9 +321,9 @@ public interface Application {
     /// An id that makes the application **one running copy**, or empty (the
     /// default) for as many as are launched.
     ///
-    /// With one, a second launch opens no window: it hands its command line to
-    /// the copy already running and exits, and the running copy hears each
-    /// argument that is a URL or a file through [#onOpenUrl]. That is how a
+    /// With one, a second launch forwards URLs and existing files to the
+    /// running copy's [#onOpenUrl] and exits without opening a window. It
+    /// resolves relative paths in its own working directory. That is how a
     /// link of a scheme the application registered reaches the window the user
     /// already has on Windows and Linux, where the system starts a new process
     /// for it. See [dev.goldberry.instance.SingleInstance].

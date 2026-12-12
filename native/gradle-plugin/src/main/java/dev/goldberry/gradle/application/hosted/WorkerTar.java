@@ -18,6 +18,10 @@ final class WorkerTar {
     private static final int MAGIC = 257;
     private static final int PREFIX = 345;
 
+    private static final int PERMISSION_BITS = 0b111_111_111;
+    private static final int EXECUTE_BITS = 0b001_001_001;
+    private static final int OWNER_READ = 0b100_000_000;
+
     private WorkerTar() {}
 
     static void verify(Path archive, String executable, Path output) throws IOException {
@@ -33,7 +37,8 @@ final class WorkerTar {
             var mode = octal(header, MODE, 8);
             var padding = (RECORD - size % RECORD) % RECORD;
             var end = Files.size(archive) - RECORD - size;
-            if (size <= 0 || size > HostedArtifacts.MAX_EXECUTABLE_BYTES || mode > 0777 || (mode & 0111) == 0
+            if (size <= 0 || size > HostedArtifacts.MAX_EXECUTABLE_BYTES
+                    || mode > PERMISSION_BITS || (mode & EXECUTE_BITS) == 0
                     || end < padding + 2L * RECORD || end > 10240 || (end - padding) % RECORD != 0) {
                 throw new IOException("Hosted TAR has an invalid executable size, mode or end marker");
             }
@@ -49,7 +54,7 @@ final class WorkerTar {
             if (output != null) {
                 var flags = EnumSet.noneOf(PosixFilePermission.class);
                 for (var permission : PosixFilePermission.values()) {
-                    if ((mode & (0400 >> permission.ordinal())) != 0) {
+                    if ((mode & (OWNER_READ >> permission.ordinal())) != 0) {
                         flags.add(permission);
                     }
                 }

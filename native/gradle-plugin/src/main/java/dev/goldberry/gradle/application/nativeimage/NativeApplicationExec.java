@@ -10,8 +10,10 @@ import org.gradle.api.provider.ListProperty;
 import org.gradle.api.tasks.Input;
 import org.gradle.api.tasks.options.Option;
 import org.gradle.process.ExecOperations;
+import org.gradle.work.DisableCachingByDefault;
 
 /// Command-line arguments shared by the two ways to launch the application.
+@DisableCachingByDefault(because = "Each launch must run the application on the host")
 public abstract class NativeApplicationExec extends DefaultTask {
 
     @Input

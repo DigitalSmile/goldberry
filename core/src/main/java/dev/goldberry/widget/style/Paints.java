@@ -1,6 +1,7 @@
 package dev.goldberry.widget.style;
 
 import java.util.List;
+import java.util.function.Supplier;
 
 import dev.goldberry.css.ComputedStyle;
 import dev.goldberry.paint.Box;
@@ -74,6 +75,14 @@ public interface Paints extends Widget {
         /// @throws UnsupportedOperationException if the text is right-to-left,
         ///         which [dev.goldberry.text.Paragraph] refuses
         Paragraph paragraph(ComputedStyle style, String text);
+
+        /// An inline object that can keep its identity in a [#join] across frames.
+        /// The renderer caches the paragraph and its painter by text scale and
+        /// an immutable, type-specific key for the content, font and layout style.
+        /// The default implementation builds the paragraph on each call.
+        default Paragraph inline(Object key, Supplier<Paragraph> layout) {
+            return layout.get();
+        }
 
         /// `spans`, each from [#paragraph], joined into one paragraph that wraps
         /// as one text: a `rich-text`'s runs, each shaped in its own resolved

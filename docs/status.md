@@ -18,6 +18,10 @@ decisions.
 
 ## Current development
 
+- **December 12 CI.** The Gradle plugin declares its execution task's
+  cache policy and checks hosted executable permissions with named masks.
+  The renderer reuses inline formulas across unchanged Markdown frames.
+  [Checks and hosted follow-up](verification.md#december-12-ci)
 - **December 12 audit.** Markdown task edits preserve supplementary characters,
   chart tick searches have a bounded range, and capture threads release their
   own streams. Microphone listeners get independent sample views.
@@ -29,6 +33,11 @@ decisions.
   [Menu and spelling decision](snapshot/adr/0787-text-menus-recheck-the-current-field.md) ·
   [Consent decision](snapshot/adr/0788-analytics-withdrawal-stops-the-current-counter.md) ·
   [Verification](verification.md#field-menus-spelling-and-analytics-consent)
+- **Single-instance launches.** The launcher resolves files in the sending
+  directory. Local launches reuse the owner's socket, and stalled transfers
+  expire so the next launch can reach the window.
+  [ADR-0789](snapshot/adr/0789-single-instance-launches-share-one-lock-channel.md) ·
+  [Verification](verification.md#single-instance-handoff)
 - **TeX formulas.** `goldberry-math` provides `math-view` and inline formulas
   in opt-in Markdown. Showcase's Markdown screen exercises both forms.
   [Guide draft](snapshot/math.md) · [Verification](verification.md#tex-formulas-and-markdown)

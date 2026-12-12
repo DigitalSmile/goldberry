@@ -107,16 +107,18 @@ class HostedArtifactsTest {
     }
 
     @Test
-    void rejectsExtraTarMembersAndModesWithoutExecutePermission(@TempDir Path directory) throws IOException {
+    void rejectsExtraTarMembersAndInvalidModes(@TempDir Path directory) throws IOException {
         var extra = tar("app", 0755, '0');
         System.arraycopy(tar("other", 0755, '0'), 0, extra, 1024, 512);
         var manifest = manifest("linux-x64", "app", REVISION, "passed");
         var target = directory.resolve("linux-x64");
         var extraEntry = workerZip(directory, manifest, "payload.tar", extra);
         var noExecute = workerZip(directory, manifest, "payload.tar", tar("app", 0644, '0'));
+        var specialBit = workerZip(directory, manifest, "payload.tar", tar("app", 0b1_111_111_111, '0'));
 
         assertThrows(IOException.class, () -> HostedArtifacts.install(extraEntry, "linux-x64", REVISION, target));
         assertThrows(IOException.class, () -> HostedArtifacts.install(noExecute, "linux-x64", REVISION, target));
+        assertThrows(IOException.class, () -> HostedArtifacts.install(specialBit, "linux-x64", REVISION, target));
         assertFalse(Files.exists(target));
     }
 

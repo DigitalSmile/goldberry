@@ -6,8 +6,8 @@ Resolved entries move to [Answered](#answered).
 
 ## December 12 audit
 
-Findings 10–57 and 59–128 in `docs/ponytail-audit.md` remain open. The next
-group covers single-instance handoff and file names (10–13).
+Findings 14–42, 46–57 and 59–128 in `docs/ponytail-audit.md` remain open.
+The next group covers large pastes, subtitles, shortcuts and deep HTML (14–17).
 [Completed checks](verification.md#december-12-audit)
 
 ## Downstream gaps
@@ -103,6 +103,10 @@ integration is on hold.
 Kept rather than deleted: each is a trap somebody hit, and the reasoning that got
 out of it is usually worth more than the fact that it is fixed.
 
+- **December 12 CI.** Addressed the plugin validation failure, the four
+  Qodana warnings and the Nightly document benchmark's repeated layout.
+  [Local results and hosted follow-up](verification.md#december-12-ci)
+
 - **December 12 audit, findings 1–4 and 58.** Corrected Markdown task
   offsets and the numeric tick search. Capture now handles failed camera
   setup, interrupted shutdown, borrowed frames and listener buffer changes.
@@ -112,6 +116,11 @@ out of it is usually worth more than the fact that it is fixed.
   targets when chosen, removed field text from spelling warnings and handled
   consent withdrawal across tabs and storage failures.
   [Verification](verification.md#field-menus-spelling-and-analytics-consent)
+
+- **December 12 audit, findings 10–13 and 43–45.** Preserved the primary
+  lock and the sender's choice of file. Both ends enforce the same limits,
+  incomplete transfers expire, and shutdown releases the lock on cleanup
+  failure. [Verification](verification.md#single-instance-handoff)
 
 - **Gradle plugin publication rehearsal.** Both marker POMs select one
   versioned implementation jar with its sources and Javadoc. The rehearsal

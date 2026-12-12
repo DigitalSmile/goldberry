@@ -18,6 +18,9 @@ outcome when updating an entry. Include skips and the capability they need.
 
 ### Hosted follow-up
 
+- **December 12 CI.** Confirm Snapshot on Linux, macOS and Windows, the
+  Qodana gate and the next scheduled document benchmark on the updated
+  revision. [Failed jobs and local checks](#december-12-ci)
 - **TeX parser quality gate.** Confirm the next hosted Qodana run with the
   explicit symbol table types. [Finding and local checks](#tex-parser-quality-gate)
 - **Snapshot.** On `ecd37421`, check the Java-only Showcase document test,
@@ -1383,6 +1386,61 @@ this.
 Each result describes the revision or run it names. See [Open verification](#open-verification)
 and the checks above for work still pending.
 
+### December 12 CI
+
+On `a8f39aef`, [Snapshot](https://github.com/DigitalSmile/goldberry/actions/runs/48966194164)
+reported the same Gradle validation failure in the Linux Java, Windows x64
+and macOS AArch64 jobs. The shared `NativeApplicationExec` task lacked a
+cache policy. Both concrete tasks run a host process. The base task now
+declares why caching is disabled.
+
+[Qodana](https://github.com/DigitalSmile/goldberry/actions/runs/48966194011)
+reported 96 new findings. The gate rejected four High warnings. The three
+TAR masks use named binary constants with the same owner, group and other
+bits. Gradle 9.9.3 marks `getNativeImageCapable()` as incubating. A local
+`UnstableApiUsage` suppression covers just the toolchain lookup that needs
+that capability. The profile, baseline and thresholds are unchanged.
+
+[Nightly](https://github.com/DigitalSmile/goldberry/actions/runs/48865232709/job/150266659939)
+on `d01f005c` reported 101 misses over 101 renders of a settled document.
+The inline fraction created a new span on each render. The join cache
+compares spans by identity. Reuse is scoped to the renderer and its font
+lifetime. [Formula decision](snapshot/adr/0784-formulas-share-the-text-baseline.md)
+
+Local checks used Linux x64, Temurin 25.0.5.1 and Gradle 9.9.3 over
+`8a54001e`. The isolated Snapshot checkout included the handoff and plugin
+changes. The working tree also included the Nightly fix and the installed
+Linux library.
+
+```sh
+./gradlew --offline --no-daemon --no-build-cache --max-workers=4 --continue \
+  -Pgoldberry.skipNative=true build checkLicenses checkMarkdown :build-logic:test
+corelib="$PWD/native/libgoldberry/build/native/linux-x64/install/lib/libgoldberry.so"
+./gradlew --offline --no-daemon --no-build-cache --max-workers=2 --continue \
+  -Pgoldberry.skipNative=true -Dgoldberry.native.library="$corelib" \
+  :native:gradle-plugin:validatePlugins :native:gradle-plugin:test \
+  :core:test --tests '*Paragraph*Test' :optional:math:test \
+  :example:benchmark --tests '*FrameBudgetBenchmark.aSettledDocumentShapesNothing' \
+  :core:spotlessJavaCheck :optional:math:spotlessJavaCheck \
+  :core:javadoc :optional:math:javadoc :build-logic:test --rerun checkMarkdown
+```
+
+The isolated Java build completed all 268 tasks. The ordinary suites passed
+10,646 tests and skipped 4,865, predominantly native and renderer cases.
+The additional Media run without GPU passed 961 and skipped 446. Plugin
+validation, licence and Markdown checks passed.
+
+In the working tree, 119 paragraph, 36 formula, 52 plugin and 447 build-logic
+tests passed. Twelve plugin tests require published fixtures. Javadoc,
+Spotless and the guide-link check for all 15 changed Java files passed.
+The unchanged Nightly assertion passed with zero misses over 101 settled
+renders, 434 requests in a frame and a cache capacity of 512.
+
+Compared all four High annotations with the changed plugin sources and
+verified the three masks against the original numeric values. The pinned
+Qodana 2026.3 container stopped before analysis because its startup endpoint
+was unavailable offline. Hosted Qodana, Snapshot and Nightly remain open.
+
 ### December 12 audit
 
 On 2026-12-12, tested the working tree over `5c129ab6` on Linux x64 with
@@ -1475,6 +1533,42 @@ were needed.
 The guide-link checker passed on all ten changed Java files. The full scan
 still reports 79 specification-section citations in unchanged Media sources.
 See [earlier results](#phase-3-host-native-verification).
+
+#### Single-instance handoff
+
+On 2026-12-12, tested findings 10–13 and 43–45 over `8a54001e` on Linux
+x64 with Temurin 25.0.5.1 and Gradle 9.9.3. Used the private Gradle home
+and Linux core library from [the first batch](#december-12-audit).
+
+```sh
+./gradlew --offline --no-daemon --no-build-cache --max-workers=4 --continue \
+  -Pgoldberry.skipNative=true -Dgoldberry.native.library="$corelib" \
+  :core:test --tests '*SingleInstanceTest' --tests '*OpenTargetsTest' \
+  --tests '*OpenUrlTest' :core:spotlessJavaCheck
+./gradlew --offline --no-daemon --no-build-cache --max-workers=4 --continue \
+  -Pgoldberry.skipNative=true -Dgoldberry.native.library="$corelib" \
+  :core:test :core:spotlessJavaCheck :core:javadoc :build-logic:test --rerun checkMarkdown
+```
+
+Before the fix, `:core:test --tests '*SingleInstanceTest'` reproduced a
+child JVM taking the lock, delivery of a truncated argument and a lock
+held after failed socket removal. All 19 focused tests passed after the
+changes. They cover exact filenames, a missing sender file with a namesake
+elsewhere, incomplete and stalled transfers, queued callbacks after close
+and both sides of the argument count and UTF-8 size limits.
+
+A separate JDK 25 check ran `Goldberry.launch` in a child JVM with a
+different working directory. Both directories held `notes.txt` and
+`notes.txt `. The primary received the two sender URIs, including the
+encoded trailing space, an unchanged flag and a URL. A name that existed
+only in the primary's directory was omitted.
+
+The final run passed 6,346 core tests and 447 build-logic tests. Four SDL
+popup tests need a desktop driver. Javadoc, Markdown and the guide-link
+check for the six changed Java files passed. Spotless passed after wrapping
+lines in the claim and child JVM test. The trailing-space case excludes Windows
+and the failed-unlink case uses POSIX. The [desktop checks](#downstream-desktop-verification)
+for registered links on macOS remain open.
 
 ### Verification documentation consolidation
 

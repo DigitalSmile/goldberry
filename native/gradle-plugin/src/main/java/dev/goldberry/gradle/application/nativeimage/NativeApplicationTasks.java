@@ -125,6 +125,8 @@ public final class NativeApplicationTasks {
             GoldberryWeaveExtension extension) {
         var providers = project.getProviders();
         var environment = project.getLayout().dir(providers.environmentVariable("GRAALVM_HOME").map(File::new));
+        // Gradle 9 marks the Native Image capability incubating. A vendor filter would miss compatible JDKs.
+        @SuppressWarnings("UnstableApiUsage")
         var detected = toolchains.launcherFor(spec -> {
             spec.getLanguageVersion().set(JavaLanguageVersion.of(25));
             spec.getNativeImageCapable().set(true);

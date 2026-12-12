@@ -212,6 +212,11 @@ public final class WidgetRenderer {
             }
 
             @Override
+            public Paragraph inline(Object key, Supplier<Paragraph> layout) {
+                return cache.inline(key, textScale, layout);
+            }
+
+            @Override
             public Paragraph join(List<Paragraph> spans) {
                 return cache.join(spans);
             }

@@ -24,6 +24,12 @@ extension preserves TeX source in the document model. The Markdown view
 discovers a renderer through a service. Formula selection uses the visual
 bounds of the object and copies the original delimited source.
 
+The renderer keeps inline formula paragraphs in its bounded shaping cache.
+The key includes TeX source, font, typography, direction and text scale.
+Reusing the paragraph preserves span identity when surrounding text is
+joined. Colour is applied at paint time. A widget can outlive the renderer
+and its font resources, so the renderer owns the cached painter.
+
 Named symbols use an immutable table. Its factory call specifies both type
 arguments so javac can check each entry against a known type.
 

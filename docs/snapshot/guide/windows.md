@@ -14,6 +14,17 @@ When two copies start together, the second gives the first a bounded time
 to open its forwarding socket. If the first closes during that wait, the
 second can acquire ownership and start normally.
 
+The second launch resolves file names in its own working directory. If
+both directories contain `notes.txt`, the running window receives the
+`file:` URI for the second launch's copy. Spaces in file names are preserved.
+Flags and missing paths do not reach `onOpenUrl`.
+
+Use `SingleInstance.acquire` and `onArguments` for raw command lines.
+A handoff accepts up to 1,024 arguments and up to 1 MiB of UTF-8 per
+argument. The sender rejects larger messages with `IllegalArgumentException`.
+The receiver discards incomplete messages and closes a connection that
+takes longer than two seconds to deliver its arguments.
+
 ## Threads
 
 Call `Goldberry.shutdown()` on the UI thread when using the low-level

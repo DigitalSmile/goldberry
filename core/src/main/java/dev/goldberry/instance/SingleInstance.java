@@ -11,7 +11,6 @@ import java.net.StandardProtocolFamily;
 import java.net.UnixDomainSocketAddress;
 import java.nio.channels.Channel;
 import java.nio.channels.Channels;
-import java.nio.channels.ClosedChannelException;
 import java.nio.channels.FileChannel;
 import java.nio.channels.FileLock;
 import java.nio.channels.OverlappingFileLockException;
@@ -29,8 +28,10 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -57,20 +58,21 @@ import dev.goldberry.log.Logs;
 /// own, and a Unix-domain socket beside it, which every desktop Java supports,
 /// Windows 10 and later included. Nothing native and nothing to install.
 ///
-/// What arrives is the second launch's command line, whole: a URL the
-/// system passed (`tessera://invite/…`), file paths, flags. What they mean is
-/// the application's. An application launched through [dev.goldberry.Goldberry]
-/// that names an [dev.goldberry.Application#singleInstance()] id gets this done
-/// for it, and hears each argument that is a URL or a file through
-/// [dev.goldberry.Application#onOpenUrl].
+/// Direct callers receive the arguments as sent, including paths and flags.
+/// The running copy discards incomplete messages and gives each connection
+/// two seconds to deliver its arguments.
+///
+/// An application launched through [dev.goldberry.Goldberry] that names a
+/// [dev.goldberry.Application#singleInstance()] id receives URLs and existing
+/// files through [dev.goldberry.Application#onOpenUrl]. The launcher resolves
+/// file paths in the sending process.
 ///
 /// Read more: [Windows, popups and the host](https://goldberry.dev/docs/guide/windows.html#the-low-level-path).
 public final class SingleInstance implements AutoCloseable {
 
     private static final Logger LOG = Logs.of(SingleInstance.class);
 
-    /// The most arguments one hand-over carries, and the longest one: a guard
-    /// against a stray client, not a limit anybody meets.
+    /// Bounds shared by the sender and receiver.
     private static final int MAX_ARGUMENTS = 1024;
 
     private static final int MAX_ARGUMENT_BYTES = 1 << 20;
@@ -85,14 +87,17 @@ public final class SingleInstance implements AutoCloseable {
 
     private static final Set<PosixFilePermission> OWNER_ONLY = PosixFilePermissions.fromString("rwx------");
 
+    // On POSIX, closing a second channel to the lock file can release this process's lock.
+    private static final Map<Path, SingleInstance> LOCAL = new HashMap<>();
+
     private final Path directory;
     private final FileChannel lockFile;
     private final FileLock lock;
     private final ServerSocketChannel server;
     private final Path socket;
+    private volatile @Nullable SocketChannel incoming;
     private volatile @Nullable Delivery delivery;
     private final List<List<String>> early = new ArrayList<>();
-    private boolean closed;
 
     private record Delivery(Executor executor, Consumer<List<String>> listener) {}
 
@@ -116,6 +121,8 @@ public final class SingleInstance implements AutoCloseable {
     /// @param arguments what to hand the running copy when there is one
     /// @return this process's claim when it is the first, or empty when
     ///         another copy holds it and has been handed `arguments`
+    /// @throws IllegalArgumentException if a handoff exceeds 1,024 arguments
+    ///                                  or 1 MiB of UTF-8 in any one argument
     /// @throws UncheckedIOException when the directory cannot be made, or the
     ///                              running copy cannot be reached
     public static Optional<SingleInstance> acquire(String id, List<String> arguments) {
@@ -125,6 +132,8 @@ public final class SingleInstance implements AutoCloseable {
     /// Claims `directory` as the application's, for a caller that keeps its
     /// own: a test's, or an application's data directory.
     ///
+    /// @throws IllegalArgumentException if a handoff exceeds 1,024 arguments
+    ///                                  or 1 MiB of UTF-8 in any one argument
     /// @throws UncheckedIOException when the directory cannot be made, or the
     ///                              running copy cannot be reached
     public static Optional<SingleInstance> acquire(Path directory, List<String> arguments) {
@@ -153,39 +162,62 @@ public final class SingleInstance implements AutoCloseable {
 
     private static Optional<SingleInstance> claim(Path directory, Path socket, List<String> arguments)
             throws IOException {
+        var key = directory.toRealPath();
+        var deadline = System.nanoTime() + HANDOVER_TIMEOUT.toNanos();
+        List<byte[]> payload = null;
+        while (true) {
+            var target = socket;
+            synchronized (LOCAL) {
+                var owner = LOCAL.get(key);
+                if (owner != null) {
+                    target = owner.socket;
+                } else {
+                    var first = tryClaim(directory, socket);
+                    if (first != null) {
+                        LOCAL.put(key, first);
+                        return Optional.of(first);
+                    }
+                }
+            }
+            if (payload == null) {
+                payload = encode(arguments);
+            }
+            SocketChannel client;
+            try {
+                client = connect(target, deadline);
+            } catch (SocketException e) {
+                // The lock can be visible before the socket is ready or just as it closes.
+                if (System.nanoTime() - deadline >= 0) {
+                    throw e;
+                }
+                waitForSocket();
+                continue;
+            }
+            try (client) {
+                handOver(client, payload);
+                return Optional.empty();
+            }
+        }
+    }
+
+    /// Close a losing channel before another local caller can take the lock.
+    private static @Nullable SingleInstance tryClaim(Path directory, Path socket) throws IOException {
         var lockFile = FileChannel.open(
                 directory.resolve("instance.lock"),
                 StandardOpenOption.CREATE,
                 StandardOpenOption.WRITE,
                 LinkOption.NOFOLLOW_LINKS);
         try {
-            var deadline = System.nanoTime() + HANDOVER_TIMEOUT.toNanos();
-            while (true) {
-                var lock = tryLock(lockFile);
-                if (lock != null) {
-                    return Optional.of(listen(directory, socket, lockFile, lock));
-                }
-                SocketChannel client;
-                try {
-                    client = connect(socket, deadline);
-                } catch (SocketException e) {
-                    // The lock can be visible before the socket is ready or just as it closes.
-                    if (System.nanoTime() - deadline >= 0) {
-                        throw e;
-                    }
-                    waitForSocket();
-                    continue;
-                }
-                try (client) {
-                    lockFile.close();
-                    handOver(client, arguments);
-                    return Optional.empty();
-                }
+            var lock = tryLock(lockFile);
+            if (lock != null) {
+                return listen(directory, socket, lockFile, lock);
             }
         } catch (IOException | RuntimeException e) {
             closeFailedClaim(lockFile, e);
             throw e;
         }
+        lockFile.close();
+        return null;
     }
 
     private static SingleInstance listen(Path directory, Path socket, FileChannel lockFile, FileLock lock)
@@ -329,17 +361,23 @@ public final class SingleInstance implements AutoCloseable {
     /// Hands every later launch's arguments to `listener` on `executor`: the
     /// UI thread's, for an application that acts on them in its window. Ones
     /// that arrived before this was called are handed over now, in order.
+    /// Closing the claim suppresses callbacks that have yet to start.
     public void onArguments(Executor executor, Consumer<List<String>> listener) {
         Objects.requireNonNull(executor, "executor");
         Objects.requireNonNull(listener, "listener");
+        Consumer<List<String>> whileOpen = arguments -> {
+            if (server.isOpen()) {
+                listener.accept(arguments);
+            }
+        };
         List<List<String>> waiting;
         synchronized (early) {
-            delivery = new Delivery(executor, listener);
+            delivery = new Delivery(executor, whileOpen);
             waiting = List.copyOf(early);
             early.clear();
         }
         for (var arguments : waiting) {
-            executor.execute(() -> listener.accept(arguments));
+            executor.execute(() -> whileOpen.accept(arguments));
         }
     }
 
@@ -348,29 +386,46 @@ public final class SingleInstance implements AutoCloseable {
         return directory;
     }
 
-    /// Stops listening and lets the next launch be the first. Idempotent.
+    /// Stops listening, abandons any incomplete handoff and lets the next
+    /// launch be the first. Idempotent.
     @Override
-    public synchronized void close() {
-        if (closed) {
-            return;
-        }
-        closed = true;
-        try {
-            server.close();
-            Files.deleteIfExists(socket);
-            lock.release();
-            lockFile.close();
-        } catch (IOException e) {
-            LOG.warn("letting go of the single-instance claim in {} failed", directory, e);
+    public void close() {
+        synchronized (LOCAL) {
+            if (!LOCAL.values().remove(this)) {
+                return;
+            }
+            try (lockFile;
+                    lock) {
+                server.close();
+                try (var _ = incoming) {
+                    Files.deleteIfExists(socket);
+                }
+            } catch (IOException e) {
+                LOG.warn("letting go of the single-instance claim in {} failed", directory, e);
+            }
         }
     }
 
-    /// Writes `arguments` to the running copy's socket.
-    private static void handOver(SocketChannel client, List<String> arguments) throws IOException {
+    /// Check the entire message before connecting, so a rejected launch sends no prefix.
+    private static List<byte[]> encode(List<String> arguments) {
+        if (arguments.size() > MAX_ARGUMENTS) {
+            throw new IllegalArgumentException("a handoff accepts at most " + MAX_ARGUMENTS + " arguments");
+        }
+        var payload = new ArrayList<byte[]>(arguments.size());
+        for (var argument : arguments) {
+            var bytes = argument.getBytes(StandardCharsets.UTF_8);
+            if (bytes.length > MAX_ARGUMENT_BYTES) {
+                throw new IllegalArgumentException("a handoff argument exceeds " + MAX_ARGUMENT_BYTES + " UTF-8 bytes");
+            }
+            payload.add(bytes);
+        }
+        return payload;
+    }
+
+    private static void handOver(SocketChannel client, List<byte[]> arguments) throws IOException {
         try (var out = new DataOutputStream(Channels.newOutputStream(client))) {
             out.writeInt(arguments.size());
-            for (var argument : arguments) {
-                var bytes = argument.getBytes(StandardCharsets.UTF_8);
+            for (var bytes : arguments) {
                 out.writeInt(bytes.length);
                 out.write(bytes);
             }
@@ -379,18 +434,40 @@ public final class SingleInstance implements AutoCloseable {
 
     /// Takes hand-overs until closed, on its own virtual thread.
     private void accept() {
-        while (true) {
-            try (var client = server.accept();
-                    var in = new DataInputStream(Channels.newInputStream(client))) {
-                deliver(read(in));
-            } catch (ClosedChannelException e) {
-                return;
+        while (server.isOpen()) {
+            try (var client = server.accept()) {
+                incoming = client;
+                if (!server.isOpen()) {
+                    return;
+                }
+                deliver(receive(client));
             } catch (IOException | RuntimeException e) {
                 if (!server.isOpen()) {
                     return;
                 }
                 LOG.warn("a second launch's arguments could not be read", e);
+            } finally {
+                incoming = null;
             }
+        }
+    }
+
+    /// Bound the entire message so a paused sender cannot hold up the next launch.
+    private static List<String> receive(SocketChannel client) throws IOException {
+        var timeout = Thread.ofVirtual().name("goldberry-handoff-timeout").start(() -> {
+            try {
+                Thread.sleep(HANDOVER_TIMEOUT);
+                client.close();
+            } catch (InterruptedException _) {
+                // The read completed.
+            } catch (IOException e) {
+                LOG.warn("closing a stalled handoff failed", e);
+            }
+        });
+        try (var in = new DataInputStream(Channels.newInputStream(client))) {
+            return read(in);
+        } finally {
+            timeout.interrupt();
         }
     }
 
@@ -405,7 +482,9 @@ public final class SingleInstance implements AutoCloseable {
             if (length < 0 || length > MAX_ARGUMENT_BYTES) {
                 throw new IOException("an argument of " + length + " bytes");
             }
-            arguments.add(new String(in.readNBytes(length), StandardCharsets.UTF_8));
+            var bytes = new byte[length];
+            in.readFully(bytes);
+            arguments.add(new String(bytes, StandardCharsets.UTF_8));
         }
         return List.copyOf(arguments);
     }

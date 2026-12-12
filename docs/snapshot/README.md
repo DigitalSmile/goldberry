@@ -202,6 +202,11 @@ records its original fragments and destinations.
     to `book/src/adr/` and index it alongside ADR-0519 under **Documentation
     and project governance**.
 
+40. Move [ADR-0789](adr/0789-single-instance-launches-share-one-lock-channel.md)
+    to `book/src/adr/` under **Windows and desktop integration**. Include the
+    file resolution and handoff limits in the [launch paragraphs](guide/windows.md#opening-links-and-one-running-copy)
+    merged into `book/src/guide/windows.md` in step 18.
+
 When staging a new widget, include its guide heading, catalogue row and a
 working example. Place upgrade steps in `changelog-breaking-changes.md`.
 See [Preparing a release](../releasing.md#preparing-a-release).

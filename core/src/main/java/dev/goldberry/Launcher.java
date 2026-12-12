@@ -133,8 +133,8 @@ final class Launcher {
     /// @param captureAt  the frame `capture` is written at, after which the
     ///                   application keeps running, or 0 for the last frame of
     ///                   a `--frames=N` run
-    /// @param arguments  the whole command line, flags included: what a second
-    ///                   launch of a single-instance application hands over
+    /// @param arguments  the original command line, including flags, before
+    ///                   resolving files for a single-instance handoff
     record Options(
             int frames,
             @Nullable LogicalSize size,
@@ -276,11 +276,10 @@ final class Launcher {
                 Goldberry.version(),
                 application.getClass().getSimpleName());
 
-        // Before any window: a second copy of a single-instance application
-        // hands its command line over and opens nothing.
+        // Resolve file names here, while they still refer to the sender's working directory.
         var id = application.singleInstance();
         if (id.isPresent()) {
-            var claim = SingleInstance.acquire(id.get(), options.arguments());
+            var claim = SingleInstance.acquire(id.get(), OpenTargets.forHandoff(options.arguments()));
             if (claim.isEmpty()) {
                 LOG.info("{} is already running; its arguments were handed to it", id.get());
                 return;
