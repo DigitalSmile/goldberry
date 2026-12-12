@@ -97,6 +97,7 @@ jobs:
           name: html-natives-${{ matrix.target }}
           path: html-native
       - name: Verify the packaged adapter
+        # Space out Gradle's dependency retries when Maven Central rate-limits a runner.
         run: >-
-          ./gradlew :optional:html:testNativesJar -Pgoldberry.skipNative=true
-          -Pgoldberry.html.libdir="$PWD/html-native" --no-daemon
+          ./gradlew :optional:html:testNativesJar -Dorg.gradle.internal.repository.initial.backoff=15000
+          -Pgoldberry.skipNative=true -Pgoldberry.html.libdir="$PWD/html-native" --no-daemon

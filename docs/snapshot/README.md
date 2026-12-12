@@ -265,6 +265,10 @@ records its original fragments and destinations.
     and the [setter upgrade note](ahead-of-time-binding.md#adding-it-to-a-build)
     in step 46.
 
+48. Move [ADR-0797](adr/0797-gradle-handles-dependency-download-retries.md)
+    into `book/src/adr/` under **Build, testing and release** alongside
+    ADR-0357 and ADR-0560.
+
 When staging a new widget, include its guide heading, catalogue row and a
 working example. Place upgrade steps in `changelog-breaking-changes.md`.
 See [Preparing a release](../releasing.md#preparing-a-release).

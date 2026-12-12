@@ -25,6 +25,10 @@ decisions.
   cache policy and checks hosted executable permissions with named masks.
   The renderer reuses inline formulas across unchanged Markdown frames.
   [Checks and hosted follow-up](verification.md#december-12-ci)
+- **HTML classifier downloads.** The classifier job uses Gradle's longer
+  download backoff. HTML and chart tests no longer resolve the jqwik
+  aggregate or its web and time extensions.
+  [Verification](verification.md#html-classifier-downloads)
 - **December 12 audit.** Markdown task edits preserve supplementary characters,
   chart tick searches have a bounded range, and capture threads release their
   own streams. Microphone listeners get independent sample views.

@@ -38,7 +38,8 @@ dependencies {
 
     // jqwik, for the round-trip properties: a document's words survive the trip
     // through the model and out into HTML.
-    testImplementation libs.jqwik
+    testImplementation libs.jqwik.api
+    testRuntimeOnly libs.jqwik.engine
 }
 
 def litehtmlProbeLibrary = providers.systemProperty('goldberry.litehtml.probe.library')

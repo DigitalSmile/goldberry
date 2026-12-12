@@ -108,6 +108,11 @@ integration is on hold.
 Kept rather than deleted: each is a trap somebody hit, and the reasoning that got
 out of it is usually worth more than the fact that it is fixed.
 
+- **HTML classifier downloads.** The HTML and chart tests use the jqwik
+  API and engine directly. The classifier job waits longer between Gradle
+  download attempts when Maven Central rate-limits a runner.
+  [Checks and hosted follow-up](verification.md#html-classifier-downloads)
+
 - **December 12 CI.** Addressed the plugin validation failure, the four
   Qodana warnings and the Nightly document benchmark's repeated layout.
   [Local results and hosted follow-up](verification.md#december-12-ci)

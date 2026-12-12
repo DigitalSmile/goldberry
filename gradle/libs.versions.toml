@@ -9,8 +9,8 @@ junit = "6.1.3"
 # ArchUnit asserts the module graph and the native boundary -- rules that were
 # prose until something enforced them.
 archunit = "1.5.1"
-# jqwik covers the round-trip properties. It is a second JUnit engine
-# rather than a library, which is why the platform launcher matters below.
+# The property tests use the jqwik API and JUnit engine. The aggregate
+# artifact also downloads the unused web and time extensions.
 jqwik = "1.10.2"
 # JaCoCo for coverage. Pinned to a version that reads JDK 25 class files --
 # an older one fails with "Unsupported class file major version".
@@ -171,7 +171,8 @@ archunit-junit6 = { module = "com.tngtech.archunit:archunit-junit6", version.ref
 errorprone-core = { module = "com.google.errorprone:error_prone_core", version.ref = "errorproneCore" }
 nullaway = { module = "com.uber.nullaway:nullaway", version.ref = "nullaway" }
 jspecify = { module = "org.jspecify:jspecify", version.ref = "jspecify" }
-jqwik = { module = "net.jqwik:jqwik", version.ref = "jqwik" }
+jqwik-api = { module = "net.jqwik:jqwik-api", version.ref = "jqwik" }
+jqwik-engine = { module = "net.jqwik:jqwik-engine", version.ref = "jqwik" }
 
 [plugins]
 # Applied by :core only -- see its build script. The other analysis plugins are

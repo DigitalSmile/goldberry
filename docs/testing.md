@@ -24,7 +24,8 @@ zero events or frames, require at least one result before checking its contents.
 ### 1.1 Unit tests (JUnit Jupiter)
 
 Use JUnit Jupiter for logic and lifecycle tests. The dependency catalogue
-pins JUnit 6. The chart stack also uses jqwik for generated inputs.
+pins JUnit 6. Chart and Markdown property tests compile against `jqwik-api`
+and run with `jqwik-engine`. Add a jqwik extension only if a generator uses it.
 
 ### 1.2 Widget & interaction tests (headless backend)
 

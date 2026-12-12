@@ -90,6 +90,15 @@ class PublishWorkflowsTest {
     }
 
     @Test
+    @DisplayName("the HTML classifier gives Maven Central time to recover between download attempts")
+    void htmlClassifierBacksOff() {
+        assertTrue(Repository.workflow("html.yml").lines()
+                .map(String::strip)
+                .filter(line -> line.startsWith("./gradlew :optional:html:testNativesJar "))
+                .anyMatch(line -> line.endsWith("-Dorg.gradle.internal.repository.initial.backoff=15000")));
+    }
+
+    @Test
     @DisplayName("the Maven artifact includes packages and POMs from grouped projects")
     void uploadIncludesNestedPublications() {
         var text = Repository.workflow("publish.yml");

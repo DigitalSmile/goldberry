@@ -18,6 +18,8 @@ outcome when updating an entry. Include skips and the capability they need.
 
 ### Hosted follow-up
 
+- **HTML classifier.** Confirm the next hosted Snapshot completes all four
+  HTML classifier checks. [Local reproduction](#html-classifier-downloads)
 - **Nightly.** Confirm the settled document benchmark on the next
   scheduled run. [December 12 CI](#december-12-ci)
 - **TeX parser quality gate.** Confirm the next hosted Qodana run with the
@@ -1481,6 +1483,42 @@ also passed. All 36 [Snapshot jobs](https://github.com/DigitalSmile/goldberry/ac
 succeeded, including the three previously failing builds and the upload
 to Maven Central. Uploads skip the local publication rehearsal and its
 consumer test. The scheduled Nightly check remains open.
+
+#### HTML classifier downloads
+
+On 2026-12-12, [Snapshot on `a972164e`](https://github.com/DigitalSmile/goldberry/actions/runs/48982690845)
+had one failed job out of 36. The [Linux x64 HTML check](https://github.com/DigitalSmile/goldberry/actions/runs/48982690845/job/150659583866)
+restored a Gradle cache, then Maven Central returned HTTP 429 for jqwik,
+jqwik-web, jqwik-time and jqwik-api during `:optional:html:compileTestJava`.
+The other three HTML targets passed. Publication skipped.
+
+On Linux x64 with Temurin 25.0.5.1 and Gradle 9.9.3 over `0ab0330f`, copied
+the Gradle cache without the jqwik aggregate, web and time JARs. The original
+classifier task failed on all three missing JARs. The updated task passed
+all three classifier cases with the same cache. All three Markdown and
+nine chart property tests passed with the standalone API and engine.
+A clean checkout of the staged files passed the three classifier tests
+without a core library override and all 452 build-logic tests. No tests
+were skipped in these selections.
+
+```sh
+export JAVA_HOME="$HOME/.sdkman/candidates/java/current"
+export GRADLE_USER_HOME="$PWD/build/audit-fixes/html-ci/gradle"
+./gradlew --offline --no-daemon --no-build-cache --max-workers=3 --continue \
+  -Pgoldberry.skipNative=true -Pgoldberry.html.libdir="$html_native" \
+  :optional:html:testNativesJar --rerun -Dorg.gradle.internal.repository.initial.backoff=15000 \
+  :optional:html:test --tests '*MarkdownPropertyTest*' :widgets:test --tests '*SeriesPropertyTest*' \
+  -Dgoldberry.native.library="$PWD/native/libgoldberry/build/native/linux-x64/install/lib/libgoldberry.so" \
+  :build-logic:test --rerun checkMarkdown checkLicenses
+build/ci-trial-check/actionlint .github/workflows/html.yml
+```
+
+Here `html_native` held the installed Linux x64 litehtml adapter and notices.
+A loopback Maven fixture served the jqwik API jar after two HTTP 429
+responses. Gradle waited 15 and 30 seconds between attempts. A separate
+HTTP 403 failed after one request. Actionlint 1.7.12, the license check
+for 29 components and Markdown checks passed. The hosted result remains
+open until a run includes the change.
 
 ### December 12 audit
 
