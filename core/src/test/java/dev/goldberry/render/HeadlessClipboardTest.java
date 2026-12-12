@@ -6,7 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -138,6 +137,14 @@ class HeadlessClipboardTest {
         }
 
         @Test
+        @DisplayName("an empty lazy offer clears text too")
+        void emptyOfferClearsText() {
+            clipboard.text("before");
+            assertTrue(clipboard.offer(Map.of()));
+            assertFalse(clipboard.hasText());
+        }
+
+        @Test
         @DisplayName("treats a supplier that produced nothing as an empty read")
         void aFailedSerialisationReadsEmpty() {
             clipboard.offer(Map.of(SHAPE, () -> new byte[0]));
@@ -162,13 +169,24 @@ class HeadlessClipboardTest {
         }
 
         @Test
-        @DisplayName("refuses a null type or supplier")
+        @DisplayName("a null type or supplier leaves the previous offer intact")
         void refusesNull() {
-            var nulls = new HashMap<String, Supplier<byte[]>>();
-            nulls.put(SHAPE, null);
+            clipboard.offer(Map.of(SHAPE, () -> new byte[] {1}));
+            var told = new AtomicInteger();
+            clipboard.onChange(told::incrementAndGet);
+            var nulls = new LinkedHashMap<String, Supplier<byte[]>>();
+            nulls.put("image/png", () -> new byte[] {2});
+            nulls.put("text/plain", null);
 
             assertThrows(NullPointerException.class, () -> clipboard.offer(null));
             assertThrows(NullPointerException.class, () -> clipboard.offer(nulls));
+            nulls.remove("text/plain");
+            nulls.put(null, () -> new byte[] {3});
+            assertThrows(NullPointerException.class, () -> clipboard.offer(nulls));
+
+            assertEquals(List.of(SHAPE), clipboard.types());
+            assertArrayEquals(new byte[] {1}, clipboard.read(SHAPE));
+            assertEquals(0, told.get());
         }
 
         private Supplier<byte[]> counting(AtomicInteger produced, byte[] bytes) {
@@ -287,6 +305,27 @@ class HeadlessClipboardTest {
     @Nested
     @DisplayName("says when it changed")
     class Changes {
+
+        @Test
+        @DisplayName("an empty write clears text and formats together unless refused")
+        void emptyWriteClears() {
+            clipboard.text("before");
+            clipboard.write(SHAPE, new byte[] {1});
+            var told = new AtomicInteger();
+            clipboard.onChange(told::incrementAndGet);
+
+            clipboard.refuseWrites(true);
+            assertFalse(clipboard.write(Map.of()));
+            assertEquals("before", clipboard.text());
+            assertTrue(clipboard.has(SHAPE));
+            assertEquals(0, told.get());
+
+            clipboard.refuseWrites(false);
+            assertTrue(clipboard.write(Map.of()));
+            assertEquals("", clipboard.text());
+            assertTrue(clipboard.types().isEmpty());
+            assertEquals(1, told.get());
+        }
 
         @Test
         @DisplayName("tells a listener on text, an offer, a write and a clear")

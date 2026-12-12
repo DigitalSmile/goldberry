@@ -125,6 +125,13 @@ decisions.
   and incomplete replacement menus leave no stray rows.
   [ADR-0805](snapshot/adr/0805-upload-mappings-end-before-the-copy.md) ·
   [Verification](verification.md#gpu-transfers-and-native-desktop-services)
+- **Window ownership and headless events.** Popup owners and window
+  parents must be open in the same backend. Headless windows apply each
+  resize as it arrives. Empty clipboard writes clear text and formats,
+  and invalid offers preserve both. Ray tracing normalises even the
+  smallest and largest finite directions using double precision.
+  [ADR-0806](snapshot/adr/0806-window-ownership-stays-within-one-backend.md) ·
+  [Verification](verification.md#window-ownership-resizes-clipboard-and-directions)
 - **TeX formulas.** `goldberry-math` provides `math-view` and inline formulas
   in opt-in Markdown. Showcase's Markdown screen exercises both forms.
   [Guide draft](snapshot/math.md) · [Verification](verification.md#tex-formulas-and-markdown)

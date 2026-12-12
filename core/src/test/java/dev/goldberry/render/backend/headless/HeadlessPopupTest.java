@@ -170,6 +170,17 @@ class HeadlessPopupTest {
     }
 
     @Test
+    @DisplayName("a popup cannot borrow its owner from a different headless session")
+    void foreignOwner() {
+        try (var other = new HeadlessBackend().seeThroughPopups(true)) {
+            var spec = PopupSpec.of(LogicalPoint.ZERO, LogicalSize.of(10, 10));
+            assertFalse(other.seeThroughPopups(window));
+            assertThrows(IllegalArgumentException.class, () -> other.createPopup(window, spec));
+            assertTrue(other.windows().isEmpty());
+        }
+    }
+
+    @Test
     @DisplayName("a popup on a window that has already closed is refused")
     void ownerAlreadyClosed() {
         window.close();

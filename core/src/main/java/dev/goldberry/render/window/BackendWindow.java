@@ -469,6 +469,7 @@ public interface BackendWindow extends AutoCloseable {
     /// Makes this top-level window belong to `parent` — kept above it and
     /// minimized with it — or to nobody when it is null.
     ///
+    /// @param parent an open top-level window of the same backend, or null to detach
     /// @return false where the platform refused, and by default
     default boolean parent(@Nullable BackendWindow parent) {
         return false;

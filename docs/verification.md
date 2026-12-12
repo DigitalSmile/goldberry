@@ -2496,6 +2496,68 @@ with just the audit changes applied, all 456 build-logic tests and
 `checkMarkdown` passed. All 25 added local links resolved. The fifteen
 batches account for 77 completion markers and 51 open findings.
 
+#### Window ownership, resizes, clipboard and directions
+
+On 2026-12-12, tested [findings 77–82](ponytail-audit.md#progress) over
+`50a7e828` on Linux x64 with Temurin 25.0.5.1, Gradle 9.9.3, SDL's dummy
+video driver for ownership tests and offscreen lavapipe for GPU tests.
+
+```sh
+export JAVA_HOME="$HOME/.sdkman/candidates/java/current"
+export GRADLE_USER_HOME="$PWD/build/audit-fixes/gradle"
+export XDG_RUNTIME_DIR="$(mktemp -d)"
+export VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.json
+corelib="$PWD/native/libgoldberry/build/native/linux-x64/install/lib/libgoldberry.so"
+./gradlew --offline --no-daemon --no-build-cache --max-workers=4 --continue \
+  -Pgoldberry.skipNative=true -Dgoldberry.native.library="$corelib" \
+  -Dgoldberry.native.required=true :core:test --tests '*HeadlessBackendTest*' \
+  --tests '*HeadlessPopupTest*' --tests '*HeadlessClipboardTest*' \
+  --tests '*Sdl3PopupTest*' --tests '*MinimumSizeTest*' --tests '*WindowResizeTest*' \
+  --tests '*WindowPlacementTest*' --tests '*SecondWindowTest*' \
+  --tests '*PopupLifecycleTest*' --tests '*PopupShadowTest*' \
+  :optional:gpu:test --tests '*RayTraceValuesTest*' \
+  :core:spotlessJavaCheck :optional:gpu:spotlessJavaCheck
+./gradlew --offline --no-daemon --no-build-cache --max-workers=4 --continue \
+  -Pgoldberry.skipNative=true -Dgoldberry.native.library="$corelib" \
+  -Dgoldberry.native.required=true -Pgoldberry.gpu.videoDriver=offscreen \
+  -Pgoldberry.gpu.required=true :core:check :optional:gpu:check \
+  :core:javadoc :optional:gpu:javadoc :optional:gpu:gpuTest --rerun -x :build-logic:test
+./gradlew --offline --no-daemon --no-build-cache --max-workers=4 --continue \
+  -Pgoldberry.skipNative=true :build-logic:test --rerun checkMarkdown
+git ls-files -mo --exclude-standard -- core optional/gpu | grep '\.java$' | \
+  xargs python3 tooling/tools/book/guide_links.py
+```
+
+The first five changed test classes produced eight failures against the
+original Core and GPU jars in a standalone JUnit run. The focused Gradle
+run passed 125 Core and 33 GPU tests. Four SDL popup cases need a window
+system. With `goldberry.native.library` pointing at a missing file the
+standalone run passed 99 tests and skipped the SDL popup class.
+
+Two sessions exercised foreign owners and parents. A rejected parent
+preserved the existing modal relationship. Headless windows and popups
+reported each queued size at 150% scale, including a simulated drag.
+Clipboard tests checked refusal, listener counts and ordered offers
+containing a null entry. Direction tests included the smallest positive
+float, the largest finite float and a diagonal whose length exceeds the
+range of a float. Spotless required a wrapped callback and `var _` for the
+unused record component. Both were corrected.
+
+The full checks passed 6,374 Core and 278 GPU tests, plus 186 offscreen
+GPU cases with one texture capability skip. Spotless, PMD, Javadoc and
+the guide-link scan of 13 Java files passed. The advisory SpotBugs report
+kept 76 Core warnings and could not resolve two JSpecify annotations.
+The nine Showcase GPU tests passed using `GpuTestLauncher` in a temporary
+working directory with the [previously verified gallery render](#gpu-transfers-and-native-desktop-services).
+The checked-in gallery reference remains unchanged. Physical displays,
+hardware GPUs, macOS and Windows remain unchecked.
+
+The [unrelated staged workflow and plan](#gpu-transfers-and-native-desktop-services)
+were excluded from the isolated documentation run. All 456 build-logic
+tests and `checkMarkdown` passed there. All 22 local links in the changes
+resolved. The sixteen batches match all 83 completion markers and the
+45 remaining findings.
+
 ### Verification documentation consolidation
 
 On 2026-12-06, all 441 build-logic tests passed on JDK 25 with

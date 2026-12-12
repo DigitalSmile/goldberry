@@ -63,6 +63,19 @@ class Sdl3PopupTest {
     }
 
     @Test
+    @DisplayName("SDL rejects a foreign popup owner and top-level parent before calling the driver")
+    void rejectsAnotherSession() {
+        withBackend("dummy", (_, owner) -> {
+            try (var other = new Sdl3Backend()) {
+                var spec = PopupSpec.of(LogicalPoint.ZERO, SIZE);
+                var child = other.createWindow(WindowSpec.of("child", SIZE));
+                assertThrows(IllegalArgumentException.class, () -> other.createPopup(owner, spec));
+                assertThrows(IllegalArgumentException.class, () -> child.parent(owner));
+            }
+        });
+    }
+
+    @Test
     @DisplayName("a popup's owner has to be this backend's window, and has to be open")
     void refusesABadOwner() {
         withBackend("dummy", (backend, window) -> {

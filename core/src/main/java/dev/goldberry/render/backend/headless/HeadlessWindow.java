@@ -57,9 +57,6 @@ public sealed class HeadlessWindow implements BackendWindow permits HeadlessPopu
     /// The floor a "user" drag is stopped at — see [#resizeTo].
     private LogicalSize minimumSize = WindowSpec.NO_MINIMUM;
 
-    /// The size asked for through [#resize] and not yet in force — see there.
-    private @Nullable LogicalSize requestedSize;
-
     private @Nullable PixelBuffer lastFrame;
     private List<DamageRect> lastDamage = List.of();
     private int presentCount;
@@ -295,12 +292,16 @@ public sealed class HeadlessWindow implements BackendWindow permits HeadlessPopu
     public boolean parent(@Nullable BackendWindow parent) {
         backend.requireUiThread();
         requireOpen();
-        if (parent != null && (!(parent instanceof HeadlessWindow window) || window instanceof HeadlessPopup)) {
-            throw new IllegalArgumentException("a parent must be a top-level window of this backend");
-        }
-        parentWindow = (HeadlessWindow) parent;
-        if (parentWindow == null) {
+        if (parent == null) {
+            parentWindow = null;
             modal = false;
+        } else if (parent instanceof HeadlessWindow window
+                && !(window instanceof HeadlessPopup)
+                && window.backend() == backend
+                && window.isOpen()) {
+            parentWindow = window;
+        } else {
+            throw new IllegalArgumentException("a parent must be an open top-level window of this backend");
         }
         return true;
     }
@@ -437,20 +438,9 @@ public sealed class HeadlessWindow implements BackendWindow permits HeadlessPopu
         request(atLeastMinimum(size));
     }
 
-    /// Announces `size` as the window manager's answer, to be applied by
-    /// [#resizeDelivered].
+    /// Queues the window manager's answer. Each event carries its own size.
     final void request(LogicalSize size) {
-        requestedSize = size;
         backend.post(new BackendEvent.Resized(this, size, scale.toPhysical(size)));
-    }
-
-    /// Called by the backend as the resize event is handed over: the point at
-    /// which a real platform's new size becomes visible to a caller.
-    final void resizeDelivered() {
-        if (requestedSize != null) {
-            applySize(requestedSize);
-            requestedSize = null;
-        }
     }
 
     /// Records whether text input was asked for, so a test can assert that a
@@ -636,7 +626,7 @@ public sealed class HeadlessWindow implements BackendWindow permits HeadlessPopu
         backend.requireUiThread();
         requireOpen();
         applySize(atLeastMinimum(newSize));
-        backend.post(new BackendEvent.Resized(this, size, physicalSize()));
+        request(size);
     }
 
     /// `wanted`, raised to the floor on each axis independently.
@@ -646,11 +636,8 @@ public sealed class HeadlessWindow implements BackendWindow permits HeadlessPopu
                 Math.max(wanted.width(), minimumSize.width()), Math.max(wanted.height(), minimumSize.height()));
     }
 
-    /// Changes the size this window reports, without announcing it.
-    ///
-    /// For [HeadlessPopup], which announces its own resize when it is *asked* for
-    /// and applies it when the event is delivered — which is the order a real
-    /// window manager does it in.
+    /// A drag changes the size immediately. Delivery also sets it so the
+    /// handler sees this event's size even when other resizes are queued.
     final void applySize(LogicalSize newSize) {
         this.size = Objects.requireNonNull(newSize, "newSize");
     }

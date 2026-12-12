@@ -7,9 +7,8 @@ Resolved entries move to [Answered](#answered).
 ## December 12 audit
 
 The [audit tracker](ponytail-audit.md#progress) lists the open findings and
-completed batches. Next are findings 77–82 on window ownership, resize
-events, headless clipboard offers and 3D directions.
-[Completed checks](verification.md#gpu-transfers-and-native-desktop-services)
+completed batches. Next are findings 83–90 on charts and scrolling.
+[Completed checks](verification.md#window-ownership-resizes-clipboard-and-directions)
 
 ## Downstream gaps
 
@@ -204,6 +203,12 @@ out of it is usually worth more than the fact that it is fixed.
   copied bytes on failure. An explicit library path controls availability.
   Tray updates survive a throwing handler and clean up failed insertions.
   [Verification](verification.md#gpu-transfers-and-native-desktop-services)
+
+- **December 12 audit, findings 77–82.** Window relationships stay in
+  one backend. Headless resizes arrive in order and failed clipboard
+  offers leave the old contents intact. Empty writes clear the clipboard.
+  Nonzero 3D directions normalise across the full float range.
+  [Verification](verification.md#window-ownership-resizes-clipboard-and-directions)
 
 - **Gradle plugin publication rehearsal.** Both marker POMs select one
   versioned implementation jar with its sources and Javadoc. The rehearsal

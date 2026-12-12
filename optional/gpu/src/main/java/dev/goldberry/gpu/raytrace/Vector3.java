@@ -45,19 +45,23 @@ public record Vector3(float x, float y, float z) {
         return new Vector3(y * other.z - z * other.y, z * other.x - x * other.z, x * other.y - y * other.x);
     }
 
-    /// The length.
+    /// The length, or positive infinity if it overflows a float.
     public float length() {
-        return (float) Math.sqrt(dot(this));
+        return (float) norm();
+    }
+
+    private double norm() {
+        return Math.sqrt((double) x * x + (double) y * y + (double) z * z);
     }
 
     /// This at unit length.
     ///
     /// @throws IllegalArgumentException when this has no length to scale
     public Vector3 normalized() {
-        var length = length();
+        var length = norm();
         if (length == 0) {
             throw new IllegalArgumentException("the zero vector has no direction");
         }
-        return times(1 / length);
+        return new Vector3((float) (x / length), (float) (y / length), (float) (z / length));
     }
 }

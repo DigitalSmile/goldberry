@@ -323,6 +323,12 @@ records its original fragments and destinations.
     [menu updates](components/menus.md#the-tray-icon). Include the
     [transfer changes](changelog-breaking-changes.md) in `CHANGELOG.md`.
 
+57. Move [ADR-0806](adr/0806-window-ownership-stays-within-one-backend.md)
+    into `book/src/adr/` under **Windows and desktop integration**. Merge
+    [The backend SPI](overview/architecture.md#the-backend-spi) into
+    `book/src/overview/architecture.md` and [The clipboard](guide/text.md#the-clipboard)
+    into `book/src/guide/text.md` under the matching headings.
+
 When staging a new widget, include its guide heading, catalogue row and a
 working example. Place upgrade steps in `changelog-breaking-changes.md`.
 See [Preparing a release](../releasing.md#preparing-a-release).

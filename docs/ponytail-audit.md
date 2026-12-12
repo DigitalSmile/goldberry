@@ -6,8 +6,8 @@ What this repo does: Goldberry is a Java 25 desktop toolkit for Linux, macOS and
 
 ## Progress
 
-**77 of 128 done · 51 open.** Next up are [findings 77–82](#77-a-popup-can-outlive-its-owner-on-a-different-backend) on window ownership, resize events, headless clipboard offers and 3D directions.
-Open findings are 77–118 and 120–128.
+**83 of 128 done · 45 open.** Next up are [findings 83–90](#83-the-chart-gives-the-wrong-numbers-for-quarter-steps) on charts and scrolling.
+Open findings are 83–118 and 120–128.
 The descriptions, source locations and original checks below refer to the audited revision.
 Each completed finding carries a **Done** marker. The table links to the regression checks for each batch.
 
@@ -28,6 +28,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 | 59–64 | [Captions, capture notifications and decoder seeking](verification.md#captions-capture-notifications-and-decoder-seeking) |
 | 65–69 | [Synthetic capture and time conversion](verification.md#synthetic-capture-and-time-conversion) |
 | 70, 72–76 | [GPU transfers and native desktop services](verification.md#gpu-transfers-and-native-desktop-services) |
+| 77–82 | [Window ownership, resizes, clipboard and directions](verification.md#window-ownership-resizes-clipboard-and-directions) |
 
 ## Original findings
 
@@ -747,7 +748,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 77. A popup can outlive its owner on a different backend
 
-*Reproduced* · [`HeadlessBackend.java:L217–233`](../core/src/main/java/dev/goldberry/render/backend/headless/HeadlessBackend.java#L217-L233) · [`Sdl3Backend.java:L650–661`](../core/src/main/java/dev/goldberry/render/backend/sdl3/Sdl3Backend.java#L650-L661)
+**Done** · *Reproduced* · [`HeadlessBackend.java:L217–233`](../core/src/main/java/dev/goldberry/render/backend/headless/HeadlessBackend.java#L217-L233) · [`Sdl3Backend.java:L650–661`](../core/src/main/java/dev/goldberry/render/backend/sdl3/Sdl3Backend.java#L650-L661)
 
 - **What this is:** Closing a window also closes the popup menus belonging to it.
 - **Problem:** Both implementations check the owner’s class but accept an owner from a different instance. A JDK 25 probe opened a popup in headless session B for a window in A, closed the owner and observed the popup still open in B.
@@ -756,7 +757,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 78. Top-level child windows can attach to a closed or foreign parent
 
-*Reproduced* · [`HeadlessWindow.java:L295–305`](../core/src/main/java/dev/goldberry/render/backend/headless/HeadlessWindow.java#L295-L305) · [`Sdl3Window.java:L686–700`](../core/src/main/java/dev/goldberry/render/backend/sdl3/Sdl3Window.java#L686-L700)
+**Done** · *Reproduced* · [`HeadlessWindow.java:L295–305`](../core/src/main/java/dev/goldberry/render/backend/headless/HeadlessWindow.java#L295-L305) · [`Sdl3Window.java:L686–700`](../core/src/main/java/dev/goldberry/render/backend/sdl3/Sdl3Window.java#L686-L700)
 
 - **What this is:** A child window belongs to a parent that takes it down when it closes.
 - **Problem:** The headless backend accepted a closed parent and a parent from another session, whose child stayed open when the parent closed. SDL checks for closure but also misses the session check.
@@ -765,7 +766,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 79. The headless backend applies the wrong resize
 
-*Reproduced* · [`HeadlessWindow.java:L440–454`](../core/src/main/java/dev/goldberry/render/backend/headless/HeadlessWindow.java#L440-L454) · [`HeadlessBackend.java:L374–378`](../core/src/main/java/dev/goldberry/render/backend/headless/HeadlessBackend.java#L374-L378)
+**Done** · *Reproduced* · [`HeadlessWindow.java:L440–454`](../core/src/main/java/dev/goldberry/render/backend/headless/HeadlessWindow.java#L440-L454) · [`HeadlessBackend.java:L374–378`](../core/src/main/java/dev/goldberry/render/backend/headless/HeadlessBackend.java#L374-L378)
 
 - **What this is:** Headless tests ask a window to resize and see the new size when the event arrives.
 - **Problem:** In a JDK 25 probe, requests for 200 then 300 pixels made the first handler see 300. A request for 250 followed by a simulated drag to 350 left the window at 250 after both events.
@@ -774,7 +775,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 80. An empty clipboard write leaves earlier text available to paste
 
-*Reproduced* · [`HeadlessClipboard.java:L193–219`](../core/src/main/java/dev/goldberry/render/backend/headless/HeadlessClipboard.java#L193-L219) · [`Clipboard.java:L149–168`](../core/src/main/java/dev/goldberry/render/clipboard/Clipboard.java#L149-L168)
+**Done** · *Reproduced* · [`HeadlessClipboard.java:L193–219`](../core/src/main/java/dev/goldberry/render/backend/headless/HeadlessClipboard.java#L193-L219) · [`Clipboard.java:L149–168`](../core/src/main/java/dev/goldberry/render/clipboard/Clipboard.java#L149-L168)
 
 - **What this is:** An empty set of clipboard formats is a request to clear the clipboard.
 - **Problem:** After copying `before`, a JDK 25 probe called `write(Map.of())`. It returned true and `text()` still returned `before`, unlike the native implementation.
@@ -783,7 +784,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 81. A rejected headless clipboard offer changes the clipboard silently
 
-*Reproduced* · [`HeadlessClipboard.java:L106–116`](../core/src/main/java/dev/goldberry/render/backend/headless/HeadlessClipboard.java#L106-L116)
+**Done** · *Reproduced* · [`HeadlessClipboard.java:L106–116`](../core/src/main/java/dev/goldberry/render/backend/headless/HeadlessClipboard.java#L106-L116)
 
 - **What this is:** Headless tests can supply clipboard formats whose bytes are created only when pasted.
 - **Problem:** A JDK 25 probe offered a valid first supplier and a null second one. After the expected exception the original formats were gone, only the first new format remained, and listeners had no notification.
@@ -792,7 +793,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 82. A nonzero 3D direction can turn into the zero vector
 
-*Reproduced* · [`Vector3.java:L48–61`](../optional/gpu/src/main/java/dev/goldberry/gpu/raytrace/Vector3.java#L48-L61)
+**Done** · *Reproduced* · [`Vector3.java:L48–61`](../optional/gpu/src/main/java/dev/goldberry/gpu/raytrace/Vector3.java#L48-L61)
 
 - **What this is:** Ray tracing scales a direction to length one.
 - **Problem:** Squaring the components in single precision made `(1e20, 0, 0)` normalize to zero and made `(1e-25, 0, 0)` throw. Both should point along the positive x axis.

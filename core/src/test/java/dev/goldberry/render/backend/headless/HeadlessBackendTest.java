@@ -24,9 +24,11 @@ import dev.goldberry.render.PixelBuffer;
 import dev.goldberry.render.desktop.DisplayPreferences;
 import dev.goldberry.render.event.BackendEvent;
 import dev.goldberry.render.model.DisplayScale;
+import dev.goldberry.render.model.LogicalPoint;
 import dev.goldberry.render.model.LogicalSize;
 import dev.goldberry.render.model.PhysicalSize;
 import dev.goldberry.render.model.PixelFormat;
+import dev.goldberry.render.popup.PopupSpec;
 import dev.goldberry.render.window.WindowSpec;
 
 /// The SPI's rules, enforced against the one backend that needs no platform.
@@ -83,6 +85,26 @@ class HeadlessBackendTest {
         assertEquals(List.of(), backend.windows());
         // Idempotent: shutdown paths close things twice and should not care.
         window.close();
+    }
+
+    @Test
+    @DisplayName("rejecting a closed or foreign parent keeps the current modal relationship")
+    void rejectsInvalidParents() {
+        var owner = backend.createWindow(SPEC);
+        var child = (HeadlessWindow) backend.createWindow(SPEC);
+        assertTrue(child.parent(owner));
+        assertTrue(child.modal(true));
+        var closed = backend.createWindow(SPEC);
+        closed.close();
+        assertThrows(IllegalArgumentException.class, () -> child.parent(closed));
+        try (var other = new HeadlessBackend()) {
+            var foreign = other.createWindow(SPEC);
+            assertThrows(IllegalArgumentException.class, () -> child.parent(foreign));
+        }
+        assertEquals(owner, child.parentWindow().orElseThrow());
+        assertTrue(child.isModal());
+        owner.close();
+        assertFalse(child.isOpen());
     }
 
     @Test
@@ -214,6 +236,47 @@ class HeadlessBackendTest {
     }
 
     @Test
+    @DisplayName("windows and popups report each requested size in order, including a subsequent drag")
+    void queuedResizes() {
+        var owner = (HeadlessWindow) backend.createWindow(SPEC);
+        var popup = (HeadlessPopup) backend.createPopup(owner, PopupSpec.of(LogicalPoint.ZERO, SPEC.size()))
+                .orElseThrow();
+        var first = LogicalSize.of(200, 100);
+        var second = LogicalSize.of(300, 150);
+        var dragged = LogicalSize.of(350, 175);
+        for (var window : List.of(owner, popup)) {
+            var seen = new ArrayList<LogicalSize>();
+            window.resize(first);
+            window.resize(second);
+            assertEquals(SPEC.size(), window.size());
+            window.resizeTo(dragged);
+            assertEquals(dragged, window.size());
+            backend.pumpEvents(
+                    event -> {
+                        var resize = assertInstanceOf(BackendEvent.Resized.class, event);
+                        assertEquals(resize.size(), window.size());
+                        assertEquals(resize.physicalSize(), window.physicalSize());
+                        seen.add(window.size());
+                    },
+                    Duration.ZERO);
+            assertEquals(List.of(first, second, dragged), seen);
+            assertEquals(dragged, window.size());
+        }
+    }
+
+    @Test
+    @DisplayName("a posted resize cannot change a window in another session")
+    void foreignResize() {
+        try (var other = new HeadlessBackend()) {
+            var window = other.createWindow(SPEC);
+            var size = LogicalSize.of(200, 100);
+            backend.post(new BackendEvent.Resized(window, size, window.scale().toPhysical(size)));
+            backend.pumpEvents(_ -> {}, Duration.ZERO);
+            assertEquals(SPEC.size(), window.size());
+        }
+    }
+
+    @Test
     @DisplayName("a resize reports both sizes")
     void resizeCarriesBothSizes() {
         var window = (HeadlessWindow) backend.createWindow(SPEC);
@@ -236,17 +299,17 @@ class HeadlessBackendTest {
         var window = (HeadlessWindow) backend.createWindow(SPEC);
         var seen = new ArrayList<BackendEvent>();
 
-        window.moveTo(dev.goldberry.render.model.LogicalPoint.of(320f, 240f));
+        window.moveTo(LogicalPoint.of(320f, 240f));
         backend.pumpEvents(seen::add, Duration.ZERO);
 
         var moved = assertInstanceOf(BackendEvent.Moved.class, seen.getFirst());
-        assertEquals(dev.goldberry.render.model.LogicalPoint.of(320f, 240f), moved.position());
+        assertEquals(LogicalPoint.of(320f, 240f), moved.position());
         assertEquals(moved.position(), window.position().orElseThrow(), "and the window agrees with its own event");
 
         // A move to where it already is, which a compositor sends and which costs
         // a popup re-placement per open popup above the SPI.
         seen.clear();
-        window.moveTo(dev.goldberry.render.model.LogicalPoint.of(320f, 240f));
+        window.moveTo(LogicalPoint.of(320f, 240f));
         assertEquals(0, backend.pumpEvents(seen::add, Duration.ZERO), "the same position twice is not news");
     }
 

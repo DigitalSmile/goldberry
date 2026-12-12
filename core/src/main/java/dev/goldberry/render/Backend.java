@@ -88,7 +88,8 @@ public interface Backend extends AutoCloseable {
     /// The popup is created hidden, like every window here, and appears when its
     /// first frame is presented.
     ///
-    /// @param owner the window the popup belongs to and is positioned against
+    /// @param owner an open window of this backend that the popup belongs to
+    ///              and is positioned against
     /// @param spec  where, how big, and what kind
     /// @return the popup, or empty if this backend or its driver has no popups
     /// @throws BackendException if the platform refuses a popup it should support

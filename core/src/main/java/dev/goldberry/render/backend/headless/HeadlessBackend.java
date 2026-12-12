@@ -160,7 +160,10 @@ public final class HeadlessBackend implements Backend {
     @Override
     public boolean seeThroughPopups(BackendWindow owner) {
         requireUiThread();
-        return seeThroughPopups;
+        return seeThroughPopups
+                && owner instanceof HeadlessWindow parent
+                && parent.backend() == this
+                && parent.isOpen();
     }
 
     /// One display, `Headless`, whose usable bounds are [#workArea()] — or the
@@ -219,7 +222,7 @@ public final class HeadlessBackend implements Backend {
         requireOpen();
         Objects.requireNonNull(owner, "owner");
         Objects.requireNonNull(spec, "spec");
-        if (!(owner instanceof HeadlessWindow parent)) {
+        if (!(owner instanceof HeadlessWindow parent) || parent.backend() != this) {
             throw new IllegalArgumentException(
                     "a popup's owner must be a window from this backend, and " + owner + " is not");
         }
@@ -371,10 +374,10 @@ public final class HeadlessBackend implements Backend {
             if (event instanceof BackendEvent.FrameDue frame && frame.window() instanceof HeadlessWindow window) {
                 window.frameDelivered();
             }
-            // A requested size becomes the actual size here, which is where a
-            // window manager's answer would arrive. See HeadlessWindow#resize.
-            if (event instanceof BackendEvent.Resized resized && resized.window() instanceof HeadlessWindow window) {
-                window.resizeDelivered();
+            if (event instanceof BackendEvent.Resized(HeadlessWindow window, var size, var _)
+                    && window.backend() == this
+                    && window.isOpen()) {
+                window.applySize(size);
             }
             try {
                 sink.accept(event);

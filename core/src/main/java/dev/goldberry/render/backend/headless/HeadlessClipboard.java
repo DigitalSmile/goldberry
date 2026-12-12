@@ -81,7 +81,7 @@ public final class HeadlessClipboard implements Clipboard {
     /// Insertion-ordered, because the order a caller offered its types in is part
     /// of the offer and [Clipboard#types()] promises it back. A supplier may
     /// answer null, which [#read] turns into an empty read.
-    private final Map<String, Supplier<byte @Nullable []>> offered = new LinkedHashMap<>();
+    private Map<String, Supplier<byte @Nullable []>> offered = new LinkedHashMap<>();
 
     private boolean refusing;
 
@@ -98,7 +98,7 @@ public final class HeadlessClipboard implements Clipboard {
     ///
     /// The shape a platform clipboard actually has — see the note on this class.
     /// Replaces whatever was being offered, exactly as [Clipboard#write(Map)]
-    /// does.
+    /// does. An empty offer clears text and formats together.
     ///
     /// @return whether the offer was accepted, so a test drives the refusing case
     ///         through the same call
@@ -109,9 +109,13 @@ public final class HeadlessClipboard implements Clipboard {
         if (refusing) {
             return false;
         }
-        offered.clear();
+        if (byMime.isEmpty()) {
+            return clear();
+        }
+        var next = new LinkedHashMap<String, Supplier<byte @Nullable []>>();
         byMime.forEach((mime, supplier) ->
-                offered.put(Objects.requireNonNull(mime, "mime"), Objects.requireNonNull(supplier, "supplier")));
+                next.put(Objects.requireNonNull(mime, "mime"), Objects.requireNonNull(supplier, "supplier")));
+        offered = next;
         listeners.changed();
         return true;
     }

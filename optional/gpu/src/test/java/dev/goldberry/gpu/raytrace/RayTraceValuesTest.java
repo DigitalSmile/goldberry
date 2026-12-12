@@ -47,6 +47,19 @@ class RayTraceValuesTest {
         }
 
         @Test
+        @DisplayName("normalises directions even when their squares or length exceed float range")
+        void extremeDirections() {
+            for (var x : new float[] {Float.MIN_VALUE, 1e-25f, 1e20f, Float.MAX_VALUE}) {
+                var direction = new Vector3(x, 0, 0);
+                assertEquals(x, direction.length());
+                assertEquals(new Vector3(1, 0, 0), direction.normalized());
+            }
+            var diagonal = new Vector3(0, Float.MAX_VALUE, -Float.MAX_VALUE);
+            var component = (float) Math.sqrt(0.5);
+            assertNear(new Vector3(0, component, -component), diagonal.normalized());
+        }
+
+        @Test
         @DisplayName("refuses what is not finite, and a direction for zero")
         void refuses() {
             assertThrows(IllegalArgumentException.class, () -> new Vector3(Float.NaN, 0, 0));

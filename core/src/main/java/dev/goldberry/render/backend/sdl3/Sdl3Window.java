@@ -711,7 +711,10 @@ sealed class Sdl3Window implements BackendWindow permits Sdl3Popup {
         requireOpen();
         Sdl3Window other = null;
         if (parent != null) {
-            if (!(parent instanceof Sdl3Window window) || window instanceof Sdl3Popup || !window.isOpen()) {
+            if (!(parent instanceof Sdl3Window window)
+                    || window instanceof Sdl3Popup
+                    || window.backend() != backend
+                    || !window.isOpen()) {
                 throw new IllegalArgumentException("a parent must be an open top-level window of this backend");
             }
             other = window;

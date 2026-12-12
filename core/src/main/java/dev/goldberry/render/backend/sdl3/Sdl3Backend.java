@@ -633,7 +633,7 @@ public final class Sdl3Backend implements Backend {
     @Override
     public boolean seeThroughPopups(BackendWindow owner) {
         requireUiThread();
-        if (!(owner instanceof Sdl3Window parent) || !parent.isOpen()) {
+        if (!(owner instanceof Sdl3Window parent) || parent.backend() != this || !parent.isOpen()) {
             return false;
         }
         // The three drivers that composite every window by design, and X11 only
@@ -652,7 +652,7 @@ public final class Sdl3Backend implements Backend {
         requireOpen();
         Objects.requireNonNull(owner, "owner");
         Objects.requireNonNull(spec, "spec");
-        if (!(owner instanceof Sdl3Window parent)) {
+        if (!(owner instanceof Sdl3Window parent) || parent.backend() != this) {
             throw new IllegalArgumentException(
                     "a popup's owner must be a window from this backend, and " + owner + " is not");
         }
