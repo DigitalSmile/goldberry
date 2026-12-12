@@ -24,6 +24,9 @@ outcome when updating an entry. Include skips and the capability they need.
   the Linux, macOS and Windows Showcase goldens, and the Windows Media and
   sound tests. [Snapshot](https://github.com/DigitalSmile/goldberry/actions/runs/47647585753) ·
   [Earlier failures and local results](#snapshot-follow-up)
+- **Gradle plugin publication.** Run the publication workflow on the candidate
+  revision and verify both markers from Central snapshots and the numbered
+  release. [Local rehearsal](#phase-5-plugin-publication-verification)
 - **Hosted analysis.** Reconcile the 79 previously recorded local CodeQL
   findings with the hosted branch and continue reviewing by rule.
   [Current scan](https://github.com/DigitalSmile/goldberry/actions/runs/47647585731) ·
@@ -237,8 +240,9 @@ MDBOOK_OUTPUT__HTML__SITE_URL=/docs/ mdbook build book -d /tmp/goldberry-site/do
   the `goldberry-maven` rehearsal artifact. Check all four targets, Linux x64 and
   AArch64, macOS AArch64 and Windows x64, for the desktop, Media and Vector
   classifier jars and layout stamps. Check the web-view shim and optional
-  HTML classifiers where published. Cover the same artifact matrix in the
-  native lanes before publication. [Release workflow](../.github/workflows/release.yml) ·
+  HTML classifiers where published. Check the marker, implementation and
+  consumer results in the rehearsal job. Cover the same artifact matrix in
+  the native lanes before publication. [Release workflow](../.github/workflows/release.yml) ·
   [Local packaging rehearsal](releasing.md#rehearsing-locally)
 - Review the upstream notices against the current pins. Refresh a component's
   licence from the pinned checkout after an update. Check that the README,
@@ -398,6 +402,19 @@ that change appearance. [Widget expansion plan](widget-expansion-plan.md)
 
 ### Gradle application and IDE plugin acceptance
 
+The [goldberry-gradle-plugin plan](gradle-plugin-plan.md) includes local
+consumer checks and publication. On 2026-12-06, the planning changes based on
+`d01f005c` passed `git diff --check`, the local Markdown path and heading
+check and `./gradlew --offline --no-daemon checkMarkdown -Pgoldberry.skipNative=true`
+on JDK 25 with a private Gradle cache. With a temporary plugin supplying the
+planned property types, `./gradlew --offline --no-daemon -p <fixture> help`
+on Gradle 9.9.3 configured the Groovy and Kotlin application and library
+examples and checked their assignments. Static checks cover Groovy and
+Kotlin parity, `targets` as the sole setting in the standard `goldberry`
+blocks and removal of the weaver override from the examples.
+Local results are recorded below. Live hosted builds, cross-platform native
+execution and Central publication remain open.
+
 Use the guide's counter throughout. Include a Java style-class use, another
 module with an identically named selector and an unrelated KDL file. Record
 the exact IDEA and OpenIDE builds, KDL parser choice and IDE bytecode target.
@@ -416,6 +433,29 @@ the exact IDEA and OpenIDE builds, KDL parser choice and IDE bytecode target.
    an ARM application-image runner before advertising `linux-aarch64`
    executables. For an emulated Linux ARM64 experiment, measure build cost
    and run the executable on real ARM hardware.
+   Resolve `dev.goldberry.application` from the test repository in both
+   Groovy and Kotlin. Apply it by itself in a library and check the weaving
+   lifecycle and dependency graph. Apply it with Gradle's `application`
+   plugin in both declaration orders and check the launch and packaging
+   tasks and classifiers. Check that `dev.goldberry.application` and
+   `dev.goldberry.weave` each resolve the weaver from the plugin release and
+   expose no separate weaver version option. Exercise the compatibility ID
+   in a library and in an application using Gradle's `application` plugin.
+   Verify its existing weave tasks and the application's own JVM flags and
+   dependencies. Check that the compatibility ID adds no Goldberry
+   launch tasks or classifiers. Build the counter with the [minimal Groovy and Kotlin DSLs](snapshot/goldberry-gradle-plugin.md#configure-the-application).
+   Verify host defaults, build-file targets and the command-line override.
+   Run `help` and `run` with stock JDK 25, repeat the JVM build with the
+   configuration cache enabled, and run `nativeCompile` without a weave flag.
+   Repeat with both JVM and native tasks in the same invocation in both orders.
+   Verify the jar handed to the image compiler contains the woven classes and
+   the counter's KDL and CSS. Supply a checked-in `reachability-metadata.json`
+   with a conditional reflection registration. In the native executable,
+   exercise that reflective lookup and a module resource registered only by
+   Goldberry. Verify explicitly supplied metadata inputs also reach the
+   compiler. Compare the user's metadata byte-for-byte before and after
+   `nativeCompile` and `nativeImageMetadata`, then edit it and verify an
+   image rebuild uses the new registration.
 2. **Builds for another desktop.** From Linux, request Windows and macOS
    executable builds. Have each remote job check its OS and architecture
    before resolving classifiers and run a bounded smoke test. Check the
@@ -423,7 +463,16 @@ the exact IDEA and OpenIDE builds, KDL parser choice and IDE bytecode target.
    the corresponding verified artifacts.
    Exercise an unavailable runner and a partial matrix failure. Unpack each
    portable JVM ZIP on its destination machine and launch with stock JDK 25.
-3. **IDE compatibility and editor.** Install a single ZIP on compatible
+   Run `run`, `distZip` and host `nativeCompile` without GitHub settings.
+   Check macOS first-thread startup from a ZIP built on Linux. Verify the
+   collected Unix executable mode, Windows suffix and recorded checkout SHA.
+3. **Plugin publication.** Check the primary and compatibility marker POMs
+   and their plugin descriptors in the [publication rehearsal](gradle-plugin-plan.md#5-publish-goldberry-gradle-plugin).
+   Resolve each marker using the documented builds from the isolated Maven
+   repository, then Central snapshots and the published release. Use clean
+   Gradle user homes and verify that the implementation jar, weaver, toolkit
+   and native classifiers have the same version.
+4. **IDE compatibility and editor.** Install a single ZIP on compatible
    IDEA and OpenIDE builds. Check KDL parser support against the corpus,
    incomplete edits and both distributions. In both IDEs, navigate from
    `press="counter.press"` to the action and render offscreen with the
@@ -434,13 +483,13 @@ the exact IDEA and OpenIDE builds, KDL parser choice and IDE bytecode target.
    token in `class="primary compact"` and the Java argument. It excludes
    comments, an unrelated label and the other module's unreferenced
    stylesheet. Go to Declaration lists applicable light and dark variants.
-4. **Project wizard and launch.** Use the same starter in IDE tests and
+5. **Project wizard and launch.** Use the same starter in IDE tests and
    command-line CI. Run the generated Gradle wrapper outside either IDE,
    including on Windows. From both IDEs, check that JVM run
    increments the counter and JVM debug hits a breakpoint in the action.
    Launch the fresh native executable and check its button updates the label.
    Smoke-test native launch on supported hosts.
-5. **Preview and release.** In both IDEs, check that unsaved CSS changes
+6. **Preview and release.** In both IDEs, check that unsaved CSS changes
    update the screen. Breaking KDL retains the last image with a source-linked
    diagnostic. Fixing it clears the error. Compare fixed-size light and dark
    renders to the same fixture in a headless test. Check that missing renderer
@@ -449,6 +498,233 @@ the exact IDEA and OpenIDE builds, KDL parser choice and IDE bytecode target.
    Repeat the counter workflow with optional CSS support disabled.
    [Plugin Verifier](https://plugins.jetbrains.com/docs/intellij/verifying-plugin-compatibility.html) ·
    [IDE plugin plan](ide-plugin-plan.md)
+
+#### Phase 1 local JVM verification
+
+On 2026-12-07, the working tree based on `d01f005c` passed the local JVM
+milestone on Linux x64 with Temurin 25.0.5.1 and Gradle 9.9.3. The plugin
+still compiles for Java 17 daemon compatibility. The isolated repository
+held the published-form `2026.4-SNAPSHOT` BOM, toolkit, weaver and plugin
+jar, both marker POMs, and the Linux classifier packaged from the existing
+local native build.
+
+```sh
+goldberry_phase_repo=$(mktemp -d)
+./gradlew --offline :native:gradle-plugin:publishToMavenLocal \
+    :native:weaver:publishToMavenLocal :tooling:bom:publishToMavenLocal \
+    :tooling:toolkit:publishToMavenLocal :common:publishToMavenLocal \
+    :core:publishToMavenLocal :widgets:publishToMavenLocal \
+    :native:libgoldberry:publishToMavenLocal :native:libgoldberry:nativeJarLinuxX64 \
+    -Pgoldberry.skipNative=true -Dmaven.repo.local="$goldberry_phase_repo"
+cp native/libgoldberry/build/libs/goldberry-natives-2026.4-SNAPSHOT-linux-x64.jar \
+    "$goldberry_phase_repo/dev/goldberry/goldberry-natives/2026.4-SNAPSHOT/"
+./gradlew --offline :native:gradle-plugin:test :native:weaver:test \
+    :build-logic:test checkMarkdown -Pgoldberry.skipNative=true \
+    -Pgoldberry.consumer.repository="$goldberry_phase_repo" -Pgoldberry.consumer.offline=true
+```
+
+All five published-consumer TestKit cases passed. The modular counter
+launched and passed its Offscreen JUnit test with both DSLs, including a
+configuration-cache reuse run. The two plugin declaration orders, standalone
+library weaving, legacy application launch arguments and the version-drift
+diagnostic passed. A separate clean checkout of the fixture ran the same
+Groovy counter and test through the checked wrapper. Its smoke assertion
+checks a CSS-painted pixel, dispatches the KDL button action and reads back
+the bound label. The unit tests cover classifier IDs and JVM flags for all
+four published hosts. The full check passed 17 Gradle plugin tests, 110
+weaver tests, 446 build-logic tests and `checkMarkdown`. The module-path
+Showcase launch painted three frames on the SDL dummy driver.
+
+```sh
+./gradlew --offline :example:run -Pgoldberry.skipNative=true \
+    -Pgoldberry.example.frames=3 -Dgoldberry.backend.videoDriver=dummy \
+    -Dgoldberry.native.library="$PWD/native/libgoldberry/build/native-artifacts/linux-x64/libgoldberry.so"
+```
+
+Desktop launches on Windows, macOS and Linux AArch64 remain open.
+[Standalone counter](../native/gradle-plugin/src/test/fixtures/counter/README.md)
+
+#### Phase 2 portable JVM verification
+
+On 2026-12-07, the working tree based on `d01f005c` passed 25 Gradle plugin
+tests, including eight isolated Maven consumer tests, 446 build-logic tests
+and `checkMarkdown` on Linux x64 with Temurin 25.0.5.1 and Gradle 9.9.3.
+The Phase 1 Maven rehearsal repository was extended with the published
+`2026.4-SNAPSHOT` core, Media and Vector classifiers for all four targets,
+and the matching Camera and HTML Java artifacts plus the Linux x64 litehtml
+classifier. The classifier payload headers and checksums were verified.
+
+```sh
+./gradlew --offline :native:gradle-plugin:publishToMavenLocal \
+    -Pgoldberry.skipNative=true -Dmaven.repo.local="$goldberry_phase_repo"
+./gradlew --offline :native:gradle-plugin:test :build-logic:test checkMarkdown \
+    -Pgoldberry.skipNative=true -Pgoldberry.consumer.offline=true \
+    -Pgoldberry.consumer.repository="$goldberry_phase_repo" \
+    -Pgoldberry.consumer.portableRepository="$goldberry_phase_repo"
+```
+
+The TestKit runs checked Groovy targets, the Kotlin CLI override, ZIP, TAR
+and unpacked installation contents, and configuration-cache reuse. The
+Camera dependency brought in Media transitively, Vector was included when
+declared, and the HTML adapter appeared only after explicitly adding its
+classifier. The local `run` classpath resolved host libraries even when the
+archive targeted other platforms. An off-host ZIP built with the host
+classifier absent. Requesting the missing classifier named its artifact.
+
+The checked wrapper built an all-target ZIP from the standalone counter.
+Each packaged core classifier matched its Maven input byte-for-byte, and
+the extracted launcher passed `--smoke` on stock Linux JDK 25 with strict
+native access. The Windows batch script used the expected module path and
+application arguments. A launcher probe simulated Darwin and verified the
+conditional `-XstartOnFirstThread` argument. Execution on Windows x64,
+macOS AArch64 and Linux AArch64 remains open.
+[Standalone counter](../native/gradle-plugin/src/test/fixtures/counter/README.md)
+
+#### Phase 3 host native verification
+
+On 2026-12-12, the Linux x64 spike used the Phase 2 published-form
+`2026.4-SNAPSHOT` counter artifacts, Gradle 9.9.3, Native Build Tools 1.1.18,
+GraalVM CE 25.4.4.1.1 and GCC 15.2. Replacing the Native Build Tools
+classpath and passing raw `--module-path` and `--module` arguments produced
+an executable with a modular entry point and the selected classifier on the
+compiler classpath. `nativeRun` then failed to find the core shared library.
+The published FFM registrations describe the downcalls. The classifier
+payload also needs an explicit resource registration. A GraalVM JVM trace
+using the same woven jar and classifier passed the counter smoke and
+recorded that resource. [Native Build Tools options](https://graalvm.github.io/native-build-tools/latest/gradle-plugin#native-image-options) · [ADR-0785](snapshot/adr/0785-one-gradle-application-plugin-owns-desktop-launches.md)
+
+The consumer plugin uses a typed compiler task, tracks explicit metadata
+paths and keeps the tracing output separate. The opt-in counter test covers
+`nativeCompile`, `nativeRun`, `nativeImageMetadata`, task order with `run`,
+and rebuilds after editing source metadata, a model and CSS. It exercises
+conditional application reflection, an external configuration directory,
+a generated module resource and a KDL action after painting the stylesheet.
+
+```sh
+./gradlew --offline :native:gradle-plugin:publishToMavenLocal \
+    -Pgoldberry.skipNative=true -Dmaven.repo.local="$goldberry_phase_repo"
+./gradlew --offline :native:gradle-plugin:test :native:weaver:test checkMarkdown \
+    -Pgoldberry.skipNative=true \
+    -Pgoldberry.consumer.offline=true \
+    -Pgoldberry.consumer.repository="$goldberry_phase_repo" \
+    -Pgoldberry.consumer.portableRepository="$goldberry_phase_repo" \
+    -Pgoldberry.consumer.graalvmHome="$GRAALVM_HOME"
+```
+
+All 33 Gradle plugin tests, 110 weaver tests and `checkMarkdown` passed.
+The published counter ran without a library override. `nativeRun` reused
+the executable, both orders with JVM `run` passed, and the source metadata
+matched byte-for-byte after compilation and tracing. Editing conditional
+metadata triggered an image rebuild and enabled the revised reflective
+lookup. Editing the model and stylesheet produced the new counter value
+and paint in both the JVM and the freshly rebuilt executable.
+
+The offline TestKit run used `GRADLE_RO_DEP_CACHE` with a copy of the
+populated Gradle dependency cache. The standalone Kotlin counter ran
+`./gradlew --offline --configuration-cache nativeImageMetadata --args=--smoke`
+twice. It passed both times and reused the configuration cache on the second
+run. All 446 build-logic tests passed with `gradle --offline -p tooling/build-logic test`
+in a temporary source copy after the workspace catalogue scan encountered
+an inaccessible `.codex` entry. The guide-link check passed for the changed
+plugin sources. The repository-wide helper reported existing specification
+citations in Media sources. The [module-path Showcase launch](#phase-1-local-jvm-verification)
+painted three frames on the SDL dummy driver.
+
+The GraalVM 25.4.4.1.1 spike with `--exact-reachability-metadata` hit the
+core loader's first resource lookup in the named module before reaching
+its classifier classpath lookup. The host acceptance runs use GraalVM's
+default registration mode.
+
+Each target needs a JDK 25 GraalVM and its native linker. The Showcase
+workflow provides the runner baselines and uses GraalVM CE 25.6.5.1. The
+consumer checks on macOS AArch64, Windows x64 and Linux AArch64 remain open.
+[Showcase matrix](../.github/workflows/showcase.yml) · [Standalone counter](../native/gradle-plugin/src/test/fixtures/counter/README.md)
+
+#### Phase 4 hosted build verification
+
+On 2026-12-12, the Gradle plugin suite ran on Temurin 25.0.5.1 and Gradle
+9.9.3 with the published-form Maven repository from Phase 2. It passed 63
+tests and `checkMarkdown`. The opt-in Phase 3 image rebuild test was skipped
+in this run. TestKit exercised a local collection with the configuration
+cache, an off-host task graph and a dirty mixed checkout with stale outputs.
+The local case failed if it read the GitHub token provider. The GitHub
+fixtures exercised exact SHA dispatch, polling, partial failures, queued
+timeouts, run-scoped artifact collection, bounded downloads and credential
+handling on redirect. The artifact tests checked Windows executables, Unix
+TAR modes and rejection of invalid archives and manifests. The changed
+plugin sources passed the guide-link check.
+
+```sh
+./gradlew --offline :native:gradle-plugin:publishToMavenLocal \
+    -Pgoldberry.skipNative=true -Dmaven.repo.local="$goldberry_phase_repo"
+./gradlew --offline :native:gradle-plugin:test checkMarkdown \
+    -Pgoldberry.skipNative=true \
+    -Pgoldberry.consumer.offline=true \
+    -Pgoldberry.consumer.repository="$goldberry_phase_repo" \
+    -Pgoldberry.consumer.portableRepository="$goldberry_phase_repo"
+```
+
+The offline suite used `GRADLE_RO_DEP_CACHE` with a copy of the populated
+Gradle dependency cache. The starter workflow's Python steps passed local
+checks for runner mapping, revision validation, invalid input, Unix and
+Windows packaging, and failed or timed-out smoke tests.
+
+A clean standalone counter using the published plugin ran
+`./gradlew --offline --configuration-cache goldberryBuildTargets` with
+GraalVM CE 25.4.4.1.1 and GCC 15.2 on Linux x64. Gradle compiled the image and
+collected it under `build/goldberry/targets/linux-x64/hello`. Running the
+collected binary with `--smoke` passed. Its manifest matched the checkout's
+commit and recorded a clean local build. The GitHub token provider was
+deliberately configured to fail on access and was unused.
+
+Live acceptance needs a pushed consumer project with the workflow and
+matching plugin and toolkit artifacts available to the runners. Request
+Windows x64 and macOS AArch64 together from Linux and examine both collected
+logs. Verify Linux AArch64 on its own runner before advertising that
+executable target. Exercise a queued runner and a failing matrix leg on
+GitHub. These live checks remain open.
+[Counter workflow](../native/gradle-plugin/src/test/fixtures/counter/.github/workflows/goldberry-native.yml) ·
+[Workflow dispatch API](https://docs.github.com/en/rest/actions/workflows?apiVersion=2026-03-10#create-a-workflow-dispatch-event) ·
+[Run artifacts API](https://docs.github.com/en/rest/actions/artifacts?apiVersion=2026-03-10#list-workflow-run-artifacts)
+
+#### Phase 5 plugin publication verification
+
+On 2026-12-12, the working tree based on `d01f005c` staged the
+`2026.4-SNAPSHOT` publications into an empty Maven repository with Temurin
+25.0.5.1 and Gradle 9.9.3 on Linux x64. The offline `publishToMavenLocal`
+rehearsal used the [release runbook flags](releasing.md#rehearsing-locally)
+and reused the native inputs from the Phase 2 classifier jars. Desktop,
+Media and Vector supplied all four targets. The available litehtml input
+supplied Linux x64, and Gradle warned that the other three litehtml
+classifiers were missing from this snapshot rehearsal.
+
+The publication test reads both marker POMs and the staged implementation
+jar. It checks the exact implementation coordinates, plugin descriptors,
+packaged version and entries in the sources and Javadoc jars. The consumer
+tests build the Groovy and Kotlin counters, exercise both markers in
+libraries and launch the existing weave-only application. Gradle resolves
+the plugin through `pluginManagement` in those builds. The Gradle suite
+passed 68 plugin tests, 447 build-logic tests and `checkMarkdown`. The
+opt-in GraalVM image rebuild test was skipped in this JVM run.
+
+```sh
+./gradlew --offline :native:gradle-plugin:test :build-logic:test checkMarkdown \
+    -Pgoldberry.skipNative=true -Pgoldberry.consumer.offline=true \
+    -Pgoldberry.consumer.repository="$goldberry_rehearsal/maven" \
+    -Pgoldberry.consumer.portableRepository="$goldberry_rehearsal/maven"
+```
+
+Two separate copies of the counter outside the checkout ran the checked
+wrapper with fresh Gradle user homes. Both the Groovy and Kotlin builds
+passed `./gradlew --offline run --args=--smoke test` against the staged
+repository with `goldberry.version=2026.4-SNAPSHOT`.
+
+The public Central snapshot metadata check returned HTTP 404 for
+`dev.goldberry.application` and HTTP 200 for `dev.goldberry.weave` at
+`2026.4-SNAPSHOT`. The hosted rehearsal and verification against a snapshot
+from this revision and the numbered release remain open.
+[Central snapshots](https://central.sonatype.com/repository/maven-snapshots/) ·
+[Publish workflow](../.github/workflows/publish.yml)
 
 ### Browser target acceptance
 

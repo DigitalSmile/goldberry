@@ -1,12 +1,10 @@
 plugins {
     id 'java-gradle-plugin'
-    // Published as `goldberry-gradle-plugin`, with the marker
-    // `dev.goldberry.weave.gradle.plugin` that `plugins { id 'dev.goldberry.weave' }`
-    // resolves from Maven Central.
+    // Both plugin markers resolve the `goldberry-gradle-plugin` implementation jar.
     id 'goldberry.publish'
 }
 
-description = 'Goldberry Gradle plugin: runs the weaver over the compiled classes of an application'
+description = 'Goldberry desktop application conventions and ahead-of-time weaving'
 
 def catalog = extensions.getByType(org.gradle.api.artifacts.VersionCatalogsExtension).named('libs')
 def javaVersion = catalog.findVersion('java').get().requiredVersion as int
@@ -29,6 +27,12 @@ tasks.withType(JavaCompile).configureEach {
 
 gradlePlugin {
     plugins {
+        application {
+            id = 'dev.goldberry.application'
+            implementationClass = 'dev.goldberry.gradle.application.GoldberryApplicationPlugin'
+            displayName = 'goldberry-gradle-plugin'
+            description = 'Configures Goldberry weaving and modular desktop application launches'
+        }
         weave {
             id = 'dev.goldberry.weave'
             implementationClass = 'dev.goldberry.gradle.weave.WeavePlugin'
@@ -46,7 +50,7 @@ def versionResource = tasks.register('pluginVersion') {
     inputs.property('version', text)
     outputs.dir(out)
     doLast {
-        def file = out.get().file('dev/goldberry/gradle/weave/version.txt').asFile
+        def file = out.get().file('dev/goldberry/gradle/version.txt').asFile
         file.parentFile.mkdirs()
         file.text = text
     }
@@ -54,6 +58,7 @@ def versionResource = tasks.register('pluginVersion') {
 sourceSets.main.resources.srcDir(versionResource)
 
 dependencies {
+    testImplementation gradleTestKit()
     testImplementation platform(catalog.findLibrary('junit-bom').get())
     testImplementation catalog.findLibrary('junit-jupiter').get()
     testRuntimeOnly catalog.findLibrary('junit-platform-launcher').get()
@@ -62,4 +67,26 @@ dependencies {
 tasks.named('test') {
     useJUnitPlatform()
     testLogging { exceptionFormat = 'full' }
+    def fixture = layout.projectDirectory.dir('src/test/fixtures/counter').asFile
+    systemProperty 'goldberry.consumer.fixture', fixture
+    systemProperty 'goldberry.consumer.version', project.version.toString()
+    systemProperty 'goldberry.consumer.wrapperRoot', rootProject.projectDir.absolutePath
+    def repository = providers.gradleProperty('goldberry.consumer.repository').orNull
+    if (repository != null) {
+        systemProperty 'goldberry.consumer.repository', repository
+        systemProperty 'goldberry.consumer.offline', providers.gradleProperty('goldberry.consumer.offline').getOrElse('false')
+        inputs.dir(repository).withPathSensitivity(PathSensitivity.RELATIVE)
+        inputs.dir(fixture).withPathSensitivity(PathSensitivity.RELATIVE)
+        inputs.files(rootProject.files('gradlew', 'gradlew.bat', 'gradle/wrapper'))
+                .withPathSensitivity(PathSensitivity.RELATIVE)
+    }
+    def portableRepository = providers.gradleProperty('goldberry.consumer.portableRepository').orNull
+    if (portableRepository != null) {
+        systemProperty 'goldberry.consumer.portableRepository', portableRepository
+        inputs.dir(portableRepository).withPathSensitivity(PathSensitivity.RELATIVE)
+    }
+    def consumerGraalvmHome = providers.gradleProperty('goldberry.consumer.graalvmHome').orNull
+    if (consumerGraalvmHome != null) {
+        systemProperty 'goldberry.consumer.graalvmHome', consumerGraalvmHome
+    }
 }

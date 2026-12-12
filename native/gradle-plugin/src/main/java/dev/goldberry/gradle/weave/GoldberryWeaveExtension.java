@@ -1,5 +1,7 @@
 package dev.goldberry.gradle.weave;
 
+import org.gradle.api.file.DirectoryProperty;
+import org.gradle.api.provider.ListProperty;
 import org.gradle.api.provider.Property;
 
 /// Configures Goldberry weaving through the `goldberry` block.
@@ -16,12 +18,33 @@ public abstract class GoldberryWeaveExtension {
     /// The extension name in a build script.
     public static final String NAME = "goldberry";
 
-    /// The version of `dev.goldberry:goldberry-weaver` to run. Defaults to the
-    /// plugin's version.
-    public abstract Property<String> getWeaverVersion();
-
     /// Whether the Java class lifecycle runs model weaving. Defaults to false
     /// unless `-Pgoldberry.nativeImage=true` is set. Catalogue weaving runs
     /// independently of this setting.
     public abstract Property<Boolean> getNativeImage();
+
+    /// Destinations for JVM distributions and native builds when the application plugin is applied.
+    /// Defaults to the host target. `-Pgoldberry.targets` overrides this list.
+    public abstract ListProperty<String> getTargets();
+
+    /// GraalVM for JDK 25. Defaults to `GRAALVM_HOME` or a detected Gradle toolchain.
+    public abstract DirectoryProperty getGraalvmHome();
+
+    /// Additional arguments for `native-image`, with one list element per argument.
+    public abstract ListProperty<String> getNativeImageArgs();
+
+    /// Extra resource globs for the application module in a native image.
+    public abstract ListProperty<String> getNativeResources();
+
+    /// The GitHub `owner/repository` that hosts the native build workflow.
+    public abstract Property<String> getGithubRepository();
+
+    /// Filename of the dispatchable native build workflow in `.github/workflows/`.
+    public abstract Property<String> getGithubWorkflow();
+
+    /// Branch or tag that selects the workflow definition for hosted native builds.
+    public abstract Property<String> getGithubRef();
+
+    /// Credentials for hosted native builds. Defaults to the `GITHUB_TOKEN` environment variable.
+    public abstract Property<String> getGithubToken();
 }

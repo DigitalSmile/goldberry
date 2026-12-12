@@ -1,0 +1,9 @@
+{
+  "reflection": [
+    {
+      "condition": { "typeReached": "com.example.hello.NativeSmoke" },
+      "type": "com.example.hello.NativeSmoke$Message",
+      "methods": [{ "name": "original", "parameterTypes": [] }]
+    }
+  ]
+}

@@ -242,18 +242,30 @@ jobs:
             -Pgoldberry.centralAutoRelease=$AUTO_RELEASE \
             $VERSION_ARGS
 
-      # Everything but the upload: javadoc, sources, POMs and the four classifier
-      # jars, into this runner's ~/.m2. What a rehearsal is for.
+      # Stage javadoc, sources, POMs and classifiers in a fresh Maven repository.
       - name: Rehearse into mavenLocal
         if: steps.gate.outputs.upload != 'true'
         run: |
           ./gradlew publishToMavenLocal --no-daemon \
+            -Dmaven.repo.local="$RUNNER_TEMP/goldberry-maven" \
             -Pgoldberry.skipNative=true \
             -Pgoldberry.artifactsDir="$PWD/artifacts" \
             -Pgoldberry.media.artifactsDir="$PWD/media-artifacts" \
             -Pgoldberry.vector.artifactsDir="$PWD/vector-artifacts" \
             -Pgoldberry.html.artifactsDir="$PWD/html-artifacts" \
             $VERSION_ARGS
+
+      - name: Verify the Gradle plugin publication
+        if: steps.gate.outputs.upload != 'true'
+        run: >-
+          ./gradlew :native:gradle-plugin:test --no-daemon
+          -Pgoldberry.skipNative=true
+          -Pgoldberry.consumer.repository="$RUNNER_TEMP/goldberry-maven"
+          --tests '*PublishedPluginArtifactsTest'
+          --tests '*PublishedApplicationPluginTest.counterRunsFromPublishedArtifacts'
+          --tests '*PublishedApplicationPluginTest.publishedMarkersWeaveLibraries'
+          --tests '*PublishedApplicationPluginTest.legacyApplicationKeepsItsOwnArgumentsAndDependencies'
+          $VERSION_ARGS
 
       - uses: actions/upload-artifact@v7.0.2
         with:

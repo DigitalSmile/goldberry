@@ -1,0 +1,134 @@
+package dev.goldberry.gradle.application;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import org.gradle.api.GradleException;
+import org.gradle.api.Plugin;
+import org.gradle.api.Project;
+import org.gradle.api.artifacts.Configuration;
+import org.gradle.api.artifacts.Dependency;
+import org.gradle.api.artifacts.ExternalModuleDependency;
+import org.gradle.api.artifacts.ResolvableDependencies;
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier;
+import org.gradle.api.artifacts.component.ModuleComponentSelector;
+import org.gradle.api.artifacts.result.ResolvedDependencyResult;
+import org.gradle.api.artifacts.result.UnresolvedDependencyResult;
+import org.gradle.api.distribution.DistributionContainer;
+import org.gradle.api.plugins.JavaApplication;
+import org.gradle.api.plugins.JavaPlugin;
+import org.gradle.api.plugins.JavaPluginExtension;
+import org.gradle.api.provider.Provider;
+import org.gradle.api.tasks.JavaExec;
+import org.gradle.api.tasks.bundling.Jar;
+import org.gradle.jvm.toolchain.JavaLanguageVersion;
+
+import dev.goldberry.gradle.GoldberryPluginVersion;
+import dev.goldberry.gradle.application.hosted.HostedTargetTasks;
+import dev.goldberry.gradle.application.nativeimage.NativeApplicationTasks;
+import dev.goldberry.gradle.weave.GoldberryWeaveExtension;
+import dev.goldberry.gradle.weave.WeavePlugin;
+
+/// Configures Goldberry weaving and extends Gradle's modular application launch.
+/// Projects that also apply Gradle's `application` plugin get the matching BOM,
+/// native libraries for local launches and the selected distribution targets.
+///
+/// Read more: [Installing Goldberry with Gradle](https://goldberry.dev/docs/getting-started/installing.html#gradle).
+public final class GoldberryApplicationPlugin implements Plugin<Project> {
+
+    @Override
+    public void apply(Project project) {
+        project.getPluginManager().apply(WeavePlugin.class);
+        project.getPluginManager().withPlugin("application", ignored -> configureApplication(project));
+    }
+
+    private static void configureApplication(Project project) {
+        var version = GoldberryPluginVersion.current();
+        var java = project.getExtensions().getByType(JavaPluginExtension.class);
+        java.getToolchain().getLanguageVersion().convention(JavaLanguageVersion.of(25));
+
+        var dependencies = project.getDependencies();
+        dependencies.add(JavaPlugin.IMPLEMENTATION_CONFIGURATION_NAME,
+                dependencies.platform("dev.goldberry:goldberry-bom:" + version));
+        var properties = project.getProviders();
+        var host = properties.systemProperty("os.name").zip(properties.systemProperty("os.arch"), HostTarget::detect);
+        var configurations = project.getConfigurations();
+        for (var name : List.of(JavaPlugin.COMPILE_CLASSPATH_CONFIGURATION_NAME,
+                JavaPlugin.RUNTIME_CLASSPATH_CONFIGURATION_NAME)) {
+            configurations.named(name).configure(configuration ->
+                    configuration.getIncoming().afterResolve(incoming -> checkGoldberryVersions(incoming, version)));
+        }
+        var runtime = configurations.getByName(JavaPlugin.RUNTIME_CLASSPATH_CONFIGURATION_NAME);
+        // Keep this graph free of plugin-selected classifiers: distributions can resolve without the host's jars.
+        var libraries = runtime.getIncoming().getResolutionResult().getRootComponent().map(NativeLibraries::from);
+        var hostNatives = nativeClassifiers(project, "goldberryHostNatives", host.map(List::of), libraries, version);
+        var launchArguments = host.zip(libraries, (target, selected) -> {
+            var arguments = new ArrayList<>(selected.nativeAccessArguments());
+            arguments.addAll(target.platformArguments());
+            return List.copyOf(arguments);
+        });
+        project.getTasks().named("run", JavaExec.class).configure(task -> {
+            task.classpath(hostNatives);
+            task.getJvmArgumentProviders().add(launchArguments::get);
+        });
+        configurations.named(JavaPlugin.TEST_RUNTIME_CLASSPATH_CONFIGURATION_NAME).configure(configuration ->
+                configuration.extendsFrom(hostNatives));
+
+        var extension = project.getExtensions().getByType(GoldberryWeaveExtension.class);
+        extension.getTargets().convention(host.map(target -> List.of(target.classifier())));
+        var distributionTargets = properties.gradleProperty("goldberry.targets")
+                .map(value -> List.of(value.split(",", -1)))
+                .orElse(extension.getTargets()).map(HostTarget::parseTargets);
+        var distributionNatives = nativeClassifiers(project, "goldberryDistributionNatives", distributionTargets,
+                libraries, version);
+        project.getExtensions().getByType(DistributionContainer.class).named("main").configure(distribution ->
+                distribution.getContents().into("lib", copy -> copy.from(distributionNatives.minus(runtime))));
+        var jar = project.getTasks().named(JavaPlugin.JAR_TASK_NAME, Jar.class);
+        var distributionClasspath = project.files(jar.flatMap(Jar::getArchiveFile), runtime, distributionNatives);
+        var application = project.getExtensions().getByType(JavaApplication.class);
+        PortableStartScripts.configure(project, application, distributionClasspath,
+                libraries.map(NativeLibraries::nativeAccessArguments));
+        var hostClassifier = host.map(HostTarget::classifier);
+        var nativeCompile = NativeApplicationTasks.configure(project, application, extension, jar, runtime, hostNatives,
+                hostClassifier, libraries.map(NativeLibraries::nativeAccessArguments), launchArguments);
+        HostedTargetTasks.configure(project, extension, hostClassifier, distributionTargets.map(targets ->
+                targets.stream().map(HostTarget::classifier).toList()), nativeCompile);
+    }
+
+    private static Configuration nativeClassifiers(Project project, String name, Provider<List<HostTarget>> targets,
+            Provider<NativeLibraries> libraries, String version) {
+        var dependencies = project.getDependencies();
+        return project.getConfigurations().create(name, configuration -> {
+            configuration.setCanBeConsumed(false);
+            configuration.getDependencies().addAllLater(targets.zip(libraries, (destinations, selected) -> {
+                var classifiers = new ArrayList<Dependency>();
+                for (var coordinate : selected.coordinates(destinations, version)) {
+                    var dependency = (ExternalModuleDependency) dependencies.create(coordinate);
+                    dependency.setTransitive(false);
+                    classifiers.add(dependency);
+                }
+                return classifiers;
+            }));
+        });
+    }
+
+    private static void checkGoldberryVersions(ResolvableDependencies incoming, String version) {
+        for (var dependency : incoming.getResolutionResult().getAllDependencies()) {
+            if (dependency instanceof ResolvedDependencyResult resolved
+                    && resolved.getSelected().getId() instanceof ModuleComponentIdentifier selected) {
+                requireVersion(selected.getGroup(), selected.getModule(), selected.getVersion(), version);
+            } else if (dependency instanceof UnresolvedDependencyResult unresolved
+                    && unresolved.getAttempted() instanceof ModuleComponentSelector attempted) {
+                requireVersion(attempted.getGroup(), attempted.getModule(), attempted.getVersion(), version);
+            }
+        }
+    }
+
+    private static void requireVersion(String group, String module, String actual, String expected) {
+        if (group.equals("dev.goldberry") && (module.equals("goldberry") || module.startsWith("goldberry-"))
+                && !actual.isEmpty() && !actual.equals(expected)) {
+            throw new GradleException("Goldberry dependency " + group + ":" + module + ":" + actual
+                    + " does not match the application plugin release " + expected);
+        }
+    }
+}

@@ -1,5 +1,7 @@
 package dev.goldberry.build.publish;
 
+import java.util.Set;
+
 /**
  * One thing Goldberry publishes to Maven Central, and the Gradle project it is
  * built from.
@@ -9,7 +11,7 @@ package dev.goldberry.build.publish;
  * {@code java-platform} that pins every other artifact's version; the
  * {@link Umbrella} is the one dependency an application starts from, carrying the
  * required libraries and naming the optional ones; a {@link GradlePlugin} is a
- * {@code java-gradle-plugin}, published with the marker artifact that lets a
+ * {@code java-gradle-plugin}, published with the marker artifacts that let a
  * build apply it by id.
  */
 public sealed interface PublishedModule
@@ -85,12 +87,13 @@ public sealed interface PublishedModule
         }
     }
 
-    /**
-     * A Gradle plugin, published as {@code goldberry-<project>} with the marker
-     * {@code <pluginId>.gradle.plugin} beside it, so a build applies it with
-     * {@code plugins { id '<pluginId>' }}.
-     */
-    record GradlePlugin(String projectPath, String pluginId) implements PublishedModule {
+    /// One Gradle implementation jar, published as `goldberry-<project>` with a
+    /// `<pluginId>.gradle.plugin` marker for every ID that applies it.
+    record GradlePlugin(String projectPath, Set<String> pluginIds) implements PublishedModule {
+        public GradlePlugin {
+            pluginIds = Set.copyOf(pluginIds);
+        }
+
         @Override
         public String artifactId() {
             return ARTIFACT_PREFIX + project();

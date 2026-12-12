@@ -1,0 +1,64 @@
+package dev.goldberry.gradle.application.nativeimage;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+
+import org.gradle.api.GradleException;
+import org.gradle.testfixtures.ProjectBuilder;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+class NativeApplicationTasksTest {
+
+    @Test
+    void registersNativeTasksForDesktopApplicationsOnly(@TempDir Path directory) {
+        var project = ProjectBuilder.builder().withProjectDir(directory.toFile()).build();
+        project.getPluginManager().apply("dev.goldberry.application");
+        assertNull(project.getTasks().findByName("nativeCompile"));
+        project.getPluginManager().apply("application");
+        assertInstanceOf(NativeCompile.class, project.getTasks().getByName("nativeCompile"));
+        var run = project.getTasks().named("nativeRun", NativeRun.class).get();
+        run.setArgs("--smoke \"Pressed 1 time\"");
+        assertEquals(List.of("--smoke", "Pressed 1 time"), run.getApplicationArguments().get());
+        assertTrue(run.getTaskDependencies().getDependencies(run).stream()
+                .anyMatch(task -> task.getName().equals("nativeCompile")));
+        assertTrue(project.getTasks().getNames().contains("nativeImageMetadata"));
+    }
+
+    @Test
+    void keepsClassifierJarsSeparateFromTheirJavaModules() {
+        assertEquals("linux-x64", NativeApplicationTasks.classifierTarget(
+                new File("goldberry-natives-2026.4-SNAPSHOT-linux-x64.jar")));
+        assertEquals("macos-aarch64", NativeApplicationTasks.classifierTarget(
+                new File("goldberry-html-2026.4-20261207.134045-1-natives-macos-aarch64.jar")));
+        assertNull(NativeApplicationTasks.classifierTarget(new File("goldberry-html-2026.4-SNAPSHOT.jar")));
+        assertNull(NativeApplicationTasks.classifierTarget(new File("another-library-1.0-linux-x64.jar")));
+    }
+
+    @Test
+    void collectsExplicitMetadataInputs() {
+        assertEquals(List.of("config one", "config two", "reflection.json"), NativeCompile.metadataPaths(List.of(
+                "-Ob", "-H:ConfigurationFileDirectories=config one,config two",
+                "-H:ReflectionConfigurationFiles=reflection.json", "-H:ConfigurationResourceRoots=metadata")));
+    }
+
+    @Test
+    void checksTheSelectedGraalVmForJdk25(@TempDir Path home) throws IOException {
+        var tool = Files.createDirectories(home.resolve("bin")).resolve("native-image.cmd");
+        Files.createFile(tool);
+        var release = home.resolve("release");
+        Files.writeString(release, "JAVA_VERSION=\"24.0.2\"\n");
+        assertThrows(GradleException.class, () -> GraalVm.nativeImage(home.toFile(), true));
+        Files.writeString(release, "JAVA_VERSION=\"25.0.5.1\"\n");
+        assertEquals(tool.toFile(), GraalVm.nativeImage(home.toFile(), true));
+    }
+}

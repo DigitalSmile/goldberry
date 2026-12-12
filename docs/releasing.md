@@ -45,7 +45,8 @@ goldberry_line=$(sed -n 's/^goldberryVersion=//p' gradle.properties)
 | What | Where | When |
 |---|---|---|
 | `goldberry-{common,natives,core,widgets,html,emoji,gpu,media,vector,camera,mic,spell,weaver}`, `goldberry-bom`, `goldberry` — `-SNAPSHOT` | `https://central.sonatype.com/repository/maven-snapshots/` | qualifying pushes to `main` or `master`, and manual dispatch (`snapshot.yml`) |
-| Released libraries, BOM, umbrella and Gradle plugin marker | Maven Central | a `v*` tag (`release.yml`) |
+| `goldberry-gradle-plugin` and both plugin markers — `-SNAPSHOT` | Central snapshots, with the matching toolkit and weaver | the same Snapshot workflow |
+| Released libraries, BOM, umbrella, `goldberry-gradle-plugin` and its marker publications | Maven Central | a `v*` tag (`release.yml`) |
 | `goldberry-natives` classifiers `linux-x64`, `linux-aarch64`, `macos-aarch64`, `windows-x64` | beside `goldberry-natives` | with it |
 | `goldberry-media` classifiers `natives-<target>` | beside `goldberry-media` | with it |
 | `goldberry-vector` classifiers `natives-<target>` | beside `goldberry-vector` | with it |
@@ -61,6 +62,24 @@ Register a newly published optional library in `PublishedModules.ALL` with
 its full Gradle project path and `Inclusion.OPTIONAL`. Apply
 `goldberry.publish` in its build script. The registry feeds the BOM and the
 umbrella POM.
+
+### Gradle plugin publication
+
+The `:native:gradle-plugin` project stages
+`dev.goldberry:goldberry-gradle-plugin` with the `dev.goldberry.application`
+and `dev.goldberry.weave` markers for the same version. The publication
+rehearsal checks both marker POMs and the implementation's descriptors,
+sources and Javadoc in the staged Maven repository. It also resolves the
+markers through `pluginManagement` in clean Groovy and Kotlin consumers.
+[Phase 5 verification](verification.md#phase-5-plugin-publication-verification)
+
+After the Snapshot workflow uploads the candidate, run the
+[standalone counter](../native/gradle-plugin/src/test/fixtures/counter/README.md)
+with a fresh `GRADLE_USER_HOME` and set `goldberry.repository` to the Central
+snapshots repository. Check both DSLs with `run --args=--smoke test` and
+resolve the weave marker at the same version from an existing weave-only
+build. Repeat after the numbered version is published using Maven Central
+in both repository blocks. [Publication milestone](gradle-plugin-plan.md#5-publish-goldberry-gradle-plugin)
 
 ## One-time setup
 
@@ -152,7 +171,8 @@ For a full packaging rehearsal, stage the real CI files under the four
 target directories (`linux-x64`, `linux-aarch64`, `macos-aarch64`,
 `windows-x64`). The desktop directory for each target holds the toolkit
 library and the web-view shim. The Media and Vector directories each hold
-their own library and layout stamp.
+their own library and layout stamp. Stage the litehtml adapter in its HTML
+target directory.
 
 ```sh
 goldberry_rehearsal=$(mktemp -d)
@@ -160,9 +180,16 @@ goldberry_rehearsal=$(mktemp -d)
     -Pgoldberry.skipNative=true \
     -Pgoldberry.artifactsDir=/path/to/desktop-artifacts \
     -Pgoldberry.media.artifactsDir=/path/to/media-artifacts \
-    -Pgoldberry.vector.artifactsDir=/path/to/vector-artifacts
+    -Pgoldberry.vector.artifactsDir=/path/to/vector-artifacts \
+    -Pgoldberry.html.artifactsDir=/path/to/html-artifacts
+./gradlew :native:gradle-plugin:test -Pgoldberry.skipNative=true \
+    -Pgoldberry.consumer.repository="$goldberry_rehearsal/maven" \
+    --tests '*PublishedPluginArtifactsTest' \
+    --tests '*PublishedApplicationPluginTest.counterRunsFromPublishedArtifacts' \
+    --tests '*PublishedApplicationPluginTest.publishedMarkersWeaveLibraries' \
+    --tests '*PublishedApplicationPluginTest.legacyApplicationKeepsItsOwnArgumentsAndDependencies'
 ```
 
 This checks local packaging after the platform suites have tested the real
-libraries. The [Publish workflow](../.github/workflows/publish.yml) assembles
-the same files for a dispatch rehearsal or an upload.
+libraries. The [Publish workflow](../.github/workflows/publish.yml) stages
+the same files and runs these consumer checks on a dispatch rehearsal.

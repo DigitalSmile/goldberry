@@ -175,6 +175,18 @@ records its original fragments and destinations.
     links to the promoted chapter. Include the sealed Markdown model change
     from [Breaking changes](changelog-breaking-changes.md) in `CHANGELOG.md`.
 
+36. Review [ADR-0785](adr/0785-one-gradle-application-plugin-owns-desktop-launches.md)
+    after the [application plugin checks](../verification.md#gradle-application-and-ide-plugin-acceptance).
+    On acceptance, move it to `book/src/adr/`, update its relative links and
+    index it under **Build, testing and release**. Promote
+    [goldberry-gradle-plugin](goldberry-gradle-plugin.md) to
+    `book/src/getting-started/goldberry-gradle-plugin.md`, add it to
+    `SUMMARY.md` and link it from the installation and first-application
+    guides. Replace the version placeholders and planned status with the
+    numbered release after verifying the markers in the release rehearsal.
+    Note the version-selection change in ADR-0685 and include the migration
+    from [Breaking changes](changelog-breaking-changes.md) in `CHANGELOG.md`.
+
 When staging a new widget, include its guide heading, catalogue row and a
 working example. Place upgrade steps in `changelog-breaking-changes.md`.
 See [Preparing a release](../releasing.md#preparing-a-release).

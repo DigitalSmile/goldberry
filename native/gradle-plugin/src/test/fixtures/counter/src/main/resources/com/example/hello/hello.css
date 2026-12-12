@@ -1,0 +1,8 @@
+#hello {
+    background: #123456;
+    padding: 24px;
+    gap: 12px;
+}
+
+#buttons { gap: 8px; }
+#count { color: var(--gb-accent); }

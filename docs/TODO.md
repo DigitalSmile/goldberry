@@ -6,10 +6,14 @@ Resolved entries move to [Answered](#answered).
 
 ## Downstream gaps
 
-- **Gradle and IDE plugins.** Build a Gradle application plugin for JVM and
-  GraalVM launches and target-specific distribution. Use the same counter
-  project for the IntelliJ IDEA and OpenIDE tooling.
-  [Implementation plan](ide-plugin-plan.md)
+- **Gradle and IDE plugins.** Verify portable JVM distributions and host
+  executables across the runner matrix. Verify collection from live hosted
+  builders. Publish the application and weave markers from
+  `goldberry-gradle-plugin`. Use the standalone JDK 25 counter in IntelliJ IDEA
+  and OpenIDE.
+  [Gradle milestones](gradle-plugin-plan.md#handoff-and-progress) ·
+  [Plugin guide](snapshot/goldberry-gradle-plugin.md) ·
+  [IDE plan](ide-plugin-plan.md) · [Verification](verification.md#phase-5-plugin-publication-verification)
 - **T-32. Private web-view storage.** Select an ephemeral store when the
   native view is created on WebKitGTK, WKWebView and WebView2. Cookie deletion,
   cookie clearing and the user-agent override shipped in 2026.3.
@@ -92,6 +96,21 @@ integration is on hold.
 
 Kept rather than deleted: each is a trap somebody hit, and the reasoning that got
 out of it is usually worth more than the fact that it is fixed.
+
+- **Gradle plugin publication rehearsal.** Both marker POMs select one
+  versioned implementation jar with its sources and Javadoc. The rehearsal
+  resolves the markers from the staged repository in Groovy and Kotlin.
+  [Verification](verification.md#phase-5-plugin-publication-verification)
+
+- **Gradle hosted target collection.** `goldberryBuildTargets` ties worker
+  results to a dispatched run and checks each executable's target, revision,
+  and smoke result. A failed worker leaves successful sibling outputs available.
+  [Verification](verification.md#phase-4-hosted-build-verification)
+
+- **Gradle host executable tasks.** The Linux x64 counter builds and runs
+  with the host classifier embedded. Resource registrations compose with
+  the application's metadata, and tracing writes to a separate directory.
+  [Verification](verification.md#phase-3-host-native-verification)
 
 - **TeX parser quality gate.** Supply the symbol table's type arguments to
   avoid varargs type inference across all 57 entries.

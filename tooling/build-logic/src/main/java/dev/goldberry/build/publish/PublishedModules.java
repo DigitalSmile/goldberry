@@ -8,6 +8,7 @@ import dev.goldberry.build.publish.PublishedModule.Umbrella;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Everything published to Maven Central.
@@ -22,7 +23,7 @@ import java.util.Optional;
  */
 public final class PublishedModules {
 
-    /** The group every artifact is published under. */
+    /// The group of the implementation artifacts. Gradle markers use their plugin IDs.
     public static final String GROUP = "dev.goldberry";
 
     /**
@@ -58,7 +59,7 @@ public final class PublishedModules {
             // What an application's build runs over its compiled classes, and the
             // plugin that runs it: in the BOM, and in no application's run time.
             new Library(":native:weaver", Inclusion.TOOL),
-            new GradlePlugin(":native:gradle-plugin", "dev.goldberry.weave"),
+            new GradlePlugin(":native:gradle-plugin", Set.of("dev.goldberry.application", "dev.goldberry.weave")),
             new Bom(),
             new Umbrella());
 

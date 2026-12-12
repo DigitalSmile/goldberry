@@ -1,0 +1,155 @@
+name: Goldberry native executables
+
+on:
+  workflow_dispatch:
+    inputs:
+      targets:
+        description: JSON array of Goldberry targets
+        required: true
+        type: string
+      sha:
+        description: Full commit SHA to build
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    outputs:
+      matrix: ${{ steps.select.outputs.matrix }}
+    steps:
+      - name: Select matching runners
+        id: select
+        env:
+          TARGETS: ${{ inputs.targets }}
+          REVISION: ${{ inputs.sha }}
+        shell: python
+        run: |
+          import json
+          import os
+          import re
+
+          runners = {
+              "linux-x64": "ubuntu-24.04",
+              "linux-aarch64": "ubuntu-24.04-arm",
+              "macos-aarch64": "macos-15",
+              "windows-x64": "windows-2022",
+          }
+          if not re.fullmatch(r"[0-9a-f]{40}", os.environ["REVISION"]):
+              raise SystemExit("Supply the full lower-case commit SHA.")
+          targets = json.loads(os.environ["TARGETS"])
+          if (not isinstance(targets, list) or not targets
+              or any(not isinstance(target, str) or target not in runners for target in targets)
+              or len(set(targets)) != len(targets)):
+              raise SystemExit("Supply a nonempty JSON array of distinct Goldberry targets.")
+          matrix = [{"target": target, "runner": runners[target]} for target in targets]
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              print("matrix=" + json.dumps({"include": matrix}), file=output)
+
+  build:
+    name: ${{ matrix.target }}
+    needs: plan
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    env:
+      TARGET: ${{ matrix.target }}
+      REVISION: ${{ inputs.sha }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.sha }}
+          persist-credentials: false
+
+      - name: Verify the checkout and runner
+        shell: python
+        run: |
+          import os
+          import platform
+          import subprocess
+
+          revision = subprocess.check_output(["git", "rev-parse", "--verify", "HEAD"], text=True).strip()
+          if revision != os.environ["REVISION"]:
+              raise SystemExit(f"Checked out {revision}, expected {os.environ['REVISION']}.")
+          system = {"Darwin": "macos"}.get(platform.system(), platform.system().lower())
+          machine = platform.machine().lower()
+          arch = {"amd64": "x64", "x86_64": "x64", "arm64": "aarch64"}.get(machine, machine)
+          actual_target = f"{system}-{arch}"
+          if actual_target != os.environ["TARGET"]:
+              raise SystemExit(f"Runner is {actual_target}, expected {os.environ['TARGET']}.")
+          print(f"Building {revision} on {actual_target}")
+
+      - name: Install the Linux linker dependency
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y zlib1g-dev
+
+      - name: Set up the Windows linker
+        if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - uses: graalvm/setup-graalvm@v1
+        with:
+          version: '25.6.5.1'
+          java-version: '25'
+          distribution: graalvm-community
+
+      - name: Compile the executable
+        shell: bash
+        run: ./gradlew nativeCompile --no-daemon --stacktrace
+
+      - name: Run the counter smoke test and package the executable
+        env:
+          APPLICATION_NAME: hello
+        shell: python
+        run: |
+          import json
+          import os
+          from pathlib import Path
+          import shutil
+          import subprocess
+          import sys
+          import tarfile
+
+          target = os.environ["TARGET"]
+          windows = target == "windows-x64"
+          name = os.environ["APPLICATION_NAME"] + (".exe" if windows else "")
+          binary = Path("build/native/nativeCompile") / name
+          if binary.name != name or binary.is_symlink() or not binary.is_file():
+              raise SystemExit(f"Missing application executable {binary}.")
+          artifact = Path(os.environ["RUNNER_TEMP"]) / "goldberry-native-artifact"
+          artifact.mkdir()
+          log = artifact / "smoke.log"
+          try:
+              with log.open("wb") as stream:
+                  smoke = subprocess.run([str(binary.resolve()), "--smoke"], stdout=stream,
+                                         stderr=subprocess.STDOUT, timeout=60)
+          finally:
+              if log.stat().st_size > 4 * 1024 * 1024:
+                  raise SystemExit("The smoke log exceeded 4 MiB.")
+              observed = log.read_bytes()
+              sys.stdout.buffer.write(observed)
+          if smoke.returncode or b"Goldberry counter smoke passed" not in observed:
+              raise SystemExit("The executable did not pass the counter smoke test.")
+
+          if windows:
+              shutil.copyfile(binary, artifact / "payload.exe")
+          else:
+              with tarfile.open(artifact / "payload.tar", "w", format=tarfile.USTAR_FORMAT) as archive:
+                  archive.add(binary, arcname=name)
+          manifest = {"target": target, "revision": os.environ["REVISION"], "executable": name, "smoke": "passed"}
+          (artifact / "manifest.json").write_text(json.dumps(manifest) + "\n", encoding="utf-8")
+
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: goldberry-native-${{ matrix.target }}
+          path: ${{ runner.temp }}/goldberry-native-artifact/
+          if-no-files-found: error
+          archive: true

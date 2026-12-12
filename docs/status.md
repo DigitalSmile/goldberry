@@ -55,10 +55,21 @@ decisions.
 - **Release and site.** The landing page uses the stable release's download
   tag and coordinates. New guide text and decisions are staged for promotion.
   [Release staged work](snapshot/README.md) · [Site maintenance](../site/README.md)
-- **IDE tooling.** The IntelliJ IDEA and OpenIDE plan starts with the Gradle
-  application plugin and a shared counter project. The plan includes
-  target-specific JVM distributions and native executables built on
-  matching runners. [IDE tooling plan](ide-plugin-plan.md)
+- **IDE tooling.** The development `goldberry-gradle-plugin` adds
+  `dev.goldberry.application` for local JVM launches with the matching BOM
+  and host classifiers. JVM distributions include the selected platforms'
+  core and optional Media and Vector classifiers with platform-aware
+  launchers. Host executable tasks stage an independently woven application
+  jar and compose generated resource registrations with application and
+  toolkit metadata. The counter compiles, runs and traces on Linux x64.
+  `goldberryBuildTargets` drives the optional counter workflow and verifies
+  revision and smoke records before collecting hosted outputs. The publication
+  rehearsal verifies both Maven markers and clean Groovy and Kotlin consumers.
+  Live hosted runs, cross-platform verification, Central publication and the
+  IntelliJ IDEA and OpenIDE wizard remain open.
+  [Gradle plan](gradle-plugin-plan.md) ·
+  [Plugin guide](snapshot/goldberry-gradle-plugin.md) ·
+  [IDE plan](ide-plugin-plan.md) · [Verification](verification.md#phase-5-plugin-publication-verification)
 - **Downstream work.** The 2026.3 audit found ten implemented Lantern
   requests, one packaging answer and one declined request. Tessera can
   use the Weaver and Gradle plugin, rich input, capture, SVG and spelling.

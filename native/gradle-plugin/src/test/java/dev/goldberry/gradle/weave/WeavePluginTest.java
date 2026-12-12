@@ -2,6 +2,7 @@ package dev.goldberry.gradle.weave;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.File;
@@ -9,11 +10,16 @@ import java.util.List;
 
 import org.gradle.api.Project;
 import org.gradle.api.Task;
+import org.gradle.api.artifacts.ExternalModuleDependency;
 import org.gradle.api.tasks.JavaExec;
 import org.gradle.testfixtures.ProjectBuilder;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+
+import dev.goldberry.gradle.GoldberryPluginVersion;
 
 /// The plugin applied to a project of an application's: what it registers,
 /// what it hangs off `classes`, and which weaver it resolves.
@@ -56,17 +62,17 @@ class WeavePluginTest {
         assertTrue(dependsOn(image.getTasks().getByName("classes"), "weaveModels"));
     }
 
-    @Test
-    @DisplayName("resolves the weaver released with it, unless the build names another")
-    void weaverVersion(@TempDir File directory) {
-        var project = project(directory);
+    @ParameterizedTest
+    @ValueSource(strings = {"dev.goldberry.application", "dev.goldberry.weave"})
+    @DisplayName("both plugin IDs require the weaver released with the plugin")
+    void weaverVersion(String pluginId, @TempDir File directory) {
+        var project = ProjectBuilder.builder().withProjectDir(directory).build();
+        project.getPluginManager().apply(pluginId);
         var configuration = project.getConfigurations().getByName(WeavePlugin.CONFIGURATION);
-        var extension = project.getExtensions().getByType(GoldberryWeaveExtension.class);
-        assertEquals(WeavePlugin.pluginVersion(), extension.getWeaverVersion().get());
-        extension.getWeaverVersion().set("2026.9");
-        var dependency = configuration.getIncoming().getDependencies().stream().findFirst().orElseThrow();
+        var dependency = assertInstanceOf(ExternalModuleDependency.class,
+                configuration.getIncoming().getDependencies().iterator().next());
         assertEquals("dev.goldberry", dependency.getGroup());
         assertEquals("goldberry-weaver", dependency.getName());
-        assertEquals("2026.9", dependency.getVersion());
+        assertEquals(GoldberryPluginVersion.current(), dependency.getVersionConstraint().getStrictVersion());
     }
 }

@@ -1,0 +1,8 @@
+{
+  "reflection": [
+    {
+      "type": "com.example.hello.NativeSmoke$Message",
+      "methods": [{ "name": "external", "parameterTypes": [] }]
+    }
+  ]
+}

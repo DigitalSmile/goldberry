@@ -1,0 +1,30 @@
+pluginManagement {
+    plugins {
+        id('dev.goldberry.application').version(providers.gradleProperty('goldberry.version').get())
+    }
+    repositories {
+        def goldberryRepository = providers.gradleProperty('goldberry.repository')
+        if (goldberryRepository.present) {
+            exclusiveContent {
+                forRepository { maven { url = uri(goldberryRepository.get()) } }
+                filter { includeGroupByRegex('dev\\.goldberry(\\..*)?') }
+            }
+        }
+        mavenCentral()
+    }
+}
+
+dependencyResolutionManagement {
+    repositories {
+        def goldberryRepository = providers.gradleProperty('goldberry.repository')
+        if (goldberryRepository.present) {
+            exclusiveContent {
+                forRepository { maven { url = uri(goldberryRepository.get()) } }
+                filter { includeGroup('dev.goldberry') }
+            }
+        }
+        mavenCentral()
+    }
+}
+
+rootProject.name = 'hello'

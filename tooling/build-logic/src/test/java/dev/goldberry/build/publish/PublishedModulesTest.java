@@ -14,7 +14,9 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -33,6 +35,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class PublishedModulesTest {
 
     private static final Pattern INCLUDED = Pattern.compile("'((?::[a-z0-9-]+)+)'");
+    private static final Pattern DECLARED_PLUGIN_ID = Pattern.compile("(?m)^\\h*id\\h*=\\h*'([^']+)'\\h*$");
 
     private static final String PLUGIN = "id 'goldberry.publish'";
 
@@ -69,7 +72,6 @@ class PublishedModulesTest {
         var plugin = assertInstanceOf(
                 GradlePlugin.class, PublishedModules.requireProjectPath(":native:gradle-plugin"));
         var moduleInfo = Repository.read("native/libgoldberry/src/main/java/module-info.java");
-        var pluginBuild = Repository.read("native/gradle-plugin/build.gradle");
 
         assertAll(
                 () -> assertEquals(PublishedModules.require("libgoldberry"), libgoldberry),
@@ -79,14 +81,25 @@ class PublishedModulesTest {
                 () -> assertEquals("goldberry-weaver", weaver.artifactId()),
                 () -> assertEquals(PublishedModules.require("gradle-plugin"), plugin),
                 () -> assertEquals("goldberry-gradle-plugin", plugin.artifactId()),
-                () -> assertEquals("dev.goldberry.weave", plugin.pluginId()),
-                () -> assertTrue(pluginBuild.contains("id = '" + plugin.pluginId() + "'")),
                 () -> assertThrows(IllegalArgumentException.class,
                         () -> PublishedModules.requireProjectPath(":natives")),
                 () -> assertThrows(IllegalArgumentException.class,
                         () -> PublishedModules.requireProjectPath(":weaver")),
                 () -> assertThrows(IllegalArgumentException.class,
                         () -> PublishedModules.requireProjectPath(":gradle-plugin")));
+    }
+
+    @Test
+    @DisplayName("publishes both plugin markers beside the same implementation artifact")
+    void gradlePluginMarkersMatchTheBuild() {
+        var plugin = assertInstanceOf(GradlePlugin.class, PublishedModules.require("gradle-plugin"));
+        var build = Repository.read(Repository.projectDirectory(plugin.projectPath()) + "/build.gradle");
+        var declaredIds = DECLARED_PLUGIN_ID.matcher(build).results()
+                .map(match -> match.group(1)).collect(Collectors.toSet());
+
+        assertAll(
+                () -> assertEquals(Set.of("dev.goldberry.application", "dev.goldberry.weave"), plugin.pluginIds()),
+                () -> assertEquals(plugin.pluginIds(), declaredIds));
     }
 
     @Test
@@ -200,10 +213,9 @@ class PublishedModulesTest {
         }
 
         @Test
-        @DisplayName("finds the Gradle plugin by its project, with the id a build applies")
+        @DisplayName("finds the Gradle plugin and its display name by its project")
         void findsThePlugin() {
             var plugin = assertInstanceOf(GradlePlugin.class, PublishedModules.require("gradle-plugin"));
-            assertEquals("dev.goldberry.weave", plugin.pluginId());
             assertEquals("Goldberry Gradle plugin", PublishedModules.displayName(plugin));
         }
     }

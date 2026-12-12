@@ -103,6 +103,28 @@ class PublishWorkflowsTest {
                 () -> assertTrue(text.contains("**/build/publications/*/pom-default.xml")));
     }
 
+    @Test
+    @DisplayName("the rehearsal checks the Gradle plugin from its isolated Maven repository")
+    void rehearsalVerifiesTheGradlePluginPublication() {
+        var workflow = Repository.workflow("publish.yml");
+        var stage = workflow.indexOf("- name: Rehearse into mavenLocal");
+        var verify = workflow.indexOf("- name: Verify the Gradle plugin publication");
+        var upload = workflow.indexOf("- uses: actions/upload-artifact");
+        assertTrue(stage >= 0 && stage < verify && verify < upload);
+
+        var repository = "\"$RUNNER_TEMP/goldberry-maven\"";
+        var rehearsal = workflow.substring(stage, verify);
+        var verification = workflow.substring(verify, upload);
+        assertAll(
+                () -> assertTrue(rehearsal.contains("-Dmaven.repo.local=" + repository)),
+                () -> assertTrue(verification.contains("if: steps.gate.outputs.upload != 'true'")),
+                () -> assertTrue(verification.contains("-Pgoldberry.consumer.repository=" + repository)),
+                () -> assertTrue(verification.contains("--tests '*PublishedPluginArtifactsTest'")),
+                () -> assertTrue(verification.contains("counterRunsFromPublishedArtifacts")),
+                () -> assertTrue(verification.contains("publishedMarkersWeaveLibraries")),
+                () -> assertTrue(verification.contains("legacyApplicationKeepsItsOwnArgumentsAndDependencies")));
+    }
+
     @ParameterizedTest(name = "{0} uploads nested diagnostics")
     @ValueSource(strings = {"macos.yml", "windows.yml"})
     void uploadIncludesNestedTestReports(String name) {

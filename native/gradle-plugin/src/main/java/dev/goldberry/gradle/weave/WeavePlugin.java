@@ -1,9 +1,7 @@
 package dev.goldberry.gradle.weave;
 
 import java.io.IOException;
-import java.io.InputStream;
 import java.io.UncheckedIOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.List;
 import java.util.Locale;
@@ -14,6 +12,7 @@ import org.gradle.api.Plugin;
 import org.gradle.api.Project;
 import org.gradle.api.Task;
 import org.gradle.api.artifacts.Configuration;
+import org.gradle.api.artifacts.ExternalModuleDependency;
 import org.gradle.api.file.Directory;
 import org.gradle.api.file.RegularFile;
 import org.gradle.api.plugins.JavaPlugin;
@@ -26,6 +25,8 @@ import org.gradle.api.tasks.TaskProvider;
 import org.gradle.api.tasks.compile.JavaCompile;
 import org.gradle.jvm.toolchain.JavaToolchainService;
 import org.gradle.process.CommandLineArgumentProvider;
+
+import dev.goldberry.gradle.GoldberryPluginVersion;
 
 /// Gradle plugin `dev.goldberry.weave` that runs the weaver over an
 /// application's compiled classes on the project's Java toolchain.
@@ -51,7 +52,6 @@ public final class WeavePlugin implements Plugin<Project> {
     public void apply(Project project) {
         project.getPluginManager().apply(JavaPlugin.class);
         var extension = project.getExtensions().create(GoldberryWeaveExtension.NAME, GoldberryWeaveExtension.class);
-        extension.getWeaverVersion().convention(pluginVersion());
         extension.getNativeImage().convention(project.getProviders()
                 .gradleProperty("goldberry.nativeImage")
                 .map(value -> value.isEmpty() || Boolean.parseBoolean(value))
@@ -62,8 +62,10 @@ public final class WeavePlugin implements Plugin<Project> {
             configuration.setCanBeResolved(true);
             configuration.setDescription("The Goldberry weaver, run over this module's compiled classes.");
         });
-        weaver.defaultDependencies(dependencies -> dependencies.add(project.getDependencies()
-                .create(WEAVER + ":" + extension.getWeaverVersion().get())));
+        var version = GoldberryPluginVersion.current();
+        var dependency = (ExternalModuleDependency) project.getDependencies().create(WEAVER + ":" + version);
+        dependency.version(constraint -> constraint.strictly(version));
+        weaver.getDependencies().add(dependency);
 
         var tasks = project.getTasks();
         var sets = Map.of(
@@ -138,18 +140,6 @@ public final class WeavePlugin implements Plugin<Project> {
             task.getOutputs().upToDateWhen(ignored -> false);
             task.doLast(new StampWriter(stamp, what));
         });
-    }
-
-    /** The version this plugin was released as, which names its weaver. */
-    static String pluginVersion() {
-        try (InputStream in = WeavePlugin.class.getResourceAsStream("version.txt")) {
-            if (in == null) {
-                throw new IllegalStateException("the plugin jar has no version.txt");
-            }
-            return new String(in.readAllBytes(), StandardCharsets.UTF_8).trim();
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
     }
 
     /** Writes the task's stamp, as a class so the configuration cache keeps it. */

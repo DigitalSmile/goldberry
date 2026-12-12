@@ -53,8 +53,7 @@ mavenPublishing {
             if (!pluginManager.hasPlugin('java-gradle-plugin')) {
                 throw new GradleException("${project.path} publishes a Gradle plugin and must apply 'java-gradle-plugin' first")
             }
-            // The plugin's jar and its marker, `<id>.gradle.plugin`, which is what
-            // `plugins { id '…' }` resolves from Central.
+            // The implementation jar and one `<id>.gradle.plugin` marker per declaration.
             configure(new GradlePlugin(new JavadocJar.Javadoc(), new SourcesJar.Sources()))
             break
         default:

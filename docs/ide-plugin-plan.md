@@ -10,15 +10,20 @@ Keep the application build plugin in the existing `:native:gradle-plugin` projec
 
 ## 0. Make a standalone Gradle application work first
 
-Add a second plugin ID, provisionally `dev.goldberry.application`, to the published Gradle plugin project. It should apply Gradle's `application` plugin and Goldberry's existing `dev.goldberry.weave` plugin. Library authors can keep applying the weave plugin on its own. Read the main class and JPMS module from Gradle's existing `application` block. Start with the guide's counter in a standalone consumer build that resolves published coordinates from a test Maven repository. [Current plugin declarations](../native/gradle-plugin/build.gradle) · [First Java application](../book/src/getting-started/first-java-application.md)
+The [goldberry-gradle-plugin plan](gradle-plugin-plan.md) defines the
+consumer commands, publication milestone and handoff to the IDE wizard.
+Use the [consumer guide](snapshot/goldberry-gradle-plugin.md) for the Groovy
+and Kotlin starter options.
+
+Use `dev.goldberry.application` as the Goldberry ID for new applications and libraries. The starter applies that ID and Gradle's built-in `application` plugin. Goldberry configures JVM and native launches from the main class and JPMS module in Gradle's `application` block. Keep `dev.goldberry.weave` available for existing weave-only projects. Start with the guide's counter in a standalone consumer build that resolves published coordinates from a test Maven repository. [Current plugin declarations](../native/gradle-plugin/build.gradle) · [First Java application](../book/src/getting-started/first-java-application.md)
 
 | Increment | Build contract |
 |---|---|
-| Host JVM run | Align the toolkit, weaver and classifiers to one Goldberry release through the BOM and the weaver version setting. Add the core native classifier for the running OS and architecture. Supply the JVM native-access and macOS first-thread flags. Report the published targets on an unsupported host. |
+| Host JVM run | Align the toolkit, weaver and classifiers to the Goldberry plugin release. Add the core native classifier for the running OS and architecture. Supply the JVM native-access and macOS first-thread flags. Report the published targets on an unsupported host. |
 | Optional libraries and distribution | For media and vector, add the matching `natives-<target>` classifier when a feature is selected, including features pulled in by modules such as camera. Use lazy Gradle dependency configuration. Keep the host default for local runs, and let portable JVM distributions declare an explicit target list. |
-| Host native executable | Prototype the official GraalVM Native Build Tools plugin for `nativeCompile` and `nativeRun`. Make image compilation depend on weaving and the jar that contains the resulting classes. Reproduce the Showcase split between application modules on the module path and host native classifier jars on the image classpath. Include application KDL and CSS as resources, retain jar-supplied FFM metadata and allow an explicit tracing run for application-specific reachability. Request GraalVM for JDK 25 and the host linker only for native work. |
+| Host native executable | Invoke `nativeCompile` or `nativeRun` for the current host. The build stages the woven application jar and places it on the module path with Java dependencies. Host classifier jars go on the image classpath. Application KDL and CSS and the toolkit's packaged FFM metadata enter the image. Use `nativeImageMetadata` to trace application-specific reachability. GraalVM for JDK 25 and the host linker are needed for executable compilation. |
 
-The upstream Gradle tasks need to express Goldberry's module path, classifier classpath and woven jar together. If the upstream API cannot express the layout, wrap the existing Showcase compiler invocation in a typed Gradle task and retain the same consumer commands. Keep source-checkout tasks such as native library staging out of the consumer build. Build an executable on a matching runner for each supported OS and architecture. [Showcase build](../example/build.gradle) · [Goldberry native packaging](../book/src/native.md#the-natives-jar-is-a-module) · [GraalVM Gradle plugin](https://graalvm.github.io/native-build-tools/latest/gradle-plugin)
+The native Gradle tasks follow the Showcase compiler invocation with published classifier jars. Build and smoke-test executables on matching runners before advertising an OS and architecture. [Showcase build](../example/build.gradle) · [Host native verification](verification.md#phase-3-host-native-verification)
 
 ### Build for another desktop
 
