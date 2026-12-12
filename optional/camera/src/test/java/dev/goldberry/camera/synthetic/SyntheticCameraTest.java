@@ -50,7 +50,90 @@ class SyntheticCameraTest {
         assertAll(
                 () -> assertEquals(4, camera.frames()),
                 () -> assertEquals(4, told.get()),
-                () -> assertEquals(3 * 33_333_333L, shown(camera).ptsNanos(), 1));
+                () -> assertEquals(100_000_000L, shown(camera).ptsNanos()));
+    }
+
+    @Test
+    @DisplayName("closing or losing the camera from a picture callback stops the same advance")
+    void stopDuringAdvance() {
+        for (var lose : List.of(false, true)) {
+            var camera = SyntheticCamera.of(32, 24);
+            var shown = new AtomicInteger();
+            camera.onPicture(() -> {
+                shown.incrementAndGet();
+                if (lose) {
+                    camera.lose("disconnected");
+                } else {
+                    camera.close();
+                }
+            });
+
+            assertEquals(1, camera.advance(Duration.ofMillis(100)));
+            assertEquals(1, shown.get());
+            assertEquals(1, camera.frames());
+            assertEquals(0, camera.advance(Duration.ofSeconds(1)));
+        }
+    }
+
+    private static SyntheticCamera active(CameraFormat format) {
+        var info = new CameraInfo(0, "Test", CameraPosition.FRONT, List.of(format));
+        return new SyntheticCamera(info, format, new CameraStatus.Active());
+    }
+
+    @Test
+    @DisplayName("the sixtieth picture falls exactly at one second, however advances are divided")
+    void sixtyFrames() {
+        var format = CameraFormat.of(32, 24, 60);
+        var whole = active(format);
+        var split = active(format);
+        assertEquals(60, whole.advance(Duration.ofSeconds(1)));
+        assertEquals(59, split.advance(Duration.ofNanos(999_999_999)));
+        assertEquals(1, split.advance(Duration.ofNanos(1)));
+        assertEquals(983_333_333L, shown(whole).ptsNanos());
+        assertEquals(shown(whole).ptsNanos(), shown(split).ptsNanos());
+        assertEquals(60, split.advance(Duration.ofSeconds(1)));
+        assertEquals(1_983_333_333L, shown(split).ptsNanos());
+    }
+
+    @Test
+    @DisplayName("a frame is never early and the square restarts exactly at two seconds")
+    void crossing() {
+        var camera = SyntheticCamera.of(32, 24);
+        assertEquals(0, camera.advance(Duration.ofNanos(33_333_333)));
+        assertEquals(1, camera.advance(Duration.ofNanos(1)));
+        var first = row(shown(camera), 8);
+        assertEquals(60, camera.advance(SyntheticCamera.CROSSING));
+        assertEquals(2_000_000_000L, shown(camera).ptsNanos());
+        assertEquals(first, row(shown(camera), 8));
+    }
+
+    @Test
+    @DisplayName("at 30000/1001 fps the thirtieth picture falls at 1001 ms")
+    void fractionalRate() {
+        var camera = active(new CameraFormat(32, 24, 30_000, 1_001, false));
+        assertEquals(29, camera.advance(Duration.ofMillis(1_001).minusNanos(1)));
+        assertEquals(1, camera.advance(Duration.ofNanos(1)));
+        assertEquals(967_633_333L, shown(camera).ptsNanos());
+    }
+
+    @Test
+    @DisplayName("an advance with too many pictures leaves the pending fraction untouched")
+    void countOverflow() {
+        var camera = active(CameraFormat.of(32, 24, Integer.MAX_VALUE));
+        assertEquals(2, camera.advance(Duration.ofNanos(1)));
+        assertThrows(ArithmeticException.class, () -> camera.advance(Duration.ofSeconds(2, 5)));
+        assertEquals(2, camera.frames());
+        assertEquals(2, camera.advance(Duration.ofNanos(1)));
+    }
+
+    @Test
+    @DisplayName("a slow camera can reach the clock limit without wrapping")
+    void clockOverflow() {
+        var camera = active(new CameraFormat(32, 24, 1, Integer.MAX_VALUE, false));
+        assertEquals(4, camera.advance(Duration.ofNanos(Long.MAX_VALUE - 1)));
+        assertThrows(ArithmeticException.class, () -> camera.advance(Duration.ofNanos(2)));
+        assertEquals(0, camera.advance(Duration.ofNanos(1)));
+        assertEquals(4, camera.frames());
     }
 
     @Test

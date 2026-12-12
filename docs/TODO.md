@@ -7,9 +7,9 @@ Resolved entries move to [Answered](#answered).
 ## December 12 audit
 
 The [audit tracker](ponytail-audit.md#progress) lists the open findings and
-completed batches. Next are findings 65–69 on synthetic capture and time
-conversion.
-[Completed checks](verification.md#captions-capture-notifications-and-decoder-seeking)
+completed batches. Next are findings 70 and 72–76 on GPU transfers and
+native desktop services.
+[Completed checks](verification.md#synthetic-capture-and-time-conversion)
 
 ## Downstream gaps
 
@@ -187,6 +187,12 @@ out of it is usually worth more than the fact that it is fixed.
   and WebVTT comments. Camera and microphone listeners receive transitions
   in order. Seeking resets the FFmpeg decoder's timing and frame count.
   [Verification](verification.md#captions-capture-notifications-and-decoder-seeking)
+
+- **December 12 audit, findings 65–69.** Synthetic capture uses elapsed
+  time for frame counts and frame positions for timestamps. A stopped
+  camera ends the current advance. Audio conversions preserve long
+  recordings and reject oversized blocks and buffers.
+  [Verification](verification.md#synthetic-capture-and-time-conversion)
 
 - **Gradle plugin publication rehearsal.** Both marker POMs select one
   versioned implementation jar with its sources and Javadoc. The rehearsal

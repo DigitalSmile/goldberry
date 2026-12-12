@@ -10,9 +10,10 @@ import dev.goldberry.mic.source.SampleFormat;
 ///
 /// @param format      the rate and channels samples arrive in; SDL converts
 ///                    whatever the device runs at
-/// @param blockFrames frames in each block handed to listeners
+/// @param blockFrames frames in each block handed to listeners, from one frame to one second
 /// @param buffer      how much recorded sound [Recording#read] can still take
-///                    when the caller falls behind; older sound is dropped
+///                    when the caller falls behind. It must hold a full block
+///                    and fit in one array of interleaved samples.
 ///
 /// Read more: [Microphone](https://goldberry.dev/docs/components/microphone.html).
 public record RecordingSpec(SampleFormat format, int blockFrames, Duration buffer) {
@@ -29,8 +30,12 @@ public record RecordingSpec(SampleFormat format, int blockFrames, Duration buffe
         if (blockFrames < 1 || blockFrames > format.sampleRate()) {
             throw new IllegalArgumentException("blocks of " + blockFrames + " frames");
         }
-        if (format.framesIn(buffer.toNanos()) < blockFrames) {
+        var capacity = format.framesIn(buffer.toNanos());
+        if (capacity < blockFrames) {
             throw new IllegalArgumentException("a buffer of " + buffer + " holds less than one block");
+        }
+        if (capacity > Integer.MAX_VALUE / format.channels()) {
+            throw new IllegalArgumentException("a buffer of " + buffer + " holds too many samples");
         }
     }
 
@@ -44,8 +49,14 @@ public record RecordingSpec(SampleFormat format, int blockFrames, Duration buffe
         return of(SampleFormat.VOICE);
     }
 
-    /// The same, in blocks of `block`.
+    /// The same, in blocks of `block` rounded down to whole frames.
+    ///
+    /// @throws IllegalArgumentException if the block holds less than one frame,
+    ///         exceeds one second or does not fit in the buffer
     public RecordingSpec withBlock(Duration block) {
+        if (!block.isPositive() || block.compareTo(Duration.ofSeconds(1)) > 0) {
+            throw new IllegalArgumentException("blocks of " + block);
+        }
         return new RecordingSpec(format, (int) format.framesIn(block.toNanos()), buffer);
     }
 

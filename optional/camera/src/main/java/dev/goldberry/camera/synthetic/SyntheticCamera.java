@@ -1,5 +1,6 @@
 package dev.goldberry.camera.synthetic;
 
+import java.math.BigInteger;
 import java.time.Duration;
 import java.util.List;
 import java.util.Objects;
@@ -13,6 +14,7 @@ import dev.goldberry.camera.CameraPosition;
 import dev.goldberry.camera.CameraStatus;
 import dev.goldberry.camera.backend.CameraFeed;
 import dev.goldberry.camera.backend.frame.PlanePool;
+import dev.goldberry.media.codec.Rational;
 import dev.goldberry.media.codec.VideoFrame;
 import dev.goldberry.media.picture.Picture;
 
@@ -55,14 +57,13 @@ public final class SyntheticCamera implements Camera {
     private final CameraFormat format;
     private final CameraFeed feed;
     private final PlanePool pool;
-    private final long frameNanos;
+    private final Rational timeBase;
     private final byte[] barLuma;
     private final byte[] barChroma;
     private final byte[] rampLuma;
     private final byte[] rampChroma;
     private long frames;
-    /// Nanoseconds owed to the next picture by earlier advances.
-    private long pending;
+    private long elapsedNanos;
 
     /// A camera described by `info`, taking pictures in `format`, starting in
     /// `status`.
@@ -78,7 +79,7 @@ public final class SyntheticCamera implements Camera {
         }
         this.feed = new CameraFeed(status);
         this.pool = new PlanePool(format.width(), format.height());
-        this.frameNanos = Math.round(1e9 / format.framesPerSecond());
+        this.timeBase = new Rational(format.rateDenominator(), format.rateNumerator());
         var rows = rows(format.width());
         this.barLuma = rows[0];
         this.barChroma = rows[1];
@@ -144,9 +145,13 @@ public final class SyntheticCamera implements Camera {
         return frames;
     }
 
-    /// Takes the pictures `duration` holds at the camera's rate, if it is
-    /// active, and answers how many. What is left over a picture waits for the
-    /// next call.
+    /// Takes the pictures due at the exact frame rate and returns how many
+    /// were shown. Only time spent active counts. Closing or losing the camera
+    /// in a picture callback stops the advance after that picture.
+    ///
+    /// @throws IllegalArgumentException if `duration` is negative
+    /// @throws ArithmeticException if total nanoseconds or frames overflow a `long`
+    ///         or this advance would deliver more than [Integer#MAX_VALUE] pictures
     public synchronized int advance(Duration duration) {
         if (duration.isNegative()) {
             throw new IllegalArgumentException("advanced by " + duration);
@@ -154,17 +159,28 @@ public final class SyntheticCamera implements Camera {
         if (!(feed.status() instanceof CameraStatus.Active)) {
             return 0;
         }
-        var due = pending + duration.toNanos();
-        var count = (int) Math.min(Integer.MAX_VALUE, due / frameNanos);
-        pending = due % frameNanos;
-        for (var picture = 0; picture < count; picture++) {
+        var next = Math.addExact(elapsedNanos, duration.toNanos());
+        var count = Math.toIntExact(framesAt(next) - framesAt(elapsedNanos));
+        elapsedNanos = next;
+        var taken = 0;
+        while (taken < count && feed.status() instanceof CameraStatus.Active) {
             var slot = pool.next();
-            paint(slot, frames);
-            var planes = pool.written(slot, VideoFrame.ColorMatrix.BT709, false, frames * frameNanos);
+            var pts = timeBase.toNanos(frames);
+            paint(slot, pts);
+            var planes = pool.written(slot, VideoFrame.ColorMatrix.BT709, false, pts);
             frames++;
+            taken++;
             feed.show(planes);
         }
-        return count;
+        return taken;
+    }
+
+    private long framesAt(long nanos) {
+        // Rational.fromNanos narrows without checking, which can wrap at high rates.
+        return BigInteger.valueOf(nanos)
+                .multiply(BigInteger.valueOf(format.rateNumerator()))
+                .divide(BigInteger.valueOf(1_000_000_000L * format.rateDenominator()))
+                .longValueExact();
     }
 
     /// The user let the camera be used: an asking camera becomes active.
@@ -189,16 +205,15 @@ public final class SyntheticCamera implements Camera {
         feed.change(new CameraStatus.Closed());
     }
 
-    /// Paints picture `number` into `slot`: each row copied from the bars' or
-    /// the ramp's, then the square painted over.
-    private void paint(PlanePool.Slot slot, long number) {
+    /// Paints the bars and ramp with the square at the picture's timestamp.
+    private void paint(PlanePool.Slot slot, long pts) {
         var width = format.width();
         var height = format.height();
         var barsBottom = height * 2 / 3;
         var side = Math.max(2, height / 5) & ~1;
         var crossing = CROSSING.toNanos();
         var travel = Math.max(0, width - side);
-        var phase = (double) ((number * frameNanos) % crossing) / crossing;
+        var phase = (double) (pts % crossing) / crossing;
         var left = (int) Math.round(phase * travel) & ~1;
         var top = Math.max(0, (barsBottom - side) / 2) & ~1;
         var right = Math.min(width, left + side);

@@ -10,6 +10,8 @@ package dev.goldberry.mic.source;
 /// Read more: [Microphone](https://goldberry.dev/docs/components/microphone.html).
 public record SampleFormat(int sampleRate, int channels) {
 
+    private static final long NANOS_PER_SECOND = 1_000_000_000L;
+
     /// 48 kHz mono: what a voice is recorded at, and the rate every desktop's
     /// mixer runs at.
     public static final SampleFormat VOICE = new SampleFormat(48_000, 1);
@@ -23,13 +25,21 @@ public record SampleFormat(int sampleRate, int channels) {
         }
     }
 
-    /// How many frames last `nanos` nanoseconds, rounded down.
+    /// The whole frames in `nanos` nanoseconds, truncated toward zero.
     public long framesIn(long nanos) {
-        return Math.multiplyExact(nanos, (long) sampleRate) / 1_000_000_000L;
+        return convert(nanos, NANOS_PER_SECOND, sampleRate);
     }
 
-    /// How long `frames` frames last, in nanoseconds.
+    /// How long `frames` frames last, in nanoseconds truncated toward zero.
+    ///
+    /// @throws ArithmeticException if the nanosecond count cannot fit in a `long`
     public long nanosOf(long frames) {
-        return Math.multiplyExact(frames, 1_000_000_000L) / sampleRate;
+        return convert(frames, sampleRate, NANOS_PER_SECOND);
+    }
+
+    private static long convert(long count, long fromRate, long toRate) {
+        // Only the subsecond remainder needs multiplying before division.
+        var whole = Math.multiplyExact(count / fromRate, toRate);
+        return Math.addExact(whole, count % fromRate * toRate / fromRate);
     }
 }

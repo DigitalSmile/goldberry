@@ -38,4 +38,25 @@ class RecordingSpecTest {
         assertThrows(IllegalArgumentException.class, () -> new SampleFormat(4_000, 1));
         assertThrows(IllegalArgumentException.class, () -> new SampleFormat(48_000, 0));
     }
+
+    @Test
+    @DisplayName("block durations are checked before rounding to frames or narrowing to int")
+    void blockDuration() {
+        var spec = RecordingSpec.voice();
+        var second = Duration.ofSeconds(1);
+        assertEquals(48_000, spec.withBlock(second).blockFrames());
+        assertThrows(IllegalArgumentException.class, () -> spec.withBlock(second.plusNanos(1)));
+        assertThrows(IllegalArgumentException.class, () -> spec.withBlock(Duration.ofSeconds(89_479)));
+        assertThrows(IllegalArgumentException.class, () -> spec.withBlock(Duration.ofSeconds(Long.MAX_VALUE)));
+        assertThrows(IllegalArgumentException.class, () -> spec.withBlock(Duration.ofNanos(1)));
+    }
+
+    @Test
+    @DisplayName("a recording buffer must fit all channels in one sample array")
+    void oversizedBuffer() {
+        var stereo = new SampleFormat(384_000, 2);
+        assertThrows(IllegalArgumentException.class, () -> new RecordingSpec(stereo, 480, Duration.ofHours(1)));
+        assertThrows(
+                IllegalArgumentException.class, () -> new RecordingSpec(SampleFormat.VOICE, 480, Duration.ofHours(60)));
+    }
 }

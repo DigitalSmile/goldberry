@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.nio.FloatBuffer;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 import org.junit.jupiter.api.DisplayName;
@@ -72,6 +73,42 @@ class SyntheticSourceTest {
         for (var index = 0; index < whole.size(); index++) {
             assertArrayEquals(whole.get(index), pieces.get(index), "block " + index);
         }
+    }
+
+    @Test
+    @DisplayName("ten one-millisecond steps deliver the same 441 frames as one ten-millisecond step")
+    void fractionalFrames() throws Exception {
+        var format = new SampleFormat(44_100, 1);
+        var signal = Signal.tone(440, 0.3);
+        var whole = record(new SyntheticSource(format, signal, 441), Duration.ofMillis(10));
+        var pieces = record(
+                new SyntheticSource(format, signal, 441),
+                Collections.nCopies(10, Duration.ofMillis(1)).toArray(Duration[]::new));
+        assertEquals(1, pieces.size());
+        assertArrayEquals(whole.getFirst(), pieces.getFirst());
+    }
+
+    @Test
+    @DisplayName("block timestamps use the total frame count even when a block lasts fractional nanoseconds")
+    void blockTimes() throws Exception {
+        var source = new SyntheticSource(new SampleFormat(44_100, 1), Signal.silence(), 147);
+        var times = new ArrayList<Long>();
+        try (var _ = source.onSamples(block -> times.add(block.nanoTime()))) {
+            assertEquals(441, source.advance(Duration.ofMillis(10)));
+        }
+        assertEquals(List.of(3_333_333L, 6_666_666L, 10_000_000L), times);
+    }
+
+    @Test
+    @DisplayName("a rejected step preserves elapsed time and delivered frames")
+    void negativeStep() {
+        var source = SyntheticSource.of(Signal.silence());
+        assertEquals(0, source.advance(Duration.ofMillis(5)));
+        assertThrows(IllegalArgumentException.class, () -> source.advance(Duration.ofMillis(-5)));
+        assertThrows(ArithmeticException.class, () -> source.advance(Duration.ofNanos(Long.MAX_VALUE)));
+        assertEquals(0, source.position());
+        assertEquals(480, source.advance(Duration.ofMillis(5)));
+        assertEquals(480, source.position());
     }
 
     @Test

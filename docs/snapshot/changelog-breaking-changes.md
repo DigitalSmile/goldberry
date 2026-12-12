@@ -30,3 +30,9 @@
 - A drag that offers an image and files now sends exactly the listed paths
   to file managers. If you relied on an extra temporary PNG alongside other
   files, export the image and include its path in `withFiles`.
+
+- Advance synthetic capture with nonnegative durations. A negative
+  microphone step now throws `IllegalArgumentException`. Split camera
+  advances that would produce more than `Integer.MAX_VALUE` pictures.
+  Set recording blocks to at most one second before rounding, and keep
+  the buffer's total interleaved sample count within `Integer.MAX_VALUE`.

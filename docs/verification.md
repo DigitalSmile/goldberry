@@ -2276,6 +2276,58 @@ markers match the thirteen verified batches. The remaining 62 findings
 match the open ranges. Physical capture devices, other operating systems
 and the sanitizer lane were outside this run.
 
+#### Synthetic capture and time conversion
+
+On 2026-12-12, tested [findings 65–69](ponytail-audit.md#progress) over
+`7b420dff` on Linux x64 with Temurin 25.0.5.1 and Gradle 9.9.3.
+
+```sh
+export JAVA_HOME="$HOME/.sdkman/candidates/java/current"
+export GRADLE_USER_HOME="$PWD/build/audit-fixes/gradle"
+corelib="$PWD/native/libgoldberry/build/native/linux-x64/install/lib/libgoldberry.so"
+media="$PWD/build/ponytail-audit/media/install/lib"
+vector="$PWD/build/ponytail-audit/vector/install/lib"
+./gradlew --offline --no-daemon --no-build-cache --max-workers=4 --continue \
+  -Pgoldberry.skipNative=true -Dgoldberry.native.library=/nonexistent/libgoldberry.so \
+  :optional:mic:test --tests '*SampleFormatTest*' --tests '*SyntheticSourceTest*' \
+  --tests '*RecordingSpecTest*' :optional:camera:test --tests '*SyntheticCameraTest*' \
+  :optional:camera:spotlessJavaCheck :optional:mic:spotlessJavaCheck
+./gradlew --offline --no-daemon --no-build-cache --max-workers=4 --continue \
+  -Pgoldberry.skipNative=true -Dgoldberry.native.library="$corelib" \
+  -Dgoldberry.native.required=true -Pgoldberry.media.libdir="$media" \
+  -Pgoldberry.vector.libdir="$vector" :optional:camera:check :optional:mic:check \
+  :optional:camera:javadoc :optional:mic:javadoc :example:test \
+  --tests 'dev.goldberry.example.capture.*' --tests '*CameraCardTest*' \
+  --tests '*MicrophoneCardTest*' --tests '*UiSoundCoexistenceTest*'
+./gradlew --offline --no-daemon --no-build-cache --max-workers=4 --continue \
+  -Pgoldberry.skipNative=true :build-logic:test --rerun checkMarkdown
+git ls-files -mo --exclude-standard -- optional/camera optional/mic | \
+  grep '\.java$' | xargs python3 tooling/tools/book/guide_links.py
+```
+
+The original code failed five camera cases in an isolated JUnit run and
+six microphone cases under Gradle. The 30 focused tests passed without
+the renderer. They cover stopping from the first picture callback, exact
+30, 60 and 30,000/1,001 fps boundaries, split 44.1 kHz steps, block
+timestamps, invalid durations and long conversions. Spotless caught one
+line wrap in `RecordingSpecTest`, corrected before the full checks.
+
+A separate JDK 25 probe used seed 65 and `BigInteger` arithmetic to
+check 80,040 signed conversion inputs, 24,000 microphone advances and
+7,000 camera advances. Counts and timestamps matched at each step.
+
+The full checks passed 62 Camera and 87 Microphone tests. All 39 selected
+Showcase tests passed, including the capture cards and clip recorders.
+Spotless, PMD, Javadoc and the guide-link scan of eight Java files passed.
+Each module's advisory SpotBugs report listed three warnings about the
+existing use of public objects as locks and could not resolve two JSpecify
+annotations. The runs used synthetic sources, SDL's dummy camera and disk
+audio. Physical devices and other operating systems remain unchecked.
+
+All 454 build-logic tests, `checkMarkdown` and the 19 local links in the
+documentation changes passed. The fourteen verified batches account for
+all 71 completion markers. The remaining 57 findings match the open ranges.
+
 ### Verification documentation consolidation
 
 On 2026-12-06, all 441 build-logic tests passed on JDK 25 with

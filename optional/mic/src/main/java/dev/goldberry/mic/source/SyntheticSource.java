@@ -32,9 +32,7 @@ public final class SyntheticSource implements SampleSource {
     private final float[] block;
     private volatile Signal signal;
     private long position;
-    private long nanoTime;
-    /// Frames owed to the next block by earlier advances.
-    private long pending;
+    private long elapsedNanos;
 
     /// A source of `signal` in `format`, delivered `blockFrames` frames at a
     /// time.
@@ -74,11 +72,17 @@ public final class SyntheticSource implements SampleSource {
     }
 
     /// Delivers the whole blocks `duration` holds, and answers how many frames
-    /// that was. A remainder shorter than a block waits for the next call.
+    /// that was. Even a fraction of a frame carries over to the next call.
+    ///
+    /// @throws IllegalArgumentException if `duration` is negative
+    /// @throws ArithmeticException if total elapsed nanoseconds exceed a `long`
     public synchronized long advance(Duration duration) {
-        var due = format.framesIn(duration.toNanos()) + pending;
-        var whole = due / blockFrames;
-        pending = due % blockFrames;
+        if (duration.isNegative()) {
+            throw new IllegalArgumentException("advanced by " + duration);
+        }
+        var before = format.framesIn(elapsedNanos) / blockFrames;
+        elapsedNanos = Math.addExact(elapsedNanos, duration.toNanos());
+        var whole = format.framesIn(elapsedNanos) / blockFrames - before;
         for (long index = 0; index < whole; index++) {
             deliver();
         }
@@ -94,7 +98,7 @@ public final class SyntheticSource implements SampleSource {
                 block[frame * channels + channel] = value;
             }
         }
-        nanoTime += format.nanosOf(blockFrames);
+        var nanoTime = format.nanosOf(position + blockFrames);
         var view = FloatBuffer.wrap(block).asReadOnlyBuffer();
         var sample = new SampleBlock(view, format, blockFrames, position, nanoTime);
         position += blockFrames;

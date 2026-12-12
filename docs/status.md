@@ -106,6 +106,12 @@ decisions.
   [Subtitle selection](snapshot/adr/0801-subtitle-changes-invalidate-older-work.md) ·
   [Capture status](snapshot/adr/0802-capture-status-listeners-hear-changes-in-order.md) ·
   [Verification](verification.md#captions-capture-notifications-and-decoder-seeking)
+- **Synthetic capture.** Splitting a time step preserves camera pictures,
+  microphone blocks and timestamps. Closing or losing a camera from its
+  callback stops the current advance. Recording block durations are checked
+  before rounding to whole frames.
+  [ADR-0803](snapshot/adr/0803-synthetic-capture-follows-elapsed-time.md) ·
+  [Verification](verification.md#synthetic-capture-and-time-conversion)
 - **TeX formulas.** `goldberry-math` provides `math-view` and inline formulas
   in opt-in Markdown. Showcase's Markdown screen exercises both forms.
   [Guide draft](snapshot/math.md) · [Verification](verification.md#tex-formulas-and-markdown)

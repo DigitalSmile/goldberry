@@ -6,8 +6,8 @@ What this repo does: Goldberry is a Java 25 desktop toolkit for Linux, macOS and
 
 ## Progress
 
-**66 of 128 done · 62 open.** Next up are [findings 65–69](#65-the-synthetic-camera-keeps-taking-pictures-after-closure) on synthetic capture and time conversion.
-Open findings are 65–70, 72–118 and 120–128.
+**71 of 128 done · 57 open.** Next up are [findings 70 and 72–76](#70-the-gpu-uploads-window-pixels-while-the-cpu-still-has-them-mapped) on GPU transfers and native desktop services.
+Open findings are 70, 72–118 and 120–128.
 The descriptions, source locations and original checks below refer to the audited revision.
 Each completed finding carries a **Done** marker. The table links to the regression checks for each batch.
 
@@ -26,6 +26,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 | 50–54, 119 | [Hot reload and drag offers](verification.md#hot-reload-and-drag-offers) |
 | 55–57 | [HTTP ranges and forward-only WAV](verification.md#http-ranges-and-forward-only-wav) |
 | 59–64 | [Captions, capture notifications and decoder seeking](verification.md#captions-capture-notifications-and-decoder-seeking) |
+| 65–69 | [Synthetic capture and time conversion](verification.md#synthetic-capture-and-time-conversion) |
 
 ## Original findings
 
@@ -635,7 +636,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 65. The synthetic camera keeps taking pictures after closure
 
-*Reproduced* · [`SyntheticCamera.java:L147–167`](../optional/camera/src/main/java/dev/goldberry/camera/synthetic/SyntheticCamera.java#L147-L167)
+**Done** · *Reproduced* · [`SyntheticCamera.java:L147–167`](../optional/camera/src/main/java/dev/goldberry/camera/synthetic/SyntheticCamera.java#L147-L167)
 
 - **What this is:** Advancing the test clock can generate several camera pictures at once.
 - **Problem:** The camera checks status only before the loop. At 30 frames per second, closing from the first picture callback still produced three frames over 100 milliseconds.
@@ -644,7 +645,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 66. A 60 Hz test camera misses the last frame
 
-*Reproduced* · [`SyntheticCamera.java:L81`](../optional/camera/src/main/java/dev/goldberry/camera/synthetic/SyntheticCamera.java#L81) · [`SyntheticCamera.java:L157–163`](../optional/camera/src/main/java/dev/goldberry/camera/synthetic/SyntheticCamera.java#L157-L163)
+**Done** · *Reproduced* · [`SyntheticCamera.java:L81`](../optional/camera/src/main/java/dev/goldberry/camera/synthetic/SyntheticCamera.java#L81) · [`SyntheticCamera.java:L157–163`](../optional/camera/src/main/java/dev/goldberry/camera/synthetic/SyntheticCamera.java#L157-L163)
 
 - **What this is:** The camera converts elapsed virtual time into frames.
 - **Problem:** Rounding each frame to 16,666,667 nanoseconds gave 59 frames for exactly one second at 60 frames per second. The existing 30 Hz test rounds the other way.
@@ -653,7 +654,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 67. Splitting a synthetic microphone advance changes the recording
 
-*Reproduced* · [`SyntheticSource.java:L77–100`](../optional/mic/src/main/java/dev/goldberry/mic/source/SyntheticSource.java#L77-L100)
+**Done** · *Reproduced* · [`SyntheticSource.java:L77–100`](../optional/mic/src/main/java/dev/goldberry/mic/source/SyntheticSource.java#L77-L100)
 
 - **What this is:** Advancing virtual time delivers complete blocks and carries the remainder forward.
 - **Problem:** At 44,100 Hz with 441-frame blocks, ten one-millisecond advances delivered zero frames while one ten-millisecond advance delivered 441. Each call drops a fraction of a frame.
@@ -662,7 +663,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 68. A negative microphone advance takes time away from future samples
 
-*Reproduced* · [`SyntheticSource.java:L79–86`](../optional/mic/src/main/java/dev/goldberry/mic/source/SyntheticSource.java#L79-L86)
+**Done** · *Reproduced* · [`SyntheticSource.java:L79–86`](../optional/mic/src/main/java/dev/goldberry/mic/source/SyntheticSource.java#L79-L86)
 
 - **What this is:** The synthetic source returns the count of frames delivered.
 - **Problem:** A negative ten-millisecond step returned −480 frames. A negative five-millisecond step then suppressed the next positive ten-millisecond block.
@@ -671,7 +672,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 69. Large time conversions wrap or fail before validation
 
-*Reproduced* · [`SampleFormat.java:L26–34`](../optional/mic/src/main/java/dev/goldberry/mic/source/SampleFormat.java#L26-L34) · [`RecordingSpec.java:L47–55`](../optional/mic/src/main/java/dev/goldberry/mic/RecordingSpec.java#L47-L55)
+**Done** · *Reproduced* · [`SampleFormat.java:L26–34`](../optional/mic/src/main/java/dev/goldberry/mic/source/SampleFormat.java#L26-L34) · [`RecordingSpec.java:L47–55`](../optional/mic/src/main/java/dev/goldberry/mic/RecordingSpec.java#L47-L55)
 
 - **What this is:** The microphone API converts time to sample counts and limits each block to one second.
 - **Problem:** At 48 kHz, `withBlock(Duration.ofSeconds(89479))` accepted 24,704 frames after narrowing the result. Converting 60 hours threw even though 10,368,000,000 frames fit in a long.

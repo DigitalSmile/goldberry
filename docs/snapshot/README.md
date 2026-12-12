@@ -300,6 +300,15 @@ records its original fragments and destinations.
     [camera](components/capture.md#opening-a-camera) and
     [recording](components/capture.md#recording) status paragraphs in step 37.
 
+54. Move [ADR-0803](adr/0803-synthetic-capture-follows-elapsed-time.md)
+    into `book/src/adr/` under **Media and capture**. Include the
+    [block limits](components/capture.md#recording) in step 37. Merge
+    [Testing without a camera](components/capture.md#testing-without-a-camera)
+    and [Testing without a microphone](components/capture.md#testing-without-a-microphone)
+    into the matching sections in `book/src/components/camera.md` and
+    `book/src/components/microphone.md`. Include the
+    [capture migration](changelog-breaking-changes.md) in `CHANGELOG.md`.
+
 When staging a new widget, include its guide heading, catalogue row and a
 working example. Place upgrade steps in `changelog-breaking-changes.md`.
 See [Preparing a release](../releasing.md#preparing-a-release).
