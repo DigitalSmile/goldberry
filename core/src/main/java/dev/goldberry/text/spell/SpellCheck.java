@@ -160,7 +160,10 @@ public final class SpellCheck implements AutoCloseable {
             try {
                 suggestions = List.copyOf(checker.suggest(word, limit));
             } catch (RuntimeException e) {
-                LOG.warn("the {} checker failed to suggest for \"{}\": {}", checker.locale(), word, e.toString());
+                LOG.warn(
+                        "Spelling suggestions failed for {} ({})",
+                        checker.locale(),
+                        e.getClass().getName());
                 suggestions = List.of();
             }
             var answer = suggestions;
@@ -268,10 +271,9 @@ public final class SpellCheck implements AutoCloseable {
                 if (!reported) {
                     reported = true;
                     LOG.warn(
-                            "the {} checker failed on \"{}\"; its words are not flagged: {}",
+                            "Spell check failed for {} ({})",
                             checker.locale(),
-                            text,
-                            e.toString());
+                            e.getClass().getName());
                 }
             }
         }

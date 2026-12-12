@@ -16,6 +16,7 @@ import java.util.Queue;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 
 import org.jspecify.annotations.Nullable;
@@ -96,7 +97,7 @@ class SpellingMenuTest {
         @DisplayName("on a misspelled word: its suggestions, then Add to dictionary and Ignore")
         void rows() {
             var menu = new SpellingMenu(() -> {});
-            menu.aim(check, "the fox\nthe quikc", 17);
+            menu.aim(check, () -> "the fox\nthe quikc", 17);
 
             var rows = menu.rows(this::replace);
             assertEquals(List.of("quick", "Add to dictionary", "Ignore"), labels(rows));
@@ -110,13 +111,36 @@ class SpellingMenuTest {
         }
 
         @Test
+        @DisplayName("a visible suggestion applies only while the same whole word is at the original range")
+        void staleSuggestion() {
+            var text = new AtomicReference<>("the quikc");
+            var menu = new SpellingMenu(() -> {});
+            menu.aim(check, text::get, 9);
+            var suggestion = menu.rows(this::replace).getFirst();
+
+            text.set("the brown");
+            choose(suggestion);
+            text.set("the quikcly");
+            choose(suggestion);
+            text.set("thexquikc");
+            choose(suggestion);
+            text.set("the");
+            choose(suggestion);
+            assertTrue(replaced.isEmpty());
+
+            text.set("fox quikc!");
+            choose(suggestion);
+            assertEquals(List.of("quick"), with);
+        }
+
+        @Test
         @DisplayName("nothing when the caret is on a known word, or the field does not check")
         void nothing() {
             var menu = new SpellingMenu(() -> {});
 
-            menu.aim(check, "the quick fox", 6);
+            menu.aim(check, () -> "the quick fox", 6);
             assertEquals(List.of(), menu.rows(this::replace));
-            menu.aim(null, "the quikc", 6);
+            menu.aim(null, () -> "the quikc", 6);
             assertEquals(List.of(), menu.rows(this::replace));
         }
 
@@ -124,7 +148,7 @@ class SpellingMenuTest {
         @DisplayName("no suggestions is a row that says so, and cannot be chosen")
         void noSuggestions() {
             var menu = new SpellingMenu(() -> {});
-            menu.aim(check, "zzzzzzzz", 3);
+            menu.aim(check, () -> "zzzzzzzz", 3);
 
             var rows = menu.rows(this::replace);
             assertEquals("No suggestions", labels(rows).getFirst());
@@ -136,11 +160,11 @@ class SpellingMenuTest {
         void addAndIgnore() {
             var personal = SpellCheckers.personal(Locale.US);
             var menu = new SpellingMenu(() -> {});
-            menu.aim(check, "the quikc", 9);
+            menu.aim(check, () -> "the quikc", 9);
             ((Item) menu.rows(this::replace).get(1)).onPress().run();
             assertTrue(personal.contains("quikc"));
 
-            menu.aim(check, "the brwon", 9);
+            menu.aim(check, () -> "the brwon", 9);
             ((Item) menu.rows(this::replace).get(2)).onPress().run();
             assertEquals(List.of(), check.misspellings("the brwon"));
         }
@@ -158,14 +182,19 @@ class SpellingMenuTest {
 
             var redrawn = new AtomicInteger();
             var menu = new SpellingMenu(redrawn::incrementAndGet);
-            menu.aim(queued, "the quikc", 9);
+            var text = new AtomicReference<>("the quikc");
+            menu.aim(queued, text::get, 9);
             assertEquals(
                     "Finding suggestions…", labels(menu.rows(this::replace)).getFirst());
 
+            text.set("the brown");
             drain(background);
             drain(ui);
             assertEquals(1, redrawn.get());
-            assertEquals("quick", labels(menu.rows(this::replace)).getFirst());
+            var rows = menu.rows(this::replace);
+            assertEquals("quick", labels(rows).getFirst());
+            choose(rows.getFirst());
+            assertTrue(replaced.isEmpty());
         }
 
         @Test

@@ -1429,6 +1429,53 @@ All 447 build-logic tests and `checkMarkdown` passed. Spotless identified
 line wrapping in two camera test files. After formatting those files, all
 six modules passed `spotlessJavaCheck`.
 
+#### Field menus, spelling and analytics consent
+
+On 2026-12-12, tested findings 5–9 over `a8f39aef` with the same Linux x64
+JDK, Gradle home and core library as above, Node 22.22.1 and mdBook 0.5.4.
+
+```sh
+./gradlew --offline --no-daemon --no-build-cache --max-workers=4 --continue \
+  -Pgoldberry.skipNative=true -Dgoldberry.native.library="$corelib" \
+  -Pgoldberry.media.libdir="$PWD/build/ponytail-audit/media/install/lib" \
+  -Pgoldberry.vector.libdir="$PWD/build/ponytail-audit/vector/install/lib" \
+  :core:test :widgets:test :example:test :optional:spell:test \
+  :core:spotlessJavaCheck :widgets:spotlessJavaCheck :example:spotlessJavaCheck \
+  :build-logic:test --rerun checkMarkdown
+node --test "site/test/*.test.mjs" "book/test/*.test.mjs"
+python3 tooling/tools/book/guide_links.py
+preview=$(mktemp -d)
+cp -R site/. "$preview/"
+MDBOOK_OUTPUT__HTML__SITE_URL=/docs/ mdbook build book -d "$preview/docs"
+node site/build.mjs "$preview"
+```
+
+Before the fix, `:widgets:test --tests '*TextMenuTest'` showed a saved Cut
+action overwriting the clipboard after the field became read-only. The
+regressions cover Cut and Paste in mounted fields and areas, suggestions
+that arrive before and after edits, and a checker that echoes the input
+in both exceptions.
+
+The first run caught two Java formatting issues. A concurrent build rewrote
+the core JAR during the Showcase tests. All 27 failures were end-of-file
+errors while reading a theme or the bundled font. The rebuilt archive passed
+`unzip -tq core/build/libs/goldberry-core-2026.4-SNAPSHOT.jar`.
+
+The final run passed 6,338 core, 3,390 widget, 1,107 Showcase, 27 spelling
+and 447 build-logic tests. It skipped four popup tests requiring a desktop
+driver and one live microphone test. All three Java formatting checks and
+`checkMarkdown` passed.
+
+All 30 site and book tests passed. The consent tests use fake pages and
+storage to cover failed writes, failed removal, unreadable storage and
+withdrawal in another tab. The assembled landing page, privacy page and
+guide reference the same script. No live analytics requests or deployment
+were needed.
+
+The guide-link checker passed on all ten changed Java files. The full scan
+still reports 79 specification-section citations in unchanged Media sources.
+See [earlier results](#phase-3-host-native-verification).
+
 ### Verification documentation consolidation
 
 On 2026-12-06, all 441 build-logic tests passed on JDK 25 with

@@ -193,6 +193,15 @@ records its original fragments and destinations.
     `book/src/components/camera.md` and [Recording](components/capture.md#recording)
     into `book/src/components/microphone.md` before the respective status tables.
 
+38. Move [ADR-0787](adr/0787-text-menus-recheck-the-current-field.md) into
+    `book/src/adr/` under **Text, documents and spelling**. Merge the
+    [text input](components/forms.md#text-input) and [spelling menu](components/forms.md#the-menu)
+    paragraphs into the matching sections of `book/src/components/forms.md`.
+
+39. Move [ADR-0788](adr/0788-analytics-withdrawal-stops-the-current-counter.md)
+    to `book/src/adr/` and index it alongside ADR-0519 under **Documentation
+    and project governance**.
+
 When staging a new widget, include its guide heading, catalogue row and a
 working example. Place upgrade steps in `changelog-breaking-changes.md`.
 See [Preparing a release](../releasing.md#preparing-a-release).

@@ -2,7 +2,9 @@ package dev.goldberry.widgets.form.edit;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -15,10 +17,15 @@ import org.junit.jupiter.api.Test;
 import dev.goldberry.i18n.Labels;
 import dev.goldberry.input.key.Key;
 import dev.goldberry.input.key.Shortcut;
+import dev.goldberry.widget.ElementTree;
+import dev.goldberry.widget.Widget;
+import dev.goldberry.widgets.TestHost;
+import dev.goldberry.widgets.form.textarea.TextArea;
+import dev.goldberry.widgets.form.textinput.TextInput;
 import dev.goldberry.widgets.menu.Item;
 import dev.goldberry.widgets.menu.Separator;
 
-/// The stock text menu's rows, from a field that is only its four answers.
+/// The stock text menu's rows and the permissions checked when a row is chosen.
 @DisplayName("the stock text menu")
 class TextMenuTest {
 
@@ -76,7 +83,7 @@ class TextMenuTest {
         Labels.reset();
     }
 
-    private static List<Item> items(Field field) {
+    private static List<Item> items(TextCommands field) {
         return TextMenu.menu(field).children().stream()
                 .filter(Item.class::isInstance)
                 .map(Item.class::cast)
@@ -121,6 +128,10 @@ class TextMenuTest {
     @DisplayName("runs the field's own command for each row")
     void runsTheCommands() {
         var field = new Field();
+        field.cut = true;
+        field.copy = true;
+        field.paste = true;
+        field.selectAll = true;
 
         for (var item : items(field)) {
             var press = item.onPress();
@@ -130,6 +141,37 @@ class TextMenuTest {
         }
 
         assertEquals(List.of("cut", "copy", "paste", "select all"), field.ran);
+    }
+
+    @Test
+    @DisplayName("Cut and Paste from an open menu respect a field that has become read-only")
+    void lockedAfterOpening() {
+        var changes = new ArrayList<String>();
+        var input = new TextInput("abc", changes::add);
+        var area = new TextArea("abc", changes::add);
+        checkLocked(input, input.readOnly(true));
+        checkLocked(area, area.readOnly(true));
+        assertEquals(List.of(), changes);
+    }
+
+    private static void checkLocked(Widget editable, Widget locked) {
+        var host = new TestHost();
+        host.clipboard().text("other");
+        var tree = new ElementTree(editable, host);
+        var field = assertInstanceOf(TextCommands.class, tree.root().state().orElseThrow());
+        assertTrue(field.selectAll());
+        var rows = items(field);
+        var cut = rows.getFirst();
+        var paste = rows.get(2);
+        assertFalse(cut.disabled());
+        assertFalse(paste.disabled());
+
+        tree.update(locked);
+        tree.flush();
+        cut.onPress().run();
+        paste.onPress().run();
+        assertEquals("other", host.clipboard().text());
+        tree.unmount();
     }
 
     @Test

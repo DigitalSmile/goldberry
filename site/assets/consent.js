@@ -5,8 +5,8 @@
  * choice is made a banner asks; the choice is kept in localStorage under
  * `gb-consent`, which is the same store for `/` and `/docs/`, so one answer
  * covers the whole site. Accepting loads Yandex Metrika; declining, or taking
- * the consent back later on privacy.html, deletes Metrika's `_ym*` cookies
- * and storage and reloads, so the counter that was running stops.
+ * the consent back later on privacy.html, stops Metrika across open tabs
+ * and deletes its `_ym*` cookies and storage.
  *
  * `VERSION` is part of the stored choice: raise it when what is counted
  * changes, and everybody is asked again.
@@ -26,9 +26,15 @@
   var loaded = false;
   var banner = null;
 
-  function choice() {
+  function storedChoice() {
+    var raw;
     try {
-      var stored = JSON.parse(w.localStorage.getItem(KEY) || "null");
+      raw = w.localStorage.getItem(KEY);
+    } catch (e) {
+      return undefined; // An unreadable store might still hold a grant.
+    }
+    try {
+      var stored = JSON.parse(raw);
       if (stored && stored.version === VERSION && (stored.choice === "granted" || stored.choice === "denied")) {
         return stored.choice;
       }
@@ -38,10 +44,21 @@
 
   function remember(value) {
     try {
-      w.localStorage.setItem(KEY, JSON.stringify({
+      var record = JSON.stringify({
         choice: value, version: VERSION, date: new Date().toISOString().slice(0, 10)
-      }));
+      });
+      w.localStorage.setItem(KEY, record);
+      if (w.localStorage.getItem(KEY) === record) {
+        return true;
+      }
     } catch (e) {}
+    if (value === "denied") {
+      try {
+        w.localStorage.removeItem(KEY);
+        return w.localStorage.getItem(KEY) === null;
+      } catch (e) {}
+    }
+    return false;
   }
 
   /* Yandex Metrika's snippet, as Yandex gives it, run only once consent is given. */
@@ -69,14 +86,16 @@
     if (parent !== host) {
       domains.push("." + parent);
     }
-    (d.cookie || "").split(";").forEach(function (cookie) {
-      var name = cookie.split("=")[0].trim();
-      if (name.indexOf("_ym") === 0) {
-        domains.forEach(function (domain) {
-          d.cookie = name + "=; Max-Age=0; path=/" + (domain ? "; domain=" + domain : "");
-        });
-      }
-    });
+    try {
+      (d.cookie || "").split(";").forEach(function (cookie) {
+        var name = cookie.split("=")[0].trim();
+        if (name.indexOf("_ym") === 0) {
+          domains.forEach(function (domain) {
+            d.cookie = name + "=; Max-Age=0; path=/" + (domain ? "; domain=" + domain : "");
+          });
+        }
+      });
+    } catch (e) {}
     try {
       var keys = [];
       for (var i = 0; i < w.localStorage.length; i++) {
@@ -87,17 +106,36 @@
     } catch (e) {}
   }
 
-  function choose(value) {
+  function stop(safeToReload) {
     var wasCounting = loaded;
-    remember(value);
+    if (loaded) {
+      loaded = false;
+      try {
+        // Cancel a queued init if tag.js is still downloading.
+        if (Array.isArray(w.ym.a)) {
+          w.ym.a.length = 0;
+        }
+        w.ym(COUNTER, "destruct");
+      } catch (e) {}
+    }
+    forget();
+    if (wasCounting && safeToReload) {
+      w.location.reload();
+    }
+  }
+
+  function choose(value) {
+    current = value;
+    var saved = remember(value);
     close();
     if (value === "granted") {
       metrika();
     } else {
-      forget();
-      if (wasCounting) {
-        w.location.reload();
-      }
+      stop(saved);
+    }
+    if (!saved) {
+      open("Your browser could not save this choice. It applies only to this page. " +
+        "Clear site data for goldberry.dev to remove any earlier choice.");
     }
     d.dispatchEvent(new w.CustomEvent("gb-consent", { detail: value }));
   }
@@ -113,17 +151,25 @@
     "#gb-consent button.gb-consent-accept{background:#88C0D0;border-color:#88C0D0;color:#2E3440}" +
     "#gb-consent button:focus-visible{outline:2px solid #EBCB8B;outline-offset:2px}";
 
-  function button(label, className, value) {
+  function button(label, className, action) {
     var b = d.createElement("button");
     b.type = "button";
     b.className = className;
     b.textContent = label;
-    b.addEventListener("click", function () { choose(value); });
+    b.addEventListener("click", action);
     return b;
   }
 
-  function open() {
-    if (banner || !d.body) {
+  function open(notice) {
+    if (!d.body) {
+      d.addEventListener("DOMContentLoaded", function () {
+        if (notice || current === null) {
+          open(notice);
+        }
+      }, { once: true });
+      return;
+    }
+    if (banner) {
       return;
     }
     if (!d.getElementById(BANNER + "-style")) {
@@ -139,6 +185,14 @@
     banner.setAttribute("aria-label", "Cookie consent");
 
     var text = d.createElement("p");
+    if (notice) {
+      text.setAttribute("role", "alert");
+      text.textContent = notice;
+      banner.appendChild(text);
+      banner.appendChild(button("Dismiss", "gb-consent-dismiss", close));
+      d.body.appendChild(banner);
+      return;
+    }
     text.appendChild(d.createTextNode(
       "May goldberry.dev count your visit? With your consent, Yandex Metrika sets cookies and records " +
       "how pages are used, including a replay of the session, so we can see what readers look for. " +
@@ -150,8 +204,8 @@
 
     var actions = d.createElement("div");
     actions.className = "gb-consent-actions";
-    actions.appendChild(button("Decline", "gb-consent-decline", "denied"));
-    actions.appendChild(button("Accept", "gb-consent-accept", "granted"));
+    actions.appendChild(button("Decline", "gb-consent-decline", w.GoldberryConsent.deny));
+    actions.appendChild(button("Accept", "gb-consent-accept", w.GoldberryConsent.grant));
 
     banner.appendChild(text);
     banner.appendChild(actions);
@@ -165,21 +219,32 @@
     }
   }
 
+  var current = storedChoice() || null;
+  w.addEventListener("storage", function (event) {
+    if (event.key !== KEY && event.key !== null) {
+      return;
+    }
+    var value = storedChoice();
+    current = value || null;
+    if (current !== null) {
+      close();
+    }
+    if (loaded && current !== "granted") {
+      stop(value !== undefined);
+    }
+    d.dispatchEvent(new w.CustomEvent("gb-consent", { detail: current }));
+  });
+
   w.GoldberryConsent = {
-    choice: choice,
+    choice: function () { return current; },
     grant: function () { choose("granted"); },
     deny: function () { choose("denied"); },
     open: open
   };
 
-  var current = choice();
   if (current === "granted") {
     metrika();
   } else if (current === null) {
-    if (d.readyState === "loading") {
-      d.addEventListener("DOMContentLoaded", open);
-    } else {
-      open();
-    }
+    open();
   }
 })(window, document);

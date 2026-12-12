@@ -972,7 +972,8 @@ final class RichInputState extends State<RichInput> implements RichInputBox.Inpu
         var current = editor;
         if (current != null) {
             caretToPointer(current, anchor);
-            spellingMenu.aim(spelling.current(), current.text(), current.edit().caret());
+            spellingMenu.aim(
+                    spelling.current(), () -> value().text(), current.edit().caret());
         }
         return open.open(anchor);
     }

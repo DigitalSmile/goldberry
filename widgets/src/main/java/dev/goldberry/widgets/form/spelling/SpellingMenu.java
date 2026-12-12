@@ -3,6 +3,7 @@ package dev.goldberry.widgets.form.spelling;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Supplier;
 
 import org.jspecify.annotations.Nullable;
 
@@ -10,6 +11,7 @@ import dev.goldberry.i18n.Labels;
 import dev.goldberry.i18n.ToolkitLabel;
 import dev.goldberry.text.spell.Misspelling;
 import dev.goldberry.text.spell.SpellCheck;
+import dev.goldberry.text.spell.WordScanner;
 import dev.goldberry.widget.Widget;
 import dev.goldberry.widgets.menu.Item;
 
@@ -17,7 +19,7 @@ import dev.goldberry.widgets.menu.Item;
 /// misspelled word: up to five suggestions, *Add to dictionary* and *Ignore*.
 ///
 /// ```java
-/// spellingMenu.aim(check, text, caret);   // just before the menu opens
+/// spellingMenu.aim(check, () -> edit.text(), caret);   // just before the menu opens
 /// new TextMenu(host, this, () -> spellingMenu.rows(this::replace), List::of);
 /// ```
 ///
@@ -42,7 +44,20 @@ public final class SpellingMenu {
     /// The word the menu is open on, as offsets into the field's whole text,
     /// with what its two last rows do. The rows hold the actions rather than the
     /// check, which the field owns and closes.
-    private record Target(int start, int end, String word, Runnable addToDictionary, Runnable ignore) {}
+    private record Target(
+            int start, int end, String word, Supplier<String> currentText, Runnable addToDictionary, Runnable ignore) {
+
+        boolean unchanged() {
+            var text = currentText.get();
+            if (!text.startsWith(word, start)) {
+                return false;
+            }
+            // A word can have grown at either end while the menu was open.
+            var from = text.lastIndexOf('\n', start - 1) + 1;
+            var expected = new WordScanner.Word(start - from, end - from, word);
+            return WordScanner.words(lineAt(text, from)).contains(expected);
+        }
+    }
 
     private final Runnable refresh;
     private @Nullable Target target;
@@ -53,18 +68,18 @@ public final class SpellingMenu {
         this.refresh = Objects.requireNonNull(refresh, "refresh");
     }
 
-    /// Points the menu at the misspelled word at `offset` of `text`, the
+    /// Points the menu at the misspelled word at `offset` of the field's text, the
     /// word the caret is in or just after, or at nothing when there is none or
-    /// the field does not check.
-    public void aim(@Nullable SpellCheck check, String text, int offset) {
+    /// the field does not check. Read the live text again when a suggestion is chosen.
+    public void aim(@Nullable SpellCheck check, Supplier<String> currentText, int offset) {
         target = null;
         suggestions = null;
+        var text = currentText.get();
         if (check == null || offset < 0 || offset > text.length()) {
             return;
         }
-        var lineStart = offset == 0 ? 0 : text.lastIndexOf('\n', offset - 1) + 1;
-        var newline = text.indexOf('\n', lineStart);
-        var line = text.substring(lineStart, newline < 0 ? text.length() : newline);
+        var lineStart = text.lastIndexOf('\n', offset - 1) + 1;
+        var line = lineAt(text, lineStart);
         Misspelling found = null;
         for (var word : check.misspellings(line)) {
             if (word.holds(offset - lineStart)) {
@@ -80,6 +95,7 @@ public final class SpellingMenu {
                 lineStart + found.start(),
                 lineStart + found.end(),
                 word,
+                currentText,
                 () -> check.addToDictionary(word),
                 () -> check.ignore(word));
         target = aimed;
@@ -89,6 +105,11 @@ public final class SpellingMenu {
                 refresh.run();
             }
         });
+    }
+
+    private static String lineAt(String text, int start) {
+        var newline = text.indexOf('\n', start);
+        return text.substring(start, newline < 0 ? text.length() : newline);
     }
 
     /// Whether the menu is open on a misspelled word.
@@ -112,7 +133,9 @@ public final class SpellingMenu {
         } else {
             for (var suggestion : found) {
                 rows.add(new Item(suggestion, () -> {
-                    var _ = replace.replace(aimed.start(), aimed.end(), suggestion);
+                    if (target == aimed && aimed.unchanged()) {
+                        var _ = replace.replace(aimed.start(), aimed.end(), suggestion);
+                    }
                 }));
             }
         }

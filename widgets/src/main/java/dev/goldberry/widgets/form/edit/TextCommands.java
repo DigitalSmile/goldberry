@@ -5,9 +5,9 @@ package dev.goldberry.widgets.form.edit;
 ///
 /// The same commands the field runs on `Ctrl+X`, `Ctrl+C`, `Ctrl+V` and
 /// `Ctrl+A`, so the menu and the keys cannot disagree about what Cut does in a
-/// password field. Each `can…` is asked when the menu is built, and again when
-/// the clipboard changes while it is open; a command whose `can…` said false is
-/// shown disabled and never run from the menu.
+/// password field. Each `can…` determines whether its row is enabled when the
+/// menu opens or the clipboard changes. The menu checks the answer again
+/// before running the command.
 public interface TextCommands {
 
     /// Whether Cut would remove something: a selection, in a field that takes

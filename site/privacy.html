@@ -39,7 +39,7 @@
 
   <main id="main" class="wrap legal" tabindex="-1">
     <h1>Privacy policy</h1>
-    <p class="legal-date">Last updated: <time datetime="2026-10-02">2 October 2026</time></p>
+    <p class="legal-date">Last updated: <time datetime="2026-12-12">12 December 2026</time></p>
 
     <p>
       This policy covers goldberry.dev: the landing page and the documentation under
@@ -157,8 +157,12 @@
       </div>
     </section>
     <p>
-      Declining after you accepted deletes Metrika's <code>_ym</code> cookies on goldberry.dev and reloads
-      the page, so it stops counting. Cookies on Yandex's own domains can be removed in your browser's
+      Declining stops Metrika on this page and deletes its <code>_ym</code> cookies on goldberry.dev.
+      Other open pages on this site stop counting when your browser tells them the saved consent
+      changed. Pages that were counting reload after the earlier consent is removed.
+      If your browser cannot remove it, this page warns you. Clear site data for goldberry.dev
+      before visiting again, since other pages may still use your earlier choice.
+      Cookies on Yandex's own domains can be removed in your browser's
       settings. You can also block Metrika for every site with Yandex's
       <a href="https://yandex.com/support/metrica/general/opt-out.html" rel="noopener">opt-out add-on</a>.
     </p>
@@ -200,7 +204,7 @@
         status.textContent = choice === "granted"
           ? "You accepted: Yandex Metrika counts your visits."
           : choice === "denied"
-            ? "You declined: nothing is counted."
+            ? "You declined. This page does not count your visit."
             : "You have not chosen yet: nothing is counted until you accept.";
       };
       document.getElementById("consent-grant").addEventListener("click", consent.grant);

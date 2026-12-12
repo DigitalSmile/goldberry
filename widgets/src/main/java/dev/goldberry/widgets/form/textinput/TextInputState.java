@@ -782,7 +782,7 @@ final class TextInputState extends State<TextInput> implements TextEditor, TextC
             menu = new TextMenu(host, this, () -> spellingMenu.rows(this::replaceWord), List::of);
         }
         caretToPointer(anchor);
-        spellingMenu.aim(spelling.current(), edit.text(), edit.caret());
+        spellingMenu.aim(spelling.current(), () -> edit.text(), edit.caret());
         return menu.open(anchor);
     }
 

@@ -163,21 +163,22 @@ public final class TextMenu {
             return new Menu(rows, null);
         }
         return new Menu(
-                row(ToolkitLabel.CUT, Key.X, commands.canCut(), commands::cut),
-                row(ToolkitLabel.COPY, Key.C, commands.canCopy(), commands::copy),
-                row(ToolkitLabel.PASTE, Key.V, commands.canPaste(), commands::paste),
+                row(ToolkitLabel.CUT, Key.X, commands::canCut, commands::cut),
+                row(ToolkitLabel.COPY, Key.C, commands::canCopy, commands::copy),
+                row(ToolkitLabel.PASTE, Key.V, commands::canPaste, commands::paste),
                 new Separator(),
-                row(ToolkitLabel.SELECT_ALL, Key.A, commands.canSelectAll(), commands::selectAll));
+                row(ToolkitLabel.SELECT_ALL, Key.A, commands::canSelectAll, commands::selectAll));
     }
 
-    /// One row. The command's answer is dropped: the field redraws itself, and
-    /// `Menus` closes the menu either way.
-    private static Item row(ToolkitLabel label, Key key, boolean enabled, BooleanSupplier command) {
+    /// Recheck on activation because the field can change while the menu is open.
+    private static Item row(ToolkitLabel label, Key key, BooleanSupplier enabled, Runnable command) {
         return new Item(Labels.text(label), () -> {
-                    var _ = command.getAsBoolean();
+                    if (enabled.getAsBoolean()) {
+                        command.run();
+                    }
                 })
                 .id(label.key())
                 .accelerator(Shortcut.primary(key).toString())
-                .disabled(!enabled);
+                .disabled(!enabled.getAsBoolean());
     }
 }

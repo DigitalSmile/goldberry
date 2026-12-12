@@ -23,6 +23,12 @@ decisions.
   own streams. Microphone listeners get independent sample views.
   [ADR-0786](snapshot/adr/0786-capture-threads-release-their-devices.md) ·
   [Verification](verification.md#december-12-audit)
+- **Field menus and privacy.** Open text menus recheck permissions and
+  spelling targets. Spell checker warnings omit field text. The site and
+  guide stop analytics when a tab withdraws the shared grant.
+  [Menu and spelling decision](snapshot/adr/0787-text-menus-recheck-the-current-field.md) ·
+  [Consent decision](snapshot/adr/0788-analytics-withdrawal-stops-the-current-counter.md) ·
+  [Verification](verification.md#field-menus-spelling-and-analytics-consent)
 - **TeX formulas.** `goldberry-math` provides `math-view` and inline formulas
   in opt-in Markdown. Showcase's Markdown screen exercises both forms.
   [Guide draft](snapshot/math.md) · [Verification](verification.md#tex-formulas-and-markdown)

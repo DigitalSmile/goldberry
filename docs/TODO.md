@@ -6,9 +6,9 @@ Resolved entries move to [Answered](#answered).
 
 ## December 12 audit
 
-Findings 5–57 and 59–128 in `docs/ponytail-audit.md` remain open. Next up
-are stale edit and spelling commands, analytics consent and spelling logs
-(5–9). [First batch](verification.md#december-12-audit)
+Findings 10–57 and 59–128 in `docs/ponytail-audit.md` remain open. The next
+group covers single-instance handoff and file names (10–13).
+[Completed checks](verification.md#december-12-audit)
 
 ## Downstream gaps
 
@@ -107,6 +107,11 @@ out of it is usually worth more than the fact that it is fixed.
   offsets and the numeric tick search. Capture now handles failed camera
   setup, interrupted shutdown, borrowed frames and listener buffer changes.
   [Verification](verification.md#december-12-audit)
+
+- **December 12 audit, findings 5–9.** Rechecked text commands and spelling
+  targets when chosen, removed field text from spelling warnings and handled
+  consent withdrawal across tabs and storage failures.
+  [Verification](verification.md#field-menus-spelling-and-analytics-consent)
 
 - **Gradle plugin publication rehearsal.** Both marker POMs select one
   versioned implementation jar with its sources and Javadoc. The rehearsal

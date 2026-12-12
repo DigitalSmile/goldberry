@@ -43,8 +43,7 @@ class FakeElement {
 }
 
 /** A page with `stored` in localStorage and `cookies` set, after consent.js has run. */
-function page({ stored = {}, cookies = [] } = {}) {
-  const storage = new Map(Object.entries(stored));
+function page({ stored = {}, storage = new Map(Object.entries(stored)), cookies = [] } = {}) {
   const jar = new Map(cookies.map((c) => c.split("=")));
   const deleted = [];
   const document = {
@@ -77,6 +76,9 @@ function page({ stored = {}, cookies = [] } = {}) {
 
   const window = {
     document,
+    listeners: {},
+    addEventListener: document.addEventListener,
+    dispatchEvent: document.dispatchEvent,
     reloaded: 0,
     location: { hostname: "goldberry.dev", href: "https://goldberry.dev/", reload() { window.reloaded++; } },
     localStorage: {
@@ -161,6 +163,98 @@ test("taking consent back deletes Metrika's cookies and storage, keeps the rest,
   assert.equal(p.storage.get("gb-theme"), "dark");
   assert.equal(p.api.choice(), "denied");
   assert.equal(p.window.reloaded, 1, "the counter that was running stops");
+});
+
+test("a failed denial write removes the old grant before reloading", () => {
+  const p = page({ stored: granted });
+  p.window.localStorage.setItem = () => { throw new Error("quota"); };
+  p.api.deny();
+  assert.equal(p.storage.has("gb-consent"), false);
+  assert.equal(p.window.reloaded, 1);
+  assert.equal(page({ storage: p.storage }).tags().length, 0);
+});
+
+test("an unremovable grant stops this counter and reports the failure without reloading", () => {
+  const p = page({ stored: granted, cookies: ["_ym_uid=1"] });
+  const calls = [];
+  p.window.ym = (...args) => calls.push(args);
+  p.window.localStorage.setItem = p.window.localStorage.removeItem = () => {};
+  p.api.deny();
+  assert.deepEqual(calls, [[113266145, "destruct"]]);
+  assert.equal(p.jar.size, 0);
+  assert.equal(p.api.choice(), "denied");
+  assert.equal(p.window.reloaded, 0);
+  const alert = [...p.banner().walk()].find((e) => e.attributes.role === "alert");
+  assert.match(alert.textContent, /could not save/i);
+  p.buttonOf("gb-consent-dismiss").click();
+  assert.equal(p.banner(), null);
+  assert.equal(p.api.choice(), "denied");
+});
+
+test("blocked cookie and consent access still clears available analytics storage", () => {
+  const p = page({ stored: { ...granted, _ym_retryReqs: "{}" } });
+  const body = p.document.body;
+  p.document.body = null;
+  Object.defineProperty(p.document, "cookie", { get() { throw new Error("blocked"); } });
+  p.window.localStorage.getItem = () => { throw new Error("blocked"); };
+  p.api.deny();
+  assert.equal(p.window.reloaded, 0);
+  assert.equal(p.storage.has("_ym_retryReqs"), false);
+  assert.equal(p.api.choice(), "denied");
+  p.document.body = body;
+  p.document.dispatchEvent({ type: "DOMContentLoaded" });
+  assert.ok(p.buttonOf("gb-consent-dismiss"));
+});
+
+test("declining in another tab stops a pending counter without rewriting the choice", () => {
+  const guide = page({ stored: granted });
+  const settings = page({ storage: guide.storage });
+  const change = (key) => guide.window.dispatchEvent({ type: "storage", key });
+  change("gb-consent");
+  assert.equal(guide.window.reloaded, 0);
+  settings.api.deny();
+  change("gb-theme");
+  assert.equal(guide.window.reloaded, 0);
+  const saved = guide.storage.get("gb-consent");
+  let writes = 0;
+  guide.window.localStorage.setItem = () => { writes++; };
+  change("gb-consent");
+  assert.equal(writes, 0);
+  assert.equal(guide.storage.get("gb-consent"), saved);
+  assert.equal(guide.api.choice(), "denied");
+  assert.equal(guide.window.reloaded, 1);
+  assert.deepEqual(Array.from(guide.window.ym.a, (args) => args[1]), ["destruct"]);
+  const next = page({ storage: guide.storage });
+  settings.api.grant();
+  next.window.dispatchEvent({ type: "storage", key: "gb-consent" });
+  assert.equal(next.tags().length, 0, "accepting elsewhere does not start analytics on an open page");
+});
+
+test("clearing storage in another tab revokes the grant", () => {
+  const p = page({ stored: granted });
+  p.storage.clear();
+  p.window.dispatchEvent({ type: "storage", key: null });
+  assert.equal(p.window.reloaded, 1);
+  assert.equal(p.storage.has("gb-consent"), false);
+});
+
+test("a denial in another tab dismisses an unanswered banner", () => {
+  const guide = page();
+  const settings = page({ storage: guide.storage });
+  assert.ok(guide.banner());
+  settings.api.deny();
+  guide.window.dispatchEvent({ type: "storage", key: "gb-consent" });
+  assert.equal(guide.api.choice(), "denied");
+  assert.equal(guide.banner(), null);
+  assert.equal(guide.window.reloaded, 0);
+});
+
+test("unreadable consent after another tab changes it stops counting without risking a reload", () => {
+  const p = page({ stored: granted });
+  p.window.localStorage.getItem = () => { throw new Error("blocked"); };
+  p.window.dispatchEvent({ type: "storage", key: "gb-consent" });
+  assert.equal(p.window.reloaded, 0);
+  assert.deepEqual(Array.from(p.window.ym.a, (args) => args[1]), ["destruct"]);
 });
 
 test("a choice stored under another version asks again", () => {
