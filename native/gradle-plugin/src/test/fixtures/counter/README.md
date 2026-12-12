@@ -1,9 +1,10 @@
 # Goldberry counter
 
-Copy `src` and either the Groovy or Kotlin build and settings scripts into a
-fresh project. Copy the toolkit's Gradle wrapper (`gradlew`, `gradlew.bat`,
-and `gradle/wrapper/`) beside them. Supply the version of Goldberry that
-provides `dev.goldberry.application` and, for a local repository, its path.
+Copy `src`, `gradle.properties` and either the Groovy or Kotlin build and
+settings scripts into a fresh project. Copy the toolkit's Gradle wrapper
+(`gradlew`, `gradlew.bat` and `gradle/wrapper/`) beside them. Supply the version
+of Goldberry that provides `dev.goldberry.application` and, for a local
+repository, its path.
 
 ```sh
 ./gradlew -Pgoldberry.version=<version> -Pgoldberry.repository=<repository> run

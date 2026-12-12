@@ -1,5 +1,22 @@
-// Used only by the dispatchable CI trial. The included build bootstraps Gradle on each host.
+// Build on linux-x64 and restore the same Java inputs on each trial runner.
 import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+
+gradle.beforeProject { p ->
+    // Composite plugin resolution happens before the main build's task exclusions.
+    if (gradle.parent != null && p.name == 'build-logic' &&
+            gradle.parent.startParameter.projectProperties.containsKey('trialSharedJava')) {
+        def pluginJar = p.file('build/libs/build-logic.jar')
+        if (!pluginJar.isFile()) {
+            throw new GradleException('Restore shared-java before running platform tests')
+        }
+        p.pluginManager.withPlugin('groovy-gradle-plugin') {
+            p.configurations.named('runtimeElements') {
+                outgoing.artifacts.clear()
+                outgoing.artifact(pluginJar)
+            }
+        }
+    }
+}
 
 gradle.projectsEvaluated {
     if (gradle.parent != null) return
@@ -24,6 +41,9 @@ gradle.projectsEvaluated {
     root.tasks.register('trialJavaBundle', Zip) {
         archiveFileName = 'shared-java.zip'
         destinationDirectory = root.layout.buildDirectory.dir('ci-trial')
+        def logicLibs = 'tooling/build-logic/build/libs'
+        dependsOn gradle.includedBuild('build-logic').task(':jar')
+        from(root.file("$logicLibs/build-logic.jar")) { into logicLibs }
         def modules = new File(gradle.gradleUserHomeDir, 'caches/modules-2')
         def runtimeJars = [] as Set
         projects.each { p ->

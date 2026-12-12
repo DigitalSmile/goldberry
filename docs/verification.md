@@ -185,15 +185,27 @@ exists on the default branch, choose **Shared Java CI trial → Run workflow**
 in Actions and select the ref. It uses GitHub-hosted machines and uploads the
 rehearsed Maven repository as the `trial-maven` artifact.
 
-Ubuntu builds the ordinary module and fixture JARs, test classes, resources
-and a read-only cache for external test dependencies. A second Ubuntu job
-runs the reflective checks and weaves its own copy for the second suite.
-The four desktop verifiers consume the ordinary bundle. Media, Vector and
-HTML run their existing classifier workflows as controls. The last job checks
-the assembled Java JARs and all sixteen native classifiers against the inputs.
+Each matrix entry occupies one VM. The four jobs start independently.
 
-Local verification on December 12 used JDK 25 and separate producer and
-consumer checkouts. `./gradlew -I .github/scripts/shared-java.gradle
+| VM | Work on that runner |
+|---|---|
+| Linux x64 | Start the x64 native builds, compile and upload the shared Java bundle, run reflective and woven checks in a separate worktree, verify the x64 natives and run both sanitizer suites. After the three peer jobs pass, rehearse Maven publication and verify all sixteen classifiers. |
+| Linux ARM64 | Build all ARM64 natives and run integration, classifier and GPU checks with the shared Java bundle. |
+| macOS ARM64 | Build the Apple Silicon libraries and run integration, classifier, Metal and tray checks with the shared Java bundle. |
+| Windows x64 | Build core and WebView with MSVC, HTML with Visual Studio, and Media and Vector with UCRT64. Run integration, classifier and tray checks with the shared Java bundle. |
+
+Each VM builds the independent core, Media, Vector and HTML projects in
+parallel. On macOS and Windows the core build also produces WebView. Each
+Linux VM runs the manylinux and WebKitGTK builds in two local containers.
+The shared Java archive includes the Gradle conventions JAR, so peers can
+load the build logic along with the precompiled tests. It is available as
+soon as Linux x64 uploads it. Peers can finish their native builds before
+downloading it. A retry reuses the
+run's original Java archive. Each peer uploads its verified native payload
+before exiting. Linux x64 collects those payloads on the same VM.
+
+The initial artifact handoff verification on December 12 used JDK 25 and
+separate producer and consumer checkouts. `./gradlew -I .github/scripts/shared-java.gradle
 trialJavaBundle -Pgoldberry.skipNative=true` produced a 69.3 MiB archive. With
 `-PtrialSharedJava` and the build cache disabled, the restored classes passed
 the Linux layout, WebView and widget golden checks. The module-path Showcase
@@ -205,6 +217,29 @@ build. The packaging step passed all 20 SVG checks and compared the embedded
 binaries in all 16 classifiers with previously built native artifacts,
 including the HTML builds from [Snapshot #120](https://github.com/DigitalSmile/goldberry/actions/runs/48970502633).
 Actionlint 1.7.12 passed the workflow.
+
+The four-runner revision was checked locally on JDK 25 over `a972164e`.
+`trialJavaBundle :build-logic:test` passed, including a test that makes two
+native builds rendezvous and checks that one failing build fails the job.
+On a fresh checkout, the restored plugin JAR and shared classes ran all three
+optional classifier suites without a Gradle Java compilation task. Actionlint,
+ShellCheck and the artifact wait checks passed, including a failed peer
+followed by a partial rerun.
+
+The x64 core, Media, Vector and HTML libraries built in manylinux. WebView
+built in Ubuntu 22.04 using the pinned sources already fetched by the core
+build. ABI, WebView binding, widget goldens, Media decoding and the
+three-frame module-path launch passed. The local Maven rehearsal combined
+those binaries with archived peer artifacts. The byte comparisons passed
+for all 17 Java JARs and all 16 native classifiers.
+
+The native and optional GPU lanes passed on lavapipe. The default sampler
+reproduced the three-level Media pixel difference. The trial runs the Media
+comparison with the documented reference sampler. One reference run still
+failed the staged-frame assertion in `VideoOnGpuTest.stagedPlanes`. The
+restored consumer subsequently passed all 19 cases with each of the archived
+and freshly built native libraries. Watch that assertion in the hosted trial.
+[Media GPU parity](#media-gpu-parity-on-linux)
 
 The hosted trial remains open. Compare elapsed time from the start to the
 last platform verdict and sum job execution minutes on the same revision,
@@ -1519,6 +1554,47 @@ responses. Gradle waited 15 and 30 seconds between attempts. A separate
 HTTP 403 failed after one request. Actionlint 1.7.12, the license check
 for 29 components and Markdown checks passed. The hosted result remains
 open until a run includes the change.
+
+#### Gradle download backoff
+
+On 2026-12-12, verified the repository defaults over `c1dbd84d` on Linux
+x64 with Temurin 25.0.5.1 and Gradle 9.9.3. The main build, standalone
+build logic used by Pages and counter fixture each set
+`systemProp.org.gradle.internal.repository.initial.backoff=15000`.
+The [Shared Java trial](#shared-java-ci-trial) uses the main build's default
+in both its producer and consumer checkouts.
+
+All three configuration checks failed before the change. A loopback Maven
+fixture loaded each root's properties without a command-line override.
+All three retried HTTP 429 after 15 seconds. The main build waited 30
+seconds after a second 429 and recovered. A separate 403 stopped after
+the first request.
+
+```sh
+export JAVA_HOME="$HOME/.sdkman/candidates/java/current"
+./gradlew --offline --no-daemon --no-build-cache --max-workers=2 --continue \
+  -I .github/scripts/shared-java.gradle trialJavaBundle -Pgoldberry.skipNative=true \
+  :build-logic:test --rerun checkMarkdown checkLicenses
+./gradlew -p tooling/build-logic test --rerun --offline --no-daemon --no-build-cache --max-workers=2
+build/ci-trial-check/actionlint .github/workflows/{html,nightly,shared-java-trial}.yml
+bash -n .github/scripts/trial-natives.sh
+```
+
+All 454 build-logic tests passed in both the included and standalone
+builds. The producer built the Java bundle and
+the Markdown and license checks passed. Actionlint 1.7.12 and Bash syntax
+checks passed. In a fresh checkout, the restored bundle ran 36 Linux x64
+tests without compiling Java. These covered layout, WebView, select
+goldens, Markdown and chart properties, and the HTML, Media and Vector
+classifiers. No selected test skipped. Hosted platform checks remain open
+with the trial.
+
+The [plugin consumer tests](#phase-4-hosted-build-verification) used the
+local rehearsal repository and read-only dependency cache. The off-host
+ZIP test exhausted the machine's temporary storage quota on the first run.
+With `java.io.tmpdir` pointed at a workspace directory, 73 plugin tests
+passed, including the Groovy and Kotlin TestKit builds. The opt-in
+GraalVM image rebuild skipped.
 
 ### December 12 audit
 

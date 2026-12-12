@@ -9,214 +9,174 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 defaults:
   run:
     shell: bash
 
 jobs:
-  java:
-    name: Build shared Java artifacts
-    runs-on: ubuntu-24.04
+  platform:
+    name: ${{ matrix.target }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: linux-x64
+            runner: ubuntu-24.04
+          - target: linux-aarch64
+            runner: ubuntu-24.04-arm
+          - target: macos-aarch64
+            runner: macos-15
+          - target: windows-x64
+            runner: windows-2022
+    env:
+      TARGET: ${{ matrix.target }}
+      MACOSX_DEPLOYMENT_TARGET: '14.0'
     steps:
-      - &checkout
-        uses: actions/checkout@v7
-      - &jdk
-        uses: actions/setup-java@v6
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/cache@v6.1.0
+        with:
+          path: build/trial-native/deps/*/*-src
+          key: trial-native-sources-${{ matrix.target }}-${{ hashFiles('gradle/libs.versions.toml', '**/src/main/cmake/**') }}
+      - if: runner.os == 'Linux'
+        name: Start the Linux release builds on this VM
+        run: |
+          mkdir -p build/trial-local build/trial-native/deps
+          mounts=(-v "$PWD:/src:ro" -v "$PWD/build/trial-local:/artifacts" -w /src
+                  -v "$PWD/build/trial-native/deps:/work/deps"
+                  -e TARGET -e TRIAL_WORK=/work -e TRIAL_ARTIFACTS=/artifacts)
+          docker run -d --name manylinux "${mounts[@]}" "quay.io/pypa/manylinux_2_28_$(uname -m)" \
+            bash .github/scripts/trial-natives.sh manylinux
+          docker run -d --name webview "${mounts[@]}" ubuntu:22.04 bash .github/scripts/trial-natives.sh webview
+
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '25'
           check-latest: true
-      - &gradle
-        uses: gradle/actions/setup-gradle@v5
-      - run: ./gradlew -I .github/scripts/shared-java.gradle trialJavaBundle -Pgoldberry.skipNative=true
-      - uses: actions/upload-artifact@v7.0.2
+      - uses: gradle/actions/setup-gradle@v5
+
+      - name: Look for this run's original Java bundle on retry
+        id: existing
+        if: matrix.target == 'linux-x64' && github.run_attempt != '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          id=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=shared-java" \
+            --jq '.artifacts[] | select(.expired == false) | .id')
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+      - if: matrix.target == 'linux-x64' && !steps.existing.outputs.id
+        name: Compile all Java modules and test inputs
+        run: ./gradlew -I .github/scripts/shared-java.gradle trialJavaBundle -Pgoldberry.skipNative=true --max-workers=2
+      - if: matrix.target == 'linux-x64' && !steps.existing.outputs.id
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: shared-java
           path: build/ci-trial/shared-java.zip
+          overwrite: true
           if-no-files-found: error
           compression-level: 0
 
-  java-tests:
-    needs: java
-    runs-on: ubuntu-24.04
-    steps:
-      - *checkout
-      - *jdk
-      - *gradle
-      - &download-java
-        uses: actions/download-artifact@v8.0.2
-        with:
-          name: shared-java
-          path: build/ci-trial
-      - &restore-java
-        name: Restore the Ubuntu classes, resources, JARs and dependency cache
-        run: |
-          jar xf build/ci-trial/shared-java.zip
-          echo "GRADLE_RO_DEP_CACHE=$GITHUB_WORKSPACE/build/ci-trial/dependencies" >> "$GITHUB_ENV"
-      - name: Reflective tests and checks
-        run: ./gradlew -I .github/scripts/shared-java.gradle -PtrialSharedJava -Pgoldberry.skipNative=true build checkLicenses checkMarkdown
-      - name: Woven tests and aggregate coverage
-        run: ./gradlew -I .github/scripts/shared-java.gradle -PtrialSharedJava -Pgoldberry.skipNative=true -Pgoldberry.nativeImage=true test testCodeCoverageReport
-      - uses: actions/upload-artifact@v7.0.2
-        with:
-          name: trial-coverage
-          path: build/reports/jacoco/testCodeCoverageReport
-          if-no-files-found: error
-
-  # Separate jobs give each verifier an edge to its own architecture.
-  linux-x64:
-    runs-on: ubuntu-24.04
-    container: quay.io/pypa/manylinux_2_28_x86_64
-    env: &linux-x64
-      TARGET: linux-x64
-    steps: &linux-native
-      - *checkout
-      - name: Build libgoldberry at the glibc 2.28 floor
-        run: |
-          origin=()
-          for attempt in 1 2 3; do
-            dnf install -y "${origin[@]}" libxml2-devel wayland-devel wayland-protocols-devel \
-              libX11-devel libxcb-devel libXext-devel libXrandr-devel libXcursor-devel \
-              libXi-devel libXfixes-devel libXtst-devel libXScrnSaver-devel libxkbcommon-devel \
-              libxkbfile-devel alsa-lib-devel pulseaudio-libs-devel pipewire-devel \
-              dbus-devel systemd-devel ibus-devel && break
-            [[ "$attempt" -lt 3 ]] || exit 1
-            dnf clean metadata
-            if [[ "$attempt" == 2 ]]; then
-              base=https://repo.almalinux.org/almalinux/$(rpm -E %rhel)
-              for repo in baseos:BaseOS appstream:AppStream powertools:PowerTools; do
-                origin+=("--setopt=${repo%%:*}.mirrorlist=" "--setopt=${repo%%:*}.baseurl=$base/${repo#*:}/$(uname -m)/os/")
-              done
-            fi
-            sleep 30
-          done
-          export PATH="/opt/python/cp312-cp312/bin:$PATH"
-          pip install cmake ninja
-          cmake -S native/libgoldberry/src/main/cmake -B build/native -G Ninja \
-            -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$PWD/build/install" -DGOLDBERRY_TARGET_ID="$TARGET"
-          cmake --build build/native --target install
-          newest=$(objdump -T build/install/lib/libgoldberry.so | grep -o 'GLIBC_[0-9.]*' | sort -V | tail -1)
-          test -n "$newest" && test "$(printf '%s\n' "$newest" GLIBC_2.28 | sort -V | tail -1)" = GLIBC_2.28
-      - uses: actions/upload-artifact@v7.0.2
-        with:
-          name: native-${{ env.TARGET }}
-          path: build/install/lib/libgoldberry.so
-          if-no-files-found: error
-
-  linux-arm:
-    runs-on: ubuntu-24.04-arm
-    container: quay.io/pypa/manylinux_2_28_aarch64
-    env: &linux-arm
-      TARGET: linux-aarch64
-    steps: *linux-native
-
-  webview-x64:
-    runs-on: ubuntu-24.04
-    container: ubuntu:22.04
-    env: *linux-x64
-    steps: &linux-webview
-      - *checkout
-      - name: Build the WebKitGTK 4.1 shim
-        env:
-          DEBIAN_FRONTEND: noninteractive
-        run: |
-          apt-get update
-          apt-get install -y --no-install-recommends ca-certificates git build-essential pkg-config python3-pip \
-            binutils libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxfixes-dev \
-            libxss-dev libxtst-dev libwayland-dev wayland-protocols libdecor-0-dev libxkbcommon-dev \
-            libegl1-mesa-dev libgles2-mesa-dev libasound2-dev libpulse-dev libpipewire-0.3-dev \
-            libdbus-1-dev libudev-dev libibus-1.0-dev libwebkit2gtk-4.1-dev
-          pip3 install cmake ninja
-          cmake -S native/libgoldberry/src/main/cmake -B build/native -G Ninja \
-            -DCMAKE_BUILD_TYPE=Release -DGOLDBERRY_TARGET_ID="$TARGET"
-          cmake --build build/native --target goldberry-webview
-          objdump -p build/native/libgoldberry-webview.so | grep 'NEEDED.*libwebkit2gtk-4.1.so.0'
-      - uses: actions/upload-artifact@v7.0.2
-        with:
-          name: webview-${{ env.TARGET }}
-          path: build/native/libgoldberry-webview.so
-          if-no-files-found: error
-
-  webview-arm:
-    runs-on: ubuntu-24.04-arm
-    container: ubuntu:22.04
-    env: *linux-arm
-    steps: *linux-webview
-
-  macos:
-    runs-on: macos-15
-    env: &macos
-      TARGET: macos-aarch64
-      MACOSX_DEPLOYMENT_TARGET: '14.0'
-    steps: &desktop-native
-      - *checkout
-      - *jdk
-      - *gradle
+      - if: runner.os == 'macOS'
+        run: brew install meson nasm ninja
       - if: runner.os == 'Windows'
         uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: x64
-      - if: runner.os == 'macOS'
-        run: brew install ninja
-      - uses: actions/cache@v6.1.0
+      - if: runner.os == 'Windows'
+        id: msys
+        uses: msys2/setup-msys2@v2
         with:
-          path: native/libgoldberry/.deps/${{ env.TARGET }}/*-src
-          key: natives-sources-${{ env.TARGET }}-${{ hashFiles('gradle/libs.versions.toml') }}
-          restore-keys: natives-sources-${{ env.TARGET }}-
-      - run: ./gradlew :native:libgoldberry:cmakeBuild
-      - name: Collect the core and WebView libraries
+          msystem: UCRT64
+          update: false
+          install: >-
+            make git diffutils mingw-w64-ucrt-x86_64-toolchain mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja mingw-w64-ucrt-x86_64-meson mingw-w64-ucrt-x86_64-nasm
+      - if: runner.os != 'Linux'
+        name: Build core, WebView, Media, Vector and HTML on this runner
+        env:
+          MSYS2_LOCATION: ${{ steps.msys.outputs.msys2-location }}
         run: |
-          lib=native/libgoldberry/build/native/$TARGET/install/lib
-          mkdir native-lib
-          if [[ "$RUNNER_OS" == Windows ]]; then
-            cp "$lib"/{goldberry,goldberry-webview}.dll native-lib/
-          else
-            cp "$lib"/{libgoldberry,libgoldberry-webview}.dylib native-lib/
-            otool -L native-lib/libgoldberry-webview.dylib | grep 'WebKit.framework'
-            for dylib in native-lib/*.dylib; do
-              minos=$(otool -l "$dylib" | awk '/LC_BUILD_VERSION/{build=1} build && $1=="minos"{print $2; build=0}')
-              test "$minos" = "$MACOSX_DEPLOYMENT_TARGET"
-            done
-          fi
-      - uses: actions/upload-artifact@v7.0.2
-        with:
-          name: native-${{ env.TARGET }}
-          path: native-lib/
-          if-no-files-found: error
+          if [[ "$RUNNER_OS" == macOS ]]; then platform=macos; else platform=windows; fi
+          bash .github/scripts/trial-natives.sh "$platform"
 
-  windows:
-    runs-on: windows-2022
-    env: &windows
-      TARGET: windows-x64
-    steps: *desktop-native
-
-  verify-linux-x64:
-    needs: [java, linux-x64, webview-x64]
-    runs-on: ubuntu-24.04
-    env: *linux-x64
-    steps: &verify
-      - *checkout
-      - *jdk
-      - *gradle
-      - *download-java
-      - *restore-java
-      - uses: actions/download-artifact@v8.0.2
-        with:
-          name: native-${{ env.TARGET }}
-          path: native-lib
       - if: runner.os == 'Linux'
-        uses: actions/download-artifact@v8.0.2
-        with:
-          name: webview-${{ env.TARGET }}
-          path: native-lib
-      - if: runner.os == 'Linux'
-        name: Install the Linux runtime
+        name: Install integration test dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-0 mesa-vulkan-drivers vulkan-tools weston
+          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-0 mesa-vulkan-drivers vulkan-tools weston \
+            gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-libav \
+            ninja-build meson nasm
+      - if: matrix.target == 'linux-aarch64'
+        name: Finish the ARM64 native builds
+        run: &finish-linux |
+          failed=0
+          for container in manylinux webview; do
+            code=$(docker wait "$container")
+            if [[ "$code" == 0 ]]; then
+              docker logs --tail 30 "$container"
+            else
+              docker logs "$container"
+              echo "::error::$container exited with $code"
+              failed=1
+            fi
+            docker rm "$container"
+          done
+          exit "$failed"
+
+      - if: matrix.target != 'linux-x64'
+        name: Wait for the shared Java bundle from this run
+        timeout-minutes: 45
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          while true; do
+            ready=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=shared-java" \
+              --jq 'any(.artifacts[]; .expired == false)')
+            [[ "$ready" != true ]] || break
+            failed=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" \
+              --jq 'any(.jobs[]; .name == "linux-x64" and .status == "completed" and .conclusion != "success")')
+            if [[ "$failed" == true ]]; then echo "::error::Linux x64 failed before sharing Java"; exit 1; fi
+            sleep 15
+          done
+      - if: matrix.target != 'linux-x64' || steps.existing.outputs.id
+        uses: actions/download-artifact@v8.0.2
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ github.run_id }}
+          name: shared-java
+          path: build/ci-trial
+      - name: Restore the ordinary Java classes, JARs and dependencies
+        run: |
+          jar xf build/ci-trial/shared-java.zip
+          echo "GRADLE_RO_DEP_CACHE=$GITHUB_WORKSPACE/build/ci-trial/dependencies" >> "$GITHUB_ENV"
+
+      - if: matrix.target == 'linux-x64'
+        name: Run the reflective and woven Java checks in a separate worktree on this VM
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/java-checks" "$GITHUB_SHA"
+          cd "$RUNNER_TEMP/java-checks"
+          jar xf "$GITHUB_WORKSPACE/build/ci-trial/shared-java.zip"
+          flags=(-I .github/scripts/shared-java.gradle -PtrialSharedJava -Pgoldberry.skipNative=true --max-workers=2)
+          ./gradlew "${flags[@]}" build checkLicenses checkMarkdown
+          ./gradlew "${flags[@]}" -Pgoldberry.nativeImage=true test testCodeCoverageReport
+      - if: matrix.target == 'linux-x64'
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: trial-coverage
+          path: ${{ runner.temp }}/java-checks/build/reports/jacoco/testCodeCoverageReport
+          overwrite: true
+          if-no-files-found: error
+      - if: matrix.target == 'linux-x64'
+        name: Finish the x64 native builds
+        run: *finish-linux
       - name: Run the native and renderer suites from the shared Java build
-        timeout-minutes: 30
+        timeout-minutes: 60
         run: |
           case "$RUNNER_OS" in
             Linux) lib=libgoldberry.so ;;
@@ -224,22 +184,33 @@ jobs:
             Windows) lib=goldberry.dll ;;
           esac
           flags=(-I .github/scripts/shared-java.gradle -PtrialSharedJava -Pgoldberry.skipNative=true
-                 "-Pgoldberry.native.library=$GITHUB_WORKSPACE/native-lib/$lib"
+                 "-Pgoldberry.native.library=$GITHUB_WORKSPACE/build/trial-local/native/$TARGET/$lib"
                  -Pgoldberry.native.required=true -Pgoldberry.webview.required=true --no-build-cache)
           if [[ "$RUNNER_OS" != Linux ]]; then flags+=(-Pgoldberry.tray.required=true); fi
           suites=(:native:libgoldberry:test :core:test :widgets:test :optional:html:test :optional:emoji:test
                   :optional:plot:test :optional:math:test :optional:mic:test :optional:camera:test)
-          if [[ "$RUNNER_OS" != Linux ]]; then
-            suites+=(:native:gradle-plugin:test :optional:media:test :optional:vector:test :optional:spell:test :optional:gpu:test)
-          fi
+          if [[ "$RUNNER_OS" != Linux ]]; then suites+=(:optional:gpu:test); fi
           if [[ "$TARGET" != linux-aarch64 ]]; then suites+=(:example:test); fi
           ./gradlew "${flags[@]}" "${suites[@]}"
+          ./gradlew "${flags[@]}" \
+            :optional:media:test :optional:media:testNativesJar :optional:media:testWithoutGpu \
+            :optional:vector:test :optional:vector:testNativesJar :optional:html:testNativesJar \
+            -Pgoldberry.media.required=true -Pgoldberry.platform.required=true -Pgoldberry.vector.required=true \
+            "-Pgoldberry.media.libdir=$GITHUB_WORKSPACE/build/trial-local/media-natives/$TARGET" \
+            "-Pgoldberry.vector.libdir=$GITHUB_WORKSPACE/build/trial-local/vector-natives/$TARGET" \
+            "-Pgoldberry.html.libdir=$GITHUB_WORKSPACE/build/trial-local/html-natives/$TARGET"
           # A Test task with missing test classes can report NO-SOURCE and succeed.
           for suite in native/libgoldberry:dev.goldberry.natives.layout.LayoutVerificationTest \
                        native/libgoldberry:dev.goldberry.natives.webview.WebviewBindingTest \
                        widgets:dev.goldberry.widgets.controls.select.SelectGoldenTest; do
             grep -Eq '<testsuite .*tests="[1-9][0-9]*" skipped="0"' \
               "${suite%%:*}/build/test-results/test/TEST-${suite#*:}.xml"
+          done
+          for suite in media:dev.goldberry.media.ffm.MediaNativesJarTest \
+                       vector:dev.goldberry.vector.thorvg.VectorNativesJarTest \
+                       html:dev.goldberry.html.litehtml.LitehtmlNativeJarTest; do
+            grep -Eq '<testsuite .*tests="[1-9][0-9]*" skipped="0"' \
+              "optional/${suite%%:*}/build/test-results/testNativesJar/TEST-${suite#*:}.xml"
           done
           gpu_flags=()
           if [[ "$RUNNER_OS" == Linux ]]; then
@@ -258,6 +229,13 @@ jobs:
           fi
           if [[ "$RUNNER_OS" != Windows ]]; then
             ./gradlew "${flags[@]}" "${gpu_flags[@]}" :native:libgoldberry:gpuTest :optional:gpu:gpuTest
+            media_env=()
+            if [[ "$RUNNER_OS" == Linux ]]; then
+              # Media's two-level channel tolerance uses lavapipe's reference sampler.
+              media_env=(GALLIVM_PERF=no_aos_sampling MESA_SHADER_CACHE_DISABLE=true)
+            fi
+            env "${media_env[@]}" ./gradlew "${flags[@]}" "${gpu_flags[@]}" :optional:media:gpuTest --rerun \
+              "-Pgoldberry.media.libdir=$GITHUB_WORKSPACE/build/trial-local/media-natives/$TARGET"
           fi
           if [[ "$TARGET" == linux-x64 ]]; then
             export XDG_RUNTIME_DIR="$(mktemp -d)" WAYLAND_DISPLAY=wayland-trial
@@ -270,67 +248,82 @@ jobs:
               -Pgoldberry.example.frames=120 | tee wayland.log
             grep -F 'painted 120 frame(s); exiting' wayland.log
           fi
+
+      - if: matrix.target == 'linux-x64'
+        uses: actions/cache@v6.1.0
+        with:
+          path: optional/media/.deps/linux-x64-asan
+          key: media-deps-linux-x64-asan-${{ hashFiles('gradle/libs.versions.toml', 'optional/media/src/main/cmake/**') }}
+      - if: matrix.target == 'linux-x64'
+        uses: actions/cache@v6.1.0
+        with:
+          path: optional/vector/.deps/linux-x64-asan
+          key: vector-deps-linux-x64-asan-${{ hashFiles('gradle/libs.versions.toml', 'optional/vector/src/main/cmake/**') }}
+      - if: matrix.target == 'linux-x64'
+        name: Run Media and Vector sanitizers on this VM
+        run: |
+          ./gradlew -I .github/scripts/shared-java.gradle -PtrialSharedJava -Pgoldberry.skipNative=true \
+            :optional:media:nativesBuildAsan :optional:media:sanitizerTest \
+            :optional:vector:nativesBuildAsan :optional:vector:sanitizerTest --no-build-cache
+      - if: failure() && runner.os == 'Windows'
+        name: Read Windows application crash events
+        shell: pwsh
+        run: |
+          ./.github/scripts/windows-java-faults.ps1 -SelfTest
+          ./.github/scripts/windows-java-faults.ps1
       - if: failure()
         uses: actions/upload-artifact@v7.0.2
         with:
-          name: trial-failures-${{ env.TARGET }}
+          name: trial-failures-${{ matrix.target }}
+          overwrite: true
           path: |
             **/build/reports/tests
             **/build/golden-failures
             **/build/gpu-test/summary.txt
+            **/build/sanitizer
+            **/hs_err_pid*.log
             weston.log
             wayland.log
           if-no-files-found: ignore
-
-  verify-linux-arm:
-    needs: [java, linux-arm, webview-arm]
-    runs-on: ubuntu-24.04-arm
-    env: *linux-arm
-    steps: *verify
-
-  verify-macos:
-    needs: [java, macos]
-    runs-on: macos-15
-    env: *macos
-    steps: *verify
-
-  verify-windows:
-    needs: [java, windows]
-    runs-on: windows-2022
-    env: *windows
-    steps: *verify
-
-  # Keep the optional classifier and sanitizer lanes as controls for the experiment.
-  media:
-    uses: ./.github/workflows/media.yml
-  vector:
-    uses: ./.github/workflows/vector.yml
-  html:
-    uses: ./.github/workflows/html.yml
-
-  package:
-    name: Rehearse Maven publication
-    needs: [java-tests, verify-linux-x64, verify-linux-arm, verify-macos, verify-windows, media, vector, html]
-    runs-on: ubuntu-24.04
-    steps:
-      - *checkout
-      - *jdk
-      - *gradle
-      - *download-java
-      - *restore-java
-      - uses: actions/download-artifact@v8.0.2
+      - if: matrix.target != 'linux-x64'
+        uses: actions/upload-artifact@v7.0.2
         with:
-          pattern: '{native,webview,media-natives,vector-natives,html-natives}-*'
-          path: downloads
-      - name: Stage the tested classifiers and assemble a local Maven repository
+          name: verified-${{ matrix.target }}
+          path: build/trial-local/
+          overwrite: true
+          if-no-files-found: error
+
+      - if: matrix.target == 'linux-x64'
+        name: Wait for the three peer jobs to pass
+        timeout-minutes: 60
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          for target in linux-x64 linux-aarch64 macos-aarch64 windows-x64; do
-            for family in native media-natives vector-natives html-natives; do
-              mkdir -p "artifacts/$family/$target"
-              cp -R "downloads/$family-$target/." "artifacts/$family/$target/"
-            done
-            if [[ "$target" == linux-* ]]; then cp "downloads/webview-$target/libgoldberry-webview.so" "artifacts/native/$target/"; fi
+          while true; do
+            state=$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?filter=all&per_page=100" \
+              --jq '[.[].jobs[] | select(.name == "linux-aarch64" or .name == "macos-aarch64" or .name == "windows-x64")]
+                    | group_by(.name) | map(max_by([.run_attempt, .id]))
+                    | if any(.[]; .status == "completed" and .conclusion != "success") then "failed"
+                      elif length == 3 and all(.[]; .conclusion == "success") then "ready"
+                      else "waiting" end')
+            case "$state" in
+              ready) break ;;
+              failed) echo "::error::A native runner did not pass"; exit 1 ;;
+            esac
+            sleep 15
           done
+      - if: matrix.target == 'linux-x64'
+        uses: actions/download-artifact@v8.0.2
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ github.run_id }}
+          pattern: verified-*
+          path: artifacts
+          merge-multiple: true
+      - if: matrix.target == 'linux-x64'
+        name: Assemble a local Maven repository from the tested classifiers
+        run: |
+          cp -R build/trial-local/. artifacts/
           flags=(-I .github/scripts/shared-java.gradle -PtrialSharedJava -Pgoldberry.skipNative=true
                  "-Pgoldberry.artifactsDir=$PWD/artifacts/native"
                  "-Pgoldberry.media.artifactsDir=$PWD/artifacts/media-natives"
@@ -342,6 +335,7 @@ jobs:
             -Pgoldberry.vector.required=true "-Pgoldberry.vector.libdir=$PWD/artifacts/vector-natives/linux-x64" --no-build-cache
           ./gradlew "${flags[@]}" publishToMavenLocal "-Dmaven.repo.local=$PWD/build/trial-maven"
       - name: Verify the staged Java JARs and all sixteen native classifiers
+        if: matrix.target == 'linux-x64'
         run: |
           python3 - <<'PY'
           from hashlib import sha256
@@ -369,8 +363,10 @@ jobs:
                                if p.suffix in ('.so', '.dylib', '.dll')}
                   assert originals and originals == binaries, jar
           PY
-      - uses: actions/upload-artifact@v7.0.2
+      - if: matrix.target == 'linux-x64'
+        uses: actions/upload-artifact@v7.0.2
         with:
+          overwrite: true
           name: trial-maven
           path: build/trial-maven/
           if-no-files-found: error

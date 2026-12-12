@@ -12,13 +12,17 @@ HTTP 429 before any tests start.
 
 ## Decision
 
-Use Gradle's existing dependency retries with a 15-second initial backoff
-for HTML classifier verification and Nightly SpotBugs. Keep the setting
-local to those commands. Declare the jqwik API for compilation and its
-engine at test runtime so the build fetches only the modules it uses.
+Set the initial backoff for Gradle's existing dependency retries to 15
+seconds in each build root's `gradle.properties`. The toolkit, standalone
+build logic and counter fixture can each start a Gradle invocation.
+TestKit copies the counter's properties with its settings script.
+
+Declare the jqwik API for test compilation and its engine at test runtime
+so the build fetches only the modules it uses.
 
 ## Alternatives considered
 
+Per-command flags leave new workflows and local builds uncovered.
 Repeating a whole Gradle invocation can rerun failed tests and hide the
 original failure. A cache alone cannot cover a missing artifact.
 

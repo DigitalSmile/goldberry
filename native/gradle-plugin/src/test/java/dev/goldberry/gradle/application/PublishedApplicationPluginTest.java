@@ -484,9 +484,15 @@ class PublishedApplicationPluginTest {
                 .withTestKitDir(gradleUserHome.toFile()).withArguments(arguments);
     }
 
-    private static void stageCounter(Path project, String script) throws IOException {
+    private static Path stageSettings(Path project, String script) throws IOException {
         var fixture = Path.of(requiredProperty("goldberry.consumer.fixture"));
         Files.copy(fixture.resolve("settings." + script), project.resolve("settings." + script));
+        Files.copy(fixture.resolve("gradle.properties"), project.resolve("gradle.properties"));
+        return fixture;
+    }
+
+    private static void stageCounter(Path project, String script) throws IOException {
+        var fixture = stageSettings(project, script);
         Files.copy(fixture.resolve("build." + script), project.resolve("build." + script));
         copyTree(fixture.resolve("src"), project.resolve("src"));
 
@@ -498,8 +504,7 @@ class PublishedApplicationPluginTest {
     }
 
     private static void stageBuild(Path project, String script, String build) throws IOException {
-        var fixture = Path.of(requiredProperty("goldberry.consumer.fixture"));
-        Files.copy(fixture.resolve("settings." + script), project.resolve("settings." + script));
+        stageSettings(project, script);
         Files.writeString(project.resolve("build." + script), build);
         var java = Files.createDirectories(project.resolve("src/main/java"));
         Files.writeString(java.resolve("Simple.java"), """

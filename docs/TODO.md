@@ -13,9 +13,10 @@ and drag offers.
 
 ## Downstream gaps
 
-- **Shared Java CI trial.** Compare time to the last platform check and total
-  runner-minutes with Snapshot on the same revision. Check the four platform
-  reports and the packaged classifiers before deciding whether to adopt it.
+- **Shared Java CI trial.** Confirm the run uses exactly four runner jobs,
+  including the optional libraries, sanitizers and packaging. Compare time
+  to the last platform check and total runner-minutes with Snapshot on the
+  same revision. Check the four reports and the packaged classifiers.
   [Run the trial](verification.md#shared-java-ci-trial)
 - **Gradle and IDE plugins.** Verify portable JVM distributions and host
   executables across the runner matrix. Verify collection from live hosted
@@ -108,10 +109,11 @@ integration is on hold.
 Kept rather than deleted: each is a trap somebody hit, and the reasoning that got
 out of it is usually worth more than the fact that it is fixed.
 
-- **HTML classifier downloads.** The HTML and chart tests use the jqwik
-  API and engine directly. The classifier job waits longer between Gradle
-  download attempts when Maven Central rate-limits a runner.
-  [Checks and hosted follow-up](verification.md#html-classifier-downloads)
+- **Gradle download backoff.** The main build, standalone build logic
+  and counter fixture share the 15-second initial delay. The HTML and
+  chart tests use the jqwik API and engine directly.
+  [Checks](verification.md#gradle-download-backoff) ·
+  [Original classifier failure](verification.md#html-classifier-downloads)
 
 - **December 12 CI.** Addressed the plugin validation failure, the four
   Qodana warnings and the Nightly document benchmark's repeated layout.

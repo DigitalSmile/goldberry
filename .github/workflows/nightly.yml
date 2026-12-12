@@ -125,8 +125,7 @@ jobs:
       # is the deliverable: 146 findings across the project at the time of
       # writing, most of them nullness in packages NullAway cannot see yet.
       - name: SpotBugs
-        # Give Maven Central rate limiting time to clear between Gradle's existing retries.
-        run: ./gradlew spotbugsMain --no-daemon --continue -Dorg.gradle.internal.repository.initial.backoff=15000
+        run: ./gradlew spotbugsMain --no-daemon --continue
 
       - uses: actions/upload-artifact@v7.0.2
         if: always()

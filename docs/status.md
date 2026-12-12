@@ -18,17 +18,18 @@ decisions.
 
 ## Current development
 
-- **Shared Java CI trial.** A GitHub-hosted Ubuntu runner prepares the Java
-  artifacts for four platform verifiers. Each verifier waits for its own
-  native build. [Trial and acceptance criteria](verification.md#shared-java-ci-trial)
+- **Shared Java CI trial.** Four GitHub-hosted runners each build and test
+  their full set of native libraries. Linux x64 also supplies the Java code
+  to all four and rehearses publication. [Trial and acceptance criteria](verification.md#shared-java-ci-trial)
 - **December 12 CI.** The Gradle plugin declares its execution task's
   cache policy and checks hosted executable permissions with named masks.
   The renderer reuses inline formulas across unchanged Markdown frames.
   [Checks and hosted follow-up](verification.md#december-12-ci)
-- **HTML classifier downloads.** The classifier job uses Gradle's longer
-  download backoff. HTML and chart tests no longer resolve the jqwik
-  aggregate or its web and time extensions.
-  [Verification](verification.md#html-classifier-downloads)
+- **Gradle downloads.** All three build roots give artifact repositories
+  15 seconds to recover before the first retry. HTML and chart tests use
+  the jqwik API and engine directly.
+  [ADR-0797](snapshot/adr/0797-gradle-handles-dependency-download-retries.md) ·
+  [Verification](verification.md#gradle-download-backoff)
 - **December 12 audit.** Markdown task edits preserve supplementary characters,
   chart tick searches have a bounded range, and capture threads release their
   own streams. Microphone listeners get independent sample views.

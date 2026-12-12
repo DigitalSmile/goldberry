@@ -7,9 +7,13 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import java.io.IOException;
+import java.io.StringReader;
+import java.util.Properties;
 import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -89,13 +93,14 @@ class PublishWorkflowsTest {
                 () -> assertTrue(text.contains("publishToMavenCentral")));
     }
 
-    @Test
-    @DisplayName("the HTML classifier gives Maven Central time to recover between download attempts")
-    void htmlClassifierBacksOff() {
-        assertTrue(Repository.workflow("html.yml").lines()
-                .map(String::strip)
-                .filter(line -> line.startsWith("./gradlew :optional:html:testNativesJar "))
-                .anyMatch(line -> line.endsWith("-Dorg.gradle.internal.repository.initial.backoff=15000")));
+    @ParameterizedTest
+    @ValueSource(strings = {"gradle.properties", "tooling/build-logic/gradle.properties",
+            "native/gradle-plugin/src/test/fixtures/counter/gradle.properties"})
+    @DisplayName("each Gradle root gives Maven Central time to recover between download attempts")
+    void repositoryBackoff(String path) throws IOException {
+        var properties = new Properties();
+        properties.load(new StringReader(Repository.read(path)));
+        assertEquals("15000", properties.getProperty("systemProp.org.gradle.internal.repository.initial.backoff"), path);
     }
 
     @Test

@@ -57,10 +57,12 @@ tasks.named('test') {
                 'native/*/src/*/java/**/*.java', 'tooling/*/src/*/java/**/*.java',
                 '*/build.gradle', 'optional/*/build.gradle', 'native/*/build.gradle',
                 'tooling/*/build.gradle', 'build.gradle', 'settings.gradle',
-                'tooling/build-logic/settings.gradle', 'tooling/build-logic/src/main/groovy/*.gradle'
+                'tooling/build-logic/settings.gradle', 'tooling/build-logic/src/main/groovy/*.gradle',
+                'gradle.properties', 'tooling/build-logic/gradle.properties',
+                'native/gradle-plugin/src/test/fixtures/counter/gradle.properties'
         exclude '**/build/**'
     }).withPropertyName('sources')
-    ['book/src', 'book/book.toml', 'site', '.github/workflows', 'tooling/config'].each { path ->
+    ['book/src', 'book/book.toml', 'site', '.github/workflows', '.github/scripts/trial-natives.sh', 'tooling/config'].each { path ->
         inputs.files(fileTree(repositoryRoot) { include "${path}/**", path })
                 .withPropertyName(path.replaceAll('[^A-Za-z]', '_'))
                 .withPathSensitivity(PathSensitivity.RELATIVE)
