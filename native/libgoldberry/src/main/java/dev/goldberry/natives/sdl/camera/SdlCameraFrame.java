@@ -97,8 +97,8 @@ public final class SdlCameraFrame implements AutoCloseable {
         if (closed) {
             return;
         }
-        closed = true;
         arena.close();
+        closed = true;
         camera.release(surface);
     }
 

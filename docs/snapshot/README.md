@@ -187,6 +187,12 @@ records its original fragments and destinations.
     Note the version-selection change in ADR-0685 and include the migration
     from [Breaking changes](changelog-breaking-changes.md) in `CHANGELOG.md`.
 
+37. Move [ADR-0786](adr/0786-capture-threads-release-their-devices.md) to
+    `book/src/adr/` and index it under **Media and capture**. Merge
+    [Opening a camera](components/capture.md#opening-a-camera) into
+    `book/src/components/camera.md` and [Recording](components/capture.md#recording)
+    into `book/src/components/microphone.md` before the respective status tables.
+
 When staging a new widget, include its guide heading, catalogue row and a
 working example. Place upgrade steps in `changelog-breaking-changes.md`.
 See [Preparing a release](../releasing.md#preparing-a-release).

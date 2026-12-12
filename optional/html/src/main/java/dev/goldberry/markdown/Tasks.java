@@ -93,10 +93,10 @@ final class Tasks {
         if (codePoint < 0x800) {
             return 2;
         }
-        if (Character.isSurrogate((char) codePoint)) {
-            return 1;
+        if (Character.isSupplementaryCodePoint(codePoint)) {
+            return 4;
         }
-        return codePoint < 0x10000 ? 3 : 4;
+        return Character.isSurrogate((char) codePoint) ? 1 : 3;
     }
 
     /// `markdown` with the `index`th task box flipped, or unchanged when there is no

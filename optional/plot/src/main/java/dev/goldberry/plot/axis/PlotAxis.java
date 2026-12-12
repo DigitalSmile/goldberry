@@ -27,7 +27,7 @@ public record PlotAxis(double min, double max, List<Double> ticks) {
         var lo = min / unit;
         var hi = max / unit;
         if (hi - lo < 1e-6) {
-            // The search indexes tick steps with ints. Use exact endpoints for close values.
+            // Keep very close readings distinct when rounding tick values.
             return new PlotAxis(min, max, List.of(min, max));
         }
         var decimalUnit = BigDecimal.valueOf(unit);

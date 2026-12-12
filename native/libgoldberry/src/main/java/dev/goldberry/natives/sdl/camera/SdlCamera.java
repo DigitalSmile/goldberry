@@ -69,14 +69,14 @@ public final class SdlCamera implements AutoCloseable {
     }
 
     /// Whether the user has let this camera be used.
-    public SdlCameraPermission permission() {
+    public synchronized SdlCameraPermission permission() {
         ensureOpen();
         return SdlCameraPermission.of(calls.getCameraPermissionState().call(camera));
     }
 
     /// The format frames arrive in, after any conversion SDL does; empty
     /// until the camera is approved.
-    public Optional<SdlCameraSpec> format() {
+    public synchronized Optional<SdlCameraSpec> format() {
         ensureOpen();
         try (var arena = Arena.ofConfined()) {
             var spec = arena.allocate(Layouts.SDL_CAMERA_SPEC.layout());
@@ -89,7 +89,7 @@ public final class SdlCamera implements AutoCloseable {
 
     /// The newest frame, or empty when none has arrived since the last one.
     /// Close the frame to hand it back.
-    public Optional<SdlCameraFrame> acquire() {
+    public synchronized Optional<SdlCameraFrame> acquire() {
         ensureOpen();
         try (var arena = Arena.ofConfined()) {
             var timestamp = arena.allocate(JAVA_LONG);
@@ -108,24 +108,25 @@ public final class SdlCamera implements AutoCloseable {
                 calls.releaseCameraFrame().call(camera, surface);
                 return Optional.empty();
             }
-            synchronized (this) {
+            try {
+                var frame = Optional.of(new SdlCameraFrame(
+                        this, surface, pixels, format, width, height, pitch, timestamp.get(JAVA_LONG, 0)));
                 lent++;
+                return frame;
+            } catch (RuntimeException | Error failure) {
+                calls.releaseCameraFrame().call(camera, surface);
+                throw failure;
             }
-            return Optional.of(new SdlCameraFrame(
-                    this, surface, pixels, format, width, height, pitch, timestamp.get(JAVA_LONG, 0)));
         }
     }
 
     /// Hands `surface` back to SDL. Called once per frame by the frame.
-    void release(MemorySegment surface) {
-        synchronized (this) {
-            lent--;
-            if (closed) {
-                // SDL_CloseCamera released every frame still out.
-                return;
-            }
-        }
+    synchronized void release(MemorySegment surface) {
         calls.releaseCameraFrame().call(camera, surface);
+        lent--;
+        if (closed && lent == 0) {
+            closeDevice();
+        }
     }
 
     /// Frames lent and not yet handed back.
@@ -133,21 +134,25 @@ public final class SdlCamera implements AutoCloseable {
         return lent;
     }
 
-    /// Closes the camera, and releases its reference on the subsystem. A frame
-    /// still lent is released with it. Idempotent.
+    /// Stops new acquisitions. The device and subsystem reference are released
+    /// once the last borrowed frame is returned. Idempotent.
     @Override
-    public void close() {
-        synchronized (this) {
-            if (closed) {
-                return;
-            }
-            closed = true;
+    public synchronized void close() {
+        if (closed) {
+            return;
         }
+        closed = true;
+        if (lent == 0) {
+            closeDevice();
+        }
+    }
+
+    private void closeDevice() {
         calls.closeCamera().call(camera);
         Sdl.get().quitSubsystems(List.of(SdlSubsystem.CAMERA));
     }
 
-    private synchronized void ensureOpen() {
+    private void ensureOpen() {
         if (closed) {
             throw new IllegalStateException("camera closed");
         }

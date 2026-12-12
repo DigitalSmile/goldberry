@@ -55,7 +55,6 @@ public final class Recording implements SampleSource, AutoCloseable {
     private volatile RecordingStatus status = new RecordingStatus.Active();
     private volatile @Nullable String lost;
     private volatile boolean stopping;
-    private boolean streamClosed;
     private long position;
 
     Recording(Microphone microphone, RecordingSpec spec, CaptureStream stream, Runnable closed) {
@@ -145,7 +144,7 @@ public final class Recording implements SampleSource, AutoCloseable {
     /// Stops the device, keeping what was recorded. Does nothing unless the
     /// recording is active.
     public synchronized void pause() {
-        if (status instanceof RecordingStatus.Active) {
+        if (!stopping && status instanceof RecordingStatus.Active) {
             stream.pause();
             change(new RecordingStatus.Paused());
         }
@@ -153,29 +152,24 @@ public final class Recording implements SampleSource, AutoCloseable {
 
     /// Starts the device again. Does nothing unless the recording is paused.
     public synchronized void resume() {
-        if (status instanceof RecordingStatus.Paused) {
+        if (!stopping && status instanceof RecordingStatus.Paused) {
             stream.resume();
             change(new RecordingStatus.Active());
         }
     }
 
-    /// Ends the recording and closes its device. Idempotent; a recording that
-    /// was lost stays [RecordingStatus.Lost].
+    /// Requests a stop. The capture thread closes the device after its current
+    /// read or callback returns. A caller outside a callback waits up to five
+    /// seconds unless interrupted. A lost recording stays [RecordingStatus.Lost].
     @Override
     public void close() {
         stopping = true;
         LockSupport.unpark(thread);
-        if (Thread.currentThread() != thread) {
+        if (Thread.currentThread() != thread && !Thread.holdsLock(this)) {
             try {
                 thread.join(TimeUnit.SECONDS.toMillis(5));
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
-            }
-        }
-        synchronized (this) {
-            closeStream();
-            if (!status.isFinal()) {
-                change(new RecordingStatus.Closed());
             }
         }
         closed.run();
@@ -188,33 +182,30 @@ public final class Recording implements SampleSource, AutoCloseable {
     }
 
     private void capture() {
-        while (!stopping) {
-            var reason = lost;
-            if (reason != null) {
-                end(reason);
-                return;
+        try {
+            while (!stopping && lost == null) {
+                if (status instanceof RecordingStatus.Paused) {
+                    LockSupport.parkNanos(blockNanos);
+                    continue;
+                }
+                var frames = stream.read(incoming);
+                if (stopping || lost != null) {
+                    break;
+                }
+                if (!incoming.hasRemaining()) {
+                    deliver();
+                    incoming.clear();
+                } else if (frames == 0) {
+                    LockSupport.parkNanos(blockNanos / 2);
+                }
             }
-            if (status instanceof RecordingStatus.Paused) {
-                LockSupport.parkNanos(blockNanos);
-                continue;
-            }
-            int frames;
-            try {
-                frames = stream.read(incoming);
-            } catch (CaptureLostException e) {
-                end(String.valueOf(e.getMessage()));
-                return;
-            } catch (RuntimeException e) {
-                LOG.warn("reading the microphone failed", e);
-                end("reading the microphone failed: " + e);
-                return;
-            }
-            if (!incoming.hasRemaining()) {
-                deliver();
-                incoming.clear();
-            } else if (frames == 0) {
-                LockSupport.parkNanos(blockNanos / 2);
-            }
+        } catch (CaptureLostException e) {
+            lost = String.valueOf(e.getMessage());
+        } catch (RuntimeException e) {
+            LOG.warn("reading the microphone failed", e);
+            lost = "reading the microphone failed: " + e;
+        } finally {
+            end();
         }
     }
 
@@ -236,18 +227,20 @@ public final class Recording implements SampleSource, AutoCloseable {
         }
     }
 
-    private synchronized void end(String reason) {
-        closeStream();
-        if (!status.isFinal()) {
+    private synchronized void end() {
+        stopping = true;
+        try {
+            stream.close();
+        } catch (RuntimeException e) {
+            LOG.warn("closing the microphone failed", e);
+            lost = "closing the microphone failed: " + e;
+        }
+        var reason = lost;
+        if (reason == null) {
+            change(new RecordingStatus.Closed());
+        } else {
             LOG.info("recording from {} lost: {}", microphone.name(), reason);
             change(new RecordingStatus.Lost(reason));
-        }
-    }
-
-    private void closeStream() {
-        if (!streamClosed) {
-            streamClosed = true;
-            stream.close();
         }
     }
 

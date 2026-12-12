@@ -8,6 +8,7 @@ import java.util.List;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 
 /// Where an axis puts its labels.
 ///
@@ -133,6 +134,19 @@ class TicksTest {
         // And it does not fall back to labelling from zero, which would put the
         // whole series in the last thousandth of the axis.
         assertTrue(labels.min() >= 990, "the axis is about the data: " + labels.min());
+    }
+
+    @Test
+    @Timeout(value = 10, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+    @DisplayName("labels nearby readings even when the starting tick exceeds the integer range")
+    void nearbyLargeReadings() {
+        for (var min : List.of(3e9, -3e9, 5e15)) {
+            var values = Ticks.extended(min, min + 1, 5).values();
+            assertTrue(values.getFirst() <= min && values.getLast() >= min + 1, "axis coverage: " + values);
+            for (var i = 1; i < values.size(); i++) {
+                assertTrue(values.get(i) > values.get(i - 1), "ascending labels: " + values);
+            }
+        }
     }
 
     @Test

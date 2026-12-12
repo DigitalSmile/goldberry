@@ -26,10 +26,18 @@ public record SampleBlock(FloatBuffer samples, SampleFormat format, int frames, 
         if (frames < 0 || position < 0) {
             throw new IllegalArgumentException(frames + " frames at " + position);
         }
-        if (samples.limit() < frames * format.channels()) {
+        var count = (long) frames * format.channels();
+        if (samples.limit() < count) {
             throw new IllegalArgumentException(
                     samples.limit() + " samples cannot hold " + frames + " frames of " + format.channels());
         }
+        samples = samples.slice(0, (int) count);
+    }
+
+    /// A borrowed read-only view with its own position and limit, starting at sample zero.
+    @Override
+    public FloatBuffer samples() {
+        return samples.asReadOnlyBuffer();
     }
 
     /// The sample of `channel` in frame `frame`.

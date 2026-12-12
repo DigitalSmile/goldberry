@@ -51,7 +51,6 @@ final class DeviceCamera implements Camera {
     private final AtomicLong dropped = new AtomicLong();
     private volatile @Nullable String lost;
     private volatile boolean stopping;
-    private boolean streamClosed;
 
     DeviceCamera(CameraInfo info, CameraFormat format, CameraStream stream, Runnable closed) {
         this.info = Objects.requireNonNull(info, "info");
@@ -135,26 +134,33 @@ final class DeviceCamera implements Camera {
                 Thread.currentThread().interrupt();
             }
         }
-        synchronized (this) {
-            closeStream();
-        }
-        feed.change(new CameraStatus.Closed());
         closed.run();
     }
 
     private void capture() {
+        CameraStatus status;
+        try (stream) {
+            status = readFrames();
+        } catch (RuntimeException e) {
+            LOG.warn("camera capture failed", e);
+            status = new CameraStatus.Lost("camera capture failed: " + e);
+        }
+        if (feed.change(status) && !(status instanceof CameraStatus.Closed)) {
+            LOG.info("camera {} ended: {}", info.name(), status);
+        }
+    }
+
+    private CameraStatus readFrames() {
         while (!stopping) {
             var reason = lost;
             if (reason != null) {
-                end(new CameraStatus.Lost(reason));
-                return;
+                return new CameraStatus.Lost(reason);
             }
             CameraStream.Permission permission;
             try {
                 permission = stream.permission();
             } catch (RuntimeException e) {
-                end(new CameraStatus.Lost("asking the camera failed: " + e));
-                return;
+                return new CameraStatus.Lost("asking the camera failed: " + e);
             }
             switch (permission) {
                 case PENDING -> {
@@ -163,30 +169,34 @@ final class DeviceCamera implements Camera {
                     continue;
                 }
                 case DENIED -> {
-                    end(new CameraStatus.Denied());
-                    return;
+                    return new CameraStatus.Denied();
                 }
                 case APPROVED -> feed.change(new CameraStatus.Active());
+            }
+            if (stopping) {
+                break;
             }
             boolean took;
             try {
                 took = stream.take(this::copy);
             } catch (CameraLostException e) {
-                end(new CameraStatus.Lost(String.valueOf(e.getMessage())));
-                return;
+                return new CameraStatus.Lost(String.valueOf(e.getMessage()));
             } catch (RuntimeException e) {
                 LOG.warn("reading the camera failed", e);
-                end(new CameraStatus.Lost("reading the camera failed: " + e));
-                return;
+                return new CameraStatus.Lost("reading the camera failed: " + e);
             }
             if (!took) {
                 LockSupport.parkNanos(idleNanos);
             }
         }
+        return new CameraStatus.Closed();
     }
 
     /// Shows a lent frame: planes copied, Motion JPEG decoded.
     private void copy(LentFrame frame) {
+        if (stopping) {
+            return;
+        }
         var pts = frame.timestampNanos() != 0 ? frame.timestampNanos() : System.nanoTime();
         switch (frame) {
             case Nv12Frame planes -> feed.show(planes(planes).copy(planes, pts));
@@ -227,20 +237,6 @@ final class DeviceCamera implements Camera {
         }
         if (current.givenTables() == 1 && current.decoded() == 1) {
             LOG.debug("camera {} sends no Huffman tables; the standard ones are put in", info.name());
-        }
-    }
-
-    private synchronized void end(CameraStatus status) {
-        closeStream();
-        if (feed.change(status)) {
-            LOG.info("camera {} ended: {}", info.name(), status);
-        }
-    }
-
-    private void closeStream() {
-        if (!streamClosed) {
-            streamClosed = true;
-            stream.close();
         }
     }
 }

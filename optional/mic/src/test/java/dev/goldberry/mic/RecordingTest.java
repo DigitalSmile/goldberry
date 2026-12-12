@@ -3,6 +3,7 @@ package dev.goldberry.mic;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -10,7 +11,9 @@ import java.nio.FloatBuffer;
 import java.time.Duration;
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.LockSupport;
 import java.util.function.BooleanSupplier;
@@ -69,6 +72,29 @@ class RecordingTest {
                     () -> assertEquals(List.of(0L, 4L, 8L), positions),
                     () -> assertEquals(12, recording.position()),
                     () -> assertInstanceOf(RecordingStatus.Active.class, recording.status()));
+        }
+    }
+
+    @Test
+    @DisplayName("changing one listener's view leaves both blocks intact for the next listener and the pull buffer")
+    void independentSampleViews() throws InterruptedException {
+        var backend = new FakeBackend();
+        try (var microphones = new Microphones(backend);
+                var recording = microphones.record(new RecordingSpec(STEREO, 2, RecordingSpec.BUFFER))) {
+            var heard = new CopyOnWriteArrayList<Integer>();
+            var delivered = new CountDownLatch(2);
+            recording.onSamples(block -> block.samples().limit(1).get());
+            recording.onSamples(block -> {
+                heard.add(block.samples().remaining());
+                delivered.countDown();
+            });
+            var samples = ramp(8);
+            backend.opened.getFirst().feed(samples);
+            delivered.await();
+            assertEquals(List.of(4, 4), heard);
+            var into = FloatBuffer.allocate(8);
+            assertEquals(4, recording.read(into));
+            assertArrayEquals(samples, into.array());
         }
     }
 
@@ -163,6 +189,38 @@ class RecordingTest {
             until(() -> recording.status() instanceof RecordingStatus.Closed);
             assertEquals(List.of(0L, 2L), heard);
             assertTrue(backend.opened.getFirst().closed);
+        }
+    }
+
+    @Test
+    @DisplayName("an interrupted close leaves an in-flight read alone until the capture thread finishes it")
+    void interruptedClose() throws InterruptedException {
+        var backend = new FakeBackend();
+        try (var microphones = new Microphones(backend)) {
+            var recording = microphones.record(new RecordingSpec(STEREO, 2, RecordingSpec.BUFFER));
+            var stream = backend.opened.getFirst();
+            var reading = new CountDownLatch(1);
+            var ended = new CountDownLatch(1);
+            recording.onStatus(_ -> ended.countDown());
+            var release = new CompletableFuture<Void>();
+            stream.onRead = () -> {
+                reading.countDown();
+                release.join();
+            };
+            try {
+                reading.await();
+                stream.feed(ramp(4));
+                Thread.currentThread().interrupt();
+                recording.close();
+                assertTrue(Thread.interrupted());
+                assertFalse(stream.closed);
+            } finally {
+                release.complete(null);
+            }
+            ended.await();
+            assertEquals(List.of("resume", "close"), stream.calls);
+            assertEquals(0, recording.position());
+            assertInstanceOf(RecordingStatus.Closed.class, recording.status());
         }
     }
 

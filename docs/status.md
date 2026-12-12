@@ -18,6 +18,11 @@ decisions.
 
 ## Current development
 
+- **December 12 audit.** Markdown task edits preserve supplementary characters,
+  chart tick searches have a bounded range, and capture threads release their
+  own streams. Microphone listeners get independent sample views.
+  [ADR-0786](snapshot/adr/0786-capture-threads-release-their-devices.md) ·
+  [Verification](verification.md#december-12-audit)
 - **TeX formulas.** `goldberry-math` provides `math-view` and inline formulas
   in opt-in Markdown. Showcase's Markdown screen exercises both forms.
   [Guide draft](snapshot/math.md) · [Verification](verification.md#tex-formulas-and-markdown)

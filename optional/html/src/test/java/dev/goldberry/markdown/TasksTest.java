@@ -85,6 +85,16 @@ class TasksTest {
     }
 
     @Test
+    @DisplayName("a supplementary character whose low 16 bits look like a surrogate preserves the task offset")
+    void supplementaryCharacterBeforeTask() {
+        var note = Character.toString(0x1D800) + "\n\n- [ ] keep";
+        var ticked = Markdown.toggleTask(note, 0);
+
+        assertEquals(note.replace("[ ]", "[x]"), ticked);
+        assertEquals(note, Markdown.toggleTask(ticked, 0));
+    }
+
+    @Test
     @DisplayName("counts the boxes and not the bullets between them")
     void skipsOrdinaryItems() {
         // The third *task* is the fourth item. An implementation that counted list

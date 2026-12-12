@@ -4,12 +4,15 @@ import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.LockSupport;
@@ -160,6 +163,20 @@ class CamerasTest {
     }
 
     @Test
+    @DisplayName("release the stream once when the initial permission query fails and keep the original failure")
+    void setupFailure() {
+        backend.devices.add(FakeCameraBackend.camera(1, "Cam", CameraPosition.UNKNOWN, VGA));
+        backend.permissionFailure = new IllegalStateException("permission unavailable");
+        backend.closeFailure = new IllegalStateException("close failed");
+        try (var cameras = new Cameras(backend)) {
+            var failure = assertThrows(IllegalStateException.class, () -> cameras.open(CameraSpec.PREVIEW));
+            assertSame(backend.permissionFailure, failure);
+            assertEquals(List.of(backend.closeFailure), List.of(failure.getSuppressed()));
+            assertEquals(1, backend.opened.getFirst().closes);
+        }
+    }
+
+    @Test
     @DisplayName("ask while the permission is unanswered, and take pictures once it is given")
     void asking() {
         backend.permission = CameraStream.Permission.PENDING;
@@ -187,9 +204,9 @@ class CamerasTest {
             backend.permission = CameraStream.Permission.DENIED;
             backend.raise(new DeviceEvent.Denied(7));
             await(() -> camera.status() instanceof CameraStatus.Denied);
-            await(() -> backend.opened.getFirst().closed);
             camera.close();
             assertAll(
+                    () -> assertEquals(1, backend.opened.getFirst().closes),
                     () -> assertInstanceOf(CameraStatus.Denied.class, camera.status()),
                     () -> assertEquals(List.of(new CameraStatus.Denied()), heard));
         }
@@ -228,6 +245,38 @@ class CamerasTest {
     }
 
     @Test
+    @DisplayName("an interrupted closer leaves the stream open until the capture thread returns its frame")
+    void interruptedClose() throws InterruptedException {
+        backend.devices.add(FakeCameraBackend.camera(1, "Cam", CameraPosition.UNKNOWN, VGA));
+        try (var cameras = new Cameras(backend);
+                var camera = cameras.open(CameraSpec.PREVIEW)) {
+            var stream = backend.opened.getFirst();
+            var reading = new CountDownLatch(1);
+            var release = new CompletableFuture<Void>();
+            var ended = new LinkedBlockingQueue<CameraStatus>();
+            camera.onStatus(ended::add);
+            camera.onPicture(() -> {
+                reading.countDown();
+                release.join();
+            });
+            stream.queue(90);
+            try {
+                reading.await();
+                var closer = Thread.startVirtualThread(camera::close);
+                closer.interrupt();
+                closer.join();
+                assertTrue(closer.isInterrupted());
+                assertEquals(0, stream.closes);
+                assertTrue(ended.isEmpty());
+            } finally {
+                release.complete(null);
+            }
+            assertInstanceOf(CameraStatus.Closed.class, ended.take());
+            assertEquals(1, stream.closes);
+        }
+    }
+
+    @Test
     @DisplayName("close the stream and say Closed when closed, once")
     void close() {
         backend.devices.add(FakeCameraBackend.camera(1, "Cam", CameraPosition.UNKNOWN, VGA));
@@ -238,7 +287,7 @@ class CamerasTest {
             camera.close();
             camera.close();
             assertAll(
-                    () -> assertTrue(backend.opened.getFirst().closed),
+                    () -> assertEquals(1, backend.opened.getFirst().closes),
                     () -> assertEquals(List.of(new CameraStatus.Closed()), heard));
         }
     }

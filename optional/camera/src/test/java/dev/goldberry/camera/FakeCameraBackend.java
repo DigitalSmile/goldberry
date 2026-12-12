@@ -28,6 +28,13 @@ final class FakeCameraBackend implements CameraBackend {
     final List<Stream> opened = new CopyOnWriteArrayList<>();
     final List<Consumer<DeviceEvent>> watchers = new CopyOnWriteArrayList<>();
     volatile CameraStream.Permission permission = CameraStream.Permission.APPROVED;
+
+    @Nullable
+    RuntimeException permissionFailure;
+
+    @Nullable
+    RuntimeException closeFailure;
+
     volatile boolean refuses;
     boolean closed;
 
@@ -73,7 +80,7 @@ final class FakeCameraBackend implements CameraBackend {
         final int id;
         final CameraFormat mode;
         private final Deque<LentFrame> queued = new ArrayDeque<>();
-        volatile boolean closed;
+        volatile int closes;
         volatile @Nullable String fails;
 
         Stream(int id, CameraFormat mode) {
@@ -95,6 +102,9 @@ final class FakeCameraBackend implements CameraBackend {
 
         @Override
         public Permission permission() {
+            if (permissionFailure != null) {
+                throw permissionFailure;
+            }
             return permission;
         }
 
@@ -117,7 +127,10 @@ final class FakeCameraBackend implements CameraBackend {
 
         @Override
         public void close() {
-            closed = true;
+            closes++;
+            if (closeFailure != null) {
+                throw closeFailure;
+            }
         }
     }
 

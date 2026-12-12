@@ -142,9 +142,20 @@ public final class Cameras implements AutoCloseable {
 
     private Camera openIn(CameraInfo camera, CameraFormat mode) {
         try {
-            var stream = backend.open(camera.id(), mode);
             var holder = new DeviceCamera[1];
-            holder[0] = new DeviceCamera(camera, mode, stream, () -> opened.remove(holder[0]));
+            var stream = backend.open(camera.id(), mode);
+            try {
+                holder[0] = new DeviceCamera(camera, mode, stream, () -> opened.remove(holder[0]));
+            } catch (RuntimeException | Error failure) {
+                try {
+                    stream.close();
+                } catch (RuntimeException | Error cleanup) {
+                    if (cleanup != failure) {
+                        failure.addSuppressed(cleanup);
+                    }
+                }
+                throw failure;
+            }
             opened.add(holder[0]);
             known.put(camera.id(), camera);
             return holder[0];

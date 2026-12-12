@@ -4,6 +4,12 @@ Open implementation work and decisions. [Status](status.md) records what
 shipped. [Verification](verification.md) holds open checks and evidence.
 Resolved entries move to [Answered](#answered).
 
+## December 12 audit
+
+Findings 5–57 and 59–128 in `docs/ponytail-audit.md` remain open. Next up
+are stale edit and spelling commands, analytics consent and spelling logs
+(5–9). [First batch](verification.md#december-12-audit)
+
 ## Downstream gaps
 
 - **Gradle and IDE plugins.** Verify portable JVM distributions and host
@@ -96,6 +102,11 @@ integration is on hold.
 
 Kept rather than deleted: each is a trap somebody hit, and the reasoning that got
 out of it is usually worth more than the fact that it is fixed.
+
+- **December 12 audit, findings 1–4 and 58.** Corrected Markdown task
+  offsets and the numeric tick search. Capture now handles failed camera
+  setup, interrupted shutdown, borrowed frames and listener buffer changes.
+  [Verification](verification.md#december-12-audit)
 
 - **Gradle plugin publication rehearsal.** Both marker POMs select one
   versioned implementation jar with its sources and Javadoc. The rehearsal

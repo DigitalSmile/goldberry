@@ -1383,6 +1383,52 @@ this.
 Each result describes the revision or run it names. See [Open verification](#open-verification)
 and the checks above for work still pending.
 
+### December 12 audit
+
+On 2026-12-12, tested the working tree over `5c129ab6` on Linux x64 with
+Temurin 25.0.5.1, Gradle 9.9.3 and the installed Linux libraries. Findings
+1–4 and 58 cover Markdown task edits, numeric tick search and capture.
+
+```sh
+export JAVA_HOME="$HOME/.sdkman/candidates/java/current"
+export GRADLE_USER_HOME="$PWD/build/audit-fixes/gradle"
+corelib="$PWD/native/libgoldberry/build/native/linux-x64/install/lib/libgoldberry.so"
+./gradlew --offline --no-daemon --no-build-cache --max-workers=4 --continue \
+  -Pgoldberry.skipNative=true -Dgoldberry.native.library="$corelib" \
+  :optional:html:test :widgets:test :optional:plot:test
+./gradlew --offline --no-daemon --no-build-cache --max-workers=4 --continue \
+  -Pgoldberry.skipNative=true -Dgoldberry.native.library="$corelib" \
+  -Dgoldberry.native.required=true -Pgoldberry.media.libdir="$PWD/build/ponytail-audit/media/install/lib" \
+  :native:libgoldberry:test :optional:camera:test :optional:mic:test
+./gradlew --offline --no-daemon --no-build-cache --max-workers=4 --continue \
+  -Pgoldberry.skipNative=true -Dgoldberry.native.library="$corelib" \
+  -Dgoldberry.litehtml.probe.library="$PWD/build/litehtml-probe/libgoldberry_litehtml_probe.so" \
+  :optional:html:test :build-logic:test --rerun checkMarkdown \
+  :native:libgoldberry:spotlessJavaCheck :optional:html:spotlessJavaCheck \
+  :optional:camera:spotlessJavaCheck :optional:mic:spotlessJavaCheck \
+  :optional:plot:spotlessJavaCheck :widgets:spotlessJavaCheck
+```
+
+Before the fix, `:optional:html:test --tests 'dev.goldberry.markdown.TasksTest'`
+changed `keep` to ` eep` after U+1D800. The test now checks the exact first
+edit and the round trip. The tick test checks coverage and strictly increasing
+values near ±3 billion and at adjacent doubles. The first run passed 456 HTML,
+3,388 widget and 42 plot tests. Supplying the litehtml probe enabled the 33
+skipped HTML cases and all 489 passed.
+
+All 54 camera and 78 microphone tests passed. Fake streams held a read open
+during interrupted closure. A failed camera permission query released its
+stream once, and changing a listener's buffer left both blocks intact for the
+next listener and the pull buffer. The SDL dummy camera test used two borrowed
+frames and checked the release order. The native suite passed 827 tests and
+skipped 45 platform, display, clipboard, drag, tray and web-view checks.
+Physical capture and hot-plug checks remain in
+[T-05](#downstream-desktop-verification). The native ABI is unchanged.
+
+All 447 build-logic tests and `checkMarkdown` passed. Spotless identified
+line wrapping in two camera test files. After formatting those files, all
+six modules passed `spotlessJavaCheck`.
+
 ### Verification documentation consolidation
 
 On 2026-12-06, all 441 build-logic tests passed on JDK 25 with

@@ -47,8 +47,10 @@ public sealed interface Camera extends PictureSource, AutoCloseable permits Devi
     /// @return what removes the listener
     AutoCloseable onStatus(Consumer<? super CameraStatus> listener);
 
-    /// Stops taking pictures and lets go of the device. Idempotent; a camera
-    /// lost or denied stays so.
+    /// Requests a stop. The capture thread releases the device after its
+    /// current read and callbacks finish. This method can return sooner
+    /// when called from a callback or when the wait times out or is interrupted.
+    /// Closing again is harmless. A camera lost or denied stays so.
     @Override
     void close();
 }

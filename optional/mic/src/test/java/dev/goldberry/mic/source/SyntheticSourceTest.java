@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.FloatBuffer;
 import java.time.Duration;
@@ -100,6 +101,20 @@ class SyntheticSourceTest {
     }
 
     @Test
+    @DisplayName("each block view is read-only and spans exactly the supplied frames from zero")
+    void sampleViews() {
+        var buffer = FloatBuffer.allocate(8).position(2);
+        var block = new SampleBlock(buffer, new SampleFormat(48_000, 2), 2, 0, 0);
+        buffer.limit(1);
+        var view = block.samples();
+        assertTrue(view.isReadOnly());
+        assertEquals(0, view.position());
+        assertEquals(4, view.capacity());
+        view.get();
+        assertEquals(4, block.samples().remaining());
+    }
+
+    @Test
     @DisplayName("refuses a block of no frames, a tone of no frequency, and a block past its buffer")
     void refuses() {
         assertThrows(
@@ -108,5 +123,8 @@ class SyntheticSourceTest {
         assertThrows(
                 IllegalArgumentException.class,
                 () -> new SampleBlock(FloatBuffer.allocate(3), new SampleFormat(48_000, 2), 2, 0, 0));
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new SampleBlock(FloatBuffer.allocate(4), new SampleFormat(48_000, 2), 1 << 30, 0, 0));
     }
 }

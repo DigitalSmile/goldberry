@@ -97,6 +97,7 @@ final class FakeBackend implements CaptureBackend {
         volatile boolean paused = true;
         volatile boolean closed;
         volatile boolean failing;
+        volatile Runnable onRead = () -> {};
         final List<String> calls = new CopyOnWriteArrayList<>();
 
         FakeStream(int device, SampleFormat format, boolean resumeFails) {
@@ -114,6 +115,7 @@ final class FakeBackend implements CaptureBackend {
 
         @Override
         public int read(ByteBuffer into) {
+            onRead.run();
             if (failing) {
                 throw new CaptureLostException("the fake device failed", new IllegalStateException());
             }

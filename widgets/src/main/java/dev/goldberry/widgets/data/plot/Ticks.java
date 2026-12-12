@@ -148,13 +148,12 @@ public final class Ticks {
                             break;
                         }
 
-                        var minStart = (int) (Math.floor(dmax / step) * skip - (count - 1) * skip);
-                        var maxStart = (int) (Math.ceil(dmin / step) * skip);
-                        if (minStart > maxStart) {
-                            continue;
-                        }
-                        for (var start = minStart; start <= maxStart; start++) {
-                            var min = start * step / skip;
+                        var minStart = Math.floor(dmax / step) * skip - (count - 1) * skip;
+                        var maxStart = Math.ceil(dmin / step) * skip;
+                        // A large start can overflow an int or be too large for adding one to change a double.
+                        var lastOffset = Math.min(maxStart - minStart, count * skip);
+                        for (var offset = 0; offset <= lastOffset; offset++) {
+                            var min = (minStart + offset) * step / skip;
                             var max = min + step * (count - 1);
                             var score = SIMPLICITY * simplicity(index, skip, min, max, step)
                                     + COVERAGE * coverage(dmin, dmax, min, max)
@@ -170,10 +169,12 @@ public final class Ticks {
             }
         }
 
-        // Only reachable for a range so extreme that every candidate scored
-        // below the floor -- 1e-300 to 1e300, say. The naive answer is the right
-        // fallback precisely because it is unconditional.
-        return best != null ? best : naive(dmin, dmax, target);
+        var labels = best != null ? best : naive(dmin, dmax, target);
+        // Use the readings themselves when rounding would collapse adjacent labels.
+        if (labels.count() < 2 || labels.step() < Math.max(Math.ulp(labels.min()), Math.ulp(labels.max()))) {
+            return new Labelling(dmin, dmax, dmax - dmin, 2);
+        }
+        return labels;
     }
 
     /// Whether the step is a preferred number, less the skip, plus a point for
