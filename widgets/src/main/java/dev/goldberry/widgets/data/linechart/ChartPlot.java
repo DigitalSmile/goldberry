@@ -4,8 +4,10 @@ import java.util.List;
 
 import org.jspecify.annotations.Nullable;
 
+import dev.goldberry.bind.Subscription;
 import dev.goldberry.widget.State;
 import dev.goldberry.widget.Widget;
+import dev.goldberry.widgets.data.CrosshairGroup;
 import dev.goldberry.widgets.data.Series;
 import dev.goldberry.widgets.data.linechart.geometry.PaintedGeometry;
 
@@ -95,7 +97,7 @@ public record ChartPlot(
     }
 
     /// The hovered point, and the geometry the pointer resolves it against.
-    static final class ChartPlotState extends State<ChartPlot> {
+    static final class ChartPlotState extends State<ChartPlot> implements Runnable {
 
         /// Which point the pointer is over, or -1 for none — which is also what
         /// a chart nobody has pointed at reads, so a golden image is the chart
@@ -103,11 +105,11 @@ public record ChartPlot(
         private int hovered = -1;
 
         /// The group's registration, while there is one.
-        private dev.goldberry.bind.@Nullable Subscription linked;
+        private @Nullable Subscription linked;
 
         /// The group this state is currently registered with, so a rebuild that
         /// changes it re-registers rather than listening to the old one for ever.
-        private dev.goldberry.widgets.data.@Nullable CrosshairGroup group;
+        private @Nullable CrosshairGroup group;
 
         @Override
         protected void initState() {
@@ -140,10 +142,17 @@ public record ChartPlot(
                 linked.close();
                 linked = null;
             }
+            hovered = -1;
             group = widget().options().crosshair();
             if (group != null) {
-                linked = group.subscribe(() -> setState(() -> {}));
+                linked = group.subscribe(this);
             }
+        }
+
+        /// Another chart took the readout, or the application moved the marker.
+        @Override
+        public void run() {
+            setState(() -> hovered = -1);
         }
 
         /// Where the painter leaves the geometry the pointer needs. Owned by the
@@ -186,7 +195,7 @@ public record ChartPlot(
             // Told after this state's own field moves, so the group's
             // notification finds a chart that already knows where its pointer is.
             if (group != null) {
-                group.hover(index);
+                group.hover(index, this);
             }
             return true;
         }
@@ -211,10 +220,11 @@ public record ChartPlot(
             if (points == 0) {
                 return false;
             }
-            if (hovered < 0) {
+            var current = group == null ? hovered : group.hovered();
+            if (current < 0) {
                 return hover(direction > 0 ? 0 : points - 1);
             }
-            return hover(Math.max(0, Math.min(points - 1, hovered + direction)));
+            return hover(Math.clamp((long) current + direction, 0, points - 1));
         }
     }
 }

@@ -5,20 +5,27 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
 import java.lang.module.ModuleFinder;
+import java.lang.module.ModuleReader;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Optional;
 import java.util.Properties;
+import java.util.UUID;
 import java.util.jar.Attributes;
 import java.util.jar.JarEntry;
 import java.util.jar.JarOutputStream;
 import java.util.jar.Manifest;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -42,6 +49,59 @@ class ClassifierJarTest {
     private static final String LIBRARY = "dev/goldberry/natives/linux-x64/libgoldberry.so";
 
     private static final byte[] CONTENT = "not really a library".getBytes(StandardCharsets.UTF_8);
+
+    @Test
+    void failedExtractionRemovesPartialLibraryAndDirectory() throws IOException {
+        var prefix = "goldberry-test-" + UUID.randomUUID();
+        var failure = new IOException("failed midway");
+        var source = new InputStream() {
+            private boolean first = true;
+
+            @Override
+            public int read() throws IOException {
+                if (!first) {
+                    throw failure;
+                }
+                first = false;
+                return 1;
+            }
+        };
+        assertSame(failure, assertThrows(IOException.class, () -> ClassifierJar.extract(source, prefix, "lib.so")));
+        try (var paths = Files.newDirectoryStream(Path.of(System.getProperty("java.io.tmpdir")), prefix + "*")) {
+            assertFalse(paths.iterator().hasNext());
+        }
+    }
+
+    @Test
+    void extractionRequiresAFileInsideTheTemporaryDirectory() {
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> ClassifierJar.extract(InputStream.nullInputStream(), "goldberry-test", "../lib.so"));
+    }
+
+    @Test
+    void failedReadClosesTheReaderAndPreservesTheReadFailure() {
+        var failure = new IOException("failed to read");
+        var cleanup = new IOException("failed to close");
+        var reader = new ModuleReader() {
+            @Override
+            public Optional<URI> find(String name) throws IOException {
+                throw failure;
+            }
+
+            @Override
+            public Stream<String> list() {
+                return Stream.empty();
+            }
+
+            @Override
+            public void close() throws IOException {
+                throw cleanup;
+            }
+        };
+        assertSame(failure, assertThrows(IOException.class, () -> ClassifierJar.fromReader(reader, LIBRARY)));
+        assertArrayEquals(new Throwable[] {cleanup}, failure.getSuppressed());
+    }
 
     @ParameterizedTest
     @CsvSource({

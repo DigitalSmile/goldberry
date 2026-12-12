@@ -124,6 +124,14 @@ class TimeAxisTest {
     }
 
     @Test
+    void surplusTimestampsDoNotExtendTheAxis() {
+        var times = new ArrayList<>(evenly());
+        var expected = pixels(chart().times(times, UTC));
+        times.add(times.getLast().plusSeconds(90_000));
+        assertArrayEquals(expected, pixels(chart().times(times, UTC)));
+    }
+
+    @Test
     @DisplayName("a bar chart keeps its bands")
     void barsAreCategorical() {
         // A bar has a width and sits *in* a band; bands of unequal width are a

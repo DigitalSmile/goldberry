@@ -8,7 +8,6 @@ import java.lang.foreign.SymbolLookup;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.Optional;
 
 import org.slf4j.Logger;
@@ -159,19 +158,9 @@ public final class NativeLibrary {
             if (in == null) {
                 throw new UnsatisfiedLinkError(missingMessage(platform, resource));
             }
-            // A shared library must be a real file to be dlopen-ed; it cannot be
-            // loaded from inside a jar.
-            var target = Files.createTempDirectory("goldberry-natives").resolve(platform.libraryFileName());
-            LOG.debug("unpacking {} to {}", resource, target);
             Startup.mark("unpacking libgoldberry from the classifier jar");
-            Files.copy(in, target, StandardCopyOption.REPLACE_EXISTING);
-            // The directory **before** the file it contains, because
-            // `deleteOnExit` runs its queue in reverse order of registration --
-            // so registering the file first means the directory is attempted
-            // first, fails because it is not empty, and is left behind. An empty
-            // directory per run is not much, and it is per run forever.
-            target.getParent().toFile().deleteOnExit();
-            target.toFile().deleteOnExit();
+            var target = ClassifierJar.extract(in, "goldberry-natives", platform.libraryFileName());
+            LOG.debug("unpacked {} to {}", resource, target);
             return target;
         } catch (IOException e) {
             throw new UncheckedIOException("Failed to unpack " + resource, e);

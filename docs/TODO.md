@@ -4,12 +4,6 @@ Open implementation work and decisions. [Status](status.md) records what
 shipped. [Verification](verification.md) holds open checks and evidence.
 Resolved entries move to [Answered](#answered).
 
-## December 12 audit
-
-The [audit tracker](ponytail-audit.md#progress) lists the open findings and
-completed batches. Next are findings 83–90 on charts and scrolling.
-[Completed checks](verification.md#window-ownership-resizes-clipboard-and-directions)
-
 ## Downstream gaps
 
 - **Shared Java CI trial.** Confirm the run uses exactly four runner jobs,
@@ -209,6 +203,12 @@ out of it is usually worth more than the fact that it is fixed.
   offers leave the old contents intact. Empty writes clear the clipboard.
   Nonzero 3D directions normalise across the full float range.
   [Verification](verification.md#window-ownership-resizes-clipboard-and-directions)
+
+- **December 12 audit, findings 83–118 and 120–128.** Closed the last
+  45 findings across charts, lists, parsers, images, playback, timers,
+  native resources, file writes, forms and build tools.
+  [All 128 findings](ponytail-audit.md#progress) ·
+  [Verification](verification.md#remaining-december-12-audit-findings)
 
 - **Gradle plugin publication rehearsal.** Both marker POMs select one
   versioned implementation jar with its sources and Javadoc. The rehearsal

@@ -4,6 +4,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -23,6 +26,19 @@ import dev.goldberry.natives.webview.calls.WebviewCalls;
 /// because nothing made the web view required anywhere.
 @DisplayName("libgoldberry-webview")
 class WebviewBindingTest {
+
+    @Test
+    void cancellationRemovesBothCookieRegistrationsBeforePageClose() throws InterruptedException {
+        var page = ConcurrentHashMap.<Long>newKeySet();
+        var pending = new ConcurrentHashMap<Long, CompletableFuture<Integer>>();
+        var answer = Webview.startCookieRequest(page, pending, _ -> 0, "unsupported");
+        assertEquals(1, page.size());
+        assertEquals(page, pending.keySet());
+        Thread.startVirtualThread(() -> answer.cancel(false)).join();
+        assertTrue(answer.isCancelled());
+        assertTrue(page.isEmpty());
+        assertTrue(pending.isEmpty());
+    }
 
     @Test
     @DisplayName("loads and binds every call, where this build has it")

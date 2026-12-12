@@ -6,6 +6,10 @@ import java.util.Objects;
 
 /// A number as CLDR's plural rules see it: not a value but a written number,
 /// because `1` and `1.0` are in different categories in many languages.
+/// The absolute integer part and each fraction operand must fit in a signed
+/// `long`. The factories throw [ArithmeticException] outside this range.
+///
+/// Read more: [Text](https://goldberry.dev/docs/guide/text.html).
 ///
 /// @param n the absolute value
 /// @param i the integer digits of `n`
@@ -17,8 +21,10 @@ import java.util.Objects;
 public record PluralOperands(double n, long i, int v, int w, long f, long t, int e) {
 
     /// A whole number.
+    ///
+    /// @throws ArithmeticException for [Long#MIN_VALUE], whose magnitude exceeds [Long#MAX_VALUE]
     public static PluralOperands of(long value) {
-        var absolute = Math.abs(value);
+        var absolute = Math.absExact(value);
         return new PluralOperands(absolute, absolute, 0, 0, 0, 0, 0);
     }
 

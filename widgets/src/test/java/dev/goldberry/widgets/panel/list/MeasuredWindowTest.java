@@ -6,12 +6,47 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
 import java.util.function.Function;
+import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.Test;
 
 import dev.goldberry.widgets.panel.list.measure.MeasuredWindow;
 
 class MeasuredWindowTest {
+
+    @Test
+    void changedHeaderEstimatesMoveEveryUnmeasuredHeaderAboveTheReader() {
+        var window = new MeasuredWindow();
+        window.sync(List.of("a", "b", "c"), Function.identity(), 20, Function.identity());
+        window.jumpTo(2, 60);
+        assertEquals(20, window.measuredLead("a", 30));
+        assertEquals(100, window.tops()[2]);
+        assertEquals(-10, window.measuredLead("b", 20));
+        assertEquals(90, window.tops()[2]);
+        assertEquals(130, window.tops()[3]);
+        assertEquals(0, window.measuredLead("a", 30));
+        assertEquals(140, window.tops()[3]);
+    }
+
+    @Test
+    void sectionLookupsReuseTheBoundariesUntilTheModelChanges() {
+        var window = new MeasuredWindow();
+        var rows = IntStream.rangeClosed(0, 10_000).boxed().toList();
+        var calls = new int[1];
+        window.sync(rows, Object::toString, 20, row -> {
+            calls[0]++;
+            return row < 10_000 ? "a" : "b";
+        });
+        for (var i = 0; i < 10_000; i++) {
+            assertEquals(0, window.sectionStart(i));
+            assertEquals(10_000, window.nextSectionStart(i));
+        }
+        assertEquals(10_000, window.sectionStart(10_000));
+        assertEquals(-1, window.nextSectionStart(10_000));
+        assertEquals(rows.size(), calls[0]);
+        window.sync(rows, Object::toString, 20, null);
+        assertEquals(-1, window.nextSectionStart(0));
+    }
 
     @Test
     void forgetsMeasurementsWhenRowsLeaveTheModel() {

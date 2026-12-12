@@ -4,6 +4,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.SequencedMap;
 import java.util.WeakHashMap;
 
 import org.jspecify.annotations.Nullable;
@@ -29,11 +30,13 @@ import dev.goldberry.render.model.PhysicalSize;
 /// [#UNMEASURED_SYNC_PIXELS] pixels. Otherwise on a virtual thread, and until it
 /// arrives the frame draws the document's most recent raster of another size,
 /// or its natural one, scaled; on arrival [PictureArrivals] moves and the
-/// window paints again.
+/// window paints again. One background draw runs per document. Each view
+/// of it keeps only its most recent request until that draw finishes.
 ///
 /// ## How much is kept
 ///
-/// Bounded by bytes, least recently drawn first, as the image cache is. A
+/// Bounded by bytes, least recently drawn first, as the image cache is.
+/// Above the entire budget the frame scales an existing raster. A
 /// raster that cannot be drawn (larger than the document's implementation
 /// draws, or of a document since released) is remembered as the natural one,
 /// so it is not asked for on every frame.
@@ -49,12 +52,35 @@ public final class ScalableRasters {
     /// pixels.
     public static final long UNMEASURED_SYNC_PIXELS = 256L * 256;
 
+    private static final ScopedValue<Painting> PAINTING = ScopedValue.newInstance();
+
+    /// One painter can draw the same image at several sizes in a single frame.
+    private record View(Object owner, int draw) {}
+
+    private static final class Painting {
+        final Object owner;
+        int draw;
+
+        Painting(Object owner) {
+            this.owner = owner;
+        }
+    }
+
+    /// Identifies draws by their order within the retained box or window across resizes.
+    public static void paint(Object owner, Runnable painter) {
+        ScopedValue.where(PAINTING, new Painting(owner)).run(painter);
+    }
+
     private static final Logger LOG = Logs.of(ScalableRasters.class);
 
     private static final ScalableRasters SHARED = new ScalableRasters(DEFAULT_CAPACITY);
 
     /// One document at one size.
-    private record Key(ScalableImage document, PhysicalSize size) {}
+    private record Key(ScalableImage document, PhysicalSize size) {
+        long bytes() {
+            return Integer.BYTES * size.pixelCount();
+        }
+    }
 
     /// What a frame blits: the raster, and the part of it to take.
     ///
@@ -69,8 +95,8 @@ public final class ScalableRasters {
     }
 
     private final long capacity;
-    private final Map<Key, Image> rasters = new LinkedHashMap<>(16, 0.75f, true);
-    private final Map<Key, Boolean> pending = new HashMap<>();
+    private final SequencedMap<Key, @Nullable Image> rasters = new LinkedHashMap<>(16, 0.75f, true);
+    private final Map<ScalableImage, SequencedMap<View, PhysicalSize>> pending = new HashMap<>();
     private final Map<ScalableImage, Double> nanosPerPixel = new WeakHashMap<>();
     private long held;
 
@@ -100,7 +126,7 @@ public final class ScalableRasters {
             var scale = Math.max(deviceWidth / source.width(), deviceHeight / source.height());
             target = sizeOf(image.width() * scale, image.height() * scale);
         }
-        if (target == null || target.equals(image.size())) {
+        if (target == null) {
             return new Drawn(image, source);
         }
         var raster = raster(document, target, image);
@@ -120,7 +146,7 @@ public final class ScalableRasters {
         }
     }
 
-    /// How many bytes the rasters hold, for a test.
+    /// How many bytes of the budget are in use, for a test.
     synchronized long held() {
         return held;
     }
@@ -142,34 +168,66 @@ public final class ScalableRasters {
     /// drawn elsewhere: `fallback` when there is nothing better.
     private Image raster(ScalableImage document, PhysicalSize target, Image fallback) {
         var key = new Key(document, target);
-        boolean now;
+        var painting = PAINTING.isBound() ? PAINTING.get() : null;
+        var view = painting == null ? new View(fallback, 0) : new View(painting.owner, painting.draw++);
         synchronized (this) {
-            var kept = rasters.get(key);
-            if (kept != null) {
-                return kept;
+            var waiting = pending.get(document);
+            if (waiting != null) {
+                waiting.remove(view);
             }
-            if (pending.containsKey(key)) {
+            if (target.equals(fallback.size())) {
+                return fallback;
+            }
+            if (target.pixelCount() > capacity / Integer.BYTES) {
                 return latest(document, fallback);
             }
-            now = !Goldberry.isUiThread() || isCheap(document, target);
-            if (!now) {
-                pending.put(key, Boolean.TRUE);
+            if (rasters.containsKey(key)) {
+                var kept = rasters.get(key);
+                return kept == null ? fallback : kept;
+            }
+            if (waiting != null) {
+                waiting.put(view, target);
+                return latest(document, fallback);
+            }
+            if (Goldberry.isUiThread() && !isCheap(document, target)) {
+                waiting = new LinkedHashMap<>();
+                waiting.put(view, target);
+                pending.put(document, waiting);
+                schedule(key, waiting);
+                return latest(document, fallback);
             }
         }
-        if (now) {
-            var drawn = render(document, target, fallback);
-            keep(key, drawn);
-            return drawn;
-        }
-        // Completes on the UI thread, where a window may be told.
-        var _ = Goldberry.async(() -> render(document, target, fallback)).whenComplete((drawn, failure) -> {
+        var drawn = render(document, target);
+        keep(key, drawn);
+        return drawn == null ? fallback : drawn;
+    }
+
+    private void schedule(Key key, SequencedMap<View, PhysicalSize> waiting) {
+        var document = key.document();
+        var _ = Goldberry.async(() -> render(document, key.size())).whenComplete((drawn, failure) -> {
+            boolean wanted;
             synchronized (this) {
-                pending.remove(key);
+                if (pending.get(document) != waiting) {
+                    return;
+                }
+                if (failure != null) {
+                    pending.remove(document);
+                    return;
+                }
+                wanted = waiting.values().removeIf(key.size()::equals);
+                if (wanted) {
+                    keep(key, drawn);
+                }
+                if (waiting.isEmpty()) {
+                    pending.remove(document);
+                } else {
+                    schedule(new Key(document, waiting.firstEntry().getValue()), waiting);
+                }
             }
-            keep(key, drawn == null ? fallback : drawn);
-            PictureArrivals.arrived();
+            if (wanted) {
+                PictureArrivals.arrived();
+            }
         });
-        return latest(document, fallback);
     }
 
     private boolean isCheap(ScalableImage document, PhysicalSize target) {
@@ -180,33 +238,26 @@ public final class ScalableRasters {
         return perPixel * target.pixelCount() <= SYNC_BUDGET_NANOS;
     }
 
-    /// Draws `document` at `target`, or answers `fallback` when it cannot be.
-    private Image render(ScalableImage document, PhysicalSize target, Image fallback) {
+    private @Nullable Image render(ScalableImage document, PhysicalSize target) {
         var started = System.nanoTime();
         try {
             var drawn = document.render(target);
             measured(document, System.nanoTime() - started, target.pixelCount());
-            return drawn;
+            return target.equals(drawn.size()) ? drawn : null;
         } catch (RuntimeException e) {
             LOG.debug("a scalable image was not drawn at {}, so its natural raster is: {}", target, e.toString());
-            return fallback;
+            return null;
         }
     }
 
-    private synchronized void keep(Key key, Image raster) {
-        var previous = rasters.put(key, raster);
-        if (previous != null) {
-            held -= bytes(previous);
+    private synchronized void keep(Key key, @Nullable Image raster) {
+        // Charge a failed request for its size without retaining a potentially larger fallback.
+        if (!rasters.containsKey(key)) {
+            held += key.bytes();
         }
-        held += bytes(raster);
-        var iterator = rasters.entrySet().iterator();
-        while (held > capacity && iterator.hasNext()) {
-            var entry = iterator.next();
-            if (entry.getKey().equals(key)) {
-                continue;
-            }
-            held -= bytes(entry.getValue());
-            iterator.remove();
+        rasters.put(key, raster);
+        while (held > capacity) {
+            held -= rasters.pollFirstEntry().getKey().bytes();
         }
     }
 
@@ -214,7 +265,7 @@ public final class ScalableRasters {
     private synchronized Image latest(ScalableImage document, Image fallback) {
         var latest = fallback;
         for (var entry : rasters.entrySet()) {
-            if (entry.getKey().document() == document) {
+            if (entry.getKey().document() == document && entry.getValue() != null) {
                 latest = entry.getValue();
             }
         }
@@ -249,9 +300,5 @@ public final class ScalableRasters {
 
     private static int clamp(int value, int low, int high) {
         return Math.max(low, Math.min(high, value));
-    }
-
-    private static long bytes(Image image) {
-        return 4L * image.width() * image.height();
     }
 }

@@ -9,6 +9,7 @@ import java.lang.module.FindException;
 import java.lang.module.ModuleFinder;
 import java.lang.module.ModuleReader;
 import java.lang.module.ModuleReference;
+import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -47,6 +48,36 @@ import org.jspecify.annotations.Nullable;
 public final class ClassifierJar {
 
     private ClassifierJar() {}
+
+    /// Copies a library to a private temporary directory for loading. The caller
+    /// owns the stream. Both paths are scheduled for deletion on JVM exit.
+    public static Path extract(InputStream in, String prefix, String fileName) throws IOException {
+        var file = Path.of(fileName);
+        if (file.getRoot() != null
+                || !fileName.equals(file.getFileName().toString())
+                || fileName.isBlank()
+                || fileName.equals(".")
+                || fileName.equals("..")) {
+            throw new IllegalArgumentException("expected a library file name");
+        }
+        var directory = Files.createTempDirectory(prefix);
+        var target = directory.resolve(file);
+        // deleteOnExit runs in reverse order, even after a partial copy.
+        directory.toFile().deleteOnExit();
+        target.toFile().deleteOnExit();
+        try {
+            Files.copy(in, target);
+            return target;
+        } catch (IOException | RuntimeException failure) {
+            try {
+                Files.deleteIfExists(target);
+                Files.delete(directory);
+            } catch (IOException cleanup) {
+                failure.addSuppressed(cleanup);
+            }
+            throw failure;
+        }
+    }
 
     /// Opens `resource` from the classifier jar for `platform`, or answers null
     /// when none of the three places has it.
@@ -108,16 +139,25 @@ public final class ClassifierJar {
             return null;
         }
         try {
-            var reader = found.get().open();
-            var in = reader.open(resource);
-            if (in.isEmpty()) {
-                reader.close();
-                return null;
-            }
-            return new ReaderStream(in.get(), reader);
+            return fromReader(found.get().open(), resource);
         } catch (IOException e) {
             throw new UncheckedIOException("could not read " + resource + " from module " + module, e);
         }
+    }
+
+    static @Nullable InputStream fromReader(ModuleReader reader, String resource) throws IOException {
+        try {
+            var in = reader.open(resource);
+            if (in.isPresent()) {
+                return new ReaderStream(in.get(), reader);
+            }
+        } catch (Throwable failure) {
+            try (reader) {
+                throw failure;
+            }
+        }
+        reader.close();
+        return null;
     }
 
     /// A stream that closes the jar it came out of when it is closed.
@@ -132,10 +172,8 @@ public final class ClassifierJar {
 
         @Override
         public void close() throws IOException {
-            try {
+            try (reader) {
                 super.close();
-            } finally {
-                reader.close();
             }
         }
     }

@@ -40,6 +40,18 @@ class TimeTicksTest {
     }
 
     @Test
+    void bothOccurrencesOfTheRepeatedHourUseTheRequestedOffset() {
+        var berlin = ZoneId.of("Europe/Berlin");
+        for (var start : List.of(utc("2026-10-25T00:15:00Z"), utc("2026-10-25T01:15:00Z"))) {
+            var ticks = TimeTicks.of(start, start.plusSeconds(600), 5, berlin).values();
+            assertEquals(5, ticks.size());
+            for (var i = 0; i < ticks.size(); i++) {
+                assertEquals(start.plusSeconds(60 + 120L * i), ticks.get(i));
+            }
+        }
+    }
+
+    @Test
     @DisplayName("a ten-minute window is labelled in minutes, on the minute")
     void minutes() {
         var labels = labels(utc("2026-03-14T09:03:20Z"), utc("2026-03-14T09:13:20Z"), 5, UTC);

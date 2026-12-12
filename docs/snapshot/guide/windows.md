@@ -1,5 +1,16 @@
 # Windows, popups and the host
 
+## The host
+
+`host.capture(path)` and `--capture=` write a temporary PNG in the
+destination directory and replace the target atomically. A failed write
+leaves the last capture intact. Choose a filesystem that supports atomic
+replacement and a directory where the application can create files.
+
+Timer delays and deadlines must fit in signed 64-bit nanoseconds.
+An overflowing positive delay or deadline raises `ArithmeticException`
+before the timer enters the queue.
+
 ## Secrets
 
 On Windows, the Credential Manager shows the account name and a target that

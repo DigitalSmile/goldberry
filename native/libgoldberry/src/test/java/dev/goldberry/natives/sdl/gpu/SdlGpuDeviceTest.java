@@ -581,6 +581,8 @@ class SdlGpuDeviceTest {
                 var commands = device.acquireCommandBuffer();
                 var texture = commands.acquireSwapchainTexture(claimed);
                 if (texture.isPresent()) {
+                    assertThrows(IllegalStateException.class, commands::cancel);
+                    assertFalse(commands.isFinished());
                     var pixels = SdlVideo.get().windowSizeInPixels(window);
                     assertEquals(pixels.width(), texture.get().width());
                     assertEquals(pixels.height(), texture.get().height());

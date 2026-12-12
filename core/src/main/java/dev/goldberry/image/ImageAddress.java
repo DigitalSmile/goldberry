@@ -1,6 +1,5 @@
 package dev.goldberry.image;
 
-import java.util.Locale;
 import java.util.Objects;
 
 import org.jspecify.annotations.Nullable;
@@ -48,13 +47,16 @@ public record ImageAddress(String path, @Nullable PhysicalRect region) {
     ///         the whole sheet instead would hide it
     public static ImageAddress parse(String src) {
         Objects.requireNonNull(src, "src");
-        var at = src.toLowerCase(Locale.ROOT).lastIndexOf(FRAGMENT);
+        var at = src.lastIndexOf('#');
+        while (at >= 0 && !src.regionMatches(true, at, FRAGMENT, 0, FRAGMENT.length())) {
+            at = src.lastIndexOf('#', at - 1);
+        }
         if (at < 0) {
             return new ImageAddress(src, null);
         }
         var path = src.substring(0, at);
         var fragment = src.substring(at + FRAGMENT.length());
-        if (fragment.toLowerCase(Locale.ROOT).startsWith("pixel:")) {
+        if (fragment.regionMatches(true, 0, "pixel:", 0, "pixel:".length())) {
             fragment = fragment.substring("pixel:".length());
         }
         var parts = fragment.split(",", -1);
@@ -81,6 +83,8 @@ public record ImageAddress(String path, @Nullable PhysicalRect region) {
     /// `ui/kit.png` becomes `ui/kit@2x.png`: the suffix goes before the last
     /// extension, or at the end when there is none. A region is written in the
     /// 1x sheet's pixels, so the 2x sheet's is twice it.
+    ///
+    /// @throws ArithmeticException if a scaled coordinate or size exceeds the integer range
     public ImageAddress atDensity(int density) {
         if (density < 1) {
             throw new IllegalArgumentException("a density is 1 or more, not " + density);
@@ -88,17 +92,17 @@ public record ImageAddress(String path, @Nullable PhysicalRect region) {
         if (density == 1) {
             return this;
         }
-        var slash = path.lastIndexOf('/');
+        var slash = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'));
         var dot = path.lastIndexOf('.');
         var suffix = "@" + density + "x";
         var variant = dot > slash + 1 ? path.substring(0, dot) + suffix + path.substring(dot) : path + suffix;
         var scaled = region == null
                 ? null
                 : new PhysicalRect(
-                        region.x() * density,
-                        region.y() * density,
-                        region.width() * density,
-                        region.height() * density);
+                        Math.multiplyExact(region.x(), density),
+                        Math.multiplyExact(region.y(), density),
+                        Math.multiplyExact(region.width(), density),
+                        Math.multiplyExact(region.height(), density));
         return new ImageAddress(variant, scaled);
     }
 

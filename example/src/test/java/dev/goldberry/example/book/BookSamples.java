@@ -91,7 +91,7 @@ final class BookSamples {
         }
     }
 
-    private static List<Sample> samples(Path page) {
+    static List<Sample> samples(Path page) {
         return samples(source(), page);
     }
 

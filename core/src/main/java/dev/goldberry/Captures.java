@@ -2,8 +2,10 @@ package dev.goldberry;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.file.CopyOption;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.Objects;
 
 /// A window's picture written to a file: what `--capture=` and
@@ -25,14 +27,30 @@ final class Captures {
             return false;
         }
         try {
-            var parent = path.toAbsolutePath().getParent();
-            if (parent != null) {
-                Files.createDirectories(parent);
-            }
-            Files.write(path, picture.get().encodePng());
+            replace(path, picture.get().encodePng(), Files::move);
             return true;
         } catch (IOException e) {
             throw new UncheckedIOException(path + " could not be written", e);
+        }
+    }
+
+    @FunctionalInterface
+    interface Mover {
+        void move(Path from, Path to, CopyOption... options) throws IOException;
+    }
+
+    static void replace(Path path, byte[] png, Mover mover) throws IOException {
+        var parent = path.toAbsolutePath().getParent();
+        if (parent == null) {
+            throw new IOException("A capture needs a file name");
+        }
+        Files.createDirectories(parent);
+        var partial = Files.createTempFile(parent, ".goldberry-", ".png");
+        try {
+            Files.write(partial, png);
+            mover.move(partial, path, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+        } finally {
+            Files.deleteIfExists(partial);
         }
     }
 }

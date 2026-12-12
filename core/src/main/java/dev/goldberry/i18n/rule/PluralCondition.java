@@ -51,9 +51,11 @@ public sealed interface PluralCondition {
     record Relation(char operand, long modulus, boolean equal, List<Range> ranges) implements PluralCondition {
         @Override
         public boolean matches(PluralOperands number) {
+            if (operand == 'n' && number.f() != 0) {
+                return !equal;
+            }
             var value = switch (operand) {
-                case 'n' -> number.n();
-                case 'i' -> number.i();
+                case 'n', 'i' -> number.i();
                 case 'v' -> number.v();
                 case 'w' -> number.w();
                 case 'f' -> number.f();
@@ -77,8 +79,8 @@ public sealed interface PluralCondition {
 
     /// `low..high`, or one value where the two are equal.
     record Range(long low, long high) {
-        boolean contains(double value) {
-            return value == Math.rint(value) && value >= low && value <= high;
+        boolean contains(long value) {
+            return value >= low && value <= high;
         }
     }
 }

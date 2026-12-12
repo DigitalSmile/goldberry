@@ -113,7 +113,8 @@ public record HistogramPlot(List<Double> values, int bins, String xLabel, String
         var previousCount = 0;
         for (var bin : counts) {
             maximum = Math.max(maximum, bin.count());
-            var closing = bin.equals(counts.getLast()) ? "]" : ")";
+            var last = bin.equals(counts.getLast());
+            var closing = last ? "]" : ")";
             var reading = "[" + PlotAxis.number(bin.low()) + ", " + PlotAxis.number(bin.high()) + closing + ": "
                     + bin.count();
             var display = "Count " + bin.count();
@@ -122,10 +123,8 @@ public record HistogramPlot(List<Double> values, int bins, String xLabel, String
                 if (bin.count() == previousCount) {
                     marks.add(new Mark.Line(bin.low(), 0, bin.low(), bin.count()));
                 }
-                samples.add(Sample.region(bin.low(), 0, bin.high(), bin.count(), reading, display));
-            } else {
-                samples.add(Sample.segment(bin.low(), 0, bin.high(), 0, reading, display));
             }
+            samples.add(Sample.bin(bin.low(), bin.high(), bin.count(), last, reading, display));
             previousCount = bin.count();
         }
         return new PlotView(

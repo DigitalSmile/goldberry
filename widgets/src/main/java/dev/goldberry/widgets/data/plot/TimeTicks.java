@@ -3,6 +3,7 @@ package dev.goldberry.widgets.data.plot;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -170,19 +171,19 @@ public final class TimeTicks {
         // 12:00, 00:00, 13:00`. Stepping the [LocalDateTime] puts every unit on
         // the date-based side of that line, and a month is still as long as that
         // month is.
-        var local = snap(from.atZone(zone).toLocalDateTime(), chosen);
-        var at = local.atZone(zone);
-        if (at.toInstant().isBefore(from)) {
-            local = local.plus(chosen.amount(), chosen.unit());
-            at = local.atZone(zone);
-        }
-        while (!at.toInstant().isAfter(to)) {
+        var start = from.atZone(zone);
+        var local = snap(start.toLocalDateTime(), chosen);
+        while (true) {
+            var at = ZonedDateTime.ofLocal(local, zone, start.getOffset()).toInstant();
+            if (at.isAfter(to)) {
+                break;
+            }
             // **Only if it is a new instant.** An hour a zone skips is a local
             // time that does not exist, and resolving one lands on the far side
             // of the gap — where the next tick already is. Two labels on one
             // pixel is the one way this can produce a tick nobody can read.
-            if (values.isEmpty() || at.toInstant().isAfter(values.getLast())) {
-                values.add(at.toInstant());
+            if (!at.isBefore(from) && (values.isEmpty() || at.isAfter(values.getLast()))) {
+                values.add(at);
             }
             var next = local.plus(chosen.amount(), chosen.unit());
             if (!next.isAfter(local)) {
@@ -192,7 +193,6 @@ public final class TimeTicks {
                 break;
             }
             local = next;
-            at = local.atZone(zone);
         }
         return new Labelling(List.copyOf(values), formatFor(chosen), chosen.unit(), chosen.amount());
     }

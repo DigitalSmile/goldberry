@@ -97,6 +97,17 @@ class StyleImagesTest {
     }
 
     @Test
+    void overflowingVariantFallsBackToTheOriginal() {
+        Registry.use(manual);
+        var path = "ui/large.png#xywh=0,0,1073741824,1";
+        var url = new CssImage.Url(path);
+        assertNull(StyleImages.resolve(url, 2));
+        assertEquals(List.of(path), asked);
+        pending.get(path).complete(square(1));
+        assertEquals(1, StyleImages.resolve(url, 2).density());
+    }
+
+    @Test
     @DisplayName("a picture that cannot be read is asked for once")
     void failureRemembered() {
         Registry.use(manual);

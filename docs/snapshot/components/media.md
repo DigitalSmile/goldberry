@@ -56,6 +56,11 @@ cancels a pending subtitle track selection. Cues from the previous track
 cannot appear over the file's captions. If reading the file fails, the
 previous choice stays in effect.
 
+On live and forward-only streams, each incoming embedded caption retires
+cues that have ended by the current playback position. Overlapping cues
+remain visible until their own end times. Seekable recordings keep their
+captions for backward seeks.
+
 In SubRip and WebVTT files the player skips a cue with an overflowing
 timestamp and continues at the next block. WebVTT `NOTE` blocks stay
 hidden even when a comment contains a timing line.

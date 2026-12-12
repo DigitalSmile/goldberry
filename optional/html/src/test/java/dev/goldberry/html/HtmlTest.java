@@ -239,6 +239,23 @@ class HtmlTest {
         }
 
         @Test
+        void numericReferencesRequireAsciiDigitsAndSaturateOutsideUnicode() {
+            var literal = "&#+65;&#-1;&#６５;&#xＦ;&#x;&#;&#21474836480z;";
+            assertEquals(literal, Html.parse(literal).text());
+            assertEquals(
+                    "��A", Html.parse("&#2147483648;&#xFFFFFFFFFFFFFFFF;&#X41;").text());
+        }
+
+        @Test
+        void semicolonAtTheLastPermittedPosition() {
+            var digits = "0".repeat(30) + "65;";
+            var beyond = "&#0" + digits;
+            assertEquals("xA" + beyond, Html.parse("x&#" + digits + beyond).text());
+            var prose = "&".repeat(100_000);
+            assertEquals(prose, Html.parse(prose).text());
+        }
+
+        @Test
         @DisplayName("a bare ampersand is an ampersand, which is most of them")
         void bareAmpersand() {
             assertEquals("Q&A", Html.parse("Q&A").text());
@@ -316,6 +333,18 @@ class HtmlTest {
 
             assertEquals(2, nodes.size());
             assertEquals("p", assertInstanceOf(Element.class, nodes.get(1)).tag());
+        }
+
+        @Test
+        void rawTextEndsOnlyAtTheCompleteTagName() {
+            for (var tag : List.of("script", "style")) {
+                var content = "x='</" + tag + "ed><b>inner</b></" + tag + "-more>'";
+                var page = Html.parse("<" + tag + ">" + content + "</" + tag + " ><p>body</p>");
+                assertEquals("body", page.text());
+                assertEquals(
+                        List.of(new HtmlText(content)),
+                        page.find(tag).getFirst().children());
+            }
         }
 
         @Test

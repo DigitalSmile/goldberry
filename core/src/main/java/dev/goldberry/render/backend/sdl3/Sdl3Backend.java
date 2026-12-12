@@ -727,15 +727,9 @@ public final class Sdl3Backend implements Backend {
 
         adoptDisplayRate();
 
-        // Shortened when a frame is being held back, so the wait ends when that
-        // frame comes due rather than at the loop's one-second heartbeat. Zeroed
-        // when a dialog answered while this was being set up, so its consumer is
-        // not made to wait out a second of quiet.
-        var wait = fileDialogs.hasPending() ? Duration.ZERO : frameWait(timeout, System.nanoTime());
-
         // One blocking wait, then drain whatever else is queued. Waiting per
         // event would sleep between two events that arrived together.
-        var millis = waitMillis(wait);
+        var millis = waitMillis(pumpWait(timeout, System.nanoTime()));
 
         // Published for the event watch, which runs *inside* the calls below --
         // including the ones the platform makes for itself during a resize drag,
@@ -901,7 +895,10 @@ public final class Sdl3Backend implements Backend {
     /// The wait a pump should use: `timeout`, shortened to when the first
     /// frame that is held back comes due, by the display or by its window's
     /// cap. Without it a held frame would wait for the loop's heartbeat.
-    private Duration frameWait(Duration timeout, long now) {
+    Duration pumpWait(Duration timeout, long now) {
+        if (!undelivered.isEmpty() || fileDialogs.hasPending()) {
+            return Duration.ZERO;
+        }
         var wait = timeout;
         for (var window : windowsById.values()) {
             if (window.isFramePending()) {

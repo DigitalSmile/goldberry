@@ -4,8 +4,11 @@ import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicLong;
 
+import org.slf4j.Logger;
+
 import dev.goldberry.bind.Subscription;
 import dev.goldberry.bind.internal.Registration;
+import dev.goldberry.log.Logs;
 
 /// How many pictures have arrived since the process started, and who is told
 /// when one more does: a picture a stylesheet named, decoded, or a raster of a
@@ -16,6 +19,7 @@ import dev.goldberry.bind.internal.Registration;
 /// box itself has not. A window listens, and asks for a frame.
 public final class PictureArrivals {
 
+    private static final Logger LOG = Logs.of(PictureArrivals.class);
     private static final AtomicLong GENERATION = new AtomicLong();
 
     private static final List<Registration<Runnable>> LISTENERS = new CopyOnWriteArrayList<>();
@@ -32,7 +36,11 @@ public final class PictureArrivals {
     public static void arrived() {
         GENERATION.incrementAndGet();
         for (var entry : LISTENERS) {
-            entry.listener().run();
+            try {
+                entry.listener().run();
+            } catch (RuntimeException e) {
+                LOG.warn("A picture arrival listener failed", e);
+            }
         }
     }
 

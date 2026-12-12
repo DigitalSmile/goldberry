@@ -2558,6 +2558,98 @@ tests and `checkMarkdown` passed there. All 22 local links in the changes
 resolved. The sixteen batches match all 83 completion markers and the
 45 remaining findings.
 
+#### Remaining December 12 audit findings
+
+On 2026-12-12, checked [findings 83–118 and 120–128](ponytail-audit.md#progress)
+over `cbd577aa` on Linux x64 with Temurin 25.0.5.1, Gradle 9.9.3, the
+existing Linux core library and the audit's Media and Vector builds.
+The GPU runs use SDL offscreen and lavapipe.
+
+| Findings | Evidence |
+|---|---|
+| 83–90, 107–109, 126 | Chart tests check decimal precision, both Berlin offsets, crosshair ownership, the plotted interval and nearest-point ties. List tests cover section boundaries and height corrections. Plot tests exercise bin edges and signed zero. |
+| 91–101, 103, 128 | Parser tests exercise raw HTML, bounded character references, malformed SVG text, KDL continuations and escapes, exact plural cases, fraction digits and integer limits. Image tests cover Unicode paths, Windows directories and overflow. |
+| 102, 104–106, 110–111, 120–121 | A virtual clock reaches the last nanosecond. A blocked renderer coalesces 100 resizes and retains separate draws. Tests check cache limits, overlapping live cues, queued spelling, SDL waits, arrival listeners and rejected action replacements. |
+| 112–118, 125, 127 | Tests inject capture replacement, extraction, module read and binding failures. A sentinel note survives export. Tests cover cookie cancellation, submission after refused GPU cancellation, shader resource errors and shared model writers. |
+| 122–124 | `FormSamplesTest` compiles the staged guide samples, checks the dictionary Javadoc and mounts both forms. `SpellCheckersTest` checks direct dictionary lookup. |
+
+```sh
+export JAVA_HOME="$HOME/.sdkman/candidates/java/current"
+export GRADLE_USER_HOME="$PWD/build/audit-fixes/gradle"
+export XDG_RUNTIME_DIR="$(mktemp -d)"
+export VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.json
+corelib="$PWD/native/libgoldberry/build/native/linux-x64/install/lib/libgoldberry.so"
+media="$PWD/build/ponytail-audit/media/install/lib"
+vector="$PWD/build/ponytail-audit/vector/install/lib"
+./gradlew --offline --no-daemon --no-build-cache --max-workers=4 --continue \
+  -Pgoldberry.skipNative=true -Dgoldberry.native.library="$corelib" \
+  -Pgoldberry.media.libdir="$media" -Pgoldberry.vector.libdir="$vector" \
+  test -x :build-logic:test checkLicenses -Pgoldberry.gpu.videoDriver=offscreen \
+  -Pgoldberry.gpu.required=true :native:libgoldberry:gpuTest :optional:gpu:gpuTest \
+  spotlessJavaCheck :core:javadoc :native:libgoldberry:javadoc :native:weaver:javadoc \
+  :optional:gpu:javadoc :optional:media:javadoc :optional:plot:javadoc \
+  :optional:html:javadoc :optional:vector:javadoc :widgets:javadoc pmdMain \
+  :common:test --rerun :tooling:assets:test --rerun :native:gradle-plugin:test --rerun \
+  :native:libgoldberry:test --rerun :native:libgoldberry:gpuTest --rerun
+./gradlew --offline --no-daemon --no-build-cache --max-workers=4 --continue \
+  -Pgoldberry.skipNative=true -Dgoldberry.native.library="$corelib" \
+  -Pgoldberry.media.libdir="$media" -Pgoldberry.vector.libdir="$vector" \
+  :example:run -Pgoldberry.example.screen=charts -Pgoldberry.example.frames=3 \
+  -Dgoldberry.backend.videoDriver=dummy -x :build-logic:test
+node --test book/test/*.test.mjs
+git ls-files -mo --exclude-standard -- core native widgets optional example | \
+  grep '\.java$' | grep -v '/vector/SvgText.java$' | xargs python3 tooling/tools/book/guide_links.py
+git diff --check
+```
+
+The 18 ordinary suites reported 15,505 passed, 177 skipped and zero
+failures. Skips cover other platforms, live desktop, web view, microphone,
+HTML engine, hardware decode, sanitizer and plugin integration cases.
+The dedicated GPU runs passed 40 native binding and 186 GPU module tests.
+The native launcher reported one skipped test, six aborted tests and
+one aborted container. The GPU module had one capability skip.
+Physical GPUs and capture devices, other operating systems and hosted CI
+remain unchecked.
+
+The first full run exposed a null default passed to `ScopedValue.orElse`.
+An unbound painter now checks `isBound()` first. All 21 focused image
+tests passed after the fix. The soft-axis and Showcase chart goldens now
+show exact quarter steps and half steps. The two PNG references and both
+test-pinned guide screenshots came from the renderer's actual output.
+Goldberry's lossless WebP encoder wrote the screenshots.
+
+The final Gradle run passed Spotless, main-source PMD, Javadoc and
+the 29-component licence check. The module-path Showcase launch on the
+Charts screen painted three CPU frames with SDL's dummy video driver.
+The chart and spelling files compiled
+cleanly once concurrent edits had finished. Spotless wrapped a raster
+assertion. PMD used the running JDK 25 platform for its auxiliary
+classpath.
+
+A standalone JUnit run with `-Dgoldberry.native.library=/nonexistent/libgoldberry.so`
+passed 41 tests. The other 70 cases needed SDL or the renderer. The book
+Node test and the guide-link scan of 89 Java files passed.
+
+The shared checkout still has four `SharedJavaWorkflowTest` failures
+from a previously staged deletion of the trial workflow. `checkMarkdown`
+flagged the unrelated staged `docs/gradle-plugin-building-plan.md`.
+In a temporary archive of `cbd577aa` with only the audit edits applied,
+all 456 build-logic tests and the Markdown check passed. The progress
+table accounts for each of the 128 completion markers once. All 110
+relative links on added lines resolved.
+
+```sh
+copy="$(mktemp -d build/audit-fixes/final-docs.XXXXXX)"
+git archive cbd577aa | tar -x -C "$copy"
+git diff --binary cbd577aa -- book core docs/snapshot docs/status.md docs/verification.md \
+  docs/TODO.md docs/ponytail-audit.md example native optional widgets | \
+  git apply --no-index --directory="$copy"
+git ls-files -o --exclude-standard -- docs/snapshot example optional | \
+  rsync -a --files-from=- . "$copy/"
+./gradlew --offline --no-daemon --no-build-cache --max-workers=4 --continue \
+  -Pgoldberry.skipNative=true -p "$copy" :build-logic:test --rerun checkMarkdown
+```
+
 ### Verification documentation consolidation
 
 On 2026-12-06, all 441 build-logic tests passed on JDK 25 with

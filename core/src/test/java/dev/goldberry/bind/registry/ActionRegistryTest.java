@@ -78,6 +78,15 @@ class ActionRegistryTest {
     class Rebinding {
 
         @Test
+        void rejectedReplacementKeepsThePlainAction() {
+            var runs = new ArrayList<String>();
+            var actions = ActionRegistry.strict().bind("save", () -> runs.add("saved"));
+            assertThrows(NullPointerException.class, () -> actions.rebind("save", (Consumer<String>) null));
+            actions.resolve("save").run();
+            assertEquals(List.of("saved"), runs);
+        }
+
+        @Test
         @DisplayName("a plain rebind replaces a valued binding of the same name")
         void plainOverValued() {
             var runs = new ArrayList<String>();

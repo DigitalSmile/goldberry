@@ -1,8 +1,12 @@
 package dev.goldberry.widgets.controls.select;
 
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.Consumer;
 
 import org.jspecify.annotations.Nullable;
@@ -388,9 +392,9 @@ public record Select(
         if (wanted.isEmpty()) {
             return List.of();
         }
-        var out = new ArrayList<String>(wanted.size());
+        var out = LinkedHashSet.<String>newLinkedHashSet(wanted.size());
         for (var option : options()) {
-            if (wanted.contains(option.value()) && !out.contains(option.value())) {
+            if (wanted.contains(option.value())) {
                 out.add(option.value());
             }
         }
@@ -399,14 +403,14 @@ public record Select(
 
     /// The values the model names, before the options have had a say — unordered
     /// and possibly naming options this select does not offer.
-    private java.util.Set<String> boundValues() {
+    private Set<String> boundValues() {
         if (source == null) {
-            return value == null || value.isEmpty() ? java.util.Set.of() : java.util.Set.of(value);
+            return value == null || value.isEmpty() ? Set.of() : Set.of(value);
         }
         return switch (source.get()) {
-            case null -> java.util.Set.of();
-            case java.util.Collection<?> many -> {
-                var set = new java.util.LinkedHashSet<String>();
+            case null -> Set.of();
+            case Collection<?> many -> {
+                var set = HashSet.<String>newHashSet(many.size());
                 for (var element : many) {
                     if (element != null) {
                         set.add(String.valueOf(element));
@@ -414,13 +418,22 @@ public record Select(
                 }
                 yield set;
             }
-            case Object one -> java.util.Set.of(String.valueOf(one));
+            case Object one -> Set.of(String.valueOf(one));
         };
+    }
+
+    /// The values to mark and focus in the popup.
+    Set<String> selectedValues() {
+        if (multiple) {
+            return boundValues();
+        }
+        var current = resolved();
+        return current == null ? Set.of() : Set.of(current);
     }
 
     /// The options [#resolvedAll()] names, as options.
     public List<Option> selectedOptions() {
-        var chosen = resolvedAll();
+        var chosen = boundValues();
         var out = new ArrayList<Option>(chosen.size());
         for (var option : options()) {
             if (chosen.contains(option.value())) {

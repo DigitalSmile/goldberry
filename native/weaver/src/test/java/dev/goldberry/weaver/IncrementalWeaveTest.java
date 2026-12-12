@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.goldberry.weaver.models.Detached;
 import dev.goldberry.weaver.models.DetachedTools;
+import dev.goldberry.weaver.models.Split;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.lang.classfile.ClassFile;
@@ -151,6 +152,14 @@ class IncrementalWeaveTest {
             }
         }
         return false;
+    }
+
+    @Test
+    void usesTheScannedModelNestEvenWhenTheInputRootIncludesAnExtraDirectory(@TempDir Path dir) throws IOException {
+        var tree = Tree.of(dir.resolve("classes"), Split.class, Split.Values.class, Split.Actions.class);
+        WeaverMain.weaveTree(dir, new ArrayList<>(), true, false);
+        assertTrue(callsSetter(tree.read(Split.Actions.class), Split.Values.class.getName().replace('.', '/'), "count"));
+        assertEquals(ClassFile.ACC_PRIVATE, setterFlags(tree.read(Split.Values.class), "count") & ClassFile.ACC_PRIVATE);
     }
 
     @Test

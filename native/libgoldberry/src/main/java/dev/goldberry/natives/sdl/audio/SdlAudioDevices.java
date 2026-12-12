@@ -55,8 +55,9 @@ public final class SdlAudioDevices implements AutoCloseable {
     /// @throws dev.goldberry.natives.sdl.SdlException when SDL has no audio
     ///                                                driver to start
     public static SdlAudioDevices open() {
+        var devices = new SdlAudioDevices(Holder.CALLS);
         Sdl.get().initializeSubsystems(List.of(SdlSubsystem.AUDIO));
-        return new SdlAudioDevices(Holder.CALLS);
+        return devices;
     }
 
     /// Whether `id` is the default recording device, the one that follows the

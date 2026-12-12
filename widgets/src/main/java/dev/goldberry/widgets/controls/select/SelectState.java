@@ -407,15 +407,12 @@ final class SelectState extends State<Select> {
     /// exactly as it is not a segment in a `segmented` bar.
     private java.util.List<Widget> rows() {
         var select = widget();
-        var current = select.resolved();
-        var all = select.resolvedAll();
+        var all = select.selectedValues();
         var rows = new ArrayList<Widget>(select.children().size());
         var index = 0;
         for (var child : select.children()) {
             if (child instanceof Option option) {
-                var isSelected = select.multiple()
-                        ? all.contains(option.value())
-                        : option.value().equals(current);
+                var isSelected = all.contains(option.value());
                 rows.add(option.within(isSelected, () -> choose(option.value()), select.disabled())
                         .inAList()
                         .id("select-option-" + index++));
@@ -435,16 +432,11 @@ final class SelectState extends State<Select> {
         if (select.isTree()) {
             return chosenTreeRow(select);
         }
-        var wanted = select.multiple()
-                ? (select.resolvedAll().isEmpty() ? null : select.resolvedAll().getFirst())
-                : select.resolved();
-        if (wanted == null) {
-            return null;
-        }
+        var wanted = select.selectedValues();
         var index = 0;
         for (var child : select.children()) {
             if (child instanceof Option option) {
-                if (option.value().equals(wanted)) {
+                if (wanted.contains(option.value())) {
                     return "select-option-" + index;
                 }
                 index++;

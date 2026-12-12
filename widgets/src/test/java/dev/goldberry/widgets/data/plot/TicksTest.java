@@ -40,6 +40,17 @@ class TicksTest {
     }
 
     @Test
+    void labelsRetainQuarterStepsAndFlatReadings() {
+        assertEquals("2.5", Ticks.label(2.5, Ticks.extended(0, 10, 5).step()));
+        assertEquals("0.25", Ticks.label(0.25, Ticks.extended(0, 1, 5).step()));
+        assertEquals("1.00", Ticks.label(1, 0.25));
+        assertEquals("-2.125", Ticks.label(-2.125, 0));
+        assertEquals("0.6", Ticks.label(0.6, 3 * 0.1));
+        assertEquals("2.5e-09", Ticks.label(2.5e-9, 2.5e-9));
+        assertEquals("5.0e-09", Ticks.label(5e-9, 2.5e-9));
+    }
+
+    @Test
     @DisplayName("labels a round range roundly")
     void roundRanges() {
         var labels = Ticks.extended(0, 100, 5);

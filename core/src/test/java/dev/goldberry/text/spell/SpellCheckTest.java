@@ -162,6 +162,7 @@ class SpellCheckTest {
         @DisplayName("lines asked for while a batch is out go in the next one, together")
         void batches() {
             check.misspellings("one");
+            check.misspellings("one");
             check.misspellings("two");
             assertEquals(1, background.size(), "the first line goes out at once, the second waits");
             check.misspellings("three");
@@ -175,6 +176,7 @@ class SpellCheckTest {
             run(background);
             run(ui);
             assertEquals(1, check.misspellings("four").size());
+            assertEquals(4, checker.asked(), "a repaint did not enqueue the first line twice");
         }
 
         @Test

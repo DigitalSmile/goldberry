@@ -6,8 +6,7 @@ What this repo does: Goldberry is a Java 25 desktop toolkit for Linux, macOS and
 
 ## Progress
 
-**83 of 128 done · 45 open.** Next up are [findings 83–90](#83-the-chart-gives-the-wrong-numbers-for-quarter-steps) on charts and scrolling.
-Open findings are 83–118 and 120–128.
+**128 of 128 done · 0 open.**
 The descriptions, source locations and original checks below refer to the audited revision.
 Each completed finding carries a **Done** marker. The table links to the regression checks for each batch.
 
@@ -29,6 +28,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 | 65–69 | [Synthetic capture and time conversion](verification.md#synthetic-capture-and-time-conversion) |
 | 70, 72–76 | [GPU transfers and native desktop services](verification.md#gpu-transfers-and-native-desktop-services) |
 | 77–82 | [Window ownership, resizes, clipboard and directions](verification.md#window-ownership-resizes-clipboard-and-directions) |
+| 83–118, 120–128 | [Remaining December 12 audit findings](verification.md#remaining-december-12-audit-findings) |
 
 ## Original findings
 
@@ -804,7 +804,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 83. The chart gives the wrong numbers for quarter steps
 
-*Reproduced* · [`ChartSurface.java:L330–334`](../widgets/src/main/java/dev/goldberry/widgets/data/linechart/ChartSurface.java#L330-L334) · [`ChartSurface.java:L638–644`](../widgets/src/main/java/dev/goldberry/widgets/data/linechart/ChartSurface.java#L638-L644)
+**Done** · *Reproduced* · [`ChartSurface.java:L330–334`](../widgets/src/main/java/dev/goldberry/widgets/data/linechart/ChartSurface.java#L330-L334) · [`ChartSurface.java:L638–644`](../widgets/src/main/java/dev/goldberry/widgets/data/linechart/ChartSurface.java#L638-L644)
 
 - **What this is:** The chart chooses how many decimal places to print from the distance between grid lines.
 - **Problem:** A range of 0 to 10 with five labels gives a step of 2.5, but 2.5 prints as 3 and 7.5 as 8. A range of 0 to 1 uses 0.25, which prints as 0.3.
@@ -813,7 +813,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 84. Time labels can all fall before the plotted range when clocks turn back
 
-*Reproduced* · [`TimeTicks.java:L173–196`](../widgets/src/main/java/dev/goldberry/widgets/data/plot/TimeTicks.java#L173-L196) · [`ChartSurface.java:L356–366`](../widgets/src/main/java/dev/goldberry/widgets/data/linechart/ChartSurface.java#L356-L366)
+**Done** · *Reproduced* · [`TimeTicks.java:L173–196`](../widgets/src/main/java/dev/goldberry/widgets/data/plot/TimeTicks.java#L173-L196) · [`ChartSurface.java:L356–366`](../widgets/src/main/java/dev/goldberry/widgets/data/linechart/ChartSurface.java#L356-L366)
 
 - **What this is:** The chart aligns labels to the local clock in the selected time zone.
 - **Problem:** For `Europe/Berlin` on October 25, 2026, from 01:15 to 01:25 UTC, asking for five labels returned 22 between 00:16 and 00:58 UTC. Converting the repeated local hour back to an instant picked its earlier occurrence.
@@ -822,7 +822,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 85. Small positive chart labels all print as zero
 
-*Reproduced* · [`LogTicks.java:L152–158`](../widgets/src/main/java/dev/goldberry/widgets/data/plot/LogTicks.java#L152-L158) · [`ChartSurface.java:L638–644`](../widgets/src/main/java/dev/goldberry/widgets/data/linechart/ChartSurface.java#L638-L644)
+**Done** · *Reproduced* · [`LogTicks.java:L152–158`](../widgets/src/main/java/dev/goldberry/widgets/data/plot/LogTicks.java#L152-L158) · [`ChartSurface.java:L638–644`](../widgets/src/main/java/dev/goldberry/widgets/data/linechart/ChartSurface.java#L638-L644)
 
 - **What this is:** A logarithmic chart spaces values by powers of ten.
 - **Problem:** For `1e-9` through `1e-7`, all five generated tick values printed as `0.000000`. Both linear and logarithmic labels stop at six decimal places.
@@ -831,7 +831,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 86. A linked chart can ignore Home after the crosshair moves elsewhere
 
-*Reproduced* · [`ChartPlot.java:L155–191`](../widgets/src/main/java/dev/goldberry/widgets/data/linechart/ChartPlot.java#L155-L191) · [`CrosshairGroup.java:L67–83`](../widgets/src/main/java/dev/goldberry/widgets/data/CrosshairGroup.java#L67-L83)
+**Done** · *Reproduced* · [`ChartPlot.java:L155–191`](../widgets/src/main/java/dev/goldberry/widgets/data/linechart/ChartPlot.java#L155-L191) · [`CrosshairGroup.java:L67–83`](../widgets/src/main/java/dev/goldberry/widgets/data/CrosshairGroup.java#L67-L83)
 
 - **What this is:** Linked charts share one vertical marker, with a readout on the active chart.
 - **Problem:** I pressed Home on chart A, End on B, then Home on A. The shared index stayed at 2 because A remembered 0, and the same check ignored Home after `group.clear()`.
@@ -840,7 +840,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 87. Extra timestamps can put several labels on the last point
 
-*Source trace* · [`TimeAxis.java:L86–98`](../widgets/src/main/java/dev/goldberry/widgets/data/TimeAxis.java#L86-L98) · [`ChartSurface.java:L352–377`](../widgets/src/main/java/dev/goldberry/widgets/data/linechart/ChartSurface.java#L352-L377) · [`PlotGeometry.java:L225–230`](../widgets/src/main/java/dev/goldberry/widgets/data/linechart/geometry/PlotGeometry.java#L225-L230)
+**Done** · *Source trace* · [`TimeAxis.java:L86–98`](../widgets/src/main/java/dev/goldberry/widgets/data/TimeAxis.java#L86-L98) · [`ChartSurface.java:L352–377`](../widgets/src/main/java/dev/goldberry/widgets/data/linechart/ChartSurface.java#L352-L377) · [`PlotGeometry.java:L225–230`](../widgets/src/main/java/dev/goldberry/widgets/data/linechart/geometry/PlotGeometry.java#L225-L230)
 
 - **What this is:** The chart accepts a timestamp list that covers at least the number of data points.
 - **Problem:** Give two points the times 10:00 and 10:01 with one spare timestamp at 11:00. The geometry ends at 10:01, but the labels run to 11:00 and the painter clamps later labels onto the right edge.
@@ -849,7 +849,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 88. A section header can leave every following list position stale
 
-*Reproduced* · [`MeasuredWindow.java:L234–243`](../widgets/src/main/java/dev/goldberry/widgets/panel/list/measure/MeasuredWindow.java#L234-L243) · [`MeasuredWindow.java:L271–300`](../widgets/src/main/java/dev/goldberry/widgets/panel/list/measure/MeasuredWindow.java#L271-L300)
+**Done** · *Reproduced* · [`MeasuredWindow.java:L234–243`](../widgets/src/main/java/dev/goldberry/widgets/panel/list/measure/MeasuredWindow.java#L234-L243) · [`MeasuredWindow.java:L271–300`](../widgets/src/main/java/dev/goldberry/widgets/panel/list/measure/MeasuredWindow.java#L271-L300)
 
 - **What this is:** A virtual list remembers row positions so it can draw just the rows on screen.
 - **Problem:** Use three sections, a 20-pixel row estimate and a measured first header of 30. After measuring the second header as 20, the third row still started at 100 instead of 90 because the code compared with the row estimate.
@@ -858,7 +858,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 89. A histogram boundary reports the wrong bin
 
-*Reproduced* · [`Geometry.java:L32–61`](../optional/plot/src/main/java/dev/goldberry/plot/view/Geometry.java#L32-L61) · [`HistogramPlot.java:L114–127`](../optional/plot/src/main/java/dev/goldberry/plot/histogram/HistogramPlot.java#L114-L127)
+**Done** · *Reproduced* · [`Geometry.java:L32–61`](../optional/plot/src/main/java/dev/goldberry/plot/view/Geometry.java#L32-L61) · [`HistogramPlot.java:L114–127`](../optional/plot/src/main/java/dev/goldberry/plot/histogram/HistogramPlot.java#L114-L127)
 
 - **What this is:** Pointing at a bar displays its interval and count.
 - **Problem:** For values 0, 1 and 2 in two bins, pointing at x = 1 and y = 0.5 selected `[0, 1): 1`. The data and label place 1 in `[1, 2]: 2`, but both hit boxes include the edge and the first wins.
@@ -867,7 +867,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 90. A heatmap of zeroes can show a full colour gradient
 
-*Source trace* · [`PlotSurface.java:L142–150`](../optional/plot/src/main/java/dev/goldberry/plot/view/PlotSurface.java#L142-L150) · [`PlotDrawing.java:L209–227`](../optional/plot/src/main/java/dev/goldberry/plot/view/PlotDrawing.java#L209-L227)
+**Done** · *Source trace* · [`PlotSurface.java:L142–150`](../optional/plot/src/main/java/dev/goldberry/plot/view/PlotSurface.java#L142-L150) · [`PlotDrawing.java:L209–227`](../optional/plot/src/main/java/dev/goldberry/plot/view/PlotDrawing.java#L209-L227)
 
 - **What this is:** A constant grid uses the middle colour and a single legend value.
 - **Problem:** A grid containing both `-0.0` and `0.0` maps every cell to the middle colour. `Double.compare` distinguishes the two zeroes, so the legend paints a gradient with zero at both ends.
@@ -878,7 +878,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 91. A script string becomes visible HTML
 
-*Reproduced* · [`HtmlTokenizer.java:L134–148`](../optional/html/src/main/java/dev/goldberry/html/HtmlTokenizer.java#L134-L148)
+**Done** · *Reproduced* · [`HtmlTokenizer.java:L134–148`](../optional/html/src/main/java/dev/goldberry/html/HtmlTokenizer.java#L134-L148)
 
 - **What this is:** The tokenizer keeps script and style contents out of displayed prose.
 - **Problem:** It treats any matching prefix as the end tag. Parsing `<script>const x='</scripted><b>inner</b>'</script><p>body</p>` displayed `inner ' body`.
@@ -887,7 +887,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 92. The SVG view silently changes malformed text
 
-*Reproduced* · [`SvgSource.java:L142–156`](../optional/vector/src/main/java/dev/goldberry/vector/view/SvgSource.java#L142-L156) · [`SvgText.java:L47–61`](../optional/vector/src/main/java/dev/goldberry/vector/SvgText.java#L47-L61)
+**Done** · *Reproduced* · [`SvgSource.java:L142–156`](../optional/vector/src/main/java/dev/goldberry/vector/view/SvgSource.java#L142-L156) · [`SvgText.java:L47–61`](https://github.com/DigitalSmile/goldberry/blob/5c129ab6b7beb502c31a73022e58cba84d57a48f/optional/vector/src/main/java/dev/goldberry/vector/SvgText.java#L47-L61)
 
 - **What this is:** Applications can pass the same Java text to the SVG parser or the SVG view.
 - **Problem:** An unpaired UTF-16 character U+D800 was rejected by `Svg.parse`, but `SvgSource.text(...).read()` returned `<svg>?</svg>`. Converting to bytes first replaced the bad character.
@@ -896,7 +896,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 93. A dotted capital I changes the image path and the crop
 
-*Reproduced* · [`ImageAddress.java:L49–57`](../core/src/main/java/dev/goldberry/image/ImageAddress.java#L49-L57)
+**Done** · *Reproduced* · [`ImageAddress.java:L49–57`](../core/src/main/java/dev/goldberry/image/ImageAddress.java#L49-L57)
 
 - **What this is:** A sprite address names a file and the rectangle to display within it.
 - **Problem:** Lowercasing `İ` creates two characters. The parser used that longer string’s index in the original and turned `İ.png#xywh=12,0,1,1` into `İ.png##xywh=2,0,1,1`.
@@ -905,7 +905,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 94. Exact plural cases can never match their number
 
-*Reproduced* · [`IcuMessage.java:L118–127`](../core/src/main/java/dev/goldberry/i18n/IcuMessage.java#L118-L127) · [`IcuMessage.java:L287–306`](../core/src/main/java/dev/goldberry/i18n/IcuMessage.java#L287-L306)
+**Done** · *Reproduced* · [`IcuMessage.java:L118–127`](../core/src/main/java/dev/goldberry/i18n/IcuMessage.java#L118-L127) · [`IcuMessage.java:L287–306`](../core/src/main/java/dev/goldberry/i18n/IcuMessage.java#L287-L306)
 
 - **What this is:** A translation can supply special wording for one exact count before using the language’s plural rules.
 - **Problem:** The parser stores exact keys verbatim but strips zeros from the value. I got the fallback for `=1.0` with `1`, and the parser accepted `=oops`.
@@ -914,7 +914,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 95. English can show “1 files”
 
-*Reproduced* · [`IcuMessage.java:L118–127`](../core/src/main/java/dev/goldberry/i18n/IcuMessage.java#L118-L127) · [`IcuMessage.java:L146–148`](../core/src/main/java/dev/goldberry/i18n/IcuMessage.java#L146-L148) · [`PluralOperands.java:L25–30`](../core/src/main/java/dev/goldberry/i18n/PluralOperands.java#L25-L30)
+**Done** · *Reproduced* · [`IcuMessage.java:L118–127`](../core/src/main/java/dev/goldberry/i18n/IcuMessage.java#L118-L127) · [`IcuMessage.java:L146–148`](../core/src/main/java/dev/goldberry/i18n/IcuMessage.java#L146-L148) · [`PluralOperands.java:L25–30`](../core/src/main/java/dev/goldberry/i18n/PluralOperands.java#L25-L30)
 
 - **What this is:** The language rules distinguish a written decimal from a whole number.
 - **Problem:** `BigDecimal("1.0")` chose the decimal branch, then the number formatter hid the zero. The probe printed `1 files`.
@@ -923,7 +923,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 96. Markup accepts half of a Unicode character
 
-*Reproduced* · [`KdlParser.java:L353–365`](../core/src/main/java/dev/goldberry/kdl/KdlParser.java#L353-L365)
+**Done** · *Reproduced* · [`KdlParser.java:L353–365`](../core/src/main/java/dev/goldberry/kdl/KdlParser.java#L353-L365)
 
 - **What this is:** A `\u{…}` escape represents one Unicode scalar value, a complete code point outside the surrogate range.
 - **Problem:** The parser accepted `\u{d800}` and returned an isolated UTF-16 surrogate. `Character.toChars` accepts that number even though it is not a scalar.
@@ -932,7 +932,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 97. A comment breaks a continued KDL line
 
-*Reproduced* · [`KdlParser.java:L524–555`](../core/src/main/java/dev/goldberry/kdl/KdlParser.java#L524-L555)
+**Done** · *Reproduced* · [`KdlParser.java:L524–555`](../core/src/main/java/dev/goldberry/kdl/KdlParser.java#L524-L555)
 
 - **What this is:** A trailing backslash lets the next line continue the current widget declaration.
 - **Problem:** With `x \ // more` followed by `a="text"`, the parser stopped at the comment’s newline and failed at the equals sign on line two. A backslash without a newline also passes between two entries.
@@ -941,7 +941,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 98. The high-density lookup can change a directory name on Windows
 
-*Reproduced* · [`ImageAddress.java:L84–95`](../core/src/main/java/dev/goldberry/image/ImageAddress.java#L84-L95) · [`Registry.java:L59–72`](../core/src/main/java/dev/goldberry/css/image/Registry.java#L59-L72)
+**Done** · *Reproduced* · [`ImageAddress.java:L84–95`](../core/src/main/java/dev/goldberry/image/ImageAddress.java#L84-L95) · [`Registry.java:L59–72`](../core/src/main/java/dev/goldberry/css/image/Registry.java#L59-L72)
 
 - **What this is:** The high-density image should sit beside the original file with `@2x` added to its name.
 - **Problem:** For `C:\ui.v2\button` the probe produced `C:\ui@2x.v2\button`. Only forward slashes count when deciding whether a dot starts the extension.
@@ -950,7 +950,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 99. HTML numeric character references accept signs and mishandle large values
 
-*Reproduced* · [`Entities.java:L98–124`](../optional/html/src/main/java/dev/goldberry/content/entity/Entities.java#L98-L124)
+**Done** · *Reproduced* · [`Entities.java:L98–124`](../optional/html/src/main/java/dev/goldberry/content/entity/Entities.java#L98-L124)
 
 - **What this is:** A reference such as `&#65;` spells a character by number.
 - **Problem:** `&#+65;` and `&#６５;` both became A, while `&#2147483648;` remained literal. Java's number parser accepts signs and non-ASCII digits and treats overflow as a syntax error.
@@ -959,7 +959,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 100. A doubled sprite rectangle can wrap to a negative coordinate
 
-*Reproduced* · [`ImageAddress.java:L64–75`](../core/src/main/java/dev/goldberry/image/ImageAddress.java#L64-L75) · [`ImageAddress.java:L95–102`](../core/src/main/java/dev/goldberry/image/ImageAddress.java#L95-L102) · [`Registry.java:L59–72`](../core/src/main/java/dev/goldberry/css/image/Registry.java#L59-L72)
+**Done** · *Reproduced* · [`ImageAddress.java:L64–75`](../core/src/main/java/dev/goldberry/image/ImageAddress.java#L64-L75) · [`ImageAddress.java:L95–102`](../core/src/main/java/dev/goldberry/image/ImageAddress.java#L95-L102) · [`Registry.java:L59–72`](../core/src/main/java/dev/goldberry/css/image/Registry.java#L59-L72)
 
 - **What this is:** The density lookup multiplies each coordinate and dimension by the image scale.
 - **Problem:** The parser accepted x = 1,073,741,824, then `atDensity(2)` returned x = −2,147,483,648. A width of the same size can throw before the optional variant lookup handles failures.
@@ -968,7 +968,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 101. The smallest 64-bit integer breaks plural formatting
 
-*Reproduced* · [`PluralOperands.java:L19–30`](../core/src/main/java/dev/goldberry/i18n/PluralOperands.java#L19-L30) · [`PluralOperands.java:L49–63`](../core/src/main/java/dev/goldberry/i18n/PluralOperands.java#L49-L63) · [`IcuMessage.java:L118–125`](../core/src/main/java/dev/goldberry/i18n/IcuMessage.java#L118-L125)
+**Done** · *Reproduced* · [`PluralOperands.java:L19–30`](../core/src/main/java/dev/goldberry/i18n/PluralOperands.java#L19-L30) · [`PluralOperands.java:L49–63`](../core/src/main/java/dev/goldberry/i18n/PluralOperands.java#L49-L63) · [`IcuMessage.java:L118–125`](../core/src/main/java/dev/goldberry/i18n/IcuMessage.java#L118-L125)
 
 - **What this is:** Plural rules use the absolute magnitude of a count.
 - **Problem:** `PluralOperands.of(Long.MIN_VALUE)` returned negative magnitude fields. Formatting the same value through a plural message threw `ArithmeticException` because its positive magnitude exceeds `long`.
@@ -977,7 +977,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 102. Long delays can fire immediately
 
-*Reproduced* · [`TimerQueue.java:L69–86`](../core/src/main/java/dev/goldberry/render/event/TimerQueue.java#L69-L86) · [`TimerQueue.java:L143–158`](../core/src/main/java/dev/goldberry/render/event/TimerQueue.java#L143-L158)
+**Done** · *Reproduced* · [`TimerQueue.java:L69–86`](../core/src/main/java/dev/goldberry/render/event/TimerQueue.java#L69-L86) · [`TimerQueue.java:L143–158`](../core/src/main/java/dev/goldberry/render/event/TimerQueue.java#L143-L158)
 
 - **What this is:** The timer queue adds the delay to the current nanosecond clock.
 - **Problem:** With the clock at 1 ms, a delay of `Duration.ofNanos(Long.MAX_VALUE)` wrapped negative and fired in the first `fireDue()` call. A deadline exactly at the maximum also looks like an empty queue.
@@ -990,7 +990,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 103. One long HTML paragraph can trigger repeated full scans
 
-*Source trace* · [`Entities.java:L24–30`](../optional/html/src/main/java/dev/goldberry/content/entity/Entities.java#L24-L30) · [`Entities.java:L50–59`](../optional/html/src/main/java/dev/goldberry/content/entity/Entities.java#L50-L59)
+**Done** · *Source trace* · [`Entities.java:L24–30`](../optional/html/src/main/java/dev/goldberry/content/entity/Entities.java#L24-L30) · [`Entities.java:L50–59`](../optional/html/src/main/java/dev/goldberry/content/entity/Entities.java#L50-L59)
 
 - **What this is:** The tokenizer looks for a semicolon within 34 characters of each ampersand.
 - **Problem:** It searches to the end of the text before checking the limit. A run of 100,000 ampersands with no semicolon requests searches spanning about five billion characters in total.
@@ -999,7 +999,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 104. Open-ended streams keep every embedded caption
 
-*Source trace* · [`Playback.java:L941–954`](../optional/media/src/main/java/dev/goldberry/media/engine/Playback.java#L941-L954) · [`SubtitleTimeline.java:L23–63`](../optional/media/src/main/java/dev/goldberry/media/engine/SubtitleTimeline.java#L23-L63)
+**Done** · *Source trace* · [`Playback.java:L941–954`](../optional/media/src/main/java/dev/goldberry/media/engine/Playback.java#L941-L954) · [`SubtitleTimeline.java:L23–63`](../optional/media/src/main/java/dev/goldberry/media/engine/SubtitleTimeline.java#L23-L63)
 
 - **What this is:** The player stores captions by start time and looks up what should show now.
 - **Problem:** The timeline only clears on a source change or when subtitles are hidden. One distinct caption every two seconds leaves 43,200 entries after a day, even on a forward-only stream.
@@ -1008,7 +1008,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 105. Fast resizing can queue a full render for every intermediate size
 
-*Source trace* · [`ScalableRasters.java:L143–172`](../core/src/main/java/dev/goldberry/image/scalable/ScalableRasters.java#L143-L172) · [`PictureArrivals.java:L32–36`](../core/src/main/java/dev/goldberry/image/scalable/PictureArrivals.java#L32-L36) · [`Launcher.java:L364`](../core/src/main/java/dev/goldberry/Launcher.java#L364)
+**Done** · *Source trace* · [`ScalableRasters.java:L143–172`](../core/src/main/java/dev/goldberry/image/scalable/ScalableRasters.java#L143-L172) · [`PictureArrivals.java:L32–36`](../core/src/main/java/dev/goldberry/image/scalable/PictureArrivals.java#L32-L36) · [`Launcher.java:L364`](../core/src/main/java/dev/goldberry/Launcher.java#L364)
 
 - **What this is:** The UI sends expensive image draws to background threads and repaints when each finishes.
 - **Problem:** When a slow picture is resized through 100 distinct widths, the pending map accepts 100 different keys. The cache limits finished images only, and every old completion requests another repaint.
@@ -1017,7 +1017,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 106. A single image can exceed the whole raster cache budget
 
-*Reproduced* · [`ScalableRasters.java:L196–211`](../core/src/main/java/dev/goldberry/image/scalable/ScalableRasters.java#L196-L211) · [`ScalableRastersTest.java:L59–74`](../core/src/test/java/dev/goldberry/image/scalable/ScalableRastersTest.java#L59-L74)
+**Done** · *Reproduced* · [`ScalableRasters.java:L196–211`](../core/src/main/java/dev/goldberry/image/scalable/ScalableRasters.java#L196-L211) · [`ScalableRastersTest.java:L59–74`](../core/src/test/java/dev/goldberry/image/scalable/ScalableRastersTest.java#L59-L74)
 
 - **What this is:** A raster is the finished pixel image. The cache has a 64 MiB budget for these images.
 - **Problem:** The eviction loop skips the newest entry. A 100-byte test cache retained 1,600 bytes after a single draw, and one 5,120 × 3,840 image needs 75 MiB.
@@ -1026,7 +1026,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 107. Sticky section headers rescan the same rows on every scroll
 
-*Source trace* · [`MeasuredWindow.java:L246–261`](../widgets/src/main/java/dev/goldberry/widgets/panel/list/measure/MeasuredWindow.java#L246-L261) · [`ListState.java:L295–310`](../widgets/src/main/java/dev/goldberry/widgets/panel/list/ListState.java#L295-L310)
+**Done** · *Source trace* · [`MeasuredWindow.java:L246–261`](../widgets/src/main/java/dev/goldberry/widgets/panel/list/measure/MeasuredWindow.java#L246-L261) · [`ListState.java:L295–310`](../widgets/src/main/java/dev/goldberry/widgets/panel/list/ListState.java#L295-L310)
 
 - **What this is:** The list looks up the current and next section to place a pinned header.
 - **Problem:** In a single section of 10,000 rows, scrolling near the middle walks about 5,000 rows backwards and 10,000 forwards for one placement. The list already scans section keys when the model changes.
@@ -1035,7 +1035,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 108. A multi-select repeatedly searches all earlier choices
 
-*Source trace* · [`Select.java:L389–400`](../widgets/src/main/java/dev/goldberry/widgets/controls/select/Select.java#L389-L400) · [`Select.java:L425–433`](../widgets/src/main/java/dev/goldberry/widgets/controls/select/Select.java#L425-L433) · [`SelectState.java:L430–444`](../widgets/src/main/java/dev/goldberry/widgets/controls/select/SelectState.java#L430-L444)
+**Done** · *Source trace* · [`Select.java:L389–400`](../widgets/src/main/java/dev/goldberry/widgets/controls/select/Select.java#L389-L400) · [`Select.java:L425–433`](../widgets/src/main/java/dev/goldberry/widgets/controls/select/Select.java#L425-L433) · [`SelectState.java:L430–444`](../widgets/src/main/java/dev/goldberry/widgets/controls/select/SelectState.java#L430-L444)
 
 - **What this is:** The control turns a set of selected values into ordered chips and marks rows in the dropdown.
 - **Problem:** For 5,000 distinct chosen values, `out.contains` alone does 12,497,500 comparisons. `selectedOptions` and the popup then perform more linear searches over the result.
@@ -1044,7 +1044,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 109. Moving over a timed plot scans every sample
 
-*Source trace* · [`PlotGeometry.java:L179–199`](../widgets/src/main/java/dev/goldberry/widgets/data/linechart/geometry/PlotGeometry.java#L179-L199) · [`ChartSurface.java:L572–606`](../widgets/src/main/java/dev/goldberry/widgets/data/linechart/ChartSurface.java#L572-L606)
+**Done** · *Source trace* · [`PlotGeometry.java:L179–199`](../widgets/src/main/java/dev/goldberry/widgets/data/linechart/geometry/PlotGeometry.java#L179-L199) · [`ChartSurface.java:L572–606`](../widgets/src/main/java/dev/goldberry/widgets/data/linechart/ChartSurface.java#L572-L606)
 
 - **What this is:** The chart finds the sample nearest the pointer on each motion event.
 - **Problem:** A plot with 100,000 samples checks all 100,000 distances per event, even when the pointer remains over the same sample. At 60 events per second this is six million distance checks.
@@ -1053,7 +1053,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 110. Repainting can repeat a spelling check already in progress
 
-*Reproduced* · [`SpellCheck.java:L118–134`](../core/src/main/java/dev/goldberry/text/spell/SpellCheck.java#L118-L134) · [`SpellCheck.java:L224–253`](../core/src/main/java/dev/goldberry/text/spell/SpellCheck.java#L224-L253)
+**Done** · *Reproduced* · [`SpellCheck.java:L118–134`](../core/src/main/java/dev/goldberry/text/spell/SpellCheck.java#L118-L134) · [`SpellCheck.java:L224–253`](../core/src/main/java/dev/goldberry/text/spell/SpellCheck.java#L224-L253)
 
 - **What this is:** Fields save spelling results by line and check new lines in background batches.
 - **Problem:** Requesting “hello” twice before the first answer arrived ran the checker twice. The second request remains in the waiting set even after the first answer enters the cache.
@@ -1062,7 +1062,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 111. The next event pump can sleep while holding a mouse release
 
-*Source trace* · [`Sdl3Backend.java:L730–759`](../core/src/main/java/dev/goldberry/render/backend/sdl3/Sdl3Backend.java#L730-L759) · [`Sdl3EventPathTest.java:L440–466`](../core/src/test/java/dev/goldberry/render/backend/sdl3/Sdl3EventPathTest.java#L440-L466)
+**Done** · *Source trace* · [`Sdl3Backend.java:L730–759`](../core/src/main/java/dev/goldberry/render/backend/sdl3/Sdl3Backend.java#L730-L759) · [`Sdl3EventPathTest.java:L440–466`](../core/src/test/java/dev/goldberry/render/backend/sdl3/Sdl3EventPathTest.java#L440-L466)
 
 - **What this is:** A failing event handler leaves later events for the next trip through the desktop event loop.
 - **Problem:** After a motion handler throws, a release can be waiting in `undelivered`. The pump waits for new native input before checking that list, and the test only checks eventual delivery.
@@ -1073,7 +1073,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 112. A screenshot failure can destroy an earlier capture
 
-*Source trace* · [`Captures.java:L20–36`](../core/src/main/java/dev/goldberry/Captures.java#L20-L36)
+**Done** · *Source trace* · [`Captures.java:L20–36`](../core/src/main/java/dev/goldberry/Captures.java#L20-L36)
 
 - **What this is:** The launcher writes a captured frame to the requested PNG path.
 - **Problem:** Writing a new capture to an existing path truncates the old file first. A disk-full failure partway through leaves only a partial PNG.
@@ -1082,7 +1082,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 113. An export to an existing folder can overwrite and delete a note
 
-*Source trace* · [`DragOutExports.java:L53–57`](../example/src/main/java/dev/goldberry/example/ui/input/drag/DragOutExports.java#L53-L57) · [`DragOutExports.java:L83–91`](../example/src/main/java/dev/goldberry/example/ui/input/drag/DragOutExports.java#L83-L91) · [`Keepsake.java:L11–15`](../example/src/main/java/dev/goldberry/example/ui/input/drag/Keepsake.java#L11-L15)
+**Done** · *Source trace* · [`DragOutExports.java:L53–57`](../example/src/main/java/dev/goldberry/example/ui/input/drag/DragOutExports.java#L53-L57) · [`DragOutExports.java:L83–91`](../example/src/main/java/dev/goldberry/example/ui/input/drag/DragOutExports.java#L83-L91) · [`Keepsake.java:L11–15`](../example/src/main/java/dev/goldberry/example/ui/input/drag/Keepsake.java#L11-L15)
 
 - **What this is:** The example’s `in(folder)` helper accepts an existing directory. The ordinary Showcase uses a private temporary directory.
 - **Problem:** If `goldberry-note.txt` already exists in that folder, offering a note overwrites it and schedules it for deletion at exit. Current calls to this helper use test directories.
@@ -1091,7 +1091,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 114. A cancelled web view cookie request escapes page cleanup
 
-*Source trace* · [`Webview.java:L642–660`](../native/libgoldberry/src/main/java/dev/goldberry/natives/webview/Webview.java#L642-L660) · [`Webview.java:L716–719`](../native/libgoldberry/src/main/java/dev/goldberry/natives/webview/Webview.java#L716-L719) · [`Webview.java:L879–892`](../native/libgoldberry/src/main/java/dev/goldberry/natives/webview/Webview.java#L879-L892)
+**Done** · *Source trace* · [`Webview.java:L642–660`](../native/libgoldberry/src/main/java/dev/goldberry/natives/webview/Webview.java#L642-L660) · [`Webview.java:L716–719`](../native/libgoldberry/src/main/java/dev/goldberry/natives/webview/Webview.java#L716-L719) · [`Webview.java:L879–892`](../native/libgoldberry/src/main/java/dev/goldberry/natives/webview/Webview.java#L879-L892)
 
 - **What this is:** Each pending browser request has an entry in a process-wide map and an identifier on its page.
 - **Problem:** Cancelling a read or deletion removes the identifier from the page only. Close the page before the engine responds and its cleanup misses the global entry, which stays if no reply comes.
@@ -1100,7 +1100,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 115. GPU commands allow cancellation after a display image has been acquired
 
-*API contract* · [`SdlGpuCommandBuffer.java:L279–299`](../native/libgoldberry/src/main/java/dev/goldberry/natives/sdl/gpu/SdlGpuCommandBuffer.java#L279-L299) · [`SdlGpuCommandBuffer.java:L520–525`](../native/libgoldberry/src/main/java/dev/goldberry/natives/sdl/gpu/SdlGpuCommandBuffer.java#L520-L525)
+**Done** · *API contract* · [`SdlGpuCommandBuffer.java:L279–299`](../native/libgoldberry/src/main/java/dev/goldberry/natives/sdl/gpu/SdlGpuCommandBuffer.java#L279-L299) · [`SdlGpuCommandBuffer.java:L520–525`](../native/libgoldberry/src/main/java/dev/goldberry/natives/sdl/gpu/SdlGpuCommandBuffer.java#L520-L525)
 
 - **What this is:** A command buffer records work for one submission. It can acquire the next image to show in a window.
 - **Problem:** After a successful acquisition, `cancel()` still marks the commands finished and calls SDL. [SDL forbids that cancellation](https://wiki.libsdl.org/SDL3/SDL_CancelGPUCommandBuffer), so the caller cannot recover by submitting.
@@ -1109,7 +1109,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 116. Two native library extractors leave partial files after a copy error
 
-*Source trace* · [`NativeLibrary.java:L160–182`](../native/libgoldberry/src/main/java/dev/goldberry/natives/NativeLibrary.java#L160-L182) · [`WebviewLibrary.java:L169–187`](../native/libgoldberry/src/main/java/dev/goldberry/natives/webview/WebviewLibrary.java#L169-L187)
+**Done** · *Source trace* · [`NativeLibrary.java:L160–182`](../native/libgoldberry/src/main/java/dev/goldberry/natives/NativeLibrary.java#L160-L182) · [`WebviewLibrary.java:L169–187`](../native/libgoldberry/src/main/java/dev/goldberry/natives/webview/WebviewLibrary.java#L169-L187)
 
 - **What this is:** The main and embedded browser libraries each extract a file from a platform jar before loading it.
 - **Problem:** Both register the file and directory for deletion only after copying. If the disk fills during the copy, neither the directory nor the partial file is registered.
@@ -1118,7 +1118,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 117. A module reader stays open after a failed resource read
 
-*Source trace* · [`ClassifierJar.java:L110–120`](../native/libgoldberry/src/main/java/dev/goldberry/natives/ClassifierJar.java#L110-L120)
+**Done** · *Source trace* · [`ClassifierJar.java:L110–120`](../native/libgoldberry/src/main/java/dev/goldberry/natives/ClassifierJar.java#L110-L120)
 
 - **What this is:** When the library is on Java’s module path, the loader opens a reader for its jar and transfers ownership to the returned stream.
 - **Problem:** If the reader opens but `reader.open(resource)` throws, neither the absent-resource branch nor the returned stream closes the reader.
@@ -1127,7 +1127,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 118. Device discovery leaks an SDL subsystem reference if a binding fails
 
-*Source trace* · [`SdlAudioDevices.java:L57–60`](../native/libgoldberry/src/main/java/dev/goldberry/natives/sdl/audio/SdlAudioDevices.java#L57-L60) · [`SdlCameras.java:L58–61`](../native/libgoldberry/src/main/java/dev/goldberry/natives/sdl/camera/SdlCameras.java#L58-L61) · [`SdlRecordingStream.java:L66–81`](../native/libgoldberry/src/main/java/dev/goldberry/natives/sdl/audio/SdlRecordingStream.java#L66-L81)
+**Done** · *Source trace* · [`SdlAudioDevices.java:L57–60`](../native/libgoldberry/src/main/java/dev/goldberry/natives/sdl/audio/SdlAudioDevices.java#L57-L60) · [`SdlCameras.java:L58–61`](../native/libgoldberry/src/main/java/dev/goldberry/natives/sdl/camera/SdlCameras.java#L58-L61) · [`SdlRecordingStream.java:L66–81`](../native/libgoldberry/src/main/java/dev/goldberry/natives/sdl/audio/SdlRecordingStream.java#L66-L81)
 
 - **What this is:** Each audio or camera user starts a shared subsystem and releases its share when it closes.
 - **Problem:** An older local library with a missing device function can fail when `Holder.CALLS` first loads. These methods start the subsystem before resolving those bindings and return no object that can release it.
@@ -1145,7 +1145,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 120. One failed arrival callback blocks other windows
 
-*Reproduced* · [`PictureArrivals.java:L32–36`](../core/src/main/java/dev/goldberry/image/scalable/PictureArrivals.java#L32-L36) · [`Registry.java:L118–126`](../core/src/main/java/dev/goldberry/css/image/Registry.java#L118-L126) · [`StyleImages.java:L66–71`](../core/src/main/java/dev/goldberry/css/image/StyleImages.java#L66-L71)
+**Done** · *Reproduced* · [`PictureArrivals.java:L32–36`](../core/src/main/java/dev/goldberry/image/scalable/PictureArrivals.java#L32-L36) · [`Registry.java:L118–126`](../core/src/main/java/dev/goldberry/css/image/Registry.java#L118-L126) · [`StyleImages.java:L66–71`](../core/src/main/java/dev/goldberry/css/image/StyleImages.java#L66-L71)
 
 - **What this is:** The picture loader calls all registered listeners so that newly available images appear.
 - **Problem:** I registered a throwing listener and then a counting listener. The counter stayed at zero, and the loader discards the future that would expose the failure.
@@ -1154,7 +1154,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 121. A failed action replacement removes the old action
 
-*Reproduced* · [`ActionRegistry.java:L93–98`](../core/src/main/java/dev/goldberry/bind/registry/ActionRegistry.java#L93-L98) · [`ActionRegistry.java:L127–131`](../core/src/main/java/dev/goldberry/bind/registry/ActionRegistry.java#L127-L131)
+**Done** · *Reproduced* · [`ActionRegistry.java:L93–98`](../core/src/main/java/dev/goldberry/bind/registry/ActionRegistry.java#L93-L98) · [`ActionRegistry.java:L127–131`](../core/src/main/java/dev/goldberry/bind/registry/ActionRegistry.java#L127-L131)
 
 - **What this is:** The registry lets an action that accepts a value replace a plain action.
 - **Problem:** I bound a plain action and attempted a valued rebind with a null handler. It threw as expected, but the registry was empty afterward.
@@ -1165,7 +1165,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 122. The dictionary saving example fails to compile
 
-*Reproduced* · [`forms.md:L491–498`](../book/src/components/forms.md#L491-L498) · [`PersonalDictionary.java:L21–25`](../core/src/main/java/dev/goldberry/text/spell/PersonalDictionary.java#L21-L25) · [`PersonalDictionary.java:L96–101`](../core/src/main/java/dev/goldberry/text/spell/PersonalDictionary.java#L96-L101)
+**Done** · *Reproduced* · [`forms.md:L491–498`](../book/src/components/forms.md#L491-L498) · [`PersonalDictionary.java:L21–25`](../core/src/main/java/dev/goldberry/text/spell/PersonalDictionary.java#L21-L25) · [`PersonalDictionary.java:L96–101`](../core/src/main/java/dev/goldberry/text/spell/PersonalDictionary.java#L96-L101)
 
 - **What this is:** The guide and Java API show how to save a user's personal dictionary between runs.
 - **Problem:** JDK 25 rejected the example because `Files.write` can throw a checked exception and the change listener is a `Runnable`. Declaring an exception on the enclosing method does not cover the callback.
@@ -1174,7 +1174,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 123. The sample form lets an empty required name through
 
-*Source trace* · [`forms.md:L620–640`](../book/src/components/forms.md#L620-L640) · [`Field.java:L48–58`](../widgets/src/main/java/dev/goldberry/widgets/form/field/Field.java#L48-L58)
+**Done** · *Source trace* · [`forms.md:L620–640`](../book/src/components/forms.md#L620-L640) · [`Field.java:L48–58`](../widgets/src/main/java/dev/goldberry/widgets/form/field/Field.java#L48-L58)
 
 - **What this is:** The guide shows a form with a required Name field in Java and markup.
 - **Problem:** Both examples leave the control unbound. The documented behavior and `FormTest.unboundIsLayoutOnly` make such a field layout-only even when marked required.
@@ -1183,7 +1183,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 124. The dictionary documentation promises a case match it does not make
 
-*Reproduced* · [`PersonalDictionary.java:L27–29`](../core/src/main/java/dev/goldberry/text/spell/PersonalDictionary.java#L27-L29) · [`PersonalDictionary.java:L80–84`](../core/src/main/java/dev/goldberry/text/spell/PersonalDictionary.java#L80-L84)
+**Done** · *Reproduced* · [`PersonalDictionary.java:L27–29`](../core/src/main/java/dev/goldberry/text/spell/PersonalDictionary.java#L27-L29) · [`PersonalDictionary.java:L80–84`](../core/src/main/java/dev/goldberry/text/spell/PersonalDictionary.java#L80-L84)
 
 - **What this is:** Applications can ask the personal dictionary directly whether it knows a spelling.
 - **Problem:** After adding “Goldberry”, `contains("GOLDBERRY")` returned false. The class description promises this spelling, while the method checks the original and lowercase forms only.
@@ -1196,7 +1196,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 125. Graphics and compute shaders repeat the same file-loading loop
 
-*Source trace* · [`ShaderCode.java:L160–177`](../optional/gpu/src/main/java/dev/goldberry/gpu/ShaderCode.java#L160-L177) · [`ComputeCode.java:L82–99`](../optional/gpu/src/main/java/dev/goldberry/gpu/ComputeCode.java#L82-L99)
+**Done** · *Source trace* · [`ShaderCode.java:L160–177`](../optional/gpu/src/main/java/dev/goldberry/gpu/ShaderCode.java#L160-L177) · [`ComputeCode.java:L82–99`](../optional/gpu/src/main/java/dev/goldberry/gpu/ComputeCode.java#L82-L99)
 
 - **What this is:** Both shader loaders try each file extension, read its bytes and report missing or unreadable files.
 - **Problem:** A change to how a missing or unreadable shader is reported must be made in both loops. Only the label and the builder receiving the bytes differ.
@@ -1205,7 +1205,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 126. The log chart calculates the same label candidates repeatedly
 
-*Source trace* · [`LogTicks.java:L63–87`](../widgets/src/main/java/dev/goldberry/widgets/data/plot/LogTicks.java#L63-L87) · [`LogTicks.java:L91–101`](../widgets/src/main/java/dev/goldberry/widgets/data/plot/LogTicks.java#L91-L101) · [`LogTicks.java:L118–131`](../widgets/src/main/java/dev/goldberry/widgets/data/plot/LogTicks.java#L118-L131)
+**Done** · *Source trace* · [`LogTicks.java:L63–87`](../widgets/src/main/java/dev/goldberry/widgets/data/plot/LogTicks.java#L63-L87) · [`LogTicks.java:L91–101`](../widgets/src/main/java/dev/goldberry/widgets/data/plot/LogTicks.java#L91-L101) · [`LogTicks.java:L118–131`](../widgets/src/main/java/dev/goldberry/widgets/data/plot/LogTicks.java#L118-L131)
 
 - **What this is:** The scale tries different sets of labels and keeps the one closest to the requested count.
 - **Problem:** For a 1 to 100 range and five labels, the first set is generated by `powers` and again by `within`. The winning set is then generated once more.
@@ -1214,7 +1214,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 127. The model scan reopens the same class for each writer
 
-*Source trace* · [`WeaverMain.java:L148–158`](../native/weaver/src/main/java/dev/goldberry/weaver/WeaverMain.java#L148-L158) · [`WeaverMain.java:L185–194`](../native/weaver/src/main/java/dev/goldberry/weaver/WeaverMain.java#L185-L194)
+**Done** · *Source trace* · [`WeaverMain.java:L148–158`](../native/weaver/src/main/java/dev/goldberry/weaver/WeaverMain.java#L148-L158) · [`WeaverMain.java:L185–194`](../native/weaver/src/main/java/dev/goldberry/weaver/WeaverMain.java#L185-L194)
 
 - **What this is:** The weaver checks which compiled classes need access to the generated setters.
 - **Problem:** If 50 different classes write to one model, the second pass reads and parses the same model file 50 extra times just to identify its enclosing class.
@@ -1223,7 +1223,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 128. Quoted KDL arguments are parsed twice
 
-*Source trace* · [`KdlParser.java:L197–221`](../core/src/main/java/dev/goldberry/kdl/KdlParser.java#L197-L221) · [`KdlParser.java:L239–249`](../core/src/main/java/dev/goldberry/kdl/KdlParser.java#L239-L249)
+**Done** · *Source trace* · [`KdlParser.java:L197–221`](../core/src/main/java/dev/goldberry/kdl/KdlParser.java#L197-L221) · [`KdlParser.java:L239–249`](../core/src/main/java/dev/goldberry/kdl/KdlParser.java#L239-L249)
 
 - **What this is:** The parser checks whether a quoted or raw string names a property or supplies a value.
 - **Problem:** In `text "Hello"` it builds the string, rewinds the cursor, then builds the same string again. Escaped and long raw strings pay the full cost twice.

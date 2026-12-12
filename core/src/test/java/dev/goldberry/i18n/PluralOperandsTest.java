@@ -20,6 +20,13 @@ class PluralOperandsTest {
     }
 
     @Test
+    void magnitudeMustFitTheIntegerOperand() {
+        assertEquals(Long.MAX_VALUE, PluralOperands.of(-Long.MAX_VALUE).i());
+        assertThrows(ArithmeticException.class, () -> PluralOperands.of(Long.MIN_VALUE));
+        assertThrows(ArithmeticException.class, () -> PluralOperands.of(BigDecimal.valueOf(Long.MIN_VALUE)));
+    }
+
+    @Test
     @DisplayName("read a compact number's exponent as an operand of its own")
     void compact() {
         var number = PluralOperands.parse("1.2c6");

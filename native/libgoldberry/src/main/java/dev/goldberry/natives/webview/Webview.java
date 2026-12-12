@@ -9,7 +9,6 @@ import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
 import java.net.HttpCookie;
 import java.time.Instant;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -17,6 +16,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.LongToIntFunction;
 import java.util.function.Predicate;
 
 import org.jspecify.annotations.Nullable;
@@ -213,9 +213,8 @@ public final class Webview implements AutoCloseable {
     /// bound name per page.
     private final java.util.List<Long> bindings = new java.util.ArrayList<>();
 
-    /// The cookie reads this page has asked for and not been answered, so that
-    /// closing it can fail them rather than leave a caller waiting for ever.
-    private final Set<Long> cookieReads = new HashSet<>();
+    /// Callers may cancel reads and changes from outside the page thread.
+    private final Set<Long> cookieRequests = ConcurrentHashMap.newKeySet();
 
     /// The number this page's navigation hook is registered under, or 0.
     private long navigationHook;
@@ -642,22 +641,13 @@ public final class Webview implements AutoCloseable {
     public CompletableFuture<List<HttpCookie>> cookies(String url) {
         Objects.requireNonNull(url, "url");
         requireOpen();
-        var answer = new CompletableFuture<List<HttpCookie>>();
-        var id = NEXT_BINDING.getAndIncrement();
-        COOKIE_READS.put(id, answer);
-        int result;
         try (var arena = Arena.ofConfined()) {
-            result = calls.cookies().call(handle, arena.allocateFrom(url), CookieStubHolder.STUB, id);
+            return startCookieRequest(
+                    cookieRequests,
+                    COOKIE_READS,
+                    id -> calls.cookies().call(handle, arena.allocateFrom(url), CookieStubHolder.STUB, id),
+                    "this web view engine cannot read its cookies");
         }
-        if (result != 0) {
-            COOKIE_READS.remove(id);
-            answer.completeExceptionally(
-                    new UnsupportedOperationException("this web view engine cannot read its cookies"));
-            return answer;
-        }
-        cookieReads.add(id);
-        answer.whenComplete((_, _) -> cookieReads.remove(id));
-        return answer;
     }
 
     /// Deletes the cookies the engine would send to `url`: every one, or only
@@ -677,15 +667,14 @@ public final class Webview implements AutoCloseable {
     public CompletableFuture<Integer> deleteCookies(String url, @Nullable String name) {
         Objects.requireNonNull(url, "url");
         requireOpen();
-        var answer = new CompletableFuture<Integer>();
-        var id = NEXT_BINDING.getAndIncrement();
-        COOKIE_CHANGES.put(id, answer);
-        int result;
         try (var arena = Arena.ofConfined()) {
             var named = name == null ? MemorySegment.NULL : arena.allocateFrom(name);
-            result = calls.deleteCookies().call(handle, arena.allocateFrom(url), named, DoneStubHolder.STUB, id);
+            return startCookieRequest(
+                    cookieRequests,
+                    COOKIE_CHANGES,
+                    id -> calls.deleteCookies().call(handle, arena.allocateFrom(url), named, DoneStubHolder.STUB, id),
+                    "this web view engine cannot delete its cookies");
         }
-        return started(result, id, answer, "this web view engine cannot delete its cookies");
     }
 
     /// Deletes every cookie in the engine's jar, for every site.
@@ -694,28 +683,34 @@ public final class Webview implements AutoCloseable {
     /// @throws IllegalStateException if the page has been closed
     public CompletableFuture<Void> clearCookies() {
         requireOpen();
-        var answer = new CompletableFuture<Integer>();
-        var id = NEXT_BINDING.getAndIncrement();
-        COOKIE_CHANGES.put(id, answer);
-        var result = calls.clearCookies().call(handle, DoneStubHolder.STUB, id);
-        return started(result, id, answer, "this web view engine cannot clear its cookies")
-                .thenApply(_ -> null);
+        var answer = startCookieRequest(
+                cookieRequests,
+                COOKIE_CHANGES,
+                id -> calls.clearCookies().call(handle, DoneStubHolder.STUB, id),
+                "this web view engine cannot clear its cookies");
+        var cleared = answer.<Void>thenApply(_ -> null);
+        cleared.whenComplete((_, _) -> answer.cancel(false));
+        return cleared;
     }
 
-    /// `answer`, failed at once when the engine said it will never answer.
-    private CompletableFuture<Integer> started(
-            int result, long id, CompletableFuture<Integer> answer, String unsupported) {
-        if (result != 0) {
-            // The engine may already have answered and taken it out (WebView2
-            // clears at once); a -1 from it means it never will.
-            if (COOKIE_CHANGES.remove(id) != null) {
+    /// Register before the call because WebView2 can answer synchronously.
+    static <T> CompletableFuture<T> startCookieRequest(
+            Set<Long> page, Map<Long, CompletableFuture<T>> pending, LongToIntFunction start, String unsupported) {
+        var answer = new CompletableFuture<T>();
+        var id = NEXT_BINDING.getAndIncrement();
+        pending.put(id, answer);
+        page.add(id);
+        answer.whenComplete((_, _) -> {
+            pending.remove(id);
+            page.remove(id);
+        });
+        try {
+            if (start.applyAsInt(id) != 0) {
                 answer.completeExceptionally(new UnsupportedOperationException(unsupported));
             }
-            return answer;
-        }
-        if (!answer.isDone()) {
-            cookieReads.add(id);
-            answer.whenComplete((_, _) -> cookieReads.remove(id));
+        } catch (RuntimeException | Error failure) {
+            answer.completeExceptionally(failure);
+            throw failure;
         }
         return answer;
     }
@@ -876,7 +871,7 @@ public final class Webview implements AutoCloseable {
                 NAVIGATION_HOOKS.remove(navigationHook);
                 navigationHook = 0;
             }
-            for (var id : Set.copyOf(cookieReads)) {
+            for (var id : Set.copyOf(cookieRequests)) {
                 var answer = COOKIE_READS.remove(id);
                 if (answer != null) {
                     answer.completeExceptionally(
@@ -888,7 +883,7 @@ public final class Webview implements AutoCloseable {
                             new IllegalStateException("the page closed before its cookies were changed"));
                 }
             }
-            cookieReads.clear();
+            cookieRequests.clear();
             calls.destroy().call(closing);
         }
     }

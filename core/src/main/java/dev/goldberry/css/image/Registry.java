@@ -59,7 +59,12 @@ final class Registry {
     static @Nullable StyleImage resolve(CssImage.Url url, double scale) {
         var address = url.address();
         if (scale > 1) {
-            var doubled = attempt(address.atDensity(2), false);
+            Attempt doubled;
+            try {
+                doubled = attempt(address.atDensity(2), false);
+            } catch (ArithmeticException _) {
+                doubled = Attempt.FAILED;
+            }
             var pixels = doubled.image();
             if (pixels != null) {
                 return new StyleImage(pixels, 2);

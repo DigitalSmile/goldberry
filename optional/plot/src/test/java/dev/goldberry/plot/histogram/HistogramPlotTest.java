@@ -60,6 +60,9 @@ class HistogramPlotTest {
         assertEquals(
                 List.of("[0, 1): 2", "[1, 2): 0", "[2, 3]: 1"),
                 data.samples().stream().map(Sample::reading).toList());
+        assertEquals(
+                List.of(true, true, false),
+                data.samples().stream().map(Sample::openRight).toList());
     }
 
     @Test

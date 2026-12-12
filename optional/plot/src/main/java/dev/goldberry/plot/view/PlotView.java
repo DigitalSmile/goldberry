@@ -38,5 +38,10 @@ public record PlotView(
     }
 
     /// The scalar endpoints shown by the legend.
-    public record ColorScale(double min, double max) {}
+    public record ColorScale(double min, double max) {
+        /// A single intensity, including either sign of zero.
+        public boolean constant() {
+            return min == max;
+        }
+    }
 }

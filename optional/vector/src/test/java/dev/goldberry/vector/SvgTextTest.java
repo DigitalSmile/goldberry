@@ -14,6 +14,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import dev.goldberry.image.ImageDecodeException;
+import dev.goldberry.vector.document.SvgText;
+import dev.goldberry.vector.view.SvgSource;
 
 class SvgTextTest {
 
@@ -48,6 +50,9 @@ class SvgTextTest {
         var text = "<svg><!--" + (char) c + "--></svg>";
         var error = assertThrows(ImageDecodeException.class, () -> Svg.parse(text));
         assertTrue(error.getMessage().contains("XML 1.0"));
+        var source = SvgSource.text(text);
+        var viewError = assertThrows(ImageDecodeException.class, source::read);
+        assertEquals(error.getMessage(), viewError.getMessage());
     }
 
     @ParameterizedTest

@@ -3,6 +3,7 @@ package dev.goldberry.plot.heatmap;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
 
@@ -46,6 +47,12 @@ class HeatmapPlotTest {
 
     @Test
     void mapsFlatValuesAndAnOverflowingValueRange() {
+        var zeros = new NumericGrid(0, 0, 1, 1, List.of(List.of(-0.0, 0.0)));
+        var view = new HeatmapPlot(zeros).view();
+        assertTrue(view.colorScale().constant());
+        for (var mark : view.data().marks()) {
+            assertEquals(0.5, ((Cell) mark).intensity());
+        }
         var flat = new NumericGrid(0, 0, 1, 1, List.of(List.of(2.0)));
         assertEquals(
                 new Cell(-.5, -.5, .5, .5, .5),

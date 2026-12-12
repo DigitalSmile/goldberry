@@ -2,6 +2,7 @@ package dev.goldberry.render.event;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Duration;
@@ -30,6 +31,20 @@ class TimerQueueTest {
     private final TimerQueue timers = TimerQueue.over(clock);
 
     private final List<String> fired = new ArrayList<>();
+
+    @Test
+    void overflowingDeadlineIsRejectedButTheLastNanosecondIsReachable() {
+        clock.advance(1);
+        assertThrows(ArithmeticException.class, () -> timers.after(Duration.ofNanos(Long.MAX_VALUE), () -> {}));
+        assertFalse(timers.hasPending());
+        timers.after(Duration.ofNanos(Long.MAX_VALUE - 1_000_000), () -> fired.add("last"));
+        assertFalse(timers.fireDue());
+        assertEquals(OptionalLong.of(Long.MAX_VALUE), timers.nextDueNanos());
+        assertEquals(OptionalLong.of(Math.ceilDiv(Long.MAX_VALUE, 1_000_000L)), timers.nextDueMillisAfter(1));
+        clock.advance(timers.nextDueMillis().orElseThrow());
+        assertTrue(timers.fireDue());
+        assertEquals(List.of("last"), fired);
+    }
 
     @Test
     @DisplayName("fires a timer once its clock has reached it, and not before")

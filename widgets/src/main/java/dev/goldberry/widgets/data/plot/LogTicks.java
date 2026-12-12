@@ -60,7 +60,7 @@ public final class LogTicks {
         // labelled it `10` — one label for an axis that asked for three. The rule
         // is about how many labels there are to stride through, so it has to be
         // asked of the labels.
-        var decades = powers(first, last, low, high);
+        var decades = within(first, last, MANTISSAS[0], low, high);
         if (decades.size() >= wanted) {
             var stride = (int) Math.ceil((double) decades.size() / wanted);
             return new Labelling(every(decades, stride), true);
@@ -74,30 +74,17 @@ public final class LogTicks {
         // decades, and taking the first set to reach five gives `1, 5, 10, 50,
         // 100, 500, 1000` — seven labels, and a decade axis turned into a
         // half-decade one to gain one label it did not need.
-        var chosen = MANTISSAS[0];
-        var best = Integer.MAX_VALUE;
-        for (var mantissas : MANTISSAS) {
-            var distance = Math.abs(within(first, last, mantissas, low, high).size() - wanted);
+        var chosen = decades;
+        var best = wanted - decades.size();
+        for (var i = 1; i < MANTISSAS.length && best > 0; i++) {
+            var candidate = within(first, last, MANTISSAS[i], low, high);
+            var distance = Math.abs(candidate.size() - wanted);
             if (distance < best) {
                 best = distance;
-                chosen = mantissas;
+                chosen = candidate;
             }
         }
-        var values = within(first, last, chosen, low, high);
-        return new Labelling(values, chosen.length == 1);
-    }
-
-    /// Every power of ten in `first…last` that is inside `low…high`.
-    private static List<Double> powers(int first, int last, double low, double high) {
-
-        var out = new ArrayList<Double>();
-        for (var exponent = first; exponent <= last; exponent++) {
-            var value = Math.pow(10, exponent);
-            if (value >= low * 0.999999 && value <= high * 1.000001) {
-                out.add(value);
-            }
-        }
-        return List.copyOf(out);
+        return new Labelling(chosen, chosen.size() == decades.size());
     }
 
     /// Every `stride`th of `values`, starting at the first.
@@ -150,11 +137,7 @@ public final class LogTicks {
         /// two and `1000` needs none, and an axis that gave them all the same
         /// number would read `0.01, 0.10, 1.00, 10.00`.
         public String label(double value) {
-            if (value >= 1) {
-                return Ticks.fixed(value, 0);
-            }
-            var decimals = Math.min(6, (int) Math.ceil(-Math.log10(value)));
-            return Ticks.fixed(value, decimals);
+            return Ticks.label(value, value);
         }
     }
 }

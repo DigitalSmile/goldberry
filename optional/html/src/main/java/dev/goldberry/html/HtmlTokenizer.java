@@ -133,7 +133,7 @@ final class HtmlTokenizer {
     /// here is resolved.
     private void rawText(List<Token> tokens, String tag) {
         var closing = "</" + tag;
-        var end = indexOfIgnoreCase(closing, at);
+        var end = closingTag(closing);
         var content = end < 0 ? source.substring(at) : source.substring(at, end);
         if (!content.isEmpty()) {
             tokens.add(new Token.Characters(content));
@@ -227,7 +227,7 @@ final class HtmlTokenizer {
         var start = at;
         while (at < source.length()) {
             var c = source.charAt(at);
-            if (Character.isWhitespace(c) || c == '>' || c == '/') {
+            if (endsName(c)) {
                 break;
             }
             at++;
@@ -253,13 +253,14 @@ final class HtmlTokenizer {
         }
     }
 
-    /// Where `needle` next appears, whichever case it is written in.
-    ///
-    /// `regionMatches` rather than lower-casing the source, which would copy a whole
-    /// page for every `</script>` in it.
-    private int indexOfIgnoreCase(String needle, int from) {
-        for (var i = from; i + needle.length() <= source.length(); i++) {
-            if (source.regionMatches(true, i, needle, 0, needle.length())) {
+    private static boolean endsName(char c) {
+        return Character.isWhitespace(c) || c == '>' || c == '/';
+    }
+
+    private int closingTag(String closing) {
+        for (var i = at; i < source.length() - closing.length(); i++) {
+            if (source.regionMatches(true, i, closing, 0, closing.length())
+                    && endsName(source.charAt(i + closing.length()))) {
                 return i;
             }
         }

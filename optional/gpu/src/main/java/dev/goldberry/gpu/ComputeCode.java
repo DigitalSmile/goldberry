@@ -1,10 +1,8 @@
 package dev.goldberry.gpu;
 
-import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.Collections;
 import java.util.EnumMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -80,22 +78,7 @@ public record ComputeCode(
     /// @throws IllegalArgumentException when no format exists
     /// @throws UncheckedIOException     when one exists and cannot be read
     public static ComputeCode load(String baseName, Builder builder, ShaderCode.Resources resources) {
-        var found = false;
-        for (var format : ShaderFormat.values()) {
-            var name = baseName + format.extension();
-            try (var in = resources.open(name)) {
-                if (in != null) {
-                    builder.code(format, in.readAllBytes());
-                    found = true;
-                }
-            } catch (IOException e) {
-                throw new UncheckedIOException("cannot read " + name, e);
-            }
-        }
-        if (!found) {
-            throw new IllegalArgumentException(
-                    "no compute shader " + baseName + " in any of " + List.of(ShaderFormat.values()) + "'s extensions");
-        }
+        ShaderCode.loadFormats("compute shader", baseName, resources, builder::code);
         return builder.build();
     }
 

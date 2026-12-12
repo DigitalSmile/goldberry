@@ -132,6 +132,13 @@ decisions.
   smallest and largest finite directions using double precision.
   [ADR-0806](snapshot/adr/0806-window-ownership-stays-within-one-backend.md) ·
   [Verification](verification.md#window-ownership-resizes-clipboard-and-directions)
+- **December 12 audit complete.** All [128 findings](ponytail-audit.md#progress)
+  have fixes. The last batch covers chart labels and navigation, measured
+  lists, markup, plural messages, image rendering, live captions, failed
+  writes and native cleanup. Tests compile the staged guide examples and
+  check both forms before and after the first edit.
+  [ADR-0807](snapshot/adr/0807-background-rasters-follow-the-latest-view-size.md) ·
+  [Verification](verification.md#remaining-december-12-audit-findings)
 - **TeX formulas.** `goldberry-math` provides `math-view` and inline formulas
   in opt-in Markdown. Showcase's Markdown screen exercises both forms.
   [Guide draft](snapshot/math.md) · [Verification](verification.md#tex-formulas-and-markdown)

@@ -73,6 +73,7 @@ public final class SdlGpuCommandBuffer {
     private final SdlGpuDevice device;
     private final MemorySegment handle;
     private State state = State.RECORDING;
+    private boolean acquiredSwapchainTexture;
     private int debugDepth;
 
     SdlGpuCommandBuffer(SdlGpuDevice device, MemorySegment handle) {
@@ -294,6 +295,7 @@ public final class SdlGpuCommandBuffer {
             if (MemorySegment.NULL.equals(acquired)) {
                 return Optional.empty();
             }
+            acquiredSwapchainTexture = true;
             return Optional.of(new SdlGpuSwapchainTexture(
                     this, acquired, width.get(JAVA_INT, 0), height.get(JAVA_INT, 0), window.textureFormat()));
         }
@@ -513,12 +515,15 @@ public final class SdlGpuCommandBuffer {
         return new SdlGpuFence(device, fence);
     }
 
-    /// Discards the commands. An open copy pass must be closed first, as SDL
-    /// requires.
+    /// Discards the commands. Close any open pass first.
     ///
+    /// @throws IllegalStateException if a swapchain texture was acquired. Submit the buffer in that case.
     /// @throws SdlException when SDL refuses
     public void cancel() {
         requireState(State.RECORDING, "cancel");
+        if (acquiredSwapchainTexture) {
+            throw new IllegalStateException("a command buffer holding a swapchain texture must be submitted");
+        }
         state = State.FINISHED;
         if (!device.calls().commands().cancelGPUCommandBuffer().call(handle)) {
             throw new SdlException("SDL_CancelGPUCommandBuffer", Sdl.get().lastError());

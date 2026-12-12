@@ -63,9 +63,9 @@ public final class SdlRecordingStream implements AutoCloseable {
         if (device == 0 || device == SdlAudioCalls.SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK) {
             throw new IllegalArgumentException("not a recording device: " + Integer.toUnsignedString(device, 16));
         }
+        var calls = Holder.CALLS;
         var sdl = Sdl.get();
         sdl.initializeSubsystems(List.of(SdlSubsystem.AUDIO));
-        var calls = Holder.CALLS;
         try (var arena = Arena.ofConfined()) {
             var spec = arena.allocate(Layouts.SDL_AUDIO_SPEC.layout());
             spec.set(JAVA_INT, Layouts.SDL_AUDIO_SPEC.offsetOf("format"), SdlAudioCalls.SDL_AUDIO_F32);
@@ -73,11 +73,16 @@ public final class SdlRecordingStream implements AutoCloseable {
             spec.set(JAVA_INT, Layouts.SDL_AUDIO_SPEC.offsetOf("freq"), sampleRate);
             var stream = calls.openAudioDeviceStream().call(device, spec, MemorySegment.NULL, MemorySegment.NULL);
             if (stream.equals(MemorySegment.NULL)) {
-                var reason = sdl.lastError();
-                sdl.quitSubsystems(List.of(SdlSubsystem.AUDIO));
-                throw new SdlException("SDL_OpenAudioDeviceStream", reason);
+                throw new SdlException("SDL_OpenAudioDeviceStream", sdl.lastError());
             }
             return new SdlRecordingStream(calls, stream, device, sampleRate, channels);
+        } catch (RuntimeException | Error failure) {
+            try {
+                sdl.quitSubsystems(List.of(SdlSubsystem.AUDIO));
+            } catch (RuntimeException | Error cleanup) {
+                failure.addSuppressed(cleanup);
+            }
+            throw failure;
         }
     }
 

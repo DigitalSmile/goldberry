@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.BiConsumer;
 
 import org.jspecify.annotations.Nullable;
 
@@ -158,12 +159,17 @@ public record ShaderCode(
     /// @throws IllegalArgumentException when no format exists
     /// @throws UncheckedIOException     when one exists and cannot be read
     public static ShaderCode load(String baseName, Builder builder, Resources resources) {
+        loadFormats("shader", baseName, resources, builder::code);
+        return builder.build();
+    }
+
+    static void loadFormats(String label, String baseName, Resources resources, BiConsumer<ShaderFormat, byte[]> code) {
         var found = false;
         for (var format : ShaderFormat.values()) {
             var name = baseName + format.extension();
             try (var in = resources.open(name)) {
                 if (in != null) {
-                    builder.code(format, in.readAllBytes());
+                    code.accept(format, in.readAllBytes());
                     found = true;
                 }
             } catch (IOException e) {
@@ -172,9 +178,8 @@ public record ShaderCode(
         }
         if (!found) {
             throw new IllegalArgumentException(
-                    "no shader " + baseName + " in any of " + List.of(ShaderFormat.values()) + "'s extensions");
+                    "no " + label + " " + baseName + " in any of " + List.of(ShaderFormat.values()) + "'s extensions");
         }
-        return builder.build();
     }
 
     /// The formats it carries.

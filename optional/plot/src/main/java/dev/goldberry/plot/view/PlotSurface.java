@@ -140,7 +140,7 @@ record PlotSurface(
     }
 
     private static PlotDrawing.Legend legend(PlotView.ColorScale color, ComputedStyle style, Context context) {
-        var constant = Double.compare(color.min(), color.max()) == 0;
+        var constant = color.constant();
         var min = legendNumber(color.min());
         var max = legendNumber(color.max());
         if (!constant && min.equals(max)) {

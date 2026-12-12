@@ -34,26 +34,25 @@ public final class DragOutExports {
 
     public static final int PICTURE_HEIGHT = 120;
 
-    private final Supplier<Path> folder;
+    private final @Nullable Path parent;
 
     private @Nullable Path made;
 
     private @Nullable Image picture;
 
-    private DragOutExports(Supplier<Path> folder) {
-        this.folder = folder;
+    private DragOutExports(@Nullable Path parent) {
+        this.parent = parent;
     }
 
     /// Offers whose files are written to a temporary folder of their own,
     /// removed at exit.
     static DragOutExports temporary() {
-        return new DragOutExports(DragOutExports::temporaryFolder);
+        return new DragOutExports(null);
     }
 
-    /// Offers whose files are written to `folder`, which exists.
+    /// Offers whose files are written to a private subdirectory of the existing `folder`.
     public static DragOutExports in(Path folder) {
-        Objects.requireNonNull(folder, "folder");
-        return new DragOutExports(() -> folder);
+        return new DragOutExports(Objects.requireNonNull(folder, "folder"));
     }
 
     /// What a drag of `keepsake` carries out of the window.
@@ -83,8 +82,8 @@ public final class DragOutExports {
     private DragOffer withFile(DragOffer offer, Keepsake keepsake, Supplier<byte[]> bytes) {
         try {
             var file = folder().resolve(keepsake.fileName());
-            Files.write(file, bytes.get());
             file.toFile().deleteOnExit();
+            Files.write(file, bytes.get());
             return offer.withFiles(file);
         } catch (IOException | UncheckedIOException e) {
             LOG.warn("Could not write {} for a drag out; offering it without the file", keepsake.fileName(), e);
@@ -92,23 +91,14 @@ public final class DragOutExports {
         }
     }
 
-    private Path folder() {
+    private Path folder() throws IOException {
         var known = made;
         if (known == null) {
-            known = folder.get();
+            var prefix = "goldberry-drag-out-";
+            known = parent == null ? Files.createTempDirectory(prefix) : Files.createTempDirectory(parent, prefix);
+            known.toFile().deleteOnExit();
             made = known;
         }
         return known;
-    }
-
-    private static Path temporaryFolder() {
-        try {
-            var created = Files.createTempDirectory("goldberry-drag-out-");
-            // Registered before the files, so it is deleted after them.
-            created.toFile().deleteOnExit();
-            return created;
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
     }
 }

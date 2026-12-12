@@ -1,4 +1,4 @@
-package dev.goldberry.vector;
+package dev.goldberry.vector.document;
 
 import java.nio.ByteBuffer;
 import java.nio.CharBuffer;
@@ -8,11 +8,12 @@ import dev.goldberry.image.ImageDecodeException;
 
 /// Checks the XML 1.0 character repertoire before a document goes to the native reader.
 /// The reader still decides what to draw from the markup.
-final class SvgText {
+public final class SvgText {
 
     private SvgText() {}
 
-    static void check(byte[] bytes) {
+    /// Rejects malformed UTF-8 and characters outside XML 1.0.
+    public static void check(byte[] bytes) {
         for (var i = 0; i < bytes.length; i++) {
             var b = bytes[i];
             if (b < 0) {
@@ -44,7 +45,8 @@ final class SvgText {
         }
     }
 
-    static void check(String text) {
+    /// Validates the original characters before encoding a document.
+    public static void check(String text) {
         // String.getBytes would silently replace an unpaired surrogate.
         for (var i = 0; i < text.length(); ) {
             var codePoint = text.codePointAt(i);

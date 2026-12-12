@@ -114,12 +114,20 @@ class ShaderCodeTest {
         var missing = assertThrows(
                 IllegalArgumentException.class,
                 () -> ShaderCode.load(ShaderStage.VERTEX, "/nothing", 0, 0, name -> null));
-        assertTrue(missing.getMessage().contains("/nothing"), missing.getMessage());
-        assertThrows(
-                UncheckedIOException.class,
-                () -> ShaderCode.load(ShaderStage.VERTEX, "/broken", 0, 0, name -> {
-                    throw new IOException("unreadable");
-                }));
+        assertTrue(missing.getMessage().startsWith("no shader /nothing"), missing.getMessage());
+        var compute = ComputeCode.builder(1, 1, 1);
+        var absent =
+                assertThrows(IllegalArgumentException.class, () -> ComputeCode.load("/nothing", compute, _ -> null));
+        assertTrue(absent.getMessage().startsWith("no compute shader /nothing"), absent.getMessage());
+
+        ShaderCode.Resources broken = _ -> {
+            throw new IOException("unreadable");
+        };
+        var vertex = assertThrows(
+                UncheckedIOException.class, () -> ShaderCode.load(ShaderStage.VERTEX, "/broken", 0, 0, broken));
+        var failure = assertThrows(UncheckedIOException.class, () -> ComputeCode.load("/broken", compute, broken));
+        assertTrue(vertex.getMessage().startsWith("cannot read /broken."));
+        assertEquals(vertex.getMessage(), failure.getMessage());
     }
 
     @Test

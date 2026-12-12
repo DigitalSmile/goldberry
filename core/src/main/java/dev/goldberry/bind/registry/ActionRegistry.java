@@ -126,8 +126,9 @@ public final class ActionRegistry {
     /// Replaces a valued binding, or adds it if there is none.
     public ActionRegistry rebind(String name, Consumer<String> action) {
         Objects.requireNonNull(name, "name");
+        Objects.requireNonNull(action, "action");
         byName.remove(name);
-        valuedByName.put(name, Objects.requireNonNull(action, "action"));
+        valuedByName.put(name, action);
         return this;
     }
 

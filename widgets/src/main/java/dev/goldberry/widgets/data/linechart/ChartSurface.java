@@ -29,11 +29,14 @@ import dev.goldberry.widget.style.Styled;
 import dev.goldberry.widgets.data.Fill;
 import dev.goldberry.widgets.data.Series;
 import dev.goldberry.widgets.data.SeriesPalette;
+import dev.goldberry.widgets.data.TimeAxis;
 import dev.goldberry.widgets.data.linechart.geometry.PaintedGeometry;
 import dev.goldberry.widgets.data.linechart.geometry.PlotGeometry;
+import dev.goldberry.widgets.data.plot.LogTicks;
 import dev.goldberry.widgets.data.plot.Lttb;
 import dev.goldberry.widgets.data.plot.Scale;
 import dev.goldberry.widgets.data.plot.Ticks;
+import dev.goldberry.widgets.data.plot.TimeTicks;
 
 /// The drawn half of a chart — the `chart-plot` part itself, and the node the
 /// pointer lands on.
@@ -321,7 +324,7 @@ record ChartSurface(
         var axisMin = min;
         var axisMax = max;
         if (logarithmic) {
-            var ticks = dev.goldberry.widgets.data.plot.LogTicks.of(min, max, Y_LABELS);
+            var ticks = LogTicks.of(min, max, Y_LABELS);
             for (var value : ticks.values()) {
                 gridValues.add(value);
                 labels.add(context.paragraph(style, ticks.label(value)));
@@ -330,7 +333,7 @@ record ChartSurface(
             var labelling = Ticks.extended(min, max, Y_LABELS);
             for (var value : labelling.values()) {
                 gridValues.add(value);
-                labels.add(context.paragraph(style, format(value, labelling.step())));
+                labels.add(context.paragraph(style, Ticks.label(value, labelling.step())));
             }
             // The axis reaches its labels as well as its data -- see PlotGeometry.
             axisMin = Math.min(labelling.min(), min);
@@ -341,7 +344,7 @@ record ChartSurface(
             // better than an unlabelled grid, and the range's own bottom is the
             // one a reader can place the rest against.
             gridValues.add(min);
-            labels.add(context.paragraph(style, format(min, min)));
+            labels.add(context.paragraph(style, Ticks.label(min, 0)));
         }
         // **A time axis, when there is one and it covers the data.** The labels
         // come from `TimeTicks` rather than from `categories`, and the x
@@ -354,12 +357,7 @@ record ChartSurface(
         var xLabels = new ArrayList<Paragraph>(categories.size());
         var timeTicks = new ArrayList<Double>();
         if (timeAxis != null) {
-            // `covers` needs at least one point, so the axis has a first and a last.
-            var ticks = dev.goldberry.widgets.data.plot.TimeTicks.of(
-                    Objects.requireNonNull(timeAxis.first(), "a covering axis has a first instant"),
-                    Objects.requireNonNull(timeAxis.last(), "a covering axis has a last instant"),
-                    TIME_LABELS,
-                    timeAxis.zone());
+            var ticks = TimeTicks.of(timeAxis.at(0), timeAxis.at(points() - 1), TIME_LABELS, timeAxis.zone());
             for (var tick : ticks.values()) {
                 xLabels.add(context.paragraph(style, ticks.label(tick, timeAxis.zone())));
                 timeTicks.add((double) tick.toEpochMilli());
@@ -624,28 +622,6 @@ record ChartSurface(
         return tallest;
     }
 
-    /// A number as an axis label.
-    ///
-    /// **The root locale, deliberately**, which is the rule `hud` states and for
-    /// a stronger reason here: a golden image of a chart formatted in the
-    /// machine's locale is a test that passes in one country. An application that
-    /// wants grouped thousands or a currency formats its own — which is the same
-    /// answer `statistic` gives, and why that widget takes a `String`.
-    ///
-    /// The decimals come from the *step*, not from the value: an axis stepping by
-    /// 0.5 labels `1.0` rather than `1`, because a column of labels where one has
-    /// a decimal point and the rest do not is a column that reads as ragged.
-    private static String format(double value, double step) {
-        if (step >= 1 || step == 0) {
-            return Ticks.fixed(value, 0);
-        }
-        var decimals = Math.min(6, (int) Math.ceil(-Math.log10(step)));
-        return Ticks.fixed(value, decimals);
-    }
-
-    /// A number as a **readout**, which is a different question from an axis
-    /// label.
-    ///
     /// The instant of point `index`, written the way a readout should say it.
     ///
     /// **To the second**, which is finer than the axis: an axis label is a
@@ -653,11 +629,10 @@ record ChartSurface(
     /// asked for even on an axis stepping in hours. The date comes with it only
     /// when the chart spans more than a day, because repeating today's date under
     /// every point is noise.
-    private static String readableTime(dev.goldberry.widgets.data.TimeAxis axis, int index) {
+    private String readableTime(TimeAxis axis, int index) {
 
         var at = axis.at(index).atZone(axis.zone());
-        // Not empty, because `at(index)` has just read from it.
-        var span = Duration.between(axis.times().getFirst(), axis.times().getLast());
+        var span = Duration.between(axis.at(0), axis.at(points() - 1));
         var pattern = span.toHours() >= 24 ? "d MMM HH:mm:ss" : "HH:mm:ss";
         return DateTimeFormatter.ofPattern(pattern, Locale.ROOT).format(at);
     }
@@ -668,8 +643,7 @@ record ChartSurface(
     /// axis stepping by 1000 beside a readout saying `1000` for 1043.7 would be a
     /// tooltip with no reason to exist.
     ///
-    /// Up to three decimals, trailing zeros trimmed, root locale for
-    /// [#format]'s reason.
+    /// Up to three decimals, trailing zeros trimmed, in the root locale.
     static String readable(double value) {
         if (!Double.isFinite(value)) {
             return String.valueOf(value);

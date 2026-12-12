@@ -100,7 +100,10 @@ class DragOutCardTest {
             var decoded = Image.decode(png);
             assertEquals(DragOutExports.PICTURE_WIDTH, decoded.width());
             assertEquals(DragOutExports.PICTURE_HEIGHT, decoded.height());
-            assertEquals(List.of(folder.resolve("goldberry-picture.png").toAbsolutePath()), offer.files());
+            assertEquals(1, offer.files().size());
+            var file = offer.files().getFirst();
+            assertEquals(folder.toAbsolutePath(), file.getParent().getParent());
+            assertEquals("goldberry-picture.png", file.getFileName().toString());
             assertArrayEquals(png, Files.readAllBytes(offer.files().getFirst()));
             assertNull(offer.text());
         }
@@ -108,7 +111,9 @@ class DragOutCardTest {
         @Test
         @DisplayName("the note is text, and a .txt file holding the same line")
         void note() throws IOException {
+            var sentinel = Files.writeString(folder.resolve("goldberry-note.txt"), "keep me");
             var offer = DragOutExports.in(folder).offer(Keepsake.NOTE);
+            assertEquals("keep me", Files.readString(sentinel));
 
             var text = offer.text();
             assertNotNull(text);

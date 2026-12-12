@@ -16,10 +16,8 @@ import dev.goldberry.media.subtitle.Cue;
 /// thread from a container's subtitle track as it reads, or all at once from an
 /// external file, and asked by a view what shows now.
 ///
-/// Cues are kept once read, rather than dropped behind the clock: a seek back
-/// finds them without the demuxer having to read their packets again, and a
-/// subtitle track is a few kilobytes an hour. A cue read twice, after a seek, is
-/// kept once.
+/// A seekable source keeps its cues for a seek back. On a forward-only
+/// stream each new packet retires cues already past the playback clock.
 ///
 /// Thread-safe: the demux thread adds, and the UI thread asks.
 final class SubtitleTimeline {
@@ -62,9 +60,15 @@ final class SubtitleTimeline {
 
     /// A packet parsed outside the lock belongs to the selection that supplied it.
     /// Reselecting the same track creates an equal but distinct selection.
-    synchronized void add(SubtitleSource.Embedded selection, Cue cue) {
+    synchronized void add(SubtitleSource.Embedded selection, Cue cue, @Nullable Duration position) {
         if (source == selection) {
             add(cue);
+            if (position != null) {
+                byStart.headMap(position, true).values().removeIf(starting -> {
+                    starting.removeIf(entry -> entry.end().compareTo(position) <= 0);
+                    return starting.isEmpty();
+                });
+            }
         }
     }
 

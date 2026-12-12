@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
 
@@ -264,6 +265,35 @@ class ChartInputTest {
             try (var harness = new Harness(framed(new LineChart(List.of())))) {
                 harness.frame();
                 assertFalse(harness.focus("chart-plot"), "a chart with nothing in it has nothing to walk");
+            }
+        }
+
+        @Test
+        void linkedChartsCanReclaimTheSamePointAfterAnotherChartOrAClear() {
+            var group = new CrosshairGroup();
+            var chart = framed(new LineChart(two(), List.of(), plot()).crosshair(group));
+            try (var first = new Harness(chart);
+                    var second = new Harness(chart)) {
+                first.frame();
+                second.frame();
+                assertTrue(first.focus("chart-plot"));
+                assertTrue(second.focus("chart-plot"));
+                first.press(Key.HOME);
+                var active = first.frame();
+                var linked = second.frame();
+                assertFalse(Arrays.equals(active, linked));
+                second.press(Key.END);
+                assertEquals(6, group.hovered());
+                first.press(Key.HOME);
+                assertEquals(0, group.hovered());
+                second.press(Key.HOME);
+                assertArrayEquals(active, second.frame());
+                assertArrayEquals(linked, first.frame());
+                group.clear();
+                second.press(Key.HOME);
+                assertEquals(0, group.hovered());
+                first.press(Key.RIGHT);
+                assertEquals(1, group.hovered());
             }
         }
 
@@ -549,6 +579,7 @@ class ChartInputTest {
 
         @Override
         public void close() {
+            tree.unmount();
             render.close();
         }
     }

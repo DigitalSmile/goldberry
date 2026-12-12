@@ -1,6 +1,7 @@
 package dev.goldberry.weaver;
 
 import java.lang.classfile.AccessFlags;
+import java.lang.classfile.Attributes;
 import java.lang.classfile.ClassBuilder;
 import java.lang.classfile.ClassElement;
 import java.lang.classfile.ClassFile;
@@ -323,12 +324,11 @@ public final class ModelWeaver {
     ///
     /// @throws WeaveException if the writer calls a setter the model no longer generates
     public static Set<String> modelsWrittenBy(byte[] bytes, Map<String, Rewired> models) {
-        return modelsWrittenBy(bytes, models, models.keySet());
+        return modelsWrittenBy(ClassFile.of().parse(bytes), models, models.keySet());
     }
 
     /// The tree also knows about classes that lost their model annotation.
-    static Set<String> modelsWrittenBy(byte[] bytes, Map<String, Rewired> models, Set<String> localClasses) {
-        var model = ClassFile.of().parse(bytes);
+    static Set<String> modelsWrittenBy(ClassModel model, Map<String, Rewired> models, Set<String> localClasses) {
         var written = new LinkedHashSet<String>();
         for (var method : model.methods()) {
             var code = method.code().orElse(null);
@@ -404,8 +404,11 @@ public final class ModelWeaver {
     /// What decides whether a model's synthesised setters can stay `private`: a
     /// nestmate may call one, and anything else needs the package.
     public static String nestHost(byte[] bytes) {
-        var model = ClassFile.of().parse(bytes);
-        return model.findAttribute(java.lang.classfile.Attributes.nestHost())
+        return nestHost(ClassFile.of().parse(bytes));
+    }
+
+    static String nestHost(ClassModel model) {
+        return model.findAttribute(Attributes.nestHost())
                 .map(attribute -> attribute.nestHost().asInternalName())
                 .orElseGet(() -> model.thisClass().asInternalName());
     }

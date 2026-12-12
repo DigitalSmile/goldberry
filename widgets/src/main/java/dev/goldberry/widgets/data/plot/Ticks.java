@@ -1,5 +1,7 @@
 package dev.goldberry.widgets.data.plot;
 
+import java.math.BigDecimal;
+import java.math.MathContext;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -177,8 +179,24 @@ public final class Ticks {
         return labels;
     }
 
-    /// Whether the step is a preferred number, less the skip, plus a point for
-    /// including zero — which is the label a reader looks for first.
+    /// Formats a tick at the precision of its step, or its own precision for a flat axis.
+    /// Steps finer than six decimals use scientific notation.
+    @SuppressWarnings("MalformedFormatString")
+    public static String label(double value, double step) {
+        // Multiplying a nice step by its decade can add a spurious last digit.
+        var precision =
+                step == 0 ? BigDecimal.valueOf(value) : BigDecimal.valueOf(step).round(MathContext.DECIMAL32);
+        var decimals = Math.max(0, precision.stripTrailingZeros().scale());
+        if (decimals <= 6) {
+            return fixed(value, decimals);
+        }
+        if (value == 0) {
+            return "0";
+        }
+        var places = Math.clamp(decimals + (int) Math.floor(Math.log10(Math.abs(value))), 0, 16);
+        return String.format(Locale.ROOT, "%." + places + "e", value);
+    }
+
     /// `value` with `decimals` digits after the point, in the root locale: how
     /// every axis label here is written, whichever way it chose its decimals.
     ///

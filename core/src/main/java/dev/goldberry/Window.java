@@ -19,6 +19,7 @@ import dev.goldberry.bind.Subscription;
 import dev.goldberry.bind.internal.Registration;
 import dev.goldberry.frame.pacing.AnimationPacing;
 import dev.goldberry.image.Image;
+import dev.goldberry.image.scalable.ScalableRasters;
 import dev.goldberry.input.PointerRouter;
 import dev.goldberry.input.dragout.DragHandOff;
 import dev.goldberry.input.dragout.DragOffer;
@@ -1092,7 +1093,7 @@ public final class Window implements AutoCloseable {
         var built = traced ? System.nanoTime() : 0L;
         long drawn;
         try {
-            painter.accept(frame);
+            ScalableRasters.paint(this, () -> painter.accept(frame));
         } finally {
             drawn = traced ? System.nanoTime() : 0L;
             frame.end();

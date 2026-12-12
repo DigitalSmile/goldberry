@@ -196,13 +196,8 @@ public final class KdlParser {
 
     private Entry entry() {
         refuseTypeAnnotation();
-        // A property key is any KDL string: bare, quoted or raw. An argument may
-        // be a quoted or raw string too, so which one this is only becomes clear
-        // at the "=" -- and if there is none, the position is rewound and the
-        // same text read again as a value.
-        if (startsIdentifier() || startsQuotedOrRawString()) {
-            var startIndex = index;
-            var startLine = line;
+        var string = startsQuotedOrRawString();
+        if (string || startsIdentifier()) {
             var startColumn = column;
             var word = identifier("an identifier");
             if (!atEnd() && peek() == '=') {
@@ -210,13 +205,10 @@ public final class KdlParser {
                 refuseTypeAnnotation();
                 return new Entry(word, value());
             }
-            // Not a property after all. A bare word is not a legal argument in
-            // KDL 2.0 -- only #keywords, numbers and strings are -- so rewind
-            // and let value() produce the right complaint.
-            index = startIndex;
-            line = startLine;
-            column = startColumn;
-            return new Entry(null, value());
+            if (!string) {
+                throw new KdlSyntaxException("expected a value, found \"" + word + "\"", line, startColumn);
+            }
+            return new Entry(null, new KdlValue.Str(word));
         }
 
         var value = value();
@@ -357,12 +349,16 @@ public final class KdlParser {
             hex.append(advance());
         }
         expect('}');
+        int code;
         try {
-            var code = Integer.parseInt(hex.toString(), 16);
-            return new String(Character.toChars(code));
-        } catch (RuntimeException e) {
+            code = Integer.parseInt(hex, 0, hex.length(), 16);
+        } catch (NumberFormatException e) {
+            code = -1;
+        }
+        if (!Character.isValidCodePoint(code) || (code >= Character.MIN_SURROGATE && code <= Character.MAX_SURROGATE)) {
             throw error("\\u{" + hex + "} is not a Unicode scalar value");
         }
+        return Character.toString(code);
     }
 
     private double number() {
@@ -522,42 +518,35 @@ public final class KdlParser {
     ///                 not — a newline ends the node — unless a `\` continued it.
     /// @return whether anything was skipped
     private boolean skipTrivia(boolean newlines) {
-        var skipped = false;
+        var start = index;
+        var continuation = false;
         while (!atEnd()) {
             var c = peek();
             if (c == '\n') {
-                if (!newlines) {
-                    return skipped;
+                if (!newlines && !continuation) {
+                    break;
                 }
+                continuation = false;
                 advance();
-                skipped = true;
             } else if (Character.isWhitespace(c)) {
                 advance();
-                skipped = true;
-            } else if (c == '\\') {
-                // An escline: the backslash, any trivia, then a newline that
-                // does NOT end the node.
+            } else if (c == '\\' && !continuation) {
+                continuation = true;
                 advance();
-                while (!atEnd() && peek() != '\n' && Character.isWhitespace(peek())) {
-                    advance();
-                }
-                if (!atEnd() && peek() == '\n') {
-                    advance();
-                }
-                skipped = true;
             } else if (source.startsWith("//", index)) {
                 while (!atEnd() && peek() != '\n') {
                     advance();
                 }
-                skipped = true;
             } else if (source.startsWith("/*", index)) {
                 blockComment();
-                skipped = true;
             } else {
-                return skipped;
+                break;
             }
         }
-        return skipped;
+        if (continuation) {
+            throw error("expected a newline after the continuation");
+        }
+        return index != start;
     }
 
     /// `/* … */`, which nests — the one place KDL differs from C and the one

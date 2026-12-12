@@ -3,11 +3,13 @@ package dev.goldberry.natives.sdl.audio;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
 import java.io.IOException;
+import java.lang.reflect.InvocationTargetException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.file.Files;
@@ -100,6 +102,32 @@ class SdlRecordingStreamTest {
     }
 
     @Test
+    void missingBindingLeavesAudioStopped() throws ReflectiveOperationException, IOException {
+        // Isolate the broken binding so the real holder remains usable by the other tests.
+        var loader = new ClassLoader(SdlRecordingStream.class.getClassLoader()) {
+            @Override
+            public Class<?> loadClass(String name) throws ClassNotFoundException {
+                if (name.equals(SdlRecordingStream.class.getName() + "$Holder")) {
+                    throw new UnsatisfiedLinkError("missing recording function");
+                }
+                return super.loadClass(name);
+            }
+
+            Class<?> stream() throws IOException {
+                try (var in = SdlRecordingStream.class.getResourceAsStream("SdlRecordingStream.class")) {
+                    var bytes = in.readAllBytes();
+                    return defineClass(null, bytes, 0, bytes.length);
+                }
+            }
+        };
+        var open = loader.stream().getMethod("open", int.class, int.class, int.class);
+        var failure = assertThrows(
+                InvocationTargetException.class, () -> open.invoke(null, SdlAudioDevices.defaultRecording(), RATE, 1));
+        assertInstanceOf(UnsatisfiedLinkError.class, failure.getCause());
+        assertFalse(Sdl.get().wasInit().contains(SdlSubsystem.AUDIO));
+    }
+
+    @Test
     @DisplayName("opens a listed device while the list is open, and refuses its id once it is not")
     void idsLastWhileTheListIsOpen() {
         int id;
@@ -111,6 +139,7 @@ class SdlRecordingStreamTest {
         }
         assertThrows(
                 SdlException.class, () -> SdlRecordingStream.open(id, RATE, 1).close());
+        assertFalse(Sdl.get().wasInit().contains(SdlSubsystem.AUDIO), "a failed open releases the subsystem");
     }
 
     @Test

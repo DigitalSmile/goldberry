@@ -548,7 +548,7 @@ public final class RenderTree implements AutoCloseable {
         // a child that says `visible` is drawn, which is CSS's rule.
         if (box.presence().isVisible()) {
             boxesPainted++;
-            BoxPainter.paintOne(
+            object.paintOne(
                     state.frame,
                     box.fade(alpha),
                     LogicalRect.of((float) left, (float) top, layout.width(), layout.height()),
@@ -1030,7 +1030,7 @@ public final class RenderTree implements AutoCloseable {
         var computed = LogicalRect.of((float) left, (float) top, layout.width(), layout.height());
         if (box.presence().isVisible()) {
             boxesPainted++;
-            BoxPainter.paintOne(state.frame, box.fade(alpha), computed, transform);
+            object.paintOne(state.frame, box.fade(alpha), computed, transform);
         }
 
         // The promoted node's own `overflow` still clips its children, inside

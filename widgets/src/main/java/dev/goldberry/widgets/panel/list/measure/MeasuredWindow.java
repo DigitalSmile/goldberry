@@ -1,5 +1,6 @@
 package dev.goldberry.widgets.panel.list.measure;
 
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -66,6 +67,7 @@ public final class MeasuredWindow {
 
     /// Each item's section key, or null when the list has no sections.
     private String @Nullable [] sections;
+    private int[] starts = {};
 
     /// What a header not yet measured counts as: the last header measured, or
     /// the row estimate before any has been.
@@ -144,14 +146,21 @@ public final class MeasuredWindow {
             this.sectionOf = sectionOf;
             if (sectionOf == null) {
                 sections = null;
+                starts = new int[0];
                 leads.clear();
                 leadEstimate = Double.NaN;
             } else {
                 var keys = new String[model.size()];
+                var boundaries = new int[keys.length];
+                var count = 0;
                 for (var i = 0; i < keys.length; i++) {
                     keys[i] = Objects.requireNonNull(sectionOf.apply(model.get(i)), "a section key");
+                    if (i == 0 || !keys[i].equals(keys[i - 1])) {
+                        boundaries[count++] = i;
+                    }
                 }
                 sections = keys;
+                starts = Arrays.copyOf(boundaries, count);
                 leads.keySet().removeIf(id -> {
                     var was = previousIndex.get(id);
                     var now = indexOf.get(id);
@@ -244,21 +253,19 @@ public final class MeasuredWindow {
 
     /// The first item of the section `index` is in.
     public int sectionStart(int index) {
-        var at = Math.clamp(index, 0, Math.max(0, ids.length - 1));
-        while (at > 0 && !leads(at)) {
-            at--;
-        }
-        return at;
+        var next = after(index);
+        return next == 0 ? 0 : starts[next - 1];
     }
 
     /// The first item of the section after `index`'s, or -1 for the last.
     public int nextSectionStart(int index) {
-        for (var at = index + 1; at < ids.length; at++) {
-            if (leads(at)) {
-                return at;
-            }
-        }
-        return -1;
+        var next = after(index);
+        return next == starts.length ? -1 : starts[next];
+    }
+
+    private int after(int index) {
+        var found = Arrays.binarySearch(starts, index);
+        return found >= 0 ? found + 1 : ~found;
     }
 
     /// The block whose top is the last at or above `y`, below the list's top.
@@ -269,10 +276,28 @@ public final class MeasuredWindow {
     /// Takes the height the header of `id`'s section came out as, and answers how
     /// far the reader's line moved because of it, as [#measured] does for a row.
     public double measuredLead(String id, double height) {
+        var at = index(id);
+        if (at < 0 || !leads(at)) {
+            return 0;
+        }
+        var was = leadOf(at);
+        var guess = Double.isNaN(leadEstimate) ? estimate : leadEstimate;
+        leads.put(id, height);
         leadEstimate = height;
-        var known = leads.put(id, height);
-        var was = known == null ? estimate : known;
-        return moved(id, height, was);
+        var delta = moved(id, height, was);
+        if (Math.abs(height - guess) >= STILL && leads.size() < starts.length) {
+            stale = true;
+            var line = reader == null ? -1 : index(reader);
+            for (var start : starts) {
+                if (start >= line) {
+                    break;
+                }
+                if (!leads.containsKey(ids[start])) {
+                    delta += moved(ids[start], height, guess);
+                }
+            }
+        }
+        return delta;
     }
 
     /// Takes a row's height, and answers how far the reader's line moved because

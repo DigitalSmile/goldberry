@@ -71,6 +71,16 @@ class PluralRulesTest {
     }
 
     @Test
+    void largeCountsKeepTheirLastDigitsWhenTakingTheModulus() {
+        long count = 9_223_372_036_854_775_801L;
+        assertEquals(
+                PluralCategory.ONE, PluralRules.of(RUSSIAN, PluralType.CARDINAL).select(-count));
+        assertEquals(
+                PluralCategory.ONE,
+                PluralRules.of(Locale.ENGLISH, PluralType.ORDINAL).select(count));
+    }
+
+    @Test
     @DisplayName("tell 1 from 1.0, as English does")
     void visibleZeros() {
         var rules = PluralRules.of(Locale.ENGLISH, PluralType.CARDINAL);

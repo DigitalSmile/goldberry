@@ -15,6 +15,7 @@ import dev.goldberry.render.model.LogicalSize;
 import dev.goldberry.render.model.PhysicalSize;
 import dev.goldberry.render.model.PixelFormat;
 import dev.goldberry.vector.document.RootTag;
+import dev.goldberry.vector.document.SvgText;
 import dev.goldberry.vector.thorvg.ThorvgEngine;
 import dev.goldberry.vector.thorvg.ThorvgPicture;
 import dev.goldberry.vector.thorvg.library.VectorLibrary;

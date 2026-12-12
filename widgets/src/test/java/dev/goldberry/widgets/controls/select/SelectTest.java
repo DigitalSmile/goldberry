@@ -819,9 +819,10 @@ class SelectTest {
         @Test
         @DisplayName("the order is the options', not the model's")
         void orderedByTheOptions() {
-            assertEquals(
-                    List.of("light", "dim"),
-                    multi(List.of("dim", "light"), LIGHT, DARK, DIM).resolvedAll());
+            var select = multi(List.of("dim", "missing", "light", "dim"), LIGHT, DARK, DIM);
+            assertEquals(List.of("light", "dim"), select.resolvedAll());
+            assertEquals(List.of(LIGHT, DIM), select.selectedOptions());
+            assertEquals(List.of("dim"), multi("dim", DIM, DIM).resolvedAll());
         }
 
         @Test

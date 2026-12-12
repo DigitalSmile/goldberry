@@ -29,6 +29,31 @@ omits the word and the exception message.
 word is invalid, the dictionary stays unchanged. A successful import
 notifies listeners once if it added at least one new word.
 
+The personal dictionary lives in memory. To keep words between runs,
+load the saved list before listening for changes. Pass a handler that
+tells the user when a save fails. The listener runs on the thread that
+changed the dictionary. Close the subscription when saving should stop.
+
+```java
+public static Subscription saveWords(Path saved, Consumer<IOException> reportFailure) throws IOException {
+    var personal = SpellCheckers.personal(Locale.US);
+    if (Files.exists(saved)) {
+        personal.addAll(Files.readAllLines(saved));
+    }
+    return personal.onChange(() -> {
+        try {
+            Files.write(saved, personal.words());
+        } catch (IOException failure) {
+            reportFailure.accept(failure);
+        }
+    });
+}
+```
+
+`personal.contains(word)` checks the exact spelling and the lowercase
+form for the dictionary's language. Adding `goldberry` accepts `Goldberry`
+and `GOLDBERRY`. Adding only `Goldberry` accepts just `Goldberry`.
+
 ## `field`
 
 ### The validation model
@@ -46,6 +71,40 @@ at least one selection before the application rule runs.
 Return `Validator.Result.VALID` for success. A failure needs a nonblank
 message. Both `Validator.Result.invalid(message)` and the public constructor
 reject empty or whitespace-only messages.
+
+## `form`
+
+Start with an empty name, such as `var name = Property.of("");`. The Name
+field validates this value, and each edit updates it. The placeholder
+does not count as a name.
+
+<div class="gb-tabs">
+
+```kdl
+form controller="signup.form" submit="signup.enlist" {
+  field label="Name" required=#true {
+    text-input bind="signup.full-name" change="signup.set-full-name" placeholder="Peregrin Took"
+  }
+  field label="Port" { text-input placeholder="8080" filter="digits" }
+}
+```
+
+```java
+public static Form signup(FormController controller, Property<String> name, Runnable enlist) {
+    return new Form(
+            new Field("Name", TextInput.of(name, name::set).placeholder("Peregrin Took")).required(true),
+            new Field("Port", new TextInput().placeholder("8080").filter(TextFilter.DIGITS)))
+        .controller(controller)
+        .onSubmit(enlist);
+}
+```
+
+</div>
+
+Mount the form before calling `controller.submit()`. With an empty name,
+it returns `false` and `controller.errors()` lists the required field's
+message. Once the name is valid, submitting runs `enlist`. You can check
+validity with `controller.isValid()` and clear messages with `controller.reset()`.
 
 ## `code-input`
 

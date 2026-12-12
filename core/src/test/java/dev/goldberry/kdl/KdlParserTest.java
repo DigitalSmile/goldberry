@@ -97,6 +97,15 @@ class KdlParserTest {
         }
 
         @Test
+        void continuationAllowsCommentsButRequiresANewline() {
+            var node = one("x \\ // more\r\n a=\"text\" \\ /* nested /* ok */ comment */ \n b=2");
+            assertEquals("text", node.stringProperty("a"));
+            assertEquals(2, number(node.property("b").orElseThrow()));
+            assertThrows(KdlSyntaxException.class, () -> KdlParser.parse("x \\ a=1"));
+            assertThrows(KdlSyntaxException.class, () -> KdlParser.parse("x \\ // missing newline"));
+        }
+
+        @Test
         @DisplayName("children nest to depth")
         void nesting() {
             var root = one("""
@@ -140,6 +149,25 @@ class KdlParserTest {
             assertEquals("a\nb", one("a x=\"a\\nb\"").stringProperty("x"));
             assertEquals("a\"b", one("a x=\"a\\\"b\"").stringProperty("x"));
             assertEquals("→", one("a x=\"\\u{2192}\"").stringProperty("x"));
+        }
+
+        @Test
+        void escapesRequireScalarValues() {
+            for (var hex : List.of("d800", "dfff", "110000", "broken")) {
+                var error = assertThrows(KdlSyntaxException.class, () -> one("a\nb \"\\u{" + hex + "}\""));
+                assertEquals(2, error.line());
+                assertTrue(error.getMessage().contains("Unicode scalar value"));
+            }
+            assertEquals(
+                    Character.toString(0x1D800),
+                    one("a \"\\u{1d800}\"").argument().orElseThrow().asString());
+        }
+
+        @Test
+        void quotedAndRawArgumentsRetainTheirValuesBesideStringKeys() {
+            var node = one("a \"x\\ny\" ##\"\\n\"## \"key\"=\"value\"");
+            assertEquals(List.of(new KdlValue.Str("x\ny"), new KdlValue.Str("\\n")), node.arguments());
+            assertEquals("value", node.stringProperty("key"));
         }
 
         @Test

@@ -41,6 +41,24 @@ class IcuMessageTest {
     }
 
     @Test
+    void exactCasesCompareValuesBeforeTheOffset() {
+        var message = IcuMessage.parse("{n, plural, offset:1 =1.0 {first} =-10.50 {#} other {later}}");
+        assertEquals("first", message.format(Locale.ENGLISH, Map.of("n", 1)));
+        assertEquals("-11.5", message.format(Locale.ENGLISH, Map.of("n", -10.5)));
+        assertThrows(IllegalArgumentException.class, () -> IcuMessage.parse("{n, plural, =oops {x} other {y}}"));
+        assertThrows(IllegalArgumentException.class, () -> IcuMessage.parse("{n, plural, = {x} other {y}}"));
+    }
+
+    @Test
+    void poundShowsTheFractionDigitsUsedByTheRule() {
+        var message = IcuMessage.parse("{n, plural, one {# file} other {# files}}");
+        assertEquals("1 file", message.format(Locale.ENGLISH, Map.of("n", 1.0)));
+        assertEquals("1.0 files", message.format(Locale.ENGLISH, Map.of("n", new BigDecimal("1.0"))));
+        assertEquals("1,0020 files", message.format(Locale.GERMAN, Map.of("n", new BigDecimal("1.0020"))));
+        assertThrows(ArithmeticException.class, () -> message.format(Locale.ENGLISH, Map.of("n", Long.MIN_VALUE)));
+    }
+
+    @Test
     @DisplayName("orders with selectordinal, and chooses words with select")
     void ordinalsAndSelect() {
         var place = IcuMessage.parse("{n, selectordinal, one {#st} two {#nd} few {#rd} other {#th}}");

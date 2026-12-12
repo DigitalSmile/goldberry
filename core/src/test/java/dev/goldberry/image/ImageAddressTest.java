@@ -45,6 +45,9 @@ class ImageAddressTest {
     @DisplayName("a # that is not a region is part of the path")
     void otherHash() {
         assertEquals("art/#1.png", ImageAddress.parse("art/#1.png").path());
+        var address = ImageAddress.parse("art/#xywh=İ.png#XyWh=12,0,1,1");
+        assertEquals("art/#xywh=İ.png", address.path());
+        assertEquals(new PhysicalRect(12, 0, 1, 1), address.region());
     }
 
     @ParameterizedTest
@@ -77,5 +80,15 @@ class ImageAddressTest {
         assertEquals(
                 "ui.v2/panel@2x", ImageAddress.parse("ui.v2/panel").atDensity(2).path());
         assertEquals(address, address.atDensity(1));
+        assertEquals(
+                "C:\\ui.v2\\button@2x",
+                ImageAddress.parse("C:\\ui.v2\\button").atDensity(2).path());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"1073741824,0,1,1", "0,0,1073741824,1"})
+    void densityOverflow(String rectangle) {
+        var address = ImageAddress.parse("kit.png#xywh=" + rectangle);
+        assertThrows(ArithmeticException.class, () -> address.atDensity(2));
     }
 }

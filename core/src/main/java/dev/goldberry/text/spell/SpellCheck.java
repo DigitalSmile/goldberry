@@ -248,6 +248,7 @@ public final class SpellCheck implements AutoCloseable {
         }
         if (asked == revision) {
             known.putAll(answers);
+            waiting.removeAll(answers.keySet());
         }
         if (!asking) {
             tell();

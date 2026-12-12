@@ -1,5 +1,12 @@
 # Markup
 
+## The syntax, as Goldberry reads it
+
+End a continued line with a backslash followed by a newline. You can
+put spaces and a comment between them. A Unicode escape such as
+`\u{1f34e}` represents a complete character. A surrogate such as
+`\u{d800}` causes a syntax error.
+
 ## Hot reload
 
 The first load must parse successfully. A later parse error leaves the

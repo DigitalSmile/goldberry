@@ -39,6 +39,7 @@ import dev.goldberry.widgets.data.plot.Scale;
 /// @param y           values to vertical positions, already swapped (see [Scale])
 /// @param times       epoch milliseconds per point index when this chart has a
 ///                    time axis, or null when its x is the point index
+/// @param ordered     whether timestamps are nondecreasing
 // Arrays, and deliberately: these are read on every frame of a chart that may
 // hold a hundred thousand points, and `equals` is never called on one. A
 // `List<Double>` here would box every reading to buy a correctness property
@@ -52,7 +53,30 @@ public record PlotGeometry(
         double gutter,
         double lineHeight,
         Scale y,
-        double @Nullable [] times) {
+        double @Nullable [] times,
+        boolean ordered) {
+
+    /// Check the order once per geometry, before any pointer events.
+    public PlotGeometry(
+            double left,
+            double top,
+            double plotWidth,
+            double plotHeight,
+            double gutter,
+            double lineHeight,
+            Scale y,
+            double @Nullable [] times) {
+        this(left, top, plotWidth, plotHeight, gutter, lineHeight, y, times, times != null && ordered(times));
+    }
+
+    private static boolean ordered(double[] times) {
+        for (var i = 1; i < times.length; i++) {
+            if (times[i] < times[i - 1]) {
+                return false;
+            }
+        }
+        return true;
+    }
 
     /// A plot whose x is the point index — every chart without a time axis.
     public PlotGeometry(
@@ -186,9 +210,18 @@ public record PlotGeometry(
             // sampling means the reading on one side of it, and which side is a
             // question about pixels rather than about position in a list.
             var wanted = timeScale().from(x);
+            var count = Math.min(times.length, points);
+            if (ordered) {
+                var next = lowerBound(times, count, wanted);
+                if (next == 0 || (next < count && times[next] - wanted < wanted - times[next - 1])) {
+                    return next;
+                }
+                // The earlier index wins ties, including repeated timestamps.
+                return lowerBound(times, next, times[next - 1]);
+            }
             var nearest = 0;
             var closest = Double.POSITIVE_INFINITY;
-            for (var i = 0; i < times.length && i < points; i++) {
+            for (var i = 0; i < count; i++) {
                 var distance = Math.abs(times[i] - wanted);
                 if (distance < closest) {
                     closest = distance;
@@ -232,6 +265,19 @@ public record PlotGeometry(
     /// Whether this chart's x is time.
     public boolean isTimed() {
         return times != null && times.length > 0;
+    }
+
+    private static int lowerBound(double[] times, int high, double wanted) {
+        var low = 0;
+        while (low < high) {
+            var mid = (low + high) >>> 1;
+            if (times[mid] < wanted) {
+                low = mid + 1;
+            } else {
+                high = mid;
+            }
+        }
+        return low;
     }
 
     private static int clamp(int index, int points) {

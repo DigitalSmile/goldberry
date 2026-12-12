@@ -58,12 +58,27 @@ class SubtitleTimelineTest {
     void longCue() {
         var timeline = new SubtitleTimeline();
         var embedded = select(timeline);
-        timeline.add(embedded, cue(0, 60_000, "a sign on the wall"));
+        timeline.add(embedded, cue(0, 60_000, "a sign on the wall"), null);
         for (var i = 1; i < 50; i++) {
-            timeline.add(embedded, cue(i * 1_000, i * 1_000 + 500, "line " + i));
+            timeline.add(embedded, cue(i * 1_000, i * 1_000 + 500, "line " + i), null);
         }
         assertEquals(List.of("a sign on the wall", "line 30"), at(timeline, 30_200));
         assertEquals(List.of("a sign on the wall"), at(timeline, 30_700));
+    }
+
+    @Test
+    void forwardOnlyPlaybackRetiresOnlyExpiredCues() {
+        var timeline = new SubtitleTimeline();
+        var embedded = select(timeline);
+        timeline.add(embedded, cue(0, 60_000, "sign"), Duration.ZERO);
+        timeline.add(embedded, cue(0, 500, "brief"), Duration.ZERO);
+        for (var i = 1; i <= 50; i++) {
+            var start = i * 1_000L;
+            timeline.add(embedded, cue(start, start + 1_000, "line " + i), Duration.ofMillis(start - 1_000));
+        }
+        assertEquals(3, timeline.size());
+        assertEquals(List.of("sign", "line 49"), at(timeline, 49_000));
+        assertEquals(List.of("sign", "line 50"), at(timeline, 50_000));
     }
 
     @Test
@@ -71,9 +86,9 @@ class SubtitleTimelineTest {
     void dedupeAndReplace() {
         var timeline = new SubtitleTimeline();
         var embedded = select(timeline);
-        timeline.add(embedded, cue(0, 1_000, "x"));
-        timeline.add(embedded, cue(0, 1_000, "x"));
-        timeline.add(embedded, cue(0, 1_000, "y"));
+        timeline.add(embedded, cue(0, 1_000, "x"), null);
+        timeline.add(embedded, cue(0, 1_000, "x"), null);
+        timeline.add(embedded, cue(0, 1_000, "y"), null);
         assertEquals(2, timeline.size());
         timeline.replace(FILE, List.of(cue(5_000, 6_000, "z")));
         assertEquals(List.of(), at(timeline, 500));
@@ -90,12 +105,12 @@ class SubtitleTimelineTest {
         var late = cue(0, 1_000, "old");
 
         timeline.replace(FILE, List.of(cue(0, 1_000, "file")));
-        timeline.add(original, late);
+        timeline.add(original, late, null);
         assertEquals(List.of("file"), at(timeline, 500));
 
         var again = select(timeline);
-        timeline.add(original, late);
-        timeline.add(again, cue(0, 1_000, "new"));
+        timeline.add(original, late, null);
+        timeline.add(again, cue(0, 1_000, "new"), null);
         assertEquals(List.of("new"), at(timeline, 500));
     }
 

@@ -11,7 +11,9 @@ import java.util.Objects;
 
 import org.jspecify.annotations.Nullable;
 
+import dev.goldberry.image.ImageDecodeException;
 import dev.goldberry.vector.Svg;
+import dev.goldberry.vector.document.SvgText;
 import dev.goldberry.vector.view.figure.SvgDocument;
 
 /// Where an [SvgView]'s document comes from: a file, a classpath resource, text
@@ -32,6 +34,7 @@ public sealed interface SvgSource {
     ///
     /// @throws UncheckedIOException when a file or resource cannot be read or
     ///                               is larger than [Svg#MAX_DOCUMENT_BYTES]
+    /// @throws ImageDecodeException when inline text contains an invalid XML character
     byte[] read();
 
     private static byte[] readBounded(InputStream input) throws IOException {
@@ -152,6 +155,7 @@ public sealed interface SvgSource {
 
         @Override
         public byte[] read() {
+            SvgText.check(document);
             return document.getBytes(StandardCharsets.UTF_8);
         }
     }

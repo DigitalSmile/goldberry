@@ -196,6 +196,10 @@ tasks.named('test') {
     inputs.dir(rootProject.layout.projectDirectory.dir('book/src'))
             .withPropertyName('bookSources')
             .withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.files(rootProject.file('docs/snapshot/components/forms.md'),
+            rootProject.file('core/src/main/java/dev/goldberry/text/spell/PersonalDictionary.java'))
+            .withPropertyName('formExamples')
+            .withPathSensitivity(PathSensitivity.RELATIVE)
 }
 
 nativeTests.gpuTests('dev.goldberry.example')

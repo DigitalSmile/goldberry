@@ -943,7 +943,7 @@ public final class Playback implements AutoCloseable {
                             packet.data().toArray(ValueLayout.JAVA_BYTE),
                             Duration.ofNanos(start),
                             Duration.ofNanos(end))
-                    .ifPresent(cue -> cues.add(embedded, cue));
+                    .ifPresent(cue -> cues.add(embedded, cue, canSeek() ? null : Duration.ofNanos(positionNanos())));
         }
     }
 

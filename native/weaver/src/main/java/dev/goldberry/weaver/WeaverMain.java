@@ -134,6 +134,7 @@ public final class WeaverMain {
             classes = tree.filter(p -> p.toString().endsWith(".class")).toList();
         }
         var rewired = new LinkedHashMap<String, ModelWeaver.Rewired>();
+        var modelHosts = new HashMap<String, String>();
         var parents = new HashMap<String, String>();
         var widgets = new LinkedHashMap<String, ClassDesc>();
         var packagePrivateWidgets = new HashSet<ClassDesc>();
@@ -157,6 +158,7 @@ public final class WeaverMain {
                 var model = ModelWeaver.rewired(compiled);
                 if (model != null) {
                     rewired.put(name, model);
+                    modelHosts.put(name, ModelWeaver.nestHost(compiled));
                 }
             }
             if (!catalog) {
@@ -195,11 +197,10 @@ public final class WeaverMain {
                 }
             }
             for (var file : classes) {
-                var bytes = Files.readAllBytes(file);
-                var host = ModelWeaver.nestHost(bytes);
-                for (var written : ModelWeaver.modelsWrittenBy(bytes, rewired, parents.keySet())) {
-                    if (!ModelWeaver.nestHost(Files.readAllBytes(fileOf(root, written)))
-                            .equals(host)) {
+                var compiled = ClassFile.of().parse(file);
+                var host = ModelWeaver.nestHost(compiled);
+                for (var written : ModelWeaver.modelsWrittenBy(compiled, rewired, parents.keySet())) {
+                    if (!host.equals(modelHosts.get(written))) {
                         open.add(written);
                     }
                 }

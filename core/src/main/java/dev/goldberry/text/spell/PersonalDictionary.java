@@ -16,18 +16,28 @@ import dev.goldberry.bind.internal.Registration;
 /// The words a user has added to one language with *Add to dictionary*.
 ///
 /// The application keeps them. The toolkit owns no settings directory, so it
-/// reads nothing at start and writes nothing on change. An application that
-/// wants the words to outlast the process listens and saves:
+/// reads nothing at start and writes nothing on change. This example loads a
+/// saved list and reports any later write failure to the application.
 ///
 /// ```java
-/// var personal = SpellCheckers.personal(Locale.US);
-/// personal.addAll(Files.readAllLines(saved));
-/// personal.onChange(() -> Files.write(saved, personal.words()));
+/// public static Subscription saveWords(Path saved, Consumer<IOException> reportFailure) throws IOException {
+///     var personal = SpellCheckers.personal(Locale.US);
+///     if (Files.exists(saved)) {
+///         personal.addAll(Files.readAllLines(saved));
+///     }
+///     return personal.onChange(() -> {
+///         try {
+///             Files.write(saved, personal.words());
+///         } catch (IOException failure) {
+///             reportFailure.accept(failure);
+///         }
+///     });
+/// }
 /// ```
 ///
-/// A word added in small letters also accepts its capitalised forms, so adding
-/// "goldberry" accepts "Goldberry" at the start of a sentence. A word added
-/// with a capital accepts only that spelling and its capitals.
+/// [#contains(String)] checks the exact spelling and the spelling lowercased for
+/// [#locale()]. Adding `goldberry` accepts `Goldberry` and `GOLDBERRY`.
+/// Adding only `Goldberry` accepts just `Goldberry`.
 ///
 /// Safe from any thread: the fields read it while checking off the UI thread.
 /// A listener is called on the thread that changed the dictionary.

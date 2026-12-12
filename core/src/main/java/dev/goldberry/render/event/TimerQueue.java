@@ -66,10 +66,12 @@ public final class TimerQueue {
     /// [#fireDue()]: "later" is the only thing a caller asking a loop can mean.
     ///
     /// @return a handle that cancels it
+    /// @throws ArithmeticException if the positive delay or deadline cannot be represented in nanoseconds
     public EventLoop.Timer after(Duration delay, Runnable action) {
         Objects.requireNonNull(delay, "delay");
         Objects.requireNonNull(action, "action");
-        var timer = new EventLoop.Timer(nanos.getAsLong() + Math.max(0L, delay.toNanos()), action);
+        var due = Math.addExact(nanos.getAsLong(), delay.isNegative() ? 0 : delay.toNanos());
+        var timer = new EventLoop.Timer(due, action);
         timers.add(timer);
         return timer;
     }
@@ -77,13 +79,19 @@ public final class TimerQueue {
     /// When the earliest timer still pending is due, in this queue's
     /// nanoseconds, or empty when nothing is.
     OptionalLong nextDueNanos() {
+        return nextDueNanos(Long.MIN_VALUE);
+    }
+
+    private OptionalLong nextDueNanos(long atLeast) {
         var earliest = Long.MAX_VALUE;
+        var found = false;
         for (var timer : timers) {
-            if (timer.isPending()) {
+            if (timer.isPending() && timer.dueNanos() >= atLeast) {
+                found = true;
                 earliest = Math.min(earliest, timer.dueNanos());
             }
         }
-        return earliest == Long.MAX_VALUE ? OptionalLong.empty() : OptionalLong.of(earliest);
+        return found ? OptionalLong.of(earliest) : OptionalLong.empty();
     }
 
     /// When the earliest pending timer is due, in milliseconds on the clock
@@ -108,15 +116,8 @@ public final class TimerQueue {
     /// at it, and stepping to it would be standing still.
     public OptionalLong nextDueMillisAfter(double millis) {
         var after = (long) (millis * NANOS_PER_MILLI);
-        var earliest = Long.MAX_VALUE;
-        for (var timer : timers) {
-            if (timer.isPending() && timer.dueNanos() > after) {
-                earliest = Math.min(earliest, timer.dueNanos());
-            }
-        }
-        return earliest == Long.MAX_VALUE
-                ? OptionalLong.empty()
-                : OptionalLong.of(Math.ceilDiv(earliest, NANOS_PER_MILLI));
+        var next = after == Long.MAX_VALUE ? OptionalLong.empty() : nextDueNanos(after + 1);
+        return next.isPresent() ? OptionalLong.of(Math.ceilDiv(next.getAsLong(), NANOS_PER_MILLI)) : next;
     }
 
     /// The current time on this queue's clock, in nanoseconds.

@@ -54,8 +54,9 @@ public final class Entities {
                 at++;
                 continue;
             }
-            var semicolon = text.indexOf(';', at + 1);
-            var reference = semicolon < 0 || semicolon - at > LONGEST ? null : text.substring(at, semicolon + 1);
+            var end = at + Math.min(text.length() - at, LONGEST + 1);
+            var semicolon = text.indexOf(';', at + 1, end);
+            var reference = semicolon < 0 ? null : text.substring(at, semicolon + 1);
             var resolved = reference == null ? null : resolve(reference);
             if (resolved == null || resolved.equals(reference)) {
                 // A bare ampersand, or a `&nope;` that names nothing. Left as it is
@@ -101,18 +102,23 @@ public final class Entities {
     /// CommonMark's rule, and also the only answer that keeps a document from
     /// carrying a NUL into a widget's text.
     private static String numeric(String reference) {
-        var body = reference.substring(2, reference.length() - 1);
-        var hex = !body.isEmpty() && (body.charAt(0) == 'x' || body.charAt(0) == 'X');
-        var digits = hex ? body.substring(1) : body;
-        if (digits.isEmpty()) {
+        var hex = reference.charAt(2) == 'x' || reference.charAt(2) == 'X';
+        var radix = hex ? 16 : 10;
+        var first = hex ? 3 : 2;
+        if (first == reference.length() - 1) {
             return reference;
         }
-        int codepoint;
-        try {
-            codepoint = Integer.parseInt(digits, hex ? 16 : 10);
-        } catch (NumberFormatException e) {
-            // Not a number at all: `&#eleven;` is literal text, not an error.
-            return reference;
+        var codepoint = 0;
+        for (var i = first; i < reference.length() - 1; i++) {
+            var c = reference.charAt(i);
+            var digit = Character.digit(c, radix);
+            if (c > 0x7F || digit < 0) {
+                return reference;
+            }
+            // Keep checking syntax even after the value has left Unicode.
+            if (codepoint <= Character.MAX_CODE_POINT) {
+                codepoint = codepoint * radix + digit;
+            }
         }
         // The surrogate range is compared as an int rather than through
         // `Character.isSurrogate`, which takes a `char` -- casting first would

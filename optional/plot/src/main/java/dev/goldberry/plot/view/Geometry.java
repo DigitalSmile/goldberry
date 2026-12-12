@@ -51,6 +51,9 @@ record Geometry(double left, double top, double right, double bottom, Mapping x,
         var ax = x.at(sample.x1());
         var ay = y.at(sample.y1());
         var bx = x.at(sample.x2());
+        if (sample.openRight() && (px < ax || px >= bx)) {
+            return Double.POSITIVE_INFINITY;
+        }
         var by = y.at(sample.y2());
         return switch (sample.kind()) {
             case POINT -> contains(ax, ay) ? squared(px - ax, py - ay) : Double.POSITIVE_INFINITY;

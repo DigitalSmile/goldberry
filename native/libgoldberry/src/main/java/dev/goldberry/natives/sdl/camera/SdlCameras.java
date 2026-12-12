@@ -56,8 +56,9 @@ public final class SdlCameras implements AutoCloseable {
     ///
     /// @throws SdlException when SDL has no camera driver to start
     public static SdlCameras open() {
+        var cameras = new SdlCameras(Holder.CALLS);
         Sdl.get().initializeSubsystems(List.of(SdlSubsystem.CAMERA));
-        return new SdlCameras(Holder.CALLS);
+        return cameras;
     }
 
     /// The driver the subsystem started with: `v4l2`, `pipewire`,

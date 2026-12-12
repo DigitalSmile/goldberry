@@ -24,6 +24,11 @@ class LogTicksTest {
     }
 
     @Test
+    void tinyValuesKeepDistinctScientificLabels() {
+        assertEquals(List.of("1e-09", "5e-09", "1e-08", "5e-08", "1e-07"), labels(1e-9, 1e-7, 5));
+    }
+
+    @Test
     @DisplayName("a range of decades is labelled in decades")
     void theObviousCase() {
         assertEquals(List.of("1", "10", "100", "1000"), labels(1, 1000, 5));

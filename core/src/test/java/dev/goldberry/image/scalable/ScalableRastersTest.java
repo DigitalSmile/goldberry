@@ -5,15 +5,24 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Duration;
 import java.util.Arrays;
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 
+import dev.goldberry.GoldberryTestAccess;
 import dev.goldberry.css.image.StyleImages;
 import dev.goldberry.image.Image;
 import dev.goldberry.image.ScalableImage;
+import dev.goldberry.render.backend.headless.HeadlessBackend;
+import dev.goldberry.render.event.TestClock;
 import dev.goldberry.render.model.LogicalSize;
 import dev.goldberry.render.model.PhysicalRect;
 import dev.goldberry.render.model.PhysicalSize;
@@ -22,7 +31,7 @@ import dev.goldberry.render.model.PhysicalSize;
 class ScalableRastersTest {
 
     /// A document that draws an opaque grey raster of any size, and counts.
-    private static final class Grey implements ScalableImage {
+    private static class Grey implements ScalableImage {
 
         final AtomicInteger renders = new AtomicInteger();
 
@@ -74,6 +83,89 @@ class ScalableRastersTest {
     }
 
     @Test
+    void oversizedDrawsReuseASmallerRaster() {
+        var rasters = new ScalableRasters(100);
+        var document = new Grey();
+        var natural = document.render(new PhysicalSize(2, 2));
+        var cached = rasters.draw(natural, document, natural.bounds(), 5, 5).image();
+        for (var side : List.of(20, 20, Integer.MAX_VALUE)) {
+            assertSame(
+                    cached,
+                    rasters.draw(natural, document, natural.bounds(), side, side)
+                            .image());
+        }
+        assertEquals(100, rasters.held());
+        assertEquals(2, document.renders.get());
+    }
+
+    @Test
+    void aRefusedDrawDoesNotCacheAnOversizedFallbackOrRetry() {
+        var rasters = new ScalableRasters(100);
+        var document = new Grey() {
+            @Override
+            public Image render(PhysicalSize size) {
+                renders.incrementAndGet();
+                throw new IllegalArgumentException("unsupported size");
+            }
+        };
+        var image = Image.ofArgb(20, 20, new int[400]);
+        for (var i = 0; i < 2; i++) {
+            assertSame(
+                    image, rasters.draw(image, document, image.bounds(), 4, 4).image());
+        }
+        assertEquals(1, document.renders.get());
+        assertTrue(rasters.held() <= 100);
+    }
+
+    @Test
+    @Timeout(10)
+    void resizeKeepsOneBackgroundDrawAndTheLatestSizeOfEachView() throws InterruptedException {
+        var rasters = new ScalableRasters(ScalableRasters.DEFAULT_CAPACITY);
+        var started = new CountDownLatch(1);
+        var release = new CompletableFuture<Void>();
+        var widths = new ConcurrentLinkedQueue<Integer>();
+        var document = new Grey() {
+            @Override
+            public Image render(PhysicalSize size) {
+                widths.add(size.width());
+                started.countDown();
+                release.join();
+                return super.render(size);
+            }
+        };
+        var image = Image.ofArgb(1, 1, new int[1]);
+        var backend = new HeadlessBackend();
+        var loop = new TestClock().loopOver(backend);
+        GoldberryTestAccess.install(backend, loop);
+        var arrivals = new AtomicInteger();
+        try (var _ = PictureArrivals.onArrival(arrivals::incrementAndGet)) {
+            rasters.draw(image, document, image.bounds(), 300, 300);
+            started.await();
+            for (var width = 301; width <= 400; width++) {
+                rasters.draw(image, document, image.bounds(), width, 300);
+            }
+            var other = new Object();
+            for (var width : List.of(500, 600)) {
+                ScalableRasters.paint(other, () -> {
+                    rasters.draw(image, document, image.bounds(), width, 300);
+                    rasters.draw(image, document, image.bounds(), 700, 300);
+                });
+            }
+            release.complete(null);
+            while (arrivals.get() < 3 && !Thread.currentThread().isInterrupted()) {
+                backend.pumpEvents(_ -> {}, Duration.ofSeconds(1));
+                loop.turnWhileHeld();
+            }
+            assertEquals(List.of(300, 400, 600, 700), List.copyOf(widths));
+            assertEquals(3, arrivals.get());
+            assertEquals(3, rasters.size());
+        } finally {
+            release.complete(null);
+            GoldberryTestAccess.shutdown();
+        }
+    }
+
+    @Test
     @DisplayName("answers the image itself for its own size, or a rectangle with no area")
     void itself() {
         var rasters = new ScalableRasters(ScalableRasters.DEFAULT_CAPACITY);
@@ -97,7 +189,10 @@ class ScalableRastersTest {
         var heard = new AtomicInteger();
         Runnable listener = heard::incrementAndGet;
         var first = PictureArrivals.onArrival(listener);
-        try (var _ = StyleImages.onArrival(listener)) {
+        try (var _ = PictureArrivals.onArrival(() -> {
+                    throw new IllegalStateException("closed window");
+                });
+                var _ = StyleImages.onArrival(listener)) {
             first.close();
             first.close();
             var before = PictureArrivals.generation();

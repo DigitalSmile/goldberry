@@ -7,7 +7,6 @@ import java.lang.foreign.Arena;
 import java.lang.foreign.SymbolLookup;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.Optional;
 
 import org.slf4j.Logger;
@@ -174,14 +173,8 @@ public final class WebviewLibrary {
             if (in == null) {
                 return Optional.empty();
             }
-            var target = Files.createTempDirectory("goldberry-webview")
-                    .resolve(platform.sharedLibraryFileName(LIBRARY_STEM));
-            Files.copy(in, target, StandardCopyOption.REPLACE_EXISTING);
-            // The directory before the file, because `deleteOnExit` runs its queue
-            // in reverse — the same ordering trap NativeLibrary documents.
-            target.getParent().toFile().deleteOnExit();
-            target.toFile().deleteOnExit();
-            return Optional.of(target);
+            return Optional.of(
+                    ClassifierJar.extract(in, "goldberry-webview", platform.sharedLibraryFileName(LIBRARY_STEM)));
         } catch (IOException e) {
             throw new UncheckedIOException("Failed to unpack " + resource, e);
         }

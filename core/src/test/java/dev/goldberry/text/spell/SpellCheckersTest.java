@@ -114,6 +114,17 @@ class SpellCheckersTest {
     }
 
     @Test
+    void lookupChecksTheOriginalSpellingAndItsLowercaseForm() {
+        var dictionary = new PersonalDictionary(Locale.ENGLISH);
+        dictionary.add("Goldberry");
+        assertTrue(dictionary.contains("Goldberry"));
+        assertFalse(dictionary.contains("goldberry"));
+        assertFalse(dictionary.contains("GOLDBERRY"));
+        dictionary.add("goldberry");
+        assertTrue(dictionary.contains("GOLDBERRY"));
+    }
+
+    @Test
     @DisplayName("one personal dictionary per language")
     void personalPerLanguage() {
         var us = SpellCheckers.personal(Locale.US);

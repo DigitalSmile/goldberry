@@ -38,6 +38,22 @@ class PlotGeometryTest {
     }
 
     @Test
+    void timedLookupPreservesTheFirstTieAndUnorderedInput() {
+        var scale = Scale.linear(0, 1, 1, 0);
+        var points = new PlotGeometry(0, 0, 100, 1, 0, 0, scale, new double[] {0, 20, 20, 80, 100});
+        assertTrue(points.ordered());
+        assertEquals(0, points.indexAt(-10, 5, false));
+        assertEquals(1, points.indexAt(20, 5, false));
+        assertEquals(1, points.indexAt(50, 5, false));
+        assertEquals(3, points.indexAt(51, 5, false));
+        assertEquals(4, points.indexAt(110, 5, false));
+        var shuffled = new PlotGeometry(0, 0, 100, 1, 0, 0, scale, new double[] {0, 80, 20, 100});
+        assertFalse(shuffled.ordered());
+        assertEquals(1, shuffled.indexAt(50, 4, false));
+        assertEquals(2, shuffled.indexAt(21, 4, false));
+    }
+
+    @Test
     @DisplayName("a timed point sits at its own instant, not at its index")
     void unevenSamplingIsDrawnUnevenly() {
         var geometry = timed();

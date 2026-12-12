@@ -1,6 +1,7 @@
 package dev.goldberry;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -90,6 +91,26 @@ class LauncherCaptureTest {
     @AfterEach
     void shutDown() {
         GoldberryRuntime.shutdown();
+    }
+
+    @Test
+    void failedReplacementKeepsTheEarlierPng(@TempDir Path directory) throws IOException {
+        var path = directory.resolve("saved.png");
+        var original = Image.ofArgb(1, 1, new int[] {0xFF123456}).encodePng();
+        Files.write(path, original);
+        var next = Image.ofArgb(2, 1, new int[2]).encodePng();
+        assertThrows(
+                IOException.class,
+                () -> Captures.replace(path, next, (from, to, _) -> {
+                    assertEquals(directory, from.getParent());
+                    assertEquals(path, to);
+                    assertEquals(2, Image.decode(Files.readAllBytes(from)).width());
+                    throw new IOException("move failed");
+                }));
+        assertEquals(1, Image.decode(Files.readAllBytes(path)).width());
+        try (var files = Files.list(directory)) {
+            assertEquals(List.of(path), files.toList());
+        }
     }
 
     @Test

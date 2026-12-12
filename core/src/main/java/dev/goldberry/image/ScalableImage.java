@@ -17,8 +17,8 @@ import dev.goldberry.render.model.PhysicalSize;
 /// `image`, a CSS `background-image` or `border-image`, a picture in an HTML or
 /// Markdown view, or a canvas painter's [dev.goldberry.paint.Frame#drawImage(Image,
 /// double, double, double, double)], it is drawn from a raster made for the
-/// device pixels it covers, so it is sharp at every size and every display
-/// scale.
+/// device pixels it covers. When that raster alone would exceed the 64 MiB
+/// cache budget, the frame scales an existing raster instead.
 ///
 /// Read more: [Text, fonts and icons](https://goldberry.dev/docs/guide/text.html#images).
 public interface ScalableImage {

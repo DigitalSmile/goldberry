@@ -39,6 +39,17 @@ class ViewportTest {
     }
 
     @Test
+    void histogramEdgesBelongToTheNextBinExceptAtTheOuterEdge() {
+        var axis = PlotAxis.fit(0, 2).map(0, 200);
+        var geometry = new Geometry(0, 0, 200, 200, axis, axis);
+        var samples = List.of(
+                Sample.bin(0, 1, 1, false, "[0, 1): 1", "Count 1"), Sample.bin(1, 2, 2, true, "[1, 2]: 2", "Count 2"));
+        assertEquals(0, geometry.nearest(samples, axis.at(0.99), axis.at(0.5)));
+        assertEquals(1, geometry.nearest(samples, axis.at(1), axis.at(0.5)));
+        assertEquals(1, geometry.nearest(samples, axis.at(2), axis.at(0.5)));
+    }
+
+    @Test
     void hitTestingReadsTheVisibleEndOfAClippedSegment() {
         var axis = PlotAxis.fit(0, 20).map(0, 20);
         var geometry = new Geometry(0, 0, 20, 20, axis, axis);

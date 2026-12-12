@@ -329,6 +329,23 @@ records its original fragments and destinations.
     `book/src/overview/architecture.md` and [The clipboard](guide/text.md#the-clipboard)
     into `book/src/guide/text.md` under the matching headings.
 
+58. Move [ADR-0807](adr/0807-background-rasters-follow-the-latest-view-size.md)
+    into `book/src/adr/` under **Drawing and GPU**. Link it from ADR-0743.
+    Merge [Images](guide/text.md#images) and
+    [Words in the user's language](guide/text.md#words-in-the-users-language)
+    into the matching sections of `book/src/guide/text.md`.
+59. In `book/src/components/forms.md`, replace the dictionary persistence
+    example in [The menu](components/forms.md#the-menu) and the example
+    tabs under [`form`](components/forms.md#form) with the staged examples
+    and explanations. Keep the preview image. Run `FormSamplesTest` and
+    `BookMarkupTest` after promotion.
+60. Merge [the KDL syntax rules](guide/markup.md#the-syntax-as-goldberry-reads-it)
+    into `book/src/guide/markup.md`, [The host](guide/windows.md#the-host)
+    into `book/src/guide/windows.md` and the caption retention paragraph
+    into [Tracks, subtitles and the network](components/media.md#tracks-subtitles-and-the-network)
+    in `book/src/components/media.md`. Include the remaining
+    [migration notes](changelog-breaking-changes.md) in `CHANGELOG.md`.
+
 When staging a new widget, include its guide heading, catalogue row and a
 working example. Place upgrade steps in `changelog-breaking-changes.md`.
 See [Preparing a release](../releasing.md#preparing-a-release).

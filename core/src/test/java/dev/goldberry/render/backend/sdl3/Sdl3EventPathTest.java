@@ -455,6 +455,7 @@ class Sdl3EventPathTest {
 
             assertEquals(1, seen.size(), "the pump carried on past a sink that threw");
             assertInstanceOf(BackendEvent.PointerMoved.class, seen.getFirst());
+            assertEquals(Duration.ZERO, backend.pumpWait(Duration.ofSeconds(1), 0));
 
             // Nothing is pushed before this one: the release is not on SDL's
             // queue any more, so anything that arrives was kept by the backend.

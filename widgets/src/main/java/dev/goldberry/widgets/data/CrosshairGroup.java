@@ -3,6 +3,8 @@ package dev.goldberry.widgets.data;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.jspecify.annotations.Nullable;
+
 import dev.goldberry.bind.Subscription;
 import dev.goldberry.bind.internal.Registration;
 
@@ -66,15 +68,22 @@ public final class CrosshairGroup {
     /// notification per event would rebuild every chart on the dashboard sixty
     /// times a second to draw the same line.
     public void hover(int index) {
-        if (index == hovered) {
-            return;
+        if (index != hovered) {
+            hover(index, null);
         }
+    }
+
+    /// Transfers the readout to the chart registered with `owner`. Its peers
+    /// must relinquish their readouts even when the point stays the same.
+    public void hover(int index, @Nullable Runnable owner) {
         hovered = index;
         // Over a copy: a listener that disposes its chart mid-notification would
         // otherwise be removing from the list being walked, and a dashboard that
         // rebuilds while a pointer is moving does exactly that.
         for (var entry : List.copyOf(listeners)) {
-            entry.listener().run();
+            if (entry.listener() != owner) {
+                entry.listener().run();
+            }
         }
     }
 

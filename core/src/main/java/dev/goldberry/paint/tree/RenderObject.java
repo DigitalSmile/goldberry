@@ -10,6 +10,7 @@ import org.jspecify.annotations.Nullable;
 import dev.goldberry.css.Border;
 import dev.goldberry.css.image.StyleImages;
 import dev.goldberry.css.value.Affine;
+import dev.goldberry.image.scalable.ScalableRasters;
 import dev.goldberry.layout.Insets;
 import dev.goldberry.layout.Length;
 import dev.goldberry.natives.yoga.YogaConfig;
@@ -18,6 +19,7 @@ import dev.goldberry.natives.yoga.style.Edge;
 import dev.goldberry.natives.yoga.style.Gutter;
 import dev.goldberry.paint.Box;
 import dev.goldberry.paint.BoxPainter;
+import dev.goldberry.paint.Frame;
 import dev.goldberry.paint.Layer;
 import dev.goldberry.paint.cull.BoxInk;
 import dev.goldberry.paint.cull.Ink;
@@ -623,6 +625,14 @@ public final class RenderObject implements AutoCloseable {
     /// raster for the size it is drawn at may still be on its way.
     private static boolean namesPictures(Box box) {
         return box.fill().hasPictures() || box.decoration().borderImage().isDrawn() || box.painting() != null;
+    }
+
+    void paintOne(Frame frame, Box box, LogicalRect layout, Affine transform) {
+        if (namesPictures(box)) {
+            ScalableRasters.paint(this, () -> BoxPainter.paintOne(frame, box, layout, transform));
+        } else {
+            BoxPainter.paintOne(frame, box, layout, transform);
+        }
     }
 
     /// Whether this node's raster needs redrawing — see [#contentChanged].

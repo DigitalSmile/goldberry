@@ -44,3 +44,12 @@
   `retainsFrameContents(previous, current)` before repainting only the damage.
   Move calls that repaint, upload or close the same `RasterTexture` outside
   its paint callback. These calls now throw `IllegalStateException` during paint.
+
+- End a KDL line continuation with a newline. Replace escaped surrogate
+  halves with one Unicode scalar escape. Use numbers after `=` in exact
+  plural cases and keep plural magnitudes in the signed `long` range.
+  `PluralOperands.of(Long.MIN_VALUE)` now throws `ArithmeticException`.
+- Keep timer deadlines and scaled sprite coordinates within their integer
+  ranges. Overflow now raises `ArithmeticException`. Write captures to a
+  directory that supports atomic replacement. Submit a GPU command buffer
+  once it holds a swapchain texture. Cancelling it raises `IllegalStateException`.

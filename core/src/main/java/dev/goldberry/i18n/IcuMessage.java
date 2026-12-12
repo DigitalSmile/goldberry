@@ -32,6 +32,8 @@ import org.jspecify.annotations.Nullable;
 ///
 /// Every plural and select must have `other`, as ICU requires, and a message
 /// that breaks a rule is refused when parsed rather than when shown.
+/// Exact cases compare numbers by value. For [BigDecimal] counts, `#` retains
+/// the fraction digits used to choose the plural category, including trailing zeros.
 ///
 /// Read more: [Text](https://goldberry.dev/docs/guide/text.html).
 public final class IcuMessage {
@@ -80,6 +82,9 @@ public final class IcuMessage {
     /// This message with `arguments`, in `locale`. An argument that is not
     /// given is shown as its own `{name}`, so a missing one is visible rather
     /// than silent.
+    ///
+    /// @throws ArithmeticException if the count after the offset exceeds the
+    ///         [PluralOperands] range when selecting a plural category
     public String format(Locale locale, Map<String, ?> arguments) {
         Objects.requireNonNull(locale, "locale");
         Objects.requireNonNull(arguments, "arguments");
@@ -99,11 +104,11 @@ public final class IcuMessage {
     }
 
     private static void write(
-            List<Part> parts, Locale locale, Map<String, ?> arguments, @Nullable Number pound, StringBuilder out) {
+            List<Part> parts, Locale locale, Map<String, ?> arguments, @Nullable BigDecimal pound, StringBuilder out) {
         for (var part : parts) {
             switch (part) {
                 case Text(var text) -> out.append(text);
-                case Pound() -> out.append(pound == null ? "#" : number(locale, pound));
+                case Pound() -> out.append(pound == null ? "#" : number(locale, pound, pound.scale()));
                 case Argument(var name) -> out.append(value(locale, arguments, name));
                 case Select(var name, var cases) -> {
                     var chosen = arguments.containsKey(name) ? String.valueOf(arguments.get(name)) : "other";
@@ -116,7 +121,7 @@ public final class IcuMessage {
                         continue;
                     }
                     var decimal = decimal(value);
-                    var exact = cases.get("=" + decimal.stripTrailingZeros().toPlainString());
+                    var exact = cases.get(exactKey(decimal));
                     var shifted = decimal.subtract(BigDecimal.valueOf(offset));
                     if (exact != null) {
                         write(exact, locale, arguments, shifted, out);
@@ -140,11 +145,17 @@ public final class IcuMessage {
             return "{" + name + "}";
         }
         var value = arguments.get(name);
-        return value instanceof Number number ? number(locale, number) : String.valueOf(value);
+        return value instanceof Number number ? number(locale, decimal(number), 0) : String.valueOf(value);
     }
 
-    private static String number(Locale locale, Number number) {
-        return NumberFormat.getInstance(locale).format(number instanceof BigDecimal ? number : decimal(number));
+    private static String number(Locale locale, BigDecimal number, int fractionDigits) {
+        var format = NumberFormat.getInstance(locale);
+        format.setMinimumFractionDigits(fractionDigits);
+        return format.format(number);
+    }
+
+    private static String exactKey(BigDecimal value) {
+        return "=" + value.stripTrailingZeros();
     }
 
     /// `number` as the decimal a plural rule reads: whole numbers exactly, and
@@ -295,7 +306,13 @@ public final class IcuMessage {
                 if (key.isEmpty()) {
                     throw error("a case with no key");
                 }
-                if (plural && !key.startsWith("=") && PluralCategory.named(key).isEmpty()) {
+                if (plural && key.startsWith("=")) {
+                    try {
+                        key = exactKey(new BigDecimal(key.substring(1)));
+                    } catch (NumberFormatException e) {
+                        throw error("invalid exact plural case \"" + key + "\"");
+                    }
+                } else if (plural && PluralCategory.named(key).isEmpty()) {
                     throw error("\"" + key + "\", which is no plural category");
                 }
                 skipSpace();
