@@ -7,9 +7,9 @@ Resolved entries move to [Answered](#answered).
 ## December 12 audit
 
 The [audit tracker](ponytail-audit.md#progress) lists the open findings and
-completed batches. Next are findings 59–64 on captions, capture
-notifications and decoder seeking.
-[Completed checks](verification.md#http-ranges-and-forward-only-wav)
+completed batches. Next are findings 65–69 on synthetic capture and time
+conversion.
+[Completed checks](verification.md#captions-capture-notifications-and-decoder-seeking)
 
 ## Downstream gaps
 
@@ -181,6 +181,12 @@ out of it is usually worth more than the fact that it is fixed.
   next missing byte even when the total is unknown. WAV files with unset
   audio lengths or padded header chunks play through forward-only sources.
   [Verification](verification.md#http-ranges-and-forward-only-wav)
+
+- **December 12 audit, findings 59–64.** Late packets and queued track
+  requests respect a newer subtitle choice. Parsing skips overflowing cues
+  and WebVTT comments. Camera and microphone listeners receive transitions
+  in order. Seeking resets the FFmpeg decoder's timing and frame count.
+  [Verification](verification.md#captions-capture-notifications-and-decoder-seeking)
 
 - **Gradle plugin publication rehearsal.** Both marker POMs select one
   versioned implementation jar with its sources and Javadoc. The rehearsal

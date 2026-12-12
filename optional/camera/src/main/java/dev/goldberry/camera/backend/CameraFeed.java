@@ -1,5 +1,6 @@
 package dev.goldberry.camera.backend;
 
+import java.util.ArrayDeque;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -25,6 +26,7 @@ public final class CameraFeed {
 
     private final List<Registration<Runnable>> pictureListeners = new CopyOnWriteArrayList<>();
     private final List<Registration<Consumer<? super CameraStatus>>> statusListeners = new CopyOnWriteArrayList<>();
+    private final ArrayDeque<Runnable> statusChanges = new ArrayDeque<>();
     private volatile @Nullable Picture shown;
     private volatile CameraStatus status;
 
@@ -61,20 +63,45 @@ public final class CameraFeed {
     /// @return whether it moved
     public boolean change(CameraStatus next) {
         Objects.requireNonNull(next, "next");
+        Runnable delivery;
         synchronized (this) {
             if (status.isFinal() || status.equals(next)) {
                 return false;
             }
             status = next;
+            var listeners = List.copyOf(statusListeners);
+            delivery = () -> notifyStatus(next, listeners);
+            statusChanges.addLast(delivery);
+            // Leave the active delivery at the head while callbacks run outside the lock.
+            if (statusChanges.size() > 1) {
+                return true;
+            }
         }
-        for (var entry : statusListeners) {
+        try {
+            do {
+                delivery.run();
+                synchronized (this) {
+                    statusChanges.removeFirst();
+                    delivery = statusChanges.peekFirst();
+                }
+            } while (delivery != null);
+        } catch (RuntimeException | Error failure) {
+            synchronized (this) {
+                statusChanges.clear();
+            }
+            throw failure;
+        }
+        return true;
+    }
+
+    private static void notifyStatus(CameraStatus next, List<Registration<Consumer<? super CameraStatus>>> listeners) {
+        for (var entry : listeners) {
             try {
                 entry.listener().accept(next);
             } catch (RuntimeException e) {
                 LOG.warn("a status listener failed", e);
             }
         }
-        return true;
     }
 
     /// Tells `listener` of each picture until the subscription is closed.

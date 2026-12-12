@@ -16,6 +16,9 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import dev.goldberry.media.audio.AudioFormat;
 import dev.goldberry.media.audio.VirtualSink;
@@ -38,9 +41,10 @@ class SubtitlePlaybackTest {
 
     private final AtomicLong now = new AtomicLong(1_000_000_000L);
     private MediaPlayer player;
+    private MemoryIO clip;
 
     /// Serves the clip under `mem:`, and a SubRip file under `file:`-less names.
-    record Protocol(byte[] clip, byte[] srt) implements MediaIOProvider {
+    record Protocol(MemoryIO clip, byte[] srt) implements MediaIOProvider {
         @Override
         public Set<String> schemes() {
             return Set.of("mem");
@@ -48,13 +52,14 @@ class SubtitlePlaybackTest {
 
         @Override
         public MediaIO open(Source source) {
-            return new MemoryIO(source.fileName().orElse("").endsWith(".srt") ? srt : clip);
+            return source.fileName().orElse("").endsWith(".srt") ? new MemoryIO(srt) : clip;
         }
     }
 
     @BeforeEach
-    void open() {
+    void setUp() {
         MediaNativesRequirement.enforce();
+        clip = new MemoryIO(CodecFixturesTest.fixture("clip-vp9-subs.mkv"));
         var srt = """
                 1
                 00:00:00,000 --> 00:00:00,800
@@ -63,9 +68,12 @@ class SubtitlePlaybackTest {
         player = MediaPlayer.builder()
                 .sink(() -> new VirtualSink(AudioFormat.DEFAULT, false))
                 .clock(now::get)
-                .ioProviders(List.of(new Protocol(CodecFixturesTest.fixture("clip-vp9-subs.mkv"), srt)))
+                .ioProviders(List.of(new Protocol(clip, srt)))
                 .decoderProviders(List.of())
                 .build();
+    }
+
+    private void open() {
         player.open(Source.of(URI.create("mem:///clip-vp9-subs.mkv")));
         await(status -> status.state() == PlaybackState.PLAYING);
     }
@@ -143,6 +151,7 @@ class SubtitlePlaybackTest {
     @Test
     @DisplayName("shows none until a track is chosen, then a SubRip track's cues at their times, tags out")
     void subRip() {
+        open();
         var tracks = player.status().info().orElseThrow().tracks(MediaType.SUBTITLE);
         assertEquals(2, tracks.size());
         assertEquals(Optional.of("eng"), subtitleTrack(CodecId.SUBRIP).language());
@@ -161,6 +170,7 @@ class SubtitlePlaybackTest {
     @Test
     @DisplayName("an ASS track's cue has its overrides out and its \\N as a line break")
     void ass() {
+        open();
         var french = subtitleTrack(CodecId.ASS);
         player.selectTrack(french);
         await(status -> status.subtitles().isPresent());
@@ -171,6 +181,7 @@ class SubtitlePlaybackTest {
     @Test
     @DisplayName("a file loaded beside the source shows in place of a track, and hiding shows none")
     void externalAndHidden() throws IOException {
+        open();
         player.selectTrack(subtitleTrack(CodecId.SUBRIP));
         await(status -> status.subtitles().isPresent());
         var file = Source.of(URI.create("mem:///film.srt"));
@@ -187,11 +198,35 @@ class SubtitlePlaybackTest {
     @Test
     @DisplayName("choosing the video track that shows changes nothing, and the subtitles stay")
     void sameVideoTrack() {
+        open();
         player.selectTrack(subtitleTrack(CodecId.SUBRIP));
         await(status -> status.subtitles().isPresent());
         var video = player.status().videoTrack().orElseThrow();
         player.selectTrack(video);
         assertEquals(Optional.of(video), player.status().videoTrack());
         assertShows(200, "First line");
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    @Timeout(30)
+    @DisplayName("a track queued during a blocked read cannot undo a later hide or file load")
+    void supersededTrack(boolean loadFile) throws IOException {
+        // Stop inside the first video packet, after the track list is available.
+        clip.stallAt = 2048;
+        player.open(Source.of(URI.create("mem:///clip-vp9-subs.mkv")));
+        await(status -> status.info().isPresent() && clip.stalled());
+        player.selectTrack(subtitleTrack(CodecId.SUBRIP));
+        var file = Source.of(URI.create("mem:///film.srt"));
+        if (loadFile) {
+            player.loadSubtitles(file);
+        } else {
+            player.hideSubtitles();
+        }
+        clip.stallAt = -1;
+        clip.release();
+        var playing = await(status -> status.state() == PlaybackState.PLAYING);
+        assertEquals(loadFile ? Optional.of(new SubtitleSource.External(file)) : Optional.empty(), playing.subtitles());
+        assertEquals(loadFile ? List.of("From a file") : List.of(), showing());
     }
 }

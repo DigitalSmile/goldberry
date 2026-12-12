@@ -2,6 +2,7 @@ package dev.goldberry.media.ffmpegcli;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -20,14 +21,19 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import dev.goldberry.media.HardwareDecoding;
 import dev.goldberry.media.codec.CodecId;
 import dev.goldberry.media.codec.DecoderRequest;
 import dev.goldberry.media.codec.MediaType;
+import dev.goldberry.media.codec.Packet;
 import dev.goldberry.media.codec.PixelFormat;
 import dev.goldberry.media.codec.Rational;
+import dev.goldberry.media.codec.Received;
 import dev.goldberry.media.codec.TrackParams;
+import dev.goldberry.media.container.matroska.MatroskaWriter;
 import dev.goldberry.media.platform.fixtures.Fixtures;
 
 /// What the provider claims, what it runs, and how it fails: with no program,
@@ -125,6 +131,49 @@ class FfmpegCliProviderTest {
                  DEA.L. aac                  AAC (Advanced Audio Coding)
                 """;
         assertEquals(Set.of("h264", "aac"), FfmpegBinary.decoded(listing));
+    }
+
+    @ParameterizedTest(name = "empty output after seek = {0}")
+    @ValueSource(booleans = {false, true})
+    @DisplayName("a seek forgets the previous process's timestamps and decoded frames")
+    void freshProcess(boolean empty, @TempDir Path directory) throws IOException {
+        // Echo a frame of NV12 through the real pipes, or return just a valid track header.
+        var echo = script(directory, "echo-ffmpeg", """
+                if [ ! -f "$0.empty" ]; then exec cat; fi
+                cat > /dev/null
+                cat "$0.empty"
+                """);
+        var binary = new FfmpegBinary(echo, Set.of("h264"));
+        var request = request(CodecId.H264, "h264", VIDEO);
+        var claim = Claim.of(request).orElseThrow();
+        var pixels = MemorySegment.ofArray(new byte[160 * 90 * 3 / 2]);
+        var missing = Packet.NO_TIMESTAMP;
+        try (var decoder = new FfmpegCliDecoder(binary, claim, request);
+                var before = Packet.of(pixels, 0, 250, 250, 1, true, request.timeBase());
+                var after = Packet.of(pixels, 0, missing, missing, 1, true, request.timeBase())) {
+            assertTrue(decoder.send(before));
+            decoder.sendEnd();
+            var first = assertInstanceOf(Received.Decoded.class, decoder.receive());
+            assertEquals(before.ptsNanos(), first.frame().ptsNanos());
+            assertEquals(Received.ENDED, decoder.receive());
+            decoder.flush();
+
+            if (empty) {
+                try (var out = Files.newOutputStream(directory.resolve("echo-ffmpeg.empty"))) {
+                    var track = new MatroskaWriter.Video(claim.matroskaId(), new byte[0], 160, 90);
+                    new MatroskaWriter(out).writeHeader(track);
+                }
+            }
+            assertTrue(decoder.send(after));
+            decoder.sendEnd();
+            if (empty) {
+                var failure = assertThrows(FfmpegCliException.class, decoder::receive);
+                assertTrue(failure.getMessage().contains("decoded nothing"), failure.getMessage());
+            } else {
+                var next = assertInstanceOf(Received.Decoded.class, decoder.receive());
+                assertEquals(0, next.frame().ptsNanos());
+            }
+        }
     }
 
     @Test

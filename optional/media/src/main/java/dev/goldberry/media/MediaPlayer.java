@@ -409,16 +409,17 @@ public final class MediaPlayer implements AutoCloseable, PictureSource {
                 .select(track);
     }
 
-    /// Shows no subtitles. Does nothing when nothing is open.
+    /// Hides subtitles and cancels any pending subtitle track selection.
+    /// Does nothing when nothing is open.
     public void hideSubtitles() {
         current().ifPresent(Playback::hideSubtitles);
         publish();
     }
 
     /// Reads a SubRip or WebVTT file and shows it in place of whatever subtitles
-    /// show, for the source open now; opening another source drops it. The file
-    /// is read through the player's protocols, so `file` may be any scheme a
-    /// source may.
+    /// show for the source open now. A successful load supersedes a pending
+    /// subtitle track selection. Opening another source drops the file.
+    /// The player can read `file` through any of its source protocols.
     ///
     /// **Reads the whole file on the calling thread**, so a network one is loaded
     /// off the UI thread.

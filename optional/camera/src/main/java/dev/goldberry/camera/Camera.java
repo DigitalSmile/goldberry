@@ -41,8 +41,10 @@ public sealed interface Camera extends PictureSource, AutoCloseable permits Devi
     /// Zero for a camera in an uncompressed mode.
     long droppedFrames();
 
-    /// Tells `listener` each time the status changes, until the subscription
-    /// is closed.
+    /// Tells `listener` each change in order, until the subscription is closed.
+    /// The thread delivering a change finishes its listener list before
+    /// delivering a nested or concurrent change. [#status()] can already
+    /// reflect the newer state.
     ///
     /// @return what removes the listener
     AutoCloseable onStatus(Consumer<? super CameraStatus> listener);

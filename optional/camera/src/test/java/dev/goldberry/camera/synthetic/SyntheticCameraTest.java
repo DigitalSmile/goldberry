@@ -10,11 +10,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 
 import dev.goldberry.camera.CameraFormat;
 import dev.goldberry.camera.CameraInfo;
@@ -113,6 +117,55 @@ class SyntheticCameraTest {
         var refused = SyntheticCamera.asking(32, 24);
         refused.deny();
         assertInstanceOf(CameraStatus.Denied.class, refused.status());
+    }
+
+    @Test
+    @DisplayName("closing from a status listener lets every listener hear Active before Closed")
+    void closeDuringApproval() {
+        var camera = SyntheticCamera.asking(32, 24);
+        var heard = new ArrayList<CameraStatus>();
+        var late = new ArrayList<CameraStatus>();
+        camera.onStatus(status -> {
+            if (status instanceof CameraStatus.Active) {
+                camera.close();
+                camera.onStatus(late::add);
+            }
+        });
+        camera.onStatus(heard::add);
+
+        camera.approve();
+
+        assertEquals(List.of(new CameraStatus.Active(), new CameraStatus.Closed()), heard);
+        assertTrue(late.isEmpty());
+    }
+
+    @Test
+    @Timeout(10)
+    @DisplayName("another thread can close during a callback without overtaking it")
+    void concurrentClose() throws InterruptedException {
+        var camera = SyntheticCamera.asking(32, 24);
+        var heard = new CopyOnWriteArrayList<CameraStatus>();
+        var entered = new CountDownLatch(1);
+        var release = new CompletableFuture<Void>();
+        camera.onStatus(status -> {
+            if (status instanceof CameraStatus.Active) {
+                entered.countDown();
+                release.join();
+            }
+        });
+        camera.onStatus(heard::add);
+
+        var approval = Thread.startVirtualThread(camera::approve);
+        try {
+            entered.await();
+            Thread.startVirtualThread(camera::close).join();
+            assertInstanceOf(CameraStatus.Closed.class, camera.status());
+            assertTrue(heard.isEmpty());
+        } finally {
+            release.complete(null);
+        }
+        approval.join();
+        assertEquals(List.of(new CameraStatus.Active(), new CameraStatus.Closed()), heard);
     }
 
     @Test

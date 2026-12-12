@@ -98,6 +98,14 @@ decisions.
   metadata on forward-only sources.
   [ADR-0800](snapshot/adr/0800-stream-readers-follow-declared-lengths.md) ·
   [Verification](verification.md#http-ranges-and-forward-only-wav)
+- **Captions and capture.** A subtitle file or a request to hide captions
+  supersedes older embedded cues and selections. WebVTT comments and cues
+  with overflowing times stay out of playback. Each FFmpeg process starts
+  with fresh timing. Capture listeners receive changes in order even when
+  another listener changes the status.
+  [Subtitle selection](snapshot/adr/0801-subtitle-changes-invalidate-older-work.md) ·
+  [Capture status](snapshot/adr/0802-capture-status-listeners-hear-changes-in-order.md) ·
+  [Verification](verification.md#captions-capture-notifications-and-decoder-seeking)
 - **TeX formulas.** `goldberry-math` provides `math-view` and inline formulas
   in opt-in Markdown. Showcase's Markdown screen exercises both forms.
   [Guide draft](snapshot/math.md) · [Verification](verification.md#tex-formulas-and-markdown)

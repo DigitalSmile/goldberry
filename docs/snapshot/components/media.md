@@ -49,3 +49,20 @@ WAV playback works on forward-only sources, including pipes with metadata
 before the audio. If the writer leaves the audio size unset and the source
 length is unknown, playback delivers all complete frames and drops any
 incomplete final frame.
+
+`player.hideSubtitles()` takes effect immediately, even if the player is
+still reading a packet. A successful `player.loadSubtitles(file)` also
+cancels a pending subtitle track selection. Cues from the previous track
+cannot appear over the file's captions. If reading the file fails, the
+previous choice stays in effect.
+
+In SubRip and WebVTT files the player skips a cue with an overflowing
+timestamp and continues at the next block. WebVTT `NOTE` blocks stay
+hidden even when a comment contains a timing line.
+
+## Bringing a codec
+
+When seeking restarts the external FFmpeg decoder, timestamps and the
+count of decoded frames start fresh. A packet without a timestamp cannot
+inherit one from before the seek. If the new process ends without
+decoding a frame, the player treats that as a decoder failure.

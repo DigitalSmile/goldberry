@@ -76,6 +76,18 @@ class SubtitlesTest {
                                     "Late")),
                     cues);
         }
+
+        @ParameterizedTest
+        @ValueSource(
+                strings = {
+                    "999999999999999999999999:00:00,000 --> 00:00:01,000",
+                    "00:00:00,000 --> 3000000000000000:00:00,000"
+                })
+        @DisplayName("an overflowing timestamp skips only its own cue")
+        void skipsOverflowingTime(String timing) {
+            var cues = Subtitles.parse("1\n" + timing + "\nBroken\n\n2\n00:00:01,000 --> 00:00:02,000\nKept");
+            assertEquals(List.of(new Cue(ms(1_000), ms(2_000), "Kept")), cues);
+        }
     }
 
     @Nested
@@ -89,11 +101,21 @@ class SubtitlesTest {
                     WEBVTT - a test
 
                     NOTE this is a comment
+                    00:01.000 --> 00:03.000
+                    private
+
+                    NOTE
+                    00:04.000 --> 00:05.000
+                    archived
+
+                    NOTE\told captions
+                    00:06.000 --> 00:07.000
+                    draft
 
                     STYLE
                     ::cue { color: yellow }
 
-                    intro
+                    NOTEBOOK
                     00:01.000 --> 00:02.000 align:start line:0
                     <v Roger>Hi &lt;there&gt;</v>
 

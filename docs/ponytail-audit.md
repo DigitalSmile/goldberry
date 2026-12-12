@@ -6,8 +6,8 @@ What this repo does: Goldberry is a Java 25 desktop toolkit for Linux, macOS and
 
 ## Progress
 
-**60 of 128 done · 68 open.** Next up are [findings 59–64](#59-old-captions-can-reappear-after-switching-to-a-subtitle-file) on captions, capture notifications and decoder seeking.
-Open findings are 59–70, 72–118 and 120–128.
+**66 of 128 done · 62 open.** Next up are [findings 65–69](#65-the-synthetic-camera-keeps-taking-pictures-after-closure) on synthetic capture and time conversion.
+Open findings are 65–70, 72–118 and 120–128.
 The descriptions, source locations and original checks below refer to the audited revision.
 Each completed finding carries a **Done** marker. The table links to the regression checks for each batch.
 
@@ -25,6 +25,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 | 46–49 | [Notifications, subscriptions and dictionary imports](verification.md#notifications-subscriptions-and-dictionary-imports) |
 | 50–54, 119 | [Hot reload and drag offers](verification.md#hot-reload-and-drag-offers) |
 | 55–57 | [HTTP ranges and forward-only WAV](verification.md#http-ranges-and-forward-only-wav) |
+| 59–64 | [Captions, capture notifications and decoder seeking](verification.md#captions-capture-notifications-and-decoder-seeking) |
 
 ## Original findings
 
@@ -580,7 +581,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 59. Old captions can reappear after switching to a subtitle file
 
-*Source trace* · [`Playback.java:L488–499`](../optional/media/src/main/java/dev/goldberry/media/engine/Playback.java#L488-L499) · [`Playback.java:L916–954`](../optional/media/src/main/java/dev/goldberry/media/engine/Playback.java#L916-L954)
+**Done** · *Source trace* · [`Playback.java:L488–499`](../optional/media/src/main/java/dev/goldberry/media/engine/Playback.java#L488-L499) · [`Playback.java:L916–954`](../optional/media/src/main/java/dev/goldberry/media/engine/Playback.java#L916-L954)
 
 - **What this is:** A background reader adds embedded captions while the application can replace them with an external file.
 - **Problem:** The reader checks the stream number before parsing. If the application replaces the timeline during parsing, line 954 inserts the old caption into the new timeline.
@@ -589,7 +590,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 60. A queued subtitle selection can turn captions back on
 
-*Source trace* · [`Playback.java:L488–500`](../optional/media/src/main/java/dev/goldberry/media/engine/Playback.java#L488-L500) · [`Playback.java:L537–538`](../optional/media/src/main/java/dev/goldberry/media/engine/Playback.java#L537-L538) · [`Playback.java:L871–884`](../optional/media/src/main/java/dev/goldberry/media/engine/Playback.java#L871-L884)
+**Done** · *Source trace* · [`Playback.java:L488–500`](../optional/media/src/main/java/dev/goldberry/media/engine/Playback.java#L488-L500) · [`Playback.java:L537–538`](../optional/media/src/main/java/dev/goldberry/media/engine/Playback.java#L537-L538) · [`Playback.java:L871–884`](../optional/media/src/main/java/dev/goldberry/media/engine/Playback.java#L871-L884)
 
 - **What this is:** Selecting an embedded track queues a request. Hiding captions or loading a file takes effect immediately.
 - **Problem:** If the reader is waiting for a packet, selecting a subtitle track then hiding it leaves the first request queued. When the packet arrives, the earlier choice wins.
@@ -598,7 +599,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 61. Capture listeners can get status changes in reverse order
 
-*Reproduced* · [`CameraFeed.java:L61–76`](../optional/camera/src/main/java/dev/goldberry/camera/backend/CameraFeed.java#L61-L76) · [`Recording.java:L254–263`](../optional/mic/src/main/java/dev/goldberry/mic/Recording.java#L254-L263)
+**Done** · *Reproduced* · [`CameraFeed.java:L61–76`](../optional/camera/src/main/java/dev/goldberry/camera/backend/CameraFeed.java#L61-L76) · [`Recording.java:L254–263`](../optional/mic/src/main/java/dev/goldberry/mic/Recording.java#L254-L263)
 
 - **What this is:** Subscribers update controls as recording and camera state changes.
 - **Problem:** Closing from the first camera listener made the second see “Closed” then “Active”. Resuming from a pause callback likewise made the second microphone listener see “Paused” last while recording was active.
@@ -607,7 +608,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 62. Seeking leaves old timing and success state in the FFmpeg decoder
 
-*Source trace* · [`FfmpegCliDecoder.java:L191–199`](../optional/media/src/main/java/dev/goldberry/media/ffmpegcli/FfmpegCliDecoder.java#L191-L199) · [`FfmpegCliDecoder.java:L246–255`](../optional/media/src/main/java/dev/goldberry/media/ffmpegcli/FfmpegCliDecoder.java#L246-L255) · [`FfmpegCliDecoder.java:L280–288`](../optional/media/src/main/java/dev/goldberry/media/ffmpegcli/FfmpegCliDecoder.java#L280-L288)
+**Done** · *Source trace* · [`FfmpegCliDecoder.java:L191–199`](../optional/media/src/main/java/dev/goldberry/media/ffmpegcli/FfmpegCliDecoder.java#L191-L199) · [`FfmpegCliDecoder.java:L246–255`](../optional/media/src/main/java/dev/goldberry/media/ffmpegcli/FfmpegCliDecoder.java#L246-L255) · [`FfmpegCliDecoder.java:L280–288`](../optional/media/src/main/java/dev/goldberry/media/ffmpegcli/FfmpegCliDecoder.java#L280-L288)
 
 - **What this is:** A seek stops the external decoder and prepares a new one.
 - **Problem:** The first packet without a timestamp inherits the last time before the seek. Earlier successful frames also prevent the new process from reporting that it decoded nothing.
@@ -616,7 +617,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 63. A broken timestamp discards the rest of a subtitle file
 
-*Reproduced* · [`Subtitles.java:L98–126`](../optional/media/src/main/java/dev/goldberry/media/subtitle/Subtitles.java#L98-L126) · [`Subtitles.java:L180–191`](../optional/media/src/main/java/dev/goldberry/media/subtitle/Subtitles.java#L180-L191)
+**Done** · *Reproduced* · [`Subtitles.java:L98–126`](../optional/media/src/main/java/dev/goldberry/media/subtitle/Subtitles.java#L98-L126) · [`Subtitles.java:L180–191`](../optional/media/src/main/java/dev/goldberry/media/subtitle/Subtitles.java#L180-L191)
 
 - **What this is:** Subtitle parsing promises to skip a broken block and keep valid cues.
 - **Problem:** A 24-digit hour field followed by a valid second block threw `NumberFormatException`. A smaller number can fit in a Java integer and still overflow `Duration.ofHours`.
@@ -625,7 +626,7 @@ Each completed finding carries a **Done** marker. The table links to the regress
 
 #### 64. A WebVTT comment can appear on screen
 
-*Reproduced* · [`Subtitles.java:L98–123`](../optional/media/src/main/java/dev/goldberry/media/subtitle/Subtitles.java#L98-L123)
+**Done** · *Reproduced* · [`Subtitles.java:L98–123`](../optional/media/src/main/java/dev/goldberry/media/subtitle/Subtitles.java#L98-L123)
 
 - **What this is:** WebVTT files can include comments starting with `NOTE`.
 - **Problem:** The parser searches every line in each block for a timestamp. A `NOTE archived` block followed by `00:01.000 --> 00:03.000` and `private` produced a caption reading “private”.

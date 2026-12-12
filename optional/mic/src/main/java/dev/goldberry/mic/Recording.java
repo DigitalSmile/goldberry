@@ -13,6 +13,7 @@ import java.util.function.Consumer;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
+import dev.goldberry.bind.internal.NotificationQueue;
 import dev.goldberry.bind.internal.Registration;
 import dev.goldberry.log.Logs;
 import dev.goldberry.mic.backend.CaptureLostException;
@@ -51,6 +52,7 @@ public final class Recording implements SampleSource, AutoCloseable {
     private final long blockNanos;
     private final List<Registration<SampleListener>> listeners = new CopyOnWriteArrayList<>();
     private final List<Registration<Consumer<? super RecordingStatus>>> statusListeners = new CopyOnWriteArrayList<>();
+    private final NotificationQueue statusChanges = new NotificationQueue();
     private final Thread thread;
     private final Runnable closed;
     private volatile RecordingStatus status = new RecordingStatus.Active();
@@ -111,7 +113,9 @@ public final class Recording implements SampleSource, AutoCloseable {
     }
 
     /// Tells `listener` each time the status changes, on whichever thread
-    /// changed it, until the subscription is closed.
+    /// changed it, until the subscription is closed. Nested changes reach
+    /// listeners after the current change. [#status()] can already reflect
+    /// the newer state.
     ///
     /// @return what removes the listener
     public AutoCloseable onStatus(Consumer<? super RecordingStatus> listener) {
@@ -243,12 +247,13 @@ public final class Recording implements SampleSource, AutoCloseable {
 
     private void change(RecordingStatus next) {
         status = next;
-        for (var entry : statusListeners) {
+        statusChanges.enqueue(statusListeners, listener -> {
             try {
-                entry.listener().accept(next);
+                listener.accept(next);
             } catch (RuntimeException e) {
                 LOG.warn("a status listener failed", e);
             }
-        }
+        });
+        statusChanges.deliver();
     }
 }

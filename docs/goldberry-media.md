@@ -180,6 +180,10 @@ Providers. **Shipped:** the operating system's decoders in `goldberry-media`'s `
 
 **Shipped, off by default:** `ffmpeg-cli` (ADR-0661), `…media.ffmpegcli.FfmpegCliProvider`. It runs an `ffmpeg` the user installed, one process per track, named by `-Dgoldberry.media.ffmpeg` or passed to `FfmpegCliProvider.of(Path)`. It is the last rung before `UNSUPPORTED_CODEC`: priority −100, below the system decoders, and it never claims a royalty-free codec. Packets go to its stdin as a Matroska stream, and frames come back on stdout as another, read by the Java demuxer: NV12, or P010 past 8 bits, and interleaved f32 in FFmpeg's channel order. A frame is lent until the next call. A non-zero exit or an end with nothing decoded drops the Engine to the next rung. Nothing is linked or shipped: whoever installs the program answers for its codecs.
 
+A seek flushes the FFmpeg process, timestamps and decoded-frame count.
+The next process starts with a zero fallback timestamp and must produce
+its own output for the packets it accepts.
+
 I/O has the same shape already: a custom `MediaIO` registered for a URL scheme adds a protocol without touching natives.
 
 ## 6. Widgets
@@ -197,7 +201,21 @@ Audio track menu, as built (ADR-0467): a `select` of the audio tracks (`.media-a
 
 Video track menu, as built (ADR-0469): the same for video tracks (`.media-video-track`), in `media-player` and `media-controls` only, cover art never offered. The demux thread retires the video thread, releases the frame queue's waiters, starts a new thread on the **same** frame queue and seeks accurately to the position, so the old track's last picture stays up until the new track's picture covering the position replaces it.
 
-Subtitles: text formats decode to ASS events → tags stripped → drawn by Goldberry's text stack as an overlay. External `.srt` / `.vtt`. Bitmap subtitles (PGS/DVB): post-v1. As built (ADR-0468): no native subtitle decoder; a text subtitle packet is one cue (SubRip, WebVTT, ASS's text field, `mov_text`), parsed in Java with external SubRip and WebVTT files into plain-line `Cue`s. The demux thread collects a chosen track's cues into a timeline; `MediaPlayer.selectTrack` chooses a subtitle track, `loadSubtitles` a file, `hideSubtitles` none, and `currentSubtitles()` is what shows at the clock. `media-player` draws the lines over the foot of the picture (`.media-subtitles`, `.media-subtitle`), above the controls or lower while they hide, and it and `media-controls` have a subtitles menu (`.media-subtitles-menu`).
+**Subtitles.** The demux thread parses a text packet into one plain-text
+`Cue` in Java (SubRip, WebVTT, ASS's text field or MP4 `mov_text`).
+External SubRip and WebVTT files feed the same timeline. The parser skips
+WebVTT comments and individual blocks with overflowing timestamps.
+Bitmap subtitles (PGS/DVB) remain unsupported.
+
+`MediaPlayer.selectTrack` queues an embedded track. A successful
+`loadSubtitles` or a call to `hideSubtitles` supersedes earlier selections.
+A packet can add its cue only while its original selection is current.
+`currentSubtitles()` returns the cues at the clock. The player draws the
+lines over the foot of the picture (`.media-subtitles`, `.media-subtitle`),
+above the controls or lower while they hide. Both `media-player` and
+`media-controls` offer the menu (`.media-subtitles-menu`).
+[Subtitle selection](snapshot/adr/0801-subtitle-changes-invalidate-older-work.md) ·
+[Verification](verification.md#captions-capture-notifications-and-decoder-seeking)
 
 Chapters, as built (ADR-0655): `MediaInfo.chapters()`, each a `Chapter(start, end, title)`, settled once by `chapter.ChapterList` (sorted, duplicates and those past the end dropped, unstated ends from the next start or the duration). Read from Matroska `Chapters` (the default edition's top-level atoms, through the SeekHead when after the clusters), an MP4's QuickTime chapter track (`tref/chap`, then not listed as a track) or Nero `chpl`, ID3v2 `CHAP` frames titled by `TIT2`, and the Xiph `CHAPTERnnn` comments of Ogg (Opus, Vorbis, FLAC) and bare FLAC. `MediaPlayer.nextChapter()` / `previousChapter()` (back to the current start after 3 s, else the one before). The seek bar notches each start but the first (`Slider.marks`, `slider-mark`), and `.media-chapter` is the playing chapter's title after the elapsed time.
 

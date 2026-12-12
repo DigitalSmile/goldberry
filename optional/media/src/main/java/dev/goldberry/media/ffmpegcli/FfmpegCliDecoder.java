@@ -251,6 +251,8 @@ final class FfmpegCliDecoder implements Decoder {
             running.close();
         }
         times.clear();
+        lastNanos = 0;
+        decoded = 0;
         ending = false;
         ended = false;
     }

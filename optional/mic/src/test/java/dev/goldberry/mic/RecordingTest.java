@@ -149,6 +149,27 @@ class RecordingTest {
     }
 
     @Test
+    @DisplayName("resuming from a status listener lets every listener hear Paused before Active")
+    void resumeDuringPause() {
+        try (var microphones = new Microphones(new FakeBackend());
+                var recording = microphones.record(RecordingSpec.voice())) {
+            var statuses = new CopyOnWriteArrayList<RecordingStatus>();
+            recording.onStatus(status -> {
+                if (status instanceof RecordingStatus.Paused) {
+                    recording.resume();
+                    throw new IllegalStateException("listener failed after resuming");
+                }
+            });
+            recording.onStatus(statuses::add);
+
+            recording.pause();
+
+            assertEquals(List.of(new RecordingStatus.Paused(), new RecordingStatus.Active()), statuses);
+            assertInstanceOf(RecordingStatus.Active.class, recording.status());
+        }
+    }
+
+    @Test
     @DisplayName("is lost when its pinned device is unplugged, and closes that device")
     void lostWhenUnplugged() {
         var backend = new FakeBackend(new CaptureDevice(7, "Headset"));

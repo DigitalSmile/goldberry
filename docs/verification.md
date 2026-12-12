@@ -2199,6 +2199,83 @@ media service was used. All 454 build-logic tests and `checkMarkdown`
 passed. The twelve audit batches account for 60 completed findings
 and 68 open.
 
+#### Captions, capture notifications and decoder seeking
+
+On 2026-12-12, tested [findings 59–64](ponytail-audit.md#progress) over
+`29fd5777` on Linux x64 with Temurin 25.0.5.1 and Gradle 9.9.3. The
+lavapipe run uses the [reference filter](#media-gpu-parity-on-linux).
+
+```sh
+export JAVA_HOME="$HOME/.sdkman/candidates/java/current"
+export GRADLE_USER_HOME="$PWD/build/audit-fixes/gradle"
+corelib="$PWD/native/libgoldberry/build/native/linux-x64/install/lib/libgoldberry.so"
+media="$PWD/build/ponytail-audit/media/install/lib"
+export XDG_RUNTIME_DIR="$(mktemp -d)"
+export VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.json
+export VK_ICD_FILENAMES="$VK_DRIVER_FILES"
+export GALLIVM_PERF=no_aos_sampling MESA_SHADER_CACHE_DISABLE=true
+./gradlew --offline --no-daemon --no-build-cache --max-workers=4 --continue \
+  -Pgoldberry.skipNative=true -Dgoldberry.native.library="$corelib" \
+  -Pgoldberry.media.libdir="$media" -Pgoldberry.media.required=true \
+  :optional:media:test --tests '*SubtitlePlaybackTest*' --tests '*SubtitleTimelineTest*' \
+  --tests '*SubtitlesTest*' --tests '*FfmpegCli*' \
+  :optional:camera:test :optional:mic:test :optional:media:spotlessJavaCheck \
+  :optional:camera:javadoc :optional:mic:javadoc :optional:camera:pmdMain :optional:mic:pmdMain
+./gradlew --offline --no-daemon --no-build-cache --max-workers=4 --continue \
+  -Pgoldberry.skipNative=true -Dgoldberry.native.library="$corelib" \
+  -Pgoldberry.media.libdir="$media" -Pgoldberry.media.required=true \
+  -Dgoldberry.gpu.videoDriver=offscreen -Dgoldberry.gpu.required=true \
+  :optional:media:check :optional:media:gpuTest --rerun :optional:media:javadoc \
+  :optional:media:pmdMain :optional:media:spotlessJavaCheck \
+  :optional:mic:test :optional:camera:test :optional:mic:spotlessJavaCheck \
+  :optional:camera:spotlessJavaCheck :optional:mic:javadoc :optional:camera:javadoc \
+  :optional:mic:pmdMain :optional:camera:pmdMain
+unset VK_DRIVER_FILES VK_ICD_FILENAMES
+./gradlew --offline --no-daemon --no-build-cache --max-workers=4 --continue \
+  -Pgoldberry.skipNative=true -Dgoldberry.native.library="$corelib" \
+  -Pgoldberry.media.libdir="$media" -Pgoldberry.media.required=true \
+  -Dgoldberry.gpu.videoDriver=offscreen -Dgoldberry.gpu.required=true \
+  :optional:media:check :optional:media:gpuTest --rerun :optional:media:javadoc \
+  :optional:media:pmdMain :optional:media:spotlessJavaCheck :build-logic:test --rerun checkMarkdown
+git ls-files -mo --exclude-standard -- optional/camera optional/mic optional/media | \
+  grep '\.java$' | xargs python3 tooling/tools/book/guide_links.py
+```
+
+Holding the first video packet at byte 2,048 reproduced both stale
+subtitle choices. After release, the original player enabled the queued
+track over a hide request and over a loaded file. The timeline tests also
+finish an old packet after replacement and after reselecting the same track.
+Parser tests reproduced both timestamp overflows and comment text showing
+as a cue. The FFmpeg pipe test reproduced the previous 250 ms timestamp
+and a new process ending without a frame being treated as successful.
+
+Synthetic camera and microphone tests reproduced the reversed status
+order during a close, a concurrent close and a resume. A separate JDK 25
+probe delivered 10,000 nested transitions in order on each source.
+All 63 focused Media tests, 56 Camera tests and 80 Microphone tests passed.
+The first Media format check reported two line wraps in the timeline and
+its test. The guide-link scan passed on 14 changed Java files.
+
+With lavapipe, the main Media suite passed 2,103 tests with 81 skips.
+Without the GPU module, 1,337 passed and 98 skipped. Both classifier
+tests and all 19 offscreen GPU tests passed. SpotBugs flagged the
+volatile increment of the subtitle revision. Reads and writes now share
+the timeline lock. The advisory report returned to 46 warnings outside
+the changed classes and could not resolve two JSpecify annotations.
+
+With the host Vulkan drivers available, 2,124 Media tests passed with
+60 skips. The suite without the GPU module passed 1,358 with 77 skips.
+The skips require other platforms, unavailable Vulkan Video features
+or sanitizers. The latter suite also omits GPU interface and export checks
+covered by the main suite. Both classifier tests and all 19 offscreen
+GPU tests passed again.
+
+Spotless, PMD, Javadoc, all 454 build-logic tests, `checkMarkdown`
+and 30 local links in the documentation changes passed. All 66 completion
+markers match the thirteen verified batches. The remaining 62 findings
+match the open ranges. Physical capture devices, other operating systems
+and the sanitizer lane were outside this run.
+
 ### Verification documentation consolidation
 
 On 2026-12-06, all 441 build-logic tests passed on JDK 25 with

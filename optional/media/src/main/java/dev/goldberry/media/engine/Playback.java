@@ -32,7 +32,6 @@ import dev.goldberry.media.Track;
 import dev.goldberry.media.VideoStatistics;
 import dev.goldberry.media.audio.AudioFormat;
 import dev.goldberry.media.audio.AudioSink;
-import dev.goldberry.media.codec.CodecId;
 import dev.goldberry.media.codec.DecoderProvider;
 import dev.goldberry.media.codec.Frame;
 import dev.goldberry.media.codec.MediaType;
@@ -170,6 +169,8 @@ public final class Playback implements AutoCloseable {
     /// A seek waiting for the demux thread.
     private record SeekRequest(long targetNanos, boolean accurate) {}
 
+    private record TrackRequest(Track track, long subtitleRevision) {}
+
     private final Source source;
     private final @Nullable List<? extends MediaIOProvider> ioProviders;
     private final List<? extends DecoderProvider> decoderProviders;
@@ -182,7 +183,7 @@ public final class Playback implements AutoCloseable {
     /// so [#reseek] can tell whether the application's seek is waiting.
     private final Object seekLock = new Object();
     /// A track to switch to, waiting for the demux thread.
-    private final AtomicReference<@Nullable Track> pendingTrack = new AtomicReference<>();
+    private final AtomicReference<@Nullable TrackRequest> pendingTrack = new AtomicReference<>();
     private final ReentrantLock lock = new ReentrantLock();
     private final Condition wake = lock.newCondition();
     /// Guards the state and the readiness flags, which three threads change.
@@ -192,12 +193,7 @@ public final class Playback implements AutoCloseable {
     // The demux thread's own: what plays, and the audio thread playing it.
     private int audioStream = -1;
     private int videoStream = -1;
-    /// The subtitle track whose packets become cues, or -1. Written by any thread
-    /// ([#hideSubtitles], [#showSubtitles]) and read by the demux thread.
-    private volatile int subtitleStream = -1;
-    private volatile CodecId subtitleCodec = CodecId.UNKNOWN;
     private final SubtitleTimeline cues = new SubtitleTimeline();
-    private volatile @Nullable SubtitleSource subtitles;
     private @Nullable AudioWorker audioWorker;
     private @Nullable Thread audioThread;
     private @Nullable VideoWorker videoWorker;
@@ -475,28 +471,24 @@ public final class Playback implements AutoCloseable {
 
     /// Where the subtitles showing come from, or null when none show.
     public @Nullable SubtitleSource subtitles() {
-        return subtitles;
+        return cues.source();
     }
 
     /// The cues showing now: none when no subtitles are chosen.
     public List<Cue> showingCues() {
-        return subtitles == null ? List.of() : cues.showing(Duration.ofNanos(positionNanos()));
+        return cues.source() == null ? List.of() : cues.showing(Duration.ofNanos(positionNanos()));
     }
 
-    /// Shows the cues of `file`, read already, in place of whatever subtitles
-    /// show. A subtitle track of the source stops being read.
+    /// Installs the cues of `file` immediately. Packets from earlier selections
+    /// can no longer contribute cues.
     public void showSubtitles(SubtitleSource.External file, List<Cue> read) {
-        subtitleStream = -1;
-        cues.replace(read);
-        subtitles = file;
+        cues.replace(file, read);
         listener.changed(this);
     }
 
     /// Shows no subtitles.
     public void hideSubtitles() {
-        subtitleStream = -1;
-        subtitles = null;
-        cues.clear();
+        cues.replace(null, List.of());
         listener.changed(this);
     }
 
@@ -534,7 +526,7 @@ public final class Playback implements AutoCloseable {
                 throw new IllegalArgumentException(
                         "an audio, video or subtitle track can be chosen; " + track.type() + " cannot");
         }
-        pendingTrack.set(track);
+        pendingTrack.set(new TrackRequest(track, cues.revision()));
         signal();
     }
 
@@ -871,10 +863,9 @@ public final class Playback implements AutoCloseable {
     private void readPackets(Container opened) {
         var ended = false;
         while (!stopping) {
-            var track = pendingTrack.getAndSet(null);
-            if (track != null) {
+            if (pendingTrack.getAndSet(null) instanceof TrackRequest(var track, var revision)) {
                 switch (track.type()) {
-                    case SUBTITLE -> showTrack(opened, track);
+                    case SUBTITLE -> showTrack(opened, track, revision);
                     case VIDEO -> switchVideo(opened, track);
                     case AUDIO -> switchAudio(opened, track);
                     case ATTACHMENT, DATA -> {
@@ -913,8 +904,9 @@ public final class Playback implements AutoCloseable {
                 startIfBuffered();
                 continue;
             }
-            if (packet.streamIndex() == subtitleStream && packet.streamIndex() >= 0) {
-                takeCue(packet);
+            if (cues.source() instanceof SubtitleSource.Embedded embedded
+                    && packet.streamIndex() == embedded.track().index()) {
+                takeCue(packet, embedded);
                 continue;
             }
             var target = packet.streamIndex() == audioStream
@@ -939,7 +931,7 @@ public final class Playback implements AutoCloseable {
     }
 
     /// Turns one subtitle packet into a cue for the timeline, and frees it.
-    private void takeCue(Packet packet) {
+    private void takeCue(Packet packet, SubtitleSource.Embedded embedded) {
         try (packet) {
             var start = packet.ptsNanos();
             if (start == Frame.NO_PTS || packet.data().byteSize() == 0) {
@@ -947,30 +939,28 @@ public final class Playback implements AutoCloseable {
             }
             var end = start + packet.timeBase().toNanos(Math.max(packet.duration(), 0));
             Subtitles.fromPacket(
-                            subtitleCodec,
+                            embedded.track().codec(),
                             packet.data().toArray(ValueLayout.JAVA_BYTE),
                             Duration.ofNanos(start),
                             Duration.ofNanos(end))
-                    .ifPresent(cues::add);
+                    .ifPresent(cue -> cues.add(embedded, cue));
         }
     }
 
     /// Shows `track`'s cues in place of any subtitles showing: selects its stream
     /// in the demuxer and seeks to where playback is, so its packets around the
     /// position are read.
-    private void showTrack(Container opened, Track track) {
-        if (subtitles instanceof SubtitleSource.Embedded(var showing) && showing.index() == track.index()) {
+    private void showTrack(Container opened, Track track, long revision) {
+        if (revision != cues.revision() || cues.stream() == track.index()) {
             return;
         }
-        cues.clear();
-        subtitleCodec = track.codec();
-        subtitleStream = track.index();
-        selectStreams(opened);
+        selectStreams(opened, track.index());
         reseek(presentationNanos());
         // Published after the seek is asked for, so an application that waits for
         // it and then seeks is not undone by the Engine's own seek.
-        subtitles = new SubtitleSource.Embedded(track);
-        listener.changed(this);
+        if (cues.select(track, revision)) {
+            listener.changed(this);
+        }
     }
 
     /// An audio thread on `track`, reading `queue`: made, not started.
@@ -1022,7 +1012,7 @@ public final class Playback implements AutoCloseable {
         audioQueue = queue;
         audioStream = track.index();
         audioTrack = track;
-        selectStreams(opened);
+        selectStreams(opened, cues.stream());
         synchronized (gate) {
             audioReady = false;
             audioDone = false;
@@ -1080,7 +1070,7 @@ public final class Playback implements AutoCloseable {
         videoTrack = track;
         // The new track measures its own picture length.
         frameNanos = 0;
-        selectStreams(opened);
+        selectStreams(opened, cues.stream());
         synchronized (gate) {
             videoReady = false;
             videoDone = false;
@@ -1094,7 +1084,7 @@ public final class Playback implements AutoCloseable {
 
     /// Tells the demuxer to read the streams that play: the audio, the video and
     /// the subtitle track chosen now. The rest are discarded.
-    private void selectStreams(Container opened) {
+    private void selectStreams(Container opened, int subtitleStream) {
         var selected = new HashSet<Integer>();
         for (var stream : List.of(audioStream, videoStream, subtitleStream)) {
             if (stream >= 0) {

@@ -6,6 +6,10 @@ import java.util.List;
 import java.util.Objects;
 import java.util.TreeMap;
 
+import org.jspecify.annotations.Nullable;
+
+import dev.goldberry.media.SubtitleSource;
+import dev.goldberry.media.Track;
 import dev.goldberry.media.subtitle.Cue;
 
 /// The cues of the subtitles showing, by when they start: filled by the demux
@@ -21,11 +25,50 @@ import dev.goldberry.media.subtitle.Cue;
 final class SubtitleTimeline {
 
     private final TreeMap<Duration, List<Cue>> byStart = new TreeMap<>();
+    private volatile @Nullable SubtitleSource source;
+    private long revision;
     /// The longest cue held: how far back a cue that still shows can start.
     private Duration longest = Duration.ZERO;
 
-    /// Adds `cue`, unless it is held already.
-    synchronized void add(Cue cue) {
+    @Nullable
+    SubtitleSource source() {
+        return source;
+    }
+
+    int stream() {
+        return source instanceof SubtitleSource.Embedded(var track) ? track.index() : -1;
+    }
+
+    /// Hiding and loading a file supersede even a selection already taken by the demux thread.
+    synchronized long revision() {
+        return revision;
+    }
+
+    synchronized boolean select(Track track, long requestedAt) {
+        if (requestedAt != revision) {
+            return false;
+        }
+        clear();
+        source = new SubtitleSource.Embedded(track);
+        return true;
+    }
+
+    synchronized void replace(SubtitleSource.@Nullable External file, List<Cue> cues) {
+        clear();
+        cues.forEach(this::add);
+        revision++;
+        source = file;
+    }
+
+    /// A packet parsed outside the lock belongs to the selection that supplied it.
+    /// Reselecting the same track creates an equal but distinct selection.
+    synchronized void add(SubtitleSource.Embedded selection, Cue cue) {
+        if (source == selection) {
+            add(cue);
+        }
+    }
+
+    private void add(Cue cue) {
         Objects.requireNonNull(cue, "cue");
         var starting = byStart.computeIfAbsent(cue.start(), _ -> new ArrayList<>(1));
         if (!starting.contains(cue)) {
@@ -37,14 +80,7 @@ final class SubtitleTimeline {
         }
     }
 
-    /// Holds exactly `cues`, and nothing else.
-    synchronized void replace(List<Cue> cues) {
-        clear();
-        cues.forEach(this::add);
-    }
-
-    /// Holds nothing.
-    synchronized void clear() {
+    private void clear() {
         byStart.clear();
         longest = Duration.ZERO;
     }

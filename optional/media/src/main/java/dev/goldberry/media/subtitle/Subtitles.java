@@ -49,6 +49,8 @@ public final class Subtitles {
     /// What separates two cues: a line with nothing on it but spaces.
     private static final Pattern BLANK_LINE = Pattern.compile("\n\\s*\n");
 
+    private static final Pattern NOTE = Pattern.compile("NOTE(?:[ \\t\\n]|$)");
+
     private Subtitles() {}
 
     /// Reads a subtitle file through the protocol that opens `source`, whatever its
@@ -108,7 +110,8 @@ public final class Subtitles {
 
     /// Every cue of `text`, in the order they start. A block that is not a cue
     /// (WebVTT's header, `NOTE`, `STYLE` and `REGION` blocks, a SubRip block with
-    /// a broken timing line) is passed over, as players do.
+    /// a broken timing line) is passed over, as is a timestamp outside the
+    /// range of [Duration].
     ///
     /// Either format: a cue is a timing line and the lines after it in both, and
     /// the timing pattern takes SubRip's comma and WebVTT's point alike, so what
@@ -117,14 +120,24 @@ public final class Subtitles {
         var cues = new ArrayList<Cue>();
         var normal = text.replace("\r\n", "\n").replace('\r', '\n');
         for (var block : BLANK_LINE.splitAsStream(normal).toList()) {
-            var lines = block.strip().lines().toList();
+            var stripped = block.strip();
+            if (NOTE.matcher(stripped).lookingAt()) {
+                continue;
+            }
+            var lines = stripped.lines().toList();
             for (var i = 0; i < lines.size(); i++) {
                 var timing = TIMING.matcher(lines.get(i));
                 if (!timing.find()) {
                     continue;
                 }
-                var start = time(timing.group(1));
-                var end = time(timing.group(6));
+                Duration start;
+                Duration end;
+                try {
+                    start = time(timing.group(1));
+                    end = time(timing.group(6));
+                } catch (NumberFormatException | ArithmeticException _) {
+                    break;
+                }
                 var body = String.join("\n", lines.subList(i + 1, lines.size()));
                 var plain = CueText.fromMarkup(body);
                 if (!plain.isEmpty() && end.compareTo(start) > 0) {

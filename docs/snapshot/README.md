@@ -289,6 +289,17 @@ records its original fragments and destinations.
     [HTTP range and WAV paragraphs](components/media.md#tracks-subtitles-and-the-network)
     alongside the diagnostics in step 19 in `book/src/components/media.md`.
 
+52. Move [ADR-0801](adr/0801-subtitle-changes-invalidate-older-work.md)
+    into `book/src/adr/` under **Media and capture**. Link it from ADR-0468.
+    Include the [subtitle selection and parsing rules](components/media.md#tracks-subtitles-and-the-network)
+    in step 19. Merge the [FFmpeg seek behaviour](components/media.md#bringing-a-codec)
+    into **Bringing a codec** in `book/src/components/media.md`.
+
+53. Move [ADR-0802](adr/0802-capture-status-listeners-hear-changes-in-order.md)
+    into `book/src/adr/` under **Media and capture**. Include the
+    [camera](components/capture.md#opening-a-camera) and
+    [recording](components/capture.md#recording) status paragraphs in step 37.
+
 When staging a new widget, include its guide heading, catalogue row and a
 working example. Place upgrade steps in `changelog-breaking-changes.md`.
 See [Preparing a release](../releasing.md#preparing-a-release).
