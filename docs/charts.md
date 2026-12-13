@@ -16,9 +16,6 @@ legend uses ordinary widgets, so it participates in layout and pointer dispatch.
 
 The series colours use hue angles derived from Nord. The frost hues are
 close together, so the chart palette spaces them for series identity.
-[Palette checks and results](verification.md#chart-palette)
-
-### 2.1 What ships instead
 
 Eight slots, each **re-stepped from a Nord hue angle** to a fixed lightness and a
 chroma that clears the floor, so a series still reads as Nord and can also do the
@@ -57,8 +54,10 @@ scales belong in separate charts or series indexed to a common base.
 `chart-dashboard` composes application-supplied chart widgets into ordered
 cards. The app builds the chart data and publishes new dashboard values when
 the user adds, edits or removes a card. It also owns editing and persistence.
-[Dashboard guide draft](snapshot/charts.md#chart-dashboard) ·
-[Dashboard verification](verification.md#chart-dashboard)
+[Dashboard guide draft](snapshot/charts.md#chart-dashboard)
+
+Horizontal and stacked bars remain candidates for `bar-chart`.
+[Open chart work](TODO.md#content-modules)
 
 ### Comparison and schedule charts
 
@@ -71,8 +70,7 @@ The snapshot adds four types to the dashboard and the Charts Showcase.
 | `bullet-chart` | Compare an actual value to a target and performance bands. |
 | `gantt-chart` | Show scheduled work and progress on overlapping tasks. |
 
-[Guide draft](snapshot/charts.md#waterfall-chart) ·
-[Verification](verification.md#comparison-and-schedule-charts)
+[Guide draft](snapshot/charts.md#waterfall-chart)
 
 ## 4. Scientific plotting
 

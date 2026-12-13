@@ -4,7 +4,7 @@ Start with JDK 25. The Java-only build checks the same Gradle gates as the
 Linux Java job and skips suites that need native libraries. Use the
 platform-specific lane to verify a change to an ABI, desktop integration
 or rendered result. Use [Verification](verification.md) to choose checks and
-record their outcomes. [Contributing guide](../book/src/contributing/testing.md)
+track outstanding work. [Contributing guide](../book/src/contributing/testing.md)
 
 ## 0. Principles
 
@@ -182,10 +182,6 @@ Windows failure it reads the runner's Java Application Error events and
 keeps JVM crash reports.
 [Windows build](../.github/workflows/windows.yml) · [Vector](../.github/workflows/vector.yml)
 
-### Known failure signatures
-
-[Recorded diagnoses](verification.md#known-failure-signatures)
-
 ## 5. Contributor workflow
 
 [Build and test selection](verification.md#build-and-test-selection)
@@ -221,7 +217,7 @@ Gradle project into the linter, using the JDK and exclusions in
 `qodana.starter`, enables `unused` at weak-warning severity and describes
 which resource types have owners. [ADR-0498](../book/src/adr/0498-qodana-reads-a-reviewed-profile-and-a-bound-value-may-be-null.md)
 
-[Qodana gate and recorded evidence](verification.md#static-analysis)
+[Qodana gate](verification.md#static-analysis)
 
 The [workflow](../.github/workflows/qodana.yml) checks out the PR head and
 uses incremental analysis for pull requests. Default-branch pushes and

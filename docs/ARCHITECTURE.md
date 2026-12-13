@@ -8,8 +8,8 @@ widget, layout and paint code for offscreen use.
 
 The [guide](../book/src/overview/architecture.md) covers the application
 contract. The [decision log](../book/src/adr/README.md) records the design
-tradeoffs. See [status](status.md) for delivered work, [TODO](TODO.md) for
-open implementation work and [Verification](verification.md) for evidence.
+tradeoffs. See [status](status.md) for current capabilities, [TODO](TODO.md)
+for open work and [Verification](verification.md) for acceptance criteria.
 
 ## 1. Positioning
 
@@ -251,8 +251,8 @@ deployment targets. Native images of the Showcase are GitHub Release assets.
 
 Release deltas live in the [changelog](../CHANGELOG.md). Between releases,
 [staging](snapshot/README.md) holds guide material and decisions ready for
-promotion. [Project status](status.md) records work and
-[Verification](verification.md) records checks and their results.
+promotion. [Project status](status.md) lists current priorities and
+[Verification](verification.md) lists the remaining checks.
 
 ## 17. Known deferrals & open questions
 

@@ -36,16 +36,11 @@ The optional **PDF engine** has its own implementation plan. Its first
 milestone is an attachment thumbnail rendered from Java-interpreted page
 content using Goldberry's existing rasterizer. [PDF engine plan](pdf-engine-plan.md)
 
-The optional `goldberry-plot` module provides scatter plots, histograms,
-heatmaps, contours and box plots. The plots share inspection, pan and zoom.
-Spatial indexing for large datasets and terminal emulation remain open work.
+Evaluate spatial indexing for pointer and viewport queries on large plots.
+Terminal emulation needs an OS pseudoterminal and a cell renderer.
 [Scientific plotting](content-widgets.md#4-scientific-plotting) ·
+[Terminal](content-widgets.md#6-terminal) ·
 [Content worklist](TODO.md#content-modules)
-
-The optional `goldberry-math` module lays out fractions, roots, scripts and
-matrices. It provides `math-view`, baseline metrics for custom drawing and
-opt-in Markdown rendering. [Guide draft](snapshot/math.md) ·
-[Verification](verification.md#tex-formulas-and-markdown)
 
 ## Delivering a module
 

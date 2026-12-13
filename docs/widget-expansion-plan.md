@@ -10,7 +10,7 @@ Implement typing and commit first, then arrow-key stepping and bounds. On Enter,
 
 ## 2. Command palette
 
-**`command-palette`** lets an application expose actions and destinations through a searchable overlay. Extract the search field, fuzzy matching, result navigation and activation from Showcase. Define entries with stable IDs, labels and optional groups. Let the application supply entries, retain recent IDs and handle activation. Keep Showcase navigation in its adapter. [Showcase palette](../example/src/main/java/dev/goldberry/example/ui/search/CommandPalette.java) · [Fuzzy matcher](../example/src/main/java/dev/goldberry/example/ui/search/FuzzyMatcher.java)
+**`command-palette`** lets an application expose actions and destinations through a searchable overlay. Extract the search field, fuzzy matching, result navigation and activation from Showcase. Define entries with stable IDs, labels and optional groups. Let the application supply entries, retain recent IDs and handle activation. Keep Showcase navigation in its adapter. [Showcase palette](../example/src/main/java/dev/goldberry/example/ui/search/CommandPalette.java) · [Fuzzy matcher](../example/src/main/java/dev/goldberry/example/ui/search/index/FuzzyMatcher.java)
 
 Migrate Showcase search to the reusable widget and add a second example that runs application commands.
 

@@ -38,8 +38,8 @@ those paths.
 
 Write for the developer using the current release. Lead with the task and a
 runnable example. Use the actual node names, attributes and Java signatures.
-Keep implementation history in [Status](status.md) and test results in
-[Verification](verification.md).
+Keep development priorities in [Status](status.md) and outstanding checks
+in [Verification](verification.md).
 
 ### Widget sections and samples
 

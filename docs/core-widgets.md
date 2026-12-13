@@ -46,6 +46,11 @@ Editing keeps selection and history in the editor even when the application
 supplies replacement values. The user guide covers spelling and rich
 clipboard formats. [Forms guide](../book/src/components/forms.md)
 
+Spelling in `text-input`, `text-area` and `rich-input` is opt-in. Applications
+supply a dictionary. The native Showcase embeds the SCOWL English dictionary.
+[Setup](../book/src/components/forms.md#spell-checking) ·
+[Provider decision](../book/src/adr/0733-spelling-is-checked-by-lucenes-hunspell-in-a-module-of-its-own.md)
+
 ## 5. Panels
 
 The `panel` packages include panels, cards, group boxes, tabs, accordions,

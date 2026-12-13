@@ -1,8 +1,7 @@
 # Desktop drag-out follow-ups
 
-Operating-system drag sources for X11, Wayland, Windows and macOS shipped in
-2026.3. The Showcase Input screen exercises files, images and the outcome sent
-back to the source. The guide covers the public API and platform limits.
+Use the Showcase Input screen to exercise file and image drags and inspect
+the outcome sent back to the source.
 [Input guide](../book/src/guide/input.md#dragging-out-of-the-window)
 
 ## X11

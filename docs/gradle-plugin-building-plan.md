@@ -1,8 +1,10 @@
-# Goldberry Application Gradle Plugin — Implementation Plan
+# Managed guest builds for the Goldberry application plugin
 
-**Status:** proposed implementation plan; implementation and runtime validation have not been performed.
-
-**Prepared:** 12 December 2026.
+This proposal covers local virtual machines for builds targeting another desktop.
+Use the [consumer guide](snapshot/goldberry-gradle-plugin.md) for the existing
+host tasks and GitHub Actions workflow. Their remaining release checks are in
+the [Gradle plugin plan](gradle-plugin-plan.md). The guest APIs, runtime
+packages and platform matrix below still need implementation and validation.
 
 **Purpose:** build, test and package applications written with Goldberry on the developer's machine, using managed guest environments and an FFM-integrated VM runtime.
 
@@ -257,7 +259,7 @@ The catalog aliases above are application-owned examples. Require an exact resol
 
 Keep application.mainClass and graalvmNative authoritative for entry points, binary names, compiler flags and native-test options. Goldberry adds execution targets and packaging; it should not create a second complete Native Image settings model.
 
-The existing plugin supplies nativeCompile, nativeRun, nativeTestCompile and nativeTest. Its explicit launcher selection must remain respected and validated. [Native Build Tools][S11].
+GraalVM Native Build Tools supplies `nativeCompile`, `nativeRun`, `nativeTestCompile` and `nativeTest`. Its explicit launcher selection must remain respected and validated. [Native Build Tools][S11].
 
 Decide the plugin-version policy before implementation:
 
@@ -1654,7 +1656,7 @@ Do not equate a four-target application build using already prepared images with
 
 ### 19.4 What this plan does not claim
 
-No combined QEMU binary, image recipe, plugin implementation, runtime benchmark or application acceptance test has been executed as part of writing this document. Existing component capabilities are referenced below; Goldberry interfaces and work packages are proposed.
+Qualifying the current host and hosted Gradle tasks leaves the guest engine, image recipes, runtime performance and guest-built application checks open. Record evidence for each proposed host and guest combination separately.
 
 ## 20. Risk register and concrete mitigations
 

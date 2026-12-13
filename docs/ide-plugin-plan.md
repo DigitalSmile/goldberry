@@ -8,38 +8,6 @@ Target OpenIDE from openide.ru. It shares the IntelliJ Platform with IDEA and ha
 
 Keep the application build plugin in the existing `:native:gradle-plugin` project. Use an independently buildable `tooling/idea/` directory for the IDE integration. Share the Gradle consumer fixture with the project wizard. Keep the widget metadata beside the toolkit modules that own the widgets. Compile IDE code for the JVM supported by the oldest IDE build in the matrix. Run Goldberry tooling and the renderer in a separate JDK 25 process.
 
-## 0. Make a standalone Gradle application work first
-
-The [goldberry-gradle-plugin plan](gradle-plugin-plan.md) defines the
-consumer commands, publication milestone and handoff to the IDE wizard.
-Use the [consumer guide](snapshot/goldberry-gradle-plugin.md) for the Groovy
-and Kotlin starter options.
-
-Use `dev.goldberry.application` as the Goldberry ID for new applications and libraries. The starter applies that ID and Gradle's built-in `application` plugin. Goldberry configures JVM and native launches from the main class and JPMS module in Gradle's `application` block. Keep `dev.goldberry.weave` available for existing weave-only projects. Start with the guide's counter in a standalone consumer build that resolves published coordinates from a test Maven repository. [Current plugin declarations](../native/gradle-plugin/build.gradle) · [First Java application](../book/src/getting-started/first-java-application.md)
-
-| Increment | Build contract |
-|---|---|
-| Host JVM run | Align the toolkit, weaver and classifiers to the Goldberry plugin release. Add the core native classifier for the running OS and architecture. Supply the JVM native-access and macOS first-thread flags. Report the published targets on an unsupported host. |
-| Optional libraries and distribution | For media and vector, add the matching `natives-<target>` classifier when a feature is selected, including features pulled in by modules such as camera. Use lazy Gradle dependency configuration. Keep the host default for local runs, and let portable JVM distributions declare an explicit target list. |
-| Host native executable | Invoke `nativeCompile` or `nativeRun` for the current host. The build stages the woven application jar and places it on the module path with Java dependencies. Host classifier jars go on the image classpath. Application KDL and CSS and the toolkit's packaged FFM metadata enter the image. Use `nativeImageMetadata` to trace application-specific reachability. GraalVM for JDK 25 and the host linker are needed for executable compilation. |
-
-The native Gradle tasks follow the Showcase compiler invocation with published classifier jars. Build and smoke-test executables on matching runners before advertising an OS and architecture. [Showcase build](../example/build.gradle) · [Host native verification](verification.md#phase-3-host-native-verification)
-
-### Build for another desktop
-
-Let a developer on Linux request a Windows executable and receive the matching `.exe` in the local build directory. Expose one target selector in Gradle and the IDE. Its two output formats have different build requirements.
-
-| Output | Where the build runs | What the developer receives |
-|---|---|---|
-| JVM distribution | Any supported development host can assemble the application jars, launch scripts and published classifiers for the requested targets. Resolve distribution dependencies independently of the local run classpath. | A ZIP with the selected native libraries. The destination machine supplies JDK 25. |
-| GraalVM executable | Compile on the local host when it matches the target. For other targets, run the same Gradle task on a configured builder with the requested OS, CPU, GraalVM 25 and linker. | One executable per target under `build/goldberry/targets/<target>/`, with the Windows `.exe` suffix and Unix executable permissions preserved. |
-
-Use the target identifiers already published by Goldberry. The Showcase image workflow has jobs for `linux-x64`, `windows-x64` and `macos-aarch64`. Goldberry also publishes a `linux-aarch64` library classifier. Add an ARM application-image job for that fourth executable target. Consumer builds resolve the toolkit's published libraries. [Showcase image matrix](../.github/workflows/showcase.yml) · [Linux native and layout matrix](../.github/workflows/linux.yml) · [Native build decision](../book/src/adr/0012-native-ci-runners-with-a-pinned-glibc.md)
-
-**Proposed interface.** From Linux, `./gradlew goldberryBuildTargets -Pgoldberry.targets=windows-x64,macos-aarch64` requests both executables. Keep `nativeCompile` as the single-host build invoked by each worker. Start with an optional GitHub Actions workflow for consumer projects. Dispatch the selected targets for the same pushed commit to available builders with matching operating systems and architectures. Show the revision being built and flag local edits that the remote checkout would omit. Return the log and artifact by run ID, report failures per target, and collect successful outputs without overwriting a sibling target. The **Build for Targets** action in IDEA and OpenIDE calls this Gradle task.
-
-General single-host desktop cross-compilation is outside GraalVM 25's documented build path. For a local-only Linux ARM64 option, a later experiment can run the ARM64 GraalVM toolchain in an emulated Linux environment. [GraalVM 25 Native Image prerequisites](https://www.graalvm.org/jdk25/reference-manual/native-image/) · [Upstream cross-compilation issue](https://github.com/oracle/graal/issues/407) · [Docker emulation](https://docs.docker.com/build/building/multi-platform/#qemu)
-
 ## 1. Prototype compatibility with one screen
 
 - Package a minimal plugin and identify a Goldberry module from its resolved dependencies. Recognize screens through resource references or an explicit **Treat as Goldberry markup** action. A project can contain unrelated KDL and web CSS.
@@ -70,7 +38,7 @@ From a KDL token, Go to Declaration lists all applicable rule locations, includi
 
 ## 4. Generate a runnable project and launch both targets
 
-Add **New Project → Goldberry Application** using the framework project wizard. Ask for project name, Java package, JDK and Goldberry version. Generate the Gradle starter from phase 0, including its wrapper, application plugin, JPMS descriptor, counter model and actions, KDL, CSS and one offscreen test. [New Project Wizard API](https://plugins.jetbrains.com/docs/intellij/new-project-wizard.html) · [First Java application](../book/src/getting-started/first-java-application.md)
+Add **New Project → Goldberry Application** using the framework project wizard. Ask for project name, Java package, JDK and Goldberry version. Generate the [standalone counter](../native/gradle-plugin/src/test/fixtures/counter/README.md) with its wrapper, application plugin, JPMS descriptor, counter model and actions, KDL, CSS and one offscreen test. [New Project Wizard API](https://plugins.jetbrains.com/docs/intellij/new-project-wizard.html) · [First Java application](../book/src/getting-started/first-java-application.md)
 
 | Action | Implementation |
 |---|---|
@@ -79,7 +47,13 @@ Add **New Project → Goldberry Application** using the framework project wizard
 | **Build for Targets** | Select the output format and destinations, show the selected builders, then invoke Gradle. For executables, link each result to its local artifact and target-side smoke-test log. |
 | **Existing project** | Discover suitable tasks from the imported Gradle model and allow task overrides per module. Show which requirement is missing, such as a host classifier, GraalVM or a native build task. Offer JVM run independently. |
 
+Use the [Gradle consumer guide](snapshot/goldberry-gradle-plugin.md) for the Groovy and Kotlin starter options. Apply both `dev.goldberry.application` and Gradle's built-in `application` plugin. Read the entry point from Gradle's `application` block.
+
 Persist the module, arguments, working directory and environment in the run configuration. Delegate process output and cancellation to the IDE's execution console. [Run configurations](https://plugins.jetbrains.com/docs/intellij/run-configurations.html) · [Goldberry weaving](../book/src/ahead-of-time-binding.md#gradle) · [First native application](../book/src/getting-started/first-native-application.md)
+
+### Build for another desktop
+
+Offer a shared target selector for JVM ZIPs and native executables. Pass the selected IDs to Gradle through `-Pgoldberry.targets`. A JVM ZIP uses `distZip` and requires JDK 25 on its destination. For executables, invoke `goldberryBuildTargets`, show the pushed revision for hosted jobs, flag local changes and report each target's result separately. Use the [Gradle qualification plan](gradle-plugin-plan.md) to distinguish classifier availability from verified executable support.
 
 ## 5. Preview KDL with the Goldberry renderer
 
@@ -101,8 +75,7 @@ Keep the last successful image visible with a source-linked diagnostic for inval
 
 ## Delivery order
 
-1. **Gradle application plugin.** Support standalone JVM and native launches, then add target selection and artifact collection.
-2. **IDE compatibility prototype.** Package one ZIP with action navigation and rendering for both IDEs.
-3. **Editor alpha.** Deliver the schema, KDL references and CSS usages.
-4. **Project beta.** Expose the Gradle starter through the wizard and its tasks through both launch modes.
-5. **Preview and release.** Deliver the split editor and last-good diagnostic behavior. Publish the supported build ranges through the JetBrains and OpenIDE marketplaces. [OpenIDE marketplace](https://docs.openide.ru/marketplace/)
+1. **IDE compatibility prototype.** Package one ZIP with action navigation and rendering for both IDEs.
+2. **Editor alpha.** Deliver the schema, KDL references and CSS usages.
+3. **Project beta.** Expose the Gradle starter through the wizard and its tasks through both launch modes.
+4. **Preview and release.** Deliver the split editor and last-good diagnostic behavior. Publish the supported build ranges through the JetBrains and OpenIDE marketplaces. [OpenIDE marketplace](https://docs.openide.ru/marketplace/)

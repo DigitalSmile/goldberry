@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-06
-- **Relates to:** [Scatter plot](../plots.md#scatter-plot) · [Verification](../../verification.md#scientific-scatter-plot)
+- **Relates to:** [Scatter plot](../plots.md#scatter-plot) · [Verification](../../verification.md#scientific-plot-types-and-viewport)
 
 ## Context
 

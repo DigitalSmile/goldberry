@@ -12,7 +12,7 @@ in applications and libraries. Applications also apply Gradle's built-in
 > The application marker is pending Maven Central publication.
 > Hosted collection is implemented in development. Live runner verification
 > remains open. [Publication rehearsal](../releasing.md#rehearsing-locally) ·
-> [Hosted build verification](../verification.md#phase-4-hosted-build-verification)
+> [Hosted build verification](../gradle-plugin-plan.md#collect-executables-from-live-runners)
 
 ## Set up the counter project
 
@@ -210,7 +210,7 @@ See verification for the current status of destination launches.
 ## Native builds
 
 The host executable tasks build the application for the current OS and CPU.
-[Host native verification](../verification.md#phase-3-host-native-verification)
+[Host native verification](../verification.md#gradle-application-and-ide-plugin-acceptance)
 
 ### Optional native settings
 

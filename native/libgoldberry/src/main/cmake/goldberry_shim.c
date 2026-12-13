@@ -858,8 +858,7 @@ static const goldberry_layout_entry_t GOLDBERRY_LAYOUTS[] = {
     GB_FIELD(SDL_GPUStorageTextureReadWriteBinding, padding2),
     GB_FIELD(SDL_GPUStorageTextureReadWriteBinding, padding3),
     /* ABI 26: indirect draws and dispatches, texture and buffer copies, the
-     * stencil test and its formats, constant blending, and HDR compositions
-     * (docs/gpu-gaming-plan.md, phase 1). */
+     * stencil test and its formats, constant blending, and HDR compositions. */
     GB_STRUCT(SDL_GPUIndirectDrawCommand),
     GB_FIELD(SDL_GPUIndirectDrawCommand, num_vertices),
     GB_FIELD(SDL_GPUIndirectDrawCommand, num_instances),

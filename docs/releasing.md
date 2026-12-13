@@ -71,7 +71,7 @@ and `dev.goldberry.weave` markers for the same version. The publication
 rehearsal checks both marker POMs and the implementation's descriptors,
 sources and Javadoc in the staged Maven repository. It also resolves the
 markers through `pluginManagement` in clean Groovy and Kotlin consumers.
-[Phase 5 verification](verification.md#phase-5-plugin-publication-verification)
+[Plugin acceptance](verification.md#gradle-application-and-ide-plugin-acceptance)
 
 After the Snapshot workflow uploads the candidate, run the
 [standalone counter](../native/gradle-plugin/src/test/fixtures/counter/README.md)
@@ -79,7 +79,7 @@ with a fresh `GRADLE_USER_HOME` and set `goldberry.repository` to the Central
 snapshots repository. Check both DSLs with `run --args=--smoke test` and
 resolve the weave marker at the same version from an existing weave-only
 build. Repeat after the numbered version is published using Maven Central
-in both repository blocks. [Publication milestone](gradle-plugin-plan.md#5-publish-goldberry-gradle-plugin)
+in both repository blocks. [Publication milestone](gradle-plugin-plan.md#publish-goldberry-gradle-plugin)
 
 ## One-time setup
 

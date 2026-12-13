@@ -12,7 +12,7 @@ reflow and uses a separate Linux x64 classifier. The private view accepts
 ordinary links and headings, projects nested landmarks and measures its
 pane independently of the window.
 [Paint and layout decision](0776-html-engine-layout-can-use-the-existing-paint-surface.md) ·
-[Rehearsal](../../verification.md#mounted-document-pane)
+[Retained document probe](../../../tooling/tools/litehtml-probe/README.md#open-the-retained-document-view)
 
 ## Decision
 

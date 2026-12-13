@@ -6,8 +6,14 @@ for the toolkit to count, and
 describes Goldberry's frames rather than the engine's — so when somebody reports
 that "the page animates badly", nothing in the toolkit can see it.
 
-The Showcase measures the page through its own binding.
-[Probe commands and results](verification.md#embedded-web-view-animation)
+Run the Showcase probe on a desktop with an embedded web engine. The page
+reports the three clocks through a binding once per second. The second
+command extends the sampling window.
+
+```bash
+./gradlew :example:webPumpProbe
+./gradlew :example:webPumpProbe -Dgoldberry.webpump.seconds=30
+```
 
 ## Reading the three clocks
 
@@ -29,9 +35,10 @@ The probe names the conclusion itself, as `CONTEXT_STARVED`, `RENDERING_STALLED`
 
 ## CSS animations
 
-CSS animations, CSS transitions and the Web Animations API all ride the
-rendering update, which works. Only `requestAnimationFrame` does not. A page
-that has to animate on this engine animates in CSS:
+When the probe reports `RAF_STARVED`, rendering updates continue while
+`requestAnimationFrame` callbacks stall. CSS animations, CSS transitions
+and the Web Animations API use those rendering updates directly. Try a CSS
+animation to distinguish the two paths.
 
 ```css
 @keyframes glide {

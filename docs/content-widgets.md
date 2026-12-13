@@ -16,6 +16,42 @@ follow the chosen adaptation mode. The same module contains the HTML and
 Markdown conversions for marked text.
 [Content guide](../book/src/components/content.md), [Rich input](../book/src/components/forms.md#markdown-and-html)
 
+Applications can supply prepared text through a named `DocumentSource` and
+apply syntax colours to existing text through a highlighting provider.
+For large previews, choose a section navigator or a continuous window of
+mounted blocks. Revisit incremental parsing if it limits live previews.
+[Document sources and highlighting](snapshot/components/content.md) ·
+[Large previews](snapshot/components/content.md#large-markdown-previews) ·
+[Viewport decision](snapshot/adr/0778-continuous-markdown-mounts-a-window-of-blocks.md)
+
+The optional `goldberry-math` module provides `math-view`, baseline metrics
+for custom drawing and opt-in Markdown rendering. It lays out fractions,
+roots, scripts and matrices. [Math guide draft](snapshot/math.md)
+
+### Engine-backed HTML
+
+`HtmlLayoutView` uses an opt-in native classifier for prepared HTML with
+embedded CSS. Applications own I/O, relative names and link actions. Defer
+linked stylesheets and `@import` until a consumer needs separate prepared
+styles. Check `isAvailable()` before choosing the pane or a fallback.
+[View contract](snapshot/components/content.md#engine-backed-html) ·
+[View decision](snapshot/adr/0777-engine-backed-html-is-an-explicit-view.md)
+
+The mounted pane owns a layout worker. Keep image lookup nonblocking and
+reuse each resolved image for sizing and paint. Keep borrowed bytes within
+the callback and any backing pixel storage immutable while retained. Cache
+text widths per document and include font identity and shaping inputs if
+the font contract expands. Measure and paint with the same face.
+[Paint decision](snapshot/adr/0776-html-engine-layout-can-use-the-existing-paint-surface.md)
+
+Validate inputs and viewport bounds before native layout. Publish pixels,
+semantics and link fragments together. Pointer hits follow stacking and
+overflow clips, including links hidden from the semantics tree. On a failed
+resize, close the failed document, show the last frame with links suspended
+and report the failure on the UI thread. Include the litehtml and Gumbo
+notices in the classifiers.
+[Resource limits](../tooling/tools/litehtml-probe/README.md#retained-probe-limits)
+
 ## 2. PDF
 
 The planned `goldberry-pdf` module will interpret a documented PDF subset in
@@ -48,8 +84,7 @@ The optional `goldberry-plot` artifact uses the chart scales and ticks from
 paired measurements, frequencies, scalar grids, equal-value contours and
 sample summaries. Each supports pointer and keyboard inspection, panning
 and zooming.
-[Scientific plots guide draft](snapshot/plots.md) ·
-[Verification](verification.md#scientific-plot-types-and-viewport)
+[Scientific plots guide draft](snapshot/plots.md)
 
 Spatial indexing for large datasets remains open work.
 [Worklist](TODO.md#content-modules)
@@ -82,6 +117,10 @@ and `media-player`. Java owns I/O, demuxing, clocks and queues. Bundled
 royalty-free reference codecs, operating-system decoders and application
 providers share a Decoder SPI. Native classifiers carry the codecs' notices.
 [Media internals](goldberry-media.md), [Media guide](../book/src/components/media.md)
+
+Short effects use a core `SoundEffects` player owned by the application.
+Prepare the PCM samples once and reuse them. The default output mixes
+effects with Media playback. [Short UI sounds](snapshot/components/media.md#short-ui-sounds)
 
 ## 9. Camera
 

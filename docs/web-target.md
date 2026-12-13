@@ -233,18 +233,6 @@ Use Playwright with headless Chromium for the browser lane.
 
 ## 8. Status and log
 
-| Phase | Status |
-|-------|--------|
-| 0 — the spike | not started; waits for the owner |
-| 1 — `:core` compiles | not started |
-| 2 — the native layer | not started |
-| 3 — the browser backend | not started |
-| 4 — the showcase subset | not started |
-| 5 — packaging and the lane | not started |
-
-- **2026-11-21.** Plan written from the tree at `5998561b`, with the
-  compilers' status checked on the web. What shapes it: FFM is absent in every
-  browser compiler, so the native bindings need a second implementation over a Wasm
-  build of the same C libraries; `EventLoop.run` blocks, which a page cannot;
-  and the weaver already produces the closed-world bindings that TeaVM and Web
-  Image both need. No code until the owner has read this.
+Phase 0 awaits owner review of [the proposed decisions](#5-decisions-for-the-owner).
+Use the spike to choose a compiler and drawing path before implementing
+the native bindings and browser backend.
