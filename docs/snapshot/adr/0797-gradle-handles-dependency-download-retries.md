@@ -12,9 +12,11 @@ HTTP 429 before any tests start.
 
 ## Decision
 
-Set the initial backoff for Gradle's existing dependency retries to 15
-seconds in each build root's `gradle.properties`. The toolkit, standalone
-build logic and counter fixture can each start a Gradle invocation.
+Allow four dependency download attempts with an initial backoff of 15
+seconds in each build root's `gradle.properties`. Gradle waits 15, 30
+and 60 seconds between attempts. The last wait lets a repository recover
+for a full minute after three consecutive rate limits. The toolkit,
+standalone build logic and counter fixture can each start a Gradle invocation.
 TestKit copies the counter's properties with its settings script.
 
 Declare the jqwik API for test compilation and its engine at test runtime
@@ -28,6 +30,7 @@ original failure. A cache alone cannot cover a missing artifact.
 
 ## Consequences
 
-Persistent repository failures still fail the job. The backoff setting is
-internal to Gradle. Check its behavior with a throttled local repository
-when updating the wrapper.
+Persistent throttling still fails the job after up to 105 seconds of
+backoff per download. A permission denial fails immediately. Both
+settings are internal to Gradle. Check their behavior with a throttled
+local repository when updating the wrapper.

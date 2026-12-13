@@ -28,10 +28,11 @@ public final class ResourceKeys {
         synchronized (OWNERS) {
             for (var iterator = OWNERS.iterator(); iterator.hasNext(); ) {
                 var entry = iterator.next();
-                if (entry.reference().refersTo(owner)) {
+                var current = entry.reference().get();
+                if (current == owner) {
                     return entry.id();
                 }
-                if (entry.reference().refersTo(null)) {
+                if (current == null) {
                     iterator.remove();
                 }
             }

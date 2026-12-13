@@ -97,6 +97,9 @@ integration is on hold.
 Kept rather than deleted: each is a trap somebody hit, and the reasoning that got
 out of it is usually worth more than the fact that it is fixed.
 
+- **Qodana image owner check.** Removed the null argument from the
+  weak-reference lookup. [Inspection and regression checks](verification.md#qodana-project-import)
+
 - **Test and dependency audit.** Addressed [all 25 findings](test-and-dependency-audit.md)
   and moved the two internal helpers, 80 test classes and four support
   types. [Verification and remaining platform checks](verification.md#audit-fixes)
@@ -111,8 +114,9 @@ out of it is usually worth more than the fact that it is fixed.
   [Checks and hosted follow-up](verification.md#macos-classifiers-and-hot-reload-inspections)
 
 - **Gradle download backoff.** The main build, standalone build logic
-  and counter fixture share the 15-second initial delay. The HTML and
+  and counter fixture use the same four attempts. The HTML and
   chart tests use the jqwik API and engine directly.
+  [Qodana import checks](verification.md#qodana-project-import) ·
   [Checks](verification.md#gradle-download-backoff) ·
   [Original classifier failure](verification.md#html-classifier-downloads)
 

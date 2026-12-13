@@ -128,6 +128,7 @@ class PublishWorkflowsTest {
         var properties = new Properties();
         properties.load(new StringReader(Repository.read(path)));
         assertEquals("15000", properties.getProperty("systemProp.org.gradle.internal.repository.initial.backoff"), path);
+        assertEquals("4", properties.getProperty("systemProp.org.gradle.internal.repository.max.tentatives"), path);
     }
 
     @Test

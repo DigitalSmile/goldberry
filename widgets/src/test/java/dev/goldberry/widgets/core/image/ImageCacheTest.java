@@ -112,7 +112,8 @@ class ImageCacheTest {
             var cache = cache(100);
             cache.load(first);
             cache.load(second);
-            assertEquals(2, started.size());
+            cache.load(ImageSource.resource(a.loadClass(name), "logo.gif"));
+            assertEquals(2, started.size(), "each anchor starts one decode, even when revisited");
         }
     }
 

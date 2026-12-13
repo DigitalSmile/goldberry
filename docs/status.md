@@ -18,6 +18,9 @@ decisions.
 
 ## Current development
 
+- **Qodana.** Image lookup reads each weak owner once, compares live
+  owners by identity and discards cleared entries.
+  [Inspection and import checks](verification.md#qodana-project-import)
 - **Test and dependency audit.** The [25 findings](test-and-dependency-audit.md)
   led to isolated image requests, bounded process and decoder tests, frame
   and queue synchronization, two-mode coverage and focused package moves.
@@ -33,11 +36,11 @@ decisions.
   cache policy and checks hosted executable permissions with named masks.
   The renderer reuses inline formulas across unchanged Markdown frames.
   [Checks and hosted follow-up](verification.md#december-12-ci)
-- **Gradle downloads.** All three build roots give artifact repositories
-  15 seconds to recover before the first retry. HTML and chart tests use
+- **Gradle downloads.** All three build roots allow four attempts on
+  transient repository failures. HTML and chart tests use
   the jqwik API and engine directly.
   [ADR-0797](snapshot/adr/0797-gradle-handles-dependency-download-retries.md) ·
-  [Verification](verification.md#gradle-download-backoff)
+  [Qodana import checks](verification.md#qodana-project-import)
 - **December 12 audit.** Markdown task edits preserve supplementary characters,
   chart tick searches have a bounded range, and capture threads release their
   own streams. Microphone listeners get independent sample views.

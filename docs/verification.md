@@ -1433,6 +1433,52 @@ this.
 Each result describes the revision or run it names. See [Open verification](#open-verification)
 and the checks above for work still pending.
 
+### Qodana project import
+
+On 13 December 2026, the [first attempt](https://github.com/DigitalSmile/goldberry/actions/runs/49026523502/job/150800227022)
+on `422f03b4` failed during Gradle import. Maven Central returned HTTP
+429 for the JaCoCo report 0.8.16 POM on the build logic compile path.
+The [second attempt](https://github.com/DigitalSmile/goldberry/actions/runs/49026523502/job/150809176423)
+on the same commit imported the project. The [SARIF artifact](https://github.com/DigitalSmile/goldberry/actions/runs/49026523502/artifacts/16640651373)
+from Qodana for JVM 2026.3.1 RC, build `QDJVM-263.8789`, reported one
+new High `DataFlowIssue` and 94 new Moderate findings. The High finding
+was the null argument to `refersTo` in `ResourceKeys.id`. The baseline,
+profile and severity thresholds are unchanged.
+
+On Linux x64 with Temurin 25.0.5.1 and Gradle 9.9.3, ran the following
+checks with a private Gradle home and the installed Linux renderer.
+
+```sh
+flags=(--offline --max-workers=2 --no-build-cache -Pgoldberry.skipNative=true)
+./gradlew "${flags[@]}" help :build-logic:test --rerun checkLicenses checkMarkdown
+./gradlew "${flags[@]}" -p tooling/build-logic test --rerun
+./gradlew "${flags[@]}" :core:test --tests '*StyleImagesTest' --tests '*BackgroundPlacementPaintTest' \
+  :widgets:test --tests '*ImageCacheTest' :core:spotlessJavaCheck :widgets:spotlessJavaCheck :core:pmdMain
+./gradlew "${flags[@]}" :core:test :widgets:test :native:gradle-plugin:test
+```
+
+All 455 build-logic tests passed both ways. The 29 image cases passed
+with no skips. The full Core suite passed 6,391 and skipped four cases
+requiring a desktop. Widgets passed 3,431. The Gradle plugin task was
+up to date. An isolated JDK 25 probe explicitly cleared one weak
+reference, verified that lookup removed it, preserved the second equal
+owner's ID and allocated a fresh ID on re-registration. Spotless, Core
+PMD, licence checks and Markdown passed.
+
+The three configuration checks failed before setting the fourth attempt.
+With Gradle's previous defaults a loopback Maven fixture exhausted the
+three attempts after 45 seconds. With the updated properties and an empty
+cache, three HTTP 429 responses were followed by successful POM and JAR
+downloads. The pauses were 15, 30 and 60 seconds. HTTP 403 still stopped
+after one request. [Download policy](snapshot/adr/0797-gradle-handles-dependency-download-retries.md)
+
+IntelliJ IDEA 2026.3.1 inspected two isolated JDK 25 modules with
+`ResourceKeys.java`, its null-marked package declaration and JSpecify
+1.0.1. Running `bin/inspect.sh <project> <profile.xml> <results> -v2`
+with `DataFlowIssue` enabled reproduced the warning on line 34 of
+`422f03b4` and reported none on the corrected source. The full hosted
+gate still needs a run containing the changes.
+
 ### Audit fixes
 
 On 12 December 2026, working tree over `73c9bf84`, Linux x64, Temurin
