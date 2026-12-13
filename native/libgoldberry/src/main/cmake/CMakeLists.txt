@@ -1070,6 +1070,24 @@ install(TARGETS goldberry
     LIBRARY DESTINATION lib     # NativeLibrary looks in one place per target.
     ARCHIVE DESTINATION lib)
 
+include("${CMAKE_CURRENT_LIST_DIR}/../../../../cmake/static_archive.cmake")
+if(GOLDBERRY_STATIC_ARCHIVES)
+    # WebP pulls in SharpYUV transitively. SDL's private object is a source of the shared target.
+    get_target_property(_core_archives goldberry LINK_LIBRARIES)
+    goldberry_static_archive(goldberry goldberry goldberry_sdl_private ${_core_archives} sharpyuv)
+    if(APPLE)
+        set(_desktop_libraries iconv objc)
+        foreach(framework IN ITEMS CoreMedia CoreVideo Cocoa UniformTypeIdentifiers IOKit ForceFeedback
+                Carbon CoreAudio AudioToolbox AVFoundation CoreGraphics Foundation GameController Metal
+                QuartzCore CoreHaptics)
+            list(APPEND _desktop_libraries "-framework ${framework}")
+        endforeach()
+    else()
+        set(_desktop_libraries m pthread ${CMAKE_DL_LIBS})
+    endif()
+    goldberry_static_probe(goldberry goldberry 30 "${GOLDBERRY_EXPORTED_SYMBOLS}" ${_desktop_libraries})
+endif()
+
 
 # ============================================================================
 # libgoldberry-webview -- the engine behind `web-view`
@@ -1264,4 +1282,11 @@ else()
         RUNTIME DESTINATION lib
         LIBRARY DESTINATION lib
         ARCHIVE DESTINATION lib)
+
+    if(GOLDBERRY_STATIC_ARCHIVES)
+        goldberry_static_archive(goldberry-webview goldberry-webview)
+        get_target_property(_webview_libraries goldberry-webview LINK_LIBRARIES)
+        goldberry_static_probe(goldberry-webview goldberry-webview 9
+            "goldberry_webview_abi;goldberry_webview_create" ${_webview_libraries})
+    endif()
 endif()

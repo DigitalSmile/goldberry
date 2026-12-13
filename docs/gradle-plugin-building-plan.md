@@ -1128,7 +1128,11 @@ Do not rewrite signed binaries silently. Any later repair feature must operate o
 
 ### 13.5 Distribution assembly
 
-Directory output is authoritative. Archive output is generated from the validated directory plan.
+Use the same [native distribution plan](gradle-plugin-plan.md#native-distributions)
+as host and hosted builds. Resolve inputs for the guest target. Keep link inputs
+out of the runtime directory and collect the executable, required libraries,
+data and notices together. The guest milestone covers the validated directory
+and a ZIP made from it.
 
 For ZIP:
 
@@ -1239,19 +1243,21 @@ Do not boot guests during an ordinary configuration pass. Doctor is an explicit 
 
 ### 15.2 Progress stages
 
-Expose concise, stable stages such as:
+Follow the shared [build progress and logs](gradle-plugin-plan.md#build-progress-and-logs)
+contract. The coordinator combines worker and guest events for each target
+and job. Report the start, measured progress and outcome of each step.
 
-- Resolving native inputs.
-- Preparing Windows toolchain image.
-- Waiting for macOS setup.
-- Starting Linux ARM64 guest.
-- Transferring changed project files.
-- Building native application.
-- Running native tests.
-- Validating runtime bundle.
-- Collecting outputs.
+| Phase | Steps to report |
+| --- | --- |
+| Prepare the VM | Check prerequisites, reuse or download and verify inputs, install or restore the OS, wait for user setup, provision and validate the toolchain. |
+| Run the build | Allocate and boot the VM, connect the agent, transfer the workspace, run each producer and Gradle task, compile, link, test, assemble, inspect and smoke-test the bundle. |
+| Collect results | Transfer outputs and reports, verify sizes and digests, publish the validated files, shut down or retain the VM and release leases. |
 
-Attach detailed logs to the relevant target/job report. A native process exit should include the last known stage and backend detail, not only a generic Gradle exception.
+Redact secrets before sending events to the Gradle console, the per-job log
+file and IntelliJ IDEA. Stream bounded detail and link each step to its log. Show
+bytes or file counts when known and the current operation otherwise. Mark
+reused steps and waits explicitly. On cancellation, disconnect or worker
+exit, preserve the last step, backend diagnostics and safe resume point.
 
 ### 15.3 Failure records
 
@@ -1340,6 +1346,9 @@ Use Gradle TestKit for the plugin fixtures. [TestKit][S27].
 25. Host development selects host libraries even when the guest matrix excludes the host.
 26. A guest producer with ambiguous output roots fails with a targeted diagnostic.
 27. A materialized native plan changes when producer output changes, without pretending the pre-dispatch plan already contained those bytes.
+28. Apply [native distribution acceptance](verification.md#native-distribution-acceptance)
+    to a fresh VM, a reused image and an interrupted collection. Compare step
+    order and outcomes across the console, log file and IDEA for each target.
 
 ### 16.4 Platform acceptance
 

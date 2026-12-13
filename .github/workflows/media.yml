@@ -32,9 +32,15 @@ on:
   pull_request:
     paths:
       - 'optional/media/**'
+      - 'native/cmake/**'
       - 'gradle/libs.versions.toml'
       - '.github/workflows/media.yml'
   workflow_call:
+    inputs:
+      static_archives:
+        description: Build and link-check the static release archive.
+        type: boolean
+        default: false
   workflow_dispatch:
 
 # The oldest macOS the libraries load on. Without it Apple's toolchain takes the
@@ -65,6 +71,8 @@ jobs:
             image: ''
     runs-on: ${{ matrix.runner }}
     container: ${{ matrix.image }}
+    env:
+      GOLDBERRY_STATIC_ARCHIVES: ${{ inputs.static_archives && matrix.target != 'windows-x64' && 'ON' || 'OFF' }}
     defaults:
       run:
         # Bash everywhere; the Windows steps that need MSYS2 say so.
@@ -162,6 +170,13 @@ jobs:
           # artifact is not portable and the container is not doing its job.
           objdump -T build/media-install/lib/libgoldberry-media.so \
             | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -5
+
+      - uses: actions/upload-artifact@v7.0.2
+        if: inputs.static_archives && runner.os != 'Windows'
+        with:
+          name: media-static-${{ matrix.target }}
+          path: build/media/static/libgoldberry-media.a
+          if-no-files-found: error
 
       - uses: actions/upload-artifact@v7.0.2
         with:

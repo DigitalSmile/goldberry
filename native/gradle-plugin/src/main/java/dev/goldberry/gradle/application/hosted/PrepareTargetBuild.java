@@ -15,6 +15,8 @@ import org.gradle.api.tasks.TaskAction;
 import org.gradle.api.tasks.UntrackedTask;
 import org.gradle.process.ExecOperations;
 
+import dev.goldberry.gradle.application.archive.ArchiveFiles;
+
 /// Clears selected results and records the revision that the builders will use.
 @UntrackedTask(because = "Each target build starts with fresh destinations and a fresh Git revision")
 public abstract class PrepareTargetBuild extends DefaultTask {
@@ -41,7 +43,7 @@ public abstract class PrepareTargetBuild extends DefaultTask {
         var targets = getTargets().get();
         var output = getTargetDirectory().get().getAsFile().toPath();
         for (var target : targets) {
-            HostedArtifacts.removeOutput(output.resolve(target));
+            ArchiveFiles.removeOutput(output.resolve(target));
         }
         var host = getHost().get();
         var local = targets.contains(host);

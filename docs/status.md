@@ -25,6 +25,12 @@ decisions.
   launch configurations and preview still need implementation.
   [Gradle plan](gradle-plugin-plan.md) · [IDE plan](ide-plugin-plan.md) ·
   [Acceptance criteria](verification.md#gradle-application-and-ide-plugin-acceptance)
+- **Native distributions.** Release jobs assemble four dynamic and three
+  static ZIPs with checksums in the plugin. Local Native Image builds can
+  ship libraries beside the executable. Hosted qualification, static
+  executable linking and installers remain open.
+  [Progress](gradle-plugin-progress.md) ·
+  [Acceptance](verification.md#native-distribution-acceptance)
 - **Downstream integration.** The [remaining requests](gaps/goldberry-gaps-plan.md#open-work)
   cover drag and drop, private web storage, PDF thumbnails and a browser
   target. [Desktop verification](verification.md#downstream-desktop-verification)

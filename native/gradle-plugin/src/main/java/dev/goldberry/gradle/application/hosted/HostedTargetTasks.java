@@ -4,6 +4,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.Callable;
 
+import org.gradle.api.GradleException;
 import org.gradle.api.Project;
 import org.gradle.api.provider.Provider;
 import org.gradle.api.tasks.TaskProvider;
@@ -38,7 +39,13 @@ public final class HostedTargetTasks {
             task.setGroup("distribution");
             task.setDescription("Builds and collects application executables for the selected targets.");
             task.dependsOn(prepare);
-            task.dependsOn((Callable<Object>) () -> local.get() ? nativeCompile : List.of());
+            task.dependsOn((Callable<Object>) () -> {
+                if (!extension.getNativeLinkage().get().equals("embedded")) {
+                    throw new GradleException("goldberryBuildTargets collects single embedded executables. "
+                            + "Use nativeCompile for a local dynamic build.");
+                }
+                return local.get() ? nativeCompile : List.of();
+            });
             task.getTargets().set(targets);
             task.getHost().set(host);
             task.getProjectDirectory().set(layout.getProjectDirectory());

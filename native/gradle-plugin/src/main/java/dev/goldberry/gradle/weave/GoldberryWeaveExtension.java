@@ -33,6 +33,10 @@ public abstract class GoldberryWeaveExtension {
     /// Additional arguments for `native-image`, with one list element per argument.
     public abstract ListProperty<String> getNativeImageArgs();
 
+    /// Host native builds embed the classifier libraries by default (`embedded`).
+    /// Set `dynamic` to install verified libraries beside the executable instead.
+    public abstract Property<String> getNativeLinkage();
+
     /// Extra resource globs for the application module in a native image.
     public abstract ListProperty<String> getNativeResources();
 

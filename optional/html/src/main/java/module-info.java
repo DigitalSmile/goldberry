@@ -19,6 +19,9 @@ module dev.goldberry.html {
     /// native call types stay behind the toolkit's document and widget APIs.
     requires dev.goldberry.natives;
 
+    /// Finds the optional HTML engine beside a dynamically packaged executable.
+    requires dev.goldberry.common;
+
     /// JSpecify's nullness annotations, for the packages under NullAway.
     requires transitive static org.jspecify;
 

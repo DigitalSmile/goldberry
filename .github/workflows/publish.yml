@@ -45,6 +45,8 @@ permissions:
 jobs:
   linux:
     uses: ./.github/workflows/linux.yml
+    with:
+      static_archives: ${{ inputs.release || !inputs.publish }}
     secrets: inherit
 
   windows:
@@ -52,20 +54,28 @@ jobs:
 
   macos:
     uses: ./.github/workflows/macos.yml
+    with:
+      static_archives: ${{ inputs.release || !inputs.publish }}
 
   # libgoldberry-media for goldberry-media's `natives-<target>` classifiers,
   # built and tested by the Media workflow on every target it has a runner
   # for. Each uploads its install as `media-natives-<target>`.
   media:
     uses: ./.github/workflows/media.yml
+    with:
+      static_archives: ${{ inputs.release || !inputs.publish }}
 
   # libgoldberry-vector for goldberry-vector's classifiers, the same way: the
   # Vector workflow uploads each target's install as `vector-natives-<target>`.
   vector:
     uses: ./.github/workflows/vector.yml
+    with:
+      static_archives: ${{ inputs.release || !inputs.publish }}
 
   html:
     uses: ./.github/workflows/html.yml
+    with:
+      static_archives: ${{ inputs.release || !inputs.publish }}
 
   maven:
     name: Maven Central (${{ inputs.release && 'release' || 'snapshot' }})
@@ -133,7 +143,7 @@ jobs:
       # theirs inside `native-<target>`.
       - uses: actions/download-artifact@v8.0.2
         with:
-          pattern: webview-*
+          pattern: webview-linux-*
           path: webview-artifacts
 
       # One directory per target, both libraries in it: what `nativeJar*` packs,
@@ -220,6 +230,30 @@ jobs:
         env:
           RELEASE: ${{ inputs.release }}
         run: ./gradlew checkLicenses -Pgoldberry.releaseCheck=$RELEASE --no-daemon
+
+      - uses: actions/download-artifact@v8.0.2
+        if: inputs.release || !inputs.publish
+        with:
+          pattern: '*-static-*'
+          path: static-artifacts
+
+      - name: Package and verify the native release archives
+        if: inputs.release || !inputs.publish
+        run: |
+          VERSION_ARGS="$VERSION_ARGS -Pgoldberry.staticArtifactsDir=static-artifacts"
+          echo "VERSION_ARGS=$VERSION_ARGS" >> "$GITHUB_ENV"
+          ./gradlew :native:gradle-plugin:nativeReleaseArchives :native:gradle-plugin:test \
+            --tests '*NativeReleaseArchivesTest' -Pgoldberry.skipNative=true --no-daemon $VERSION_ARGS
+
+      # Keep the bytes pinned by the signed plugin recoverable before starting the Central deployment.
+      - uses: actions/upload-artifact@v7.0.2
+        if: inputs.release || !inputs.publish
+        with:
+          name: goldberry-native-release
+          path: native/gradle-plugin/build/native-release/
+          if-no-files-found: error
+          compression-level: 0
+          overwrite: ${{ github.run_attempt != '1' }}
 
       # `-Pgoldberry.skipNative=true`: the libraries were built and verified by the
       # per-OS jobs, and are handed over with -Pgoldberry.artifactsDir. This runner

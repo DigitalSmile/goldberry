@@ -13,6 +13,7 @@
 /// a native artifact.
 ///
 /// Read more: [Logging and diagnostics](https://goldberry.dev/docs/guide/logging.html).
+@SuppressWarnings("module")
 module dev.goldberry.common {
 
     /// `transitive`, because a consumer that reads Goldberry's logs configures
@@ -44,4 +45,11 @@ module dev.goldberry.common {
     /// copied. The bridges that call it are in `:natives`; what is here is the
     /// destination and the naming convention alone.
     exports dev.goldberry.log.bridge;
+
+    /// Only library loaders need the executable's private installation layout.
+    exports dev.goldberry.packaging to
+            dev.goldberry.natives,
+            dev.goldberry.media,
+            dev.goldberry.vector,
+            dev.goldberry.html;
 }

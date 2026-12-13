@@ -3,6 +3,7 @@ package dev.goldberry.gradle.application.nativeimage;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.Callable;
 import java.util.regex.Pattern;
 
 import org.gradle.api.GradleException;
@@ -26,20 +27,27 @@ import dev.goldberry.gradle.weave.WeavePlugin;
 public final class NativeApplicationTasks {
     private static final String GROUP = "distribution";
     private static final Pattern NATIVE_CLASSIFIER = Pattern.compile(
-            "goldberry-(?:natives-.+|(?:html|media|vector)-.+-natives)-(linux-x64|linux-aarch64|macos-aarch64|windows-x64)\\.jar");
+            "goldberry-(?:natives-.+|(?:html|media|vector)-(?:.+-natives|natives-.+))"
+                    + "-(linux-x64|linux-aarch64|macos-aarch64|windows-x64)\\.jar");
 
     private NativeApplicationTasks() {}
 
     public static TaskProvider<NativeCompile> configure(Project project, JavaApplication application,
             GoldberryWeaveExtension extension,
             TaskProvider<Jar> jar, FileCollection runtime, FileCollection hostNatives, Provider<String> host,
-            Provider<List<String>> nativeAccess, Provider<List<String>> launchArguments) {
+            Provider<List<String>> nativeAccess, Provider<List<String>> launchArguments,
+            Provider<Directory> hostLibraries) {
         var tasks = project.getTasks();
         var layout = project.getLayout();
         var java = project.getExtensions().getByType(JavaPluginExtension.class);
         var toolchains = project.getExtensions().getByType(JavaToolchainService.class);
         extension.getNativeImageArgs().convention(List.of());
         extension.getNativeResources().convention(List.of());
+        var dynamic = extension.getNativeLinkage().convention("embedded").map(linkage -> switch (linkage) {
+            case "embedded" -> false;
+            case "dynamic" -> true;
+            default -> throw new GradleException("Set goldberry.nativeLinkage to 'embedded' or 'dynamic'.");
+        });
         var home = graalVmHome(project, toolchains, extension);
         var windows = host.map("windows-x64"::equals);
 
@@ -57,9 +65,10 @@ public final class NativeApplicationTasks {
 
         var modulePath = project.files(woven, runtime.filter(file -> classifierTarget(file) == null));
         var classifiers = project.files(hostNatives, runtime.filter(file -> host.get().equals(classifierTarget(file))));
+        var imageClassifiers = project.files((Callable<Object>) () -> dynamic.get() ? List.of() : classifiers);
         var generate = tasks.register("goldberryNativeResourceMetadata", NativeResourceMetadata.class, task -> {
             task.getApplicationJar().set(woven);
-            task.getNativeClassifiers().from(classifiers);
+            task.getNativeClassifiers().from(imageClassifiers);
             task.getModuleName().set(application.getMainModule());
             task.getNativeResources().set(extension.getNativeResources());
             task.getOutputDirectory().set(layout.getBuildDirectory().dir("goldberry/generated-native-metadata"));
@@ -69,7 +78,9 @@ public final class NativeApplicationTasks {
             task.setGroup(GROUP);
             task.setDescription("Builds the application executable for the current host.");
             task.getModulePath().from(modulePath);
-            task.getNativeClassifiers().from(classifiers);
+            task.getNativeClassifiers().from(imageClassifiers);
+            task.getDynamicLibraries().set(dynamic.flatMap(enabled -> enabled ? hostLibraries : null));
+            task.getLibraryOutput().set(layout.getBuildDirectory().dir("native/nativeCompile/goldberry-libs"));
             task.getModuleName().set(application.getMainModule());
             task.getMainClass().set(application.getMainClass());
             task.getWindows().set(windows);

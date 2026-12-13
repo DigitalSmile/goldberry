@@ -32,6 +32,7 @@ import dev.goldberry.media.ffm.layout.LayoutCheck;
 import dev.goldberry.media.ffm.layout.NativeConstants;
 import dev.goldberry.media.ffm.layout.NativeLayout;
 import dev.goldberry.media.ffm.layout.NativeStructs;
+import dev.goldberry.packaging.NativeDirectory;
 
 /// Loads `libgoldberry-media` once per process, and checks it before anything
 /// native is called.
@@ -41,7 +42,8 @@ import dev.goldberry.media.ffm.layout.NativeStructs;
 /// 1. `-Dgoldberry.media.libdir=<dir>`: a directory holding the library and its
 ///    `media-layout.properties`. What the tests set, pointing at the
 ///    superbuild's install directory.
-/// 2. Otherwise the natives jar on the class or module path,
+/// 2. A dynamically packaged executable uses its private Media directory.
+/// 3. Other builds use the natives jar on the class or module path,
 ///    `goldberry-media`'s `natives-<target>` classifier, whose files are
 ///    unpacked into a temporary directory first.
 ///
@@ -110,11 +112,8 @@ public final class MediaNatives {
         } catch (UnsupportedOperationException e) {
             return new State.Unavailable(reason(e));
         }
-        var explicit = System.getProperty(LIBRARY_DIRECTORY_PROPERTY);
-        Path directory;
-        if (explicit != null) {
-            directory = Path.of(explicit);
-        } else {
+        var directory = NativeDirectory.MEDIA.directory(System.getProperty(LIBRARY_DIRECTORY_PROPERTY));
+        if (directory == null) {
             var unpacked = unpack(platform);
             if (unpacked == null) {
                 return new State.Unavailable("no media natives for " + platform.target()

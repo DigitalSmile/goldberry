@@ -14,7 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *
  * <p>Every rule here is one that fails <em>quietly</em>, which is what makes them
  * worth a drift guard rather than a comment. A job that lost its {@code needs:
- * publish} proposes a version bump for a release that went red. One that lost the
+ * native-archives} proposes a version bump for a release that went red. One that lost the
  * {@code github.event_name == 'push'} condition proposes one on every rehearsal.
  * One whose permissions were trimmed back to the workflow's {@code contents: read}
  * fails at the push, after the release is already permanent on Central.
@@ -58,7 +58,7 @@ class ReleaseBumpWorkflowTest {
     @DisplayName("runs only after a successful publish, and only for a tag")
     void onlyAfterARealRelease() {
         assertAll(
-                () -> assertTrue(bump.lines().anyMatch("needs: publish"::equals),
+                () -> assertTrue(bump.lines().anyMatch("needs: native-archives"::equals),
                         "the bump must not run when the release failed"),
                 () -> assertTrue(bump.lines().anyMatch("if: github.event_name == 'push'"::equals),
                         "a workflow_dispatch rehearsal publishes nothing and must propose no bump"));

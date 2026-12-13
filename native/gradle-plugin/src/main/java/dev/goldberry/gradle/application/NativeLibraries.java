@@ -7,9 +7,11 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
+import org.gradle.api.GradleException;
 import org.gradle.api.artifacts.component.ComponentIdentifier;
 import org.gradle.api.artifacts.result.ResolvedComponentResult;
 import org.gradle.api.artifacts.result.ResolvedDependencyResult;
+import org.gradle.api.artifacts.result.UnresolvedDependencyResult;
 
 /// Native libraries and JVM access needed by the selected Java runtime modules.
 record NativeLibraries(Set<OptionalLibrary> optionalLibraries) {
@@ -33,6 +35,21 @@ record NativeLibraries(Set<OptionalLibrary> optionalLibraries) {
     }
 
     static NativeLibraries from(ResolvedComponentResult root) {
+        return from(root, false);
+    }
+
+    static List<String> archiveModules(ResolvedComponentResult root, boolean liteHtml) {
+        var modules = new ArrayList<String>();
+        modules.add("core");
+        for (var library : from(root, true).optionalLibraries) {
+            if (library.automaticClassifier || liteHtml) {
+                modules.add(library.name);
+            }
+        }
+        return List.copyOf(modules);
+    }
+
+    private static NativeLibraries from(ResolvedComponentResult root, boolean requireComplete) {
         var optional = EnumSet.noneOf(OptionalLibrary.class);
         var visited = new HashSet<ComponentIdentifier>();
         var pending = new ArrayDeque<ResolvedComponentResult>();
@@ -53,6 +70,9 @@ record NativeLibraries(Set<OptionalLibrary> optionalLibraries) {
             for (var dependency : component.getDependencies()) {
                 if (dependency instanceof ResolvedDependencyResult resolved && !resolved.isConstraint()) {
                     pending.add(resolved.getSelected());
+                } else if (requireComplete && dependency instanceof UnresolvedDependencyResult unresolved) {
+                    throw new GradleException("Cannot select native libraries from an incomplete runtime classpath.",
+                            unresolved.getFailure());
                 }
             }
         }

@@ -112,8 +112,7 @@ endif()
 
 # ----------------------------------------------------------------------------
 # Pins, read from gradle/libs.versions.toml and nowhere else. The
-# reader is the libgoldberry superbuild's, repeated because the two builds share
-# no CMake code; a pin that floats is refused the same way.
+# reader follows the libgoldberry superbuild's pin checks.
 # ----------------------------------------------------------------------------
 set(GOLDBERRY_VERSION_CATALOG "${CMAKE_CURRENT_SOURCE_DIR}/../../../../../gradle/libs.versions.toml"
     CACHE FILEPATH "gradle/libs.versions.toml -- the one place upstream refs are pinned")
@@ -447,6 +446,7 @@ endif()
 # ----------------------------------------------------------------------------
 # The library.
 # ----------------------------------------------------------------------------
+set(GOLDBERRY_MEDIA_ABI 3)
 add_library(goldberry_media SHARED goldberry_media.c ${_libyuv_sources})
 add_dependencies(goldberry_media dav1d libvpx opus ogg vorbis flac theoradec)
 set_target_properties(goldberry_media PROPERTIES
@@ -482,7 +482,7 @@ target_compile_definitions(goldberry_media PRIVATE
     # own tests run with.
     LIBYUV_UNLIMITED_DATA
     # The version the probe and the loader agree on: goldberry_media_abi().
-    GOLDBERRY_MEDIA_ABI=3)
+    GOLDBERRY_MEDIA_ABI=${GOLDBERRY_MEDIA_ABI})
 if(WIN32)
     # FLAC's header exports its API for a DLL unless told the library is static.
     target_compile_definitions(goldberry_media PRIVATE FLAC__NO_DLL)
@@ -572,6 +572,11 @@ else()
     set_property(TARGET goldberry_media APPEND PROPERTY LINK_DEPENDS "${_version_script}")
 endif()
 
+include("${CMAKE_CURRENT_LIST_DIR}/../../../../../native/cmake/static_archive.cmake")
+goldberry_static_archive(goldberry_media goldberry-media ${_archives})
+goldberry_static_probe(goldberry_media goldberry-media ${GOLDBERRY_MEDIA_ABI}
+    "${GOLDBERRY_MEDIA_EXPORTED_SYMBOLS}" m pthread ${CMAKE_DL_LIBS})
+
 # ----------------------------------------------------------------------------
 # The layout probe (media_layout.c): compiled against the headers the upstreams
 # just installed, and run on this machine, since every value it prints is a
@@ -581,7 +586,7 @@ add_executable(media_layout media_layout.c)
 add_dependencies(media_layout dav1d libvpx opus ogg vorbis flac)
 target_include_directories(media_layout PRIVATE "${_stage}/include" "${theora_SOURCE_DIR}/include"
     "${libyuv_SOURCE_DIR}/include" "${minimp3_SOURCE_DIR}")
-target_compile_definitions(media_layout PRIVATE GOLDBERRY_MEDIA_ABI=3)
+target_compile_definitions(media_layout PRIVATE GOLDBERRY_MEDIA_ABI=${GOLDBERRY_MEDIA_ABI})
 if(WIN32)
     target_compile_definitions(media_layout PRIVATE FLAC__NO_DLL)
 endif()

@@ -475,12 +475,15 @@ tasks.named('check') { dependsOn gradle.includedBuild('build-logic').task(':test
 
 // --- Host build --------------------------------------------------------------
 
+def staticArchives = providers.environmentVariable('GOLDBERRY_STATIC_ARCHIVES').orElse('OFF')
 def cmakeConfigure = tasks.register('cmakeConfigure', Exec) {
     group = nativeGroup
     description = "Configures the libgoldberry superbuild for ${hostTarget.id()}."
 
     dependsOn checkToolchain
     inputs.dir cmakeSourceDir
+    inputs.dir rootProject.layout.projectDirectory.dir('native/cmake')
+    inputs.property 'staticArchives', staticArchives
     // The refs are not passed on the command line any more, so the catalog is
     // an input in its own right: bumping a pin has to reconfigure, or CMake
     // would keep building the last ref out of its cache. This is what the
@@ -513,6 +516,7 @@ def cmakeConfigure = tasks.register('cmakeConfigure', Exec) {
             '-B', cmakeWorkDir.get().asFile.absolutePath,
             '-G', 'Ninja',
             '-DCMAKE_BUILD_TYPE=Release',
+            "-DGOLDBERRY_STATIC_ARCHIVES=${staticArchives.get()}".toString(),
             "-DCMAKE_INSTALL_PREFIX=${installDir.get().asFile.absolutePath}".toString(),
             "-DGOLDBERRY_TARGET_ID=${hostTarget.id()}".toString(),
             "-DFETCHCONTENT_BASE_DIR=${depsDir.get().absolutePath}".toString(),
@@ -573,6 +577,9 @@ def cmakeBuild = tasks.register('cmakeBuild', Exec) {
     // re-configures, and re-configuring has to re-link.
     inputs.files cmakeConfigure
     outputs.dir installDir
+    if (staticArchives.get() == 'ON') {
+        outputs.dir cmakeWorkDir.map { it.dir('static') }
+    }
 
     commandLine cmakeExecutable?.absolutePath ?: 'cmake',
             '--build', cmakeWorkDir.get().asFile.absolutePath,

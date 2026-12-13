@@ -2,16 +2,11 @@ package dev.goldberry.gradle.application.hosted;
 
 import java.io.BufferedInputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
-import java.nio.file.SimpleFileVisitor;
 import java.nio.file.StandardCopyOption;
-import java.nio.file.StandardOpenOption;
-import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.PosixFileAttributeView;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -24,6 +19,8 @@ import java.util.zip.ZipInputStream;
 import groovy.json.JsonException;
 import groovy.json.JsonOutput;
 import groovy.json.JsonSlurper;
+
+import dev.goldberry.gradle.application.archive.ArchiveFiles;
 
 /// Validates hosted output before making it available under the selected target.
 final class HostedArtifacts {
@@ -49,7 +46,7 @@ final class HostedArtifacts {
     static Path install(Path artifactZip, String target, String revision, Path destination) throws IOException {
         var windows = WINDOWS_TARGET.equals(target);
         var payload = windows ? EXE : TAR;
-        return publish(destination, (temporary, result) -> {
+        return ArchiveFiles.publish(destination, (temporary, result) -> {
             unpack(artifactZip, temporary, result, payload);
             var executable = readManifest(result.resolve(MANIFEST), target, revision, windows);
             var binary = temporary.resolve(payload);
@@ -74,7 +71,7 @@ final class HostedArtifacts {
         if (!Files.isRegularFile(executable, LinkOption.NOFOLLOW_LINKS)) {
             throw new IOException("Expected a local executable at " + executable);
         }
-        return publish(destination, (temporary, result) -> {
+        return ArchiveFiles.publish(destination, (temporary, result) -> {
             Files.copy(executable, result.resolve(name), StandardCopyOption.COPY_ATTRIBUTES, LinkOption.NOFOLLOW_LINKS);
             var manifest = new LinkedHashMap<String, Object>();
             manifest.put("target", target);
@@ -84,28 +81,6 @@ final class HostedArtifacts {
             manifest.put("dirty", dirty);
             Files.writeString(result.resolve(MANIFEST), JsonOutput.toJson(manifest) + "\n");
             return name;
-        });
-    }
-
-    static void removeOutput(Path directory) throws IOException {
-        if (Files.notExists(directory, LinkOption.NOFOLLOW_LINKS)) {
-            return;
-        }
-        Files.walkFileTree(directory, new SimpleFileVisitor<>() {
-            @Override
-            public FileVisitResult visitFile(Path file, BasicFileAttributes attributes) throws IOException {
-                Files.delete(file);
-                return FileVisitResult.CONTINUE;
-            }
-
-            @Override
-            public FileVisitResult postVisitDirectory(Path path, IOException error) throws IOException {
-                if (error != null) {
-                    throw error;
-                }
-                Files.delete(path);
-                return FileVisitResult.CONTINUE;
-            }
         });
     }
 
@@ -124,7 +99,8 @@ final class HostedArtifacts {
                     throw new IOException("Unexpected or repeated entry in hosted artifact");
                 }
                 var path = name.equals(payload) ? temporary.resolve(payload) : result.resolve(name);
-                if (entry.getSize() > limit || copyAtMost(source, path, limit) == 0 || source.read() != -1) {
+                if (entry.getSize() > limit
+                        || ArchiveFiles.copyAtMost(source, path, limit) == 0 || source.read() != -1) {
                     throw new IOException("Invalid size for hosted artifact entry " + name);
                 }
             }
@@ -180,44 +156,6 @@ final class HostedArtifacts {
                 || name.equalsIgnoreCase(MANIFEST) || name.equalsIgnoreCase(LOG)
                 || (windows && !name.toLowerCase(Locale.ROOT).endsWith(".exe"))) {
             throw new IOException("Invalid executable filename in artifact manifest");
-        }
-    }
-
-    static long copyAtMost(InputStream source, Path path, long limit) throws IOException {
-        var buffer = new byte[8192];
-        long size = 0;
-        try (var output = Files.newOutputStream(path, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)) {
-            while (size < limit) {
-                var count = source.readNBytes(buffer, 0, (int) Math.min(buffer.length, limit - size));
-                if (count == 0) {
-                    break;
-                }
-                output.write(buffer, 0, count);
-                size += count;
-            }
-        }
-        return size;
-    }
-
-    private static Path publish(Path destination, Contents contents) throws IOException {
-        var parent = Files.createDirectories(destination.toAbsolutePath().getParent());
-        try (var temporary = new Workspace(Files.createTempDirectory(parent, ".goldberry-target-"))) {
-            var result = Files.createDirectory(temporary.path().resolve("result"));
-            var executable = contents.stage(temporary.path(), result);
-            Files.move(result, destination, StandardCopyOption.ATOMIC_MOVE);
-            return destination.resolve(executable);
-        }
-    }
-
-    @FunctionalInterface
-    private interface Contents {
-        String stage(Path temporary, Path result) throws IOException;
-    }
-
-    private record Workspace(Path path) implements AutoCloseable {
-        @Override
-        public void close() throws IOException {
-            removeOutput(path);
         }
     }
 }

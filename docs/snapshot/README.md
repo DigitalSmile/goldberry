@@ -353,6 +353,10 @@ records its original fragments and destinations.
     into `book/src/adr/` under **Build, testing and release** and update
     [Advisory dashboards](../../book/src/contributing/testing.md#advisory-dashboards)
     with the [coverage scope and commands](../testing.md#3-coverage).
+63. Once accepted, move [ADR-0810](adr/0810-native-packaging-starts-from-a-staged-application.md)
+    into `book/src/adr/` after ADR-0785 under **Build, testing and release**.
+    Update its links to ADR-0159 and the working notes. Keep ADR-0159 for
+    the embedded mode.
 
 When staging a new widget, include its guide heading, catalogue row and a
 working example. Place upgrade steps in `changelog-breaking-changes.md`.

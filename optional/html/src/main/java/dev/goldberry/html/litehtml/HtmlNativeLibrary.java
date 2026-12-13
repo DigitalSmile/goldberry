@@ -11,8 +11,9 @@ import org.jspecify.annotations.Nullable;
 import dev.goldberry.Goldberry;
 import dev.goldberry.natives.ClassifierJar;
 import dev.goldberry.natives.NativePlatform;
+import dev.goldberry.packaging.NativeDirectory;
 
-/// Locates the HTML engine for the current process. The layout worker extracts it on first use.
+/// Locates the HTML engine in an explicit or packaged directory, or unpacks the classifier on first use.
 public final class HtmlNativeLibrary {
 
     private static final String LIBRARY_DIRECTORY = "goldberry.html.libdir";
@@ -47,14 +48,15 @@ public final class HtmlNativeLibrary {
             return extract(platform);
         }
         if (!Files.isRegularFile(file)) {
-            throw new IllegalStateException("No HTML engine library at " + file + " from " + LIBRARY_DIRECTORY);
+            throw new IllegalStateException(
+                    "No HTML engine library at " + file + " (set -D" + LIBRARY_DIRECTORY + " to override)");
         }
         return file;
     }
 
     private static @Nullable Path installed(NativePlatform platform) {
-        var directory = System.getProperty(LIBRARY_DIRECTORY);
-        return directory == null ? null : Path.of(directory).resolve(platform.sharedLibraryFileName(LIBRARY_STEM));
+        var directory = NativeDirectory.HTML.directory(System.getProperty(LIBRARY_DIRECTORY));
+        return directory == null ? null : directory.resolve(platform.sharedLibraryFileName(LIBRARY_STEM));
     }
 
     private static synchronized Path extract(NativePlatform platform) {

@@ -50,6 +50,7 @@ goldberry_line=$(sed -n 's/^goldberryVersion=//p' gradle.properties)
 | `goldberry-natives` classifiers `linux-x64`, `linux-aarch64`, `macos-aarch64`, `windows-x64` | beside `goldberry-natives` | with it |
 | `goldberry-media` classifiers `natives-<target>` | beside `goldberry-media` | with it |
 | `goldberry-vector` classifiers `natives-<target>` | beside `goldberry-vector` | with it |
+| `goldberry-<version>-<target>-<linkage>.zip` and `SHA256SUMS` | GitHub Release draft and the `goldberry-native-release` workflow artifact | Tag pushes attach the files. Release dispatch rehearses the workflow without attaching them. |
 | `goldberry-showcase-native-{linux-x64,macos-aarch64}.tar.gz`, `goldberry-showcase-native-windows-x64.exe` — the showcase as a GraalVM native image | the tag's GitHub Release, created as a draft; also the run's artifacts | a `v*` tag (`showcase.yml`); a manual run builds them as artifacts only |
 
 The BOM constrains all published library versions. The umbrella
@@ -80,6 +81,29 @@ snapshots repository. Check both DSLs with `run --args=--smoke test` and
 resolve the weave marker at the same version from an existing weave-only
 build. Repeat after the numbered version is published using Maven Central
 in both repository blocks. [Publication milestone](gradle-plugin-plan.md#publish-goldberry-gradle-plugin)
+
+### Native release archives
+
+The [Publish workflow](../.github/workflows/publish.yml) requests static
+builds on release tags and release rehearsals. The native jobs use the
+same objects as the shared libraries. They merge the static dependencies,
+link a probe and check the ABI before uploading each archive separately.
+The existing classifier JARs continue to contain shared libraries.
+
+| Target | Dynamic | Static |
+|---|---|---|
+| `linux-x64` | Yes | Yes |
+| `linux-aarch64` | Yes | Yes |
+| `macos-aarch64` | Yes | Yes |
+| `windows-x64` | Yes | Pending MSVC-compatible Media and Vector builds |
+
+The Maven runner assembles all seven ZIPs and verifies them through the
+application plugin before uploading to Central. The signed plugin JAR
+carries the same `SHA256SUMS` as the workflow artifact. A tag run
+attaches the ZIPs and manifest only after both the publication and draft
+jobs succeed. Check the [release files](verification.md#native-distribution-acceptance)
+before making the draft public. A draft upload failure blocks the bump.
+If Central already has the deployment, rerun only the failed handoff.
 
 ## One-time setup
 
@@ -138,7 +162,9 @@ summary instead of failing.
    git push origin "v$goldberry_line"
    ```
    `release.yml` publishes to a Portal deployment and opens the tag's GitHub
-   Release as a **draft** with the notes. `showcase.yml` builds the native images
+   Release as a **draft** with the notes. Verify its seven
+   [native archive ZIPs and checksums](#native-release-archives).
+   `showcase.yml` builds the native images
    and attaches them on the tag push. A manually dispatched Showcase run
    provides its executables as workflow artifacts.
 4. **Publish in the Portal** (Deployments → the deployment → *Publish*), unless
@@ -173,6 +199,16 @@ target directories (`linux-x64`, `linux-aarch64`, `macos-aarch64`,
 library and the web-view shim. The Media and Vector directories each hold
 their own library and layout stamp. Stage the litehtml adapter in its HTML
 target directory.
+
+To include the release ZIPs, download the separate static artifacts from
+the same workflow run into `static-artifacts/<module>-static-<target>/`
+for `core`, `webview`, `media`, `vector` and `html`. Pass
+`-Pgoldberry.staticArtifactsDir=/path/to/static-artifacts` to each Gradle
+invocation that packages the plugin. With all five input directories set,
+run `:native:gradle-plugin:nativeReleaseArchives :native:gradle-plugin:test
+--tests '*NativeReleaseArchivesTest'` before staging the Maven repository.
+The [ZIPs and manifest](gradle-plugin-progress.md#local-zip-format) are
+written to `native/gradle-plugin/build/native-release/`.
 
 ```sh
 goldberry_rehearsal=$(mktemp -d)

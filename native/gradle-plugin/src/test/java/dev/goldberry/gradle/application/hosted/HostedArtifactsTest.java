@@ -25,6 +25,8 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import dev.goldberry.gradle.application.archive.ArchiveFiles;
+
 class HostedArtifactsTest {
 
     private static final String REVISION = "0123456789abcdef0123456789abcdef01234567";
@@ -98,7 +100,7 @@ class HostedArtifactsTest {
         var selected = directory.resolve("macos-aarch64");
         Files.createDirectories(selected);
         Files.writeString(selected.resolve("old"), "previous build");
-        HostedArtifacts.removeOutput(selected);
+        ArchiveFiles.removeOutput(selected);
         var current = directory.resolve("windows-x64");
         var valid = workerZip(directory, manifest("windows-x64", "app.exe", REVISION, "passed"), "payload.exe", BINARY);
         var installed = HostedArtifacts.install(valid, "windows-x64", REVISION, current);
@@ -199,7 +201,7 @@ class HostedArtifactsTest {
         var ignored = Files.writeString(unrelated.resolve("keep"), "other work");
         var target = Files.createSymbolicLink(directory.resolve("linux-x64"), unrelated);
 
-        HostedArtifacts.removeOutput(target);
+        ArchiveFiles.removeOutput(target);
 
         assertFalse(Files.isSymbolicLink(target));
         assertEquals("other work", Files.readString(ignored));

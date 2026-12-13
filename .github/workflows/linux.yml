@@ -38,6 +38,10 @@ on:
     paths-ignore:
       - 'site/**'
   workflow_call:
+    inputs:
+      static_archives:
+        type: boolean
+        default: false
   workflow_dispatch:
 
 # Upstream refs are deliberately absent. The superbuild reads them straight out
@@ -205,6 +209,7 @@ jobs:
             -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_INSTALL_PREFIX=$PWD/build/install \
+            -DGOLDBERRY_STATIC_ARCHIVES=${{ inputs.static_archives && 'ON' || 'OFF' }} \
             -DGOLDBERRY_TARGET_ID=${{ matrix.target }}
 
       - name: Build
@@ -221,6 +226,13 @@ jobs:
         with:
           name: native-${{ matrix.target }}
           path: build/install/lib/libgoldberry.so
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v7.0.2
+        if: inputs.static_archives
+        with:
+          name: core-static-${{ matrix.target }}
+          path: build/native/static/libgoldberry.a
           if-no-files-found: error
 
   # libgoldberry-webview, the engine behind `web-view`, built on its own.
@@ -284,6 +296,7 @@ jobs:
           cmake -S native/libgoldberry/src/main/cmake -B build/native \
             -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
+            -DGOLDBERRY_STATIC_ARCHIVES=${{ inputs.static_archives && 'ON' || 'OFF' }} \
             -DGOLDBERRY_TARGET_ID=${{ matrix.target }} \
             | tee configure.log
           grep -q "Goldberry web view: ON" configure.log \
@@ -291,6 +304,10 @@ jobs:
 
       - name: Build
         run: cmake --build build/native --target goldberry-webview
+
+      - name: Link and run the standalone WebView archive probe
+        if: inputs.static_archives
+        run: cmake --build build/native --target goldberry-webview_static_probe
 
       # What it exports, what it links and the floor it sets, said in the log
       # the way the glibc floor is for libgoldberry.
@@ -309,6 +326,13 @@ jobs:
         with:
           name: webview-${{ matrix.target }}
           path: build/native/libgoldberry-webview.so
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v7.0.2
+        if: inputs.static_archives
+        with:
+          name: webview-static-${{ matrix.target }}
+          path: build/native/static/libgoldberry-webview.a
           if-no-files-found: error
 
   # Building an artifact is not the same as testing it. This is where the

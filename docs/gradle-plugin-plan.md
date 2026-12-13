@@ -5,6 +5,10 @@ for the remaining platform, publication and IDE work. The
 [consumer guide](snapshot/goldberry-gradle-plugin.md) defines the Gradle tasks
 and settings for both DSLs. [Acceptance criteria](verification.md#gradle-application-and-ide-plugin-acceptance)
 
+See [Gradle plugin progress](gradle-plugin-progress.md) for implementation
+and verification of [native distributions](#native-distributions) and
+[build progress and logs](#build-progress-and-logs).
+
 ## Qualify the remaining desktops
 
 - Run the counter on Windows x64, macOS AArch64 and Linux AArch64. On each
@@ -45,6 +49,185 @@ as its result. [Hosted build settings](snapshot/goldberry-gradle-plugin.md#confi
    builds. Run the counter outside the checkout. Verify that the toolkit,
    classifiers and weaver match the plugin release and that existing
    weave-only projects keep their launch settings.
+
+## Native distributions
+
+**In progress.** Extend `dev.goldberry.application` for local and hosted builds.
+`nativeCompile` embeds shared libraries by default. The optional
+[dynamic host mode](snapshot/goldberry-gradle-plugin.md#ship-libraries-beside-the-executable)
+loads them from the application directory. The [current tasks](snapshot/goldberry-gradle-plugin.md#native-build-commands)
+stay available. Keep JVM launches, tracing and JVM distributions on their
+existing Maven classifiers. [Proposed decision](snapshot/adr/0810-native-packaging-starts-from-a-staged-application.md)
+· [Acceptance and evidence](verification.md#native-distribution-acceptance)
+
+Build in the following order. Instrument each step with the
+[progress and logging contract](#build-progress-and-logs) from the start.
+
+### 1. Resolve prebuilt libraries
+
+The plugin supports [local inputs](snapshot/goldberry-gradle-plugin.md#verify-a-local-native-archive)
+and [pinned release downloads](snapshot/goldberry-gradle-plugin.md#resolve-a-release-archive).
+See the [ZIP format](gradle-plugin-progress.md#local-zip-format) and
+[fixture checks](verification.md#native-distribution-acceptance).
+The [release workflow](releasing.md#native-release-archives) packages four
+dynamic and three static ZIPs. Hosted qualification and the Windows
+static toolchain remain open.
+
+Attach `goldberry-<version>-<target>-static.zip` and
+`goldberry-<version>-<target>-dynamic.zip` to the matching GitHub Release.
+Build for `linux-x64`, `linux-aarch64`, `macos-aarch64` and `windows-x64`.
+Qualify each variant separately. Keep static archives out of the JVM jars.
+Each ZIP lists its modules, relative paths, target ABI, toolchain requirements,
+system libraries, layout data and notices. Select core plus the application's
+optional modules, respecting explicit HTML selection.
+
+Resolve only the requested target and mode at task execution. Pin the tag to
+the plugin and toolkit version. Verify SHA-256 against a trusted release
+manifest before unpacking, reject unsafe paths and mismatched ABIs, and cache
+verified inputs for `--offline`. Support local artifacts for snapshots and
+release rehearsals. Report missing inputs with the expected version and target.
+Never substitute another release or silently switch linkage.
+
+### 2. Select native linkage
+
+| `nativeLinkage` | What the plugin ships | How Goldberry loads it |
+|---|---|---|
+| `embedded` | Current executable with classifier resources | Extract a shared library on first use. Keep this default during qualification. |
+| `dynamic` | Executable and private shared libraries in the application directory | Resolve from the executable location, including after relocation. Keep explicit file overrides. |
+| `static` (planned) | Executable linked with the selected Goldberry archives | Resolve addresses in the executable without unpacking native code. Aim to make this the default after platform qualification. |
+
+Keep the user's `nativeCompile` and `nativeRun` commands. Build complete
+archives from the shim and its dependencies in Goldberry CI. Generate a
+private lookup table per module from its export list, including data symbols.
+Use a GraalVM `@CFunction` entry per table to supply the existing FFM
+`SymbolLookup`. Preserve ABI checks, call descriptors and layout metadata.
+Validate Windows static archives against the MSVC linker, including codecs
+currently built with MinGW. An import library for a DLL cannot replace its code.
+
+Stage linker inputs as tracked Gradle inputs. Filter the image classpath and
+reachability metadata together so linked or adjacent libraries are never
+embedded a second time. Preserve media and vector layout files. Keep system
+libraries and optional WebView engines separate. Qualify the WebView shim
+without making GTK or WebKit mandatory at startup. Report any component that
+prevents a requested single-file build. Apply the same rules to the Showcase.
+
+### 3. Choose where application resources live
+
+Resource placement is independent of linkage. This proposed Groovy example
+links the libraries statically and ships themes and images separately.
+Provide the equivalent Kotlin DSL.
+
+```groovy
+goldberry {
+    nativeLinkage = 'static'
+    nativeResources = ['images/**', 'fonts/**']
+    resources {
+        mode = 'hybrid'
+        external = ['images/**', 'themes/**']
+    }
+    packaging {
+        name = 'Counter'
+        identifier = 'com.example.counter'
+        version = '1.2.0'
+        vendor = 'Example Software'
+        icon = 'src/main/packaging/icon.png'
+        windows { formats = ['msi', 'exe'] }
+        macos {
+            formats = ['dmg']
+            signing = true
+            notarization = true
+        }
+        linux { formats = ['deb', 'rpm'] }
+    }
+}
+```
+
+- **Embedded** keeps the current CSS and KDL discovery and `nativeResources`
+  globs for images, fonts, data and translations. This is the default.
+- **External** stages the selected application resources under `resources/`
+  beside a portable executable, preserving their paths.
+- **Hybrid** moves only matching `external` globs there. Keep all other
+  selected assets embedded. Exclude moved files from the image. Changes to
+  external bytes alone should restage the files without relinking.
+
+Use a common Goldberry resolver for markup, sheets, images, fonts and
+application data. Map each logical path to its owner and location. Resolve
+CSS imports, URLs and fonts relative to their source even across the two
+locations. Confine packaged paths to the resource root. Report missing files
+with their logical path and origin. Preserve explicit filesystem paths,
+module ownership and ordinary Java resource reads. Code using
+`Class.getResourceAsStream` directly needs embedded assets or migration.
+Keep toolkit resources and Native Image metadata under their modules' control.
+
+### 4. Stage, package and verify
+
+`nativeDistribution` assembles the runnable directory. `nativePackage` builds
+the chosen host formats, with individual tasks such as `nativePackageDeb`,
+`nativePackageMsi` and `nativePackageDmg`. `nativeVerify` checks the final
+artifacts. `goldberryPackageTargets` delegates to matching builders. Extend
+the hosted workflow and collector beyond today's single executable. Validate
+revision, target, paths, hashes, executable permissions and smoke results
+before accepting any output. Preserve successful targets on partial failure.
+
+Derive installation paths, launchers, icons, shortcuts, file associations,
+upgrade identity and uninstall behavior from application metadata. Use the
+application version independently of the toolkit version. Keep editable
+preferences and user themes outside signed or system-owned installation trees.
+
+| Target | Packaging milestones | Release signing and verification |
+|---|---|---|
+| Windows | Start with MSI using WiX, then EXE installer and portable ZIP. Keep DLLs in the private application layout. | Authenticode-sign shipped code before packaging. Sign the installer, including the bootstrapper where applicable, with SHA-256 and a trusted timestamp. Verify with [SignTool](https://learn.microsoft.com/en-us/windows/win32/seccrypto/signtool). |
+| macOS | Stage `.app` with `Contents/MacOS`, `Frameworks`, `Resources` and `Info.plist`. Start with DMG, then PKG. | Sign nested code first, then the app with Developer ID Application, Hardened Runtime and secure timestamps. Sign the DMG or use Developer ID Installer for PKG. [Notarize](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution) the outer deliverable, staple the ticket and verify Gatekeeper acceptance. Test Blend2D JIT entitlements and camera and microphone privacy descriptions. |
+| Linux | Start with DEB via `dpkg-deb`, then RPM via `rpmbuild` and portable tar.gz. Install desktop entries, icons and data under the distribution's standard paths. Evaluate AppImage mounting and extraction requirements separately. | Publish detached OpenPGP signatures and checksums for direct downloads. Sign [APT repository metadata](https://manpages.debian.org/trixie/apt/apt-secure.8.en.html) for a repository. Sign RPMs with `rpmsign` and verify with a trusted key. |
+
+Default to MSI, DMG and DEB on their respective targets. Allow unsigned
+development builds. Make signing explicit per platform and
+enable notarization for signed macOS releases. Use the application publisher's
+credentials through protected CI or platform stores. Keep private keys out of
+the project, caches and artifacts. Fail a requested signed build on missing
+credentials, failed signing, notarization or verification. Keep publishing
+separate from building a package.
+
+## Build progress and logs
+
+Every Goldberry build step emits structured events, from toolchain discovery,
+dependency selection, downloads and verification through weaving, compilation,
+linking, resource staging, tests, packaging, signing, notarization and artifact
+collection. Include hosted queueing, transfer, cancellation and cleanup.
+Use the same events for Gradle, console output, log files and the
+[IDE build view](ide-plugin-plan.md#native-packaging-and-live-build-progress).
+
+Record a schema version, build ID, target, task, step and parent IDs, sequence,
+timestamp, level and message. Emit start, progress and a terminal outcome for
+each step. Include elapsed time, counts or bytes when known, cache decisions,
+tool versions, safe arguments, diagnostics, exit status and output paths.
+Distinguish success, skipped, up-to-date, cached, failed and cancelled work.
+Show the cause, affected declaration and corrective action on failure.
+
+An interactive build could show the current step and its completed siblings
+in a compact view. Keep the full history in the log.
+
+```text
+Counter  1.2.0    linux-x64    static · hybrid resources · DEB
+  ✓ Verify native archives     cached · SHA-256 verified
+  ✓ Link executable            27.9 MiB
+  ✓ Stage resources            16 files
+  ▸ Build DEB                  ████████░░  8 of 10 files
+  · Sign and verify            pending
+```
+
+| Destination | Presentation |
+|---|---|
+| Gradle and terminal | Show a compact tree grouped by target with status icons, color, elapsed times, transfer bars and a final artifact and size summary. Respect Gradle log levels and console mode. Use indeterminate progress for unknown totals. Expand details with `--info`. |
+| Plain console and CI | Emit stable, readable lines with target and step names, text statuses and no cursor controls or color. Always give the failure and log location at normal verbosity. |
+| Log files | Stream detailed timestamped tool output to `build.log` and versioned events to `events.jsonl` under `build/goldberry/logs/<build-id>/<target>/`. Keep separate attempts and preserve diagnostics on failure or cancellation. Exclude logs from application packages and cache keys. |
+| IDEA and OpenIDE | Stream the structured steps live with drill-down, cancellation and links to source, logs and verified artifacts. Support replay from the event file and a plain console fallback. |
+
+Redact credentials, tokens, signed URLs, passwords and signing material
+**before** any output, including subprocess streams, exceptions and debug
+logs. Keep parallel targets distinct. Throttle visual refreshes without losing
+log detail. A disconnected IDE must leave Gradle and file reporting usable.
+[Verification](verification.md#native-distribution-acceptance)
 
 ## Handoff and progress
 

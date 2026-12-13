@@ -1,0 +1,16 @@
+# GNU ar's MRI dialect merges archive members. Its paths cannot contain spaces.
+get_filename_component(name "${OUTPUT}" NAME)
+set(work "${CMAKE_CURRENT_BINARY_DIR}/CMakeFiles/${name}.work")
+file(MAKE_DIRECTORY "${work}")
+set(mri "CREATE merged.a\n")
+set(index 0)
+foreach(input IN LISTS ARCHIVES)
+    math(EXPR index "${index} + 1")
+    file(CREATE_LINK "${input}" "${work}/${index}.a" SYMBOLIC)
+    string(APPEND mri "ADDLIB ${index}.a\n")
+endforeach()
+file(WRITE "${work}/merge.mri" "${mri}SAVE\nEND\n")
+execute_process(COMMAND "${AR}" -M WORKING_DIRECTORY "${work}" INPUT_FILE "${work}/merge.mri"
+    COMMAND_ERROR_IS_FATAL ANY)
+execute_process(COMMAND "${AR}" qs "${work}/merged.a" ${OBJECTS} COMMAND_ERROR_IS_FATAL ANY)
+file(RENAME "${work}/merged.a" "${OUTPUT}")

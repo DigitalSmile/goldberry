@@ -34,6 +34,10 @@ on:
     paths-ignore:
       - 'site/**'
   workflow_call:
+    inputs:
+      static_archives:
+        type: boolean
+        default: false
   workflow_dispatch:
 
 # Upstream refs are deliberately absent. The superbuild reads them straight out
@@ -46,6 +50,7 @@ on:
 # environment; Linux and Windows ignore it.
 env:
   MACOSX_DEPLOYMENT_TARGET: '14.0'
+  GOLDBERRY_STATIC_ARCHIVES: ${{ inputs.static_archives && 'ON' || 'OFF' }}
 
 jobs:
   build:
@@ -148,6 +153,20 @@ jobs:
           path: |
             native/libgoldberry/build/native/macos-aarch64/install/lib/libgoldberry.dylib
             native/libgoldberry/build/native/macos-aarch64/install/lib/libgoldberry-webview.dylib
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v7.0.2
+        if: inputs.static_archives
+        with:
+          name: core-static-macos-aarch64
+          path: native/libgoldberry/build/native/macos-aarch64/cmake/static/libgoldberry.a
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v7.0.2
+        if: inputs.static_archives
+        with:
+          name: webview-static-macos-aarch64
+          path: native/libgoldberry/build/native/macos-aarch64/cmake/static/libgoldberry-webview.a
           if-no-files-found: error
 
       - uses: actions/upload-artifact@v7.0.2

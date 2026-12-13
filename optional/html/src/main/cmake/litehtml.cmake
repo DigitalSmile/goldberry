@@ -58,6 +58,10 @@ if(DEFINED export_file)
     set_property(TARGET ${adapter} APPEND PROPERTY LINK_DEPENDS "${export_file}")
 endif()
 
+include("${CMAKE_CURRENT_LIST_DIR}/../../../../../native/cmake/static_archive.cmake")
+goldberry_static_archive(${adapter} ${adapter} litehtml gumbo)
+goldberry_static_probe(${adapter} ${adapter} 1 "${exports}")
+
 install(TARGETS ${adapter}
     LIBRARY DESTINATION lib COMPONENT litehtml_adapter
     RUNTIME DESTINATION lib COMPONENT litehtml_adapter)

@@ -1,6 +1,7 @@
 package dev.goldberry.gradle.application.nativeimage;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -17,6 +18,8 @@ import org.gradle.testfixtures.ProjectBuilder;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import dev.goldberry.gradle.weave.GoldberryWeaveExtension;
+
 class NativeApplicationTasksTest {
 
     @Test
@@ -26,6 +29,10 @@ class NativeApplicationTasksTest {
         assertNull(project.getTasks().findByName("nativeCompile"));
         project.getPluginManager().apply("application");
         assertInstanceOf(NativeCompile.class, project.getTasks().getByName("nativeCompile"));
+        var extension = project.getExtensions().getByType(GoldberryWeaveExtension.class);
+        assertEquals("embedded", extension.getNativeLinkage().get());
+        var compile = project.getTasks().named("nativeCompile", NativeCompile.class).get();
+        assertFalse(compile.getDynamicLibraries().isPresent());
         var run = project.getTasks().named("nativeRun", NativeRun.class).get();
         run.setArgs("--smoke \"Pressed 1 time\"");
         assertEquals(List.of("--smoke", "Pressed 1 time"), run.getApplicationArguments().get());
@@ -40,6 +47,8 @@ class NativeApplicationTasksTest {
                 new File("goldberry-natives-2026.4-SNAPSHOT-linux-x64.jar")));
         assertEquals("macos-aarch64", NativeApplicationTasks.classifierTarget(
                 new File("goldberry-html-2026.4-20261207.134045-1-natives-macos-aarch64.jar")));
+        assertEquals("windows-x64", NativeApplicationTasks.classifierTarget(
+                new File("goldberry-vector-natives-2026.4-SNAPSHOT-windows-x64.jar")));
         assertNull(NativeApplicationTasks.classifierTarget(new File("goldberry-html-2026.4-SNAPSHOT.jar")));
         assertNull(NativeApplicationTasks.classifierTarget(new File("another-library-1.0-linux-x64.jar")));
     }

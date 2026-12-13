@@ -153,6 +153,7 @@ behavior and rendering tests and Showcase examples.
 | Repository analysis | [CodeQL](../.github/workflows/codeql.yml) and [Qodana](../.github/workflows/qodana.yml) | Separate static analysis scans |
 | Nightly | [Nightly](../.github/workflows/nightly.yml) | PIT mutation testing, SpotBugs reports and benchmarks when relevant inputs change. Dispatch can run the workflow on demand |
 | Packaging | [Snapshot](../.github/workflows/snapshot.yml), [Release](../.github/workflows/release.yml), [Publish](../.github/workflows/publish.yml) | Run the library verification matrix and stage or publish the complete artifact set |
+| [Native release archives](releasing.md#native-release-archives) | Release tag or dispatch | Build four dynamic and three static ZIPs. Link probes on Linux x64, Linux AArch64 and macOS AArch64. Verify ZIPs against the plugin manifest. Only a tag attaches the files to the draft. |
 | Pages | [Pages](../.github/workflows/pages.yml) | Check site and book scripts, guide links and the assembled deployment |
 
 Start with the failed test's check annotation, then read the job log and
@@ -421,6 +422,192 @@ and a clean Gradle user home for each consumer. The
    Repeat the counter workflow with optional CSS support disabled.
    [Plugin Verifier](https://plugins.jetbrains.com/docs/intellij/verifying-plugin-compatibility.html) ·
    [IDE plugin plan](ide-plugin-plan.md)
+
+### Native distribution acceptance
+
+The [distribution plan](gradle-plugin-plan.md#native-distributions) and
+[build reporting contract](gradle-plugin-plan.md#build-progress-and-logs)
+are under development. Use the standalone counter in both Gradle DSLs and a second
+fixture with optional libraries. Keep the [existing plugin checks](#gradle-application-and-ide-plugin-acceptance).
+
+1. **Release inputs.** Use Gradle TestKit with a local release fixture.
+   Check target and module selection, cold and cached downloads, offline
+   builds, local snapshots and invalid checksums, ABIs and archive paths.
+   Build outside the checkout with GraalVM 25 and the host linker, without
+   the superbuild sources. Confirm JVM and tracing tasks keep working.
+2. **Linkage and resources.** Exercise each linkage with embedded, external
+   and hybrid assets. Inspect dependencies and image resources for duplicates.
+   Move the directory, change the working directory and run static and
+   dynamic builds with an unusable temp directory. Check FFM calls, ABI
+   layouts, optional modules and missing WebView runtimes. Verify nested CSS
+   imports, images, fonts, KDL, localization and module isolation. Replace
+   external CSS without relinking, then test missing and escaping paths.
+   Compare executable, installed and compressed sizes for identical inputs.
+3. **Packages.** On clean target systems install, launch, upgrade and remove
+   each advertised format. Verify desktop metadata, permissions, retained
+   user data, signatures, timestamps and applicable notarization tickets.
+   Exercise missing credentials and tampered artifacts. Test signed macOS
+   rendering on Apple Silicon. Verify hosted collection of multi-file
+   outputs, failed targets and cancellation without stale results.
+4. **Reporting.** Use synthetic tool output and a fake clock to compare
+   step IDs, parentage, ordering and outcomes across rich and plain Gradle
+   runs, file replay and [both IDEs](ide-plugin-plan.md#native-packaging-and-live-build-progress).
+   Include concurrent targets, unknown totals, cache hits, skips, subprocess
+   failures, cancellation and an IDE disconnect. Assert one terminal state
+   per step, actionable diagnostics and links to this run's verified outputs.
+   Inject fake credentials in arguments, URLs, split streams and exceptions.
+   Check every destination for leaks and plain logs for terminal escapes.
+
+**Release production and dynamic linkage, 2026-12-13.** Linux x64,
+Temurin 25.0.5.1, Gradle 9.9.3 and GraalVM CE 25.4.4.1.1, working
+tree based on `adf780ce`. [Progress](gradle-plugin-progress.md) ·
+[Release layout](releasing.md#native-release-archives)
+
+- Set `GOLDBERRY_STATIC_ARCHIVES=ON` for the CMake builds. Built
+  `goldberry_static_probe` and `goldberry-webview_static_probe` in
+  Release mode with current source pins, disconnected FetchContent
+  and `-DGOLDBERRY_REQUIRE_PLATFORM_INTEGRATION=OFF`. The optional
+  Media, Vector and HTML builds ran their own probes. Linked all five
+  archives in one C++ executable with `-Wl,--require-defined,<symbol>`
+  for each export. `nm -g --defined-only` found all 579 symbols and
+  `readelf -d` found no Goldberry shared dependency. The executable
+  reported SDL 3.4.22, HarfBuzz 15.2.0 and core, WebView, Media,
+  Vector and HTML ABIs 30, 9, 3, 1 and 1. This was a host build outside
+  the manylinux container.
+- The [local rehearsal](releasing.md#rehearsing-locally) used the four
+  classifier input directories and `-Pgoldberry.staticArtifactsDir`.
+  Run `:native:gradle-plugin:nativeReleaseArchives :native:gradle-plugin:test
+  --tests '*NativeReleaseArchivesTest' :native:gradle-plugin:jar` with
+  `--offline -Pgoldberry.skipNative=true`. Repeat with
+  `-Pgoldberry.release=true -Pgoldberry.releaseTag=v2026.4` for local
+  version selection only. Seven ZIPs passed resolution through the bundled
+  checksums. Linux x64 used locally built libraries. Other platforms used
+  fixtures for missing inputs and require their own runners.
+- Compared the numbered JAR's checksum file to the staged manifest.
+  Parsed all seven changed workflows and exercised the attachment script
+  with a local substitute for `gh`. A draft accepted the seven ZIPs and
+  manifest. A non-draft and a changed ZIP both stopped before upload.
+  `checkLicenses -Pgoldberry.releaseCheck=true` passed for 29 components.
+  No tag, signing, external upload or deployment was performed.
+- Built the modular counter from the fixture's main sources against local
+  toolkit JARs. Used `nativeLinkage = "dynamic"`, GraalVM 25, `-Ob`, a
+  local Linux x64 ZIP and the plugin's bundled SHA-256. Ran
+  `nativeRun --args=--smoke --offline --configuration-cache`. The counter
+  also passed after copying the directory to a path containing spaces
+  and launching from `/` with `-Djava.io.tmpdir=/dev/null`. Removing the
+  companion directory and setting a missing explicit override each
+  reported the expected library path. Generated metadata contained only
+  the counter's KDL and CSS. The relocated application also passed
+  with the fresh numbered rehearsal ZIP's Linux x64 libraries.
+- The module-path launch `:example:run -Pgoldberry.example.frames=3
+  -Dgoldberry.backend.videoDriver=dummy -Pgoldberry.skipNative=true`
+  painted three CPU frames with the local platform libraries. The Common
+  installation-path and core, WebView, Media, Vector and HTML loader
+  tests passed. The existing Media install had dav1d 1.5.4. Rebuilding
+  with the pinned 1.5.5 and supplying `-Pgoldberry.media.libdir` fixed
+  the version assertion.
+- Ran `./gradlew --offline -Pgoldberry.skipNative=true :build-logic:test
+  --rerun :native:gradle-plugin:test --rerun :native:gradle-plugin:check
+  :native:gradle-plugin:javadoc :native:libgoldberry:checkPinnedRefs checkMarkdown`.
+  All 457 build-logic tests and 90 default plugin tests passed. The
+  default run skipped 13 conditional cases. Repeated the isolated
+  publication rehearsal below with the five archive input directories
+  and `--tests '*NativeReleaseArchivesTest'`. All ten selected tests
+  passed, including the archive matrix and both plugin markers. The
+  full published toolkit and portable distribution cases remain open.
+  Spotless passed for Common, native bindings, HTML, Media and Vector
+  after formatting the new loader code. Local checks resolved 59
+  documentation links and `git diff --check` passed.
+
+The hosted rehearsal, public release and relocated non-Linux executables
+remain open. Windows static output requires an MSVC-compatible dependency
+chain. The static archive checks exercise a native linker and ABI calls.
+Static Native Image builds remain open.
+
+**Release downloads and offline resolution, 2026-12-13.** Linux x64,
+Temurin 25.0.5.1 and Gradle 9.9.3, working tree based on `adf780ce`.
+[Progress](gradle-plugin-progress.md) ·
+[Release command](snapshot/goldberry-gradle-plugin.md#resolve-a-release-archive)
+
+The plugin check and Javadoc commands below passed with 89 tests run.
+The default run skipped 12 publication and consumer cases. The isolated
+rehearsal below then passed all nine selected marker and compatibility
+tests. A loopback HTTP server checked the numbered asset request, redirects, signed
+URL redaction, truncated bodies, cancellation, digest mismatch, cache
+reuse and repair. Missing or duplicate pins made no request. Cancellation
+exposed a late HTTP subscription that could recreate a deleted temporary
+file. The downloader now opens only a caller-created file and the
+interruption test passed. TestKit exercised an offline miss and staged a
+ZIP from a private Gradle user home with `--no-build-cache` and
+`--configuration-cache`. No external release service was required.
+
+The public tag check still requires real ZIPs and authenticated checksums.
+With a clean Gradle user home, run the release command for each target
+and mode. Move the staged files aside, disable Gradle's task output cache
+and repeat offline. Compare the extracted trees and verify that a changed
+pin cannot select the old ZIP. Qualify the libraries on each target.
+
+**Local archive rehearsal, 2026-12-13.** Linux x64, Temurin 25.0.5.1,
+Gradle 9.9.3, working tree based on `adf780ce`.
+[Progress and ZIP format](gradle-plugin-progress.md#local-zip-format) ·
+[Task](snapshot/goldberry-gradle-plugin.md#verify-a-local-native-archive)
+
+```sh
+./gradlew --offline -Pgoldberry.skipNative=true :native:gradle-plugin:check :native:gradle-plugin:javadoc
+./gradlew --offline -Pgoldberry.skipNative=true :build-logic:test --rerun checkMarkdown
+git diff --check
+```
+
+The plugin checks and Javadoc passed with 81 tests run and 12 publication
+and consumer cases skipped in the default run. All 455 build-logic tests
+passed without skips. Markdown and whitespace checks passed.
+TestKit ran offline Groovy
+and Kotlin consumers with a local Maven fixture. Both reused configuration,
+reported up-to-date results, selected transitive Media and respected the
+explicit HTML classifier. Changing the trusted digest failed verification.
+Unit cases cover synthetic Windows static files, invalid paths, missing
+files, ABI and identity mismatches, log ordering and failure isolation.
+
+An isolated offline rehearsal ran nine additional tests with no skips.
+Both markers resolved and wove libraries from Groovy and Kotlin. The
+legacy launch, off-host task selection and dirty checkout checks passed.
+The full counter and portable distribution suites still need the
+[toolkit repository and classifiers](releasing.md#rehearsing-locally).
+
+```sh
+repo=$(mktemp -d)
+./gradlew --offline -Pgoldberry.skipNative=true -Dmaven.repo.local="$repo" \
+    :native:gradle-plugin:publishToMavenLocal :native:weaver:publishToMavenLocal
+./gradlew --offline -Pgoldberry.skipNative=true :native:gradle-plugin:test \
+    -Pgoldberry.consumer.repository="$repo" -Pgoldberry.consumer.offline=true \
+    --tests '*PublishedPluginArtifactsTest' --tests '*publishedMarkersWeaveLibraries' \
+    --tests '*legacyApplicationKeepsItsOwnArgumentsAndDependencies' \
+    --tests '*offHostTargetOverrideDoesNotScheduleLocalCompilation' \
+    --tests '*mixedDirtyBuildFailsPreflightAndClearsOnlySelectedResults'
+```
+
+In a separate consumer, assemble the [local ZIP](gradle-plugin-progress.md#local-zip-format)
+from the Linux x64 core, WebView, Media, Vector and HTML classifier files.
+Run `goldberryResolveNativeLibraries` with `--offline --configuration-cache --build-cache`,
+move the output aside and repeat. All 15 files matched the source ZIP
+byte for byte on both the initial run and the Gradle build-cache hit.
+This exercised local staging only. Native linking, platform qualification
+and IDE reporting remain open.
+
+**Exploratory evidence, Linux x64.** A temporary GraalVM 25 probe resolved
+550 core, media and vector symbols and called five functions. Its static
+executable was 27.94 MiB. The adjacent build was 12.69 MiB executable and
+28.10 MiB installed. The embedded build was 30.25 MiB. A separate
+`dpkg-deb` probe read external assets after relocation. With a disposable
+test key, `gpgv` accepted the detached signature and rejected changed bytes.
+These were isolated probes. Production qualification remains open.
+
+**Plan check, 2026-12-13.** On Linux x64 with JDK 25, the documentation
+changes against `adf780ce` passed `git diff --check -- docs` and
+`./gradlew --offline :build-logic:test --rerun checkMarkdown -Pgoldberry.skipNative=true`.
+All 455 build-logic tests passed with no skips. A separate check resolved
+all 27 new local links and anchors. The application and native suites were
+outside this documentation-only change.
 
 ### Browser target acceptance
 

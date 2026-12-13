@@ -132,6 +132,32 @@ class PublishWorkflowsTest {
     }
 
     @Test
+    void releasePackagesVerifiedZipInputsBeforeSigningAndAttachesThemOnlyToTheTagDraft() {
+        var publish = Repository.workflow("publish.yml");
+        var release = Repository.workflow("release.yml");
+        var build = publish.indexOf(":native:gradle-plugin:nativeReleaseArchives");
+        var verify = publish.indexOf("--tests '*NativeReleaseArchivesTest'");
+        var stage = publish.indexOf("name: goldberry-native-release");
+        assertTrue(build >= 0 && build < verify && verify < stage && stage < publish.indexOf("./gradlew publishToMavenCentral"));
+        assertTrue(publish.contains("pattern: '*-static-*'"));
+        assertTrue(publish.contains("pattern: webview-linux-*"));
+        assertTrue(publish.contains("-Pgoldberry.staticArtifactsDir=static-artifacts"));
+        assertFalse(publish.contains("gh release upload"));
+        for (var workflow : new String[]{"linux", "macos", "media", "vector", "html"}) {
+            assertTrue(publish.contains("uses: ./.github/workflows/" + workflow + ".yml\n"
+                    + "    with:\n      static_archives: ${{ inputs.release || !inputs.publish }}"));
+            assertTrue(Repository.workflow(workflow + ".yml").contains("inputs.static_archives"));
+        }
+        var attach = release.substring(release.indexOf("\n  native-archives:"), release.indexOf("\n  bump:"));
+        assertTrue(attach.contains("needs: [publish, notes]"));
+        assertTrue(attach.contains("if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')"));
+        assertTrue(attach.contains("name: goldberry-native-release"));
+        assertTrue(attach.contains("--json isDraft"));
+        assertTrue(attach.contains("sha256sum --check --strict SHA256SUMS"));
+        assertTrue(attach.indexOf("sha256sum") < attach.indexOf("gh release upload"));
+    }
+
+    @Test
     @DisplayName("the Maven artifact includes packages and POMs from grouped projects")
     void uploadIncludesNestedPublications() {
         var text = Repository.workflow("publish.yml");
@@ -151,7 +177,7 @@ class PublishWorkflowsTest {
         var workflow = Repository.workflow("publish.yml");
         var stage = workflow.indexOf("- name: Rehearse into mavenLocal");
         var verify = workflow.indexOf("- name: Verify the Gradle plugin publication");
-        var upload = workflow.indexOf("- uses: actions/upload-artifact");
+        var upload = workflow.indexOf("name: goldberry-maven");
         assertTrue(stage >= 0 && stage < verify && verify < upload);
 
         var repository = "\"$RUNNER_TEMP/goldberry-maven\"";

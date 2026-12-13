@@ -172,7 +172,7 @@ class GithubActionsTest {
             }
         });
         var artifact = new GithubActions.Artifact(101, "windows-x64", false);
-        var destination = directory.resolve("artifact.zip");
+        var destination = Files.createFile(directory.resolve("artifact.zip"));
         var failure = assertThrows(IOException.class, () -> client(api).download(artifact, destination, 4));
         assertTrue(failure.getMessage().contains("4 byte download limit"), failure::getMessage);
         assertFalse(failure.getMessage().contains("signature"));

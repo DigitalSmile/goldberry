@@ -1,3 +1,5 @@
+import dev.goldberry.build.release.NativeReleaseArchives
+
 plugins {
     id 'java-gradle-plugin'
     // Both plugin markers resolve the `goldberry-gradle-plugin` implementation jar.
@@ -57,6 +59,45 @@ def versionResource = tasks.register('pluginVersion') {
 }
 sourceSets.main.resources.srcDir(versionResource)
 
+// A release and its rehearsal use the same per-platform files as the Maven classifiers.
+def staticInputs = providers.gradleProperty('goldberry.staticArtifactsDir')
+def releases = layout.buildDirectory.dir('native-release')
+def nativeReleaseArchives = tasks.register('nativeReleaseArchives') {
+    group = 'distribution'
+    description = 'Builds the native release ZIPs and their SHA-256 manifest from the verified runner inputs.'
+    def repository = rootProject.projectDir
+    def release = project.version.toString()
+    def classifierInput = { key, module, fallback ->
+        def override = providers.gradleProperty(key).orNull
+        override == null ? new File(repository, fallback) : repository.toPath().resolve(module).resolve(override).toFile()
+    }
+    def roots = [
+        desktop: classifierInput('goldberry.artifactsDir', 'native/libgoldberry', 'artifacts'),
+        media: classifierInput('goldberry.media.artifactsDir', 'optional/media', 'media-artifacts'),
+        vector: classifierInput('goldberry.vector.artifactsDir', 'optional/vector', 'vector-artifacts'),
+        html: classifierInput('goldberry.html.artifactsDir', 'optional/html', 'html-artifacts'),
+        statics: rootProject.file(staticInputs.getOrElse('static-artifacts'))
+    ]
+    inputs.property('version', release)
+    roots.each { key, dir -> inputs.dir(dir).withPropertyName(key) }
+    inputs.dir(new File(repository, 'licenses'))
+    inputs.files(['LICENSE', 'NOTICE', 'THIRD-PARTY-NOTICES.md'].collect { new File(repository, it) })
+    outputs.dir(releases)
+    doLast {
+        def archives = new NativeReleaseArchives(*roots.values().collect { it.toPath() }, repository.toPath())
+        archives.write(release, releases.get().asFile.toPath())
+    }
+}
+
+if (staticInputs.isPresent()) {
+    tasks.named('processResources') {
+        from(nativeReleaseArchives) {
+            include 'SHA256SUMS'
+            into 'dev/goldberry/gradle/application/archive'
+        }
+    }
+}
+
 dependencies {
     testImplementation gradleTestKit()
     testImplementation platform(catalog.findLibrary('junit-bom').get())
@@ -67,6 +108,13 @@ dependencies {
 tasks.named('test') {
     useJUnitPlatform()
     testLogging { exceptionFormat = 'full' }
+    if (staticInputs.isPresent()) {
+        def pluginJar = tasks.named('jar', Jar).flatMap { it.archiveFile }
+        inputs.file(pluginJar).withPathSensitivity(PathSensitivity.NONE)
+        inputs.dir(releases).withPathSensitivity(PathSensitivity.RELATIVE)
+        systemProperty 'goldberry.releasePluginJar', pluginJar.get().asFile.absolutePath
+        systemProperty 'goldberry.releaseArchives', releases.get().asFile.absolutePath
+    }
     def fixture = layout.projectDirectory.dir('src/test/fixtures/counter').asFile
     systemProperty 'goldberry.consumer.fixture', fixture
     systemProperty 'goldberry.consumer.version', project.version.toString()

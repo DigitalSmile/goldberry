@@ -218,6 +218,7 @@ The host executable tasks build the application for the current OS and CPU.
 |---|---|---|
 | `graalvmHome` | Directory | Unset. Native tasks check an explicit directory, `GRAALVM_HOME`, then a detected GraalVM for JDK 25. Set a project-relative directory with `layout.projectDirectory.dir(...)` or an absolute path with `graalvmHome.fileValue(file(...))`. |
 | `nativeImageArgs` | List of strings | Empty. Additional Native Image compiler arguments, with one list element per argument. |
+| `nativeLinkage` | String | `embedded` by default. Set `dynamic` to load private libraries beside the host executable. |
 | `nativeResources` | List of globs | Empty. Adds application-module resource paths to Native Image. Application KDL and CSS and the toolkit's packaged metadata are included automatically. |
 
 Set `graalvmHome` when you want to use a specific GraalVM installation.
@@ -256,6 +257,93 @@ The host `nativeCompile` and `nativeRun` tasks use the current machine's
 target. Match GraalVM and the linker to that host.
 [Native Image prerequisites](https://www.graalvm.org/jdk25/reference-manual/native-image/#prerequisites)
 
+### Ship libraries beside the executable
+
+Set this property in either a Groovy or Kotlin build.
+
+```kotlin
+goldberry {
+    nativeLinkage = "dynamic"
+}
+```
+
+Run `nativeCompile` or `nativeRun`. The plugin selects the host archive
+even if `goldberry.targets` specifies another platform. In a snapshot
+build, supply the [local ZIP and checksum settings](#verify-a-local-native-archive)
+on the same command. A numbered plugin can use its
+[release archive](#resolve-a-release-archive).
+
+Move the executable and its entire `goldberry-libs/` directory together
+from `build/native/nativeCompile/`. The loaders resolve this directory
+from the executable location. Explicit library paths still take precedence.
+The image omits the native classifier resources. JVM tasks and tracing
+continue to use classifiers. `goldberryBuildTargets` currently collects
+single embedded executables. Static ZIPs are intended for link checks
+on Linux and macOS. The application compiler accepts `embedded` and
+`dynamic` only.
+
+### Verify a local native archive
+
+Use a local ZIP to rehearse a release or check a snapshot. Supplying
+`goldberry.nativeArchives` selects local files exclusively. A missing
+file fails the task. Snapshots always require this directory.
+The command works with either build script language.
+
+```sh
+./gradlew goldberryResolveNativeLibraries --linkage=dynamic \
+    -Pgoldberry.targets=linux-x64 \
+    -Pgoldberry.nativeArchives=archives \
+    -Pgoldberry.nativeChecksums=trusted/SHA256SUMS
+```
+
+Choose one target and either `dynamic` or `static`. The target defaults to
+the configured distribution target, normally the host. Paths are relative
+to the application project or absolute. Keep both inputs outside the output
+directory. The ZIP name must be
+`goldberry-<plugin-version>-<target>-<linkage>.zip`. Supply one matching
+`sha256sum` entry with the digest and the exact filename, without a directory.
+Obtain that digest from a trusted build or an authenticated release manifest.
+
+The task verifies the digest before unpacking. It checks the declared
+version, target, linkage, module ABIs and layout files. It stages core,
+the optional libraries selected by the [runtime dependencies](#packaging-settings),
+their layouts, notices and the original archive manifest under
+`build/goldberry/native-libraries/<target>/<linkage>/`. The manifest
+describes the full archive. Inspect the staged directories for the selected
+modules. Only use the result of a successful Gradle invocation.
+
+### Resolve a release archive
+
+For a numbered plugin version with native archives, omit
+`goldberry.nativeArchives` to use the matching GitHub Release. The signed
+plugin JAR supplies the trusted checksums. A separately trusted
+`goldberry.nativeChecksums` file overrides the bundled manifest.
+Use the [local command](#verify-a-local-native-archive) for rehearsals.
+
+```sh
+./gradlew goldberryResolveNativeLibraries --linkage=dynamic \
+    -Pgoldberry.targets=linux-x64
+```
+
+The task checks for one matching digest before any download. It requests
+only `goldberry-<version>-<target>-<linkage>.zip` under the
+`DigitalSmile/goldberry` tag `v<version>`. It uses the same verification
+and staging rules as the local command. No GitHub token is needed.
+
+Each downloaded ZIP is cached under
+`$GRADLE_USER_HOME/caches/goldberry/native-archives/<sha256>/`.
+Repeat the command with `--offline` to reuse it after cleaning the
+project. Keep any explicit checksum file available. Gradle also needs
+the application's dependency metadata available offline. The plugin
+checks the ZIP each time it reads the cache. A missing or corrupt ZIP
+fails offline. Run again online to fetch a verified replacement.
+
+Both commands record `build.log` and `events.jsonl` under
+`build/goldberry/logs/<build-id>/<target>/`. Gradle can reuse verified
+task outputs without reading a ZIP or writing a new log. Neither command
+inspects machine code or links an executable. `nativeCompile` embeds
+the classifier libraries by default.
+
 ### Native Image metadata
 
 Keep application metadata in `src/main/resources/META-INF/native-image/<group>/<artifact>/reachability-metadata.json`.
@@ -263,7 +351,7 @@ Keep application metadata in `src/main/resources/META-INF/native-image/<group>/<
 jars and any metadata inputs you pass explicitly through `nativeImageArgs`.
 Goldberry generates module resource registrations for KDL, CSS and
 `nativeResources` under `build/goldberry/generated-native-metadata/`.
-It registers the matching classifier payloads on the classpath.
+In embedded mode it registers the matching classifier payloads on the classpath.
 Native Image reads all of these inputs together, preserving your existing
 entries and conditions and leaving your source file untouched.
 [GraalVM reachability metadata](https://www.graalvm.org/jdk25/reference-manual/native-image/metadata/) · [Metadata directories](https://www.graalvm.org/jdk25/reference-manual/native-image/metadata/AutomaticMetadataCollection/#specify-configuration-files-as-arguments)

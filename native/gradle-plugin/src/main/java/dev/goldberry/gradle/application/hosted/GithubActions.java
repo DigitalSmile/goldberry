@@ -1,40 +1,32 @@
 package dev.goldberry.gradle.application.hosted;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.net.http.HttpResponse.BodyHandlers;
-import java.net.http.HttpResponse.BodySubscriber;
-import java.net.http.HttpResponse.BodySubscribers;
 import java.net.http.HttpTimeoutException;
-import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
-import java.nio.file.StandardOpenOption;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.CompletionStage;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.Flow;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
 import java.util.function.Consumer;
 
 import groovy.json.JsonException;
 import groovy.json.JsonOutput;
 import groovy.json.JsonSlurper;
 
+import dev.goldberry.gradle.application.download.GithubDownload;
+
 /// The GitHub endpoints used to build and retrieve executables for a single dispatch.
 final class GithubActions {
     private static final URI GITHUB_API = URI.create("https://api.github.com");
     private static final Duration API_TIMEOUT = Duration.ofSeconds(30);
-    private static final Duration DOWNLOAD_TIMEOUT = Duration.ofMinutes(5);
     private static final int PAGE_SIZE = 100;
 
     record Run(long id, URI url) {}
@@ -163,45 +155,7 @@ final class GithubActions {
                 || !api.getScheme().equalsIgnoreCase(download.getScheme())) {
             throw new IOException("GitHub returned an invalid artifact download location.");
         }
-        // The signed download URL carries its own credentials.
-        var fileRequest = HttpRequest.newBuilder(download).timeout(DOWNLOAD_TIMEOUT).GET().build();
-        var pending = client.sendAsync(fileRequest, info -> {
-            if (info.statusCode() != 200) {
-                return BodySubscribers.replacing(null);
-            }
-            if (info.headers().firstValueAsLong("Content-Length").orElse(0) > limit) {
-                throw new UncheckedIOException(new DownloadLimitExceeded());
-            }
-            return new LimitedDownload(destination, limit);
-        });
-        int status;
-        try {
-            status = pending.get(DOWNLOAD_TIMEOUT.toMillis(), TimeUnit.MILLISECONDS).statusCode();
-        } catch (TimeoutException timedOut) {
-            pending.cancel(true);
-            throw new IOException("Timed out downloading GitHub artifact " + artifact.name() + ".");
-        } catch (InterruptedException interrupted) {
-            pending.cancel(true);
-            throw interrupted;
-        } catch (ExecutionException failure) {
-            throw downloadFailure(artifact, failure, limit);
-        }
-        if (status != 200) {
-            throw new IOException("GitHub artifact " + artifact.name() + " download returned HTTP " + status + ".");
-        }
-    }
-
-    private static IOException downloadFailure(Artifact artifact, ExecutionException failure, long limit) {
-        for (var cause = failure.getCause(); cause != null; cause = cause.getCause()) {
-            if (cause instanceof DownloadLimitExceeded) {
-                return new IOException("GitHub artifact " + artifact.name()
-                        + " exceeds the " + limit + " byte download limit.");
-            }
-            if (cause instanceof HttpTimeoutException) {
-                return new IOException("Timed out downloading GitHub artifact " + artifact.name() + ".");
-            }
-        }
-        return new IOException("Could not download GitHub artifact " + artifact.name() + ".");
+        GithubDownload.download(client, download, artifact.name(), destination, limit);
     }
 
     private HttpRequest.Builder request(String path, Duration timeout) {
@@ -268,53 +222,6 @@ final class GithubActions {
             return URI.create(value);
         } catch (IllegalArgumentException invalid) {
             throw new IOException("GitHub returned an invalid " + description + ".");
-        }
-    }
-
-    private static final class DownloadLimitExceeded extends IOException {}
-
-    private static final class LimitedDownload implements BodySubscriber<Path> {
-        private final BodySubscriber<Path> file;
-        private final long limit;
-        private Flow.Subscription subscription;
-        private long bytes;
-
-        private LimitedDownload(Path destination, long limit) {
-            this.limit = limit;
-            file = BodySubscribers.ofFile(destination, StandardOpenOption.CREATE, StandardOpenOption.WRITE,
-                    StandardOpenOption.TRUNCATE_EXISTING);
-        }
-
-        @Override
-        public CompletionStage<Path> getBody() {
-            return file.getBody();
-        }
-
-        @Override
-        public void onSubscribe(Flow.Subscription subscription) {
-            this.subscription = subscription;
-            file.onSubscribe(subscription);
-        }
-
-        @Override
-        public void onNext(List<ByteBuffer> buffers) {
-            bytes += buffers.stream().mapToLong(ByteBuffer::remaining).sum();
-            if (bytes > limit) {
-                subscription.cancel();
-                file.onError(new DownloadLimitExceeded());
-                return;
-            }
-            file.onNext(buffers);
-        }
-
-        @Override
-        public void onError(Throwable failure) {
-            file.onError(failure);
-        }
-
-        @Override
-        public void onComplete() {
-            file.onComplete();
         }
     }
 }

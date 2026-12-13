@@ -4,9 +4,15 @@ on:
   pull_request:
     paths:
       - 'optional/html/**'
+      - 'native/cmake/**'
       - 'tooling/tools/litehtml-probe/**'
       - '.github/workflows/html.yml'
   workflow_call:
+    inputs:
+      static_archives:
+        description: Build and link-check the static release archive.
+        type: boolean
+        default: false
   workflow_dispatch:
 
 permissions:
@@ -36,6 +42,8 @@ jobs:
             image: ''
     runs-on: ${{ matrix.runner }}
     container: ${{ matrix.image }}
+    env:
+      GOLDBERRY_STATIC_ARCHIVES: ${{ inputs.static_archives && matrix.target != 'windows-x64' && 'ON' || 'OFF' }}
     defaults:
       run:
         shell: bash
@@ -60,6 +68,14 @@ jobs:
             grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -n 1)
           test -n "$newest"
           test "$(printf '%s\n' "$newest" GLIBC_2.28 | sort -V | tail -n 1)" = GLIBC_2.28
+      - uses: actions/upload-artifact@v7.0.2
+        if: inputs.static_archives && runner.os != 'Windows'
+        with:
+          name: html-static-${{ matrix.target }}
+          path: build/html-native/static/libgoldberry_litehtml.a
+          if-no-files-found: error
+          overwrite: ${{ runner.os == 'macOS' && github.run_attempt != '1' }}
+
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: html-natives-${{ matrix.target }}

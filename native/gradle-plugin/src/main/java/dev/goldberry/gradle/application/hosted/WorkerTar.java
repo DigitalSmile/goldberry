@@ -8,6 +8,8 @@ import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermission;
 import java.util.EnumSet;
 
+import dev.goldberry.gradle.application.archive.ArchiveFiles;
+
 /// Reads the worker's USTAR payload, which contains one ordinary executable.
 final class WorkerTar {
     private static final int RECORD = 512;
@@ -46,7 +48,7 @@ final class WorkerTar {
             }
             if (output == null) {
                 source.skipNBytes(size);
-            } else if (HostedArtifacts.copyAtMost(source, output, size) != size) {
+            } else if (ArchiveFiles.copyAtMost(source, output, size) != size) {
                 throw new IOException("Truncated executable in hosted TAR");
             }
             var trailer = source.readNBytes((int) end);

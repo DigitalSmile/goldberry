@@ -14,6 +14,7 @@ import org.slf4j.Logger;
 
 import dev.goldberry.log.Logs;
 import dev.goldberry.log.Startup;
+import dev.goldberry.packaging.NativeDirectory;
 
 /// Locates and loads `libgoldberry`, and hands out the symbol lookup every
 /// binding is built from.
@@ -22,13 +23,11 @@ import dev.goldberry.log.Startup;
 /// life of the JVM; [#isAvailable()] answers whether it could be loaded without
 /// loading it, which is what a test uses to skip on a machine with no library.
 ///
-/// One shared library holds every native dependency, so this is the only place
-/// Goldberry touches the filesystem to find native code, and the only
-/// `SymbolLookup` in the toolkit. The library is found at the path in the
-/// `goldberry.native.library` system property, or else unpacked from the
-/// classifier jar for the current platform into a temporary directory that is
-/// deleted on exit. It is mapped with the global arena, because unloading it
-/// would invalidate every downcall handle in the toolkit.
+/// The core library is found at the path in the `goldberry.native.library`
+/// system property or in the executable's private library directory. Other
+/// builds unpack the classifier jar for the current platform into a temporary
+/// directory deleted on exit. The global arena keeps the library mapped for
+/// the lifetime of its downcall handles.
 ///
 /// Read more:
 /// [Native image](https://goldberry.dev/docs/native.html#why-the-library-is-carried-rather-than-linked).
@@ -104,9 +103,9 @@ public final class NativeLibrary {
     /// libraries, even when the path is invalid or the file is missing.
     public static boolean isAvailable() {
         try {
-            var explicit = System.getProperty(LIBRARY_PATH_PROPERTY);
-            if (explicit != null) {
-                return Files.isRegularFile(Path.of(explicit));
+            var installed = installed();
+            if (installed.isPresent()) {
+                return Files.isRegularFile(installed.get());
             }
             try (var in = openClassifierResource(resourcePath(NativePlatform.current()))) {
                 return in != null;
@@ -116,16 +115,22 @@ public final class NativeLibrary {
         }
     }
 
+    private static Optional<Path> installed() {
+        var explicit = System.getProperty(LIBRARY_PATH_PROPERTY);
+        if (explicit != null) {
+            return Optional.of(Path.of(explicit));
+        }
+        return Optional.ofNullable(NativeDirectory.CORE.directory(null))
+                .map(directory -> directory.resolve(NativePlatform.current().libraryFileName()));
+    }
+
     // Restricted: opening a native library is exactly what this module exists to
     // do. Suppressed per call site rather than module-wide, so an unintended new
     // crossing still shows up as a build failure.
     @SuppressWarnings("restricted")
     private static NativeLibrary load() {
         var platform = NativePlatform.current();
-        var explicit =
-                Optional.ofNullable(System.getProperty(LIBRARY_PATH_PROPERTY)).map(Path::of);
-
-        var libraryPath = explicit.orElseGet(() -> extractFromClasspath(platform));
+        var libraryPath = installed().orElseGet(() -> extractFromClasspath(platform));
         if (!Files.isRegularFile(libraryPath)) {
             throw new UnsatisfiedLinkError(
                     "libgoldberry not found at " + libraryPath + " (set -D" + LIBRARY_PATH_PROPERTY + " to override)");

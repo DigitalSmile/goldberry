@@ -17,6 +17,7 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
 import dev.goldberry.log.Logs;
+import dev.goldberry.packaging.NativeDirectory;
 import dev.goldberry.vector.thorvg.calls.CanvasCalls;
 import dev.goldberry.vector.thorvg.calls.EngineCalls;
 import dev.goldberry.vector.thorvg.calls.PictureCalls;
@@ -27,9 +28,10 @@ import dev.goldberry.vector.thorvg.library.VectorPlatform;
 
 /// Finds, loads and checks `libgoldberry-vector`, once per process.
 ///
-/// The library is the one in the directory `-Dgoldberry.vector.libdir` names,
-/// or else the one in goldberry-vector's `natives-<target>` jar on the class
-/// path, unpacked into a temporary directory deleted on exit. Before anything
+/// The directory `-Dgoldberry.vector.libdir` names takes precedence over
+/// a dynamically packaged executable's private Vector directory. Other builds
+/// unpack goldberry-vector's `natives-<target>` jar on the class path into
+/// a temporary directory deleted on exit. Before anything
 /// is bound, `vector.properties` beside it and the library itself must both
 /// say the ABI these bindings are written against. A library that is missing
 /// or wrong is not an exception here: it is a reason, which
@@ -84,11 +86,8 @@ public final class VectorNatives {
         } catch (UnsupportedOperationException e) {
             return new State.Unavailable(reason(e));
         }
-        var explicit = System.getProperty(LIBRARY_DIRECTORY_PROPERTY);
-        Path directory;
-        if (explicit != null) {
-            directory = Path.of(explicit);
-        } else {
+        var directory = NativeDirectory.VECTOR.directory(System.getProperty(LIBRARY_DIRECTORY_PROPERTY));
+        if (directory == null) {
             var unpacked = unpack(platform);
             if (unpacked == null) {
                 return new State.Unavailable("no vector natives for " + platform.target()

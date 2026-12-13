@@ -75,6 +75,13 @@ capabilities and [Verification](verification.md) for outstanding checks.
 
 ## Build, artifacts and release
 
+- **Native distributions.** Qualify the hosted ZIP matrix and a published
+  tag. Implement static symbol lookup and linking, qualify Windows archives
+  with MSVC, then stage resources and packages. Extend build and IDE reporting.
+  [Progress](gradle-plugin-progress.md) ·
+  [Plan](gradle-plugin-plan.md#native-distributions) ·
+  [Progress and logs](gradle-plugin-plan.md#build-progress-and-logs) ·
+  [Verification](verification.md#native-distribution-acceptance)
 - **Source documentation.** Review the Media specification citations
   reported by the [guide-link check](verification.md#static-analysis).
 
@@ -85,5 +92,19 @@ integration is on hold.
 [ADR-0440](../book/src/adr/0440-the-accessibility-bridge-is-on-hold-and-the-semantics-tree-stays.md)
 
 ## Answered
+
+- **Native archive production and dynamic host builds.** Release jobs
+  build and attach ZIPs with checksums in the plugin. Dynamic executables
+  load private libraries after relocation.
+  [Runbook](releasing.md#native-release-archives) ·
+  [Verification](verification.md#native-distribution-acceptance)
+- **Pinned native archive downloads.** Numbered builds can resolve one
+  GitHub Release asset and reuse verified ZIPs offline.
+  [Task](snapshot/goldberry-gradle-plugin.md#resolve-a-release-archive) ·
+  [Fixture checks](verification.md#native-distribution-acceptance)
+- **Local native archive rehearsal.** The application plugin verifies and
+  stages a selected archive with per-attempt logs.
+  [Task](snapshot/goldberry-gradle-plugin.md#verify-a-local-native-archive) ·
+  [Verification](verification.md#native-distribution-acceptance)
 
 [Git history](https://github.com/DigitalSmile/goldberry/commits/master/docs/TODO.md) keeps the record of resolved work.

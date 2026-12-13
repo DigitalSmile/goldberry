@@ -24,6 +24,7 @@ import org.gradle.api.tasks.bundling.Jar;
 import org.gradle.jvm.toolchain.JavaLanguageVersion;
 
 import dev.goldberry.gradle.GoldberryPluginVersion;
+import dev.goldberry.gradle.application.archive.ResolveNativeLibraries;
 import dev.goldberry.gradle.application.hosted.HostedTargetTasks;
 import dev.goldberry.gradle.application.nativeimage.NativeApplicationTasks;
 import dev.goldberry.gradle.weave.GoldberryWeaveExtension;
@@ -89,10 +90,30 @@ public final class GoldberryApplicationPlugin implements Plugin<Project> {
         PortableStartScripts.configure(project, application, distributionClasspath,
                 libraries.map(NativeLibraries::nativeAccessArguments));
         var hostClassifier = host.map(HostTarget::classifier);
+        var classifiers = distributionTargets.map(targets -> targets.stream().map(HostTarget::classifier).toList());
+        var target = classifiers.map(selected -> {
+            if (selected.size() != 1) {
+                throw new GradleException("Select one native archive target with -Pgoldberry.targets=<target>.");
+            }
+            return selected.get(0);
+        });
+        var html = properties.provider(() -> runtime.getAllDependencies().withType(ExternalModuleDependency.class)
+                .stream().filter(dependency -> "dev.goldberry".equals(dependency.getGroup())
+                        && dependency.getName().equals("goldberry-html"))
+                .flatMap(dependency -> dependency.getArtifacts().stream())
+                .map(artifact -> artifact.getClassifier()).toList());
+        ResolveNativeLibraries.register(project, target, archiveModules(runtime, target, html), version, false);
+        var adjacent = ResolveNativeLibraries.register(project, hostClassifier,
+                archiveModules(runtime, hostClassifier, html), version, true);
         var nativeCompile = NativeApplicationTasks.configure(project, application, extension, jar, runtime, hostNatives,
-                hostClassifier, libraries.map(NativeLibraries::nativeAccessArguments), launchArguments);
-        HostedTargetTasks.configure(project, extension, hostClassifier, distributionTargets.map(targets ->
-                targets.stream().map(HostTarget::classifier).toList()), nativeCompile);
+                hostClassifier, libraries.map(NativeLibraries::nativeAccessArguments), launchArguments, adjacent);
+        HostedTargetTasks.configure(project, extension, hostClassifier, classifiers, nativeCompile);
+    }
+
+    private static Provider<List<String>> archiveModules(Configuration runtime, Provider<String> target,
+            Provider<List<String>> html) {
+        var liteHtml = target.zip(html, (destination, declared) -> declared.contains("natives-" + destination));
+        return runtime.getIncoming().getResolutionResult().getRootComponent().zip(liteHtml, NativeLibraries::archiveModules);
     }
 
     private static Configuration nativeClassifiers(Project project, String name, Provider<List<HostTarget>> targets,

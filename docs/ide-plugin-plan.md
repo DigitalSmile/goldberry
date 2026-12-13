@@ -55,6 +55,16 @@ Persist the module, arguments, working directory and environment in the run conf
 
 Offer a shared target selector for JVM ZIPs and native executables. Pass the selected IDs to Gradle through `-Pgoldberry.targets`. A JVM ZIP uses `distZip` and requires JDK 25 on its destination. For executables, invoke `goldberryBuildTargets`, show the pushed revision for hosted jobs, flag local changes and report each target's result separately. Use the [Gradle qualification plan](gradle-plugin-plan.md) to distinguish classifier availability from verified executable support.
 
+### Native packaging and live build progress
+
+Show the packaging choices Gradle supports for each target. Preview which libraries link into the executable and which libraries and resources ship beside it. Let Gradle assemble and verify the distribution. Launch from that layout and link to the complete package.
+
+In IDEA and OpenIDE, group the [live Gradle events](gradle-plugin-plan.md#build-progress-and-logs) by target in the Build window. Give each step from dependency resolution through linking, packaging and smoke testing an expandable row with a status label, elapsed time and log. Use a progress bar for measured totals and an activity indicator otherwise. Keep plain console output available when the rich view is unavailable or disabled. Never infer step state by parsing console text.
+
+Expand a failed step with its cause and suggested fix. Link only to verified outputs from this run and trusted log locations. Redact credentials before display or logging. Forward **Stop** to Gradle and distinguish a cancelled build from a hosted job still running.
+
+Test both IDEs with interleaved targets, partial failure, cancellation and plain output. Check that secrets, unsafe links and stale artifacts stay out of the results. [Native distribution acceptance](verification.md#native-distribution-acceptance)
+
 ## 5. Preview KDL with the Goldberry renderer
 
 Add a split source/preview editor. The IDE sends unsaved KDL and CSS, resource identities, stylesheet order, viewport and theme to a reusable worker. The worker runs the matching toolkit with the host's native classifier, parses with `KdlParser`, inflates with `Widgets.inflater` and renders with `Offscreen`. The response carries an image or a diagnostic tied to the document revision. The Showcase's `MarkupPreview` and `LivePreview` demonstrate inflation and last-good behavior. Keep the IDE worker independent of Showcase classes. [Offscreen rendering](../book/src/guide/testing.md#pictures) · [Showcase preview](../example/src/main/java/dev/goldberry/example/ui/application/MarkupPreview.java)

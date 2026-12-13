@@ -29,9 +29,15 @@ on:
   pull_request:
     paths:
       - 'optional/vector/**'
+      - 'native/cmake/**'
       - 'gradle/libs.versions.toml'
       - '.github/workflows/vector.yml'
   workflow_call:
+    inputs:
+      static_archives:
+        description: Build and link-check the static release archive.
+        type: boolean
+        default: false
   workflow_dispatch:
 
 # The oldest macOS the library loads on, as media.yml pins it.
@@ -59,6 +65,8 @@ jobs:
             image: ''
     runs-on: ${{ matrix.runner }}
     container: ${{ matrix.image }}
+    env:
+      GOLDBERRY_STATIC_ARCHIVES: ${{ inputs.static_archives && matrix.target != 'windows-x64' && 'ON' || 'OFF' }}
     defaults:
       run:
         shell: bash
@@ -145,6 +153,14 @@ jobs:
           # Anything above 2.28 here means the artifact is not portable.
           objdump -T build/vector-install/lib/libgoldberry-vector.so \
             | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -5
+
+      - uses: actions/upload-artifact@v7.0.2
+        if: inputs.static_archives && runner.os != 'Windows'
+        with:
+          name: vector-static-${{ matrix.target }}
+          path: build/vector/static/libgoldberry-vector.a
+          if-no-files-found: error
+          overwrite: ${{ runner.os == 'macOS' && github.run_attempt != '1' }}
 
       - uses: actions/upload-artifact@v7.0.2
         with:
