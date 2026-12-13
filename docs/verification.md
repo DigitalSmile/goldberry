@@ -164,6 +164,39 @@ rewrites class files in place. The Showcase lane also loads the libraries
 and presents 300 frames during a resize in the GraalVM native image.
 [CI diagnostics](testing.md#windows-ci-diagnostics)
 
+### Snapshot Media clock
+
+The [macOS AArch64 Media job](https://github.com/DigitalSmile/goldberry/actions/runs/49156093116/job/151216699112)
+was the only failed job in Snapshot on `c6433d93`. Its annotation reported
+239 position reads against a minimum of 1,001. No backward jump was reported.
+The test now checks all 1,500 advances of 64 samples at 48 kHz and the
+two-second end position. A separate test starts a read during a refill,
+after the queue grows and before the writer publishes its new end sample.
+[Testing clock behavior](../book/src/adr/0560-no-test-compares-a-duration-with-a-bound-and-no-module-has-a-coverage-floor.md)
+
+On Linux x64 with Temurin 25.0.5.1 and Gradle 9.9.3, ran
+`:optional:media:test --tests '*MediaPlayerTest.positionNeverGoesBack'
+--tests '*MediaPlayerTest.positionDuringRefill' :optional:media:spotlessCheck`
+with the pinned Media library. Both tests and formatting passed. Both
+checks also passed on one CPU with `taskset -c 0` and
+`-XX:ActiveProcessorCount=1`. Removing the write lock in a temporary
+copy of `Playback` made the refill check fail at 14,666,667 ns instead of
+100,000,000 ns.
+
+The full Media run also caught `VideoPlaybackTest.accurateSeek` reporting
+zero immediately after a paused seek to 500 ms. A worker could clear the
+new target while the request was being published. Workers now check the
+request and their serial under the same lock that publishes the target.
+`SeekTargetTest.staleVideoKeepsTheTarget` reproduced the reset with a
+late picture notification before the fix and passed afterwards.
+
+Ran `./gradlew --offline -Pgoldberry.skipNative=true :optional:media:check
+-Pgoldberry.media.required=true -Pgoldberry.media.libdir=<media-directory>
+-Pgoldberry.platform.required=true` with the local renderer and
+[offscreen lavapipe](#media-gpu-parity-on-linux). Passed 2,114 main tests
+(81 skipped), 1,348 without GPU (98 skipped), two classifier tests and
+all 19 GPU cases. Hosted macOS verification remains open.
+
 ### December 13 CI and release rehearsal
 
 Reviewed the failed jobs and public check annotations for `1b645898`

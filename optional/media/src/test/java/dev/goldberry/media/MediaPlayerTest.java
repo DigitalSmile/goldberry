@@ -18,6 +18,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
@@ -201,59 +202,48 @@ class MediaPlayerTest {
 
     @Test
     @DisplayName("the position never goes back while audio is written and played")
-    void positionNeverGoesBack() throws Exception {
-        // Two seconds, played by a speaker that takes 64 samples at a time as
-        // fast as the Engine writes, through a sink that lingers a millisecond
-        // after it takes each write: the moment between a write and the end it
-        // moves to, which a reading would find the clock a packet behind in, is
-        // made wide enough to land in every time.
+    void positionNeverGoesBack() {
         var frames = FORMAT.sampleRate() * 2;
+        open(Wav.sine(FORMAT.sampleRate(), 2, frames, 440, 12_000), false, List.of());
+        awaitState(PlaybackState.PLAYING);
+        for (var played = 0; played < frames; ) {
+            var step = Math.min(64, frames - played);
+            awaitTrue(() -> sink.queuedSamples() >= step);
+            sink.advance(step);
+            played += step;
+            assertEquals(Duration.ofNanos(FORMAT.nanos(played)), player.status().position());
+        }
+        assertEquals(Duration.ofSeconds(2), awaitState(PlaybackState.ENDED).position());
+    }
+
+    @Test
+    @DisplayName("a position read during a refill sees the new queue and its matching end sample")
+    void positionDuringRefill() throws Exception {
         sink = new VirtualSink(FORMAT, false);
-        var lingering = new ForwardingSink(sink) {
+        var reading = new FutureTask<>(() -> player.status().position());
+        var observing = new ForwardingSink(sink) {
+            private boolean sampled;
+
             @Override
-            public void write(java.lang.foreign.MemorySegment data, int samples) {
+            public void write(MemorySegment data, int samples) {
                 super.write(data, samples);
-                try {
-                    Thread.sleep(1);
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
+                if (!sampled && sink.capturedSamples() > sink.queuedSamples()) {
+                    sampled = true;
+                    // Try the read before the writer has published the packet's end sample.
+                    var reader = Thread.ofPlatform().daemon().start(reading);
+                    awaitTrue(() -> reading.isDone() || reader.getState() == Thread.State.BLOCKED);
                 }
             }
         };
         player = MediaPlayer.builder()
-                .sink(() -> lingering)
-                .ioProviders(List.of(new MemoryProtocol(Wav.sine(FORMAT.sampleRate(), 2, frames, 440, 12_000))))
+                .sink(() -> observing)
+                .ioProviders(List.of(new MemoryProtocol(Wav.silence(FORMAT.sampleRate(), 2, FORMAT.sampleRate()))))
                 .decoderProviders(List.of())
                 .build();
         player.open(Source.of(URI.create("mem:///clip.wav")));
         awaitState(PlaybackState.PLAYING);
-        var speaker = Thread.ofPlatform().daemon().start(() -> {
-            while (!Thread.currentThread().isInterrupted() && player.status().state() == PlaybackState.PLAYING) {
-                var step = Math.min(64, sink.queuedSamples());
-                if (step > 0) {
-                    sink.advance(step);
-                } else {
-                    Thread.onSpinWait();
-                }
-            }
-        });
-        try {
-            var last = java.time.Duration.ZERO;
-            var readings = 0;
-            while (player.status().state() == PlaybackState.PLAYING) {
-                var position = player.status().position();
-                if (position.compareTo(last) < 0) {
-                    throw new AssertionError("the position went back from " + last + " to " + position + " after "
-                            + readings + " readings");
-                }
-                last = position;
-                readings++;
-            }
-            assertTrue(readings > 1000, "only " + readings + " readings");
-        } finally {
-            speaker.interrupt();
-            speaker.join();
-        }
+        sink.advance(FORMAT.sampleRate() / 10);
+        assertEquals(Duration.ofMillis(100), reading.get(WAIT.toNanos(), TimeUnit.NANOSECONDS));
     }
 
     @Test

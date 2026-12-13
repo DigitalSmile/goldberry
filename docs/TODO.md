@@ -95,6 +95,10 @@ integration is on hold.
 
 ## Answered
 
+- **Snapshot Media clock.** Check every virtual speaker step and a read
+  during a refill. Preserve a pending seek target across older audio and
+  video notifications.
+  [Verification](verification.md#snapshot-media-clock)
 - **Snapshot, Release and Nightly failures on `1b645898`.** Isolate the
   archive cache from TestKit's daemon, link Linux static archives with
   `librt` and retain benchmark model owners through their final read.

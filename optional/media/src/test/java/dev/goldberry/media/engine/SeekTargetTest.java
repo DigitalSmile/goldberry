@@ -60,6 +60,16 @@ class SeekTargetTest {
     }
 
     @Test
+    @DisplayName("a picture or end notification from before a seek cannot release the new target")
+    void staleVideoKeepsTheTarget() {
+        playback.seek(TARGET, true);
+        playback.videoReady(0);
+        assertEquals(TARGET, playback.positionNanos());
+        playback.videoDone(0);
+        assertEquals(TARGET, playback.positionNanos());
+    }
+
+    @Test
     @DisplayName("a seek asked for while another waits shows its own target, through the same stale audio")
     void theLatestTargetHolds() {
         playback.seek(TARGET, true);

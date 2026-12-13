@@ -180,8 +180,7 @@ public final class Playback implements AutoCloseable {
     private final MasterClock clock;
     private final long highWaterNanos;
     private final AtomicReference<@Nullable SeekRequest> pendingSeek = new AtomicReference<>();
-    /// Makes a seek's two writes, the position it pins and the request, one step,
-    /// so [#reseek] can tell whether the application's seek is waiting.
+    /// Publishes the target and request together, including to workers releasing a previous target.
     private final Object seekLock = new Object();
     /// A track to switch to, waiting for the demux thread.
     private final AtomicReference<@Nullable TrackRequest> pendingTrack = new AtomicReference<>();
@@ -1395,8 +1394,8 @@ public final class Playback implements AutoCloseable {
             audioFloorSample = endSample;
         }
         writtenEndSample = endSample;
-        if (played && sinkCurrent()) {
-            seekingToNanos = Frame.NO_PTS;
+        if (played) {
+            settleSeek(audioSerial);
         }
     }
 
@@ -1416,16 +1415,27 @@ public final class Playback implements AutoCloseable {
     void audioFlushed(int forSerial) {
         audioSerial = forSerial;
         synchronized (gate) {
-            if (sinkCurrent() && state == PlaybackState.PLAYING && !paused) {
+            if (current(audioSerial) && state == PlaybackState.PLAYING && !paused) {
                 sink.resume();
             }
         }
     }
 
-    /// Whether the sink holds nothing from before the latest seek: none is
-    /// waiting or under way, and the audio thread has honoured the last one.
-    private boolean sinkCurrent() {
-        return pendingSeek.get() == null && !seeking && audioSerial == latestSerial;
+    /// Whether the worker has honoured the latest seek and no newer request is waiting or underway.
+    private boolean current(int forSerial) {
+        return pendingSeek.get() == null && !seeking && forSerial == latestSerial;
+    }
+
+    private void settleSeek(int forSerial) {
+        if (seekingToNanos == Frame.NO_PTS) {
+            return;
+        }
+        // A new seek must not pin its target between the worker's check and the clear.
+        synchronized (seekLock) {
+            if (current(forSerial)) {
+                seekingToNanos = Frame.NO_PTS;
+            }
+        }
     }
 
     /// The sink holds enough to start.
@@ -1484,7 +1494,7 @@ public final class Playback implements AutoCloseable {
                 clock.freeRunFrom(audioClockNanos(), !paused);
             }
             var started = maybeStartLocked();
-            var ended = maybeEndLocked();
+            var ended = maybeEndLocked(forSerial);
             changed = started || ended;
         }
         notifyIf(changed);
@@ -1500,7 +1510,7 @@ public final class Playback implements AutoCloseable {
             if (!hasAudio || audioDone) {
                 // A free-running clock waits for the first picture of a seek; the
                 // audio clock waits for the first sample, which it does itself.
-                seekingToNanos = Frame.NO_PTS;
+                settleSeek(forSerial);
                 if (!paused && state == PlaybackState.PLAYING) {
                     clock.run();
                 }
@@ -1523,7 +1533,7 @@ public final class Playback implements AutoCloseable {
             videoDone = true;
             videoReady = true;
             var started = maybeStartLocked();
-            var ended = maybeEndLocked();
+            var ended = maybeEndLocked(forSerial);
             changed = started || ended;
         }
         notifyIf(changed);
@@ -1605,7 +1615,7 @@ public final class Playback implements AutoCloseable {
     }
 
     /// PLAYING becomes ENDED when every track has played out.
-    private boolean maybeEndLocked() {
+    private boolean maybeEndLocked(int forSerial) {
         if ((hasAudio && !audioDone) || (hasVideo && !videoDone)) {
             return false;
         }
@@ -1613,7 +1623,7 @@ public final class Playback implements AutoCloseable {
             return false;
         }
         clock.hold();
-        seekingToNanos = Frame.NO_PTS;
+        settleSeek(forSerial);
         return setStateLocked(PlaybackState.ENDED);
     }
 
@@ -1622,7 +1632,7 @@ public final class Playback implements AutoCloseable {
     /// position's samples, and a play right after a paused seek would let the
     /// device pull them. [#audioFlushed] starts it then.
     private void startOutputLocked() {
-        if (!hasAudio || sinkCurrent()) {
+        if (!hasAudio || current(audioSerial)) {
             sink.resume();
         }
         tail.resume();
