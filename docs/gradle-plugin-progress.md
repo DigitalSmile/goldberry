@@ -4,16 +4,52 @@ The implementation lives in [native/gradle-plugin](../native/gradle-plugin/).
 The [plugin plan](gradle-plugin-plan.md) sets the order of work.
 [Verification](verification.md#native-distribution-acceptance) records
 commands, results and remaining acceptance checks.
+The [December 13 rehearsal](verification.md#december-13-ci-and-release-rehearsal)
+covers the Linux static link, Windows cache isolation and local consumers.
 
 ## Native distributions
 
 | Milestone | State | Next evidence |
 |---|---|---|
 | 1. Resolve prebuilt libraries | Release automation implemented | Run the hosted rehearsal and qualify the [seven release assets](releasing.md#native-release-archives) on their target runners. Check a published tag. |
-| 2. Select linkage | Embedded and dynamic host builds | Implement static Native Image symbol lookup and linking. Qualify Windows static dependencies with MSVC. |
-| 3. Place application resources | Open | Resolve embedded, external and hybrid assets and restage changed files without linking. |
+| 2. Select linkage | Embedded, dynamic and static host builds | Verify static executables on Linux AArch64 and macOS AArch64. Qualify Windows static dependencies with MSVC. |
+| 3. Place application resources | Embedded, external and hybrid host builds | Qualify the remaining desktop combinations and carry the layout into packaging. |
 | 4. Stage, package and verify | Open | Exercise the runnable directory, host installers, signatures and hosted artifact collection. |
-| [Build progress and logs](gradle-plugin-plan.md#build-progress-and-logs) | In progress | Instrument other build steps, cache outcomes, cancellation and IDE replay. |
+| [Build progress and logs](gradle-plugin-plan.md#build-progress-and-logs) | Resolution, resource staging and host compilation | Instrument other build steps, cache outcomes, cancellation and IDE replay. |
+
+### 2026-12-13 · Application resource placement
+
+- [x] Support `resources.mode` and `resources.external` in both Gradle DSLs.
+  Filter the image JAR and metadata together. Keep the complete woven
+  application for tracing. Reject multi-file resources in the current
+  executable collector.
+- [x] Resolve indexed resources beside the executable. Check module and
+  loader ownership and reject paths that leave the resource directory.
+  Read nested imports, images, fonts, KDL, SVG and application data.
+- [x] Change an external stylesheet and verify that only the staged
+  contents change. Check relocation, missing assets, symlinks and a
+  return to the embedded default.
+  [Guide](snapshot/goldberry-gradle-plugin.md#choose-where-application-resources-live) ·
+  [Verification](verification.md#native-distribution-acceptance)
+- [ ] Use the tested layout for `nativeDistribution`, packaging and
+  verification. Extend hosted collection to multi-file artifacts.
+
+### 2026-12-13 · Static host executables
+
+- [x] Generate private lookup tables from the five native export lists.
+  Probe all 579 addresses, missing names and ABI calls on Linux x64.
+- [x] Compile the selected bridges with GraalVM for JDK 25. Link core and
+  the requested optional libraries. Retain layout checks and explicit
+  overrides. Exclude the WebView shim from the application link.
+- [x] Run the counter and a Media, Vector and HTML probe after moving
+  each executable without its build directory. Record the host compiler
+  outcome and executable size in the build logs.
+  [Guide](snapshot/goldberry-gradle-plugin.md#link-goldberry-into-the-executable) ·
+  [Verification](verification.md#native-distribution-acceptance)
+- [x] Check that WebView binds an explicitly supplied shared shim and
+  ignores an unrequested library beside the executable.
+- [ ] Verify the remaining targets, a live WebView page and the Showcase.
+  Keep hosted collection on embedded builds.
 
 ### 2026-12-13 · Release production and host linkage
 
@@ -32,9 +68,9 @@ commands, results and remaining acceptance checks.
   and call all five ABI functions. Rehearse draft uploads offline.
 - [ ] Verify the hosted matrix and a live tag, including the signed plugin
   and asset checksums. [Evidence and open checks](verification.md#native-distribution-acceptance)
-- [ ] Supply private static symbol tables to the Native Image build and
-  exercise calls and data symbols after relocation. Windows needs
-  MSVC-compatible Media and Vector archives before joining this matrix.
+- [x] Supply private static symbol tables to the Native Image build and
+  exercise calls and data symbols after relocation on Linux x64.
+- [ ] Supply MSVC-compatible Media and Vector archives for Windows.
 
 ### 2026-12-13 · GitHub Release downloads and offline builds
 

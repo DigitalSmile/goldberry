@@ -182,7 +182,9 @@ records its original fragments and destinations.
     [goldberry-gradle-plugin](goldberry-gradle-plugin.md) to
     `book/src/getting-started/goldberry-gradle-plugin.md`, add it to
     `SUMMARY.md` and link it from the installation and first-application
-    guides. Replace the version placeholders and planned status with the
+    guides. Include the [resource placement examples](goldberry-gradle-plugin.md#choose-where-application-resources-live)
+    and link to them from the native image chapter when promoting the guide.
+    Replace the version placeholders and planned status with the
     numbered release after verifying the markers in the release rehearsal.
     Note the version-selection change in ADR-0685 and include the migration
     from [Breaking changes](changelog-breaking-changes.md) in `CHANGELOG.md`.

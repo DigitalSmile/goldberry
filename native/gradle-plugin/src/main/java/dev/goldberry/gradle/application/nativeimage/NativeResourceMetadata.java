@@ -46,6 +46,10 @@ public abstract class NativeResourceMetadata extends DefaultTask {
     @Input
     public abstract ListProperty<String> getNativeResources();
 
+    /// Enumerate retained entries when a glob could also select external files.
+    @Input
+    public abstract Property<Boolean> getExpandGlobs();
+
     /// The host classifier jars on the image compiler's classpath.
     @Classpath
     public abstract ConfigurableFileCollection getNativeClassifiers();
@@ -58,17 +62,23 @@ public abstract class NativeResourceMetadata extends DefaultTask {
     @TaskAction
     public void generate() throws IOException {
         var json = metadata(getApplicationJar().get().getAsFile(), getModuleName().get(),
-                getNativeResources().get(), getNativeClassifiers().getFiles());
+                getNativeResources().get(), getNativeClassifiers().getFiles(), getExpandGlobs().get());
         var output = Files.createDirectories(getOutputDirectory().get().getAsFile().toPath());
         Files.writeString(output.resolve("reachability-metadata.json"), json);
     }
 
     static String metadata(File applicationJar, String module, List<String> extraGlobs,
             Collection<File> nativeClassifiers) throws IOException {
-        var stylesAndMarkup = fileEntries(applicationJar).stream()
-                .filter(name -> name.endsWith(".kdl") || name.endsWith(".css"))
+        return metadata(applicationJar, module, extraGlobs, nativeClassifiers, false);
+    }
+
+    private static String metadata(File applicationJar, String module, List<String> extraGlobs,
+            Collection<File> nativeClassifiers, boolean expand) throws IOException {
+        var selected = fileEntries(applicationJar).stream()
+                .filter(expand ? ResourcePlacement.selected(extraGlobs)
+                        : name -> name.endsWith(".kdl") || name.endsWith(".css"))
                 .map(NativeResourceMetadata::exactGlob);
-        var moduleResources = Stream.concat(stylesAndMarkup, extraGlobs.stream())
+        var moduleResources = (expand ? selected : Stream.concat(selected, extraGlobs.stream()))
                 .distinct()
                 .sorted()
                 .map(glob -> new TreeMap<>(Map.of("module", module, "glob", glob)))

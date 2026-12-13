@@ -172,6 +172,12 @@ module dev.goldberry.natives {
     /// Platform and classifier discovery for the separately shipped HTML engine.
     exports dev.goldberry.natives to dev.goldberry.html;
 
+    /// Only native loaders need the executable's private directories and linked symbols.
+    exports dev.goldberry.natives.packaging to
+            dev.goldberry.media,
+            dev.goldberry.vector,
+            dev.goldberry.html;
+
     /// SDL's audio streams for UI sound effects, media playback and microphone capture.
     ///
     /// SDL is already linked in. What crosses is a direct `ByteBuffer` and frame counts.

@@ -18,6 +18,9 @@ decisions.
 
 ## Current development
 
+- **Build verification.** The [December 13 CI checks](verification.md#december-13-ci-and-release-rehearsal)
+  cover Windows test cleanup, the Linux static link and model lifetime
+  in the binding benchmark. Hosted confirmation remains open.
 - **Desktop performance.** Profile Text screen resizing and verify frame
   pacing across desktops. [Resize procedure](verification.md#compare-showcase-resize-traces)
 - **Gradle and IDE tooling.** Qualify the remaining desktops, collect
@@ -27,8 +30,11 @@ decisions.
   [Acceptance criteria](verification.md#gradle-application-and-ide-plugin-acceptance)
 - **Native distributions.** Release jobs assemble four dynamic and three
   static ZIPs with checksums in the plugin. Local Native Image builds can
-  ship libraries beside the executable. Hosted qualification, static
-  executable linking and installers remain open.
+  ship libraries beside the executable or link them into it. The static
+  counter and optional modules passed relocation on Linux x64. Application
+  assets can stay embedded or ship separately. Changing an external
+  stylesheet restages it without relinking. Hosted qualification, runnable
+  distributions and installers remain open.
   [Progress](gradle-plugin-progress.md) ·
   [Acceptance](verification.md#native-distribution-acceptance)
 - **Downstream integration.** The [remaining requests](gaps/goldberry-gaps-plan.md#open-work)

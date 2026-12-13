@@ -3,6 +3,8 @@ package dev.goldberry.html.litehtml;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.lang.foreign.Arena;
+import java.lang.foreign.SymbolLookup;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
@@ -11,9 +13,9 @@ import org.jspecify.annotations.Nullable;
 import dev.goldberry.Goldberry;
 import dev.goldberry.natives.ClassifierJar;
 import dev.goldberry.natives.NativePlatform;
-import dev.goldberry.packaging.NativeDirectory;
+import dev.goldberry.natives.packaging.NativeDirectory;
 
-/// Locates the HTML engine in an explicit or packaged directory, or unpacks the classifier on first use.
+/// Resolves the HTML engine from an override, linked symbols, a private directory or the platform classifier.
 public final class HtmlNativeLibrary {
 
     private static final String LIBRARY_DIRECTORY = "goldberry.html.libdir";
@@ -22,13 +24,16 @@ public final class HtmlNativeLibrary {
 
     private HtmlNativeLibrary() {}
 
-    /// Checks the installed file or classifier resource without loading native code.
+    /// Checks for the engine without loading native code.
     public static boolean isAvailable() {
         try {
             var platform = NativePlatform.current();
             var file = installed(platform);
             if (file != null) {
                 return Files.isRegularFile(file);
+            }
+            if (NativeDirectory.HTML.linked() != null) {
+                return true;
             }
             try (var resource = resource(platform)) {
                 return resource != null;
@@ -39,6 +44,15 @@ public final class HtmlNativeLibrary {
                 | UnsupportedOperationException problem) {
             return false;
         }
+    }
+
+    @SuppressWarnings("restricted")
+    static SymbolLookup symbols(Arena arena) {
+        var linked = NativeDirectory.HTML.linked();
+        if (linked != null && System.getProperty(LIBRARY_DIRECTORY) == null) {
+            return linked;
+        }
+        return SymbolLookup.libraryLookup(library(), arena);
     }
 
     static Path library() {

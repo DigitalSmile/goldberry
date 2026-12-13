@@ -573,9 +573,8 @@ else()
 endif()
 
 include("${CMAKE_CURRENT_LIST_DIR}/../../../../../native/cmake/static_archive.cmake")
-goldberry_static_archive(goldberry_media goldberry-media ${_archives})
-goldberry_static_probe(goldberry_media goldberry-media ${GOLDBERRY_MEDIA_ABI}
-    "${GOLDBERRY_MEDIA_EXPORTED_SYMBOLS}" m pthread ${CMAKE_DL_LIBS})
+goldberry_static_archive(goldberry_media goldberry-media media ${GOLDBERRY_MEDIA_ABI}
+    "${GOLDBERRY_MEDIA_EXPORTED_SYMBOLS}" "m;pthread;${CMAKE_DL_LIBS}" ${_archives})
 
 # ----------------------------------------------------------------------------
 # The layout probe (media_layout.c): compiled against the headers the upstreams

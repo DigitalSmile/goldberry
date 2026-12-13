@@ -41,8 +41,12 @@ public final class HostedTargetTasks {
             task.dependsOn(prepare);
             task.dependsOn((Callable<Object>) () -> {
                 if (!extension.getNativeLinkage().get().equals("embedded")) {
-                    throw new GradleException("goldberryBuildTargets collects single embedded executables. "
-                            + "Use nativeCompile for a local dynamic build.");
+                    throw new GradleException("goldberryBuildTargets requires goldberry.nativeLinkage = 'embedded'. "
+                            + "Use nativeCompile for a local dynamic or static build.");
+                }
+                if (!extension.getResources().getMode().get().equals("embedded")) {
+                    throw new GradleException("goldberryBuildTargets collects only the executable. "
+                            + "Use nativeCompile for external or hybrid resources.");
                 }
                 return local.get() ? nativeCompile : List.of();
             });

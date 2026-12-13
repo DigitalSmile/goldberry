@@ -1,11 +1,16 @@
 package dev.goldberry.kdl;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Objects;
 
 import org.jspecify.annotations.Nullable;
+
+import dev.goldberry.assets.ApplicationResources;
 
 /// Reads [KDL 2.0][spec] markup into [KdlNode]s.
 ///
@@ -73,15 +78,16 @@ public final class KdlParser {
     /// inflates it is a document a designer can edit and a text block in Java is
     /// not — which is most of the point of having markup at all.
     ///
-    /// UTF-8, and a missing resource is an error rather than an empty document:
-    /// a window that inflates nothing renders nothing, with no clue why.
+    /// Reads UTF-8 through [ApplicationResources], including markup shipped
+    /// beside a native executable.
     ///
     /// @throws IllegalStateException if the resource is not on the module path
+    /// @throws UncheckedIOException if the document or its packaged file cannot be read
     /// @throws KdlSyntaxException if it does not parse, with the position in it
     public static List<KdlNode> resource(Class<?> owner, String name) {
-        java.util.Objects.requireNonNull(owner, "owner");
-        java.util.Objects.requireNonNull(name, "name");
-        try (var in = owner.getResourceAsStream(name)) {
+        Objects.requireNonNull(owner, "owner");
+        Objects.requireNonNull(name, "name");
+        try (var in = ApplicationResources.open(owner, name)) {
             if (in == null) {
                 throw new IllegalStateException("no markup resource \"" + name + "\" beside " + owner.getName()
                         + ". Either it is missing from src/main/resources/"
@@ -93,9 +99,9 @@ public final class KdlParser {
                                         + owner.getPackageName() + ";` to its module-info"
                                 : "it is not on the module path"));
             }
-            return parse(new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8));
-        } catch (java.io.IOException e) {
-            throw new java.io.UncheckedIOException("could not read " + name, e);
+            return parse(new String(in.readAllBytes(), StandardCharsets.UTF_8));
+        } catch (IOException e) {
+            throw new UncheckedIOException("could not read " + name + ": " + e.getMessage(), e);
         }
     }
 

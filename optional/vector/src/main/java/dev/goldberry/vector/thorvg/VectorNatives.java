@@ -2,6 +2,7 @@ package dev.goldberry.vector.thorvg;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.StringReader;
 import java.io.UncheckedIOException;
 import java.lang.foreign.Arena;
 import java.lang.foreign.SymbolLookup;
@@ -17,7 +18,7 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
 import dev.goldberry.log.Logs;
-import dev.goldberry.packaging.NativeDirectory;
+import dev.goldberry.natives.packaging.NativeDirectory;
 import dev.goldberry.vector.thorvg.calls.CanvasCalls;
 import dev.goldberry.vector.thorvg.calls.EngineCalls;
 import dev.goldberry.vector.thorvg.calls.PictureCalls;
@@ -29,10 +30,11 @@ import dev.goldberry.vector.thorvg.library.VectorPlatform;
 /// Finds, loads and checks `libgoldberry-vector`, once per process.
 ///
 /// The directory `-Dgoldberry.vector.libdir` names takes precedence over
-/// a dynamically packaged executable's private Vector directory. Other builds
+/// packaged libraries. Static executables supply their own symbols and build
+/// properties. Dynamic builds use a private Vector directory. Other builds
 /// unpack goldberry-vector's `natives-<target>` jar on the class path into
-/// a temporary directory deleted on exit. Before anything
-/// is bound, `vector.properties` beside it and the library itself must both
+/// a temporary directory deleted on exit. Before drawing,
+/// `vector.properties` and the library itself must both
 /// say the ABI these bindings are written against. A library that is missing
 /// or wrong is not an exception here: it is a reason, which
 /// `VectorCapabilities` reports and a draw raises.
@@ -88,6 +90,11 @@ public final class VectorNatives {
         }
         var directory = NativeDirectory.VECTOR.directory(System.getProperty(LIBRARY_DIRECTORY_PROPERTY));
         if (directory == null) {
+            var linked = NativeDirectory.VECTOR.linked();
+            if (linked != null) {
+                var parent = Objects.requireNonNull(NativeDirectory.executable().getParent());
+                return load(parent, platform, linked, NativeDirectory.VECTOR.layout());
+            }
             var unpacked = unpack(platform);
             if (unpacked == null) {
                 return new State.Unavailable("no vector natives for " + platform.target()
@@ -114,14 +121,21 @@ public final class VectorNatives {
     ///
     /// Package-private for the tests, which point it at the superbuild's output
     /// and at directories that are wrong in chosen ways.
-    @SuppressWarnings("restricted")
     static State load(Path directory, VectorPlatform platform) {
+        return load(directory, platform, null, null);
+    }
+
+    @SuppressWarnings("restricted")
+    static State load(
+            Path directory, VectorPlatform platform, @Nullable SymbolLookup lookup, @Nullable String embedded) {
         var propertiesFile = directory.resolve(BuildProperties.FILE_NAME);
-        if (!Files.isRegularFile(propertiesFile)) {
+        if (embedded == null && !Files.isRegularFile(propertiesFile)) {
             return new State.Unavailable("no " + BuildProperties.FILE_NAME + " in " + directory);
         }
         BuildProperties build;
-        try (var reader = Files.newBufferedReader(propertiesFile, StandardCharsets.UTF_8)) {
+        try (var reader = embedded == null
+                ? Files.newBufferedReader(propertiesFile, StandardCharsets.UTF_8)
+                : new StringReader(embedded)) {
             build = BuildProperties.parse(reader);
         } catch (IOException | IllegalArgumentException e) {
             return new State.Unavailable("unreadable " + propertiesFile + ": " + reason(e));
@@ -136,14 +150,15 @@ public final class VectorNatives {
         }
 
         var file = directory.resolve(platform.fileName());
-        if (!Files.isRegularFile(file)) {
-            return new State.Unavailable("no " + file.getFileName() + " in " + directory);
-        }
-        SymbolLookup lookup;
-        try {
-            lookup = SymbolLookup.libraryLookup(file, Arena.global());
-        } catch (IllegalArgumentException e) {
-            return new State.Unavailable(file + " would not load: " + reason(e));
+        if (lookup == null) {
+            if (!Files.isRegularFile(file)) {
+                return new State.Unavailable("no " + file.getFileName() + " in " + directory);
+            }
+            try {
+                lookup = SymbolLookup.libraryLookup(file, Arena.global());
+            } catch (IllegalArgumentException e) {
+                return new State.Unavailable(file + " would not load: " + reason(e));
+            }
         }
 
         try {

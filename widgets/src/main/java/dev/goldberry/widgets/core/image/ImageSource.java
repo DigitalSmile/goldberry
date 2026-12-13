@@ -12,6 +12,7 @@ import java.util.function.Supplier;
 
 import org.jspecify.annotations.Nullable;
 
+import dev.goldberry.assets.ApplicationResources;
 import dev.goldberry.image.Image;
 import dev.goldberry.image.ImageAddress;
 import dev.goldberry.image.internal.ResourceKeys;
@@ -192,8 +193,8 @@ public sealed interface ImageSource {
         @Override
         public Image load() {
             try (var in = anchor != null
-                    ? anchor.getResourceAsStream(name)
-                    : Objects.requireNonNull(loader).getResourceAsStream(name)) {
+                    ? ApplicationResources.open(anchor, name, () -> anchor.getResourceAsStream(name))
+                    : ApplicationResources.open(Objects.requireNonNull(loader), name)) {
                 if (in == null) {
                     throw new UncheckedIOException(new IOException(absent()));
                 }

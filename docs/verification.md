@@ -164,6 +164,95 @@ rewrites class files in place. The Showcase lane also loads the libraries
 and presents 300 frames during a resize in the GraalVM native image.
 [CI diagnostics](testing.md#windows-ci-diagnostics)
 
+### December 13 CI and release rehearsal
+
+Reviewed the failed jobs and public check annotations for `1b645898`
+on 2026-12-13. The release was a manual rehearsal. No tag, remote
+publication or version bump was involved.
+
+- [Snapshot on Windows](https://github.com/DigitalSmile/goldberry/actions/runs/49146066359/job/151181905750)
+  and [Release on Windows](https://github.com/DigitalSmile/goldberry/actions/runs/49148124922/job/151188502352)
+  both failed during JUnit teardown of the offline archive test. The
+  TestKit daemon still held its home open. The fixture now puts only
+  the archive cache inside the temporary project. It still checks a
+  miss followed by verified offline reuse with the task outputs removed.
+- The [x64](https://github.com/DigitalSmile/goldberry/actions/runs/49148124922/job/151188502227)
+  and [AArch64](https://github.com/DigitalSmile/goldberry/actions/runs/49148124922/job/151188502096)
+  Linux release probes could not resolve `shm_open` and `shm_unlink`.
+  Both layout jobs subsequently lacked their native artifacts. The probe,
+  ZIP manifest and host linker now include `rt` on Linux. Compiled the
+  pinned AsmJit `virt_mem.cpp`, `string.cpp` and `os_utils.cpp` in
+  `quay.io/pypa/manylinux_2_28_x86_64` with GCC 14.2. Linking the objects
+  with `-lm -lpthread -ldl` reproduced both errors. Adding `-lrt` linked
+  and ran, and `readelf -d` confirmed `librt.so.1`. The host Release
+  build passed `cmake --build <build> --target goldberry_static_probe
+  goldberry-webview_static_probe`.
+- Repeated the complete x64 core build in the same manylinux image with
+  the workflow's desktop dependencies, cached pinned sources and the
+  pinned PipeWire download. Configured Ninja with
+  `-DCMAKE_BUILD_TYPE=Release -DGOLDBERRY_STATIC_ARCHIVES=ON
+  -DGOLDBERRY_TARGET_ID=linux-x64`. Both `cmake --build <build> --target
+  install` and the standalone `goldberry_static_probe` passed. The probe
+  linked `librt.so.1`. The highest GLIBC symbol version in the installed
+  shared library was 2.27.
+- The [Nightly benchmark](https://github.com/DigitalSmile/goldberry/actions/runs/49146905520/job/151184647839)
+  let the models behind its observables be collected. An isolated
+  Temurin 25.0.5.1 run with `-Xms32m -Xmx32m -XX:+UseSerialGC` reproduced
+  the failed read. With the owners retained, all three affected methods
+  and the value checks outside their timed loops passed. All nine cases
+  in `:example:benchmark --tests '*BindingBenchmark*' --rerun` passed.
+
+Local verification used Linux x64, JDK 25 and Gradle 9.9.3 with
+`--offline -Pgoldberry.skipNative=true`.
+
+- Ran the [release rehearsal](releasing.md#rehearsing-locally) with
+  `publishToMavenLocal -Dmaven.repo.local=<temporary-directory>`,
+  `:native:gradle-plugin:nativeReleaseArchives`, `checkLicenses
+  -Pgoldberry.releaseCheck=true` and `:native:libgoldberry:checkPinnedRefs`.
+  The Linux x64 inputs were local builds. Other targets included
+  fixtures. All seven ZIPs passed `sha256sum --check --strict SHA256SUMS`.
+  The staged plugin contained the same manifest, and both Linux static
+  ZIPs listed `rt`. All 29 licence disclosures passed.
+- Ran `:native:gradle-plugin:test --rerun :native:gradle-plugin:check
+  :native:gradle-plugin:javadoc` with the five artifact directories,
+  `goldberry.consumer.repository` and `goldberry.consumer.portableRepository`
+  set to that repository, plus `-Pgoldberry.consumer.offline=true` and
+  a read-only dependency cache. All 130 enabled tests passed, including
+  the offline cache test, both markers, the release archives and all
+  three portable distribution tests. The embedded native rebuild test
+  remained skipped. The release job's 20 SVG tests and all 457 included
+  build tests passed.
+- The first complete local build found two `BoundaryTest` violations
+  in the new static lookup. Moved the lookup, path handling and tests
+  from Common to `dev.goldberry.natives.packaging` with qualified access
+  for Media, Vector and HTML. Kept the architecture rules unchanged.
+  The running build still had the previous native JAR for optional module
+  Javadoc. Its GPU suite had no display and the local Media and Vector
+  installs predated the pinned builds. Rebuilt the JARs, supplied the
+  current library directories and used offscreen SDL with lavapipe.
+  All seven boundary checks passed. The static counter built with the new
+  module layout and passed its smoke check again after relocation.
+- Use `cmake --build build/litehtml-probe` to refresh the test-only
+  `libgoldberry_litehtml_probe.so`. Passing the production adapter to
+  `-Dgoldberry.litehtml.probe.library` left the experimental entry points
+  missing. Run the module-path launch and build sequentially. Overlapping
+  Gradle invocations in the same checkout temporarily removed the widget
+  classes during downstream test compilation. The separate module-path
+  launch painted three Showcase frames. The sequential build passed the
+  affected compilers, all 495 HTML tests and all 317 enabled Vector tests.
+- With default lavapipe filtering, ten Media GPU cases reproduced the
+  [known three-level channel difference](#media-gpu-parity-on-linux).
+  All 19 passed with the reference sampler. No shader or comparison
+  tolerance changed. Repeated `build checkLicenses :build-logic:test
+  publishToMavenLocal :native:gradle-plugin:nativeReleaseArchives` with
+  the rehearsal inputs, `-Dgoldberry.gpu.videoDriver=offscreen` and the
+  current platform, Media, Vector, HTML and probe libraries. The build
+  and local publication passed. Markdown verification runs separately
+  on the proposed commit tree.
+
+Hosted Windows, Linux AArch64 and the complete GitHub Actions chain
+need another run on the corrected revision.
+
 ### Static analysis
 
 - `BoundaryTest` and `DeterminismTest` exercise package boundaries and the
@@ -458,6 +547,142 @@ fixture with optional libraries. Keep the [existing plugin checks](#gradle-appli
    Inject fake credentials in arguments, URLs, split streams and exceptions.
    Check every destination for leaks and plain logs for terminal escapes.
 
+**Application resource placement, 2026-12-13.** Linux x64, Temurin 25.0.5.1,
+Gradle 9.9.3 and GraalVM CE 25.4.4.1.1, working tree based on `1b645898`
+including the static host changes below.
+[Progress](gradle-plugin-progress.md) ·
+[Consumer settings](snapshot/goldberry-gradle-plugin.md#choose-where-application-resources-live)
+
+- Ran `:native:gradle-plugin:test --tests '*NativeResource*' --tests
+  '*ResourcePlacement*' --tests '*NativeArchiveResolutionTest'` offline
+  with `-Pgoldberry.skipNative=true`. TestKit used a substitute compiler
+  in both Gradle DSLs. Switching from hybrid to external and back to
+  embedded removed stale files. Changing external bytes reused
+  configuration and skipped compilation. Changing embedded markup
+  required a new image. Checked classifier resources, module metadata,
+  unsafe JAR paths and deterministic filtered JARs.
+- Extended the standalone Groovy counter outside the checkout with an
+  external stylesheet importing an embedded sheet that imports another
+  external sheet. Loaded a relative font, an image by both owner and
+  loader, a properties file and embedded KDL. A different module could
+  not read the application's external data. Used static linkage and
+  `nativeRun --args=--smoke --offline --configuration-cache
+  -Pgoldberry.nativeArchives=.` with the plugin's bundled checksums.
+  The generated metadata retained only the embedded sheet and KDL.
+- Changed the external source background from `#123456` to `#654321`,
+  then repeated with `--args="-Dcounter.color=654321 --smoke"` to check
+  the painted pixel. Gradle restaged five files. `nativeCompile` and the
+  metadata task stayed up to date. `sha256sum --check` confirmed identical
+  executable, filtered JAR and path index.
+- Copied the executable and `resources/` to a path containing spaces.
+  Launched from `/` with `TMPDIR=/dev/null` and `-Djava.io.tmpdir=/dev/null`.
+  A direct change to the relocated CSS painted `#abcdef`. An unlisted
+  sibling could not replace the embedded KDL. Removing the imported
+  stylesheet or replacing it with a symlink outside the resource root
+  failed with the module, logical path and resource directory.
+- Staged the plugin and toolkit with `publishToMavenLocal` in an isolated
+  repository. Used the Kotlin fixture with dynamic linkage and external
+  resources. Ran `run --args=--smoke test nativeRun --args=--smoke
+  --offline --configuration-cache --build-cache` with the local version,
+  repository and archive directory. JVM and native runs passed. Both
+  CSS and KDL were absent from the image JAR and generated metadata.
+  Moved the executable, libraries and resources together and ran from
+  `/` with the temporary directory disabled. After moving aside the
+  original resource directory, the same Gradle command restored it
+  from cache byte for byte. The executable checksum stayed the same.
+- Repeated `:native:gradle-plugin:test --rerun :native:gradle-plugin:check
+  :native:gradle-plugin:javadoc` with the five archive inputs and the
+  [isolated consumer repository](releasing.md#rehearsing-locally).
+  127 tests passed, including both markers, retained `META-INF` resources,
+  a Unix executable named `resources` and refusal to collect a partial
+  distribution. The three portable distribution tests and separate
+  embedded native rebuild test remained skipped.
+- `:core:test` with the application resource, CSS import and URL, font
+  and encapsulated resource filters, `:widgets:test --tests '*ImageCacheTest'`
+  and `:optional:vector:test --tests '*SvgSourceTest'` passed all 110
+  cases with local libraries. After formatting, the three modules'
+  `spotlessCheck`, Javadoc, `:build-logic:test --rerun` (457 tests),
+  `checkMarkdown` and `:native:libgoldberry:checkPinnedRefs` passed.
+  The [module-path launch](#build-and-test-selection) painted three
+  Showcase frames with the dummy video driver.
+
+Remaining checks include the full linkage and placement matrix on each
+desktop, signed packages and hosted collection of resource directories.
+
+**Static host linkage, 2026-12-13.** Linux x64, Temurin 25.0.5.1,
+Gradle 9.9.3, GraalVM CE 25.4.4.1.1 and GCC 15.2, working tree based on
+`1b645898`. [Progress](gradle-plugin-progress.md) ·
+[Consumer settings](snapshot/goldberry-gradle-plugin.md#link-goldberry-into-the-executable)
+
+- Rebuilt the five Release archives with `GOLDBERRY_STATIC_ARCHIVES=ON`
+  and the local source caches. Ran `cmake --build <core-build> --target
+  goldberry_static_probe goldberry-webview_static_probe` and
+  `cmake --build <module-build>` for Media, Vector and HTML. All five
+  probes resolved their tables, rejected a missing name and called their
+  ABI functions. A separate combined link checked 579 addresses against
+  direct references, including `FLAC__VENDOR_STRING`. A deliberately wrong
+  ABI failed a small CMake fixture. No shared library exported a lookup
+  function.
+- Repeated the [local ZIP rehearsal](releasing.md#rehearsing-locally)
+  with these archives. The Linux x64 inputs were real. Other targets
+  included fixture files. Ran `./gradlew --offline -Pgoldberry.skipNative=true
+  :native:gradle-plugin:test --rerun :native:gradle-plugin:check
+  :native:gradle-plugin:javadoc` with all five artifact directories.
+  95 plugin tests passed, including the ZIP matrix, TestKit host archive
+  selection, Windows static rejection and build events. The run skipped
+  12 conditional consumer tests.
+- In separate Groovy builds outside the checkout, ran `nativeRun --args=--smoke
+  --offline --configuration-cache -Pgoldberry.nativeArchives=.` with
+  `nativeLinkage = "static"`, `-Ob` and the plugin's bundled checksum.
+  The [counter](../native/gradle-plugin/src/test/fixtures/counter/README.md)
+  painted CSS and invoked its KDL action. Repeating the command reused
+  configuration and left `nativeCompile` up to date. Its metadata listed
+  only the application CSS and KDL. A second module used test-only
+  `--add-exports` to inspect the loaders. It exercised the Media and Vector
+  ABIs, the `kYuvI601Constants` data symbol and litehtml layout.
+- Copied each executable alone to a path containing spaces. Ran from `/`
+  with `TMPDIR=/dev/null` and `-Djava.io.tmpdir=/dev/null`. Both passed.
+  Invalid explicit overrides took precedence. `readelf -d` showed no
+  Goldberry, GTK or WebKit dependencies. `nm -D` found no Goldberry
+  symbols. `strace -f -e trace=file` showed no file creation, Goldberry
+  shared library opens or reads of external layout files. The compiler
+  events reported 50,858,472 bytes for the counter and 47,385,064 bytes
+  for the optional probe.
+- Rebuilt the optional probe to check `Webview.isAvailable()` after
+  relocation. Placing the shared shim beside the executable left WebView
+  disabled. An explicit missing path also returned false. Passing
+  `-Dgoldberry.webview.library=<absolute-path>` to the same shim loaded
+  it and passed the ABI check. This did not open a browser window.
+- Staged the plugin, weaver, BOM, umbrella, Common, natives, core and
+  widgets in an isolated Maven repository with `publishToMavenLocal` and
+  `-Dmaven.repo.local=<temporary-directory>`. Copied the Kotlin counter
+  fixture to a path containing spaces and set `nativeLinkage = "static"`.
+  Ran `run --args=--smoke test nativeRun --args=--smoke --offline
+  --configuration-cache -Pgoldberry.version=2026.4-SNAPSHOT
+  -Pgoldberry.repository=<temporary-directory> -Pgoldberry.nativeArchives=<zip-directory>
+  -Pgoldberry.targets=windows-x64`. Both JVM and native launches used
+  Linux x64. The relocated Kotlin executable also passed.
+- Repeated the plugin checks with the same archive inputs,
+  `-Pgoldberry.consumer.repository=<temporary-directory>` and
+  `-Pgoldberry.consumer.offline=true`. Supplied a read-only copy of the
+  dependency cache via `GRADLE_RO_DEP_CACHE` for the isolated builds.
+  108 cases passed, including the Groovy and Kotlin counter launches
+  and both plugin markers. Three portable distribution cases and the
+  separate embedded native rebuild case were skipped.
+- Ran `:common:test` and focused `:native:libgoldberry:test`,
+  `:optional:html:test`, `:optional:media:test` and `:optional:vector:test`
+  with the local shared libraries and
+  `-Dgoldberry.litehtml.probe.library=<libgoldberry_litehtml.so>`.
+  All 92 cases passed. After Spotless formatting, the five modules'
+  `spotlessCheck`, `:native:libgoldberry:checkPinnedRefs`,
+  `:build-logic:test --rerun` (457 tests) and `checkMarkdown` passed.
+  The [module-path launch](#build-and-test-selection) painted three
+  Showcase frames on the CPU with SDL's dummy driver.
+
+Linux AArch64, macOS AArch64, the hosted archive matrix, the standalone
+Showcase image and a live WebView page remain open. Windows static builds
+require an MSVC-compatible dependency chain.
+
 **Release production and dynamic linkage, 2026-12-13.** Linux x64,
 Temurin 25.0.5.1, Gradle 9.9.3 and GraalVM CE 25.4.4.1.1, working
 tree based on `adf780ce`. [Progress](gradle-plugin-progress.md) ·
@@ -522,7 +747,7 @@ tree based on `adf780ce`. [Progress](gradle-plugin-progress.md) ·
 The hosted rehearsal, public release and relocated non-Linux executables
 remain open. Windows static output requires an MSVC-compatible dependency
 chain. The static archive checks exercise a native linker and ABI calls.
-Static Native Image builds remain open.
+The static host check above covers Native Image on Linux x64.
 
 **Release downloads and offline resolution, 2026-12-13.** Linux x64,
 Temurin 25.0.5.1 and Gradle 9.9.3, working tree based on `adf780ce`.

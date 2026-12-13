@@ -16,6 +16,7 @@ import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
+import dev.goldberry.assets.ApplicationResources;
 import dev.goldberry.css.cascade.CascadeLayer;
 import dev.goldberry.css.parse.CssParser;
 import dev.goldberry.css.parse.CssSyntaxException;
@@ -179,16 +180,15 @@ public record Stylesheet(
     /// Stylesheet.resource(CascadeLayer.APPLICATION, MyApp.class, "app.css")
     /// ```
     ///
-    /// UTF-8, because every file in this toolkit is.
+    /// Reads UTF-8 through [ApplicationResources]. Each `@import` resolves
+    /// beside its importing sheet, including across embedded and external files.
     ///
     /// The toolkit's module does the reading, so on the module path the package
     /// holding the file must be opened to `dev.goldberry.core`. [#stream] reads
     /// it with the application's own access and needs no `opens`.
     ///
-    /// @throws IllegalStateException if the resource is not on the module path,
-    ///         which for a file that ships inside a jar is a build problem rather
-    ///         than a runtime one — and a silent empty stylesheet would be a
-    ///         window that renders unstyled with no error at all
+    /// @throws IllegalStateException if the resource is not on the module path
+    /// @throws UncheckedIOException if the stylesheet or an imported file cannot be read
     public static Stylesheet resource(CascadeLayer layer, Class<?> owner, String name) {
         return resource(layer, owner, name, defaultMode(layer));
     }
@@ -289,10 +289,10 @@ public record Stylesheet(
     /// The text of the resource `name` beside `owner`, or null when there is
     /// none.
     private static @Nullable String read(Class<?> owner, String name) {
-        try (var in = owner.getResourceAsStream(name)) {
+        try (var in = ApplicationResources.open(owner, name)) {
             return in == null ? null : new String(in.readAllBytes(), StandardCharsets.UTF_8);
         } catch (IOException e) {
-            throw new UncheckedIOException("could not read " + name, e);
+            throw new UncheckedIOException("could not read " + name + ": " + e.getMessage(), e);
         }
     }
 

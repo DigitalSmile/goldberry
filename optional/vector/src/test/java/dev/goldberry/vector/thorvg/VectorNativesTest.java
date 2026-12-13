@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Optional;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -32,6 +33,16 @@ class VectorNativesTest {
 
     private static String reason(VectorNatives.State state) {
         return assertInstanceOf(VectorNatives.State.Unavailable.class, state).reason();
+    }
+
+    @Test
+    @DisplayName("checks the linked build target before binding symbols without any companion files")
+    void linkedBuild(@TempDir Path directory) {
+        var wrongTarget = VectorNatives.load(directory, PLATFORM, _ -> Optional.empty(), properties(1, "other"));
+        assertTrue(reason(wrongTarget).contains("for other"));
+        var missingSymbol = VectorNatives.load(
+                directory, PLATFORM, _ -> Optional.empty(), properties(VectorLibrary.ABI, PLATFORM.target()));
+        assertTrue(reason(missingSymbol).contains("goldberry_vector_abi"));
     }
 
     @Nested

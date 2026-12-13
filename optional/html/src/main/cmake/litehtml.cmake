@@ -59,8 +59,7 @@ if(DEFINED export_file)
 endif()
 
 include("${CMAKE_CURRENT_LIST_DIR}/../../../../../native/cmake/static_archive.cmake")
-goldberry_static_archive(${adapter} ${adapter} litehtml gumbo)
-goldberry_static_probe(${adapter} ${adapter} 1 "${exports}")
+goldberry_static_archive(${adapter} ${adapter} html 1 "${exports}" "" litehtml gumbo)
 
 install(TARGETS ${adapter}
     LIBRARY DESTINATION lib COMPONENT litehtml_adapter

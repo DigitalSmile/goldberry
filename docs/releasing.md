@@ -86,9 +86,14 @@ in both repository blocks. [Publication milestone](gradle-plugin-plan.md#publish
 
 The [Publish workflow](../.github/workflows/publish.yml) requests static
 builds on release tags and release rehearsals. The native jobs use the
-same objects as the shared libraries. They merge the static dependencies,
-link a probe and check the ABI before uploading each archive separately.
+same objects as the shared libraries. They merge the static dependencies
+and a private lookup table, link a probe, resolve each export including
+data, check a missing name and call the ABI function through the table
+before uploading each archive separately.
 The existing classifier JARs continue to contain shared libraries.
+When changing system dependencies, update the probe, ZIP manifest and
+Native Image linker together. Run the Linux probe on glibc 2.28. A
+newer host can resolve calls that still need `-lrt` on the release runner.
 
 | Target | Dynamic | Static |
 |---|---|---|

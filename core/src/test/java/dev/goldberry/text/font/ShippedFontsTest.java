@@ -138,6 +138,17 @@ class ShippedFontsTest {
 
             assertThrows(UncheckedIOException.class, () -> source.bytes().get());
         }
+
+        @Test
+        @DisplayName("a missing stylesheet font names its anchored address at validation and read time")
+        void missingAddress() {
+            var address = "classpath:/fonts/missing.ttf";
+            var source = FontSource.address("Forum", 400, Style.UPRIGHT, address);
+            assertTrue(source.problem().orElseThrow().contains(address));
+            var failure = assertThrows(
+                    UncheckedIOException.class, () -> source.bytes().get());
+            assertTrue(failure.getMessage().contains(address));
+        }
     }
 
     @Nested

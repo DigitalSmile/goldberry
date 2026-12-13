@@ -1,8 +1,12 @@
 package dev.goldberry.gradle.weave;
 
+import org.gradle.api.Action;
 import org.gradle.api.file.DirectoryProperty;
 import org.gradle.api.provider.ListProperty;
 import org.gradle.api.provider.Property;
+import org.gradle.api.tasks.Nested;
+
+import dev.goldberry.gradle.application.nativeimage.NativeResourceOptions;
 
 /// Configures Goldberry weaving through the `goldberry` block.
 ///
@@ -34,11 +38,21 @@ public abstract class GoldberryWeaveExtension {
     public abstract ListProperty<String> getNativeImageArgs();
 
     /// Host native builds embed the classifier libraries by default (`embedded`).
-    /// Set `dynamic` to install verified libraries beside the executable instead.
+    /// Set `dynamic` to install verified libraries beside the executable or
+    /// `static` to link verified archives into the executable on Linux and macOS.
     public abstract Property<String> getNativeLinkage();
 
     /// Extra resource globs for the application module in a native image.
     public abstract ListProperty<String> getNativeResources();
+
+    /// Placement of application assets for the host executable.
+    @Nested
+    public abstract NativeResourceOptions getResources();
+
+    /// Configures application resource placement independently of native linkage.
+    public void resources(Action<? super NativeResourceOptions> configure) {
+        configure.execute(getResources());
+    }
 
     /// The GitHub `owner/repository` that hosts the native build workflow.
     public abstract Property<String> getGithubRepository();

@@ -26,6 +26,7 @@ import org.gradle.api.tasks.TaskAction;
 import org.gradle.api.tasks.options.Option;
 
 import dev.goldberry.gradle.application.progress.BuildProgress;
+import dev.goldberry.gradle.weave.GoldberryWeaveExtension;
 
 /// Verifies a local or downloaded release archive and stages the application's native modules.
 @CacheableTask
@@ -43,7 +44,14 @@ public abstract class ResolveNativeLibraries extends DefaultTask {
         var path = host ? "goldberry/host-libraries/" : "goldberry/native-libraries/";
         return project.getTasks().register(taskName, ResolveNativeLibraries.class, task -> {
             if (host) {
-                task.getLinkage().set("dynamic");
+                var mode = project.getExtensions().getByType(GoldberryWeaveExtension.class).getNativeLinkage();
+                task.getLinkage().set(target.zip(mode, (id, linkage) -> {
+                    if (id.equals("windows-x64") && linkage.equals("static")) {
+                        throw new GradleException("Static Goldberry linkage on windows-x64 needs MSVC-compatible "
+                                + "archives. Set goldberry.nativeLinkage to 'embedded' or 'dynamic'.");
+                    }
+                    return linkage;
+                }));
                 task.getLinkage().disallowChanges();
             } else {
                 task.setGroup("distribution");

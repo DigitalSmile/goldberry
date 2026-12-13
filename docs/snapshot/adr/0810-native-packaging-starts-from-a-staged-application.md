@@ -22,10 +22,43 @@ generate a private table of native addresses from each module's export list.
 The Java bindings can use the same foreign function descriptors without
 depending on the executable's dynamic exports.
 
+Compile the table into the merged archive alongside the code it names.
+Give each selected module a small `@CFunction` bridge compiled by the
+image builder's JDK. This keeps GraalVM off the toolkit's JVM dependency
+graph. Capture the bridges and layout text at image build time. Resolve
+each address in the running process so relocation remains safe. Continue
+to check ABI versions and layouts before using the bindings.
+The native bindings module owns the lookup and its temporary memory.
+Export it only to the three optional native loaders so the common module
+and toolkit stay independent of foreign memory.
+
+Keep the archive probe, release manifest and application linker aligned
+with the oldest supported system libraries. A merged archive retains
+references to platform functions. On the Linux glibc 2.28 baseline, for
+example, AsmJit's shared memory calls require an explicit link to `librt`.
+
+Keep WebView separate from the static host link. Linking its Linux shim
+would require GTK and WebKit at process startup, even for applications
+that never open a page. An explicit shared shim can still be supplied at
+launch. Do not search beside a static executable for unrequested code.
+
 Choose application resource placement separately. Derive launch, smoke tests,
 portable archives and installers from the staged layout. Finish layout changes
 before signing. Verify the final deliverable. Give the CLI and IDE the same
 per-step events and verified artifact paths.
+
+Split the woven application JAR only for external and hybrid placement.
+Stage selected files with their JAR paths. Give the compiler a deterministic
+JAR of the remaining entries and a list of external names owned by the
+application module. Keep the complete JAR for tracing. Changing an external
+file's contents should leave both compiler inputs unchanged. A new path
+requires an image rebuild so adding files beside an installed application
+cannot override embedded resources.
+
+Resolve external files relative to the executable at runtime. Preserve
+the original module or loader when resolving imports and opening assets.
+Check real paths before opening files. An indexed file that goes missing
+is a packaging error and must identify its origin.
 
 Place the checksum manifest inside the plugin JAR signed for Maven Central.
 Check that copy against the production ZIPs before publication. Local

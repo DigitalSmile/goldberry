@@ -45,11 +45,4 @@ module dev.goldberry.common {
     /// copied. The bridges that call it are in `:natives`; what is here is the
     /// destination and the naming convention alone.
     exports dev.goldberry.log.bridge;
-
-    /// Only library loaders need the executable's private installation layout.
-    exports dev.goldberry.packaging to
-            dev.goldberry.natives,
-            dev.goldberry.media,
-            dev.goldberry.vector,
-            dev.goldberry.html;
 }

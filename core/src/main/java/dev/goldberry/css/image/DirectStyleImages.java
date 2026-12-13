@@ -8,6 +8,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 
 import dev.goldberry.Goldberry;
+import dev.goldberry.assets.ApplicationResources;
 import dev.goldberry.image.Image;
 import dev.goldberry.image.ImageAddress;
 import dev.goldberry.image.internal.ResourceKeys;
@@ -79,7 +80,7 @@ final class DirectStyleImages implements StyleImages {
         }
         var name = path.substring(SCHEME.length());
         name = name.startsWith("/") ? name.substring(1) : name;
-        try (var in = loader.getResourceAsStream(name)) {
+        try (var in = ApplicationResources.open(loader, name)) {
             if (in == null) {
                 throw new UncheckedIOException(new IOException("no image resource \"" + name + "\""));
             }

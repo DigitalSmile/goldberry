@@ -19,6 +19,7 @@ import org.gradle.api.provider.ListProperty;
 import org.gradle.api.provider.Property;
 import org.gradle.api.tasks.Input;
 import org.gradle.api.tasks.InputDirectory;
+import org.gradle.api.tasks.InputFile;
 import org.gradle.api.tasks.InputFiles;
 import org.gradle.api.tasks.Internal;
 import org.gradle.api.tasks.Optional;
@@ -31,8 +32,9 @@ import org.gradle.process.ExecOperations;
 import org.gradle.work.DisableCachingByDefault;
 
 import dev.goldberry.gradle.application.archive.ArchiveFiles;
+import dev.goldberry.gradle.application.progress.BuildProgress;
 
-/// Builds an executable with the host's embedded or adjacent native libraries.
+/// Builds an executable with the host's embedded, adjacent or statically linked libraries.
 @DisableCachingByDefault(because = "Native Image uses the host toolchain and linker")
 public abstract class NativeCompile extends DefaultTask {
     private static final String METADATA_DIRECTORIES = "-H:ConfigurationFileDirectories=";
@@ -53,6 +55,18 @@ public abstract class NativeCompile extends DefaultTask {
     @PathSensitive(PathSensitivity.RELATIVE)
     public abstract DirectoryProperty getDynamicLibraries();
 
+    /// Verified link inputs and layout tables. Only present in a static build.
+    @Optional
+    @InputDirectory
+    @PathSensitive(PathSensitivity.RELATIVE)
+    public abstract DirectoryProperty getStaticLibraries();
+
+    @Input
+    public abstract Property<String> getTarget();
+
+    @Internal
+    public abstract DirectoryProperty getLogsRoot();
+
     @Input
     public abstract Property<String> getModuleName();
 
@@ -72,6 +86,12 @@ public abstract class NativeCompile extends DefaultTask {
     @PathSensitive(PathSensitivity.RELATIVE)
     public abstract DirectoryProperty getGeneratedMetadata();
 
+    /// Only the owner and logical paths affect the executable. Staged bytes can change independently.
+    @Optional
+    @InputFile
+    @PathSensitive(PathSensitivity.NONE)
+    public abstract RegularFileProperty getResourceIndex();
+
     @InputFiles
     @PathSensitive(PathSensitivity.RELATIVE)
     public abstract ConfigurableFileCollection getExplicitMetadata();
@@ -89,7 +109,7 @@ public abstract class NativeCompile extends DefaultTask {
     @OutputFile
     public abstract RegularFileProperty getExecutable();
 
-    /// The private library directory owned by this task, cleared when switching to embedded mode.
+    /// The private library directory owned by this task, cleared when leaving dynamic mode.
     @OutputDirectory
     public abstract DirectoryProperty getLibraryOutput();
 
@@ -112,21 +132,44 @@ public abstract class NativeCompile extends DefaultTask {
 
     @TaskAction
     public void compile() throws IOException {
+        var logs = getLogsRoot().get().getAsFile().toPath();
+        try (var progress = new BuildProgress(logs, getTarget().get(), getPath(), getLogger(), BuildProgress.Step.COMPILE)) {
+            buildExecutable();
+            progress.executable(Files.size(getExecutable().get().getAsFile().toPath()));
+        }
+    }
+
+    private void buildExecutable() throws IOException {
         var compiler = GraalVm.nativeImage(getGraalvmHome().get().getAsFile(), getWindows().get());
         var output = getExecutable().get().getAsFile().toPath();
         Files.createDirectories(output.getParent());
         Files.deleteIfExists(output);
         var args = new ArrayList<>(GraalVm.moduleArguments(getModulePath(), getModuleName().get(), getMainClass().get()));
         var dynamic = getDynamicLibraries().isPresent();
-        if (!dynamic) {
+        var linked = getStaticLibraries().isPresent();
+        if (!dynamic && !linked) {
             args.addAll(List.of("-cp", getNativeClassifiers().getAsPath()));
         }
         args.addAll(getNativeAccessArguments().get());
         args.addAll(getCompilerArguments().get());
+        if (getResourceIndex().isPresent()) {
+            args.add("-Dgoldberry.externalResources=" + getResourceIndex().get().getAsFile());
+            args.add("--initialize-at-build-time=dev.goldberry.assets.ApplicationResources");
+        }
         ArchiveFiles.removeOutput(getLibraryOutput().get().getAsFile().toPath());
-        if (dynamic) {
+        if (dynamic || linked) {
+            args.add("--initialize-at-build-time=dev.goldberry.natives.packaging.NativeDirectory");
+        }
+        if (linked) {
+            var libraries = getStaticLibraries().get().getAsFile().toPath();
+            if (Files.exists(libraries.resolve("core/libgoldberry-webview.a"))) {
+                getLogger().lifecycle("Static linkage excludes WebView to keep its system engine optional. "
+                        + "Use embedded or dynamic linkage to package the WebView shim.");
+            }
+            StaticLink.configure(args, getTarget().get(), libraries, getTemporaryDir().toPath().resolve("link"),
+                    compiler.toPath().resolveSibling("javac"), getProcesses());
+        } else if (dynamic) {
             args.add("-Dgoldberry.dynamicLibraries=true");
-            args.add("--initialize-at-build-time=dev.goldberry.packaging.NativeDirectory");
             getFiles().copy(copy -> {
                 copy.from(getDynamicLibraries());
                 copy.into(getLibraryOutput());

@@ -34,6 +34,9 @@ dependencies {
     // Logging.
     implementation project(':common')
 
+    // Native library discovery and private symbol lookup in a linked executable.
+    implementation project(':native:libgoldberry')
+
     // Pixels: a document is drawn into an `Image`. `api`, because one is what
     // this module hands back.
     api project(':core')
@@ -48,9 +51,6 @@ dependencies {
 
     // The content views, whose pictures an SVG is drawn in like any other.
     testImplementation project(':optional:html')
-
-    // `NativePlatform`, which the platform test holds this module's detection to.
-    testImplementation project(':native:libgoldberry')
 }
 
 // ============================================================================

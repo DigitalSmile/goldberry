@@ -1,5 +1,7 @@
 package dev.goldberry.example;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
 import java.lang.ref.Reference;
 import java.util.Arrays;
 import java.util.function.LongSupplier;
@@ -232,6 +234,7 @@ class BindingBenchmark {
             }
             return sink[0];
         });
+        Reference.reachabilityFence(plain);
     }
 
     @Test
@@ -269,6 +272,8 @@ class BindingBenchmark {
         // how a first cut of this measured `Property.get` at 0.015ns and made
         // the woven read look 70x worse than it is.
         var fanout = 64;
+        // Runtime observables and actions hold their model weakly.
+        var models = new New[fanout];
         var olds = new Observable<?>[fanout];
         var news = new Observable<?>[fanout];
         var oldLabels = new Observable<?>[fanout];
@@ -276,6 +281,7 @@ class BindingBenchmark {
         for (var i = 0; i < fanout; i++) {
             var old = new Old();
             var woven = new New();
+            models[i] = woven;
             // Above the Integer cache, so the box is a real allocation rather
             // than a lookup in `Integer.valueOf`'s table.
             for (var n = 0; n < 500 + i; n++) {
@@ -316,6 +322,11 @@ class BindingBenchmark {
             }
             return total;
         });
+        for (var i = 0; i < fanout; i++) {
+            assertEquals(olds[i].get(), news[i].get());
+            assertEquals(oldLabels[i].get(), newLabels[i].get());
+        }
+        Reference.reachabilityFence(models);
     }
 
     @Test
@@ -344,6 +355,7 @@ class BindingBenchmark {
             }
             return 0L;
         });
+        Reference.reachabilityFence(woven);
     }
 
     @Test

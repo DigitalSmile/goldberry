@@ -11,6 +11,7 @@ import java.util.function.Supplier;
 
 import org.jspecify.annotations.Nullable;
 
+import dev.goldberry.assets.ApplicationResources;
 import dev.goldberry.assets.BundledFont;
 import dev.goldberry.assets.Face;
 
@@ -149,7 +150,15 @@ public record FontSource(String family, int weight, BundledFont.Style style, Sup
                 if (loader == null) {
                     loader = FontSource.class.getClassLoader();
                 }
-                return loader.getResourceAsStream(resource);
+                try {
+                    var in = ApplicationResources.open(loader, resource);
+                    if (in == null) {
+                        throw new IOException("no font resource " + address);
+                    }
+                    return in;
+                } catch (IOException e) {
+                    throw new UncheckedIOException(e);
+                }
             });
         }
         var file = Path.of(address);
@@ -216,19 +225,19 @@ public record FontSource(String family, int weight, BundledFont.Style style, Sup
 
         @Override
         public byte[] get() {
-            try (var in = anchor.getResourceAsStream(name)) {
+            try (var in = ApplicationResources.open(anchor, name)) {
                 if (in == null) {
                     throw new UncheckedIOException(new IOException(missing()));
                 }
                 return in.readAllBytes();
             } catch (IOException e) {
-                throw new UncheckedIOException("could not read the font resource " + name, e);
+                throw new UncheckedIOException("could not read the font resource " + name + ": " + e.getMessage(), e);
             }
         }
 
         @Override
         public Optional<String> problem() {
-            try (var in = anchor.getResourceAsStream(name)) {
+            try (var in = ApplicationResources.open(anchor, name)) {
                 return in == null ? Optional.of(missing()) : Optional.empty();
             } catch (IOException e) {
                 return Optional.of("its resource " + name + " could not be opened: " + e);

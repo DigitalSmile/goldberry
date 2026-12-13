@@ -103,10 +103,10 @@ public final class GoldberryApplicationPlugin implements Plugin<Project> {
                 .flatMap(dependency -> dependency.getArtifacts().stream())
                 .map(artifact -> artifact.getClassifier()).toList());
         ResolveNativeLibraries.register(project, target, archiveModules(runtime, target, html), version, false);
-        var adjacent = ResolveNativeLibraries.register(project, hostClassifier,
+        var hostLibraries = ResolveNativeLibraries.register(project, hostClassifier,
                 archiveModules(runtime, hostClassifier, html), version, true);
         var nativeCompile = NativeApplicationTasks.configure(project, application, extension, jar, runtime, hostNatives,
-                hostClassifier, libraries.map(NativeLibraries::nativeAccessArguments), launchArguments, adjacent);
+                hostClassifier, libraries.map(NativeLibraries::nativeAccessArguments), launchArguments, hostLibraries);
         HostedTargetTasks.configure(project, extension, hostClassifier, classifiers, nativeCompile);
     }
 

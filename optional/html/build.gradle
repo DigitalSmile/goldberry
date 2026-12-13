@@ -31,7 +31,6 @@ dependencies {
     // appears nowhere in what this module exports, which is the seam -- md4c's
     // vocabulary stops at `MarkdownParser` and the model takes over.
     implementation project(':native:libgoldberry')
-    implementation project(':common')
 
     // The golden comparator and the rasterizer guard, the same way :widgets takes
     // them.

@@ -43,10 +43,16 @@ public final class NativeApplicationTasks {
         var toolchains = project.getExtensions().getByType(JavaToolchainService.class);
         extension.getNativeImageArgs().convention(List.of());
         extension.getNativeResources().convention(List.of());
-        var dynamic = extension.getNativeLinkage().convention("embedded").map(linkage -> switch (linkage) {
-            case "embedded" -> false;
-            case "dynamic" -> true;
-            default -> throw new GradleException("Set goldberry.nativeLinkage to 'embedded' or 'dynamic'.");
+        var resources = extension.getResources();
+        resources.getExternal().convention(List.of());
+        var placement = resources.getMode().convention("embedded").map(mode -> switch (mode) {
+            case "embedded", "external", "hybrid" -> mode;
+            default -> throw new GradleException("Set goldberry.resources.mode to 'embedded', 'external' or 'hybrid'.");
+        });
+        var separate = placement.map(mode -> !mode.equals("embedded"));
+        var linkage = extension.getNativeLinkage().convention("embedded").map(mode -> switch (mode) {
+            case "embedded", "dynamic", "static" -> mode;
+            default -> throw new GradleException("Set goldberry.nativeLinkage to 'embedded', 'dynamic' or 'static'.");
         });
         var home = graalVmHome(project, toolchains, extension);
         var windows = host.map("windows-x64"::equals);
@@ -63,24 +69,61 @@ public final class NativeApplicationTasks {
                     .map(name -> "goldberry/native-application/" + name)));
         }).flatMap(NativeApplicationJar::getWovenJar);
 
-        var modulePath = project.files(woven, runtime.filter(file -> classifierTarget(file) == null));
+        var applicationName = project.getProviders().provider(application::getApplicationName);
+        var executableName = applicationName.zip(windows, (name, onWindows) -> name + (onWindows ? ".exe" : ""));
+        var assets = layout.getBuildDirectory().dir("native/nativeCompile/resources");
+        var stage = tasks.register("goldberryStageNativeResources", StageNativeResources.class, task -> {
+            task.setDescription("Stages selected resources beside the executable and prepares the image inputs.");
+            task.getWovenJar().set(separate.flatMap(enabled -> enabled ? woven : null));
+            task.getModuleName().set(application.getMainModule());
+            task.getNativeResources().set(extension.getNativeResources());
+            task.getExternal().set(placement.zip(resources.getExternal(),
+                    (mode, globs) -> mode.equals("external") ? List.of("**") : globs));
+            task.getImageInputs().set(layout.getBuildDirectory().dir("goldberry/native-resources"));
+            task.getResourceDirectory().set(executableName.flatMap(name -> {
+                var collision = host.get().startsWith("macos-")
+                        ? name.equalsIgnoreCase("resources") : name.equals("resources");
+                if (!collision) {
+                    return assets;
+                }
+                if (separate.get()) {
+                    throw new GradleException("Change application.applicationName: 'resources' is the external "
+                            + "resource directory beside the executable.");
+                }
+                return null;
+            }));
+            task.getTarget().set(host);
+            task.getLogsRoot().set(layout.getBuildDirectory().dir("goldberry/logs"));
+        });
+        var inputs = stage.flatMap(StageNativeResources::getImageInputs);
+        var imageJar = separate.flatMap(enabled -> enabled ? inputs.map(dir -> dir.file(StageNativeResources.JAR)) : woven);
+        var dependencies = runtime.filter(file -> classifierTarget(file) == null);
+        var modulePath = project.files(woven, dependencies);
+        var imageModules = project.files(imageJar, dependencies);
         var classifiers = project.files(hostNatives, runtime.filter(file -> host.get().equals(classifierTarget(file))));
-        var imageClassifiers = project.files((Callable<Object>) () -> dynamic.get() ? List.of() : classifiers);
+        var imageClassifiers = project.files((Callable<Object>) () ->
+                linkage.get().equals("embedded") ? classifiers : List.of());
         var generate = tasks.register("goldberryNativeResourceMetadata", NativeResourceMetadata.class, task -> {
-            task.getApplicationJar().set(woven);
+            task.getApplicationJar().set(imageJar);
+            task.getExpandGlobs().set(separate);
             task.getNativeClassifiers().from(imageClassifiers);
             task.getModuleName().set(application.getMainModule());
             task.getNativeResources().set(extension.getNativeResources());
             task.getOutputDirectory().set(layout.getBuildDirectory().dir("goldberry/generated-native-metadata"));
         });
-        var applicationName = project.getProviders().provider(application::getApplicationName);
         var compile = tasks.register("nativeCompile", NativeCompile.class, task -> {
             task.setGroup(GROUP);
             task.setDescription("Builds the application executable for the current host.");
-            task.getModulePath().from(modulePath);
+            task.dependsOn(stage);
+            task.getModulePath().from(imageModules);
+            task.getResourceIndex().set(separate.flatMap(enabled ->
+                    enabled ? inputs.map(dir -> dir.file(StageNativeResources.INDEX)) : null));
             task.getNativeClassifiers().from(imageClassifiers);
-            task.getDynamicLibraries().set(dynamic.flatMap(enabled -> enabled ? hostLibraries : null));
+            task.getTarget().set(host);
+            task.getDynamicLibraries().set(linkage.flatMap(mode -> mode.equals("dynamic") ? hostLibraries : null));
+            task.getStaticLibraries().set(linkage.flatMap(mode -> mode.equals("static") ? hostLibraries : null));
             task.getLibraryOutput().set(layout.getBuildDirectory().dir("native/nativeCompile/goldberry-libs"));
+            task.getLogsRoot().set(layout.getBuildDirectory().dir("goldberry/logs"));
             task.getModuleName().set(application.getMainModule());
             task.getMainClass().set(application.getMainClass());
             task.getWindows().set(windows);
@@ -92,9 +135,11 @@ public final class NativeApplicationTasks {
             task.getGraalvmFiles().from(home.map(directory -> List.of(directory.file("release"),
                     directory.file("bin/native-image"), directory.file("bin/native-image.cmd"),
                     directory.file("bin/native-image.exe"))));
+            task.getGraalvmFiles().from(home.zip(linkage, (directory, mode) ->
+                    mode.equals("static") ? List.of(directory.file("bin/javac")) : List.of()));
             task.getWorkingDirectory().set(layout.getProjectDirectory());
-            task.getExecutable().set(layout.getBuildDirectory().file(applicationName.zip(windows, (name, onWindows) ->
-                    "native/nativeCompile/" + name + (onWindows ? ".exe" : ""))));
+            task.getExecutable().set(layout.getBuildDirectory().file(executableName.map(name ->
+                    "native/nativeCompile/" + name)));
         });
         tasks.register("nativeRun", NativeRun.class, task -> {
             task.setGroup(GROUP);

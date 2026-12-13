@@ -64,6 +64,8 @@ class NativeReleaseArchivesTest {
                 }
                 assertEquals("goldberry-2026.4-" + manifest.getProperty("target") + "-"
                         + manifest.getProperty("linkage") + ".zip", name);
+                assertEquals(manifest.getProperty("target").startsWith("linux-"),
+                        List.of(manifest.getProperty("systemLibraries").split(",")).contains("rt"));
                 var paths = zip.stream().map(entry -> entry.getName()).skip(1).toList();
                 assertEquals(paths, List.of(manifest.getProperty("files").split(",")));
                 assertTrue(paths.containsAll(List.of("notices/licenses/sdl3.txt", "notices/NOTICE",

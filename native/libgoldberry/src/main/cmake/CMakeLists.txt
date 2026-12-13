@@ -947,6 +947,7 @@ target_sources(goldberry PRIVATE $<TARGET_OBJECTS:goldberry_sdl_private>)
 # https://goldberry.dev/docs/contributing/repository.html#the-export-list-and-the-layout-probe
 # ============================================================================
 set(_symbols_file "${CMAKE_CURRENT_SOURCE_DIR}/exports/goldberry.symbols")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${_symbols_file}")
 file(STRINGS "${_symbols_file}" _symbol_lines)
 set(GOLDBERRY_EXPORTED_SYMBOLS "")
 foreach(_line IN LISTS _symbol_lines)
@@ -1074,7 +1075,6 @@ include("${CMAKE_CURRENT_LIST_DIR}/../../../../cmake/static_archive.cmake")
 if(GOLDBERRY_STATIC_ARCHIVES)
     # WebP pulls in SharpYUV transitively. SDL's private object is a source of the shared target.
     get_target_property(_core_archives goldberry LINK_LIBRARIES)
-    goldberry_static_archive(goldberry goldberry goldberry_sdl_private ${_core_archives} sharpyuv)
     if(APPLE)
         set(_desktop_libraries iconv objc)
         foreach(framework IN ITEMS CoreMedia CoreVideo Cocoa UniformTypeIdentifiers IOKit ForceFeedback
@@ -1083,9 +1083,11 @@ if(GOLDBERRY_STATIC_ARCHIVES)
             list(APPEND _desktop_libraries "-framework ${framework}")
         endforeach()
     else()
-        set(_desktop_libraries m pthread ${CMAKE_DL_LIBS})
+        # AsmJit's shm_open and shm_unlink come from librt on the glibc 2.28 baseline.
+        set(_desktop_libraries m pthread ${CMAKE_DL_LIBS} rt)
     endif()
-    goldberry_static_probe(goldberry goldberry 30 "${GOLDBERRY_EXPORTED_SYMBOLS}" ${_desktop_libraries})
+    goldberry_static_archive(goldberry goldberry core 30 "${GOLDBERRY_EXPORTED_SYMBOLS}"
+        "${_desktop_libraries}" goldberry_sdl_private ${_core_archives} sharpyuv)
 endif()
 
 
@@ -1243,11 +1245,7 @@ else()
     target_include_directories(goldberry-webview PRIVATE "${webview_SOURCE_DIR}/core/include")
 
     set_target_properties(goldberry-webview PROPERTIES
-        # `default`, unlike every other target in this build. There is no export
-        # list here and no static archive to pull symbols out of: the nine
-        # functions are this file's own and carry the visibility attribute
-        # themselves, so hiding everything and then re-exporting them would be
-        # two mechanisms for one nine-name surface.
+        # The shim marks each exported function with GOLDBERRY_WEBVIEW_EXPORT.
         CXX_VISIBILITY_PRESET default
         OUTPUT_NAME goldberry-webview)
 
@@ -1284,9 +1282,17 @@ else()
         ARCHIVE DESTINATION lib)
 
     if(GOLDBERRY_STATIC_ARCHIVES)
-        goldberry_static_archive(goldberry-webview goldberry-webview)
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/goldberry_webview.cc")
+        file(STRINGS goldberry_webview.cc _exports REGEX "^GOLDBERRY_WEBVIEW_EXPORT ")
+        set(_webview_symbols "")
+        foreach(declaration IN LISTS _exports)
+            if(NOT declaration MATCHES "(goldberry_webview_[a-z_]+)\\(")
+                message(FATAL_ERROR "Unrecognized WebView export: ${declaration}")
+            endif()
+            list(APPEND _webview_symbols "${CMAKE_MATCH_1}")
+        endforeach()
         get_target_property(_webview_libraries goldberry-webview LINK_LIBRARIES)
-        goldberry_static_probe(goldberry-webview goldberry-webview 9
-            "goldberry_webview_abi;goldberry_webview_create" ${_webview_libraries})
+        goldberry_static_archive(goldberry-webview goldberry-webview webview 9
+            "${_webview_symbols}" "${_webview_libraries}")
     endif()
 endif()

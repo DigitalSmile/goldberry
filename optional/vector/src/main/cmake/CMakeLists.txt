@@ -345,8 +345,8 @@ else()
 endif()
 
 include("${CMAKE_CURRENT_LIST_DIR}/../../../../../native/cmake/static_archive.cmake")
-goldberry_static_archive(goldberry_vector goldberry-vector "${_stage}/lib/libthorvg-1.a")
-goldberry_static_probe(goldberry_vector goldberry-vector ${GOLDBERRY_VECTOR_ABI} "${_exported}" m pthread)
+goldberry_static_archive(goldberry_vector goldberry-vector vector ${GOLDBERRY_VECTOR_ABI}
+    "${_exported}" "m;pthread" "${_stage}/lib/libthorvg-1.a")
 
 set(_out "${CMAKE_INSTALL_PREFIX}/lib")
 if(_sanitize_flags)

@@ -11,6 +11,7 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 
 import org.gradle.api.GradleException;
@@ -33,6 +34,7 @@ class NativeApplicationTasksTest {
         assertEquals("embedded", extension.getNativeLinkage().get());
         var compile = project.getTasks().named("nativeCompile", NativeCompile.class).get();
         assertFalse(compile.getDynamicLibraries().isPresent());
+        assertFalse(compile.getStaticLibraries().isPresent());
         var run = project.getTasks().named("nativeRun", NativeRun.class).get();
         run.setArgs("--smoke \"Pressed 1 time\"");
         assertEquals(List.of("--smoke", "Pressed 1 time"), run.getApplicationArguments().get());
@@ -51,6 +53,22 @@ class NativeApplicationTasksTest {
                 new File("goldberry-vector-natives-2026.4-SNAPSHOT-windows-x64.jar")));
         assertNull(NativeApplicationTasks.classifierTarget(new File("goldberry-html-2026.4-SNAPSHOT.jar")));
         assertNull(NativeApplicationTasks.classifierTarget(new File("another-library-1.0-linux-x64.jar")));
+    }
+
+    @Test
+    void linksOnlyTheHostsDesktopDependencies() {
+        var options = new ArrayList<String>();
+        StaticLink.addSystemLibraries(options, "linux-aarch64");
+        assertTrue(options.contains("-H:NativeLinkerOption=-lstdc++"));
+        assertTrue(options.contains("-H:NativeLinkerOption=-lrt"));
+        assertFalse(options.toString().contains("gtk"));
+        options.clear();
+        StaticLink.addSystemLibraries(options, "macos-aarch64");
+        assertFalse(options.contains("-H:NativeLinkerOption=-lrt"));
+        assertTrue(options.contains("-H:NativeLinkerOption=-lc++"));
+        assertTrue(options.contains("-H:NativeLinkerOption=Cocoa"));
+        assertFalse(options.toString().contains("WebKit"));
+        assertThrows(GradleException.class, () -> StaticLink.addSystemLibraries(options, "windows-x64"));
     }
 
     @Test

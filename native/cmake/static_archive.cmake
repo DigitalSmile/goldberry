@@ -4,7 +4,7 @@ if(NOT DEFINED GOLDBERRY_STATIC_ARCHIVES)
 endif()
 include("${CMAKE_CURRENT_LIST_DIR}/static_probe.cmake")
 
-function(goldberry_static_archive target output_name)
+function(goldberry_static_archive target output_name module abi symbols system_libraries)
     if(NOT GOLDBERRY_STATIC_ARCHIVES)
         return()
     endif()
@@ -12,7 +12,39 @@ function(goldberry_static_archive target output_name)
         message(FATAL_ERROR "Static release archives require MSVC-compatible builds of all native dependencies.")
     endif()
 
-    set(objects "$<TARGET_OBJECTS:${target}>")
+    # Bind addresses by assembler name so functions and data need no C type declarations.
+    set(lookup "goldberry_find_${module}")
+    set(source "${CMAKE_CURRENT_BINARY_DIR}/${lookup}.c")
+    set(prefix "")
+    if(APPLE)
+        set(prefix "_")
+    endif()
+    set(declarations "")
+    set(entries "")
+    foreach(symbol IN LISTS symbols)
+        string(APPEND declarations "extern const char addr_${symbol}[] __asm__(\"${prefix}${symbol}\");\n")
+        string(APPEND entries "    {\"${symbol}\", (uintptr_t)addr_${symbol}},\n")
+    endforeach()
+    file(CONFIGURE OUTPUT "${source}" CONTENT [=[
+#include <stdint.h>
+#include <string.h>
+
+@declarations@
+static const struct { const char *name; uintptr_t address; } symbols[] = {
+@entries@};
+
+uintptr_t @lookup@(const char *name) {
+    for (size_t i = 0; i < sizeof(symbols) / sizeof(symbols[0]); ++i) {
+        if (strcmp(name, symbols[i].name) == 0) return symbols[i].address;
+    }
+    return 0;
+}
+]=] @ONLY)
+    add_library(${lookup} OBJECT "${source}")
+    set_target_properties(${lookup} PROPERTIES C_VISIBILITY_PRESET hidden POSITION_INDEPENDENT_CODE ON)
+    add_dependencies(${target} ${lookup})
+    set_property(TARGET ${target} APPEND PROPERTY LINK_DEPENDS "$<TARGET_OBJECTS:${lookup}>")
+    set(objects "$<TARGET_OBJECTS:${target}>" "$<TARGET_OBJECTS:${lookup}>")
     set(archives "")
     foreach(dep IN LISTS ARGN)
         if(TARGET "${dep}")
@@ -44,4 +76,5 @@ function(goldberry_static_archive target output_name)
             COMMAND "${CMAKE_COMMAND}" "-DAR=${CMAKE_AR}" "-DOUTPUT=${archive}"
                 "-DOBJECTS=${objects}" "-DARCHIVES=${archives}" -P "${merge}" VERBATIM)
     endif()
+    goldberry_static_probe(${target} ${output_name} ${abi} "${symbols}" ${lookup} ${system_libraries})
 endfunction()

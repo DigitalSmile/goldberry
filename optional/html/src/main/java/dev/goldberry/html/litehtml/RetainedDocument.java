@@ -67,9 +67,9 @@ public final class RetainedDocument implements AutoCloseable {
     }
 
     /// Opens prepared HTML and CSS with a nonblocking resolver on the opening thread.
+    /// A null library selects the application's HTML engine.
     @SuppressWarnings({"restricted", "MustBeClosedChecker"}) // The document owns the confined arena until close.
-    public RetainedDocument(Path probeSo, String html, String css, ImageSource images) {
-        Objects.requireNonNull(probeSo, "probeSo");
+    public RetainedDocument(@Nullable Path probeSo, String html, String css, ImageSource images) {
         checkInput(html, "HTML");
         checkInput(css, "CSS");
         paint = new DocumentPaint(capture, images);
@@ -80,7 +80,8 @@ public final class RetainedDocument implements AutoCloseable {
         }
         arena = Arena.ofConfined();
         try {
-            var symbols = SymbolLookup.libraryLookup(probeSo, arena);
+            var symbols =
+                    probeSo == null ? HtmlNativeLibrary.symbols(arena) : SymbolLookup.libraryLookup(probeSo, arena);
             var abi = linker.downcallHandle(
                     symbols.find("goldberry_litehtml_abi")
                             .orElseThrow(() -> new IllegalStateException("HTML engine library has no ABI marker")),

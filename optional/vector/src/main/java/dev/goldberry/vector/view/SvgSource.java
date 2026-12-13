@@ -11,6 +11,7 @@ import java.util.Objects;
 
 import org.jspecify.annotations.Nullable;
 
+import dev.goldberry.assets.ApplicationResources;
 import dev.goldberry.image.ImageDecodeException;
 import dev.goldberry.vector.Svg;
 import dev.goldberry.vector.document.SvgText;
@@ -127,8 +128,8 @@ public sealed interface SvgSource {
         @Override
         public byte[] read() {
             try (var in = anchor != null
-                    ? anchor.getResourceAsStream(name)
-                    : Objects.requireNonNull(loader).getResourceAsStream(name)) {
+                    ? ApplicationResources.open(anchor, name, () -> anchor.getResourceAsStream(name))
+                    : ApplicationResources.open(Objects.requireNonNull(loader), name)) {
                 if (in == null) {
                     throw new UncheckedIOException(new IOException("no SVG resource \"" + name + "\""));
                 }

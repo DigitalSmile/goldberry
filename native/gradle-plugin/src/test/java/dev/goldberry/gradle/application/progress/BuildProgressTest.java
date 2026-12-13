@@ -28,7 +28,7 @@ class BuildProgressTest {
     @Test
     void replaysTheSameStepsAsThePlainLogs(@TempDir Path root) throws IOException {
         var lines = new ArrayList<String>();
-        var step = new BuildProgress(root, "linux-x64", TASK, lines::add, CLOCK);
+        var step = new BuildProgress(root, "linux-x64", TASK, lines::add, CLOCK, BuildProgress.Step.RESOLVE);
         try (step) {
             step.progress(0, -1);
             step.progress(2, 2);
@@ -59,14 +59,34 @@ class BuildProgressTest {
     }
 
     @Test
+    void reportsExecutableSizeOnlyAfterLinking(@TempDir Path root) throws IOException {
+        var lines = new ArrayList<String>();
+        var step = new BuildProgress(root, "linux-x64", ":nativeCompile", lines::add, CLOCK, BuildProgress.Step.COMPILE);
+        try (step) {
+            step.executable(512);
+        }
+        var events = events(step);
+        assertEquals("native-compile", events.get(0).get("stepId"));
+        assertFalse(events.get(0).containsKey("executableBytes"));
+        assertEquals("success", events.get(1).get("status"));
+        assertEquals(512, events.get(1).get("executableBytes"));
+        var failed = new BuildProgress(root, "linux-x64", ":nativeCompile", lines::add, CLOCK, BuildProgress.Step.COMPILE);
+        failed.close();
+        var terminal = events(failed).get(1);
+        assertEquals("failed", terminal.get("status"));
+        assertFalse(terminal.containsKey("executableBytes"));
+        assertTrue(terminal.get("message").toString().contains("linker"));
+    }
+
+    @Test
     void preservesFailedAttemptsWithoutEchoingSecrets(@TempDir Path root) throws IOException {
         var lines = new ArrayList<String>();
         var unsafe = "https://test.invalid/?token=secret\n\u001b[31m";
-        var first = new BuildProgress(root, "windows-x64", unsafe, lines::add, CLOCK);
+        var first = new BuildProgress(root, "windows-x64", unsafe, lines::add, CLOCK, BuildProgress.Step.RESOLVE);
         try (first) {
             assertThrows(IllegalArgumentException.class, () -> first.progress(2, 1));
         }
-        try (var retry = new BuildProgress(root, "windows-x64", TASK, lines::add, CLOCK)) {
+        try (var retry = new BuildProgress(root, "windows-x64", TASK, lines::add, CLOCK, BuildProgress.Step.RESOLVE)) {
             assertNotEquals(first.logFile(), retry.logFile());
             retry.success();
         }
@@ -79,7 +99,7 @@ class BuildProgressTest {
         assertFalse(output.contains("secret"));
         assertFalse(output.contains("\u001b"));
         assertThrows(IllegalArgumentException.class,
-                () -> new BuildProgress(root, "../escape", TASK, lines::add, CLOCK));
+                () -> new BuildProgress(root, "../escape", TASK, lines::add, CLOCK, BuildProgress.Step.RESOLVE));
     }
 
     private static List<Map<?, ?>> events(BuildProgress progress) throws IOException {

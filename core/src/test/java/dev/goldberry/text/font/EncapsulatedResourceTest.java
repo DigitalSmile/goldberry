@@ -3,6 +3,8 @@ package dev.goldberry.text.font;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -23,6 +25,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import dev.goldberry.assets.ApplicationResources;
 import dev.goldberry.assets.BundledFont.Style;
 import dev.goldberry.css.Stylesheet;
 import dev.goldberry.css.cascade.CascadeLayer;
@@ -97,6 +100,18 @@ class EncapsulatedResourceTest {
         assertTrue(problem.contains("opens probe.fonts"), problem);
         assertTrue(problem.contains("FontSource.stream"), problem);
         assertThrows(UncheckedIOException.class, () -> source.bytes().get());
+    }
+
+    @Test
+    @DisplayName("a resource fallback reads with the supplying module's access")
+    void callerAccess() throws Exception {
+        var name = "fonts/Probe.ttf";
+        try (var denied = ApplicationResources.open(anchor, name);
+                var allowed = ApplicationResources.open(anchor, name, own(name))) {
+            assertNull(denied);
+            assertNotNull(allowed);
+            assertArrayEquals(FONT, allowed.readAllBytes());
+        }
     }
 
     @Test

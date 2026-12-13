@@ -8,6 +8,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -60,6 +61,15 @@ class MediaNativesTest {
         assertTrue(reason(MediaNatives.load(directory, platform)).contains("describes ABI 99"));
         Files.writeString(directory.resolve(NativeLayout.FILE_NAME), "const.A=1\n", StandardCharsets.UTF_8);
         assertTrue(reason(MediaNatives.load(directory, platform)).contains("does not say which ABI"));
+    }
+
+    @Test
+    @DisplayName("checks the linked layout before binding symbols without any companion files")
+    void linkedLayout() {
+        var wrongAbi = MediaNatives.load(directory, platform, _ -> Optional.empty(), "abi=99\n");
+        assertTrue(reason(wrongAbi).contains("describes ABI 99"));
+        var missingSymbol = MediaNatives.load(directory, platform, _ -> Optional.empty(), "abi=" + MediaLibrary.ABI);
+        assertTrue(reason(missingSymbol).contains("goldberry_media_abi"));
     }
 
     @Test

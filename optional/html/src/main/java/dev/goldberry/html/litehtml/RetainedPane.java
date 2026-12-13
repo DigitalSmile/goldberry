@@ -220,12 +220,7 @@ public final class RetainedPane implements Widget.Stateful {
                 if (previous == null || previous.request().document() != target) {
                     closeDocument();
                     var input = target.input();
-                    var library = input.library();
-                    retained = new RetainedDocument(
-                            library == null ? HtmlNativeLibrary.library() : library,
-                            input.html(),
-                            input.css(),
-                            input.images());
+                    retained = new RetainedDocument(input.library(), input.html(), input.css(), input.images());
                 }
                 var viewport = request.size();
                 var snapshot = Objects.requireNonNull(retained).layout(viewport.width(), viewport.height());

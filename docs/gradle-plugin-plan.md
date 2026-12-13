@@ -55,7 +55,9 @@ as its result. [Hosted build settings](snapshot/goldberry-gradle-plugin.md#confi
 **In progress.** Extend `dev.goldberry.application` for local and hosted builds.
 `nativeCompile` embeds shared libraries by default. The optional
 [dynamic host mode](snapshot/goldberry-gradle-plugin.md#ship-libraries-beside-the-executable)
-loads them from the application directory. The [current tasks](snapshot/goldberry-gradle-plugin.md#native-build-commands)
+loads them from the application directory. The
+[static host mode](snapshot/goldberry-gradle-plugin.md#link-goldberry-into-the-executable)
+links the selected archives at build time. The [current tasks](snapshot/goldberry-gradle-plugin.md#native-build-commands)
 stay available. Keep JVM launches, tracing and JVM distributions on their
 existing Maven classifiers. [Proposed decision](snapshot/adr/0810-native-packaging-starts-from-a-staged-application.md)
 · [Acceptance and evidence](verification.md#native-distribution-acceptance)
@@ -94,7 +96,12 @@ Never substitute another release or silently switch linkage.
 |---|---|---|
 | `embedded` | Current executable with classifier resources | Extract a shared library on first use. Keep this default during qualification. |
 | `dynamic` | Executable and private shared libraries in the application directory | Resolve from the executable location, including after relocation. Keep explicit file overrides. |
-| `static` (planned) | Executable linked with the selected Goldberry archives | Resolve addresses in the executable without unpacking native code. Aim to make this the default after platform qualification. |
+| `static` | Executable linked with the selected Goldberry archives on Linux and macOS | Resolve addresses in the executable without unpacking native code. Keep WebView separate. |
+
+The [Linux x64 checks](verification.md#native-distribution-acceptance)
+cover a relocated counter and the optional libraries. Qualify Linux
+AArch64 and macOS AArch64, then review the default. The Showcase still
+uses its own embedded build.
 
 Keep the user's `nativeCompile` and `nativeRun` commands. Build complete
 archives from the shim and its dependencies in Goldberry CI. Generate a
@@ -113,9 +120,13 @@ prevents a requested single-file build. Apply the same rules to the Showcase.
 
 ### 3. Choose where application resources live
 
-Resource placement is independent of linkage. This proposed Groovy example
-links the libraries statically and ships themes and images separately.
-Provide the equivalent Kotlin DSL.
+The [Groovy and Kotlin examples](snapshot/goldberry-gradle-plugin.md#choose-where-application-resources-live)
+show how to configure resource placement independently of linkage.
+The host plugin supports embedded, external and hybrid assets.
+[Checks and remaining targets](verification.md#native-distribution-acceptance)
+
+This Groovy example combines static linkage and hybrid assets with the
+proposed `packaging` block for the next milestone.
 
 ```groovy
 goldberry {

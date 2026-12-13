@@ -14,7 +14,7 @@ import org.slf4j.Logger;
 
 import dev.goldberry.log.Logs;
 import dev.goldberry.log.Startup;
-import dev.goldberry.packaging.NativeDirectory;
+import dev.goldberry.natives.packaging.NativeDirectory;
 
 /// Locates and loads `libgoldberry`, and hands out the symbol lookup every
 /// binding is built from.
@@ -23,11 +23,11 @@ import dev.goldberry.packaging.NativeDirectory;
 /// life of the JVM; [#isAvailable()] answers whether it could be loaded without
 /// loading it, which is what a test uses to skip on a machine with no library.
 ///
-/// The core library is found at the path in the `goldberry.native.library`
-/// system property or in the executable's private library directory. Other
-/// builds unpack the classifier jar for the current platform into a temporary
-/// directory deleted on exit. The global arena keeps the library mapped for
-/// the lifetime of its downcall handles.
+/// The `goldberry.native.library` system property overrides any packaged
+/// library. Static executables supply their own symbols. Dynamic builds
+/// load from a private directory. Other builds unpack the platform classifier
+/// into a temporary directory deleted on exit. The global arena keeps shared
+/// libraries mapped for the lifetime of their downcall handles.
 ///
 /// Read more:
 /// [Native image](https://goldberry.dev/docs/native.html#why-the-library-is-carried-rather-than-linked).
@@ -92,7 +92,7 @@ public final class NativeLibrary {
         return platform;
     }
 
-    /// The file the library was loaded from.
+    /// The shared library file or the executable containing the linked symbols.
     public Path path() {
         return path;
     }
@@ -106,6 +106,9 @@ public final class NativeLibrary {
             var installed = installed();
             if (installed.isPresent()) {
                 return Files.isRegularFile(installed.get());
+            }
+            if (NativeDirectory.CORE.linked() != null) {
+                return true;
             }
             try (var in = openClassifierResource(resourcePath(NativePlatform.current()))) {
                 return in != null;
@@ -130,7 +133,12 @@ public final class NativeLibrary {
     @SuppressWarnings("restricted")
     private static NativeLibrary load() {
         var platform = NativePlatform.current();
-        var libraryPath = installed().orElseGet(() -> extractFromClasspath(platform));
+        var installed = installed();
+        var linked = NativeDirectory.CORE.linked();
+        if (installed.isEmpty() && linked != null) {
+            return new NativeLibrary(linked, platform, NativeDirectory.executable());
+        }
+        var libraryPath = installed.orElseGet(() -> extractFromClasspath(platform));
         if (!Files.isRegularFile(libraryPath)) {
             throw new UnsatisfiedLinkError(
                     "libgoldberry not found at " + libraryPath + " (set -D" + LIBRARY_PATH_PROPERTY + " to override)");

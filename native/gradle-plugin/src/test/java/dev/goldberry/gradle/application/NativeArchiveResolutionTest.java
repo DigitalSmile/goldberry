@@ -37,11 +37,13 @@ class NativeArchiveResolutionTest {
     private static final String VERSION = GoldberryPluginVersion.current();
     private static final String TASK = "goldberryResolveNativeLibraries";
 
-    @Test
+    @ParameterizedTest
+    @CsvSource({"dynamic", "static"})
     @EnabledOnOs(OS.LINUX)
     @EnabledIfSystemProperty(named = "os.arch", matches = "amd64|x86_64")
     @Timeout(value = 3, unit = TimeUnit.MINUTES)
-    void dynamicBuildShipsHostLibrariesWithoutEmbeddingClassifiers(@TempDir Path project) throws Exception {
+    void hostBuildUsesVerifiedLibrariesWithoutEmbeddingClassifiers(String linkage, @TempDir Path project)
+            throws Exception {
         repository(project.resolve("repo"), "linux-x64");
         Files.writeString(project.resolve("settings.gradle"), "rootProject.name = 'consumer'");
         Files.writeString(project.resolve("build.gradle"), """
@@ -56,31 +58,41 @@ class NativeArchiveResolutionTest {
                     mainClass = 'demo.Main'
                 }
                 goldberry {
-                    nativeLinkage = 'dynamic'
+                    nativeLinkage = '%s'
                     graalvmHome = layout.projectDirectory.dir('tools')
                     targets = ['windows-x64']
                 }
                 tasks.named('goldberryNativeResourceMetadata') { applicationJar = file('woven.jar') }
                 tasks.named('nativeCompile') { modulePath.setFrom(files('woven.jar')) }
-                """.formatted(VERSION));
+                """.formatted(VERSION, linkage));
         try (var jar = new ZipOutputStream(Files.newOutputStream(project.resolve("woven.jar")))) {
             entry(jar, "demo/style.css", ".example {}");
         }
         var compiler = Files.createDirectories(project.resolve("tools/bin")).resolve("native-image");
         Files.writeString(project.resolve("tools/release"), "JAVA_VERSION=\"25\"\n");
+        var installed = project.resolve("build/native/nativeCompile/goldberry-libs");
+        var dynamic = linkage.equals("dynamic");
+        if (!dynamic) {
+            Files.writeString(Files.createDirectories(installed.resolve("core")).resolve("libgoldberry.so"), "old");
+            var javac = Files.writeString(compiler.resolveSibling("javac"), """
+                    #!/bin/sh
+                    printf '%s\\n' "$@" >> "${0%/*}/javac.args"
+                    """);
+            assertTrue(javac.toFile().setExecutable(true));
+        }
         Files.writeString(compiler, """
                 #!/bin/sh
                 set -eu
-                printf '%s\\n' "$@" > compiler.args
+                printf '%%s\\n' "$@" > compiler.args
                 while [ "$1" != "-o" ]; do shift; done
                 cat > "$2" <<'APP'
                 #!/bin/sh
-                test -f "${0%/*}/goldberry-libs/core/libgoldberry.so"
+                test %s "${0%%/*}/goldberry-libs/core/libgoldberry.so"
                 APP
                 chmod +x "$2"
-                """);
+                """.formatted(dynamic ? "-f" : "! -f"));
         assertTrue(compiler.toFile().setExecutable(true));
-        var zip = archive(Files.createDirectories(project.resolve("archives")), VERSION);
+        var zip = archive(Files.createDirectories(project.resolve("archives")), VERSION, linkage);
         var pin = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(zip)));
         Files.writeString(project.resolve("SHA256SUMS"), pin + "  " + zip.getFileName() + "\n");
         var runner = GradleRunner.create().withProjectDir(project.toFile()).withPluginClasspath()
@@ -89,17 +101,48 @@ class NativeArchiveResolutionTest {
         var built = runner.build();
         assertEquals(SUCCESS, built.task(":goldberryResolveHostLibraries").getOutcome());
         var args = Files.readAllLines(project.resolve("compiler.args"));
-        assertFalse(args.contains("-cp"));
+        assertTrue(args.contains("--initialize-at-build-time=dev.goldberry.natives.packaging.NativeDirectory"));
+        assertEquals(UP_TO_DATE, runner.build().task(":nativeCompile").getOutcome());
+        if (!dynamic) {
+            var javac = Files.readAllLines(compiler.resolveSibling("javac.args"));
+            assertTrue(javac.contains("org.graalvm.nativeimage"));
+            assertTrue(javac.stream().anyMatch(arg -> arg.endsWith("CORE.java")));
+            assertTrue(javac.stream().anyMatch(arg -> arg.endsWith("MEDIA.java")));
+            assertTrue(args.contains("-cp"));
+            assertEquals(javac.get(javac.indexOf("-d") + 1), args.get(args.indexOf("-cp") + 1));
+            var inputs = project.resolve("build/goldberry/host-libraries/linux-x64/static");
+            assertTrue(args.contains("-Dgoldberry.staticLibraries=" + inputs));
+            var link = "-H:NativeLinkerOption=" + inputs;
+            assertTrue(args.contains(link + "/core/libgoldberry.a"));
+            assertTrue(args.contains(link + "/media/libgoldberry-media.a"));
+            assertFalse(args.contains(link + "/html/libgoldberry_litehtml.a"));
+            assertFalse(args.contains(link + "/core/libgoldberry-webview.a"));
+            assertFalse(Files.exists(installed));
+            return;
+        }
         assertTrue(args.contains("-Dgoldberry.dynamicLibraries=true"));
-        assertTrue(args.contains("--initialize-at-build-time=dev.goldberry.packaging.NativeDirectory"));
-        var installed = project.resolve("build/native/nativeCompile/goldberry-libs");
+        assertFalse(args.contains("-cp"));
         var layout = installed.resolve("media/media-layout.properties");
         assertEquals("abi=3\n", Files.readString(layout));
         assertFalse(Files.exists(installed.resolve("html")));
-        assertEquals(UP_TO_DATE, runner.build().task(":nativeCompile").getOutcome());
         Files.delete(layout);
         assertEquals(SUCCESS, runner.build().task(":nativeCompile").getOutcome());
         assertTrue(Files.isRegularFile(layout));
+    }
+
+    @Test
+    @Timeout(value = 3, unit = TimeUnit.MINUTES)
+    void rejectsStaticWindowsHostBeforeLookingForAnArchive(@TempDir Path project) throws IOException {
+        Files.writeString(project.resolve("settings.gradle"), "rootProject.name = 'windows'");
+        Files.writeString(project.resolve("build.gradle"), """
+                plugins { id 'dev.goldberry.weave' }
+                goldberry { nativeLinkage = 'static' }
+                dev.goldberry.gradle.application.archive.ResolveNativeLibraries.register(project,
+                    providers.provider { 'windows-x64' }, providers.provider { ['core'] }, '2026.4', true)
+                """);
+        var failure = GradleRunner.create().withProjectDir(project.toFile()).withPluginClasspath()
+                .withArguments("--offline", "goldberryResolveHostLibraries").buildAndFail();
+        assertTrue(failure.getOutput().contains("MSVC-compatible"), failure::getOutput);
     }
 
     @ParameterizedTest
@@ -151,23 +194,26 @@ class NativeArchiveResolutionTest {
     @Test
     @Timeout(value = 3, unit = TimeUnit.MINUTES)
     void offlineReleaseUsesTheVerifiedZipEvenWithoutTaskOutputs(@TempDir Path project) throws Exception {
-        var home = Files.createDirectories(project.resolve("home"));
         Files.writeString(project.resolve("settings.gradle"), "rootProject.name = 'offline'");
+        // Isolate only the archive cache. On Windows the TestKit daemon locks files in its home beyond teardown.
         Files.writeString(project.resolve("build.gradle"), """
                 plugins { id 'dev.goldberry.application' apply false }
                 dev.goldberry.gradle.application.archive.ResolveNativeLibraries.register(project,
                     providers.provider { 'linux-x64' }, providers.provider { ['core'] }, '2026.4', false)
+                tasks.named('goldberryResolveNativeLibraries') {
+                    archiveCache = layout.projectDirectory.dir('archive-cache')
+                }
                 """);
         var zip = archive(project, "2026.4");
         var pin = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(zip)));
         Files.writeString(project.resolve("SHA256SUMS"), pin + "  " + zip.getFileName() + "\n");
-        var runner = GradleRunner.create().withProjectDir(project.toFile()).withTestKitDir(home.toFile())
-                .withPluginClasspath().withArguments("--offline", "--configuration-cache", "--no-build-cache",
+        var runner = GradleRunner.create().withProjectDir(project.toFile()).withPluginClasspath()
+                .withArguments("--offline", "--configuration-cache", "--no-build-cache",
                         "-Pgoldberry.nativeChecksums=SHA256SUMS", TASK, "--linkage=dynamic");
         var miss = runner.buildAndFail();
         assertTrue(miss.getOutput().contains("No cached ZIP"), miss::getOutput);
         assertTrue(miss.getOutput().contains(zip.getFileName().toString()), miss::getOutput);
-        var cache = Files.createDirectories(home.resolve("caches/goldberry/native-archives").resolve(pin));
+        var cache = Files.createDirectories(project.resolve("archive-cache").resolve(pin));
         Files.move(zip, cache.resolve(zip.getFileName()));
         var hit = runner.build();
         assertTrue(hit.getOutput().contains("Verified cached archive"), hit::getOutput);
@@ -223,24 +269,31 @@ class NativeArchiveResolutionTest {
     }
 
     private static Path archive(Path directory, String version) throws IOException {
-        var file = directory.resolve("goldberry-" + version + "-linux-x64-dynamic.zip");
+        return archive(directory, version, "dynamic");
+    }
+
+    private static Path archive(Path directory, String version, String linkage) throws IOException {
+        var file = directory.resolve("goldberry-" + version + "-linux-x64-" + linkage + ".zip");
+        var suffix = linkage.equals("dynamic") ? ".so" : ".a";
         try (var zip = new ZipOutputStream(Files.newOutputStream(file))) {
             entry(zip, "manifest.properties", """
                     schema=1
                     version=%s
                     target=linux-x64
-                    linkage=dynamic
+                    linkage=%s
                     modules=core,media,html
                     core.abi=30
+                    webview.abi=9
                     media.abi=3
                     html.abi=1
                     toolchain=gcc
                     systemLibraries=libc
-                    """.formatted(version));
-            entry(zip, "core/libgoldberry.so", "core");
-            entry(zip, "media/libgoldberry-media.so", "media");
+                    """.formatted(version, linkage));
+            entry(zip, "core/libgoldberry" + suffix, "core");
+            entry(zip, "core/libgoldberry-webview" + suffix, "webview");
+            entry(zip, "media/libgoldberry-media" + suffix, "media");
             entry(zip, "media/media-layout.properties", "abi=3\n");
-            entry(zip, "html/libgoldberry_litehtml.so", "html");
+            entry(zip, "html/libgoldberry_litehtml" + suffix, "html");
             entry(zip, "notices/NOTICE", "notice");
         }
         return file;

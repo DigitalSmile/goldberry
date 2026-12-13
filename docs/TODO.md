@@ -76,8 +76,10 @@ capabilities and [Verification](verification.md) for outstanding checks.
 ## Build, artifacts and release
 
 - **Native distributions.** Qualify the hosted ZIP matrix and a published
-  tag. Implement static symbol lookup and linking, qualify Windows archives
-  with MSVC, then stage resources and packages. Extend build and IDE reporting.
+  tag. Verify static linking on Linux AArch64 and macOS AArch64 and qualify
+  Windows archives with MSVC. Cover the Showcase and a live WebView page,
+  then assemble and verify distributions and installers. Extend hosted
+  collection to multi-file outputs and continue build and IDE reporting.
   [Progress](gradle-plugin-progress.md) ·
   [Plan](gradle-plugin-plan.md#native-distributions) ·
   [Progress and logs](gradle-plugin-plan.md#build-progress-and-logs) ·
@@ -93,6 +95,20 @@ integration is on hold.
 
 ## Answered
 
+- **Snapshot, Release and Nightly failures on `1b645898`.** Isolate the
+  archive cache from TestKit's daemon, link Linux static archives with
+  `librt` and retain benchmark model owners through their final read.
+  [Verification](verification.md#december-13-ci-and-release-rehearsal)
+- **Application resource placement.** Embedded, external and hybrid modes
+  share the same loaders. A changed external stylesheet updates the
+  relocated counter without a new executable.
+  [Guide](snapshot/goldberry-gradle-plugin.md#choose-where-application-resources-live) ·
+  [Verification](verification.md#native-distribution-acceptance)
+- **Static host linking.** The application plugin links verified archives
+  and preserves Media and Vector layouts. Relocated Linux x64 executables
+  passed without a writable temporary directory.
+  [Guide](snapshot/goldberry-gradle-plugin.md#link-goldberry-into-the-executable) ·
+  [Verification](verification.md#native-distribution-acceptance)
 - **Native archive production and dynamic host builds.** Release jobs
   build and attach ZIPs with checksums in the plugin. Dynamic executables
   load private libraries after relocation.

@@ -128,7 +128,7 @@ public record NativeReleaseArchives(Path desktop, Path media, Path vector, Path 
             case WINDOWS -> "MSVC x64, MinGW UCRT for Media and Vector";
         };
         var system = switch (target.system()) {
-            case LINUX -> "stdc++,m,pthread,dl";
+            case LINUX -> "stdc++,m,pthread,dl,rt";
             case MACOS -> "c++,System,iconv,objc,Cocoa,CoreMedia,CoreVideo,UniformTypeIdentifiers,IOKit,ForceFeedback,Carbon,"
                     + "CoreAudio,AudioToolbox,AVFoundation,CoreGraphics,Foundation,GameController,Metal,QuartzCore,CoreHaptics";
             case WINDOWS -> "Windows SDK and UCRT";

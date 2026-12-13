@@ -2,6 +2,7 @@ package dev.goldberry.media.ffm;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.StringReader;
 import java.io.UncheckedIOException;
 import java.lang.foreign.Arena;
 import java.lang.foreign.SymbolLookup;
@@ -32,7 +33,7 @@ import dev.goldberry.media.ffm.layout.LayoutCheck;
 import dev.goldberry.media.ffm.layout.NativeConstants;
 import dev.goldberry.media.ffm.layout.NativeLayout;
 import dev.goldberry.media.ffm.layout.NativeStructs;
-import dev.goldberry.packaging.NativeDirectory;
+import dev.goldberry.natives.packaging.NativeDirectory;
 
 /// Loads `libgoldberry-media` once per process, and checks it before anything
 /// native is called.
@@ -42,8 +43,9 @@ import dev.goldberry.packaging.NativeDirectory;
 /// 1. `-Dgoldberry.media.libdir=<dir>`: a directory holding the library and its
 ///    `media-layout.properties`. What the tests set, pointing at the
 ///    superbuild's install directory.
-/// 2. A dynamically packaged executable uses its private Media directory.
-/// 3. Other builds use the natives jar on the class or module path,
+/// 2. A static executable supplies its own symbols and layout table.
+/// 3. A dynamically packaged executable uses its private Media directory.
+/// 4. Other builds use the natives jar on the class or module path,
 ///    `goldberry-media`'s `natives-<target>` classifier, whose files are
 ///    unpacked into a temporary directory first.
 ///
@@ -114,6 +116,11 @@ public final class MediaNatives {
         }
         var directory = NativeDirectory.MEDIA.directory(System.getProperty(LIBRARY_DIRECTORY_PROPERTY));
         if (directory == null) {
+            var linked = NativeDirectory.MEDIA.linked();
+            if (linked != null) {
+                var parent = Objects.requireNonNull(NativeDirectory.executable().getParent());
+                return load(parent, platform, linked, NativeDirectory.MEDIA.layout());
+            }
             var unpacked = unpack(platform);
             if (unpacked == null) {
                 return new State.Unavailable("no media natives for " + platform.target()
@@ -140,14 +147,21 @@ public final class MediaNatives {
     ///
     /// Package-private for the tests, which point it at the superbuild's output
     /// and at directories that are wrong in chosen ways.
-    @SuppressWarnings("restricted")
     static State load(Path directory, MediaPlatform platform) {
+        return load(directory, platform, null, null);
+    }
+
+    @SuppressWarnings("restricted")
+    static State load(
+            Path directory, MediaPlatform platform, @Nullable SymbolLookup lookup, @Nullable String embedded) {
         var layoutFile = directory.resolve(NativeLayout.FILE_NAME);
-        if (!Files.isRegularFile(layoutFile)) {
+        if (embedded == null && !Files.isRegularFile(layoutFile)) {
             return new State.Unavailable("no " + NativeLayout.FILE_NAME + " in " + directory);
         }
         NativeLayout layout;
-        try (var reader = Files.newBufferedReader(layoutFile, StandardCharsets.UTF_8)) {
+        try (var reader = embedded == null
+                ? Files.newBufferedReader(layoutFile, StandardCharsets.UTF_8)
+                : new StringReader(embedded)) {
             layout = NativeLayout.parse(reader);
         } catch (IOException | IllegalArgumentException e) {
             return new State.Unavailable("unreadable " + layoutFile + ": " + reason(e));
@@ -161,14 +175,15 @@ public final class MediaNatives {
         }
 
         var file = directory.resolve(platform.fileName());
-        if (!Files.isRegularFile(file)) {
-            return new State.Unavailable("no " + file.getFileName() + " in " + directory);
-        }
-        SymbolLookup lookup;
-        try {
-            lookup = SymbolLookup.libraryLookup(file, Arena.global());
-        } catch (IllegalArgumentException e) {
-            return new State.Unavailable(file + " would not load: " + reason(e));
+        if (lookup == null) {
+            if (!Files.isRegularFile(file)) {
+                return new State.Unavailable("no " + file.getFileName() + " in " + directory);
+            }
+            try {
+                lookup = SymbolLookup.libraryLookup(file, Arena.global());
+            } catch (IllegalArgumentException e) {
+                return new State.Unavailable(file + " would not load: " + reason(e));
+            }
         }
 
         MediaCalls media;

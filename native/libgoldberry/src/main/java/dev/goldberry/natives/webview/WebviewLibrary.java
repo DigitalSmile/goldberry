@@ -15,7 +15,7 @@ import dev.goldberry.log.Logs;
 import dev.goldberry.natives.ClassifierJar;
 import dev.goldberry.natives.NativeLibrary;
 import dev.goldberry.natives.NativePlatform;
-import dev.goldberry.packaging.NativeDirectory;
+import dev.goldberry.natives.packaging.NativeDirectory;
 
 /// Locates and loads `libgoldberry-webview`, the one native library of this
 /// project that is **allowed to be missing**.
@@ -107,6 +107,9 @@ public final class WebviewLibrary {
     private static Optional<WebviewLibrary> load() {
         var platform = NativePlatform.current();
         var explicit = System.getProperty(LIBRARY_PATH_PROPERTY);
+        if (explicit == null && NativeDirectory.CORE.linked() != null) {
+            return Optional.empty();
+        }
         var libraryPath = explicit != null
                 ? Optional.of(Path.of(explicit))
                 : besideTheMainLibrary(platform).or(() -> unpack(platform));

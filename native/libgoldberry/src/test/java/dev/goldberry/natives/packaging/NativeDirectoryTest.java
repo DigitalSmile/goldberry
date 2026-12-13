@@ -1,8 +1,9 @@
-package dev.goldberry.packaging;
+package dev.goldberry.natives.packaging;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Path;
 
@@ -22,7 +23,16 @@ class NativeDirectoryTest {
     void preservesJvmClassifierDiscoveryAndExplicitOverrides() {
         for (var library : NativeDirectory.values()) {
             assertNull(library.directory(null));
+            assertNull(library.linked());
             assertEquals(Path.of("local"), library.directory("local"));
         }
+    }
+
+    @Test
+    void mapsLinkedAddressesAndRejectsMissingOrTruncatedNames() {
+        var lookup = NativeDirectory.lookup(name -> 1234);
+        assertEquals(1234, lookup.find("data").orElseThrow().address());
+        assertTrue(lookup.find("data\0suffix").isEmpty());
+        assertTrue(NativeDirectory.lookup(name -> 0).find("unknown").isEmpty());
     }
 }

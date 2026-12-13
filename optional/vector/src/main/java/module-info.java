@@ -18,6 +18,9 @@ module dev.goldberry.vector {
     /// Logging. Not `transitive`: no type of it appears in a signature here.
     requires dev.goldberry.common;
 
+    /// Locating and binding the renderer in a native executable.
+    requires dev.goldberry.natives;
+
     /// Pixels: a document is drawn into an image. `transitive`, because an image
     /// is what this module hands back.
     requires transitive dev.goldberry.core;

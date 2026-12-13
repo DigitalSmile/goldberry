@@ -14,9 +14,29 @@ import java.util.function.Consumer;
 import groovy.json.JsonOutput;
 import org.gradle.api.logging.Logger;
 
-/// Reports one native library resolution attempt on the task thread. Use with
-/// try-with-resources and call [#success()] after publishing the verified files.
+/// Reports one native build step on the task thread. Close after recording success
+/// to avoid publishing a successful result for a failed or interrupted step.
 public final class BuildProgress implements AutoCloseable {
+    public enum Step {
+        RESOLVE("resolve-native-libraries", "Resolve native libraries",
+                "Check the selected archive and its trusted SHA-256 manifest."),
+        STAGE("stage-native-resources", "Stage application resources",
+                "Check goldberry.resources and the paths in the application JAR."),
+        COMPILE("native-compile", "Build native executable",
+                "Check GraalVM for JDK 25, host linker dependencies and Native Image diagnostics.");
+
+        private final String id;
+        private final String title;
+        private final String remedy;
+
+        Step(String id, String title, String remedy) {
+            this.id = id;
+            this.title = title;
+            this.remedy = remedy;
+        }
+    }
+
+    private final Step step;
     private final LinkedHashMap<String, Object> event = new LinkedHashMap<>();
     private final Path logFile;
     private final String target;
@@ -28,14 +48,19 @@ public final class BuildProgress implements AutoCloseable {
 
     /// Starts a new attempt in its own directory below the project's native build logs.
     public BuildProgress(Path logsRoot, String target, String taskPath, Logger logger) throws IOException {
-        this(logsRoot, target, taskPath, logger::lifecycle, Clock.systemUTC());
+        this(logsRoot, target, taskPath, logger, Step.RESOLVE);
     }
 
-    BuildProgress(Path logsRoot, String target, String taskPath, Consumer<String> console, Clock clock)
+    public BuildProgress(Path logsRoot, String target, String taskPath, Logger logger, Step step) throws IOException {
+        this(logsRoot, target, taskPath, logger::lifecycle, Clock.systemUTC(), step);
+    }
+
+    BuildProgress(Path logsRoot, String target, String taskPath, Consumer<String> console, Clock clock, Step step)
             throws IOException {
         if (!target.matches("[a-z0-9]+-[a-z0-9]+")) {
             throw new IllegalArgumentException("Expected a native target classifier.");
         }
+        this.step = step;
         this.target = target;
         this.console = console;
         this.clock = clock;
@@ -46,7 +71,7 @@ public final class BuildProgress implements AutoCloseable {
         event.put("buildId", buildId);
         event.put("target", target);
         event.put("task", taskPath.matches(":[\\p{L}\\p{N}_.:-]+") ? taskPath : "[redacted]");
-        event.put("stepId", "resolve-native-libraries");
+        event.put("stepId", step.id);
         event.put("parentId", null);
         emit("started", "");
     }
@@ -69,20 +94,27 @@ public final class BuildProgress implements AutoCloseable {
         emit("progress", ". Verified " + (cached ? "cached" : "downloaded") + " archive (" + bytes + " bytes).");
     }
 
-    /// Reports completed modules. Pass -1 for an unknown total.
+    /// Reports completed modules or staged files. Pass -1 for an unknown total.
     public void progress(long completed, long total) throws IOException {
         if (completed < 0 || total < -1 || (total >= 0 && completed > total)) {
-            throw new IllegalArgumentException("Invalid native module count.");
+            throw new IllegalArgumentException("Invalid progress count.");
         }
         event.put("completed", completed);
         event.put("total", total < 0 ? null : total);
-        event.put("unit", "modules");
-        emit("progress", " " + completed + (total < 0 ? "" : " of " + total) + " modules");
+        var unit = step == Step.STAGE ? "files" : "modules";
+        event.put("unit", unit);
+        emit("progress", " " + completed + (total < 0 ? "" : " of " + total) + " " + unit);
     }
 
     /// Records the only successful terminal event.
     public void success() throws IOException {
         emit("success", "");
+    }
+
+    /// Records the size of the executable only after the compiler produced it.
+    public void executable(long bytes) throws IOException {
+        event.put("executableBytes", bytes);
+        emit("success", " (" + bytes + " bytes)");
     }
 
     /// Records a failure for an unfinished attempt without copying exception text into the logs.
@@ -92,18 +124,18 @@ public final class BuildProgress implements AutoCloseable {
             if (Thread.currentThread().isInterrupted()) {
                 emit("cancelled", "");
             } else {
-                emit("failed", ". Check the selected archive and its trusted SHA-256 manifest.");
+                emit("failed", ". " + step.remedy);
             }
         }
     }
 
     private void emit(String status, String detail) throws IOException {
         if (finished) {
-            throw new IllegalStateException("Native library resolution already finished.");
+            throw new IllegalStateException("Native build step already finished.");
         }
         var now = clock.instant();
         var elapsed = Math.max(0, Duration.between(start, now).toMillis());
-        var message = "[" + target + "] Resolve native libraries " + status + detail;
+        var message = "[" + target + "] " + step.title + " " + status + detail;
         var failed = status.equals("failed");
         if (failed) {
             message += " See goldberry/logs/" + event.get("buildId") + "/" + target

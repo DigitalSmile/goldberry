@@ -1,9 +1,9 @@
-/// The fonts and icons that ship in the core jar: the bundled faces, their
-/// weights and styles, the Lucide icon table, and the service through which the
-/// emoji face arrives when an application brings it.
+/// Application resource lookup and the fonts and icons bundled with Goldberry.
+/// This package describes font faces, weights and styles, the Lucide icon
+/// table and the service that supplies an optional emoji face.
 ///
-/// Exported because an application choosing a font source, or registering an icon
-/// pack, needs to name what it is replacing.
+/// Applications use it to read their packaged data, choose a font source or
+/// register an icon pack.
 ///
 /// Null-marked: every reference is non-null unless annotated `@Nullable`.
 ///

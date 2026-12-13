@@ -218,8 +218,10 @@ The host executable tasks build the application for the current OS and CPU.
 |---|---|---|
 | `graalvmHome` | Directory | Unset. Native tasks check an explicit directory, `GRAALVM_HOME`, then a detected GraalVM for JDK 25. Set a project-relative directory with `layout.projectDirectory.dir(...)` or an absolute path with `graalvmHome.fileValue(file(...))`. |
 | `nativeImageArgs` | List of strings | Empty. Additional Native Image compiler arguments, with one list element per argument. |
-| `nativeLinkage` | String | `embedded` by default. Set `dynamic` to load private libraries beside the host executable. |
+| `nativeLinkage` | String | `embedded` by default. Use `dynamic` for adjacent libraries or `static` to link the selected Goldberry libraries into the host executable. |
 | `nativeResources` | List of globs | Empty. Adds application-module resource paths to Native Image. Application KDL and CSS and the toolkit's packaged metadata are included automatically. |
+| `resources.mode` | String | `embedded` by default. Choose `external` or `hybrid` to ship files beside the executable. |
+| `resources.external` | List of globs | Empty. In hybrid mode, moves matching selected application resources to `resources/`. |
 
 Set `graalvmHome` when you want to use a specific GraalVM installation.
 The executable tasks schedule the weaving they need.
@@ -257,6 +259,76 @@ The host `nativeCompile` and `nativeRun` tasks use the current machine's
 target. Match GraalVM and the linker to that host.
 [Native Image prerequisites](https://www.graalvm.org/jdk25/reference-manual/native-image/#prerequisites)
 
+### Choose where application resources live
+
+Resource placement works with each `nativeLinkage`. The plugin selects
+CSS and KDL from the application JAR automatically. Add other files with
+`nativeResources`. Use paths from the JAR root with forward slashes.
+`*` matches within one path segment and `**` spans directories.
+
+- **Embedded** keeps selected resources in the executable.
+- **External** moves all selected resources beside it.
+- **Hybrid** moves only selected files that also match `resources.external`.
+
+This example leaves markup embedded and ships the theme, its images and
+its fonts separately. Change `mode` to `"external"` and remove the
+`external` list to move the markup too.
+
+**Groovy · `build.gradle`**
+
+```groovy
+goldberry {
+    nativeResources = ['com/example/hello/theme/images/**', 'com/example/hello/theme/fonts/**']
+    resources {
+        mode = 'hybrid'
+        external = ['com/example/hello/theme/**']
+    }
+}
+```
+
+**Kotlin · `build.gradle.kts`**
+
+```kotlin
+goldberry {
+    nativeResources = listOf("com/example/hello/theme/images/**", "com/example/hello/theme/fonts/**")
+    resources {
+        mode = "hybrid"
+        external = listOf("com/example/hello/theme/**")
+    }
+}
+```
+
+Run `nativeCompile` or `nativeRun`. Copy the `resources/` directory from
+`build/native/nativeCompile/` with the executable. Keep the relative paths
+intact. A change to external file contents alone reruns staging and leaves
+the executable up to date. Adding, removing or moving a selected path
+changes the index in the image. Edit source files for persistent changes.
+Gradle replaces the staged directory on the next staging run.
+When shipping external files, choose an executable name that does not
+collide with the `resources/` directory.
+
+Goldberry resolves KDL, stylesheet imports, images and font URLs from
+their logical paths, even when an imported stylesheet and its parent
+live in different places. For application data, add its path to
+`nativeResources` and use `ApplicationResources.open` from
+`dev.goldberry.assets`. For example, read a properties file beside
+`Hello.class` from a method that declares `throws IOException`.
+
+```java
+var labels = new Properties();
+try (var input = ApplicationResources.open(Hello.class, "labels.properties")) {
+    if (input == null) throw new IOException("Missing labels.properties");
+    labels.load(input);
+}
+```
+
+Only indexed files in the owning application can be read externally.
+Missing external files and links outside the resource tree fail with
+the path and origin. Keep files accessed directly through Java resource
+APIs embedded. Explicit filesystem paths, toolkit resources, classes,
+`META-INF/`, JVM launches and tracing keep their existing behavior.
+The single-executable `goldberryBuildTargets` task requires embedded resources.
+
 ### Ship libraries beside the executable
 
 Set this property in either a Groovy or Kotlin build.
@@ -278,9 +350,49 @@ from `build/native/nativeCompile/`. The loaders resolve this directory
 from the executable location. Explicit library paths still take precedence.
 The image omits the native classifier resources. JVM tasks and tracing
 continue to use classifiers. `goldberryBuildTargets` currently collects
-single embedded executables. Static ZIPs are intended for link checks
-on Linux and macOS. The application compiler accepts `embedded` and
-`dynamic` only.
+single embedded executables.
+
+### Link Goldberry into the executable
+
+Set `nativeLinkage` in either Groovy or Kotlin.
+
+```kotlin
+goldberry {
+    nativeLinkage = "static"
+}
+```
+
+For a snapshot, point the build at the matching static ZIP and trusted
+checksums. For a [numbered release](#resolve-a-release-archive) with
+bundled checksums, omit both properties.
+
+```sh
+./gradlew nativeCompile \
+    -Pgoldberry.nativeArchives=archives \
+    -Pgoldberry.nativeChecksums=trusted/SHA256SUMS
+```
+
+The plugin uses the host target, GraalVM for JDK 25 and the system linker.
+Linux x64 has passed the [relocation check](../verification.md#native-distribution-acceptance).
+Linux AArch64 and macOS AArch64 still need host verification. Windows
+requires `embedded` or `dynamic`.
+
+Copy the executable from `build/native/nativeCompile/`. The image contains
+core, the [selected optional libraries](#packaging-settings) and the Media
+and Vector layout tables. It runs without extracting Goldberry libraries.
+The host still supplies system libraries such as the C++ runtime.
+Distribute the applicable notices from
+`build/goldberry/host-libraries/<target>/static/notices/` with your application.
+
+Static builds leave out the WebView shim so the application can start
+without a browser engine. Use `embedded` or `dynamic` to package it, or
+set `-Dgoldberry.webview.library=<absolute-path>` to supply a compatible
+shared shim at launch. Explicit library overrides still take precedence.
+JVM runs and tracing continue to use classifiers.
+
+Each execution of `nativeCompile` records its outcome in `build.log` and
+`events.jsonl` under `build/goldberry/logs/<build-id>/<target>/`. Successful
+builds also record the executable size. Gradle retains the compiler output.
 
 ### Verify a local native archive
 
@@ -351,7 +463,9 @@ Keep application metadata in `src/main/resources/META-INF/native-image/<group>/<
 jars and any metadata inputs you pass explicitly through `nativeImageArgs`.
 Goldberry generates module resource registrations for KDL, CSS and
 `nativeResources` under `build/goldberry/generated-native-metadata/`.
-In embedded mode it registers the matching classifier payloads on the classpath.
+For external and hybrid resources it registers only the selected files
+remaining in the application JAR. With embedded native linkage it registers
+the matching classifier payloads on the classpath.
 Native Image reads all of these inputs together, preserving your existing
 entries and conditions and leaving your source file untouched.
 [GraalVM reachability metadata](https://www.graalvm.org/jdk25/reference-manual/native-image/metadata/) · [Metadata directories](https://www.graalvm.org/jdk25/reference-manual/native-image/metadata/AutomaticMetadataCollection/#specify-configuration-files-as-arguments)
