@@ -24,6 +24,12 @@ public abstract class PrepareTargetBuild extends DefaultTask {
     public abstract ListProperty<String> getTargets();
 
     @Internal
+    public abstract Property<Boolean> getWindowsSigning();
+
+    @Internal
+    public abstract Property<Boolean> getMacosSigning();
+
+    @Internal
     public abstract Property<String> getHost();
 
     @Internal
@@ -48,6 +54,11 @@ public abstract class PrepareTargetBuild extends DefaultTask {
         var host = getHost().get();
         var local = targets.contains(host);
         var remote = targets.stream().filter(target -> !target.equals(host)).toList();
+        if ((remote.contains("windows-x64") && getWindowsSigning().getOrElse(false))
+                || (remote.contains("macos-aarch64") && getMacosSigning().getOrElse(false))) {
+            throw new GradleException("Hosted MSI and DMG collection supports unsigned packages only. "
+                    + "Run nativeVerify on the signing host for signed or notarized packages.");
+        }
         var revision = GitRevision.inspect(getProcesses(), getProjectDirectory().get().getAsFile());
         if (!remote.isEmpty()) {
             if (revision.sha() == null) {

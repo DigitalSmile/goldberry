@@ -15,6 +15,15 @@ application {
     mainClass = "com.example.hello.Hello"
 }
 
+goldberry {
+    packaging {
+        name = "Counter"
+        identifier = "com.example.counter"
+        version = "1.2.0"
+        vendor = "Example Software"
+    }
+}
+
 tasks.test {
     useJUnitPlatform()
     jvmArgs("--enable-native-access=ALL-UNNAMED")

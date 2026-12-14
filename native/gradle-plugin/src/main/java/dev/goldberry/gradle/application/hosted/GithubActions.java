@@ -76,9 +76,11 @@ final class GithubActions {
         }
     }
 
-    Run dispatch(String sha, List<String> targets) throws IOException, InterruptedException {
+    Run dispatch(String sha, List<String> targets, boolean packages) throws IOException, InterruptedException {
         requireSha(sha);
-        var inputs = Map.of("sha", sha, "targets", JsonOutput.toJson(targets));
+        var selected = JsonOutput.toJson(targets);
+        var inputs = packages ? Map.of("sha", sha, "targets", selected, "packages", "true")
+                : Map.of("sha", sha, "targets", selected);
         var payload = JsonOutput.toJson(Map.of("ref", ref, "inputs", inputs));
         var request = request("/actions/workflows/" + workflow + "/dispatches", API_TIMEOUT)
                 .header("Content-Type", "application/json")

@@ -252,12 +252,182 @@ goldberry {
 |---|---|
 | `./gradlew nativeCompile` | Build the host executable under `build/native/nativeCompile/` using the application name, with `.exe` on Windows. Requires GraalVM for JDK 25 and a host linker. |
 | `./gradlew nativeRun` | Build and run the host executable. Pass application arguments with `--args`. |
+| `./gradlew nativeDistribution` | Stage the host executable and its companion files under `build/native/nativeDistribution/<target>/`. |
+| `./gradlew nativePackage` | Build the host installer using `nativePackageDeb`, `nativePackageMsi` or `nativePackageDmg`. |
+| `./gradlew nativeVerify` | Build and verify the installer, its SHA-256 checksum and any requested signature. |
+| `./gradlew goldberryPackageTargets` | Collect runnable directories and verified installers for the selected targets under `build/goldberry/packages/`. |
 | `./gradlew nativeImageMetadata` | Run the woven application with the GraalVM tracing agent. Pass application arguments with `--args`. Each run replaces the observations under `build/goldberry/native-metadata/`. |
 | `./gradlew goldberryBuildTargets` | Build and collect executables for the selected targets under `build/goldberry/targets/`. The current host builds locally when selected. Other targets use the configured workflow. |
 
 The host `nativeCompile` and `nativeRun` tasks use the current machine's
 target. Match GraalVM and the linker to that host.
 [Native Image prerequisites](https://www.graalvm.org/jdk25/reference-manual/native-image/#prerequisites)
+
+### Stage a runnable directory
+
+Run `./gradlew nativeDistribution` on the host with GraalVM for JDK 25.
+Copy the entire target directory to a new location. For the Linux x64
+counter, run `build/native/nativeDistribution/linux-x64/hello --smoke`.
+No installer metadata is required. The executable keeps its Gradle
+application name, including the `.exe` suffix on Windows.
+
+- Dynamic builds include `goldberry-libs/` with the selected libraries,
+  layouts and notices. Static builds include the archive's `notices/`
+  without the link inputs.
+- External and hybrid builds include `resources/` with the paths used by
+  the application. An edit to an existing external stylesheet restages the
+  distribution without relinking the image.
+- The plugin leaves compiler intermediates and build logs outside this
+  directory. Keep user preferences and edits outside the installation.
+
+### Configure native installers
+
+Use a stable identifier such as `com.example.counter` for upgrades.
+Set the publisher and the application's own version. The menu name defaults
+to the Gradle application name. Both scripts below set the default formats
+explicitly. You can omit any of the three platform blocks.
+
+**Groovy · `build.gradle`**
+
+```groovy
+goldberry {
+    packaging {
+        name = 'Counter'
+        identifier = 'com.example.counter'
+        version = '1.2.0'
+        vendor = 'Example Software'
+        linux { formats = ['deb'] }
+        windows { formats = ['msi'] }
+        macos { formats = ['dmg'] }
+    }
+}
+```
+
+**Kotlin · `build.gradle.kts`**
+
+```kotlin
+goldberry {
+    packaging {
+        name = "Counter"
+        identifier = "com.example.counter"
+        version = "1.2.0"
+        vendor = "Example Software"
+        linux { formats = listOf("deb") }
+        windows { formats = listOf("msi") }
+        macos { formats = listOf("dmg") }
+    }
+}
+```
+
+Run `./gradlew nativeVerify` on the destination OS. The plugin chooses
+the host format, builds from `nativeDistribution`, and writes the installer
+and checksum under `build/native/nativePackage/<target>/`. To inspect an
+existing package against the current staging inputs, exclude the format
+task, for example `./gradlew nativeVerify -x nativePackageMsi` on Windows.
+The checks leave installation and application launch to the user.
+
+Development builds default to unsigned packages. Configure signing only
+on a trusted builder. Keep private keys, passwords and tokens outside
+Gradle properties, arguments and the source tree.
+
+### Build a Windows installer
+
+On Windows x64, put the WiX 4 CLI (`wix`) on `PATH`. Use a three-part
+numeric version up to `255.255.65535`. Run `gradlew.bat nativeVerify`.
+The counter produces `com.example.counter.msi` and its checksum. The
+installer places the executable and companion files together under
+64-bit Program Files in a directory named for the identifier. The Start
+menu shortcut uses the display name. Set `packaging.icon` to an ICO file
+for the shortcut and installed application listing.
+
+To sign the executable, private DLLs and MSI, put SignTool and Windows
+PowerShell on `PATH`. Set these properties inside `packaging.windows`
+in either DSL. Supply the signing certificate's 40-digit hexadecimal
+thumbprint from the Windows certificate store and a public RFC 3161
+timestamp URL without credentials or query parameters.
+
+```kotlin
+signing = true
+signingKey = providers.environmentVariable("COUNTER_WINDOWS_THUMBPRINT")
+timestampUrl = providers.environmentVariable("COUNTER_TIMESTAMP_URL")
+```
+
+The plugin signs copies of the native files with SHA-256 before building
+the MSI. Verification decompiles the MSI with WiX and checks the package
+identity, shortcut, directory tree and file contents. Signed builds
+also check trust, timestamps and the selected signer.
+
+### Build a macOS disk image
+
+On an Apple Silicon Mac, run `./gradlew nativeVerify` with `hdiutil`.
+Use a numeric version with up to three components. The counter's
+`com.example.counter.dmg` contains `Counter.app`. Drag the application
+to Applications to install it. Set `packaging.icon` to an ICNS file for
+the bundle. Verification mounts the disk image read-only, compares the
+application with its staged inputs, and detaches the image.
+
+The bundle keeps the executable in `Contents/MacOS`, private dynamic
+libraries in `Contents/Frameworks` and external assets, layout tables and
+notices in `Contents/Resources`. Keep the bundle intact when moving it.
+For camera or microphone features, provide a specific user-facing reason
+in `macos.cameraUsageDescription` or `macos.microphoneUsageDescription`.
+These settings add the corresponding privacy descriptions and enable the
+matching entitlements for signed builds.
+
+For Developer ID signing, choose `nativeLinkage = "dynamic"` or
+`"static"` in `goldberry`. This lets the plugin sign each private library
+before signing the application with Hardened Runtime and JIT access.
+Put these settings inside `packaging.macos` in either DSL.
+
+```kotlin
+signing = true
+signingKey = providers.environmentVariable("COUNTER_DEVELOPER_ID")
+notaryProfile = providers.environmentVariable("COUNTER_NOTARY_PROFILE")
+```
+
+Use the Developer ID Application certificate's 40-digit hexadecimal
+fingerprint and the name of an existing `notarytool` keychain profile.
+**Signing enables notarization by default.** The plugin sends the signed
+DMG to Apple, waits for acceptance, staples and validates the ticket and
+checks Gatekeeper acceptance. Set `notarization = false` to sign locally
+without submitting the image.
+
+### Build a Debian package
+
+Use a Linux x64 or AArch64 host with `dpkg-deb` and `dpkg-shlibdeps`
+on `PATH` (Debian packages `dpkg` and `dpkg-dev`). Use a lowercase Debian
+package identifier. Run `./gradlew nativeVerify`. The plugin writes
+`com.example.counter.deb` and
+`com.example.counter.deb.sha256` under `build/native/nativePackage/<target>/`.
+It installs the staged tree under `/usr/lib/com.example.counter/` and a
+desktop entry under `/usr/share/applications/`. Build on the oldest system
+you support. The plugin inspects the executable and adjacent libraries for
+system dependencies. The optional WebView engine remains separate.
+For a menu icon, set
+`icon = layout.projectDirectory.file("src/main/packaging/icon.png")` in
+`packaging`. The PNG installs under `/usr/share/pixmaps/`.
+
+Verification checks the checksum and reproduces the package from the
+staged directory and installer settings using the same host tool. It
+compares the whole archive, including permissions and metadata. Use
+`./gradlew nativeVerify -x nativePackageDeb` to check existing package
+files without letting Gradle regenerate them. The task leaves the host
+package database untouched. Test the application on its destination OS.
+
+Development packages are unsigned by default. For a detached OpenPGP
+signature, add these settings to the `linux` block in either DSL.
+
+```kotlin
+signing = true
+signingKey = providers.environmentVariable("COUNTER_SIGNING_FINGERPRINT")
+```
+
+Supply the full public fingerprint. Install GnuPG on the signing host
+and unlock the private key through its agent before building. Keep keys
+and passphrases out of the project. Each signed build creates and checks
+`com.example.counter.deb.asc` before making the output directory available.
+Missing credentials or a mismatched signature fail the build. Distribute
+the signature alongside the DEB and share the public fingerprint separately.
 
 ### Choose where application resources live
 
@@ -544,6 +714,29 @@ The Unix worker writes one executable in a USTAR archive. The collector
 accepts the two required zero blocks and up to 19 extra zero blocks used
 by Python's `tarfile` to finish a 10 KiB record. It rejects extra files,
 partial blocks and nonzero data after the executable.
+
+### Collect native packages
+
+Use the [package settings](#configure-native-installers) and the current
+[counter workflow](../../native/gradle-plugin/src/test/fixtures/counter/.github/workflows/goldberry-native.yml).
+Run `./gradlew goldberryPackageTargets -Pgoldberry.targets=windows-x64,macos-aarch64,linux-x64`.
+The same revision and checkout rules apply. Each selected host needs
+access to the requested native archive for dynamic or static linkage.
+The example workflow builds unsigned packages. Build signed MSIs and
+signed or notarized DMGs on their respective hosts. The collector rejects
+remote requests for those options before dispatch. Signed DEBs need a
+protected signing environment on the worker and the matching public key
+on the collector. The plugin sends no signing credentials to the runner.
+
+Each completed target has a `distribution/`, a `package/` and a
+`manifest.json` under `build/goldberry/packages/<target>/`. Hosted workers
+run `nativeVerify` and smoke-test the staged executable. The collector
+checks the target, commit, smoke result and SHA-256 digests of the Windows
+executable or Unix tar, companion ZIP and smoke log. It checks paths and the
+installer checksum and verifies a requested OpenPGP signature. That signature
+covers the DEB. The runnable tree and smoke report rely on the trusted
+workflow. On a filesystem without POSIX permissions, extract
+`distribution/payload.tar` in the distribution directory on Linux or macOS.
 
 ## Use weaving in a library
 

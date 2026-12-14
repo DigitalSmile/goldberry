@@ -64,6 +64,14 @@ jobs:
         with:
           arch: x64
 
+      - name: Install WiX for the Gradle plugin MSI test
+        shell: pwsh
+        run: |
+          $tools = Join-Path $env:RUNNER_TEMP 'wix-tools'
+          dotnet tool install wix --tool-path $tools --version 4.0.6
+          Add-Content -Path $env:GITHUB_PATH -Value $tools
+          Add-Content -Path $env:GITHUB_ENV -Value 'DOTNET_ROLL_FORWARD=Major'
+
       # The seven upstream clones, keyed on the catalog that pins them. Only the
       # sources, as on macOS.
       - name: Cache the upstream sources

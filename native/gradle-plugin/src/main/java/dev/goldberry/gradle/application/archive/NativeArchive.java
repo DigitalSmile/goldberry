@@ -6,8 +6,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.DigestInputStream;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.List;
@@ -67,20 +65,12 @@ record NativeArchive(String version, String target, String linkage) {
 
     // Unpack the exact bytes we hashed, even if another process replaces the ZIP.
     static boolean verifiedCopy(Path archive, Path snapshot, String pin) throws IOException {
-        try (var input = new DigestInputStream(Files.newInputStream(archive), sha256())) {
+        try (var input = new DigestInputStream(Files.newInputStream(archive), ArchiveFiles.sha256())) {
             ArchiveFiles.copyAtMost(input, snapshot, MAX_BYTES);
             if (input.read() != -1) {
                 throw new IOException("Native archive exceeds the size limit.");
             }
             return pin.equals(HexFormat.of().formatHex(input.getMessageDigest().digest()));
-        }
-    }
-
-    private static MessageDigest sha256() {
-        try {
-            return MessageDigest.getInstance("SHA-256");
-        } catch (NoSuchAlgorithmException impossible) {
-            throw new AssertionError(impossible);
         }
     }
 

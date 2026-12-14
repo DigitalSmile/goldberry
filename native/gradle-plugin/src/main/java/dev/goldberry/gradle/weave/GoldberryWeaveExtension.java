@@ -7,6 +7,7 @@ import org.gradle.api.provider.Property;
 import org.gradle.api.tasks.Nested;
 
 import dev.goldberry.gradle.application.nativeimage.NativeResourceOptions;
+import dev.goldberry.gradle.application.packaging.NativePackagingOptions;
 
 /// Configures Goldberry weaving through the `goldberry` block.
 ///
@@ -52,6 +53,15 @@ public abstract class GoldberryWeaveExtension {
     /// Configures application resource placement independently of native linkage.
     public void resources(Action<? super NativeResourceOptions> configure) {
         configure.execute(getResources());
+    }
+
+    /// Application identity and installer settings for native packages.
+    @Nested
+    public abstract NativePackagingOptions getPackaging();
+
+    /// Configures packaging independently of the native compiler and toolkit version.
+    public void packaging(Action<? super NativePackagingOptions> configure) {
+        configure.execute(getPackaging());
     }
 
     /// The GitHub `owner/repository` that hosts the native build workflow.

@@ -28,10 +28,22 @@ class NativeApplicationTasksTest {
         var project = ProjectBuilder.builder().withProjectDir(directory.toFile()).build();
         project.getPluginManager().apply("dev.goldberry.application");
         assertNull(project.getTasks().findByName("nativeCompile"));
+        var packaging = List.of("nativeDistribution", "nativePackage", "nativePackageDeb", "nativePackageMsi",
+                "nativePackageDmg", "nativeVerify",
+                "goldberryPackageTargets");
+        assertTrue(packaging.stream().noneMatch(project.getTasks().getNames()::contains));
         project.getPluginManager().apply("application");
+        assertTrue(project.getTasks().getNames().containsAll(packaging));
         assertInstanceOf(NativeCompile.class, project.getTasks().getByName("nativeCompile"));
         var extension = project.getExtensions().getByType(GoldberryWeaveExtension.class);
         assertEquals("embedded", extension.getNativeLinkage().get());
+        assertEquals(List.of("deb"), extension.getPackaging().getLinux().getFormats().get());
+        assertEquals(List.of("msi"), extension.getPackaging().getWindows().getFormats().get());
+        assertEquals(List.of("dmg"), extension.getPackaging().getMacos().getFormats().get());
+        assertFalse(extension.getPackaging().getMacos().getNotarization().get());
+        extension.getPackaging().getMacos().getSigning().set(true);
+        assertTrue(extension.getPackaging().getMacos().getNotarization().get());
+        assertFalse(extension.getPackaging().getLinux().getSigning().get());
         var compile = project.getTasks().named("nativeCompile", NativeCompile.class).get();
         assertFalse(compile.getDynamicLibraries().isPresent());
         assertFalse(compile.getStaticLibraries().isPresent());

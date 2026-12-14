@@ -23,7 +23,21 @@ public final class BuildProgress implements AutoCloseable {
         STAGE("stage-native-resources", "Stage application resources",
                 "Check goldberry.resources and the paths in the application JAR."),
         COMPILE("native-compile", "Build native executable",
-                "Check GraalVM for JDK 25, host linker dependencies and Native Image diagnostics.");
+                "Check GraalVM for JDK 25, host linker dependencies and Native Image diagnostics."),
+        DISTRIBUTE("native-distribution", "Stage native distribution",
+                "Check the host executable, libraries and staged resource paths."),
+        PACKAGE("native-package-deb", "Build DEB",
+                "Check goldberry.packaging and the host dpkg-deb and dpkg-shlibdeps tools."),
+        MSI("native-package-msi", "Build MSI",
+                "Check WiX, goldberry.packaging.windows and the signing tools for signed builds."),
+        DMG("native-package-dmg", "Build DMG",
+                "Check the macOS disk image tools, goldberry.packaging.macos and the signing keychain."),
+        SIGN("native-sign-deb", "Sign DEB",
+                "Check the public fingerprint and the signing key available to the host GnuPG agent."),
+        VERIFY("native-verify", "Verify installer",
+                "Check the checksum and rebuild from the staged application with nativePackage."),
+        COLLECT("collect-native-artifacts", "Collect native artifacts",
+                "Check the build revision, package files and smoke result.");
 
         private final String id;
         private final String title;
@@ -101,7 +115,7 @@ public final class BuildProgress implements AutoCloseable {
         }
         event.put("completed", completed);
         event.put("total", total < 0 ? null : total);
-        var unit = step == Step.STAGE ? "files" : "modules";
+        var unit = step == Step.RESOLVE ? "modules" : "files";
         event.put("unit", unit);
         emit("progress", " " + completed + (total < 0 ? "" : " of " + total) + " " + unit);
     }
@@ -115,6 +129,14 @@ public final class BuildProgress implements AutoCloseable {
     public void executable(long bytes) throws IOException {
         event.put("executableBytes", bytes);
         emit("success", " (" + bytes + " bytes)");
+    }
+
+    /// Records a package only after the step completed successfully.
+    public void artifact(Path file) throws IOException {
+        var bytes = Files.size(file);
+        event.put("artifactBytes", bytes);
+        event.put("artifact", file.getFileName().toString());
+        emit("success", " " + file.getFileName() + " (" + bytes + " bytes)");
     }
 
     /// Records a failure for an unfinished attempt without copying exception text into the logs.

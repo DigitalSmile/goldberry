@@ -147,7 +147,7 @@ behavior and rendering tests and Showcase examples.
 | Lane | Workflow | Checks |
 |---|---|---|
 | Java-only | [Linux](../.github/workflows/linux.yml) | Build, licences and Markdown, then woven tests and aggregate coverage |
-| Per-platform | [Linux](../.github/workflows/linux.yml), [macOS](../.github/workflows/macos.yml), [Windows](../.github/workflows/windows.yml) | Native build and verification, ABI probes, widget and raster tests. Linux verifies Wayland through Weston and GPU on lavapipe. macOS runs Metal GPU tests, and Windows runs the live tray suite |
+| Per-platform | [Linux](../.github/workflows/linux.yml), [macOS](../.github/workflows/macos.yml), [Windows](../.github/workflows/windows.yml) | Native build and verification, ABI probes, widget and raster tests. Linux verifies Wayland through Weston and GPU on lavapipe. macOS runs Metal GPU and DMG tests. Windows runs the live tray suite and builds an MSI with WiX. |
 | Native optional libraries | [Media](../.github/workflows/media.yml), [Vector](../.github/workflows/vector.yml) and [HTML](../.github/workflows/html.yml) | Build and test classifiers on all four targets. HTML and Vector verify macOS artifacts on their build runners. Media and Vector also run sanitizer lanes. |
 | Native Showcase | [Showcase](../.github/workflows/showcase.yml) | Verify embedded libraries, present frames while resizing and package the three desktop executables. Runs on tags or on dispatch |
 | Repository analysis | [CodeQL](../.github/workflows/codeql.yml) and [Qodana](../.github/workflows/qodana.yml) | Separate static analysis scans |
@@ -579,6 +579,127 @@ fixture with optional libraries. Keep the [existing plugin checks](#gradle-appli
    per step, actionable diagnostics and links to this run's verified outputs.
    Inject fake credentials in arguments, URLs, split streams and exceptions.
    Check every destination for leaks and plain logs for terminal escapes.
+
+**Windows and macOS installers, 2026-12-14.** Working tree based on
+`b5606cf5`, Linux x64, Temurin 25.0.5.1, Gradle 9.9.3 and GraalVM CE
+25.4.4.1.1. [Progress](gradle-plugin-progress.md) ·
+[Installer settings](snapshot/goldberry-gradle-plugin.md#configure-native-installers)
+
+- Ran `./gradlew --offline -Pgoldberry.skipNative=true` with a private
+  cache and local Linux x64 libraries. Ran `:common:test`,
+  `:native:libgoldberry:test` with `*NativeDirectoryTest` and
+  `*ExportedSurfaceTest`, `:core:test --tests '*ApplicationResourcesTest'`,
+  `:optional:media:test --tests '*MediaNatives*'`,
+  `:optional:vector:test --tests '*VectorNatives*'` and
+  `:widgets:test --tests '*BoundaryTest'`. All 70 tests passed. The
+  five changed runtime modules passed Spotless and Javadoc.
+- Used the [local rehearsal](#december-13-ci-and-release-rehearsal)
+  repository and archive inputs. Ran `publishToMavenLocal` for the
+  plugin and changed runtime modules in a temporary Maven repository.
+  The Gradle plugin compiles with JDK 25 and targets the Java 17 daemon
+  baseline. The focused `:native:gradle-plugin:validatePlugins` and
+  `:native:gradle-plugin:test` checks covered host selection, foreign
+  task rejection, both Gradle DSLs, upgrade identity, WiX XML, bundle
+  paths, modified files and rejected signing inputs. TestKit caught
+  a missing lifecycle dependency before the successful rerun.
+- Ran `:native:gradle-plugin:test --rerun :native:gradle-plugin:check
+  :native:gradle-plugin:javadoc` with both consumer repositories pointing
+  at the local rehearsal and `-Pgoldberry.consumer.offline=true`. 179
+  cases passed. The MSI and DMG tool tests require their respective
+  operating systems. The opt-in embedded rebuild and tracing test was
+  skipped. The standalone counter below used dynamic linkage.
+- Ran `goldberryPackageTargets --offline --configuration-cache` in
+  a separate Kotlin counter with `-Pgoldberry.version=2026.4-SNAPSHOT`,
+  `-Pgoldberry.repository=<repo>`, `-Pgoldberry.nativeArchives=<zip-directory>`
+  and external resources. Verified the Linux x64 DEB with `sha256sum
+  --check`, `dpkg-deb --extract` and `desktop-file-validate`. Its private
+  tree matched the collected distribution. Both counters passed
+  `--smoke` from `/` with extraction disabled. The host reported the
+  same loader diversion warning as in the DEB rehearsal below.
+- Moved the Linux executable under `Relocated Counter.app/Contents/MacOS`,
+  its shared libraries to `Contents/Frameworks` and the resource tree to
+  `Contents/Resources/resources`. The counter passed again. Removing
+  CSS or the core library produced a diagnostic with the correct bundle
+  path. This exercised the path logic with Linux binaries.
+- All 457 `:build-logic:test --rerun` cases and
+  `:native:libgoldberry:checkPinnedRefs` passed. The
+  [module-path launch](#build-and-test-selection) painted three CPU
+  frames. The only `checkMarkdown` failure remains the pre-existing
+  trailing spaces in `docs/goldberry-performance-experimental-plan.md`.
+- Ran the counter workflow's Python selection and packaging steps
+  against synthetic executables and installers. Checked both modes
+  for all four classifiers. No GitHub workflow was dispatched.
+- **Open on the target runners.** Run `:native:gradle-plugin:test --tests
+  '*WindowsInstallerTest'` on Windows x64 with WiX 4.0.6 on `PATH`, and
+  `--tests '*MacInstallerTest'` on macOS AArch64 with `hdiutil`. Check the
+  [counter](../native/gradle-plugin/src/test/fixtures/counter/README.md#native-distributions-and-packages)
+  with `nativeVerify`, then install, upgrade and remove the app. Exercise
+  Authenticode timestamps, signed app launch with Hardened Runtime,
+  Apple Silicon rendering, camera and microphone prompts, notarization
+  and Gatekeeper with protected credentials. Verify live cross-host
+  collection and partial failures. The Linux checks do not exercise the
+  native Windows or Apple tools.
+
+**Staging and Debian packages, 2026-12-14.** Linux x64, Temurin 25.0.5.1,
+Gradle 9.9.3 and GraalVM CE 25.4.4.1.1, working tree based on `b5606cf5`.
+[Progress](gradle-plugin-progress.md) ·
+[Counter](../native/gradle-plugin/src/test/fixtures/counter/README.md#native-distributions-and-packages) ·
+[Package settings](snapshot/goldberry-gradle-plugin.md#build-a-debian-package)
+
+- Ran `:native:gradle-plugin:publishToMavenLocal` with a temporary
+  `-Dmaven.repo.local`, the five [rehearsal inputs](#december-13-ci-and-release-rehearsal),
+  `--offline -Pgoldberry.skipNative=true` and a private Gradle cache.
+  Reused the rehearsal's local toolkit and Linux x64 native ZIPs.
+  Ran `:native:gradle-plugin:test --rerun :native:gradle-plugin:check
+  :native:gradle-plugin:javadoc` with `goldberry.consumer.repository`
+  and `goldberry.consumer.portableRepository` pointing at the temporary
+  repository, `goldberry.consumer.offline=true` and a read-only dependency
+  cache. TestKit covered both DSLs, cache reuse, stale files, missing
+  signing settings and tampering. 159 plugin tests passed. The separate
+  embedded rebuild and tracing test was skipped because the run omitted
+  `goldberry.consumer.graalvmHome`.
+- Outside the checkout, ran `nativeVerify --offline --configuration-cache`
+  with `-Pgoldberry.version=2026.4-SNAPSHOT`, `-Pgoldberry.repository=<repo>`,
+  `-Pgoldberry.nativeArchives=<zip-directory>` and `GRAALVM_HOME`.
+  Used Groovy with dynamic linkage and external resources, Kotlin with
+  static linkage and hybrid CSS. With `-Ob`, the dynamic executable,
+  staged files and DEB measured 39,061,760, 52,546,408 and 20,230,014 bytes.
+  The static equivalents measured 50,858,472, 50,986,418 and 19,909,348
+  bytes. These builds differ in resource placement and version.
+  Changing the Groovy counter version and external CSS reused
+  `nativeCompile` and retained the executable SHA-256.
+- Inspected the ELF versions with `readelf -V`. Both packages needed
+  newer system libraries than the toolkit's baseline. Repackaged the
+  same binaries with `-x nativeCompile` and `dpkg-shlibdeps`. It warned
+  about the host's dynamic loader diversion. Compared the emitted
+  `Depends` with the host using `dpkg-checkbuilddeps`. Both require
+  glibc 2.43 here. Checked the detached signature using `gpg --verify`
+  after `goldberryPackageTargets` with a disposable Ed25519 keyring.
+  Tests reject wrong keys, edited bytes, invalid signatures, links,
+  escaping paths and altered executable modes.
+- Verified `sha256sum --check`, `dpkg-deb --extract` to paths with spaces
+  and `desktop-file-validate`. Both extracted counters and the collected
+  dynamic distribution passed `--smoke` from `/` with `TMPDIR=/dev/null`
+  and `-Djava.io.tmpdir=/dev/null`.
+- Used `fakeroot dpkg --root=<temporary-root> --log=<temporary-log>`
+  after an unprivileged install failed to set ownership. The first
+  rehearsal bypassed dependency checks. Repeated the final install with
+  checks enabled and the four dependencies' installed package records
+  copied from the host. Installed 1.2.0 static, upgraded to 1.2.1 dynamic,
+  ran each and compared the installed tree with the staged files using
+  `diff -qr`. Removal cleared the app and desktop entry and retained a
+  test preference outside the installation.
+- Exercised the counter workflow's Python steps locally with synthetic
+  inputs. No hosted dispatch or public upload. Clean target systems,
+  Linux AArch64 execution, production signing and live multi-target
+  collection remain open.
+- `:build-logic:test --rerun` passed all 457 cases.
+  `:native:libgoldberry:checkPinnedRefs` and `git diff --check` passed.
+  `:example:run -Pgoldberry.example.frames=3 -Dgoldberry.backend.videoDriver=dummy`
+  with the local Linux x64 libraries painted three CPU frames on the module path.
+  `checkMarkdown` reported only the existing trailing spaces on lines
+  3, 4, 6, 1305 and 1306 in `docs/goldberry-performance-experimental-plan.md`.
+  All changed Markdown files passed the same whitespace and final newline checks.
 
 **Application resource placement, 2026-12-13.** Linux x64, Temurin 25.0.5.1,
 Gradle 9.9.3 and GraalVM CE 25.4.4.1.1, working tree based on `1b645898`

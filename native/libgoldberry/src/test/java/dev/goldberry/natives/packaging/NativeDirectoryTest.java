@@ -16,6 +16,8 @@ class NativeDirectoryTest {
         var executable = root.resolve("New Folder/counter.exe");
         assertEquals(root.resolve("New Folder/goldberry-libs/core"), NativeDirectory.CORE.beside(executable));
         assertEquals(root.resolve("New Folder/goldberry-libs/vector"), NativeDirectory.VECTOR.beside(executable));
+        var bundle = root.resolve("New Folder/Counter.app/Contents");
+        assertEquals(bundle.resolve("Frameworks"), NativeDirectory.MEDIA.beside(bundle.resolve("MacOS/counter")));
         assertThrows(IllegalArgumentException.class, () -> NativeDirectory.MEDIA.beside(Path.of("counter")));
     }
 
@@ -25,6 +27,7 @@ class NativeDirectoryTest {
             assertNull(library.directory(null));
             assertNull(library.linked());
             assertEquals(Path.of("local"), library.directory("local"));
+            assertEquals(Path.of("local"), library.layoutDirectory(Path.of("local")));
         }
     }
 

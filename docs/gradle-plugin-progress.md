@@ -13,9 +13,41 @@ covers the Linux static link, Windows cache isolation and local consumers.
 |---|---|---|
 | 1. Resolve prebuilt libraries | Release automation implemented | Run the hosted rehearsal and qualify the [seven release assets](releasing.md#native-release-archives) on their target runners. Check a published tag. |
 | 2. Select linkage | Embedded, dynamic and static host builds | Verify static executables on Linux AArch64 and macOS AArch64. Qualify Windows static dependencies with MSVC. |
-| 3. Place application resources | Embedded, external and hybrid host builds | Qualify the remaining desktop combinations and carry the layout into packaging. |
-| 4. Stage, package and verify | Open | Exercise the runnable directory, host installers, signatures and hosted artifact collection. |
-| [Build progress and logs](gradle-plugin-plan.md#build-progress-and-logs) | Resolution, resource staging and host compilation | Instrument other build steps, cache outcomes, cancellation and IDE replay. |
+| 3. Place application resources | Embedded, external and hybrid host builds | Qualify the remaining desktop combinations. |
+| 4. Stage, package and verify | Runnable directories, host DEB, MSI and DMG tasks, signing options and multi-file collection | Qualify native installer tools, clean desktops and live runners before adding formats. |
+| [Build progress and logs](gradle-plugin-plan.md#build-progress-and-logs) | Resolution, resource staging, compilation, distribution, installer generation, OpenPGP signing, verification and collection | Instrument other build steps, cache outcomes, cancellation and IDE replay. |
+
+### 2026-12-14 · Windows and macOS installers
+
+- [x] Select the host installer through `nativePackage` and `nativeVerify`.
+  Reject incompatible task requests and formats before native compilation.
+- [x] Generate WiX components with a stable upgrade code and a menu
+  shortcut. Inspect the MSI and support timestamped Authenticode signing.
+- [x] Lay out an application bundle and resolve external resources,
+  dynamic libraries and layout files after relocation. Build and inspect
+  a DMG with optional Developer ID signing and notarization.
+- [x] Extend the workflow and collector to unsigned MSIs and DMGs. Reject
+  remote Windows and macOS signing requests before dispatch.
+- [ ] Run the native tool tests and counter lifecycle on Windows x64 and
+  macOS AArch64. Verify signed releases with protected credentials.
+  [Guide](snapshot/goldberry-gradle-plugin.md#configure-native-installers) ·
+  [Acceptance and results](verification.md#native-distribution-acceptance)
+
+### 2026-12-14 · Staged applications and Debian packages
+
+- [x] Stage the executable with selected companion files and archive
+  notices. Retain executable permissions, reject links and exclude
+  intermediates. Repackage external edits without relinking.
+- [x] Build a root-owned DEB as an ordinary user. Install a desktop entry
+  and optional PNG. Verify the checksum and rebuild the archive for
+  comparison. Check an optional detached signature with GnuPG.
+- [x] Collect the runnable directory and package for each selected Linux
+  builder. Exercise the worker protocol with local fixtures, including
+  unsafe paths, missing files and mismatched hashes.
+- [ ] Qualify the hosted workflow and clean target installs on both Linux
+  architectures. Add [RPM and portable archives](gradle-plugin-plan.md#4-stage-package-and-verify).
+  [Guide](snapshot/goldberry-gradle-plugin.md#stage-a-runnable-directory) ·
+  [Verification](verification.md#native-distribution-acceptance)
 
 ### 2026-12-13 · Application resource placement
 
@@ -31,8 +63,8 @@ covers the Linux static link, Windows cache isolation and local consumers.
   return to the embedded default.
   [Guide](snapshot/goldberry-gradle-plugin.md#choose-where-application-resources-live) ·
   [Verification](verification.md#native-distribution-acceptance)
-- [ ] Use the tested layout for `nativeDistribution`, packaging and
-  verification. Extend hosted collection to multi-file artifacts.
+- [x] Use the tested layout for `nativeDistribution`, packaging and
+  verification. Extend hosted collection to multi-file Linux artifacts.
 
 ### 2026-12-13 · Static host executables
 

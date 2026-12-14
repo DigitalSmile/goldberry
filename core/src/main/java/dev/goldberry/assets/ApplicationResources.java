@@ -11,6 +11,8 @@ import java.util.function.Supplier;
 
 import org.jspecify.annotations.Nullable;
 
+import dev.goldberry.installation.ApplicationLayout;
+
 /// Opens application resources from their module or the native executable's
 /// `resources/` directory. The image records the module and names of external
 /// assets. Other modules and JVM launches keep their normal resource lookup.
@@ -103,7 +105,7 @@ public final class ApplicationResources {
                 .info()
                 .command()
                 .orElseThrow(() -> new IOException("Cannot locate the executable for application resources"));
-        return Path.of(command).resolveSibling("resources");
+        return ApplicationLayout.of(Path.of(command)).resources();
     }
 
     InputStream read(Path root, String name) throws IOException {

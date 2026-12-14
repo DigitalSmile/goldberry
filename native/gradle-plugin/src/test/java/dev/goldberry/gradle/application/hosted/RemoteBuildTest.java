@@ -22,9 +22,12 @@ import java.util.zip.ZipOutputStream;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import groovy.json.JsonOutput;
+import org.gradle.api.logging.Logging;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
+
+import dev.goldberry.gradle.application.progress.BuildProgress;
 
 @Timeout(20)
 class RemoteBuildTest {
@@ -109,7 +112,9 @@ class RemoteBuildTest {
             var progress = new ArrayList<String>();
             var temporary = Files.createDirectory(directory.resolve("scratch"));
             var failures = RemoteBuild.collect(github, List.of(WINDOWS, MACOS), REVISION, directory.resolve("targets"),
-                    temporary, timeout, timeout, progress::add);
+                    temporary, timeout, timeout, progress::add, Map.of(),
+                    target -> new BuildProgress(directory.resolve("logs"), target, ":goldberryBuildTargets",
+                            Logging.getLogger(RemoteBuildTest.class), BuildProgress.Step.COLLECT));
             return new Result(failures, progress);
         }
 

@@ -126,7 +126,8 @@ The host plugin supports embedded, external and hybrid assets.
 [Checks and remaining targets](verification.md#native-distribution-acceptance)
 
 This Groovy example combines static linkage and hybrid assets with the
-proposed `packaging` block for the next milestone.
+`packaging` block. This example uses the host's development installer.
+For signing, follow the [platform settings](snapshot/goldberry-gradle-plugin.md#configure-native-installers).
 
 ```groovy
 goldberry {
@@ -141,14 +142,9 @@ goldberry {
         identifier = 'com.example.counter'
         version = '1.2.0'
         vendor = 'Example Software'
-        icon = 'src/main/packaging/icon.png'
-        windows { formats = ['msi', 'exe'] }
-        macos {
-            formats = ['dmg']
-            signing = true
-            notarization = true
-        }
-        linux { formats = ['deb', 'rpm'] }
+        windows { formats = ['msi'] }
+        macos { formats = ['dmg'] }
+        linux { formats = ['deb'] }
     }
 }
 ```
@@ -172,11 +168,19 @@ Keep toolkit resources and Native Image metadata under their modules' control.
 
 ### 4. Stage, package and verify
 
+**In progress.** The plugin stages runnable directories, builds and
+verifies [host installers](snapshot/goldberry-gradle-plugin.md#configure-native-installers)
+and [collects multi-file results](snapshot/goldberry-gradle-plugin.md#collect-native-packages).
+Qualify MSI and DMG generation on the target runners, exercise protected
+signing and repeat the [clean-system checks](verification.md#native-distribution-acceptance).
+Remote Windows and macOS packages currently require unsigned settings.
+The remaining formats below are planned.
+
 `nativeDistribution` assembles the runnable directory. `nativePackage` builds
 the chosen host formats, with individual tasks such as `nativePackageDeb`,
 `nativePackageMsi` and `nativePackageDmg`. `nativeVerify` checks the final
-artifacts. `goldberryPackageTargets` delegates to matching builders. Extend
-the hosted workflow and collector beyond today's single executable. Validate
+artifacts. `goldberryPackageTargets` delegates to matching builders. Keep
+the single-executable workflow available alongside package collection. Validate
 revision, target, paths, hashes, executable permissions and smoke results
 before accepting any output. Preserve successful targets on partial failure.
 

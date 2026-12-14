@@ -43,6 +43,36 @@ check. Edit a comment in the source CSS, then run `nativeCompile` again.
 `goldberryStageNativeResources` should replace the CSS and `nativeCompile`
 should be up to date. The KDL stays in the image.
 
+## Native distributions and packages
+
+Run `nativeDistribution` and copy the target directory from
+`build/native/nativeDistribution/` to a location outside the project.
+Run the relocated `hello --smoke` with its working directory elsewhere.
+Keep the executable and all companion directories together.
+
+Both scripts set the counter's package identity and version. On Linux
+with `dpkg-deb` and `dpkg-shlibdeps`, run `nativeVerify`. On x64, check the installed layout
+in a fresh directory without modifying the system.
+
+```sh
+cd build/native/nativePackage/linux-x64
+sha256sum --check com.example.counter.deb.sha256
+root=$(mktemp -d)
+dpkg-deb --extract com.example.counter.deb "$root"
+"$root/usr/lib/com.example.counter/hello" --smoke
+```
+
+On Windows x64, put WiX 4 on `PATH` and run `gradlew.bat nativeVerify`.
+The MSI is `build\native\nativePackage\windows-x64\com.example.counter.msi`.
+On Apple Silicon run `./gradlew nativeVerify`. Open
+`build/native/nativePackage/macos-aarch64/com.example.counter.dmg` and
+copy `Counter.app` to a new directory. Run
+`Counter.app/Contents/MacOS/hello --smoke` from that directory. Repeat
+with the hybrid CSS settings to check bundle-relative asset lookup.
+
+See the [package guide](../../../../../../docs/snapshot/goldberry-gradle-plugin.md#configure-native-installers)
+for optional signing. The fixture defaults to unsigned development builds.
+
 ## Hosted executables
 
 Copy [goldberry-native.yml](.github/workflows/goldberry-native.yml) into
@@ -56,3 +86,11 @@ target. It runs `nativeCompile` and then checks for the counter's offscreen
 smoke result. If you use the workflow with another app, set `APPLICATION_NAME`
 to its Gradle application name and adapt the smoke arguments and assertion.
 Successful artifacts include the executable, smoke log and build manifest.
+
+For packages use `goldberryPackageTargets` with the same workflow.
+This dispatch selects `nativeVerify` and runs the smoke test against the
+staged tree. In addition to the Unix tar or Windows executable, the worker returns
+`files.zip` with companion files and the installer. The collector checks
+both payloads and the smoke log before publishing each result under
+`build/goldberry/packages/<target>/`. A local-only request skips dispatch
+and records `skipped` for the smoke check.

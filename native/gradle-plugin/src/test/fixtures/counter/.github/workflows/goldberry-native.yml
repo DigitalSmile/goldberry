@@ -1,4 +1,4 @@
-name: Goldberry native executables
+name: Goldberry native executables and packages
 
 on:
   workflow_dispatch:
@@ -11,6 +11,10 @@ on:
         description: Full commit SHA to build
         required: true
         type: string
+      packages:
+        description: Collect verified distributions and installers
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -61,6 +65,7 @@ jobs:
     env:
       TARGET: ${{ matrix.target }}
       REVISION: ${{ inputs.sha }}
+      PACKAGES: ${{ inputs.packages }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -85,9 +90,9 @@ jobs:
               raise SystemExit(f"Runner is {actual_target}, expected {os.environ['TARGET']}.")
           print(f"Building {revision} on {actual_target}")
 
-      - name: Install the Linux linker dependency
+      - name: Install Linux build tools
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y zlib1g-dev
+        run: sudo apt-get update && sudo apt-get install -y zlib1g-dev dpkg-dev
 
       - name: Set up the Windows linker
         if: runner.os == 'Windows'
@@ -95,21 +100,31 @@ jobs:
         with:
           arch: x64
 
+      - name: Install the WiX toolset
+        if: runner.os == 'Windows' && inputs.packages
+        shell: pwsh
+        run: |
+          $tools = Join-Path $env:RUNNER_TEMP 'wix-tools'
+          dotnet tool install wix --tool-path $tools --version 4.0.6
+          Add-Content -Path $env:GITHUB_PATH -Value $tools
+          Add-Content -Path $env:GITHUB_ENV -Value 'DOTNET_ROLL_FORWARD=Major'
+
       - uses: graalvm/setup-graalvm@v1
         with:
           version: '25.6.5.1'
           java-version: '25'
           distribution: graalvm-community
 
-      - name: Compile the executable
+      - name: Build the requested native artifacts
         shell: bash
-        run: ./gradlew nativeCompile --no-daemon --stacktrace
+        run: ./gradlew ${{ inputs.packages && 'nativeVerify' || 'nativeCompile' }} --no-daemon --stacktrace
 
       - name: Run the counter smoke test and package the executable
         env:
           APPLICATION_NAME: hello
         shell: python
         run: |
+          import hashlib
           import json
           import os
           from pathlib import Path
@@ -117,11 +132,14 @@ jobs:
           import subprocess
           import sys
           import tarfile
+          import zipfile
 
           target = os.environ["TARGET"]
+          packages = os.environ["PACKAGES"] == "true"
           windows = target == "windows-x64"
           name = os.environ["APPLICATION_NAME"] + (".exe" if windows else "")
-          binary = Path("build/native/nativeCompile") / name
+          distribution = Path("build/native/nativeDistribution") / target
+          binary = (distribution if packages else Path("build/native/nativeCompile")) / name
           if binary.name != name or binary.is_symlink() or not binary.is_file():
               raise SystemExit(f"Missing application executable {binary}.")
           artifact = Path(os.environ["RUNNER_TEMP"]) / "goldberry-native-artifact"
@@ -139,12 +157,32 @@ jobs:
           if smoke.returncode or b"Goldberry counter smoke passed" not in observed:
               raise SystemExit("The executable did not pass the counter smoke test.")
 
+          payload = artifact / ("payload.exe" if windows else "payload.tar")
           if windows:
-              shutil.copyfile(binary, artifact / "payload.exe")
+              shutil.copyfile(binary, payload)
           else:
-              with tarfile.open(artifact / "payload.tar", "w", format=tarfile.USTAR_FORMAT) as archive:
+              with tarfile.open(payload, "w", format=tarfile.USTAR_FORMAT) as archive:
                   archive.add(binary, arcname=name)
           manifest = {"target": target, "revision": os.environ["REVISION"], "executable": name, "smoke": "passed"}
+          if packages:
+              files = artifact / "files.zip"
+              installer = Path("build/native/nativePackage") / target
+              with zipfile.ZipFile(files, "w") as archive:
+                  for prefix, root in [("distribution", distribution), ("package", installer)]:
+                      for path in sorted(root.rglob("*")):
+                          if path.is_symlink() or not (path.is_dir() or path.is_file()):
+                              raise SystemExit(f"Unexpected package entry {path}.")
+                          if path.is_file() and path != binary:
+                              archive.write(path, Path(prefix) / path.relative_to(root))
+
+              def digest(path):
+                  checksum = hashlib.sha256()
+                  with path.open("rb") as stream:
+                      for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                          checksum.update(chunk)
+                  return checksum.hexdigest()
+
+              manifest.update(sha256=digest(payload), filesSha256=digest(files), smokeSha256=digest(log))
           (artifact / "manifest.json").write_text(json.dumps(manifest) + "\n", encoding="utf-8")
 
       - uses: actions/upload-artifact@v7.0.2

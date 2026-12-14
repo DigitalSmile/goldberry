@@ -30,6 +30,11 @@ module dev.goldberry.common {
     /// to be able to read it — which `-Xlint:exports` requires in as many words.
     requires transitive static org.jspecify;
 
+    /// Only the two readers of installed files need the executable layout.
+    exports dev.goldberry.installation to
+            dev.goldberry.core,
+            dev.goldberry.natives;
+
     /// Where every Goldberry logger comes from, and the start-up timeline they
     /// report. Both are cross-cutting diagnostics: `NativeLibrary` marks the
     /// moment `libgoldberry` was mapped, and a widget marks nothing but logs

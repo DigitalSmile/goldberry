@@ -30,7 +30,9 @@ each address in the running process so relocation remains safe. Continue
 to check ABI versions and layouts before using the bindings.
 The native bindings module owns the lookup and its temporary memory.
 Export it only to the three optional native loaders so the common module
-and toolkit stay independent of foreign memory.
+and toolkit stay independent of foreign memory. Common shares the
+installation paths with Core and the native bindings through a qualified
+export. Both readers must agree on the bundle that owns the executable.
 
 Keep the archive probe, release manifest and application linker aligned
 with the oldest supported system libraries. A merged archive retains
@@ -46,6 +48,53 @@ Choose application resource placement separately. Derive launch, smoke tests,
 portable archives and installers from the staged layout. Finish layout changes
 before signing. Verify the final deliverable. Give the CLI and IDE the same
 per-step events and verified artifact paths.
+
+Use the compiler's executable, the dynamic library directory or static
+notices, and the selected resource directory as separate staging inputs.
+Copying the entire compiler directory could include stale executables or
+diagnostics. Keep the launch name independent of the stable installer
+identifier. On Linux, place the staged files together in a private
+`/usr/lib/<identifier>/` directory and install the desktop entry separately.
+An upgrade can then replace the program without managing user preferences.
+
+Build a root-owned DEB as an unprivileged user. Inspect the executable
+and its private shared libraries with `dpkg-shlibdeps`. The compiler and
+host linker can introduce newer system symbols than the toolkit requires.
+Keep the optional WebView shim out of this dependency set.
+Normalize file modes and timestamps so verification can reproduce the
+package from the staged inputs with the same tool and compare every byte.
+This costs another compression
+pass and checks even the archive headers and installer scripts without
+extracting untrusted paths. For signed builds, require the configured
+public fingerprint and verify the detached signature before exposing
+the package. The signing host owns the private key.
+
+On Windows install the same directory under 64-bit Program Files. Derive
+the MSI upgrade code from the application identifier so a version change
+preserves upgrade identity. Sign private copies of the executable and DLLs
+before building and signing the MSI. Check the file table, extracted
+payload and selected certificate without invoking the installer.
+
+On macOS map the staging tree into a bundle. Put the executable in
+`Contents/MacOS`, dynamic libraries in `Contents/Frameworks` and layouts,
+notices and application assets in `Contents/Resources`. Keep dynamic
+library names unique on flattening. Sign nested code before the app and
+disk image. An embedded classifier extracts native code after signing,
+so Developer ID builds require static or dynamic linkage. Default signed
+DMGs to notarization and validate the stapled ticket. Allow the publisher
+to opt out of submission for a local signed build.
+
+Keep Windows and macOS release identities on the signing host. Until the
+remote protocol verifies those identities independently, reject requests
+to sign or notarize those formats on a remote builder. The workflow can
+still distribute unsigned development builds on every supported host.
+
+Use a separate package collection task to preserve the single-executable
+contract. Keep the Unix executable in its mode-preserving tar. Put the
+accompanying files and installer in a bounded ZIP. Bind both payloads and
+the smoke log to the worker manifest with SHA-256. Verify the DEB signature
+again on collection when requested. These digests detect transfer errors.
+The worker remains responsible for the build and smoke result.
 
 Split the woven application JAR only for external and hybrid placement.
 Stage selected files with their JAR paths. Give the compiler a deterministic

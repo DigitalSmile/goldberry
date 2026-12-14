@@ -358,7 +358,11 @@ records its original fragments and destinations.
 63. Once accepted, move [ADR-0810](adr/0810-native-packaging-starts-from-a-staged-application.md)
     into `book/src/adr/` after ADR-0785 under **Build, testing and release**.
     Update its links to ADR-0159 and the working notes. Keep ADR-0159 for
-    the embedded mode.
+    the embedded mode. Include [staging](goldberry-gradle-plugin.md#stage-a-runnable-directory),
+    [installer settings](goldberry-gradle-plugin.md#configure-native-installers),
+    the Windows, macOS and Debian sections and
+    [package collection](goldberry-gradle-plugin.md#collect-native-packages)
+    in step 36. Update the counter README links to the promoted guide.
 
 When staging a new widget, include its guide heading, catalogue row and a
 working example. Place upgrade steps in `changelog-breaking-changes.md`.

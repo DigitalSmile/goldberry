@@ -154,9 +154,9 @@ public final class MediaNatives {
     @SuppressWarnings("restricted")
     static State load(
             Path directory, MediaPlatform platform, @Nullable SymbolLookup lookup, @Nullable String embedded) {
-        var layoutFile = directory.resolve(NativeLayout.FILE_NAME);
+        var layoutFile = NativeDirectory.MEDIA.layoutDirectory(directory).resolve(NativeLayout.FILE_NAME);
         if (embedded == null && !Files.isRegularFile(layoutFile)) {
-            return new State.Unavailable("no " + NativeLayout.FILE_NAME + " in " + directory);
+            return new State.Unavailable("no " + NativeLayout.FILE_NAME + " in " + layoutFile.getParent());
         }
         NativeLayout layout;
         try (var reader = embedded == null

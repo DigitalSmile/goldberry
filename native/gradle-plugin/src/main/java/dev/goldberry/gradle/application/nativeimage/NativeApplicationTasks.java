@@ -19,6 +19,8 @@ import org.gradle.api.tasks.bundling.Jar;
 import org.gradle.jvm.toolchain.JavaLanguageVersion;
 import org.gradle.jvm.toolchain.JavaToolchainService;
 
+import dev.goldberry.gradle.application.packaging.NativeDistribution;
+import dev.goldberry.gradle.application.packaging.NativePackageTask;
 import dev.goldberry.gradle.weave.GoldberryWeaveExtension;
 import dev.goldberry.gradle.weave.NativeApplicationJar;
 import dev.goldberry.gradle.weave.WeavePlugin;
@@ -70,7 +72,13 @@ public final class NativeApplicationTasks {
         }).flatMap(NativeApplicationJar::getWovenJar);
 
         var applicationName = project.getProviders().provider(application::getApplicationName);
-        var executableName = applicationName.zip(windows, (name, onWindows) -> name + (onWindows ? ".exe" : ""));
+        var executableName = applicationName.zip(windows, (name, onWindows) -> {
+            if (name.isBlank() || name.equals(".") || name.equals("..") || name.contains("/") || name.contains("\\")
+                    || name.contains(":") || (!onWindows && name.equalsIgnoreCase("goldberry-libs"))) {
+                throw new GradleException("Set application.applicationName to a filename outside the reserved goldberry-libs directory.");
+            }
+            return name + (onWindows ? ".exe" : "");
+        });
         var assets = layout.getBuildDirectory().dir("native/nativeCompile/resources");
         var stage = tasks.register("goldberryStageNativeResources", StageNativeResources.class, task -> {
             task.setDescription("Stages selected resources beside the executable and prepares the image inputs.");
@@ -141,6 +149,23 @@ public final class NativeApplicationTasks {
             task.getExecutable().set(layout.getBuildDirectory().file(executableName.map(name ->
                     "native/nativeCompile/" + name)));
         });
+        var distribution = tasks.register("nativeDistribution", NativeDistribution.class, task -> {
+            task.setGroup(GROUP);
+            task.setDescription("Stages a runnable application directory for the current host.");
+            task.getTarget().set(host);
+            task.getExecutable().set(compile.flatMap(NativeCompile::getExecutable));
+            task.getLibraries().set(linkage.flatMap(mode -> mode.equals("dynamic")
+                    ? compile.flatMap(NativeCompile::getLibraryOutput) : null));
+            task.getNotices().set(linkage.flatMap(mode -> mode.equals("static")
+                    ? hostLibraries.map(dir -> dir.dir("notices")) : null));
+            task.getResources().set(separate.flatMap(enabled -> enabled
+                    ? stage.flatMap(StageNativeResources::getResourceDirectory) : null));
+            task.getLogsRoot().set(layout.getBuildDirectory().dir("goldberry/logs"));
+            task.getDistribution().set(layout.getBuildDirectory().dir(host.map(target -> "native/nativeDistribution/" + target)));
+        });
+        extension.getPackaging().getName().convention(applicationName);
+        NativePackageTask.register(project, extension.getPackaging(), host, executableName, linkage,
+                distribution.flatMap(NativeDistribution::getDistribution));
         tasks.register("nativeRun", NativeRun.class, task -> {
             task.setGroup(GROUP);
             task.setDescription("Builds and runs the application executable for the current host.");

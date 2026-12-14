@@ -13,6 +13,8 @@ import java.util.function.LongUnaryOperator;
 
 import org.jspecify.annotations.Nullable;
 
+import dev.goldberry.installation.ApplicationLayout;
+
 /// Native libraries selected by the image builder. Static builds retain the
 /// lookup functions and layout tables. The running process supplies addresses
 /// and the executable path, so an image can move after linking.
@@ -102,9 +104,18 @@ public enum NativeDirectory {
     }
 
     Path beside(Path executable) {
-        if (!executable.isAbsolute() || executable.getFileName() == null) {
-            throw new IllegalArgumentException("Expected an absolute executable path");
+        return ApplicationLayout.of(executable).libraries(name().toLowerCase(Locale.ROOT));
+    }
+
+    /// Locates bundle data or uses the library directory for overrides and unpacked classifiers.
+    public Path layoutDirectory(Path directory) {
+        if (DYNAMIC) {
+            var layout = ApplicationLayout.of(executable());
+            var module = name().toLowerCase(Locale.ROOT);
+            if (directory.equals(layout.libraries(module))) {
+                return layout.libraryData(module);
+            }
         }
-        return executable.resolveSibling("goldberry-libs").resolve(name().toLowerCase(Locale.ROOT));
+        return directory;
     }
 }

@@ -6,16 +6,22 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Consumer;
+
+import org.gradle.api.GradleException;
+
+import dev.goldberry.gradle.application.progress.BuildProgress;
 
 final class RemoteBuild {
     private RemoteBuild() {}
 
     static List<String> collect(GithubActions github, List<String> targets, String sha, Path output,
-            Path temporary, Duration timeout, Duration pollInterval, Consumer<String> progress)
+            Path temporary, Duration timeout, Duration pollInterval, Consumer<String> progress,
+            Map<String, HostedPackage> packages, CollectionLog logs)
             throws IOException, InterruptedException {
         github.verifyRevision(sha);
-        var run = github.dispatch(sha, targets);
+        var run = github.dispatch(sha, targets, !packages.isEmpty());
         progress.accept("Dispatched " + targets + " for " + sha + " at " + run.url());
 
         var failures = new ArrayList<String>();
@@ -38,25 +44,32 @@ final class RemoteBuild {
         }
         Files.createDirectories(temporary);
         for (var target : targets) {
-            var expected = HostedArtifacts.artifactName(target);
-            var matches = artifacts.stream().filter(artifact -> artifact.name().equals(expected)).toList();
-            if (matches.size() != 1 || matches.get(0).expired()) {
-                failures.add("No unique current artifact for " + target + ". " + run.url());
-                continue;
-            }
-            try {
+            try (var log = logs.start(target)) {
+                var expected = HostedArtifacts.artifactName(target);
+                var matches = artifacts.stream().filter(artifact -> artifact.name().equals(expected)).toList();
+                if (matches.size() != 1 || matches.get(0).expired()) {
+                    failures.add("No unique current artifact for " + target + ". " + run.url());
+                    continue;
+                }
                 var zip = Files.createTempFile(temporary, target + "-", ".zip");
                 try {
-                    github.download(matches.get(0), zip);
-                    var artifact = HostedArtifacts.install(zip, target, sha, output.resolve(target));
+                    var requested = packages.get(target);
+                    github.download(matches.get(0), zip, HostedArtifacts.downloadLimit(requested));
+                    var artifact = HostedArtifacts.install(zip, target, sha, output.resolve(target), requested);
+                    log.artifact(artifact);
                     progress.accept(target + " passed its hosted smoke test and was collected at " + artifact);
                 } finally {
                     Files.deleteIfExists(zip);
                 }
-            } catch (IOException e) {
+            } catch (IOException | IllegalArgumentException | GradleException e) {
                 failures.add("Could not collect " + target + ". " + e.getMessage() + " " + run.url());
             }
         }
         return List.copyOf(failures);
+    }
+
+    @FunctionalInterface
+    interface CollectionLog {
+        BuildProgress start(String target) throws IOException;
     }
 }

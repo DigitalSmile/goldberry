@@ -128,9 +128,9 @@ public final class VectorNatives {
     @SuppressWarnings("restricted")
     static State load(
             Path directory, VectorPlatform platform, @Nullable SymbolLookup lookup, @Nullable String embedded) {
-        var propertiesFile = directory.resolve(BuildProperties.FILE_NAME);
+        var propertiesFile = NativeDirectory.VECTOR.layoutDirectory(directory).resolve(BuildProperties.FILE_NAME);
         if (embedded == null && !Files.isRegularFile(propertiesFile)) {
-            return new State.Unavailable("no " + BuildProperties.FILE_NAME + " in " + directory);
+            return new State.Unavailable("no " + BuildProperties.FILE_NAME + " in " + propertiesFile.getParent());
         }
         BuildProperties build;
         try (var reader = embedded == null

@@ -36,8 +36,11 @@ decisions.
   ship libraries beside the executable or link them into it. The static
   counter and optional modules passed relocation on Linux x64. Application
   assets can stay embedded or ship separately. Changing an external
-  stylesheet restages it without relinking. Hosted qualification, runnable
-  distributions and installers remain open.
+  stylesheet restages it without relinking. `nativeDistribution` stages
+  a movable directory. The plugin builds DEBs on Linux and has new
+  MSI and DMG tasks for Windows x64 and Apple Silicon. Installer signing
+  and [package collection](snapshot/goldberry-gradle-plugin.md#collect-native-packages)
+  still need qualification on live builders.
   [Progress](gradle-plugin-progress.md) ·
   [Acceptance](verification.md#native-distribution-acceptance)
 - **Downstream integration.** The [remaining requests](gaps/goldberry-gaps-plan.md#open-work)

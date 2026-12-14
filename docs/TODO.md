@@ -78,8 +78,10 @@ capabilities and [Verification](verification.md) for outstanding checks.
 - **Native distributions.** Qualify the hosted ZIP matrix and a published
   tag. Verify static linking on Linux AArch64 and macOS AArch64 and qualify
   Windows archives with MSVC. Cover the Showcase and a live WebView page,
-  then assemble and verify distributions and installers. Extend hosted
-  collection to multi-file outputs and continue build and IDE reporting.
+  then qualify packages on clean hosts and collect them from live
+  runners. Test signed MSI upgrades, notarized DMGs and Apple Silicon JIT
+  rendering. Qualify remote signing before enabling it for Windows and
+  macOS. Add the remaining formats and continue build and IDE reporting.
   [Progress](gradle-plugin-progress.md) ·
   [Plan](gradle-plugin-plan.md#native-distributions) ·
   [Progress and logs](gradle-plugin-plan.md#build-progress-and-logs) ·
@@ -94,6 +96,18 @@ integration is on hold.
 [ADR-0440](../book/src/adr/0440-the-accessibility-bridge-is-on-hold-and-the-semantics-tree-stays.md)
 
 ## Answered
+
+- **Windows and macOS installer tasks.** Select the host's MSI, DMG or
+  DEB. Preserve the staged application through signing, verification and
+  collection. Resolve private libraries and data inside an app bundle.
+  [Guide](snapshot/goldberry-gradle-plugin.md#configure-native-installers) ·
+  [Verification](verification.md#native-distribution-acceptance)
+
+- **Native staging and Debian packages.** Assemble a runnable directory
+  and build, optionally sign and verify DEBs. Collect multi-file Linux
+  builds separately from single executables.
+  [Guide](snapshot/goldberry-gradle-plugin.md#build-a-debian-package) ·
+  [Verification](verification.md#native-distribution-acceptance)
 
 - **Snapshot Media clock.** Check every virtual speaker step and a read
   during a refill. Preserve a pending seek target across older audio and

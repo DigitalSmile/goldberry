@@ -60,13 +60,17 @@ class GithubActionsTest {
 
         var actions = client(api);
         actions.verifyRevision(REVISION);
-        assertEquals(RUN, actions.dispatch(REVISION, List.of("windows-x64", "macos-aarch64")));
+        assertEquals(RUN, actions.dispatch(REVISION, List.of("windows-x64", "macos-aarch64"), false));
         var request = received.get();
         assertEquals(List.of("POST", REPOSITORY + "/actions/workflows/build%20native.yaml/dispatches",
                 "Bearer " + TOKEN, "2026-03-10"), request.subList(0, 4));
         assertEquals(Map.of("ref", "automation", "inputs",
                 Map.of("sha", REVISION, "targets", "[\"windows-x64\",\"macos-aarch64\"]")),
                 new JsonSlurper().parseText(request.get(4)));
+        assertEquals(RUN, actions.dispatch(REVISION, List.of("linux-aarch64"), true));
+        assertEquals(Map.of("ref", "automation", "inputs",
+                Map.of("sha", REVISION, "targets", "[\"linux-aarch64\"]", "packages", "true")),
+                new JsonSlurper().parseText(received.get().get(4)));
     }
 
     @Test
