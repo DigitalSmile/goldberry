@@ -12,7 +12,6 @@ import org.gradle.api.provider.Property;
 import org.gradle.api.tasks.Input;
 import org.gradle.api.tasks.InputDirectory;
 import org.gradle.api.tasks.InputFile;
-import org.gradle.api.tasks.Internal;
 import org.gradle.api.tasks.Optional;
 import org.gradle.api.tasks.OutputDirectory;
 import org.gradle.api.tasks.PathSensitive;
@@ -22,10 +21,11 @@ import org.gradle.work.DisableCachingByDefault;
 
 import dev.goldberry.gradle.application.archive.ArchiveFiles;
 import dev.goldberry.gradle.application.progress.BuildProgress;
+import dev.goldberry.gradle.application.progress.ReportingTask;
 
 /// Stages the selected host outputs as a relocatable directory, excluding compiler intermediates.
 @DisableCachingByDefault(because = "Local copies must preserve host permissions")
-public abstract class NativeDistribution extends DefaultTask {
+public abstract class NativeDistribution extends DefaultTask implements ReportingTask {
     @Input
     public abstract Property<String> getTarget();
 
@@ -48,17 +48,13 @@ public abstract class NativeDistribution extends DefaultTask {
     @PathSensitive(PathSensitivity.RELATIVE)
     public abstract DirectoryProperty getNotices();
 
-    @Internal
-    public abstract DirectoryProperty getLogsRoot();
-
     @OutputDirectory
     public abstract DirectoryProperty getDistribution();
 
     @TaskAction
     public void stage() throws IOException {
-        var logs = getLogsRoot().get().getAsFile().toPath();
         var target = getTarget().get();
-        try (var progress = new BuildProgress(logs, target, getPath(), getLogger(), BuildProgress.Step.DISTRIBUTE)) {
+        try (var progress = start(target, BuildProgress.Step.DISTRIBUTE)) {
             var output = getDistribution().get().getAsFile().toPath();
             ArchiveFiles.removeOutput(output);
             var executable = getExecutable().get().getAsFile().toPath();

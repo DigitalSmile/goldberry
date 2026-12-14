@@ -5,10 +5,12 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.CancellationException;
 import java.util.regex.Pattern;
 
 import javax.inject.Inject;
 
+import org.gradle.api.BuildCancelledException;
 import org.gradle.api.DefaultTask;
 import org.gradle.api.GradleException;
 import org.gradle.api.file.ConfigurableFileCollection;
@@ -33,10 +35,12 @@ import org.gradle.work.DisableCachingByDefault;
 
 import dev.goldberry.gradle.application.archive.ArchiveFiles;
 import dev.goldberry.gradle.application.progress.BuildProgress;
+import dev.goldberry.gradle.application.progress.LogRedaction;
+import dev.goldberry.gradle.application.progress.ReportingTask;
 
 /// Builds an executable with the host's embedded, adjacent or statically linked libraries.
 @DisableCachingByDefault(because = "Native Image uses the host toolchain and linker")
-public abstract class NativeCompile extends DefaultTask {
+public abstract class NativeCompile extends DefaultTask implements ReportingTask {
     private static final String METADATA_DIRECTORIES = "-H:ConfigurationFileDirectories=";
     private static final Pattern METADATA_OPTION = Pattern.compile(
             "-H:(?:ConfigurationFileDirectories|[A-Za-z]+ConfigurationFiles)=(.+)");
@@ -63,9 +67,6 @@ public abstract class NativeCompile extends DefaultTask {
 
     @Input
     public abstract Property<String> getTarget();
-
-    @Internal
-    public abstract DirectoryProperty getLogsRoot();
 
     @Input
     public abstract Property<String> getModuleName();
@@ -124,6 +125,7 @@ public abstract class NativeCompile extends DefaultTask {
         for (var argument : arguments) {
             var match = METADATA_OPTION.matcher(argument);
             if (match.matches()) {
+                LogRedaction.checkArguments(List.of(argument));
                 files.addAll(Arrays.asList(match.group(1).split(",")));
             }
         }
@@ -132,15 +134,17 @@ public abstract class NativeCompile extends DefaultTask {
 
     @TaskAction
     public void compile() throws IOException {
-        var logs = getLogsRoot().get().getAsFile().toPath();
-        try (var progress = new BuildProgress(logs, getTarget().get(), getPath(), getLogger(), BuildProgress.Step.COMPILE)) {
-            buildExecutable();
-            progress.executable(Files.size(getExecutable().get().getAsFile().toPath()));
+        try (var progress = start(getTarget().get(), BuildProgress.Step.COMPILE)) {
+            LogRedaction.checkArguments(getCompilerArguments().get());
+            buildExecutable(progress);
+            progress.executable(getExecutable().get().getAsFile().toPath());
         }
     }
 
-    private void buildExecutable() throws IOException {
-        var compiler = GraalVm.nativeImage(getGraalvmHome().get().getAsFile(), getWindows().get());
+    private void buildExecutable(BuildProgress progress) throws IOException {
+        var tool = GraalVm.nativeImage(getGraalvmHome().get().getAsFile(), getWindows().get());
+        progress.compiler(tool.javaVersion());
+        var compiler = tool.executable();
         var output = getExecutable().get().getAsFile().toPath();
         Files.createDirectories(output.getParent());
         Files.deleteIfExists(output);
@@ -178,13 +182,51 @@ public abstract class NativeCompile extends DefaultTask {
         args.add(METADATA_DIRECTORIES + getGeneratedMetadata().get().getAsFile().getAbsolutePath());
         var outputName = output.toString();
         args.addAll(List.of("-o", getWindows().get() ? outputName.substring(0, outputName.length() - 4) : outputName));
-        getProcesses().exec(process -> {
-            process.executable(compiler);
-            process.workingDir(getWorkingDirectory().get().getAsFile());
-            process.args(args);
-        });
+        var stdout = new NativeImageOutput(progress);
+        var stderr = new NativeImageOutput(progress);
+        int exit;
+        try (stdout; stderr) {
+            exit = getProcesses().exec(process -> {
+                process.executable(compiler);
+                process.workingDir(getWorkingDirectory().get().getAsFile());
+                process.args(args);
+                process.setStandardOutput(stdout);
+                process.setErrorOutput(stderr);
+                process.setIgnoreExitValue(true);
+            }).getExitValue();
+        } catch (RuntimeException failure) {
+            if (cancelled(failure)) {
+                progress.cancelled();
+                throw new BuildCancelledException("Native Image compilation cancelled.");
+            }
+            throw new GradleException("Cannot run Native Image. Check goldberry.graalvmHome and the host toolchain.");
+        }
+        checkExit(progress, exit, stderr.error() != null ? stderr.error() : stdout.error());
         if (!Files.isRegularFile(output)) {
             throw new GradleException("Native Image completed without producing " + output);
         }
+    }
+
+    static void checkExit(BuildProgress progress, int exit, String diagnostic) throws IOException {
+        progress.exitCode(exit);
+        // Gradle can return the terminated process's status after SIGINT, SIGTERM or Windows Ctrl+C.
+        if (Thread.currentThread().isInterrupted() || exit == 130 || exit == 143 || exit == 0xc000013a) {
+            progress.cancelled();
+            throw new BuildCancelledException("Native Image compilation cancelled.");
+        }
+        if (exit != 0) {
+            throw new GradleException("Native Image failed with exit code " + exit + "."
+                    + (diagnostic == null ? "" : " " + diagnostic));
+        }
+    }
+
+    private static boolean cancelled(Throwable failure) {
+        for (var cause = failure; cause != null; cause = cause.getCause()) {
+            if (cause instanceof BuildCancelledException || cause instanceof CancellationException
+                    || cause instanceof InterruptedException) {
+                return true;
+            }
+        }
+        return Thread.currentThread().isInterrupted();
     }
 }

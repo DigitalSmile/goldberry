@@ -43,6 +43,12 @@ check. Edit a comment in the source CSS, then run `nativeCompile` again.
 `goldberryStageNativeResources` should replace the CSS and `nativeCompile`
 should be up to date. The KDL stays in the image.
 
+Run `nativeDistribution --configuration-cache --build-cache` twice.
+Check that the second invocation prints a new ID under `build/goldberry/logs/`
+and records up-to-date work. Use `goldberryReplayBuild --build-id=<UUID>`
+with the first ID to inspect the original steps without rebuilding.
+[Log fields and replay](../../../../../../docs/snapshot/goldberry-gradle-plugin.md#read-and-replay-native-build-logs)
+
 ## Native distributions and packages
 
 Run `nativeDistribution` and copy the target directory from

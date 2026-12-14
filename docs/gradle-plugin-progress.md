@@ -15,7 +15,23 @@ covers the Linux static link, Windows cache isolation and local consumers.
 | 2. Select linkage | Embedded, dynamic and static host builds | Verify static executables on Linux AArch64 and macOS AArch64. Qualify Windows static dependencies with MSVC. |
 | 3. Place application resources | Embedded, external and hybrid host builds | Qualify the remaining desktop combinations. |
 | 4. Stage, package and verify | Runnable directories, host DEB, MSI and DMG tasks, signing options and multi-file collection | Qualify native installer tools, clean desktops and live runners before adding formats. |
-| [Build progress and logs](gradle-plugin-plan.md#build-progress-and-logs) | Resolution, resource staging, compilation, distribution, installer generation, OpenPGP signing, verification and collection | Instrument other build steps, cache outcomes, cancellation and IDE replay. |
+| [Build progress and logs](gradle-plugin-plan.md#build-progress-and-logs) | One report per application invocation, target streams, cache outcomes, compiler diagnostics, nested signing and hosted steps, CLI replay | Verify live cancellation, connect the IDE build views and qualify the remaining platform tools. |
+
+### 2026-12-14 · Native build reports and replay
+
+- [x] Share the build ID across native tasks in each application project.
+  Record Gradle cache restores, skips and up-to-date work even when
+  no task action runs. Keep the standalone archive resolver usable.
+- [x] Order concurrent events per target and replay them with
+  `goldberryReplayBuild`. Keep compiler diagnostics in the plain log
+  and numeric phases and exit codes in the event stream.
+- [x] Nest signing, notarization, hosted dispatch, queue and transfer
+  under the corresponding task. Keep completed targets on cancellation.
+  Exercise split credentials, control characters and signed URLs.
+- [ ] Connect the [IDE clients](ide-plugin-plan.md#native-packaging-and-live-build-progress),
+  check disconnects, qualify real platform signing and cancel a live hosted build.
+  [Guide](snapshot/goldberry-gradle-plugin.md#read-and-replay-native-build-logs) ·
+  [Verification](verification.md#native-distribution-acceptance)
 
 ### 2026-12-14 · Windows and macOS installers
 

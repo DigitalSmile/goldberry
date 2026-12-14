@@ -26,11 +26,12 @@ import org.gradle.api.tasks.TaskAction;
 import org.gradle.api.tasks.options.Option;
 
 import dev.goldberry.gradle.application.progress.BuildProgress;
+import dev.goldberry.gradle.application.progress.ReportingTask;
 import dev.goldberry.gradle.weave.GoldberryWeaveExtension;
 
 /// Verifies a local or downloaded release archive and stages the application's native modules.
 @CacheableTask
-public abstract class ResolveNativeLibraries extends DefaultTask {
+public abstract class ResolveNativeLibraries extends DefaultTask implements ReportingTask {
 
     /// Registers independent output trees for host compilation and explicit archive verification.
     public static Provider<Directory> register(Project project, Provider<String> target, Provider<List<String>> modules,
@@ -127,7 +128,7 @@ public abstract class ResolveNativeLibraries extends DefaultTask {
     @OutputDirectory
     public abstract DirectoryProperty getOutputDirectory();
 
-    /// Per-attempt logs stay outside the cached files.
+    /// Log location when the resolver is registered independently of the application plugin.
     @Internal
     public abstract DirectoryProperty getLogsRoot();
 
@@ -137,8 +138,8 @@ public abstract class ResolveNativeLibraries extends DefaultTask {
         var target = getTarget().get();
         var variant = new NativeArchive(getToolkitVersion().get(), target, getLinkage().get());
         var name = variant.name();
-        var logs = getLogsRoot().get().getAsFile().toPath();
-        try (var progress = new BuildProgress(logs, target, getPath(), getLogger())) {
+        try (var progress = getBuildReport().isPresent() ? start(target, BuildProgress.Step.RESOLVE)
+                : new BuildProgress(getLogsRoot().get().getAsFile().toPath(), target, getPath(), getLogger())) {
             if (getChecksums().isPresent() && !getChecksums().get().getAsFile().isFile()) {
                 throw new GradleException("For " + name + " set -Pgoldberry.nativeChecksums=<trusted SHA256SUMS file>.");
             }

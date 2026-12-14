@@ -24,6 +24,7 @@ import org.w3c.dom.Element;
 import org.xml.sax.SAXException;
 
 import dev.goldberry.gradle.application.archive.ArchiveFiles;
+import dev.goldberry.gradle.application.progress.BuildProgress;
 
 /// A per-machine WiX 4 installer with an upgrade identity independent of the application version.
 record WindowsInstaller(PackageMetadata metadata, boolean signing, String signingKey, String timestampUrl)
@@ -56,21 +57,24 @@ record WindowsInstaller(PackageMetadata metadata, boolean signing, String signin
     }
 
     @Override
-    public void build(Path distribution, Path output, Path work, ExecOperations processes) throws IOException {
+    public void build(Path distribution, Path output, Path work, ExecOperations processes, BuildProgress progress)
+            throws IOException {
         var image = work.resolve("image");
         ArchiveFiles.copyTree(distribution, image);
         var files = payload(image);
         var source = Files.writeString(work.resolve("package.wxs"), descriptor(files, image));
         if (signing) {
-            for (var relative : files.values()) {
-                if (code(relative)) {
-                    sign(image.resolve(relative), processes);
+            NativeInstaller.step(progress, BuildProgress.Step.SIGN_WINDOWS, () -> {
+                for (var relative : files.values()) {
+                    if (code(relative)) {
+                        sign(image.resolve(relative), processes);
+                    }
                 }
-            }
+            });
         }
         run(processes, "wix", "build", "-arch", "x64", "-pdbtype", "none", "-o", output, source);
         if (signing) {
-            sign(output, processes);
+            NativeInstaller.step(progress, BuildProgress.Step.SIGN_MSI, () -> sign(output, processes));
         }
     }
 

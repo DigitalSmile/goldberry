@@ -3,6 +3,8 @@ package dev.goldberry.gradle.application;
 import java.util.ArrayList;
 import java.util.List;
 
+import javax.inject.Inject;
+
 import org.gradle.api.GradleException;
 import org.gradle.api.Plugin;
 import org.gradle.api.Project;
@@ -21,12 +23,14 @@ import org.gradle.api.plugins.JavaPluginExtension;
 import org.gradle.api.provider.Provider;
 import org.gradle.api.tasks.JavaExec;
 import org.gradle.api.tasks.bundling.Jar;
+import org.gradle.build.event.BuildEventsListenerRegistry;
 import org.gradle.jvm.toolchain.JavaLanguageVersion;
 
 import dev.goldberry.gradle.GoldberryPluginVersion;
 import dev.goldberry.gradle.application.archive.ResolveNativeLibraries;
 import dev.goldberry.gradle.application.hosted.HostedTargetTasks;
 import dev.goldberry.gradle.application.nativeimage.NativeApplicationTasks;
+import dev.goldberry.gradle.application.progress.NativeBuildReport;
 import dev.goldberry.gradle.weave.GoldberryWeaveExtension;
 import dev.goldberry.gradle.weave.WeavePlugin;
 
@@ -36,6 +40,12 @@ import dev.goldberry.gradle.weave.WeavePlugin;
 ///
 /// Read more: [Installing Goldberry with Gradle](https://goldberry.dev/docs/getting-started/installing.html#gradle).
 public final class GoldberryApplicationPlugin implements Plugin<Project> {
+    private final BuildEventsListenerRegistry events;
+
+    @Inject
+    public GoldberryApplicationPlugin(BuildEventsListenerRegistry events) {
+        this.events = events;
+    }
 
     @Override
     public void apply(Project project) {
@@ -43,7 +53,7 @@ public final class GoldberryApplicationPlugin implements Plugin<Project> {
         project.getPluginManager().withPlugin("application", ignored -> configureApplication(project));
     }
 
-    private static void configureApplication(Project project) {
+    private void configureApplication(Project project) {
         var version = GoldberryPluginVersion.current();
         var java = project.getExtensions().getByType(JavaPluginExtension.class);
         java.getToolchain().getLanguageVersion().convention(JavaLanguageVersion.of(25));
@@ -108,6 +118,7 @@ public final class GoldberryApplicationPlugin implements Plugin<Project> {
         var nativeCompile = NativeApplicationTasks.configure(project, application, extension, jar, runtime, hostNatives,
                 hostClassifier, libraries.map(NativeLibraries::nativeAccessArguments), launchArguments, hostLibraries);
         HostedTargetTasks.configure(project, extension, hostClassifier, classifiers, nativeCompile);
+        NativeBuildReport.register(project, events, hostClassifier, classifiers);
     }
 
     private static Provider<List<String>> archiveModules(Configuration runtime, Provider<String> target,

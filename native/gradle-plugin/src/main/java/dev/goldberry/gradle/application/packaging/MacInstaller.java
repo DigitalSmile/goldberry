@@ -17,6 +17,8 @@ import groovy.json.JsonSlurper;
 import org.gradle.api.GradleException;
 import org.gradle.process.ExecOperations;
 
+import dev.goldberry.gradle.application.progress.BuildProgress;
+
 /// Builds a drag-install application. Signing uses only public key identifiers and keychain profile names.
 record MacInstaller(PackageMetadata metadata, boolean signing, String signingKey, boolean notarization,
         String notaryProfile, String cameraUsageDescription, String microphoneUsageDescription) implements NativeInstaller {
@@ -58,35 +60,44 @@ record MacInstaller(PackageMetadata metadata, boolean signing, String signingKey
     }
 
     @Override
-    public void build(Path distribution, Path output, Path work, ExecOperations processes) throws IOException {
+    public void build(Path distribution, Path output, Path work, ExecOperations processes, BuildProgress progress)
+            throws IOException {
         var app = bundle(distribution, work);
         if (signing) {
-            var frameworks = app.resolve("Contents/Frameworks");
-            if (Files.isDirectory(frameworks)) {
-                try (var files = Files.list(frameworks)) {
-                    for (var library : files.sorted().toList()) {
-                        run(processes, CODESIGN, "--force", "--sign", signingKey, "--timestamp", library);
-                    }
-                }
-            }
-            var rights = Files.writeString(work.resolve("entitlements.plist"), entitlements());
-            run(processes, CODESIGN, "--force", "--sign", signingKey, "--timestamp", "--options", "runtime",
-                    "--entitlements", rights, app);
-            verifySignature(processes, app);
+            NativeInstaller.step(progress, BuildProgress.Step.SIGN_APP, () -> signApp(app, work, processes));
         }
         run(processes, HDIUTIL, "create", "-srcfolder", app.getParent(), "-volname", metadata.name(),
                 "-fs", "HFS+", "-format", "UDZO", output);
         if (signing) {
-            run(processes, CODESIGN, "--sign", signingKey, "--timestamp", "--identifier",
-                    metadata.identifier() + ".dmg", output);
-            verifySignature(processes, output);
+            NativeInstaller.step(progress, BuildProgress.Step.SIGN_DMG, () -> {
+                run(processes, CODESIGN, "--sign", signingKey, "--timestamp", "--identifier",
+                        metadata.identifier() + ".dmg", output);
+                verifySignature(processes, output);
+            });
         }
         if (notarization) {
-            requireAccepted(InstallerTools.capture(processes, XCRUN, "notarytool", "submit", output,
-                    "--keychain-profile", notaryProfile, "--wait", "--output-format", "json"));
-            run(processes, XCRUN, "stapler", "staple", output);
-            checkTicket(processes, output);
+            NativeInstaller.step(progress, BuildProgress.Step.NOTARIZE, () -> {
+                requireAccepted(InstallerTools.capture(processes, XCRUN, "notarytool", "submit", output,
+                        "--keychain-profile", notaryProfile, "--wait", "--output-format", "json"));
+                run(processes, XCRUN, "stapler", "staple", output);
+                checkTicket(processes, output);
+            });
         }
+    }
+
+    private void signApp(Path app, Path work, ExecOperations processes) throws IOException {
+        var frameworks = app.resolve("Contents/Frameworks");
+        if (Files.isDirectory(frameworks)) {
+            try (var files = Files.list(frameworks)) {
+                for (var library : files.sorted().toList()) {
+                    run(processes, CODESIGN, "--force", "--sign", signingKey, "--timestamp", library);
+                }
+            }
+        }
+        var rights = Files.writeString(work.resolve("entitlements.plist"), entitlements());
+        run(processes, CODESIGN, "--force", "--sign", signingKey, "--timestamp", "--options", "runtime",
+                "--entitlements", rights, app);
+        verifySignature(processes, app);
     }
 
     @Override

@@ -20,10 +20,11 @@ import org.gradle.api.tasks.TaskAction;
 
 import dev.goldberry.gradle.application.archive.ArchiveFiles;
 import dev.goldberry.gradle.application.progress.BuildProgress;
+import dev.goldberry.gradle.application.progress.ReportingTask;
 
 /// Separates application assets from the compiler's JAR and resource index.
 @CacheableTask
-public abstract class StageNativeResources extends DefaultTask {
+public abstract class StageNativeResources extends DefaultTask implements ReportingTask {
     static final String JAR = "application.jar";
     static final String INDEX = "external.list";
 
@@ -52,9 +53,6 @@ public abstract class StageNativeResources extends DefaultTask {
     @Internal
     public abstract Property<String> getTarget();
 
-    @Internal
-    public abstract DirectoryProperty getLogsRoot();
-
     @TaskAction
     public void stage() throws IOException {
         if (!getResourceDirectory().isPresent()) {
@@ -67,8 +65,7 @@ public abstract class StageNativeResources extends DefaultTask {
         if (!getWovenJar().isPresent()) {
             return;
         }
-        var logs = getLogsRoot().get().getAsFile().toPath();
-        try (var progress = new BuildProgress(logs, getTarget().get(), getPath(), getLogger(), BuildProgress.Step.STAGE)) {
+        try (var progress = start(getTarget().get(), BuildProgress.Step.STAGE)) {
             Files.createDirectories(inputs);
             ArchiveFiles.publish(assets, (temporary, result) -> {
                 var paths = ResourcePlacement.stage(getWovenJar().get().getAsFile().toPath(),

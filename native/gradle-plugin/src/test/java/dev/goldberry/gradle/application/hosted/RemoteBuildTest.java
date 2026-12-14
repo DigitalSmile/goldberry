@@ -2,6 +2,7 @@ package dev.goldberry.gradle.application.hosted;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.ByteArrayOutputStream;
@@ -13,6 +14,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -22,6 +24,7 @@ import java.util.zip.ZipOutputStream;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import groovy.json.JsonOutput;
+import groovy.json.JsonSlurper;
 import org.gradle.api.logging.Logging;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
@@ -46,7 +49,55 @@ class RemoteBuildTest {
             assertEquals(2, result.failures().size());
             assertTrue(result.failures().stream().anyMatch(message -> message.contains("reported failure")));
             assertSuccessfulSibling(directory, fixture, result);
+            var events = fixture.events(WINDOWS);
+            assertEquals(List.of("collect-native-artifacts", "hosted-dispatch", "hosted-queue", "hosted-transfer"),
+                    events.stream().filter(event -> "started".equals(event.get("status")))
+                            .map(event -> event.get("stepId")).toList());
+            assertTrue(events.stream().filter(event -> !"collect-native-artifacts".equals(event.get("stepId")))
+                    .allMatch(event -> "collect-native-artifacts".equals(event.get("parentId"))));
+            assertTrue(events.stream().anyMatch(event -> "hosted-transfer".equals(event.get("stepId"))
+                    && "progress".equals(event.get("status"))
+                    && Integer.valueOf(fixture.artifact.length).equals(event.get("downloadedBytes"))));
+            assertEquals(List.of("started", "success"), outcomes(events, "collect-native-artifacts"));
+            assertEquals(List.of("started", "failed"), outcomes(fixture.events(MACOS), "collect-native-artifacts"));
         }
+    }
+
+    @Test
+    void keepsTheCompletedTargetWhenItsSiblingIsCancelled(@TempDir Path directory) throws Exception {
+        try (var fixture = new RunFixture("completed", "cancelled")) {
+            var result = fixture.collect(directory, Duration.ofSeconds(8));
+            assertSuccessfulSibling(directory, fixture, result);
+            assertEquals(List.of("started", "success"), outcomes(fixture.events(WINDOWS), "collect-native-artifacts"));
+            assertEquals(List.of("started", "cancelled"), outcomes(fixture.events(MACOS), "collect-native-artifacts"));
+            assertEquals(List.of("started", "cancelled"), outcomes(fixture.events(MACOS), "hosted-queue"));
+            assertTrue(outcomes(fixture.events(MACOS), "hosted-transfer").isEmpty());
+        }
+    }
+
+    @Test
+    void interruptionClosesOpenStepsAndPreservesTheInterrupt(@TempDir Path directory) throws IOException {
+        try (var fixture = new RunFixture("queued")) {
+            fixture.interruptOnQueue = true;
+            try {
+                assertThrows(InterruptedException.class, () -> fixture.collect(directory, Duration.ofSeconds(8)));
+                assertTrue(Thread.currentThread().isInterrupted());
+            } finally {
+                Thread.interrupted();
+            }
+            for (var target : List.of(WINDOWS, MACOS)) {
+                var events = fixture.events(target);
+                assertEquals(List.of("started", "success"), outcomes(events, "hosted-dispatch"));
+                assertEquals(List.of("started", "cancelled"), outcomes(events, "hosted-queue"));
+                assertEquals(List.of("started", "cancelled"), outcomes(events, "collect-native-artifacts"));
+            }
+            assertFalse(fixture.requests.contains(REPOSITORY + RUN + "/artifacts"));
+        }
+    }
+
+    private static List<String> outcomes(List<Map<?, ?>> events, String step) {
+        return events.stream().filter(event -> step.equals(event.get("stepId")))
+                .map(event -> (String) event.get("status")).filter(status -> !"progress".equals(status)).toList();
     }
 
     @Test
@@ -66,6 +117,9 @@ class RemoteBuildTest {
         assertTrue(result.failures().stream().allMatch(message -> message.contains(LOG_URL)));
         assertTrue(result.failures().stream().anyMatch(message -> message.contains(MACOS)));
         assertTrue(result.progress().stream().anyMatch(message -> message.contains(WINDOWS + " passed")));
+        assertTrue(result.progress().stream().anyMatch(message -> message.endsWith(LOG_URL)));
+        assertFalse(result.progress().toString().contains("test-token"));
+        assertFalse(result.failures().toString().contains("test-token"));
         var output = directory.resolve("targets");
         assertEquals("image contents", Files.readString(output.resolve(WINDOWS).resolve("counter.exe")));
         assertEquals("counter smoke passed", Files.readString(output.resolve(WINDOWS).resolve("smoke.log")));
@@ -81,8 +135,14 @@ class RemoteBuildTest {
         private final HttpServer server;
         private final List<String> requests = new CopyOnWriteArrayList<>();
         private final byte[] artifact = windowsZip();
+        private final Map<String, Path> logs = new HashMap<>();
+        private boolean interruptOnQueue;
 
         RunFixture(String status) throws IOException {
+            this(status, "failure");
+        }
+
+        RunFixture(String status, String conclusion) throws IOException {
             server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
             server.createContext("/", exchange -> {
                 try (exchange) {
@@ -91,12 +151,12 @@ class RemoteBuildTest {
                     switch (path) {
                         case REPOSITORY + "/commits/" + REVISION -> json(exchange, Map.of("sha", REVISION));
                         case REPOSITORY + "/actions/workflows/build.yml/dispatches" ->
-                                json(exchange, Map.of("workflow_run_id", 100, "html_url", LOG_URL));
-                        case REPOSITORY + RUN -> json(exchange, Map.of("status", status, "conclusion", "failure"));
+                                json(exchange, Map.of("workflow_run_id", 100, "html_url", LOG_URL + "?sig=test-token"));
+                        case REPOSITORY + RUN -> json(exchange, Map.of("status", status, "conclusion", conclusion));
                         case REPOSITORY + RUN + "/artifacts" -> json(exchange, artifacts(WINDOWS, 10));
                         case REPOSITORY + "/actions/runs/99/artifacts" -> json(exchange, artifacts(MACOS, 9));
                         case REPOSITORY + "/actions/artifacts/10/zip" -> {
-                            exchange.getResponseHeaders().set("Location", url() + "/windows-archive");
+                            exchange.getResponseHeaders().set("Location", url() + "/windows-archive?sig=test-token");
                             exchange.sendResponseHeaders(302, -1);
                         }
                         case "/windows-archive" -> respond(exchange, artifact);
@@ -112,10 +172,28 @@ class RemoteBuildTest {
             var progress = new ArrayList<String>();
             var temporary = Files.createDirectory(directory.resolve("scratch"));
             var failures = RemoteBuild.collect(github, List.of(WINDOWS, MACOS), REVISION, directory.resolve("targets"),
-                    temporary, timeout, timeout, progress::add, Map.of(),
-                    target -> new BuildProgress(directory.resolve("logs"), target, ":goldberryBuildTargets",
-                            Logging.getLogger(RemoteBuildTest.class), BuildProgress.Step.COLLECT));
+                    temporary, timeout, timeout, line -> {
+                        progress.add(line);
+                        if (interruptOnQueue && line.endsWith(" is queued")) {
+                            Thread.currentThread().interrupt();
+                        }
+                    }, Map.of(), target -> {
+                        var step = new BuildProgress(directory.resolve("logs"), target, ":goldberryBuildTargets",
+                                Logging.getLogger(RemoteBuildTest.class), BuildProgress.Step.COLLECT);
+                        assertFalse(logs.containsKey(target));
+                        logs.put(target, step.logFile());
+                        return step;
+                    });
             return new Result(failures, progress);
+        }
+
+        List<Map<?, ?>> events(String target) throws IOException {
+            var log = logs.get(target);
+            var events = Files.readAllLines(log.resolveSibling("events.jsonl"));
+            var recorded = events + Files.readString(log);
+            assertFalse(recorded.contains("test-token"));
+            assertFalse(recorded.contains("://"));
+            return events.stream().<Map<?, ?>>map(line -> (Map<?, ?>) new JsonSlurper().parseText(line)).toList();
         }
 
         private URI url() {

@@ -110,6 +110,19 @@ class GithubActionsTest {
     }
 
     @Test
+    void neverReportsUnrecognizedWorkflowValues() throws IOException, InterruptedException {
+        var api = server();
+        var polls = new AtomicInteger();
+        api.createContext(REPOSITORY + "/actions/runs/" + RUN.id(), exchange -> {
+            var status = polls.getAndIncrement() == 0 ? TOKEN : "completed";
+            respond(exchange, 200, JsonOutput.toJson(Map.of("status", status, "conclusion", "https://invalid/" + TOKEN)));
+        });
+        var statuses = new ArrayList<String>();
+        assertEquals("unknown", client(api).await(RUN, Duration.ofSeconds(10), Duration.ZERO, statuses::add));
+        assertEquals(List.of("unknown", "completed"), statuses);
+    }
+
+    @Test
     void expiredWaitLinksTheWorkflowRun() throws IOException {
         var actions = client(server());
         var error = assertThrows(IOException.class,

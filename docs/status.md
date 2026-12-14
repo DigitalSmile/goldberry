@@ -26,8 +26,10 @@ decisions.
   remain open.
 - **Desktop performance.** Profile Text screen resizing and verify frame
   pacing across desktops. [Resize procedure](verification.md#compare-showcase-resize-traces)
-- **Gradle and IDE tooling.** Qualify the remaining desktops, collect
-  builds from live runners and verify plugin publication. The IDE wizard,
+- **Gradle and IDE tooling.** The plugin groups native build steps by
+  target and [replays previous runs](snapshot/goldberry-gradle-plugin.md#read-and-replay-native-build-logs).
+  Qualify the remaining desktops, collect builds from live runners and
+  verify plugin publication. The IDE build view, wizard,
   launch configurations and preview still need implementation.
   [Gradle plan](gradle-plugin-plan.md) · [IDE plan](ide-plugin-plan.md) ·
   [Acceptance criteria](verification.md#gradle-application-and-ide-plugin-acceptance)

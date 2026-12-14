@@ -79,6 +79,20 @@ class BuildProgressTest {
     }
 
     @Test
+    void namesOnlyBuildRelativeOutputs(@TempDir Path root) throws IOException {
+        var file = Files.writeString(Files.createDirectories(root.resolve("native/packages")).resolve("counter.deb"), "deb");
+        var step = new BuildProgress(root.resolve("goldberry/logs"), "linux-x64", ":nativeVerify",
+                ignored -> {}, CLOCK, BuildProgress.Step.VERIFY);
+        try (step) {
+            step.artifact(file);
+        }
+        var terminal = events(step).get(1);
+        assertEquals("counter.deb", terminal.get("artifact"));
+        assertEquals("native/packages/counter.deb", terminal.get("output"));
+        assertFalse(terminal.toString().contains(root.toString()));
+    }
+
+    @Test
     void preservesFailedAttemptsWithoutEchoingSecrets(@TempDir Path root) throws IOException {
         var lines = new ArrayList<String>();
         var unsafe = "https://test.invalid/?token=secret\n\u001b[31m";

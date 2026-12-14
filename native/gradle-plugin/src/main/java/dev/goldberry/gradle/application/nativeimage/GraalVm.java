@@ -12,7 +12,9 @@ import org.gradle.api.file.FileCollection;
 final class GraalVm {
     private GraalVm() {}
 
-    static File nativeImage(File home, boolean windows) throws IOException {
+    record Compiler(File executable, String javaVersion) {}
+
+    static Compiler nativeImage(File home, boolean windows) throws IOException {
         var release = new File(home, "release");
         var properties = new Properties();
         if (release.isFile()) {
@@ -25,7 +27,7 @@ final class GraalVm {
         for (var name : windows ? List.of("native-image.exe", "native-image.cmd") : List.of("native-image")) {
             var executable = new File(bin, name);
             if (executable.isFile() && version.split("[.+-]", 2)[0].equals("25")) {
-                return executable;
+                return new Compiler(executable, version);
             }
         }
         throw new GradleException("No GraalVM for JDK 25 with native-image at " + home

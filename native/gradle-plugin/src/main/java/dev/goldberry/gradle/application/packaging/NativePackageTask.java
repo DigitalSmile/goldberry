@@ -17,7 +17,6 @@ import org.gradle.api.provider.Property;
 import org.gradle.api.provider.Provider;
 import org.gradle.api.tasks.Input;
 import org.gradle.api.tasks.InputDirectory;
-import org.gradle.api.tasks.Internal;
 import org.gradle.api.tasks.Nested;
 import org.gradle.api.tasks.OutputDirectory;
 import org.gradle.api.tasks.PathSensitive;
@@ -28,10 +27,11 @@ import org.gradle.work.DisableCachingByDefault;
 
 import dev.goldberry.gradle.application.archive.ArchiveFiles;
 import dev.goldberry.gradle.application.progress.BuildProgress;
+import dev.goldberry.gradle.application.progress.ReportingTask;
 
 /// Shared inputs for producing a host package and checking it against the staged application.
 @DisableCachingByDefault(because = "Uses the host installer tools")
-public abstract class NativePackageTask extends DefaultTask {
+public abstract class NativePackageTask extends DefaultTask implements ReportingTask {
     @Input
     public abstract Property<InstallerFormat> getFormat();
 
@@ -47,9 +47,6 @@ public abstract class NativePackageTask extends DefaultTask {
     @InputDirectory
     @PathSensitive(PathSensitivity.RELATIVE)
     public abstract DirectoryProperty getDistribution();
-
-    @Internal
-    public abstract DirectoryProperty getLogsRoot();
 
     @Inject
     protected abstract ExecOperations getProcesses();
@@ -67,7 +64,6 @@ public abstract class NativePackageTask extends DefaultTask {
             task.getTarget().set(target);
             task.getExecutableName().set(executable);
             task.getPackaging().set(packaging);
-            task.getLogsRoot().set(build.dir("goldberry/logs"));
             var format = task.getFormat();
             task.getDistribution().set(target.flatMap(host -> {
                 format.get().requireHost(host, packaging, linkage.get());
@@ -113,10 +109,6 @@ public abstract class NativePackageTask extends DefaultTask {
         return new OpenPgp(getPackaging().get().getLinux().getSigningKey().getOrElse(""));
     }
 
-    BuildProgress start(BuildProgress.Step step) throws IOException {
-        return new BuildProgress(getLogsRoot().get().getAsFile().toPath(), getTarget().get(), getPath(), getLogger(), step);
-    }
-
     /// Creates the package and checksum together in a fresh directory.
     @DisableCachingByDefault(because = "Uses the host installer tools and optional signing identity")
     public abstract static class Build extends NativePackageTask {
@@ -126,7 +118,7 @@ public abstract class NativePackageTask extends DefaultTask {
         @TaskAction
         public void assemble() throws IOException {
             var format = getFormat().get();
-            try (var progress = start(format.step)) {
+            try (var progress = start(getTarget().get(), format.step)) {
                 var output = getOutputDirectory().get().getAsFile().toPath();
                 ArchiveFiles.removeOutput(output);
                 var metadata = metadata();
@@ -134,13 +126,11 @@ public abstract class NativePackageTask extends DefaultTask {
                 var artifact = ArchiveFiles.publish(output, (work, result) -> {
                     var name = metadata.identifier() + "." + format.extension();
                     var file = result.resolve(name);
-                    installer.build(getDistribution().get().getAsFile().toPath(), file, work, getProcesses());
+                    installer.build(getDistribution().get().getAsFile().toPath(), file, work, getProcesses(), progress);
                     Files.writeString(result.resolve(name + ".sha256"), ArchiveFiles.checksum(file));
                     if (format == InstallerFormat.DEB && signed()) {
-                        try (var signing = start(BuildProgress.Step.SIGN)) {
-                            signingKey().sign(file, result.resolve(name + ".asc"), getProcesses());
-                            signing.success();
-                        }
+                        NativeInstaller.step(progress, BuildProgress.Step.SIGN,
+                                () -> signingKey().sign(file, result.resolve(name + ".asc"), getProcesses()));
                     }
                     return name;
                 });
@@ -158,7 +148,7 @@ public abstract class NativePackageTask extends DefaultTask {
 
         @TaskAction
         public void verify() throws IOException {
-            try (var progress = start(BuildProgress.Step.VERIFY)) {
+            try (var progress = start(getTarget().get(), BuildProgress.Step.VERIFY)) {
                 var format = getFormat().get();
                 var metadata = metadata();
                 var installer = format.installer(metadata, getPackaging().get());

@@ -256,6 +256,7 @@ goldberry {
 | `./gradlew nativePackage` | Build the host installer using `nativePackageDeb`, `nativePackageMsi` or `nativePackageDmg`. |
 | `./gradlew nativeVerify` | Build and verify the installer, its SHA-256 checksum and any requested signature. |
 | `./gradlew goldberryPackageTargets` | Collect runnable directories and verified installers for the selected targets under `build/goldberry/packages/`. |
+| `./gradlew goldberryReplayBuild --build-id=<UUID>` | Replay the native steps recorded for an earlier build, grouped by target. |
 | `./gradlew nativeImageMetadata` | Run the woven application with the GraalVM tracing agent. Pass application arguments with `--args`. Each run replaces the observations under `build/goldberry/native-metadata/`. |
 | `./gradlew goldberryBuildTargets` | Build and collect executables for the selected targets under `build/goldberry/targets/`. The current host builds locally when selected. Other targets use the configured workflow. |
 
@@ -560,9 +561,47 @@ set `-Dgoldberry.webview.library=<absolute-path>` to supply a compatible
 shared shim at launch. Explicit library overrides still take precedence.
 JVM runs and tracing continue to use classifiers.
 
-Each execution of `nativeCompile` records its outcome in `build.log` and
-`events.jsonl` under `build/goldberry/logs/<build-id>/<target>/`. Successful
-builds also record the executable size. Gradle retains the compiler output.
+### Read and replay native build logs
+
+Each application project gets a fresh build ID on every native invocation,
+including configuration cache reuse. Gradle prints a summary and log
+location for each target. Open
+`build/goldberry/logs/<build-id>/<target>/build.log` for the steps and
+compiler diagnostics. Use `--info` to see the detailed compiler output
+as it arrives. Keep credentials out of `nativeImageArgs`. Gradle can
+print the command before the tool starts, so the plugin rejects arguments
+that contain recognizable credentials, signed URLs or control characters.
+
+To compare a previous run with the current one, copy the UUID from its
+log path and run the replay task in the same application project.
+
+```sh
+./gradlew goldberryReplayBuild --build-id=12345678-1234-1234-1234-123456789abc
+```
+
+Replay reads the saved events without launching the compiler, signing
+tools or hosted workflow. It needs the previous build directory. Preserve
+the logs before running `clean`.
+
+For a build monitor, read `events.jsonl` beside the text log. Each line
+contains a schema version, build ID, target, task path, step and parent IDs,
+sequence number, timestamp, elapsed milliseconds, level, status and message.
+Sequence numbers start at one for each target. Use this order for replay
+even if Gradle groups overlapping console messages differently. Match a
+step by task path and step ID. Signing, notarization and hosted operations
+have parent IDs.
+Use `completed`, `total` and `unit` for measured work. A null total means
+the amount is unknown. Compiler events include `javaVersion`, phase counts
+and the process `exitCode`. When present, `output` is relative to the
+project's build directory. Check the verification or collection result
+before using a package from that run.
+
+A step emits `started`, optional `progress` records and a terminal status
+of `success`, `failed`, `cancelled`, `skipped`, `up-to-date` or `cached`.
+For example, after editing an external stylesheet you can see resource
+staging succeed and `nativeCompile` stay up to date. The `cache` field
+on archive download events describes the ZIP cache. The `cached`
+task status means Gradle restored the task's outputs.
 
 ### Verify a local native archive
 
@@ -620,9 +659,9 @@ the application's dependency metadata available offline. The plugin
 checks the ZIP each time it reads the cache. A missing or corrupt ZIP
 fails offline. Run again online to fetch a verified replacement.
 
-Both commands record `build.log` and `events.jsonl` under
-`build/goldberry/logs/<build-id>/<target>/`. Gradle can reuse verified
-task outputs without reading a ZIP or writing a new log. Neither command
+Both commands contribute to the [native build log](#read-and-replay-native-build-logs).
+Gradle can reuse verified task outputs without reading a ZIP again.
+The new log records that outcome. Neither command
 inspects machine code or links an executable. `nativeCompile` embeds
 the classifier libraries by default.
 

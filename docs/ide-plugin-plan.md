@@ -57,6 +57,12 @@ Offer a shared target selector for JVM ZIPs and native executables. Pass the sel
 
 ### Native packaging and live build progress
 
+Use the [Gradle task and event contract](snapshot/goldberry-gradle-plugin.md#read-and-replay-native-build-logs).
+Key the view by project, build ID, target, task and step. Attach a child to
+the parent ID in the same task. Follow the sequence for each target and
+keep the elapsed time from the event. Test replay against the same saved
+stream as `goldberryReplayBuild`.
+
 Show the packaging choices Gradle supports for each target. Preview which libraries link into the executable and which libraries and resources ship beside it. Let Gradle assemble and verify the distribution. Launch from that layout and link to the complete package.
 
 In IDEA and OpenIDE, group the [live Gradle events](gradle-plugin-plan.md#build-progress-and-logs) by target in the Build window. Give each step from dependency resolution through linking, packaging and smoke testing an expandable row with a status label, elapsed time and log. Use a progress bar for measured totals and an activity indicator otherwise. Keep plain console output available when the rich view is unavailable or disabled. Never infer step state by parsing console text.

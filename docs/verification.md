@@ -580,6 +580,63 @@ fixture with optional libraries. Keep the [existing plugin checks](#gradle-appli
    Inject fake credentials in arguments, URLs, split streams and exceptions.
    Check every destination for leaks and plain logs for terminal escapes.
 
+**Native build reporting, 2026-12-14.** Working tree based on
+`02ecd2ff`, Linux x64, Temurin 25.0.5.1, Gradle 9.9.3 and GraalVM CE
+25.4.4.1.1. [Progress](gradle-plugin-progress.md) ·
+[Event format and replay](snapshot/goldberry-gradle-plugin.md#read-and-replay-native-build-logs)
+
+- Ran `:native:gradle-plugin:test --rerun :native:gradle-plugin:check
+  :native:gradle-plugin:validatePlugins :native:gradle-plugin:javadoc`
+  offline with `-Pgoldberry.skipNative=true`, a private cache, five
+  [rehearsal inputs](#december-13-ci-and-release-rehearsal) and both
+  consumer repository properties pointing at a temporary local Maven
+  repository. The first full run found that a separately registered
+  archive resolver had no application reporting service. Restored
+  its standalone log and repeated the suite. 194 cases passed. The
+  native Windows MSI and macOS DMG checks and the optional embedded
+  rebuild and tracing case were skipped.
+- TestKit exercised the Gradle configuration cache, task output cache,
+  up-to-date compilation, skipped distribution and failed signing.
+  Checked split output, control sequences, credential-bearing arguments,
+  interrupted tools, concurrent event ordering and malformed replay input.
+  Simulated host signing tools and used a local HTTP server for runner
+  cancellation, transfer and partial success. The runner tests sent
+  no requests to GitHub.
+- Staged the plugin and toolkit with `publishToMavenLocal` in a
+  temporary repository. Ran the standalone Groovy counter with dynamic
+  linkage and external resources via `goldberryPackageTargets --offline
+  --configuration-cache --build-cache --console=plain`, using
+  `-Pgoldberry.version=2026.4-SNAPSHOT`, `-Pgoldberry.repository=<repo>`
+  and `-Pgoldberry.nativeArchives=<zip-directory>`. Checked the collected
+  DEB with `sha256sum --check` and ran the collected executable from
+  `/` with `TMPDIR=/dev/null -Djava.io.tmpdir=/dev/null` and `--smoke`.
+- The first counter rehearsal recorded 31 events for ten steps.
+  Repeated with `--console=rich` and saw configuration cache reuse,
+  a new ID, seven up-to-date steps and three successful steps.
+  Every step had a single terminal event. The plain text logs had no
+  terminal escapes. Gradle grouped two overlapping tasks differently on
+  the console. The messages and order within each step matched.
+  `goldberryReplayBuild --build-id=<UUID> --console=plain` reproduced the
+  31 messages in sequence and ran only the replay task.
+- Rebuilt the counter with structured phase counts and toolchain
+  reporting. Checked all eight phases, JDK version, zero exit code
+  and the build-relative paths and sizes of the executable, built DEB,
+  verified DEB and collected installer. Replayed all 32 events in order,
+  verified the checksum and repeated the smoke test. The host reported the same loader diversion
+  warning as in the Debian rehearsal.
+- Ran `nativeDistribution --parallel -x nativeCompile` in two application
+  subprojects with pre-staged executables. Each stream contained only
+  its project's task. Added the project path to the summary so the
+  two build IDs can be distinguished.
+- `:build-logic:test --rerun` passed 457 cases and
+  `:native:libgoldberry:checkPinnedRefs` passed. The
+  [module-path launch](#build-and-test-selection) painted three CPU
+  frames. `checkMarkdown` reported unrelated formatting in
+  `docs/goldberry-performance-experimental-plan.md` and
+  `docs/goldberry-kotlin-support-implementation-plan.md`.
+- Open checks include live hosted cancellation, signing on the target
+  machines and consumption, disconnection and replay in both IDEs.
+
 **Windows and macOS installers, 2026-12-14.** Working tree based on
 `b5606cf5`, Linux x64, Temurin 25.0.5.1, Gradle 9.9.3 and GraalVM CE
 25.4.4.1.1. [Progress](gradle-plugin-progress.md) ·

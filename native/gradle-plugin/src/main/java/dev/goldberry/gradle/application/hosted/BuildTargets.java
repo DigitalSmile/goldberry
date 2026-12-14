@@ -20,10 +20,11 @@ import org.gradle.process.ExecOperations;
 
 import dev.goldberry.gradle.application.packaging.OpenPgp;
 import dev.goldberry.gradle.application.progress.BuildProgress;
+import dev.goldberry.gradle.application.progress.ReportingTask;
 
 /// Collects the local build and verified artifacts from the dispatched workflow run.
 @UntrackedTask(because = "The selected revision is built and collected on demand")
-public abstract class BuildTargets extends DefaultTask {
+public abstract class BuildTargets extends DefaultTask implements ReportingTask {
     @Internal
     public abstract ListProperty<String> getTargets();
 
@@ -89,7 +90,7 @@ public abstract class BuildTargets extends DefaultTask {
         }
         var failures = new ArrayList<String>();
         if (targets.contains(host)) {
-            try (var progress = start(host)) {
+            try (var progress = start(host, BuildProgress.Step.COLLECT)) {
                 var actual = GitRevision.inspect(getProcesses(), getProjectDirectory().get().getAsFile());
                 if (!remote.isEmpty() && !revision.equals(actual)) {
                     throw new IOException("The checkout changed while building " + revision.sha());
@@ -110,7 +111,8 @@ public abstract class BuildTargets extends DefaultTask {
                         required(getGithubWorkflow(), "githubWorkflow"), required(getGithubRef(), "githubRef"),
                         required(getGithubToken(), "githubToken or GITHUB_TOKEN"));
                 failures.addAll(RemoteBuild.collect(github, remote, revision.sha(), output, getTemporaryDir().toPath(),
-                        Duration.ofMinutes(45), Duration.ofSeconds(5), getLogger()::lifecycle, packages, this::start));
+                        Duration.ofMinutes(45), Duration.ofSeconds(5), getLogger()::lifecycle, packages,
+                        target -> start(target, BuildProgress.Step.COLLECT)));
             } catch (IOException | IllegalArgumentException | GradleException e) {
                 failures.add("Could not build hosted targets " + remote + ". " + e.getMessage());
             }
@@ -118,11 +120,6 @@ public abstract class BuildTargets extends DefaultTask {
         if (!failures.isEmpty()) {
             throw new GradleException("Goldberry could not collect all requested targets.\n" + String.join("\n", failures));
         }
-    }
-
-    private BuildProgress start(String target) throws IOException {
-        var logs = getBuildDirectory().get().getAsFile().toPath().resolve("goldberry/logs");
-        return new BuildProgress(logs, target, getPath(), getLogger(), BuildProgress.Step.COLLECT);
     }
 
     private HostedPackage.SignatureCheck signatureCheck() {

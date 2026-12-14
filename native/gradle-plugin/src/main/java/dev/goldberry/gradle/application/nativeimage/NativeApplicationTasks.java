@@ -101,7 +101,6 @@ public final class NativeApplicationTasks {
                 return null;
             }));
             task.getTarget().set(host);
-            task.getLogsRoot().set(layout.getBuildDirectory().dir("goldberry/logs"));
         });
         var inputs = stage.flatMap(StageNativeResources::getImageInputs);
         var imageJar = separate.flatMap(enabled -> enabled ? inputs.map(dir -> dir.file(StageNativeResources.JAR)) : woven);
@@ -131,7 +130,6 @@ public final class NativeApplicationTasks {
             task.getDynamicLibraries().set(linkage.flatMap(mode -> mode.equals("dynamic") ? hostLibraries : null));
             task.getStaticLibraries().set(linkage.flatMap(mode -> mode.equals("static") ? hostLibraries : null));
             task.getLibraryOutput().set(layout.getBuildDirectory().dir("native/nativeCompile/goldberry-libs"));
-            task.getLogsRoot().set(layout.getBuildDirectory().dir("goldberry/logs"));
             task.getModuleName().set(application.getMainModule());
             task.getMainClass().set(application.getMainClass());
             task.getWindows().set(windows);
@@ -160,7 +158,6 @@ public final class NativeApplicationTasks {
                     ? hostLibraries.map(dir -> dir.dir("notices")) : null));
             task.getResources().set(separate.flatMap(enabled -> enabled
                     ? stage.flatMap(StageNativeResources::getResourceDirectory) : null));
-            task.getLogsRoot().set(layout.getBuildDirectory().dir("goldberry/logs"));
             task.getDistribution().set(layout.getBuildDirectory().dir(host.map(target -> "native/nativeDistribution/" + target)));
         });
         extension.getPackaging().getName().convention(applicationName);

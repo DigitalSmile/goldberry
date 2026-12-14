@@ -15,7 +15,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
-import java.util.function.Consumer;
 
 import groovy.json.JsonException;
 import groovy.json.JsonOutput;
@@ -32,6 +31,11 @@ final class GithubActions {
     record Run(long id, URI url) {}
 
     record Artifact(long id, String name, boolean expired) {}
+
+    @FunctionalInterface
+    interface StatusListener {
+        void accept(String status) throws IOException;
+    }
 
     private final HttpClient client;
     private final URI api;
@@ -86,10 +90,11 @@ final class GithubActions {
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(payload)).build();
         var run = json(client.send(request, BodyHandlers.ofString()));
-        return new Run(id(run, "workflow_run_id"), uri(string(run, "html_url"), "workflow run URL"));
+        var runId = id(run, "workflow_run_id");
+        return new Run(runId, URI.create("https://github.com/" + repository + "/actions/runs/" + runId));
     }
 
-    String await(Run run, Duration timeout, Duration pollInterval, Consumer<String> progress)
+    String await(Run run, Duration timeout, Duration pollInterval, StatusListener progress)
             throws IOException, InterruptedException {
         var deadline = System.nanoTime() + timeout.toNanos();
         var requestPath = "/actions/runs/" + run.id();
@@ -104,18 +109,27 @@ final class GithubActions {
                 throw new IOException("Timed out reading GitHub workflow run " + run.id() + ". Last status: "
                         + previous + ". Check runner availability and the workflow log at " + run.url(), timedOut);
             }
-            var status = string(data, "status");
+            var status = workflowState(data, "status");
             if (!status.equals(previous)) {
                 previous = status;
                 progress.accept(status);
             }
             if (status.equals("completed")) {
-                return string(data, "conclusion");
+                return workflowState(data, "conclusion");
             }
             TimeUnit.NANOSECONDS.sleep(Math.min(deadline - System.nanoTime(), pollInterval.toNanos()));
         }
         throw new IOException("Timed out waiting for GitHub workflow run " + run.id() + ". Last status: "
                 + previous + ". Check runner availability and the workflow log at " + run.url());
+    }
+
+    private static String workflowState(Map<?, ?> data, String field) throws IOException {
+        var state = string(data, field);
+        return switch (state) {
+            case "queued", "in_progress", "completed", "waiting", "requested", "pending", "success", "failure",
+                    "cancelled", "timed_out", "stale", "skipped", "neutral", "action_required", "startup_failure" -> state;
+            default -> "unknown";
+        };
     }
 
     List<Artifact> artifacts(Run run) throws IOException, InterruptedException {

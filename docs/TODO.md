@@ -81,7 +81,8 @@ capabilities and [Verification](verification.md) for outstanding checks.
   then qualify packages on clean hosts and collect them from live
   runners. Test signed MSI upgrades, notarized DMGs and Apple Silicon JIT
   rendering. Qualify remote signing before enabling it for Windows and
-  macOS. Add the remaining formats and continue build and IDE reporting.
+  macOS. Add the remaining formats, exercise live cancellation and
+  connect the IDE build views to the event stream.
   [Progress](gradle-plugin-progress.md) ·
   [Plan](gradle-plugin-plan.md#native-distributions) ·
   [Progress and logs](gradle-plugin-plan.md#build-progress-and-logs) ·
@@ -96,6 +97,12 @@ integration is on hold.
 [ADR-0440](../book/src/adr/0440-the-accessibility-bridge-is-on-hold-and-the-semantics-tree-stays.md)
 
 ## Answered
+
+- **Native build reports.** Record cache outcomes, compiler diagnostics
+  and nested signing and hosted jobs under one ID per application build.
+  Replay saved target events without running the compiler again.
+  [Guide](snapshot/goldberry-gradle-plugin.md#read-and-replay-native-build-logs) ·
+  [Verification](verification.md#native-distribution-acceptance)
 
 - **Windows and macOS installer tasks.** Select the host's MSI, DMG or
   DEB. Preserve the staged application through signing, verification and

@@ -205,6 +205,13 @@ separate from building a package.
 
 ## Build progress and logs
 
+**In progress.** The [Gradle report and replay command](snapshot/goldberry-gradle-plugin.md#read-and-replay-native-build-logs)
+cover native application tasks and distinguish Gradle task outcomes
+from archive cache hits. The richer terminal presentation, additional
+tool and test reporting, live cancellation checks and IDE clients below
+remain open. [Decision](snapshot/adr/0811-native-builds-share-a-log-per-target.md) ·
+[Results](verification.md#native-distribution-acceptance)
+
 Every Goldberry build step emits structured events, from toolchain discovery,
 dependency selection, downloads and verification through weaving, compilation,
 linking, resource staging, tests, packaging, signing, notarization and artifact

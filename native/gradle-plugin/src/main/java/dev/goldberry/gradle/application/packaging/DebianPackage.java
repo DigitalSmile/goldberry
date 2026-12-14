@@ -17,6 +17,7 @@ import org.gradle.api.GradleException;
 import org.gradle.process.ExecOperations;
 
 import dev.goldberry.gradle.application.archive.ArchiveFiles;
+import dev.goldberry.gradle.application.progress.BuildProgress;
 
 /// Builds a root-owned Debian package without privileges. Each operation uses a fresh task workspace.
 record DebianPackage(PackageMetadata metadata) implements NativeInstaller {
@@ -31,7 +32,8 @@ record DebianPackage(PackageMetadata metadata) implements NativeInstaller {
     }
 
     @Override
-    public void build(Path distribution, Path output, Path work, ExecOperations processes) throws IOException {
+    public void build(Path distribution, Path output, Path work, ExecOperations processes, BuildProgress progress)
+            throws IOException {
         Files.move(assemble(distribution, work, processes), output, StandardCopyOption.REPLACE_EXISTING);
     }
 

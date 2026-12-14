@@ -98,6 +98,6 @@ class NativeApplicationTasksTest {
         Files.writeString(release, "JAVA_VERSION=\"24.0.2\"\n");
         assertThrows(GradleException.class, () -> GraalVm.nativeImage(home.toFile(), true));
         Files.writeString(release, "JAVA_VERSION=\"25.0.5.1\"\n");
-        assertEquals(tool.toFile(), GraalVm.nativeImage(home.toFile(), true));
+        assertEquals(tool.toFile(), GraalVm.nativeImage(home.toFile(), true).executable());
     }
 }

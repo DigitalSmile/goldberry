@@ -363,6 +363,11 @@ records its original fragments and destinations.
     the Windows, macOS and Debian sections and
     [package collection](goldberry-gradle-plugin.md#collect-native-packages)
     in step 36. Update the counter README links to the promoted guide.
+64. Once accepted, move [ADR-0811](adr/0811-native-builds-share-a-log-per-target.md)
+    into `book/src/adr/` after ADR-0810 under **Build, testing and release**.
+    Update its working-note links and include
+    [native build logs and replay](goldberry-gradle-plugin.md#read-and-replay-native-build-logs)
+    in step 36.
 
 When staging a new widget, include its guide heading, catalogue row and a
 working example. Place upgrade steps in `changelog-breaking-changes.md`.
