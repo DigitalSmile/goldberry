@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Set;
@@ -20,7 +22,9 @@ class InstallerFormatTest {
     @ParameterizedTest
     @CsvSource({"linux-x64,nativePackageDeb,deb", "linux-aarch64,nativePackageDeb,deb",
             "windows-x64,nativePackageMsi,msi", "macos-aarch64,nativePackageDmg,dmg"})
-    void selectsOnlyTheCurrentHost(String target, String name, String suffix, @TempDir Path root) {
+    void selectsOnlyTheCurrentHost(String target, String name, String suffix, @TempDir Path directory) throws IOException {
+        // Exercise directory aliases even on hosts without Windows short names.
+        var root = directory.resolve(".");
         var project = ProjectBuilder.builder().withProjectDir(root.toFile()).build();
         var options = project.getObjects().newInstance(NativePackagingOptions.class);
         var executable = suffix.equals("msi") ? "counter.exe" : "counter";
@@ -31,7 +35,8 @@ class InstallerFormatTest {
         var packages = tasks.getByName("nativePackage");
         var build = tasks.named(name, NativePackageTask.Build.class).get();
         assertEquals(Set.of(build), packages.getTaskDependencies().getDependencies(packages));
-        assertEquals(root.resolve("build/staged"), build.getDistribution().get().getAsFile().toPath());
+        var staged = Files.createDirectories(root.resolve("build/staged"));
+        assertTrue(Files.isSameFile(staged, build.getDistribution().get().getAsFile().toPath()));
         var format = build.getFormat().get();
         assertEquals(suffix, format.extension());
         assertEquals(format, tasks.named("nativeVerify", NativePackageTask.Verify.class).get().getFormat().get());

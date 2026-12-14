@@ -62,7 +62,7 @@ public enum InstallerFormat {
 
     NativeInstaller installer(PackageMetadata metadata, NativePackagingOptions packaging) {
         var options = options(packaging);
-        var signed = options.getSigning().get();
+        boolean signed = options.getSigning().get();
         var key = signed ? options.getSigningKey().getOrElse("") : "";
         return switch (this) {
             case DEB -> new DebianPackage(metadata);

@@ -18,10 +18,10 @@ decisions.
 
 ## Current development
 
-- **Build verification.** Snapshot confirmed the Windows cleanup fix.
-  The [Media clock checks](verification.md#snapshot-media-clock) cover
-  virtual speaker steps, concurrent refills and stale seek notifications.
-  The macOS rerun and
+- **Build verification.** The [Snapshot and Qodana checks](verification.md#snapshot-and-qodana-on-930b5bcb)
+  cover Windows directory aliases, Markdown formatting and native build
+  reporting. Three macOS jobs did not acquire runners. Hosted verification
+  and the
   [release rehearsal](verification.md#december-13-ci-and-release-rehearsal)
   remain open.
 - **Desktop performance.** Profile Text screen resizing and verify frame

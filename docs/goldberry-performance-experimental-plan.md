@@ -1,9 +1,9 @@
 # Goldberry Performance Experimental Plan
 
-**Status:** Proposed experiments; source review and screenshot analysis completed; no optimization benchmarks or implementation completed by this document.  
-**Prepared:** 13 December 2026.  
+**Status:** Proposed experiments; source review and screenshot analysis completed; no optimization benchmarks or implementation completed by this document.\
+**Prepared:** 13 December 2026.\
 **Scope:** AOT compilation of KDL/CSS, reusable UI plans, adaptive specialization, JVM and Native Image JIT options, FFM boundaries, native-library execution/builds, and rendering investigations.
-**Source baseline inspected:** Goldberry commit `0d880dbd0ea9895d105a01d807cb96a3fbe2c079`. The screenshot's exact binary revision and execution environment are unknown.  
+**Source baseline inspected:** Goldberry commit `0d880dbd0ea9895d105a01d807cb96a3fbe2c079`. The screenshot's exact binary revision and execution environment are unknown.\
 **Native/FFM extension baseline:** Goldberry commit `1b645898d92177f93eabfa8d326aa132e4512c25`, inspected separately on 13 December 2026.
 **Suggested repository destination if adopted:** `docs/performance-experimental-plan.md`. This document does not imply that the repository has been changed.
 
@@ -1302,8 +1302,8 @@ None of these blocks writing this plan. They determine which experimental branch
 
 ## 17. Native and FFM performance workstream
 
-**Added:** 13 December 2026.  
-**Native audit revision:** `1b645898d92177f93eabfa8d326aa132e4512c25`.  
+**Added:** 13 December 2026.\
+**Native audit revision:** `1b645898d92177f93eabfa8d326aa132e4512c25`.\
 **Evidence status:** source inspection and upstream documentation review; no new native benchmark or optimization implementation has been run.
 
 This extends the KDL/CSS plan. The earlier compiler/profiler analysis remains pinned to its stated revision. The new native audit uses the newer revision above; neither revision is established as the binary in the screenshot.
@@ -2071,6 +2071,3 @@ Goldberry native references use the separate audit revision `1b645898d92177f93ea
 [F12]: https://www.graalvm.org/latest/reference-manual/native-image/optimizations-and-performance/PGO/
 [F13]: https://wiki.libsdl.org/SDL3/CategoryGPU
 [F14]: https://wiki.libsdl.org/SDL3/SDL_GPUTextureTransferInfo
-
-
-

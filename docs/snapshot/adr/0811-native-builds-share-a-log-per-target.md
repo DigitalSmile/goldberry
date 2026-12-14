@@ -22,6 +22,9 @@ that stream. Use parent IDs for signing, notarization and hosted operations.
 Combine action progress with Gradle's task completion events. Let an action
 report its own result when it has more information, including separate
 outcomes for multiple hosted targets. Fill missing outcomes from Gradle.
+When Gradle reports completion, the listener owns the open step or creates
+one for work that bypassed the action. Close it in the same scope so a
+failure while recording the outcome still ends the step.
 Keep the service and diagnostic files outside task inputs and outputs.
 
 Read compiler streams one bounded line at a time. Filter credentials and

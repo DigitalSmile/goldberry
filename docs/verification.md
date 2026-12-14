@@ -164,6 +164,59 @@ rewrites class files in place. The Showcase lane also loads the libraries
 and presents 300 frames during a resize in the GraalVM native image.
 [CI diagnostics](testing.md#windows-ci-diagnostics)
 
+### Snapshot and Qodana on 930b5bcb
+
+The [Snapshot run](https://github.com/DigitalSmile/goldberry/actions/runs/49358474800)
+had two failed jobs. The [Linux Java check](https://github.com/DigitalSmile/goldberry/actions/runs/49358474800/job/151898707304)
+reported the performance plan's trailing whitespace and extra final
+newlines. Markdown backslash breaks retain the intended line breaks.
+The [Windows build](https://github.com/DigitalSmile/goldberry/actions/runs/49358474800/job/151898706901)
+failed all four `InstallerFormatTest` target cases. Gradle expanded
+`RUNNER~1` to `runneradmin` in the same temporary directory. The test
+uses a directory alias and checks that Gradle selected the expected
+`build/staged` directory with `Files.isSameFile`.
+
+The [Qodana run](https://github.com/DigitalSmile/goldberry/actions/runs/49358474876)
+reported three new high-severity findings in its SARIF artifact. Use a
+primitive signing flag in `InstallerFormat` and close both the existing
+and newly opened progress steps with try-with-resources in
+`NativeBuildReport.onFinish`. Keep the profile, baseline and gate unchanged.
+
+Local verification used Linux x64, JDK 25 and Gradle 9.9.3 with a private
+dependency cache. Applied the fixes to a separate checkout of `930b5bcb`.
+
+- Ran `./gradlew --offline build checkLicenses checkMarkdown
+  -Pgoldberry.skipNative=true --no-daemon --continue`. All 283 tasks
+  succeeded. The licence check covered 29 components. All four staging
+  cases passed. A separate Gradle `ProjectBuilder` probe reproduced the
+  old path mismatch using a `.` segment. The new comparison accepted
+  the alias and rejected a different directory.
+- The second Java pass, `test testCodeCoverageReport
+  -Pgoldberry.skipNative=true -Pgoldberry.nativeImage=true
+  -Pgoldberry.coverage.both=true`, passed and reported both reflective
+  and woven coverage for 15 modules. Native-dependent checks remain
+  in the platform lanes.
+- In the working tree, ran `checkMarkdown`, `:native:gradle-plugin:validatePlugins`,
+  `:native:gradle-plugin:test` with the installer format, native distribution,
+  progress and replay filters, and `:build-logic:test --rerun`. All 22
+  focused cases and 457 build-logic cases passed. Compared the formatted
+  performance plan and the pending Kotlin plan with their originals
+  using the CommonMark renderer and observed identical HTML.
+- Repeated the [Qodana scan](testing.md#reproduce-a-hosted-run-locally)
+  with `jetbrains/qodana-jvm-community:2026.3` and
+  `--baseline tooling/config/qodana/baseline.sarif.json`. Even with
+  `--air-gapped`, the scanner needed access to the version endpoint at
+  startup. Both reports used build `263.8789`, the same 86 modules and
+  the same 77 source roots. The local scan passed with zero new high
+  or critical findings. All 102 new moderate findings remain advisory.
+
+The public annotations for [macOS](https://github.com/DigitalSmile/goldberry/actions/runs/49358474800/job/151898706351),
+[Media](https://github.com/DigitalSmile/goldberry/actions/runs/49358474800/job/151898707325)
+and [Vector](https://github.com/DigitalSmile/goldberry/actions/runs/49358474800/job/151898707111)
+reported that GitHub could not assign a hosted runner. Check those jobs,
+Windows short-name handling and the downstream publication jobs on the
+next Snapshot run.
+
 ### Snapshot Media clock
 
 The [macOS AArch64 Media job](https://github.com/DigitalSmile/goldberry/actions/runs/49156093116/job/151216699112)

@@ -127,18 +127,16 @@ public abstract class NativeBuildReport implements BuildService<NativeBuildRepor
                 if (!reported.add(key)) {
                     continue;
                 }
-                var progress = running.remove(key);
                 // Cache hits, skips and validation failures never reach a task action.
-                if (progress == null) {
-                    progress = open(key, LOGGER, step);
+                try (var progress = running.containsKey(key) ? running.remove(key) : open(key, LOGGER, step)) {
+                    var status = "failed";
+                    if (result instanceof TaskSuccessResult success) {
+                        status = success.isFromCache() ? "cached" : success.isUpToDate() ? "up-to-date" : "success";
+                    } else if (result instanceof TaskSkippedResult) {
+                        status = "skipped";
+                    }
+                    progress.outcome(status, result.getEndTime() - result.getStartTime());
                 }
-                var status = "failed";
-                if (result instanceof TaskSuccessResult success) {
-                    status = success.isFromCache() ? "cached" : success.isUpToDate() ? "up-to-date" : "success";
-                } else if (result instanceof TaskSkippedResult) {
-                    status = "skipped";
-                }
-                progress.outcome(status, result.getEndTime() - result.getStartTime());
             }
         } catch (IOException error) {
             throw new UncheckedIOException(error);

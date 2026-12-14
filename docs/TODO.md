@@ -98,6 +98,11 @@ integration is on hold.
 
 ## Answered
 
+- **Snapshot and Qodana on `930b5bcb`.** Check the installer staging
+  directory by filesystem identity, preserve Markdown hard breaks without
+  trailing whitespace and close each progress step in its completion handler.
+  [Verification](verification.md#snapshot-and-qodana-on-930b5bcb)
+
 - **Native build reports.** Record cache outcomes, compiler diagnostics
   and nested signing and hosted jobs under one ID per application build.
   Replay saved target events without running the compiler again.
