@@ -11,6 +11,13 @@ pluginManagement {
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
+        // Resolve metadata and artifacts from the same mirror before Central can rate-limit a cold CI job.
+        if (providers.gradleProperty('goldberry.centralMirror').getOrElse('false').toBoolean()) {
+            maven {
+                name = 'GoogleMavenCentralMirror'
+                url = uri('https://maven-central.storage-download.googleapis.com/maven2/')
+            }
+        }
         mavenCentral()
     }
 }

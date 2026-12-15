@@ -6,15 +6,15 @@
 # its own toolchain (meson for ThorVG) and its own natives, and a pull request
 # that touches neither should not pay for compiling ThorVG.
 #
-# Three jobs. `natives` builds the library on each target where it will run:
+# Three jobs. `vector-natives` builds the library on each target where it will run:
 # the Linux targets inside the manylinux_2_28 container that pins the glibc
 # floor, as media.yml does; macOS on the arm64 runner; Windows with MinGW-w64
 # from MSYS2's UCRT64 environment, the toolchain the media library shares.
 # macOS runs :optional:vector:check against its artifact on the build runner.
-# `test` does the same for Linux and Windows. A release requires the
+# `vector-test` does the same for Linux and Windows. A release requires the
 # `natives-<target>` classifier for all four targets (optional/vector/build.gradle).
 #
-# And `sanitizer`: the library built again with AddressSanitizer compiled into
+# And `vector-sanitizer`: the library built again with AddressSanitizer compiled into
 # ThorVG, and every test that hands it a document -- the robustness tests'
 # damaged corpus above all, many rounds of it -- run against it. A read past
 # the end of a buffer in the SVG loader stops the JVM with a report, and the
@@ -45,7 +45,8 @@ env:
   MACOSX_DEPLOYMENT_TARGET: '14.0'
 
 jobs:
-  natives:
+  # setup-gradle keys the cache by job ID and matrix across reusable workflows.
+  vector-natives:
     name: libgoldberry-vector (${{ matrix.target }})
     strategy:
       fail-fast: false
@@ -188,6 +189,7 @@ jobs:
         if: runner.os == 'macOS'
         run: &verify >-
           ./gradlew :optional:vector:check
+          -Pgoldberry.centralMirror=true
           -Pgoldberry.skipNative=true -Pgoldberry.vector.required=true
           -Pgoldberry.vector.libdir="${{ github.workspace }}/vector-natives" --no-daemon
       - name: Keep JVM crash reports
@@ -199,9 +201,9 @@ jobs:
           if-no-files-found: ignore
           overwrite: ${{ runner.os == 'macOS' && github.run_attempt != '1' }}
 
-  test:
+  vector-test:
     name: ':vector (${{ matrix.target }})'
-    needs: natives
+    needs: vector-natives
     strategy:
       fail-fast: false
       matrix:
@@ -244,7 +246,7 @@ jobs:
         uses: actions/upload-artifact@v7.0.2
         with: *crash-reports
 
-  sanitizer:
+  vector-sanitizer:
     name: libgoldberry-vector under AddressSanitizer (linux-x64)
     runs-on: ubuntu-24.04
     defaults:

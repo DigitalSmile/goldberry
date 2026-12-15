@@ -63,12 +63,17 @@ class PublishWorkflowsTest {
     }
 
     @ParameterizedTest(name = "{0} verifies its macOS classifier on the build runner")
-    @CsvSource({"html, testNativesJar", "vector, check"})
+    @CsvSource({"html, testNativesJar", "vector, check", "media, check"})
     void macClassifierUsesTheBuildRunner(String module, String task) {
-        var jobs = Repository.workflow(module + ".yml").split("\n  test:\n", 2);
+        var jobs = Repository.workflow(module + ".yml").split("\n  " + module + "-test:\n", 2);
         assertEquals(2, jobs.length);
         var build = jobs[0];
         var tests = jobs[1];
+        // setup-gradle shares caches between reusable workflows with identical job IDs and matrices.
+        assertTrue(build.contains("\n  " + module + "-natives:\n"));
+        if (!module.equals("html")) {
+            assertTrue(tests.contains("\n  " + module + "-sanitizer:\n"));
+        }
         var artifact = "name: " + module + "-natives-${{ matrix.target }}";
         var upload = build.indexOf(artifact);
         var download = build.indexOf("uses: actions/download-artifact");
@@ -82,11 +87,26 @@ class PublishWorkflowsTest {
         assertFalse(build.contains("continue-on-error: true"));
         assertTrue(build.contains("target: macos-aarch64"));
         assertFalse(tests.contains("target: macos-aarch64"));
-        assertTrue(tests.contains("needs: natives"));
+        assertTrue(tests.contains("needs: " + module + "-natives"));
         assertTrue(tests.contains("run: *verify"));
+        if (module.equals("media")) {
+            assertTrue(build.contains("-Pgoldberry.media.required=true"));
+            assertTrue(build.contains("-Pgoldberry.platform.required=true"));
+        }
         for (var target : new String[]{"linux-x64", "linux-aarch64", "windows-x64"}) {
             assertTrue(tests.contains("target: " + target), target);
         }
+    }
+
+    @Test
+    void vectorChecksUseTheCentralMirrorBeforeTheDefaultRepository() {
+        var settings = Repository.read("settings.gradle");
+        var dependencies = settings.substring(settings.indexOf("dependencyResolutionManagement"));
+        var flag = dependencies.indexOf("gradleProperty('goldberry.centralMirror').getOrElse('false')");
+        var mirror = dependencies.indexOf("https://maven-central.storage-download.googleapis.com/maven2/");
+        assertTrue(flag >= 0 && flag < mirror && mirror < dependencies.indexOf("mavenCentral()"));
+        assertTrue(Repository.workflow("vector.yml").contains(
+                "./gradlew :optional:vector:check\n          -Pgoldberry.centralMirror=true"));
     }
 
     @ParameterizedTest(name = "{0} calls publish.yml")

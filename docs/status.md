@@ -18,10 +18,10 @@ decisions.
 
 ## Current development
 
-- **Build verification.** The [Snapshot and Qodana checks](verification.md#snapshot-and-qodana-on-930b5bcb)
-  cover Windows directory aliases, Markdown formatting and native build
-  reporting. Three macOS jobs did not acquire runners. Hosted verification
-  and the
+- **Build verification.** The Windows, Java and Qodana checks passed
+  on `43553e93`. The [classifier jobs](verification.md#snapshot-and-nightly-on-43553e93)
+  have separate Gradle caches and Media verifies its macOS artifact on
+  the build runner. Hosted Snapshot verification and the
   [release rehearsal](verification.md#december-13-ci-and-release-rehearsal)
   remain open.
 - **Desktop performance.** Profile Text screen resizing and verify frame

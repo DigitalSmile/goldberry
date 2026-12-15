@@ -22,7 +22,7 @@ env:
   MACOSX_DEPLOYMENT_TARGET: '14.0'
 
 jobs:
-  natives:
+  html-natives:
     name: litehtml adapter (${{ matrix.target }})
     strategy:
       fail-fast: false
@@ -103,9 +103,9 @@ jobs:
           ./gradlew :optional:html:testNativesJar -Pgoldberry.skipNative=true
           -Pgoldberry.html.libdir="$PWD/html-native" --no-daemon
 
-  test:
+  html-test:
     name: Verify HTML classifier (${{ matrix.target }})
-    needs: natives
+    needs: html-natives
     strategy:
       fail-fast: false
       matrix:

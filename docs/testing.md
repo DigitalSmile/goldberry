@@ -69,6 +69,17 @@ Media and Vector have independent codec and SVG test lanes. Use
 Their workflows pass the corresponding `required` property and run sanitizer
 jobs.
 
+To reproduce the Vector classifier check, extract `vector-natives-linux-x64`
+to `vector-natives/` on Linux x64 and run the following command. The
+opt-in mirror affects project dependencies for this invocation. Omit the
+flag to use Maven Central directly.
+
+```sh
+./gradlew :optional:vector:check -Pgoldberry.centralMirror=true \
+    -Pgoldberry.skipNative=true -Pgoldberry.vector.required=true \
+    -Pgoldberry.vector.libdir="$PWD/vector-natives" --no-daemon
+```
+
 When a build includes the native, Camera and Showcase test tasks, Gradle runs
 them in that order. Their live tests may open the same host camera with
 different formats.

@@ -148,7 +148,7 @@ behavior and rendering tests and Showcase examples.
 |---|---|---|
 | Java-only | [Linux](../.github/workflows/linux.yml) | Build, licences and Markdown, then woven tests and aggregate coverage |
 | Per-platform | [Linux](../.github/workflows/linux.yml), [macOS](../.github/workflows/macos.yml), [Windows](../.github/workflows/windows.yml) | Native build and verification, ABI probes, widget and raster tests. Linux verifies Wayland through Weston and GPU on lavapipe. macOS runs Metal GPU and DMG tests. Windows runs the live tray suite and builds an MSI with WiX. |
-| Native optional libraries | [Media](../.github/workflows/media.yml), [Vector](../.github/workflows/vector.yml) and [HTML](../.github/workflows/html.yml) | Build and test classifiers on all four targets. HTML and Vector verify macOS artifacts on their build runners. Media and Vector also run sanitizer lanes. |
+| Native optional libraries | [Media](../.github/workflows/media.yml), [Vector](../.github/workflows/vector.yml) and [HTML](../.github/workflows/html.yml) | Build and test classifiers on all four targets. Each macOS build runner verifies the artifact it uploaded. Media and Vector also run sanitizer lanes. |
 | Native Showcase | [Showcase](../.github/workflows/showcase.yml) | Verify embedded libraries, present frames while resizing and package the three desktop executables. Runs on tags or on dispatch |
 | Repository analysis | [CodeQL](../.github/workflows/codeql.yml) and [Qodana](../.github/workflows/qodana.yml) | Separate static analysis scans |
 | Nightly | [Nightly](../.github/workflows/nightly.yml) | PIT mutation testing, SpotBugs reports and benchmarks when relevant inputs change. Dispatch can run the workflow on demand |
@@ -163,6 +163,54 @@ For reflective and woven binding, run separate Gradle invocations. Weaving
 rewrites class files in place. The Showcase lane also loads the libraries
 and presents 300 frames during a resize in the GraalVM native image.
 [CI diagnostics](testing.md#windows-ci-diagnostics)
+
+### Snapshot and Nightly on 43553e93
+
+The [Linux x64 Vector job](https://github.com/DigitalSmile/goldberry/actions/runs/49372281255/job/151949790257)
+failed before tests when Maven Central returned HTTP 429 for 12 Spotless
+dependencies. Vector and [HTML](https://github.com/DigitalSmile/goldberry/actions/runs/49372281255/job/151953778483)
+restored the same Gradle home. The previous [HTML job](https://github.com/DigitalSmile/goldberry/actions/runs/49358474800/job/151904726083)
+had saved it after running only the classifier test. Use distinct job IDs
+for the three optional native workflows and opt Vector verification into
+the [Central mirror](snapshot/adr/0797-gradle-handles-dependency-download-retries.md).
+
+GitHub's annotations reported Arm64 runner capacity constraints for
+[macOS](https://github.com/DigitalSmile/goldberry/actions/runs/49372281255/job/151948034740),
+[Media](https://github.com/DigitalSmile/goldberry/actions/runs/49372281255/job/151948035730)
+and [Nightly](https://github.com/DigitalSmile/goldberry/actions/runs/49379457913/job/151973921749).
+None started a step. The [Nightly rerun](https://github.com/DigitalSmile/goldberry/actions/runs/49379457913/job/152351091535)
+acquired a runner and passed. Media now [retains its macOS runner](snapshot/adr/0804-macos-verifies-optional-libraries-on-the-build-runner.md)
+for verification. The initial jobs still need GitHub capacity. Confirm the
+new cache keys, Apple Silicon checks and downstream publication on the next
+Snapshot run.
+
+Local reproduction used Linux x64, Temurin 25.0.5.1, Gradle 9.9.3 and
+isolated Gradle caches. Checked the Linux x64 artifact ZIPs against
+the SHA-256 digests from the failed Snapshot run before extracting them.
+
+- Ran the [Vector classifier command](testing.md#14-native-layer) with
+  `--info`. 317 tests and two classifier tests passed. The sanitizer-only
+  case skipped. Excluded all 12 affected JARs from a second cache and ran
+  `:optional:vector:spotlessJava --rerun :optional:vector:spotlessJavaCheck
+  --rerun -Pgoldberry.centralMirror=true --no-build-cache --info`.
+  Gradle downloaded all 12 from the mirror. Each matched the corresponding
+  cached Central artifact byte for byte.
+- Ran `:optional:media:check -Pgoldberry.skipNative=true
+  -Pgoldberry.media.required=true -Pgoldberry.media.libdir=<artifact-directory>
+  -Pgoldberry.platform.required=true` offline. 2,135 main tests, 1,369
+  without GPU and two classifier tests passed. The main and no-GPU
+  suites skipped 60 and 77 cases respectively. Both the Vector and Media
+  advisory SpotBugs tasks reported missing JSpecify classes.
+- The first local Media run had no GPU device. Repeated
+  `:optional:media:gpuTest --rerun` with the downloaded core and Media
+  libraries, [offscreen lavapipe](#media-gpu-parity-on-linux) and the
+  required GPU flag. All 19 tests passed. The three
+  `:optional:html:testNativesJar --rerun` cases passed using the
+  downloaded HTML classifier.
+- Parsed the three workflow matrices and compared the expanded commands
+  and artifact inputs. Ran `:build-logic:test --rerun
+  :native:libgoldberry:checkPinnedRefs checkMarkdown`. All 459 tests
+  passed, including the cache and macOS handoff checks.
 
 ### Snapshot and Qodana on 930b5bcb
 

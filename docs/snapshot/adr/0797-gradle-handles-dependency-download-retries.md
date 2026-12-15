@@ -22,6 +22,19 @@ TestKit copies the counter's properties with its settings script.
 Declare the jqwik API for test compilation and its engine at test runtime
 so the build fetches only the modules it uses.
 
+Give the HTML, Media and Vector workflows distinct job IDs. The Gradle
+action uses the job ID and matrix values to identify a runner's cached
+Gradle home. Two jobs with the same ID and matrix can restore the same
+entry and compete to save different sets of dependencies. The HTML
+classifier test, for example, does not use Vector's formatter.
+[Gradle cache keys](https://github.com/gradle/actions/blob/v5/docs/setup-gradle.md#cache-keys)
+
+Opt Vector classifier checks into the
+[Google-hosted Maven Central mirror](https://docs.cloud.google.com/docs/buildpacks/java)
+with `-Pgoldberry.centralMirror=true`. Put the mirror first so Gradle can
+resolve both metadata and artifacts there. Keep Central for modules the
+mirror lacks. Other builds retain their existing repository order.
+
 ## Alternatives considered
 
 Per-command flags leave new workflows and local builds uncovered.
@@ -34,3 +47,7 @@ Persistent throttling still fails the job after up to 105 seconds of
 backoff per download. A permission denial fails immediately. Both
 settings are internal to Gradle. Check their behavior with a throttled
 local repository when updating the wrapper.
+
+The mirror is an additional dependency source for the opt-in invocation.
+A transfer error after Gradle selects a repository can still fail the build.
+[Classifier checks](../../verification.md#snapshot-and-nightly-on-43553e93)
