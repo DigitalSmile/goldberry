@@ -164,15 +164,38 @@ rewrites class files in place. The Showcase lane also loads the libraries
 and presents 300 frames during a resize in the GraalVM native image.
 [CI diagnostics](testing.md#windows-ci-diagnostics)
 
+### Project dependency repository order
+
+On 2026-12-15, exercised Gradle 9.9.3 with Temurin 25 and two loopback
+Maven repositories in an isolated build. The root build now declares
+Maven Central first and Google's mirror second on every invocation.
+[Repository decision](snapshot/adr/0797-gradle-handles-dependency-download-retries.md)
+
+An init script checked the evaluated project repository URLs in order and
+confirmed both require HTTPS. Ran `:build-logic:test --rerun checkMarkdown
+:native:libgoldberry:checkPinnedRefs` and the [Vector check](testing.md#14-native-layer)
+offline on Linux x64 with the installed library. All 459 build-logic tests,
+317 Vector tests and two classifier tests passed. The sanitizer-only case
+skipped. Hosted verification remains open.
+
+To repeat the failure cases, serve a valid POM and JAR from the second
+repository. Have the first return 404 or 429 for the POM, then repeat with
+a valid POM and the same failures for the JAR. Use distinct coordinates
+for each case and check the request log. Missing metadata fell through to
+the second repository. After repeated 429 responses for metadata,
+`allowInsecureContinueWhenDisabled` enabled the same fallback. Once the
+first repository served a POM, Gradle did not request the JAR from the
+second repository on either failure.
+
 ### Snapshot and Nightly on 43553e93
 
 The [Linux x64 Vector job](https://github.com/DigitalSmile/goldberry/actions/runs/49372281255/job/151949790257)
 failed before tests when Maven Central returned HTTP 429 for 12 Spotless
 dependencies. Vector and [HTML](https://github.com/DigitalSmile/goldberry/actions/runs/49372281255/job/151953778483)
 restored the same Gradle home. The previous [HTML job](https://github.com/DigitalSmile/goldberry/actions/runs/49358474800/job/151904726083)
-had saved it after running only the classifier test. Use distinct job IDs
-for the three optional native workflows and opt Vector verification into
-the [Central mirror](snapshot/adr/0797-gradle-handles-dependency-download-retries.md).
+had saved it after running only the classifier test. The three optional
+native workflows now have distinct job IDs. The initial Vector-only
+mirror trial below preceded the [shared repository order](#project-dependency-repository-order).
 
 GitHub's annotations reported Arm64 runner capacity constraints for
 [macOS](https://github.com/DigitalSmile/goldberry/actions/runs/49372281255/job/151948034740),
@@ -192,7 +215,7 @@ the SHA-256 digests from the failed Snapshot run before extracting them.
   `--info`. 317 tests and two classifier tests passed. The sanitizer-only
   case skipped. Excluded all 12 affected JARs from a second cache and ran
   `:optional:vector:spotlessJava --rerun :optional:vector:spotlessJavaCheck
-  --rerun -Pgoldberry.centralMirror=true --no-build-cache --info`.
+  --rerun --no-build-cache --info` with the mirror first in that trial.
   Gradle downloaded all 12 from the mirror. Each matched the corresponding
   cached Central artifact byte for byte.
 - Ran `:optional:media:check -Pgoldberry.skipNative=true

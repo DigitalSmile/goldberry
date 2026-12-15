@@ -29,11 +29,11 @@ entry and compete to save different sets of dependencies. The HTML
 classifier test, for example, does not use Vector's formatter.
 [Gradle cache keys](https://github.com/gradle/actions/blob/v5/docs/setup-gradle.md#cache-keys)
 
-Opt Vector classifier checks into the
+Declare Maven Central first and the
 [Google-hosted Maven Central mirror](https://docs.cloud.google.com/docs/buildpacks/java)
-with `-Pgoldberry.centralMirror=true`. Put the mirror first so Gradle can
-resolve both metadata and artifacts there. Keep Central for modules the
-mirror lacks. Other builds retain their existing repository order.
+second for project dependencies in the root build. Use the same order
+locally and in CI. Allow Gradle to continue to the mirror when it disables
+Central during metadata resolution. Both repositories use HTTPS.
 
 ## Alternatives considered
 
@@ -43,11 +43,10 @@ original failure. A cache alone cannot cover a missing artifact.
 
 ## Consequences
 
-Persistent throttling still fails the job after up to 105 seconds of
-backoff per download. A permission denial fails immediately. Both
-settings are internal to Gradle. Check their behavior with a throttled
-local repository when updating the wrapper.
-
-The mirror is an additional dependency source for the opt-in invocation.
-A transfer error after Gradle selects a repository can still fail the build.
-[Classifier checks](../../verification.md#snapshot-and-nightly-on-43553e93)
+Gradle may select the mirror when Central lacks a module or fails during
+metadata lookup. Once a repository supplies the metadata, Gradle requests
+that module's artifacts from the same repository. A throttled JAR can
+still fail after 105 seconds of backoff. The two retry settings are
+internal to Gradle. Repeat the [repository checks](../../verification.md#project-dependency-repository-order)
+when updating the wrapper.
+[Gradle resolution rules](https://docs.gradle.org/current/userguide/graph_resolution.html)

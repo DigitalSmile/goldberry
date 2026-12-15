@@ -21,7 +21,9 @@ decisions.
 - **Build verification.** The Windows, Java and Qodana checks passed
   on `43553e93`. The [classifier jobs](verification.md#snapshot-and-nightly-on-43553e93)
   have separate Gradle caches and Media verifies its macOS artifact on
-  the build runner. Hosted Snapshot verification and the
+  the build runner. [Project dependencies](verification.md#project-dependency-repository-order)
+  use Maven Central first and Google's mirror second. Hosted Snapshot
+  verification and the
   [release rehearsal](verification.md#december-13-ci-and-release-rehearsal)
   remain open.
 - **Desktop performance.** Profile Text screen resizing and verify frame

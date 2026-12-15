@@ -99,14 +99,15 @@ class PublishWorkflowsTest {
     }
 
     @Test
-    void vectorChecksUseTheCentralMirrorBeforeTheDefaultRepository() {
+    void projectDependenciesUseCentralBeforeTheGoogleMirror() {
         var settings = Repository.read("settings.gradle");
         var dependencies = settings.substring(settings.indexOf("dependencyResolutionManagement"));
-        var flag = dependencies.indexOf("gradleProperty('goldberry.centralMirror').getOrElse('false')");
+        var central = dependencies.indexOf("mavenCentral {");
+        var fallback = dependencies.indexOf("allowInsecureContinueWhenDisabled.set(true)");
         var mirror = dependencies.indexOf("https://maven-central.storage-download.googleapis.com/maven2/");
-        assertTrue(flag >= 0 && flag < mirror && mirror < dependencies.indexOf("mavenCentral()"));
-        assertTrue(Repository.workflow("vector.yml").contains(
-                "./gradlew :optional:vector:check\n          -Pgoldberry.centralMirror=true"));
+        assertTrue(central >= 0 && central < fallback && fallback < mirror);
+        assertFalse(dependencies.contains("goldberry.centralMirror"));
+        assertFalse(Repository.workflow("vector.yml").contains("goldberry.centralMirror"));
     }
 
     @ParameterizedTest(name = "{0} calls publish.yml")

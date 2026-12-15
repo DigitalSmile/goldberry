@@ -70,12 +70,12 @@ Their workflows pass the corresponding `required` property and run sanitizer
 jobs.
 
 To reproduce the Vector classifier check, extract `vector-natives-linux-x64`
-to `vector-natives/` on Linux x64 and run the following command. The
-opt-in mirror affects project dependencies for this invocation. Omit the
-flag to use Maven Central directly.
+to `vector-natives/` on Linux x64 and run the following command. The root
+build checks Maven Central first and Google's mirror second for project
+dependencies. [Repository checks](verification.md#project-dependency-repository-order)
 
 ```sh
-./gradlew :optional:vector:check -Pgoldberry.centralMirror=true \
+./gradlew :optional:vector:check \
     -Pgoldberry.skipNative=true -Pgoldberry.vector.required=true \
     -Pgoldberry.vector.libdir="$PWD/vector-natives" --no-daemon
 ```

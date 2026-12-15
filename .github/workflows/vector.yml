@@ -189,7 +189,6 @@ jobs:
         if: runner.os == 'macOS'
         run: &verify >-
           ./gradlew :optional:vector:check
-          -Pgoldberry.centralMirror=true
           -Pgoldberry.skipNative=true -Pgoldberry.vector.required=true
           -Pgoldberry.vector.libdir="${{ github.workspace }}/vector-natives" --no-daemon
       - name: Keep JVM crash reports

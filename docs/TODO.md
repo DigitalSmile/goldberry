@@ -99,9 +99,10 @@ integration is on hold.
 ## Answered
 
 - **Classifier dependency downloads.** Separate HTML, Media and Vector
-  Gradle cache keys, use a Central mirror for Vector verification and
-  keep the macOS Media runner through the classifier and codec checks.
-  [Verification](verification.md#snapshot-and-nightly-on-43553e93)
+  Gradle cache keys and keep the macOS Media runner through the classifier
+  and codec checks. Use the same Central-first order in local and CI builds.
+  [Classifier checks](verification.md#snapshot-and-nightly-on-43553e93) ·
+  [Repository checks](verification.md#project-dependency-repository-order)
 
 - **Snapshot and Qodana on `930b5bcb`.** Check the installer staging
   directory by filesystem identity, preserve Markdown hard breaks without
