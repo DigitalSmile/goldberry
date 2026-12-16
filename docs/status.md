@@ -77,3 +77,6 @@ The Linux artifacts use the manylinux 2.28 glibc floor.
 | `linux-aarch64` | Ubuntu 24.04 ARM with `manylinux_2_28_aarch64` | `libgoldberry.so` |
 | `macos-aarch64` | macOS 15, with macOS 14 as the deployment floor | `libgoldberry.dylib` |
 | `windows-x64` | Windows Server 2022 with MSVC | `goldberry.dll` |
+
+On Windows, [`checkToolchain`](verification.md#missing-msvc-diagnostic) explains
+how to make `cl` available and names the first alternative compiler it finds.

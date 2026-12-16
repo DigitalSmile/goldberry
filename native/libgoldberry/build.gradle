@@ -322,9 +322,7 @@ def checkToolchain = tasks.register('checkToolchain') {
         // compiler CMake would have taken instead is named in the message, so
         // the reader learns what the build would have quietly done.
         if (onWindowsHost && msvcExecutable == null) {
-            def standIn = ['cc', 'gcc', 'clang'].collect { resolveTool(it) }.find { it != null }
-            throw new GradleException(
-                    WindowsToolchain.missingCompilerMessage(Optional.ofNullable(standIn?.toPath())))
+            throw new GradleException(WindowsToolchain.missingCompilerMessage(tools))
         }
 
         // Naming the executables, not just saying OK. When a machine has two
