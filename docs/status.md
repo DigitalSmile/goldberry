@@ -18,6 +18,9 @@ decisions.
 
 ## Current development
 
+- **Pointer input.** The SDL backend maps pointer and drop positions into
+  the frame's logical pixels on scaled displays.
+  [Verification](verification.md#scaled-pointer-input)
 - **Build verification.** The [Snapshot and Qodana checks](verification.md#snapshot-and-qodana-on-657fe56a)
   on `657fe56a` caught rate-limited formatter downloads and seven
   high-severity findings. Media and Vector classifier jobs now run their

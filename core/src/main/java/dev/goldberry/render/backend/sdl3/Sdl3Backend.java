@@ -67,6 +67,8 @@ import dev.goldberry.render.event.EventSink;
 import dev.goldberry.render.model.DisplayScale;
 import dev.goldberry.render.model.LogicalPoint;
 import dev.goldberry.render.model.LogicalRect;
+import dev.goldberry.render.model.LogicalSize;
+import dev.goldberry.render.model.PhysicalSize;
 import dev.goldberry.render.popup.BackendPopup;
 import dev.goldberry.render.popup.PopupSpec;
 import dev.goldberry.render.tray.BackendTray;
@@ -1197,7 +1199,7 @@ public final class Sdl3Backend implements Backend {
             // "when it happened" this layer can get.
             var at = inTheWindowsOwnSpace(window, eventBuffer.pointerX(), eventBuffer.pointerY());
             out.add(new BackendEvent.PointerMoved(
-                    window, at[0], at[1], Sdl.get().modifierState()));
+                    window, at.x(), at.y(), Sdl.get().modifierState()));
         } else if (type == SdlEventType.MOUSE_BUTTON_DOWN.value()) {
             // A press SDL saw is a press OUTSIDE every embedded page -- one on a
             // page is the page's and never reaches SDL -- so it is the user
@@ -1207,8 +1209,8 @@ public final class Sdl3Backend implements Backend {
             var at = inTheWindowsOwnSpace(window, eventBuffer.pointerX(), eventBuffer.pointerY());
             out.add(new BackendEvent.PointerPressed(
                     window,
-                    at[0],
-                    at[1],
+                    at.x(),
+                    at.y(),
                     eventBuffer.mouseButton(),
                     eventBuffer.clickCount(),
                     Sdl.get().modifierState()));
@@ -1216,8 +1218,8 @@ public final class Sdl3Backend implements Backend {
             var at = inTheWindowsOwnSpace(window, eventBuffer.pointerX(), eventBuffer.pointerY());
             out.add(new BackendEvent.PointerReleased(
                     window,
-                    at[0],
-                    at[1],
+                    at.x(),
+                    at.y(),
                     eventBuffer.mouseButton(),
                     eventBuffer.clickCount(),
                     Sdl.get().modifierState()));
@@ -1234,8 +1236,8 @@ public final class Sdl3Backend implements Backend {
             // CSS's and every scroll view's. One negation, at the boundary, once.
             out.add(new BackendEvent.PointerWheel(
                     window,
-                    at[0],
-                    at[1],
+                    at.x(),
+                    at.y(),
                     eventBuffer.wheelX(),
                     -eventBuffer.wheelY(),
                     // Negated on the same axis and for the same reason as the
@@ -1257,17 +1259,17 @@ public final class Sdl3Backend implements Backend {
             // drop that follows may or may not repeat depending on the platform —
             // so the last answer is held and handed to whatever lands.
             var at = inTheWindowsOwnSpace(window, eventBuffer.dropX(), eventBuffer.dropY());
-            dropX = at[0];
-            dropY = at[1];
+            dropX = at.x();
+            dropY = at.y();
         } else if (type == SdlEventType.DROP_FILE.value()) {
             // Copied out of SDL's memory here for TEXT_INPUT's reason: the
             // pointer dies at the next pump.
             var path = eventBuffer.droppedPath();
             if (!path.isEmpty()) {
                 var at = inTheWindowsOwnSpace(window, eventBuffer.dropX(), eventBuffer.dropY());
-                if (at[0] != 0 || at[1] != 0) {
-                    dropX = at[0];
-                    dropY = at[1];
+                if (at.x() != 0 || at.y() != 0) {
+                    dropX = at.x();
+                    dropY = at.y();
                 }
                 out.add(new BackendEvent.FileDropped(window, path, dropX, dropY));
             }
@@ -1278,9 +1280,9 @@ public final class Sdl3Backend implements Backend {
             var text = eventBuffer.droppedText();
             if (!text.isEmpty()) {
                 var at = inTheWindowsOwnSpace(window, eventBuffer.dropX(), eventBuffer.dropY());
-                if (at[0] != 0 || at[1] != 0) {
-                    dropX = at[0];
-                    dropY = at[1];
+                if (at.x() != 0 || at.y() != 0) {
+                    dropX = at.x();
+                    dropY = at.y();
                 }
                 out.add(new BackendEvent.TextDropped(window, text, dropX, dropY));
             }
@@ -1302,11 +1304,11 @@ public final class Sdl3Backend implements Backend {
         // in between.
     }
 
-    /// A pointer event's coordinates, in the coordinate space of the window the
-    /// event was attributed to.
+    /// A pointer position in the logical coordinates of the frame being hit-tested.
+    /// Reconcile the position in SDL window units before converting it to logical pixels.
     ///
-    /// **Which is what SDL already promises, and does not deliver for a popup on
-    /// macOS.** SDL rewrites a mouse event's coordinates into the target window's
+    /// **A macOS popup can receive a release in its owner's coordinates.**
+    /// SDL rewrites a mouse event's coordinates into the target window's
     /// space only when the event's `NSWindow` is *not* the key window
     /// (`Cocoa_SendMouseButtonClicks`), and a mouse-**up** is delivered to the
     /// key window — which a `NOT_FOCUSABLE` popup can never be. So the
@@ -1334,33 +1336,42 @@ public final class Sdl3Backend implements Backend {
     /// A release genuinely outside its window — a drag off a control, which is
     /// how a click is cancelled — is unaffected: the desktop reading agrees that
     /// it is outside, and the numbers change only in magnitude.
-    ///
-    /// @return the coordinates to report, as `{x, y}`
-    private float[] inTheWindowsOwnSpace(Sdl3Window window, float x, float y) {
+    private static LogicalPoint inTheWindowsOwnSpace(Sdl3Window window, float x, float y) {
         var size = window.size();
-        if (x >= 0 && y >= 0 && x <= size.width() && y <= size.height()) {
-            return new float[] {x, y};
+        if (x < 0 || y < 0 || x > size.width() || y > size.height()) {
+            var origin = desktopOrigin(window);
+            if (origin.isPresent()) {
+                var pointer = Sdl.get().globalPointer();
+                var localX = pointer[0] - origin.get().x();
+                var localY = pointer[1] - origin.get().y();
+                if (LOG.isTraceEnabled() && (localX != x || localY != y)) {
+                    LOG.trace(
+                            "pointer at ({}, {}) is outside {} — the desktop says ({}, {})",
+                            x,
+                            y,
+                            size,
+                            localX,
+                            localY);
+                }
+                x = localX;
+                y = localY;
+            }
         }
-        var origin = desktopOrigin(window);
-        if (origin.isEmpty()) {
-            // Nothing better to offer. A window that will not say where it is
-            // cannot have its coordinates second-guessed.
-            return new float[] {x, y};
+        return logicalPointer(size, window.physicalSize(), window.scale(), x, y);
+    }
+
+    /// SDL window units are device pixels on Windows, but points on Retina.
+    /// Map each axis to the same logical extent as the frame. Keep positions
+    /// outside the window outside so releasing a drag can still cancel a click.
+    static LogicalPoint logicalPointer(LogicalSize units, PhysicalSize pixels, DisplayScale scale, float x, float y) {
+        if (units.isEmpty() || pixels.isEmpty()) {
+            return new LogicalPoint(x, y);
         }
-        var pointer = Sdl.get().globalPointer();
-        var corrected = new float[] {
-            pointer[0] - origin.get().x(), pointer[1] - origin.get().y()
-        };
-        if (LOG.isTraceEnabled() && (corrected[0] != x || corrected[1] != y)) {
-            LOG.trace(
-                    "pointer at ({}, {}) is outside {} — the desktop says ({}, {})",
-                    x,
-                    y,
-                    size,
-                    corrected[0],
-                    corrected[1]);
-        }
-        return corrected;
+        // Round only the final position. Rounding a scale ratio first can
+        // shift a point on a shared edge into the neighbouring control.
+        var pixelX = (double) x * pixels.width() / units.width();
+        var pixelY = (double) y * pixels.height() / units.height();
+        return new LogicalPoint((float) (pixelX / scale.factor()), (float) (pixelY / scale.factor()));
     }
 
     /// Where `window`'s top-left corner is on the desktop.
@@ -1527,8 +1538,8 @@ public final class Sdl3Backend implements Backend {
         }
         var at = type == SdlEventType.DROP_POSITION.value()
                 ? inTheWindowsOwnSpace(window, eventBuffer.dropX(), eventBuffer.dropY())
-                : new float[] {dropX, dropY};
-        return dragging.takesDrop(type, window, at[0], at[1]);
+                : new LogicalPoint(dropX, dropY);
+        return dragging.takesDrop(type, window, at.x(), at.y());
     }
 
     /// For what a platform reports from inside SDL's own pump: an X11 event

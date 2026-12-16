@@ -1,0 +1,35 @@
+# ADR-0814: Pointer positions use the frame coordinate system
+
+- **Status:** Proposed
+- **Date:** 2026-12-16
+- **Relates to:** [ADR-0211](../../../book/src/adr/0211-a-popup-asks-the-desktop-where-the-pointer-is.md)
+
+## Context
+
+SDL reports pointer positions in window units. A 125% Windows display can
+give a window 1,000 units and 1,000 physical pixels across, while Goldberry
+lays out 800 logical pixels. A Retina window can have 800 units and 1,600
+physical pixels for the same layout at 200%.
+[SDL display scaling](https://wiki.libsdl.org/SDL3/README-highdpi)
+
+## Decision
+
+Reconcile events with the target window in SDL units, including the
+desktop fallback for popup releases. Then convert each axis to logical
+pixels before dispatch. Multiply the window coordinate by the ratio of
+physical pixels to window units on that axis and divide by the frame's
+display scale. Round only the result to a float.
+
+## Alternatives considered
+
+Dividing every position by the display scale would halve Retina coordinates
+that already match the layout. Selecting a factor by operating system would
+miss the difference between X11 and Wayland on the same machine.
+
+## Consequences
+
+Motion, presses, releases, wheel positions and drops share one conversion.
+Scroll amounts stay in gesture units. The backend reads the current pixel
+size and scale for each position, so a monitor change needs no cached
+transform. For an empty window or buffer there is no ratio to apply and
+the backend keeps the window coordinates.
