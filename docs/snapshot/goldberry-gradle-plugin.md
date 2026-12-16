@@ -220,6 +220,89 @@ it runs on macOS, regardless of the platform that built the archive.
 See verification for the current status of destination launches.
 [Verification](../verification.md#gradle-application-and-ide-plugin-acceptance)
 
+## Check a managed guest plan
+
+Use `goldberryDoctor` to check the destinations and inputs for a local
+guest build. It runs offline, reads the project Wrapper declaration and
+reports the application task path, requested GraalVM release, CPU emulation
+policy and runtime libraries for each selected target. It does not create
+images, launch virtual machines, compile the app or resolve artifacts.
+
+**Groovy and Kotlin**
+
+```kotlin
+goldberry {
+    toolchain {
+        graalvmVersion.set("25.4.4.1.1")
+    }
+    targets {
+        linuxX64()
+        linuxArm64()
+        windowsX64()
+        macosArm64()
+    }
+    nativeLibraries {
+        runtime("codec") {
+            onlyOn("linux-x64", "linux-arm64")
+            variants {
+                linuxX64 {
+                    from(layout.projectDirectory.dir("native/codec"))
+                    entryFile.set("libcodec.so")
+                }
+                linuxArm64 {
+                    fromGuestTask(":codec:installNative") {
+                        include("lib/**")
+                        stripPrefix("lib/")
+                    }
+                    entryFile.set("libcodec.so")
+                }
+            }
+        }
+    }
+}
+```
+
+```sh
+./gradlew goldberryDoctor --configuration-cache
+./gradlew goldberryDoctor --targets=linux-arm64,windows-x64
+./gradlew goldberryDoctorLinuxX64
+```
+
+Register each guest once. The filter accepts registered guest IDs
+`linux-x64`, `linux-arm64`, `windows-x64` and `macos-arm64`. Without
+registrations the doctor selects the current platform on Linux x64,
+Linux ARM64 and Apple Silicon. Other hosts require explicit targets.
+The `targets { ... }` block leaves the [distribution list](#packaging-settings)
+and host tasks unchanged. Existing `-Pgoldberry.targets` values still use
+classifier spellings such as `linux-aarch64`.
+
+The default GraalVM request is `25.4.4.1.1`. Choose an exact release
+for JDK 25. CPU emulation defaults to `DENY`. To permit it on one
+registered target, import
+`dev.goldberry.gradle.application.guest.model.EmulationPolicy` at the top
+of the build script and add the following inside `targets`.
+
+```kotlin
+named("linux-arm64") {
+    execution { emulation.set(EmulationPolicy.ALLOW) }
+}
+```
+
+Use `execution` directly inside `goldberry` for a common policy. Target
+settings take precedence. The doctor reports when a plan requires emulation.
+A successful check says nothing about hardware acceleration or image readiness.
+
+Omit `nativeLibraries` for apps without custom libraries. A library requires
+a variant for each selected guest unless `onlyOn` restricts it. Each variant
+has one source and an `entryFile` relative to its normalized root. Use
+`from` for a local file or directory inside the project,
+`fromModule("com.acme:codec:2.4.1:linux-arm64@zip")` for a classifier artifact,
+or `fromGuestTask` for an absolute task path. Both module and guest sources
+accept include patterns and a prefix to remove after selection.
+The doctor reports missing local files and Wrapper inputs. Invalid paths,
+conflicting sources and missing required variants fail the check.
+Guest producers remain pending even if a matching host task exists.
+
 ## Native builds
 
 The host executable tasks build the application for the current OS and CPU.

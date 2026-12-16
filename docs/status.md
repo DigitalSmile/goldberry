@@ -37,6 +37,10 @@ decisions.
   The [Plugin Portal rehearsal](verification.md#gradle-plugin-portal-rehearsal)
   stages the application marker with the Central JARs. Portal validation
   and first publication await a public release and publisher credentials.
+  [Managed guest planning](gradle-plugin-progress.md#managed-guest-builds)
+  checks target selection, Wrapper inputs and runtime library declarations
+  with [`goldberryDoctor`](verification.md#managed-guest-planning).
+  VM execution and image preparation remain open.
   Qualify the remaining desktops and collect builds from live runners.
   The IDE build view, wizard,
   launch configurations and preview still need implementation.

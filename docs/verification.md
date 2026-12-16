@@ -624,6 +624,46 @@ that change appearance. [Widget expansion plan](widget-expansion-plan.md)
   cache bytes on the same fixtures. Record which fixture demonstrates each
   supported-feature matrix row. [PDF engine plan](pdf-engine-plan.md)
 
+### Managed guest planning
+
+2026-12-16, Linux x64, working tree based on `657fe56a`. Used Temurin
+25.0.5.1, Gradle 9.9.3, a private Gradle home and
+`--offline -Pgoldberry.skipNative=true`.
+[Progress](gradle-plugin-progress.md#managed-guest-builds) ·
+[Decision](snapshot/adr/0813-guest-plans-keep-host-tasks-independent.md) ·
+[Roadmap](gradle-plugin-building-plan.md#17-implementation-roadmap-and-work-packages)
+
+- Ran `:native:gradle-plugin:test --rerun :native:gradle-plugin:check
+  :native:gradle-plugin:validatePlugins :native:gradle-plugin:javadoc`.
+  219 passed, including 24 guest tests. The 17 skips cover staged
+  consumer repositories, bundled release checksums, the optional native
+  counter rebuild and platform-specific MSI and DMG checks.
+  `:build-logic:test --rerun` passed all 481 tests. `checkMarkdown`
+  and `checkLicenses` passed.
+- The two TestKit scripts run `:app:goldberryDoctor
+  --targets=linux-arm64,windows-x64 --configuration-cache` and repeat
+  with a Linux x64 filter. Both schedules reused their configuration.
+  The host producer fails on realization and remained untouched.
+  The doctor observed a new local entry without reconfiguring the project.
+  A missing required variant and a disabled target failed as expected.
+  The local source check accepted a relative library alias and rejected
+  links that resolved outside the source directory or project.
+- Ran `:native:gradle-plugin:jar` and loaded the JAR in a separate Groovy
+  project using the cached Gradle 9.2.0 distribution on JDK 25. Its
+  `goldberryDoctor --offline --configuration-cache` reported all four
+  targets and the project's own Gradle 9.9.3 Wrapper. Two invocations
+  with `--targets=linux-arm64,windows-x64` ran only those two checks
+  and reused the configuration on the second invocation.
+- The [module-path launch](#build-and-test-selection) ran with
+  `-Dgoldberry.native.library=<local linux-x64 libgoldberry.so>` and
+  painted three CPU frames with the dummy driver.
+- **Open.** The plugin targets Java 17 daemon bytecode. The guest
+  baseline of Gradle 9.1.0 and GraalVM Community 25.4.4.1.1 is a
+  candidate. Guest Wrapper execution, Native Build Tools integration,
+  shared engine boot, image provisioning and guest-produced libraries
+  remain untested. Verify worker restart and isolation before reporting
+  any host and guest combination as supported.
+
 ### Single Gradle plugin marker
 
 2026-12-16, Linux x64, working tree based on `e4c24585`, Temurin

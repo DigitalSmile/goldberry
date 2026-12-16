@@ -1,11 +1,38 @@
 # Gradle plugin progress
 
 The implementation lives in [native/gradle-plugin](../native/gradle-plugin/).
-The [plugin plan](gradle-plugin-plan.md) sets the order of work.
+The [plugin plan](gradle-plugin-plan.md) covers host and hosted builds.
+The [building plan](gradle-plugin-building-plan.md) covers managed guests.
 [Verification](verification.md#native-distribution-acceptance) records
 commands, results and remaining acceptance checks.
 The [December 13 rehearsal](verification.md#december-13-ci-and-release-rehearsal)
 covers the Linux static link, Windows cache isolation and local consumers.
+
+## Managed guest builds
+
+### 2026-12-16 · Phase 0 planning
+
+- [x] **P0-01** Select the four guest IDs independently of distribution
+  classifiers. Freeze a versioned plan with the application project, requested
+  toolchain, emulation policy and runtime library variants. Keep repository
+  artifacts unresolved and producer task paths pending.
+- [x] **P0-06** Exercise `goldberryDoctor --targets=linux-arm64,windows-x64`
+  in Groovy and Kotlin subprojects. Schedule only the selected checks,
+  reuse the configuration cache and leave the host producer untouched.
+  A standalone Gradle 9.2.0 consumer and Gradle 9.9.3 TestKit both passed
+  on JDK 25. [Results](verification.md#managed-guest-planning)
+- [ ] **P0-02** Qualify a guest toolchain and Native Build Tools version.
+  The host plugin already owns `nativeCompile` and `nativeRun`. Resolve
+  that overlap before applying Native Build Tools.
+- [ ] **P0-03–05, P0-07–09** Pin the shared engine and patch set, prove
+  boot and restart in isolated workers, and investigate TPM, macOS setup
+  and binary inspection. No host or target has qualified for guest execution.
+- [ ] **P1-01, P2-01 and P2-03** Extend the declaration model with
+  resolved profiles and job results. Add execution tasks when a backend
+  can run them. The doctor currently checks declarations and local inputs.
+  [Roadmap](gradle-plugin-building-plan.md#17-implementation-roadmap-and-work-packages) ·
+  [Guide](snapshot/goldberry-gradle-plugin.md#check-a-managed-guest-plan) ·
+  [Verification](verification.md#managed-guest-planning)
 
 ## Native distributions
 
@@ -233,6 +260,6 @@ weaving, JVM, host executable and hosted build tasks.
 See the [local publication checks](verification.md#single-gradle-plugin-marker).
 Desktop qualification,
 live runners and marker publication remain [open](verification.md#gradle-application-and-ide-plugin-acceptance).
-The [managed guest roadmap](gradle-plugin-building-plan.md#17-implementation-roadmap-and-work-packages)
-is separate. Resolving an archive for another platform does not run a guest
+See [managed guest builds](#managed-guest-builds) for the separate local
+VM work. Resolving an archive for another platform does not run a guest
 or establish that the target can build or launch an application.

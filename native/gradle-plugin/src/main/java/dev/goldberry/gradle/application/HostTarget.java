@@ -41,7 +41,7 @@ enum HostTarget {
                 .toList();
     }
 
-    static HostTarget detect(String osName, String osArch) {
+    static String platform(String osName, String osArch) {
         var os = osName.toLowerCase(Locale.ROOT);
         if (os.startsWith("mac") || os.equals("darwin")) {
             os = "macos";
@@ -53,7 +53,11 @@ enum HostTarget {
             case "aarch64", "arm64" -> "aarch64";
             default -> osArch;
         };
-        var classifier = os + "-" + arch;
+        return os + "-" + arch;
+    }
+
+    static HostTarget detect(String osName, String osArch) {
+        var classifier = platform(osName, osArch);
         return Arrays.stream(values())
                 .filter(target -> target.classifier.equals(classifier))
                 .findFirst()

@@ -41,6 +41,16 @@ With GraalVM for JDK 25 and a host linker, use `./gradlew nativeCompile`
 for an executable. Run `./gradlew nativeVerify` with the host installer
 tools to build and verify a package.
 
+## Check a guest plan
+
+In a development build, register guest targets with
+`goldberry { targets { linuxX64() } }` and run
+`./gradlew goldberryDoctor --targets=linux-x64`. The
+[doctor](../../docs/snapshot/goldberry-gradle-plugin.md#check-a-managed-guest-plan)
+checks the project's Wrapper and selected runtime library declarations
+offline. Guest builds and image provisioning are still under development.
+See [progress](../../docs/gradle-plugin-progress.md#managed-guest-builds).
+
 - [Application plugin guide](../../docs/snapshot/goldberry-gradle-plugin.md)
 - [Source](src/main/java/dev/goldberry/gradle/application/)
 - [License](../../LICENSE)

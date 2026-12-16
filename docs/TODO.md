@@ -77,6 +77,13 @@ capabilities and [Verification](verification.md) for outstanding checks.
 
 ## Build, artifacts and release
 
+- **Managed guest builds.** Pin the shared engine and prove an isolated
+  FFM worker can boot and restart a guest. Resolve Native Build Tools
+  task ownership and qualify the guest toolchain before wiring the
+  first Linux application build.
+  [Plan](gradle-plugin-building-plan.md#17-implementation-roadmap-and-work-packages) ·
+  [Progress](gradle-plugin-progress.md#managed-guest-builds) ·
+  [Verification](verification.md#managed-guest-planning)
 - **Native distributions.** Qualify the hosted ZIP matrix and a published
   tag. Verify static linking on Linux AArch64 and macOS AArch64 and qualify
   Windows archives with MSVC. Cover the Showcase and a live WebView page,
@@ -100,6 +107,11 @@ integration is on hold.
 [ADR-0440](../book/src/adr/0440-the-accessibility-bridge-is-on-hold-and-the-semantics-tree-stays.md)
 
 ## Answered
+
+- **Guest target filtering.** `--targets` selects dependencies of
+  `goldberryDoctor` during task graph construction. Both Gradle DSLs reuse
+  the configuration cache and leave guest producer tasks on the guest side.
+  [Verification](verification.md#managed-guest-planning)
 
 - **Single Gradle plugin.** Use `dev.goldberry.application` for both
   applications and libraries. Check that the standalone weaving marker

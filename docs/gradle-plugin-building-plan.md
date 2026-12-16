@@ -3,8 +3,11 @@
 This proposal covers local virtual machines for builds targeting another desktop.
 Use the [consumer guide](snapshot/goldberry-gradle-plugin.md) for the existing
 host tasks and GitHub Actions workflow. Their remaining release checks are in
-the [Gradle plugin plan](gradle-plugin-plan.md). The guest APIs, runtime
-packages and platform matrix below still need implementation and validation.
+the [Gradle plugin plan](gradle-plugin-plan.md). Track implementation in
+[Gradle plugin progress](gradle-plugin-progress.md#managed-guest-builds).
+The [doctor](snapshot/goldberry-gradle-plugin.md#check-a-managed-guest-plan)
+checks guest declarations. The rest of the API, worker packages and platform
+matrix below remain proposals. [Verification](verification.md#managed-guest-planning)
 
 **Purpose:** build, test and package applications written with Goldberry on the developer's machine, using managed guest environments and an FFM-integrated VM runtime.
 
@@ -125,9 +128,18 @@ Treat the host Gradle JVM, FFM worker runtime, guest Gradle JVM and application 
 - Pin the FFM worker runtime and distribute it as part of the host runtime package.
 - Start guest qualification with GraalVM 25 and a Wrapper version compatible with Java 25.
 - The Gradle compatibility table lists Java 25 support from Gradle 9.1.0; use that as an initial guest baseline, not a promise that every newer release is automatically tested. [Gradle compatibility][S01].
-- Select and record the host plugin's Java/Gradle minimum during Phase 0. Keep FFM classes out of the plugin's public API so the worker runtime does not unnecessarily determine the host daemon's JVM.
+- Preserve Java 17 daemon bytecode for the plugin. Use JDK 25 to compile it.
+  Start host planning checks at Gradle 9.2.0 and repeat on the repository
+  Wrapper. Keep FFM classes out of the plugin's public API.
 - Maintain an explicit tested matrix for Gradle, Native Build Tools, GraalVM, guest OS profile, worker ABI and backend release.
 - Validate explicit project toolchain selections inside the guest. Do not silently replace an incompatible javaLauncher or copy a host JDK path into the guest.
+
+The first [planning checks](verification.md#managed-guest-planning) use
+GraalVM Community 25.4.4.1.1 as the requested release. Guest qualification
+still needs platform checksums, a worker and the project's Wrapper.
+Goldberry already owns `nativeCompile` and `nativeRun` on the host.
+Choose a single owner for these tasks during guest evaluation before pinning
+and testing Native Build Tools. See [ADR-0813](snapshot/adr/0813-guest-plans-keep-host-tasks-independent.md).
 
 Native Image requires platform compiler and SDK components in addition to GraalVM. Those belong to the standard recipe. Application-specific CMake, Rust, generators or headers are optional environment additions. [Native Image prerequisites][S08].
 

@@ -382,6 +382,11 @@ records its original fragments and destinations.
     the [module README](../../native/gradle-plugin/README.md) and the
     [setup instructions](goldberry-gradle-plugin.md#set-up-the-counter-project)
     promoted in step 36. Keep snapshot instructions separate.
+66. Once accepted, move [ADR-0813](adr/0813-guest-plans-keep-host-tasks-independent.md)
+    into `book/src/adr/` after ADR-0785 under **Build, testing and release**.
+    Adjust its working-note links. Include
+    [guest planning](goldberry-gradle-plugin.md#check-a-managed-guest-plan)
+    in step 36. Update the plugin README link to the promoted guide.
 
 When staging a new widget, include its guide heading, catalogue row and a
 working example. Place upgrade steps in `changelog-breaking-changes.md`.

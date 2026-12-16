@@ -28,6 +28,7 @@ import org.gradle.jvm.toolchain.JavaLanguageVersion;
 
 import dev.goldberry.gradle.GoldberryPluginVersion;
 import dev.goldberry.gradle.application.archive.ResolveNativeLibraries;
+import dev.goldberry.gradle.application.guest.GuestTasks;
 import dev.goldberry.gradle.application.hosted.HostedTargetTasks;
 import dev.goldberry.gradle.application.nativeimage.NativeApplicationTasks;
 import dev.goldberry.gradle.application.progress.NativeBuildReport;
@@ -86,6 +87,8 @@ public final class GoldberryApplicationPlugin implements Plugin<Project> {
                 configuration.extendsFrom(hostNatives));
 
         var extension = project.getExtensions().getByType(GoldberryWeaveExtension.class);
+        GuestTasks.configure(project, extension,
+                properties.systemProperty("os.name").zip(properties.systemProperty("os.arch"), HostTarget::platform));
         extension.getTargets().convention(host.map(target -> List.of(target.classifier())));
         var distributionTargets = properties.gradleProperty("goldberry.targets")
                 .map(value -> List.of(value.split(",", -1)))

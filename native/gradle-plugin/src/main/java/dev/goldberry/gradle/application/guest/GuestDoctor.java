@@ -1,0 +1,96 @@
+package dev.goldberry.gradle.application.guest;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
+import java.nio.file.Path;
+
+import org.gradle.api.DefaultTask;
+import org.gradle.api.GradleException;
+import org.gradle.api.file.DirectoryProperty;
+import org.gradle.api.provider.Property;
+import org.gradle.api.tasks.Internal;
+import org.gradle.api.tasks.TaskAction;
+import org.gradle.api.tasks.UntrackedTask;
+
+import dev.goldberry.gradle.application.guest.library.NativeSource;
+import dev.goldberry.gradle.application.guest.library.NativeVariant;
+import dev.goldberry.gradle.application.guest.model.EmulationPolicy;
+import dev.goldberry.gradle.application.guest.model.GuestPlan;
+import dev.goldberry.gradle.application.guest.model.GuestTarget;
+
+/// Checks one declared guest plan and its local inputs without downloading or executing anything.
+@UntrackedTask(because = "Reports current local prerequisites on each invocation")
+public abstract class GuestDoctor extends DefaultTask {
+    @Internal
+    public abstract Property<GuestPlan> getPlan();
+
+    @Internal
+    public abstract Property<String> getHostClassifier();
+
+    @Internal
+    public abstract DirectoryProperty getWorkspace();
+
+    @Internal
+    public abstract DirectoryProperty getApplicationDirectory();
+
+    /// Reports planned inputs separately from installed capabilities.
+    @TaskAction
+    public void diagnose() {
+        var plan = getPlan().get();
+        var profile = plan.profile();
+        var target = profile.target();
+        var log = getLogger();
+        log.lifecycle("Goldberry guest {} (classifier {}, GraalVM {})", target.id(), target.classifier(),
+                profile.graalvmVersion());
+        log.lifecycle("  Project Wrapper: {} {}", plan.wrapper(), plan.compileTask());
+        var root = getWorkspace().get().getAsFile().toPath();
+        GuestWrapper.inspect(root, plan.wrapper()).forEach(finding -> log.lifecycle("  {}", finding));
+        var host = GuestTarget.defaultForHost(getHostClassifier().get());
+        if (host.isEmpty()) {
+            log.lifecycle("  No managed runtime profile for this host.");
+        } else {
+            var required = target.requiresEmulationOn(host.get());
+            log.lifecycle("  Host: {}, CPU emulation: {} (policy {})", host.get().id(),
+                    required ? "required" : "same architecture", plan.emulation());
+            if (required && plan.emulation() == EmulationPolicy.DENY) {
+                log.lifecycle("  Cross-architecture build blocked. Set execution.emulation to EmulationPolicy.ALLOW.");
+            }
+        }
+        var project = getApplicationDirectory().get().getAsFile().toPath();
+        plan.nativePlan().libraries().forEach((name, variant) ->
+                log.lifecycle("  Runtime {}: {} ({})", name, variant.entryFile(), source(variant, project)));
+        log.lifecycle("  Planning only. Guest execution is unavailable.");
+    }
+
+    static String source(NativeVariant variant, Path project) {
+        var source = variant.source();
+        if (source instanceof NativeSource.GuestTask task) {
+            return "pending guest task " + task.taskPath();
+        }
+        if (source instanceof NativeSource.Module module) {
+            return "unresolved module " + module.coordinate();
+        }
+        var local = (NativeSource.Local) source;
+        var path = project.resolve(local.path());
+        try {
+            var root = path.toRealPath();
+            if (!root.startsWith(project.toRealPath())) {
+                throw new GradleException("Local source " + local.path() + " resolves outside the declaring project.");
+            }
+            var directory = Files.isDirectory(root);
+            var entry = directory ? root.resolve(variant.entryFile()).toRealPath() : root;
+            if (!entry.startsWith(root)) {
+                throw new GradleException("Native entry " + variant.entryFile() + " resolves outside " + local.path());
+            }
+            if (Files.isRegularFile(entry) && (directory || path.getFileName().toString().equals(variant.entryFile()))) {
+                return "local " + local.path();
+            }
+        } catch (NoSuchFileException missing) {
+            // A missing prerequisite is a finding for the doctor.
+        } catch (IOException failure) {
+            throw new GradleException("Cannot inspect local native source " + local.path(), failure);
+        }
+        return "missing local entry under " + local.path();
+    }
+}

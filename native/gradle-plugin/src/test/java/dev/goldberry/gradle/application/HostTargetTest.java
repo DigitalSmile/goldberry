@@ -12,6 +12,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
+import dev.goldberry.gradle.application.guest.model.GuestTarget;
+
 @DisplayName("Goldberry's published host classifiers")
 class HostTargetTest {
 
@@ -26,6 +28,15 @@ class HostTargetTest {
     })
     void selectsPublishedClassifier(String os, String architecture, String classifier) {
         assertEquals(classifier, HostTarget.detect(os, architecture).classifier());
+    }
+
+    @ParameterizedTest
+    @CsvSource({"linux-x64, linux-x64", "linux-arm64, linux-aarch64",
+            "macos-arm64, macos-aarch64", "windows-x64, windows-x64"})
+    void mapsGuestIdsToPublishedClassifiers(String id, String classifier) {
+        var guest = GuestTarget.parse(id);
+        assertEquals(classifier, guest.classifier());
+        assertEquals(classifier, HostTarget.parseTargets(List.of(guest.classifier())).get(0).classifier());
     }
 
     @Test
