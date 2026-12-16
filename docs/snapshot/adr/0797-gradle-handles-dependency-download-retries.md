@@ -37,9 +37,16 @@ before publication.
 
 Declare Maven Central first and the
 [Google-hosted Maven Central mirror](https://docs.cloud.google.com/docs/buildpacks/java)
-second for project dependencies in the root build. Use the same order
-locally and in CI. Allow Gradle to continue to the mirror when it disables
-Central during metadata resolution. Both repositories use HTTPS.
+second for project dependencies, the included build and the root plugin
+classpath. Use the same order locally and in CI. Allow Gradle to continue
+to the mirror when it disables Central during metadata resolution.
+Both repositories use HTTPS.
+
+Keep the Gradle Plugin Portal last in the two plugin resolution paths.
+It redirects requests for many libraries to Central, so putting it first
+can stop project import before Gradle tries the mirror. The included build
+resolves dependencies to compile the plugins. The root build resolves
+their runtime dependencies again when it loads them.
 
 ## Alternatives considered
 

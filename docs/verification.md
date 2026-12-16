@@ -259,6 +259,25 @@ Local verification used Linux x64, Temurin 25.0.5.1 and Gradle 9.9.3.
 
 ### Project dependency repository order
 
+On 2026-12-16, the [Qodana job](https://github.com/DigitalSmile/goldberry/actions/runs/49751377734/job/153263377205)
+on `3e1836b3` and its [rerun](https://github.com/DigitalSmile/goldberry/actions/runs/49751377734/job/153266188262)
+failed during Gradle import.
+The Plugin Portal redirected the Maven Publish plugin and JaCoCo POM
+requests to Central, which returned HTTP 429. Neither run reached inspection.
+
+On Linux x64 with JDK 25 and Gradle 9.9.3, the included build failed the
+new repository order test before the fix. With the updated settings, three
+loopback repositories returned 429 from Central, served both fixture POMs
+and JARs from the mirror, and served a Portal-only fixture from the Portal.
+A separate composite build confirmed that the root plugin classpath needs
+the same fallback after the included build compiles.
+
+`./gradlew --offline -Pgoldberry.skipNative=true :build-logic:test --rerun
+checkMarkdown :native:libgoldberry:checkPinnedRefs checkLicenses` passed all
+488 tests without skips and all three checks. The disconnected scanner
+required a Cloud API version check at startup. Verify the scan in the
+[PR checks](https://github.com/DigitalSmile/goldberry/pull/7/checks).
+
 On 2026-12-15, exercised Gradle 9.9.3 with Temurin 25 and two loopback
 Maven repositories in an isolated build. The root build now declares
 Maven Central first and Google's mirror second on every invocation.
