@@ -35,6 +35,10 @@ on:
       - 'site/**'
   workflow_call:
     inputs:
+      shared_macos:
+        description: Build the optional classifiers here for the publishing workflow.
+        type: boolean
+        default: false
       static_archives:
         type: boolean
         default: false
@@ -150,6 +154,7 @@ jobs:
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: native-macos-aarch64
+          overwrite: ${{ github.run_attempt != '1' }}
           path: |
             native/libgoldberry/build/native/macos-aarch64/install/lib/libgoldberry.dylib
             native/libgoldberry/build/native/macos-aarch64/install/lib/libgoldberry-webview.dylib
@@ -159,6 +164,7 @@ jobs:
         if: inputs.static_archives
         with:
           name: core-static-macos-aarch64
+          overwrite: ${{ github.run_attempt != '1' }}
           path: native/libgoldberry/build/native/macos-aarch64/cmake/static/libgoldberry.a
           if-no-files-found: error
 
@@ -166,13 +172,35 @@ jobs:
         if: inputs.static_archives
         with:
           name: webview-static-macos-aarch64
+          overwrite: ${{ github.run_attempt != '1' }}
           path: native/libgoldberry/build/native/macos-aarch64/cmake/static/libgoldberry-webview.a
           if-no-files-found: error
+
+      - name: Install additional classifier tools
+        if: inputs.shared_macos
+        run: brew install meson nasm
+
+      - name: Build and verify Media
+        if: inputs.shared_macos
+        uses: ./.github/actions/macos-classifier
+        with:
+          module: media
+      - name: Build and verify Vector
+        if: inputs.shared_macos
+        uses: ./.github/actions/macos-classifier
+        with:
+          module: vector
+      - name: Build and verify HTML
+        if: inputs.shared_macos
+        uses: ./.github/actions/macos-classifier
+        with:
+          module: html
 
       - uses: actions/upload-artifact@v7.0.2
         if: failure()
         with:
           name: golden-failures-macos-aarch64
+          overwrite: ${{ github.run_attempt != '1' }}
           path: |
             **/build/golden-failures
             **/build/reports/tests

@@ -8,13 +8,10 @@
 # toolchain (meson, make, nasm) and its own natives, and a pull request that
 # touches neither should not pay for compiling six codecs.
 #
-# `media-natives` builds the library on each target where it will run: the
-# Linux targets inside the manylinux_2_28 container that pins the glibc floor,
-# as linux.yml builds libgoldberry; macOS on the arm64 runner; Windows with
-# MinGW-w64 from MSYS2's UCRT64 environment, the one toolchain libvpx's
-# configure and the rest all accept. macOS checks the uploaded artifact on
-# the build runner. `media-test` checks it on Linux and Windows. A release
-# needs the `natives-<target>` classifier for all four targets.
+# `media-natives` builds on Linux in manylinux_2_28 and on Windows
+# in MSYS2 UCRT64. `media-test` verifies each downloaded classifier.
+# Publishing shares the desktop Mac. Standalone runs keep their own Mac
+# for both the build and the classifier check.
 #
 # And `media-sanitizer`, beside them: the library built again with AddressSanitizer
 # in every upstream, and the decoders' tests and the robustness tests (damaged
@@ -34,8 +31,15 @@ on:
       - 'native/cmake/**'
       - 'gradle/libs.versions.toml'
       - '.github/workflows/media.yml'
+      - '.github/actions/macos-classifier/**'
+      - '.github/scripts/build-optional.sh'
+      - '.github/scripts/verify-optional.sh'
   workflow_call:
     inputs:
+      shared_macos:
+        description: The publishing workflow builds this classifier on its desktop Mac.
+        type: boolean
+        default: false
       static_archives:
         description: Build and link-check the static release archive.
         type: boolean
@@ -62,9 +66,6 @@ jobs:
           - target: linux-aarch64
             runner: ubuntu-24.04-arm
             image: quay.io/pypa/manylinux_2_28_aarch64
-          - target: macos-aarch64
-            runner: macos-15
-            image: ''
           - target: windows-x64
             runner: windows-2022
             image: ''
@@ -109,10 +110,6 @@ jobs:
           /opt/python/cp312-cp312/bin/pip install --upgrade cmake ninja meson
           echo /opt/python/cp312-cp312/bin >> $GITHUB_PATH
 
-      - name: Install the tools (macOS)
-        if: runner.os == 'macOS'
-        run: brew install meson nasm ninja
-
       # The whole toolchain from one environment: GCC, CMake, Ninja, meson and
       # nasm as UCRT64 packages, make and git from MSYS2 itself.
       - name: Install the tools (Windows)
@@ -127,16 +124,9 @@ jobs:
             mingw-w64-ucrt-x86_64-ninja mingw-w64-ucrt-x86_64-meson
             mingw-w64-ucrt-x86_64-nasm
 
-      - name: Configure and build (Linux, macOS)
-        if: runner.os != 'Windows'
-        run: |
-          cmake -S optional/media/src/main/cmake -B build/media \
-            -G Ninja \
-            -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_INSTALL_PREFIX=$PWD/build/media-install \
-            -DGOLDBERRY_TARGET_ID=${{ matrix.target }} \
-            -DGOLDBERRY_MEDIA_DEPS_DIR=$PWD/optional/media/.deps/${{ matrix.target }}
-          cmake --build build/media --target install
+      - name: Configure and build (Linux)
+        if: runner.os == 'Linux'
+        run: bash .github/scripts/build-optional.sh media "${{ matrix.target }}"
 
       - name: Configure and build (Windows)
         if: runner.os == 'Windows'
@@ -174,41 +164,34 @@ jobs:
         if: inputs.static_archives && runner.os != 'Windows'
         with:
           name: media-static-${{ matrix.target }}
+          overwrite: ${{ github.run_attempt != '1' }}
           path: build/media/static/libgoldberry-media.a
           if-no-files-found: error
-          overwrite: ${{ runner.os == 'macOS' && github.run_attempt != '1' }}
 
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: media-natives-${{ matrix.target }}
+          overwrite: ${{ github.run_attempt != '1' }}
           path: build/media-install/lib/
           if-no-files-found: error
-          overwrite: ${{ runner.os == 'macOS' && github.run_attempt != '1' }}
 
-      # Keep the Apple Silicon runner for the classifier and system decoder checks.
+  media-macos:
+    if: ${{ !inputs.shared_macos }}
+    runs-on: macos-15
+    env:
+      GOLDBERRY_STATIC_ARCHIVES: ${{ inputs.static_archives && 'ON' || 'OFF' }}
+    steps:
+      - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
-        if: runner.os == 'macOS'
         with: &temurin
           distribution: temurin
           java-version: '25'
           check-latest: true
       - uses: gradle/actions/setup-gradle@v5
-        if: runner.os == 'macOS'
-      - uses: actions/download-artifact@v8.0.2
-        if: runner.os == 'macOS'
-        with: &classifier
-          name: media-natives-${{ matrix.target }}
-          path: media-natives
-      # The Java build owns formatting and static analysis. Exercise every
-      # Media test suite that consumes the classifier on each target.
-      - name: Test :optional:media against it
-        if: runner.os == 'macOS'
-        run: &verify >-
-          ./gradlew :optional:media:test :optional:media:testWithoutGpu
-          :optional:media:testNativesJar :optional:media:gpuTest
-          -Pgoldberry.skipNative=true -Pgoldberry.media.required=true
-          -Pgoldberry.media.libdir="${{ github.workspace }}/media-natives"
-          -Pgoldberry.platform.required=true --no-daemon
+      - run: brew install meson nasm ninja
+      - uses: ./.github/actions/macos-classifier
+        with:
+          module: media
 
   media-test:
     name: ':media (${{ matrix.target }})'
@@ -247,7 +230,9 @@ jobs:
         run: ${{ matrix.tools }}
 
       - uses: actions/download-artifact@v8.0.2
-        with: *classifier
+        with:
+          name: media-natives-${{ matrix.target }}
+          path: media-natives
 
       # `required`, so a test that could not load the library fails rather than
       # skips: a verification job that skips is a green tick over nothing.
@@ -259,7 +244,7 @@ jobs:
       # HEVC, AC-3 or E-AC-3), and so does a test for another system's decoders,
       # since the flag fails a test only on its own system.
       - name: Test :optional:media against it
-        run: *verify
+        run: bash .github/scripts/verify-optional.sh media
 
   media-sanitizer:
     name: libgoldberry-media under AddressSanitizer (linux-x64)

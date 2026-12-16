@@ -77,6 +77,9 @@ capabilities and [Verification](verification.md) for outstanding checks.
 
 ## Build, artifacts and release
 
+- **Hosted Mac verification.** Confirm the single Apple Silicon job and all
+  four sets of artifacts on the next Snapshot and static archive rehearsal.
+  [Verification](verification.md#apple-silicon-runner-capacity)
 - **Managed guest builds.** Qualify the signed Apple Silicon worker with
   HVF and boot Ambrosia. Define the adapter and worker protocol, then
   run the project Wrapper, native test and application inside a Linux
@@ -107,6 +110,10 @@ integration is on hold.
 [ADR-0440](../book/src/adr/0440-the-accessibility-bridge-is-on-hold-and-the-semantics-tree-stays.md)
 
 ## Answered
+
+- **Snapshot runner demand.** Share one Mac across the desktop and
+  optional classifiers during publication. Keep independent checks for
+  standalone module builds. [Verification](verification.md#apple-silicon-runner-capacity)
 
 - **[Mouse clicks on scaled displays (#5)](https://github.com/DigitalSmile/goldberry/issues/5).**
   Reconcile the SDL window coordinates before converting them for hit testing.

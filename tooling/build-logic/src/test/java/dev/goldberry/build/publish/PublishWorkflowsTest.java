@@ -62,47 +62,88 @@ class PublishWorkflowsTest {
                         name + " must build, then test, then upload native-" + target + " for publish.yml"));
     }
 
-    @ParameterizedTest(name = "{0} verifies its macOS classifier on the build runner")
+    @ParameterizedTest(name = "{0} uses exactly one Mac during publication and keeps a standalone build")
+    @ValueSource(strings = {"html", "media", "vector"})
+    void macClassifierHasOneOwner(String module) {
+        var publish = Repository.workflow("publish.yml");
+        var desktop = Repository.workflow("macos.yml");
+        var optional = Repository.workflow(module + ".yml");
+        for (var workflow : new String[]{"macos", module}) {
+            var start = publish.indexOf("uses: ./.github/workflows/" + workflow + ".yml");
+            assertTrue(start >= 0, workflow);
+            assertTrue(publish.substring(start, publish.indexOf("\n\n", start)).contains("shared_macos: true"));
+        }
+        var action = "uses: ./.github/actions/macos-classifier\n        with:\n          module: " + module;
+        assertTrue(desktop.contains("if: inputs.shared_macos\n        " + action));
+        assertEquals(1, desktop.lines().filter(line -> line.contains("runs-on:")).count());
+        assertTrue(optional.contains(module + "-macos:\n    if: ${{ !inputs.shared_macos }}\n    runs-on: macos-15"));
+        assertTrue(optional.contains(action));
+        assertFalse(optional.contains("target: macos-aarch64"));
+        assertFalse(optional.contains("continue-on-error: true"));
+        assertFalse(desktop.contains("continue-on-error: true"));
+        assertFalse(Repository.workflow("showcase.yml").contains("shared_macos: true"));
+    }
+
+    @Test
+    void macBuildVerifiesItsUploadAndCanReplaceArtifactsOnRerun() {
+        var action = Repository.read(".github/actions/macos-classifier/action.yml");
+        var build = action.indexOf("build-optional.sh \"$MODULE\" macos-aarch64");
+        var artifact = "name: ${{ inputs.module }}-natives-macos-aarch64";
+        var upload = action.indexOf(artifact);
+        var download = action.indexOf("uses: actions/download-artifact");
+        var verify = action.indexOf("verify-optional.sh \"$MODULE\"");
+        assertTrue(build >= 0 && build < upload && upload < download && download < verify);
+        assertTrue(action.substring(download, verify).contains(artifact));
+        assertTrue(action.substring(download, verify).contains("path: ${{ inputs.module }}-natives"));
+        assertTrue(action.contains("if: env.GOLDBERRY_STATIC_ARCHIVES == 'ON'"));
+        assertTrue(action.contains("name: ${{ inputs.module }}-static-macos-aarch64"));
+        assertFalse(action.contains("continue-on-error: true"));
+        for (var workflow : new String[]{action, Repository.workflow("macos.yml")}) {
+            for (var step : workflow.split("\n +- ")) {
+                if (step.contains("uses: actions/upload-artifact")) {
+                    assertTrue(step.contains("overwrite: ${{ github.run_attempt != '1' }}"), step);
+                }
+            }
+        }
+    }
+
+    @ParameterizedTest(name = "{0} keeps the classifier checks on every runner")
     @CsvSource({"html, testNativesJar", "vector, test testNativesJar",
             "media, test testWithoutGpu testNativesJar gpuTest"})
-    void macClassifierUsesTheBuildRunner(String module, String tasks) {
+    void allPlatformsCheckTheSameClassifier(String module, String tasks) {
         var jobs = Repository.workflow(module + ".yml").split("\n  " + module + "-test:\n", 2);
         assertEquals(2, jobs.length);
         var build = jobs[0];
         var tests = jobs[1];
-        // setup-gradle shares caches between reusable workflows with identical job IDs and matrices.
+        // Keep separate job IDs for setup-gradle's caches.
         assertTrue(build.contains("\n  " + module + "-natives:\n"));
+        assertTrue(build.contains("build-optional.sh " + module + " \"${{ matrix.target }}\""));
+        assertTrue(tests.contains("needs: " + module + "-natives"));
+        var artifact = "name: " + module + "-natives-${{ matrix.target }}";
+        var overwrite = "\n          overwrite: ${{ github.run_attempt != '1' }}";
+        assertTrue(build.contains(artifact + overwrite));
+        assertTrue(build.contains("name: " + module + "-static-${{ matrix.target }}" + overwrite));
+        assertTrue(tests.contains(artifact + "\n          path: " + module + "-natives"));
+        assertTrue(tests.indexOf(artifact) < tests.indexOf("verify-optional.sh " + module));
+        for (var target : new String[]{"linux-x64", "linux-aarch64", "windows-x64"}) {
+            assertTrue(build.contains("target: " + target), target);
+            assertTrue(tests.contains("target: " + target), target);
+        }
+        var script = Repository.read(".github/scripts/verify-optional.sh");
+        var start = script.indexOf("    " + module + ")\n");
+        assertTrue(start >= 0, module);
+        var command = script.substring(start, script.indexOf(";;", start)).replaceAll("\\s+", " ");
+        var prefix = ":optional:" + module + ":";
+        assertTrue(command.contains("checks=(" + prefix + tasks.replace(" ", " " + prefix)), command);
+        assertFalse(command.contains(prefix + "check"));
+        assertTrue(script.contains("./gradlew \"${checks[@]}\" -Pgoldberry.skipNative=true"));
+        assertTrue(script.contains("-Pgoldberry.$module.libdir=${GITHUB_WORKSPACE:-$PWD}/$module-natives"));
         if (!module.equals("html")) {
             assertTrue(tests.contains("\n  " + module + "-sanitizer:\n"));
-        }
-        var artifact = "name: " + module + "-natives-${{ matrix.target }}";
-        var upload = build.indexOf(artifact);
-        var download = build.indexOf("uses: actions/download-artifact");
-        var verify = build.indexOf("./gradlew :optional:" + module + ":");
-        assertTrue(upload >= 0 && upload < download && download < verify);
-        var command = build.substring(verify, build.indexOf("--no-daemon", verify)).replaceAll("\\s+", " ");
-        var prefix = " :optional:" + module + ":";
-        assertTrue(command.startsWith("./gradlew" + prefix + tasks.replace(" ", prefix)
-                + " -Pgoldberry.skipNative=true "), command);
-        assertFalse(command.contains(prefix + "check"));
-        assertTrue(build.substring(upload, download)
-                .contains("overwrite: ${{ runner.os == 'macOS' && github.run_attempt != '1' }}"));
-        assertTrue(build.substring(download, verify).contains(artifact));
-        assertTrue(build.substring(download, verify).contains("if: runner.os == 'macOS'\n        run: &verify"));
-        assertTrue(build.contains("-Pgoldberry." + module + ".libdir="));
-        assertFalse(build.contains("continue-on-error: true"));
-        assertTrue(build.contains("target: macos-aarch64"));
-        assertFalse(tests.contains("target: macos-aarch64"));
-        assertTrue(tests.contains("needs: " + module + "-natives"));
-        assertTrue(tests.contains("run: *verify"));
-        if (!module.equals("html")) {
             assertTrue(command.contains("-Pgoldberry." + module + ".required=true"));
         }
         if (module.equals("media")) {
             assertTrue(command.contains("-Pgoldberry.platform.required=true"));
-        }
-        for (var target : new String[]{"linux-x64", "linux-aarch64", "windows-x64"}) {
-            assertTrue(tests.contains("target: " + target), target);
         }
     }
 

@@ -6,13 +6,10 @@
 # its own toolchain (meson for ThorVG) and its own natives, and a pull request
 # that touches neither should not pay for compiling ThorVG.
 #
-# Three jobs. `vector-natives` builds the library on each target where it will run:
-# the Linux targets inside the manylinux_2_28 container that pins the glibc
-# floor, as media.yml does; macOS on the arm64 runner; Windows with MinGW-w64
-# from MSYS2's UCRT64 environment, the toolchain the media library shares.
-# macOS verifies the downloaded classifier on the build runner.
-# `vector-test` does the same for Linux and Windows. A release requires the
-# `natives-<target>` classifier for all four targets (optional/vector/build.gradle).
+# `vector-natives` builds on Linux in manylinux_2_28 and on Windows
+# in MSYS2 UCRT64. `vector-test` verifies each downloaded classifier.
+# Publishing shares the desktop Mac. Standalone runs keep their own Mac
+# for both the build and the classifier check.
 #
 # And `vector-sanitizer`: the library built again with AddressSanitizer compiled into
 # ThorVG, and every test that hands it a document -- the robustness tests'
@@ -32,8 +29,15 @@ on:
       - 'native/cmake/**'
       - 'gradle/libs.versions.toml'
       - '.github/workflows/vector.yml'
+      - '.github/actions/macos-classifier/**'
+      - '.github/scripts/build-optional.sh'
+      - '.github/scripts/verify-optional.sh'
   workflow_call:
     inputs:
+      shared_macos:
+        description: The publishing workflow builds this classifier on its desktop Mac.
+        type: boolean
+        default: false
       static_archives:
         description: Build and link-check the static release archive.
         type: boolean
@@ -58,9 +62,6 @@ jobs:
           - target: linux-aarch64
             runner: ubuntu-24.04-arm
             image: quay.io/pypa/manylinux_2_28_aarch64
-          - target: macos-aarch64
-            runner: macos-15
-            image: ''
           - target: windows-x64
             runner: windows-2022
             image: ''
@@ -103,10 +104,6 @@ jobs:
           /opt/python/cp312-cp312/bin/pip install --upgrade cmake ninja meson
           echo /opt/python/cp312-cp312/bin >> $GITHUB_PATH
 
-      - name: Install the tools (macOS)
-        if: runner.os == 'macOS'
-        run: brew install meson ninja
-
       - name: Install the tools (Windows)
         if: runner.os == 'Windows'
         uses: msys2/setup-msys2@v2
@@ -118,16 +115,9 @@ jobs:
             mingw-w64-ucrt-x86_64-toolchain mingw-w64-ucrt-x86_64-cmake
             mingw-w64-ucrt-x86_64-ninja mingw-w64-ucrt-x86_64-meson
 
-      - name: Configure and build (Linux, macOS)
-        if: runner.os != 'Windows'
-        run: |
-          cmake -S optional/vector/src/main/cmake -B build/vector \
-            -G Ninja \
-            -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_INSTALL_PREFIX=$PWD/build/vector-install \
-            -DGOLDBERRY_TARGET_ID=${{ matrix.target }} \
-            -DGOLDBERRY_VECTOR_DEPS_DIR=$PWD/optional/vector/.deps/${{ matrix.target }}
-          cmake --build build/vector --target install
+      - name: Configure and build (Linux)
+        if: runner.os == 'Linux'
+        run: bash .github/scripts/build-optional.sh vector "${{ matrix.target }}"
 
       - name: Configure and build (Windows)
         if: runner.os == 'Windows'
@@ -159,48 +149,34 @@ jobs:
         if: inputs.static_archives && runner.os != 'Windows'
         with:
           name: vector-static-${{ matrix.target }}
+          overwrite: ${{ github.run_attempt != '1' }}
           path: build/vector/static/libgoldberry-vector.a
           if-no-files-found: error
-          overwrite: ${{ runner.os == 'macOS' && github.run_attempt != '1' }}
 
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: vector-natives-${{ matrix.target }}
+          overwrite: ${{ github.run_attempt != '1' }}
           path: build/vector-install/lib/
           if-no-files-found: error
-          # A failed verification reruns the build and its upload on macOS.
-          overwrite: ${{ runner.os == 'macOS' && github.run_attempt != '1' }}
 
-      # Verify the uploaded classifier without requesting a second macOS runner.
+  vector-macos:
+    if: ${{ !inputs.shared_macos }}
+    runs-on: macos-15
+    env:
+      GOLDBERRY_STATIC_ARCHIVES: ${{ inputs.static_archives && 'ON' || 'OFF' }}
+    steps:
+      - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
-        if: runner.os == 'macOS'
         with: &temurin
           distribution: temurin
           java-version: '25'
           check-latest: true
       - uses: gradle/actions/setup-gradle@v5
-        if: runner.os == 'macOS'
-      - uses: actions/download-artifact@v8.0.2
-        if: runner.os == 'macOS'
-        with: &classifier
-          name: vector-natives-${{ matrix.target }}
-          path: vector-natives
-      # The Java build owns formatting and static analysis. Run the SVG
-      # suite and verify the packaged library on each target.
-      - name: Test :optional:vector against it
-        if: runner.os == 'macOS'
-        run: &verify >-
-          ./gradlew :optional:vector:test :optional:vector:testNativesJar
-          -Pgoldberry.skipNative=true -Pgoldberry.vector.required=true
-          -Pgoldberry.vector.libdir="${{ github.workspace }}/vector-natives" --no-daemon
-      - name: Keep JVM crash reports
-        if: failure() && runner.os == 'macOS'
-        uses: actions/upload-artifact@v7.0.2
-        with: &crash-reports
-          name: vector-crash-${{ matrix.target }}
-          path: '**/hs_err_pid*.log'
-          if-no-files-found: ignore
-          overwrite: ${{ runner.os == 'macOS' && github.run_attempt != '1' }}
+      - run: brew install meson ninja
+      - uses: ./.github/actions/macos-classifier
+        with:
+          module: vector
 
   vector-test:
     name: ':vector (${{ matrix.target }})'
@@ -226,14 +202,16 @@ jobs:
       - uses: gradle/actions/setup-gradle@v5
 
       - uses: actions/download-artifact@v8.0.2
-        with: *classifier
+        with:
+          name: vector-natives-${{ matrix.target }}
+          path: vector-natives
 
       # `required`, so a test that could not load the library fails rather than
       # skips: a verification job that skips is a green tick over nothing.
       # testNativesJar packages this directory. The regular test suite
       # includes the robustness tests at their default rounds.
       - name: Test :optional:vector against it
-        run: *verify
+        run: bash .github/scripts/verify-optional.sh vector
 
       - name: Read Windows application crash events
         if: failure() && runner.os == 'Windows'
@@ -245,7 +223,10 @@ jobs:
       - name: Keep JVM crash reports
         if: failure()
         uses: actions/upload-artifact@v7.0.2
-        with: *crash-reports
+        with:
+          name: vector-crash-${{ matrix.target }}
+          path: '**/hs_err_pid*.log'
+          if-no-files-found: ignore
 
   vector-sanitizer:
     name: libgoldberry-vector under AddressSanitizer (linux-x64)

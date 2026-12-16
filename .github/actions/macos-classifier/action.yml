@@ -1,0 +1,66 @@
+name: macOS optional classifier
+description: Build, upload and test one Apple Silicon library on the current runner.
+inputs:
+  module:
+    description: Optional module (html, media or vector).
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/cache@v6.1.0
+      if: inputs.module != 'html'
+      with:
+        path: optional/${{ inputs.module }}/.deps/macos-aarch64
+        key: ${{ inputs.module }}-deps-macos-aarch64-${{ hashFiles('gradle/libs.versions.toml', format('optional/{0}/src/main/cmake/**', inputs.module)) }}
+
+    - name: Build the library
+      shell: bash
+      env:
+        MODULE: ${{ inputs.module }}
+      run: bash .github/scripts/build-optional.sh "$MODULE" macos-aarch64
+
+    - name: Collect configuration diagnostics
+      if: failure() && inputs.module != 'html'
+      shell: bash
+      env:
+        MODULE: ${{ inputs.module }}
+      run: |
+        deps="optional/$MODULE/.deps/macos-aarch64"
+        for log in "$deps"/libvpx-build/config.log "$deps"/*-build/meson-logs/meson-log.txt; do
+          if [[ -f "$log" ]]; then tail -n 80 "$log"; fi
+        done
+
+    - uses: actions/upload-artifact@v7.0.2
+      if: env.GOLDBERRY_STATIC_ARCHIVES == 'ON'
+      with:
+        name: ${{ inputs.module }}-static-macos-aarch64
+        path: ${{ inputs.module == 'html' && 'build/html-native/static/libgoldberry_litehtml.a' || format('build/{0}/static/libgoldberry-{0}.a', inputs.module) }}
+        if-no-files-found: error
+        overwrite: ${{ github.run_attempt != '1' }}
+
+    - uses: actions/upload-artifact@v7.0.2
+      with:
+        name: ${{ inputs.module }}-natives-macos-aarch64
+        path: build/${{ inputs.module }}-install/lib/
+        if-no-files-found: error
+        overwrite: ${{ github.run_attempt != '1' }}
+
+    - uses: actions/download-artifact@v8.0.2
+      with:
+        name: ${{ inputs.module }}-natives-macos-aarch64
+        path: ${{ inputs.module }}-natives
+
+    - name: Verify the downloaded classifier
+      shell: bash
+      env:
+        MODULE: ${{ inputs.module }}
+      run: bash .github/scripts/verify-optional.sh "$MODULE"
+
+    - uses: actions/upload-artifact@v7.0.2
+      if: failure() && inputs.module == 'vector'
+      with:
+        name: vector-crash-macos-aarch64
+        path: '**/hs_err_pid*.log'
+        if-no-files-found: ignore
+        overwrite: ${{ github.run_attempt != '1' }}

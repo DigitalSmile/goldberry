@@ -21,6 +21,11 @@ and Windows. Media still requires the system decoders. A rerun can
 replace the macOS artifacts from a failed attempt.
 Keep all four targets mandatory for publication.
 
+During publication, run all three optional builds on the desktop Mac
+after the desktop and GPU checks. Each library keeps its own artifact
+name, upload, download and verification. Standalone builds, including
+Showcase dependencies, use the same action on their own runners.
+
 ## Alternatives considered
 
 Step retries cannot help a job that never starts. Testing the install
@@ -30,8 +35,8 @@ manylinux build containers.
 
 ## Consequences
 
-Snapshot requests three fewer Apple Silicon runners than separate
-build and verification jobs for all three libraries. The initial jobs
-still need capacity. A failed macOS check requires rebuilding that
-library on retry. Linux and Windows verification jobs wait for the
-native matrix, which now includes macOS verification.
+Snapshot requests one Apple Silicon runner. It can still wait for
+[hosted capacity](../../verification.md#apple-silicon-runner-capacity).
+Serial builds take longer on the Mac. A rerun after a classifier failure
+repeats the Mac job and replaces its earlier uploads. Linux and Windows
+verification can proceed independently of the Mac.

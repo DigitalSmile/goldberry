@@ -151,7 +151,7 @@ behavior and rendering tests and Showcase examples.
 |---|---|---|
 | Java-only | [Linux](../.github/workflows/linux.yml) | Build, licences and Markdown, then woven tests and aggregate coverage |
 | Per-platform | [Linux](../.github/workflows/linux.yml), [macOS](../.github/workflows/macos.yml), [Windows](../.github/workflows/windows.yml) | Native build and verification, ABI probes, widget and raster tests. Linux verifies Wayland through Weston and GPU on lavapipe. macOS runs Metal GPU and DMG tests. Windows runs the live tray suite and builds an MSI with WiX. |
-| Native optional libraries | [Media](../.github/workflows/media.yml), [Vector](../.github/workflows/vector.yml) and [HTML](../.github/workflows/html.yml) | Build and test classifiers on all four targets. Each macOS build runner verifies the artifact it uploaded. Media and Vector also run sanitizer lanes. |
+| Native optional libraries | [Media](../.github/workflows/media.yml), [Vector](../.github/workflows/vector.yml) and [HTML](../.github/workflows/html.yml) | Build and test classifiers on all four targets. Publishing shares the desktop Mac for the [artifact checks](#apple-silicon-runner-capacity). Standalone jobs retain their own Mac. Media and Vector also run sanitizer lanes. |
 | Native Showcase | [Showcase](../.github/workflows/showcase.yml) | Verify embedded libraries, present frames while resizing and package the three desktop executables. Runs on tags or on dispatch |
 | Repository analysis | [CodeQL](../.github/workflows/codeql.yml) and [Qodana](../.github/workflows/qodana.yml) | Separate static analysis scans |
 | Nightly | [Nightly](../.github/workflows/nightly.yml) | PIT mutation testing, SpotBugs reports and benchmarks when relevant inputs change. Dispatch can run the workflow on demand |
@@ -166,6 +166,55 @@ For reflective and woven binding, run separate Gradle invocations. Weaving
 rewrites class files in place. The Showcase lane also loads the libraries
 and presents 300 frames during a resize in the GraalVM native image.
 [CI diagnostics](testing.md#windows-ci-diagnostics)
+
+### Apple Silicon runner capacity
+
+On 2026-12-16, [Snapshot 139](https://github.com/DigitalSmile/goldberry/actions/runs/49815769737)
+on `e1ab4ec9` requested four Apple Silicon runners. HTML ran. The
+[desktop](https://github.com/DigitalSmile/goldberry/actions/runs/49815769737/job/153484519177),
+[Media](https://github.com/DigitalSmile/goldberry/actions/runs/49815769737/job/153484519312)
+and [Vector](https://github.com/DigitalSmile/goldberry/actions/runs/49815769737/job/153484519424)
+check annotations reported hosted arm64 capacity constraints. No runner
+started a step in those three jobs. Publication skipped. The previous
+[Linux x64 job](https://github.com/DigitalSmile/goldberry/actions/runs/49758893590/job/153292547629)
+on `079f03b1` hit Maven Central HTTP 429 while compiling build logic.
+The [same lane](https://github.com/DigitalSmile/goldberry/actions/runs/49815769737/job/153489383110)
+passed on `e1ab4ec9`.
+
+The [publishing workflow](../.github/workflows/publish.yml) now assigns
+the optional Apple Silicon builds to the desktop job. The
+[shared action](../.github/actions/macos-classifier/action.yml) retains
+each upload, download, classifier test and requested static archive.
+The [decision](snapshot/adr/0804-macos-verifies-optional-libraries-on-the-build-runner.md)
+also covers standalone runs and reruns.
+
+The working tree based on `4883b775` passed the following checks on
+Linux x64 with Temurin 25.0.5.1+2, Gradle 9.9.3 and a private offline cache.
+
+- Ran `actionlint` 1.7.12 over the workflows and checked the composite
+  steps in a temporary workflow. Both scripts passed `bash -n`.
+  Exercised the module and target combinations, invalid arguments,
+  failure propagation and paths with spaces using command stubs.
+  `bash .github/scripts/build-optional.sh html linux-x64` with the
+  cached litehtml source and `GOLDBERRY_STATIC_ARCHIVES=ON` built the
+  shared adapter, static archive and link probe.
+- Ran `bash .github/scripts/verify-optional.sh` for each of `html`,
+  `media` and `vector` with staged Linux x64 classifiers. All seven
+  classifier tests passed. Media passed 2,135 main tests and 1,369
+  without GPU. Vector passed 317. The 138 skips cover other platforms,
+  unavailable configurations and sanitizer lanes. The first Media GPU
+  run found no display. Repeated `:optional:media:gpuTest --rerun` with
+  the matching core library, [offscreen lavapipe](#media-gpu-parity-on-linux)
+  and a required device. All 19 tests passed.
+- Ran `:build-logic:test --rerun` with all 492 tests passing, including
+  42 publishing checks. `:native:libgoldberry:checkPinnedRefs`,
+  `checkLicenses`, `checkMarkdown` and `git diff --check` passed.
+
+**Open.** Verify on a hosted Snapshot that one Mac completes the desktop
+and all three classifier checks. Confirm the Maven job receives all four
+targets for each library. On the next nonpublishing Release dispatch,
+check all five macOS static inputs and the final seven archives.
+The single Mac still requires GitHub capacity.
 
 ### Missing MSVC diagnostic
 
