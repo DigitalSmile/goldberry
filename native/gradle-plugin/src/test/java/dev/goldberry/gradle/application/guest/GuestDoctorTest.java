@@ -99,6 +99,8 @@ class GuestDoctorTest {
         var runner = runner(root).withArguments("--offline", "--configuration-cache", "-PguestRelease=25.0.3",
                 DOCTOR, "--targets=linux-arm64,windows-x64");
         var first = runner.build();
+        assertTrue(first.getOutput().contains("No pinned guest archive for GraalVM 25.0.3."));
+        assertFalse(first.getOutput().contains("Candidate archive:"));
         assertNull(first.task(DOCTOR + "LinuxX64"));
         assertNull(first.task(DOCTOR + "MacosArm64"));
         assertNull(first.task(":codec:installNative"));
@@ -154,6 +156,8 @@ class GuestDoctorTest {
         var runner = runner(root);
         runner.withArguments("--offline", "--configuration-cache", "help").build();
         var linux = runner.withArguments("--offline", "--configuration-cache", DOCTOR, "--targets=linux-x64").build();
+        assertTrue(linux.getOutput().contains("Native Build Tools " + NativeBuildTools.VERSION));
+        assertTrue(linux.getOutput().contains("linux-x64_bin.tar.gz (expected SHA-256 05ccbbe7"));
         assertNull(linux.task(DOCTOR + "WindowsX64"));
         var missing = runner.withArguments("--offline", DOCTOR).buildAndFail();
         assertTrue(missing.getOutput().contains("Missing native variant for 'codec' on windows-x64"), missing::getOutput);

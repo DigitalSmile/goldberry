@@ -141,8 +141,17 @@ public final class WeavingTasks {
         });
     }
 
-    /// Writes the task's stamp, as a class so the configuration cache keeps it.
-    private record StampWriter(Provider<RegularFile> stamp, String what) implements Action<Task> {
+    /// Gradle 9.1 restores records through a public constructor. Keep this
+    /// action private and let the configuration cache restore its fields.
+    private static final class StampWriter implements Action<Task> {
+        private final Provider<RegularFile> stamp;
+        private final String what;
+
+        private StampWriter(Provider<RegularFile> stamp, String what) {
+            this.stamp = stamp;
+            this.what = what;
+        }
+
         @Override
         public void execute(Task task) {
             var file = stamp.get().getAsFile();

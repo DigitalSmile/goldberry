@@ -1,0 +1,8 @@
+buildscript {
+    dependencies { classpath files(providers.gradleProperty('pluginJar').get()) }
+}
+
+apply plugin: 'application'
+apply plugin: 'dev.goldberry.application'
+assert tasks.names.contains('nativeDistribution')
+assert !plugins.hasPlugin('org.graalvm.buildtools.native')

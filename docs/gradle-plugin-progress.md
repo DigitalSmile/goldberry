@@ -21,12 +21,20 @@ covers the Linux static link, Windows cache isolation and local consumers.
   reuse the configuration cache and leave the host producer untouched.
   A standalone Gradle 9.2.0 consumer and Gradle 9.9.3 TestKit both passed
   on JDK 25. [Results](verification.md#managed-guest-planning)
-- [ ] **P0-02** Qualify a guest toolchain and Native Build Tools version.
-  The host plugin already owns `nativeCompile` and `nativeRun`. Resolve
-  that overlap before applying Native Build Tools.
-- [ ] **P0-03–05, P0-07–09** Pin the shared engine and patch set, prove
-  boot and restart in isolated workers, and investigate TPM, macOS setup
-  and binary inspection. No host or target has qualified for guest execution.
+- [x] **P0-02** Select the starting matrix. On Linux x64, run the project's
+  Gradle 9.1.0 Wrapper with GraalVM Community 25.4.4.1.1 and Native Build
+  Tools 1.1.21. Preserve the [native task owner](snapshot/adr/0816-one-plugin-owns-the-native-tasks-in-each-project.md)
+  in each project. Record the four candidate archive digests in the doctor.
+  [Host rehearsal](verification.md#managed-guest-toolchain-and-engine)
+- [x] **P0-03** Pin [Reims, UTM and the shared build port](../native/guest-engine/README.md).
+  Verify the patched tree and link the image tool and both system libraries.
+- [ ] **P0-04** The [JDK 25 worker](snapshot/adr/0815-each-shared-engine-runs-in-a-fresh-worker.md)
+  passed x86 and AArch64 TCG boot and shutdown on Linux x64, including
+  fresh restart and two concurrent guests on x86. Exercise the packaged
+  worker on Apple Silicon with HVF.
+  [Engine checks](verification.md#managed-guest-toolchain-and-engine)
+- [ ] **P0-05, P0-07–09** Boot Ambrosia, investigate TPM, macOS setup and
+  binary inspection. No host or target has qualified for guest application builds.
 - [ ] **P1-01, P2-01 and P2-03** Extend the declaration model with
   resolved profiles and job results. Add execution tasks when a backend
   can run them. The doctor currently checks declarations and local inputs.

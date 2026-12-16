@@ -51,6 +51,12 @@ checks the project's Wrapper and selected runtime library declarations
 offline. Guest builds and image provisioning are still under development.
 See [progress](../../docs/gradle-plugin-progress.md#managed-guest-builds).
 
+For a project that already uses GraalVM Native Build Tools, see
+[native task ownership](../../docs/snapshot/goldberry-gradle-plugin.md#choose-the-native-task-owner).
+The [compatibility fixture](src/test/fixtures/native-tools/) exercises
+both compilers in separate projects with one Wrapper.
+The [shared engine probe](../guest-engine/README.md) runs independently.
+
 - [Application plugin guide](../../docs/snapshot/goldberry-gradle-plugin.md)
 - [Source](src/main/java/dev/goldberry/gradle/application/)
 - [License](../../LICENSE)

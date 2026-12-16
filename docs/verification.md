@@ -733,6 +733,81 @@ that change appearance. [Widget expansion plan](widget-expansion-plan.md)
   cache bytes on the same fixtures. Record which fixture demonstrates each
   supported-feature matrix row. [PDF engine plan](pdf-engine-plan.md)
 
+### Managed guest toolchain and engine
+
+2026-12-16, working tree based on `079f03b1`, Ubuntu 26.04.1 x64,
+GCC 15.2.0. These are independent host checks. No managed guest has
+compiled an application. [Progress](gradle-plugin-progress.md#managed-guest-builds) ·
+[Compiler decision](snapshot/adr/0816-one-plugin-owns-the-native-tasks-in-each-project.md) ·
+[Worker decision](snapshot/adr/0815-each-shared-engine-runs-in-a-fresh-worker.md)
+
+#### Compiler and Wrapper
+
+- Built the Java 17 plugin with Temurin 25.0.5.1+2 and Gradle 9.9.3.
+  Used a private Gradle home, `--offline -Pgoldberry.skipNative=true`
+  and a local Maven mirror for the new GraalVM test dependencies.
+  Ran `:native:gradle-plugin:test --rerun :native:gradle-plugin:check
+  :native:gradle-plugin:validatePlugins :native:gradle-plugin:javadoc
+  :native:gradle-plugin:jar`. 228 passed including 29 guest tests. The
+  17 skips cover staged repositories, release archives, the native counter
+  and installer platforms. `:build-logic:test --rerun` passed 488 tests.
+  `:native:libgoldberry:checkPinnedRefs`, `checkLicenses`, `checkMarkdown`
+  and `git diff --check` passed.
+  The [module-path launch](#build-and-test-selection) with the local Linux
+  x64 library and dummy driver painted three CPU frames.
+- Matched the four archive names and SHA-256 values against
+  [GraalVM Community 25.4.4.1.1](https://github.com/graalvm/graalvm-ce-builds/releases/tag/graal-25.4.4.1.1)
+  and its checksum files. Downloaded the Linux x64 tarball and verified
+  it with `sha256sum`. All 731 regular files matched the installed GraalVM
+  CE 25.4.4.1.1+1.1 (JDK 25.0.4.1.1+1) used for Native Image.
+- The [two-project fixture](../native/gradle-plugin/src/test/fixtures/native-tools/README.md)
+  used a local Goldberry BOM and weaver, the rebuilt plugin JAR and
+  [Native Build Tools 1.1.21](https://github.com/graalvm/native-build-tools/releases/tag/1.1.21).
+  Ran its SHA-256-checked Gradle 9.1.0 Wrapper twice with
+  `--offline --configuration-cache :app:goldberryDoctor :app:nativeRun :app:nativeTest`.
+  The first rehearsal exposed a private record constructor that Gradle
+  9.1 could not restore. With the private action class, the second run
+  reused configuration. The root kept its host distribution. The app
+  wrote all four weaving stamps, built and launched `qualified` and
+  passed its JUnit 6.1.3 test on the JVM and in the test image. A clean
+  copy with the Gradle 9.9.3 Wrapper passed `:app:goldberryDoctor :app:nativeRun`.
+- A standalone Gradle application also ran `nativeRun` on 9.1.0, 9.2.0
+  and 9.9.3, and `nativeTest` on 9.9.3. With a Temurin daemon on 9.1.0,
+  no `GRAALVM_HOME` and the GraalVM SDK in `org.gradle.java.installations.paths`,
+  `javaLauncher.set(...)` selected GraalVM and ran the executable.
+
+#### Shared engine
+
+- Followed the [Linux build recipe](../native/guest-engine/README.md#build-on-linux)
+  with Python 3.14.4, Meson 1.10.1 and Ninja 1.13.2. Supplied pip and wheel
+  from extracted Ubuntu packages on `PYTHONPATH` for the build virtual
+  environment. `python3 -B -m unittest discover -s native/guest-engine -v`
+  passed five checks. Online preparation and `prepare.py --local` produced
+  the same [locked tree](../native/guest-engine/sources.ini), including the
+  wrap definitions for `dtc` and `keycodemapdb`. Confirmed all four UTM
+  reference commits are ancestors of the pinned revision.
+- Linked the two QEMU 11.1.90 system libraries and image tool with TCG
+  enabled and modules and plugins disabled. `nm -D --defined-only`
+  showed only `main` from each. Meson rejected a non-PIC configuration.
+- Ran `native/guest-engine/probe/run.sh "$build" "$reims/pc-bios"` on both
+  Temurin and GraalVM JDK 25. The C argument, return and process exit
+  tests passed. All three libraries returned their version. An x86
+  boot sector replied over serial and shut down via ACPI. Two fresh
+  workers reached readiness together and echoed different tokens.
+  The second continued after the first exited.
+- Repeated with the [AArch64 guest](../native/guest-engine/probe/README.md#optional-aarch64-guest)
+  as the third argument on both JDKs. Used LLVM 21's C API to assemble
+  `virt.S` because `llvm-mc` was unavailable. Checked `readelf -r` for
+  relocations and extracted the 44-byte payload with
+  `objcopy -I elf64-little -O binary -j .text virt.o arm.bin`.
+  AArch64 TCG passed serial echo and PSCI poweroff on the Linux x64 host.
+
+**Open.** Qualify the remaining archives and actual guest toolchains,
+including launcher conflicts and a moved Goldberry desktop application.
+Supply the compiler in guest builds that lack it. Exercise the versioned
+adapter, OS provisioning, KVM, signed Apple Silicon worker with HVF,
+Reims virtual GPU and Ambrosia boot. No QEMU binary ships in the plugin.
+
 ### Managed guest planning
 
 2026-12-16, Linux x64, working tree based on `657fe56a`. Used Temurin
@@ -766,12 +841,9 @@ that change appearance. [Widget expansion plan](widget-expansion-plan.md)
 - The [module-path launch](#build-and-test-selection) ran with
   `-Dgoldberry.native.library=<local linux-x64 libgoldberry.so>` and
   painted three CPU frames with the dummy driver.
-- **Open.** The plugin targets Java 17 daemon bytecode. The guest
-  baseline of Gradle 9.1.0 and GraalVM Community 25.4.4.1.1 is a
-  candidate. Guest Wrapper execution, Native Build Tools integration,
-  shared engine boot, image provisioning and guest-produced libraries
-  remain untested. Verify worker restart and isolation before reporting
-  any host and guest combination as supported.
+- **Follow-up.** See the [toolchain and engine checks](#managed-guest-toolchain-and-engine)
+  for the host rehearsal, archive pins, worker restart and isolation.
+  Wrapper execution inside an OS guest and guest-produced libraries remain open.
 
 ### Single Gradle plugin marker
 

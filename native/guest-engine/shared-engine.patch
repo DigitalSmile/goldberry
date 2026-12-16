@@ -1,0 +1,82 @@
+Subject: [PATCH] Build private, process-scoped system and disk tool libraries
+SPDX-License-Identifier: GPL-2.0-or-later
+
+Goldberry's local port for the Reims tree in sources.ini. Based on the
+shared engine and qemu-img build approach by osy in utmapp/qemu. Preserve
+Reims's own main, dependencies and RCU setup. Only main is exported.
+Each library is loaded and entered by the same thread in a fresh worker.
+
+diff --git a/goldberry.map b/goldberry.map
+new file mode 100644
+index 0000000000000000000000000000000000000000..78fb39472627a397110f5bf80ff4756f1df473f7
+--- /dev/null
++++ b/goldberry.map
+@@ -0,0 +1 @@
++{ global: main; local: *; };
+diff --git a/meson.build b/meson.build
+index 21fe54d3a30aa1b4e49232330b6370e7c8f140db..4e11429402a8de69f5763cb46e2ceb1c9af89a1a 100644
+--- a/meson.build
++++ b/meson.build
+@@ -4337,4 +4337,16 @@ multi_target_supported_targets = [
+ ]
+
++if get_option('goldberry_shared')
++  if not get_option('b_staticpic') or enable_modules or get_option('plugins')
++    error('Goldberry needs PIC objects with modules and plugins disabled')
++  endif
++  if host_os == 'linux'
++    shared_entry = ['-Wl,--version-script=' + (meson.current_source_dir() / 'goldberry.map')]
++  elif host_os == 'darwin'
++    shared_entry = ['-Wl,-exported_symbol,_main']
++  else
++    error('Unsupported Goldberry worker platform')
++  endif
++endif
+ emulators = {}
+ foreach target : target_dirs
+@@ -4532,4 +4544,13 @@ foreach target : target_dirs
+     endif
+
++    if get_option('goldberry_shared') and exe['name'] == 'qemu-system-' + target_name
++      shared_library(exe['name'], exe['sources'],
++                     build_by_default: false,
++                     c_args: c_args,
++                     dependencies: arch_deps + exe['dependencies'],
++                     objects: lib.extract_all_objects(recursive: true),
++                     link_depends: files('goldberry.map'),
++                     link_args: link_args + shared_entry)
++    endif
+     emulator = executable(exe_name, exe['sources'],
+                install: true,
+@@ -4607,4 +4628,11 @@ endif
+ if have_tools
+   tools_link_args = enable_modules ? ['@block.syms'] : []
++  if get_option('goldberry_shared')
++    shared_library('qemu-img', [files('qemu-img.c'), hxdep],
++                   build_by_default: false,
++                   dependencies: [authz, block, crypto, io, qom, qemuutil],
++                   link_depends: files('goldberry.map'),
++                   link_args: shared_entry)
++  endif
+   qemu_img = executable('qemu-img', [files('qemu-img.c'), hxdep],
+              link_args: tools_link_args, link_depends: block_syms,
+diff --git a/meson_options.txt b/meson_options.txt
+index 4e63c6e530930f0adf1fe454b1e1c23be4b8cb83..10c7f9512cfe731ee0a9d2ed00db302cf7fd1d8b 100644
+--- a/meson_options.txt
++++ b/meson_options.txt
+@@ -3,4 +3,6 @@
+ # scripts/meson-buildoptions.py's SKIP_OPTIONS constant too.
+
++option('goldberry_shared', type: 'boolean', value: false,
++       description: 'Build private shared QEMU targets for a one-shot worker')
+ option('qemu_suffix', type : 'string', value: 'qemu',
+        description: 'Suffix for QEMU data/modules/config directories (can be empty)')
+diff --git a/scripts/meson-buildoptions.py b/scripts/meson-buildoptions.py
+index a2bfff9c4bfc6bc1b9e884604058478821291dd8..2ff2b2e89be7bb2329b4041e033ee0b9c510c0a1 100644
+--- a/scripts/meson-buildoptions.py
++++ b/scripts/meson-buildoptions.py
+@@ -31,3 +31,4 @@
+     "default_devices",
+     "fuzzing_engine",
++    "goldberry_shared",
+ }

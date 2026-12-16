@@ -29,6 +29,7 @@ import org.gradle.jvm.toolchain.JavaLanguageVersion;
 import dev.goldberry.gradle.GoldberryPluginVersion;
 import dev.goldberry.gradle.application.archive.ResolveNativeLibraries;
 import dev.goldberry.gradle.application.guest.GuestTasks;
+import dev.goldberry.gradle.application.guest.NativeBuildTools;
 import dev.goldberry.gradle.application.hosted.HostedTargetTasks;
 import dev.goldberry.gradle.application.nativeimage.NativeApplicationTasks;
 import dev.goldberry.gradle.application.progress.NativeBuildReport;
@@ -102,6 +103,10 @@ public final class GoldberryApplicationPlugin implements Plugin<Project> {
         var application = project.getExtensions().getByType(JavaApplication.class);
         PortableStartScripts.configure(project, application, distributionClasspath,
                 libraries.map(NativeLibraries::nativeAccessArguments));
+        if (NativeBuildTools.ownsNativeTasks(project)) {
+            // Host packaging and collection consume Goldberry's typed compiler outputs.
+            return;
+        }
         var hostClassifier = host.map(HostTarget::classifier);
         var classifiers = distributionTargets.map(targets -> targets.stream().map(HostTarget::classifier).toList());
         var target = classifiers.map(selected -> {

@@ -77,13 +77,13 @@ capabilities and [Verification](verification.md) for outstanding checks.
 
 ## Build, artifacts and release
 
-- **Managed guest builds.** Pin the shared engine and prove an isolated
-  FFM worker can boot and restart a guest. Resolve Native Build Tools
-  task ownership and qualify the guest toolchain before wiring the
-  first Linux application build.
+- **Managed guest builds.** Qualify the signed Apple Silicon worker with
+  HVF and boot Ambrosia. Define the adapter and worker protocol, then
+  run the project Wrapper, native test and application inside a Linux
+  guest. Validate the selected launcher and retain the user's settings.
   [Plan](gradle-plugin-building-plan.md#17-implementation-roadmap-and-work-packages) ·
   [Progress](gradle-plugin-progress.md#managed-guest-builds) ·
-  [Verification](verification.md#managed-guest-planning)
+  [Verification](verification.md#managed-guest-toolchain-and-engine)
 - **Native distributions.** Qualify the hosted ZIP matrix and a published
   tag. Verify static linking on Linux AArch64 and macOS AArch64 and qualify
   Windows archives with MSVC. Cover the Showcase and a live WebView page,
@@ -111,6 +111,11 @@ integration is on hold.
 - **[Mouse clicks on scaled displays (#5)](https://github.com/DigitalSmile/goldberry/issues/5).**
   Reconcile the SDL window coordinates before converting them for hit testing.
   [Verification](verification.md#scaled-pointer-input)
+
+- **Guest compiler and shared engine inputs.** Select a single native
+  task owner per project, pin the candidate toolchain and reproduce the
+  shared QEMU build. Check Linux x64 boot, shutdown, fresh restart and
+  concurrent workers. [Verification](verification.md#managed-guest-toolchain-and-engine)
 
 - **[Qodana import on PR #7](https://github.com/DigitalSmile/goldberry/pull/7).**
   Apply the Maven Central fallback to the included build and root plugin

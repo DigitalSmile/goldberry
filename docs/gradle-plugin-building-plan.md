@@ -6,8 +6,10 @@ host tasks and GitHub Actions workflow. Their remaining release checks are in
 the [Gradle plugin plan](gradle-plugin-plan.md). Track implementation in
 [Gradle plugin progress](gradle-plugin-progress.md#managed-guest-builds).
 The [doctor](snapshot/goldberry-gradle-plugin.md#check-a-managed-guest-plan)
-checks guest declarations. The rest of the API, worker packages and platform
-matrix below remain proposals. [Verification](verification.md#managed-guest-planning)
+checks guest declarations and candidate archive pins. The
+[compiler rehearsal and engine probe](verification.md#managed-guest-toolchain-and-engine)
+run independently. The managed build API, worker packages and platform
+matrix below remain proposals.
 
 **Purpose:** build, test and package applications written with Goldberry on the developer's machine, using managed guest environments and an FFM-integrated VM runtime.
 
@@ -108,7 +110,11 @@ The application build itself should not require an installed QEMU command, Vagra
 | Native Build Tools | Gradle application and native-test integration | Target-guest orchestration and dependency staging |
 | Project Wrapper | Project-owned Gradle distribution selection | Staging, caching and compatibility checks inside guests |
 
-UTM explicitly documents shared QEMU and a process-isolated macOS launcher. Its inspected build definitions include shared-library targets. The inspected Reims branch does not contain that same build mode; a combined Goldberry runtime is proposed work, not a verified existing binary. [UTM architecture][S02], [UTM build options][S03], [UTM build definitions][S04], [Reims build definitions][S05].
+UTM documents shared QEMU and a process-isolated macOS launcher.
+The pinned Reims branch needs a [local port](../native/guest-engine/README.md)
+to expose the shared build targets. The private Linux build leaves
+runtime packaging and macOS qualification open.
+[UTM architecture][S02], [UTM build options][S03], [UTM build definitions][S04], [Reims build definitions][S05].
 
 ### 2.2 Gates that must remain explicit
 
@@ -134,12 +140,12 @@ Treat the host Gradle JVM, FFM worker runtime, guest Gradle JVM and application 
 - Maintain an explicit tested matrix for Gradle, Native Build Tools, GraalVM, guest OS profile, worker ABI and backend release.
 - Validate explicit project toolchain selections inside the guest. Do not silently replace an incompatible javaLauncher or copy a host JDK path into the guest.
 
-The first [planning checks](verification.md#managed-guest-planning) use
-GraalVM Community 25.4.4.1.1 as the requested release. Guest qualification
-still needs platform checksums, a worker and the project's Wrapper.
-Goldberry already owns `nativeCompile` and `nativeRun` on the host.
-Choose a single owner for these tasks during guest evaluation before pinning
-and testing Native Build Tools. See [ADR-0813](snapshot/adr/0813-guest-plans-keep-host-tasks-independent.md).
+The initial profile pairs the project's Gradle 9.1.0 Wrapper with
+GraalVM Community 25.4.4.1.1 and Native Build Tools 1.1.21. The doctor
+knows the expected archive name and SHA-256 for each of the four targets.
+The [Linux x64 rehearsal](verification.md#managed-guest-toolchain-and-engine)
+runs on the host. Repeat it inside the guest with its own SDK and compiler
+before advertising support. [Task ownership](snapshot/adr/0816-one-plugin-owns-the-native-tasks-in-each-project.md)
 
 Native Image requires platform compiler and SDK components in addition to GraalVM. Those belong to the standard recipe. Application-specific CMake, Rust, generators or headers are optional environment additions. [Native Image prerequisites][S08].
 
@@ -273,12 +279,13 @@ Keep application.mainClass and graalvmNative authoritative for entry points, bin
 
 GraalVM Native Build Tools supplies `nativeCompile`, `nativeRun`, `nativeTestCompile` and `nativeTest`. Its explicit launcher selection must remain respected and validated. [Native Build Tools][S11].
 
-Decide the plugin-version policy before implementation:
-
-1. Goldberry supplies a tested default Native Build Tools dependency.
-2. Detect an already applied compatible version.
-3. Report a conflicting unsupported version with the tested alternatives.
-4. Do not silently replace a user's applied plugin version.
+The [compatibility fixture](../native/gradle-plugin/src/test/fixtures/native-tools/)
+applies Native Build Tools before Goldberry in the application subproject.
+Goldberry keeps the applied tasks and checks the reported version.
+Other projects keep Goldberry's native compiler by default. The guest
+launcher still needs to supply the tested plugin before Goldberry configures
+an application that has no explicit Native Build Tools declaration. Never
+replace a user's applied version or launcher silently.
 
 ### 4.3 Target identity
 
@@ -596,7 +603,11 @@ Do not overwrite another target's build/native directory. Use build/goldberry/<t
 
 ### 7.1 Shared-QEMU feasibility work
 
-This is an early risk-reduction workstream.
+The [pinned sources and port](../native/guest-engine/README.md) produce
+private shared libraries on Linux x64. A [JDK 25 probe](../native/guest-engine/probe/README.md)
+exercises a disposable process per invocation. The private `main` entry
+point lets us check startup and shutdown before committing to a versioned
+adapter. [Results and open checks](verification.md#managed-guest-toolchain-and-engine)
 
 1. Pin exact Reims and UTM source revisions.
 2. Identify and isolate UTM shared-library build, visibility and initialization changes.
@@ -1772,9 +1783,9 @@ These primary sources establish the external component behavior used by the plan
 
 [S01]: https://docs.gradle.org/current/userguide/compatibility.html
 [S02]: https://github.com/utmapp/UTM/blob/main/Documentation/Architecture.md
-[S03]: https://github.com/utmapp/qemu/blob/utm-edition/meson_options.txt
-[S04]: https://github.com/utmapp/qemu/blob/utm-edition/meson.build
-[S05]: https://github.com/steelbrain/qemu-reims-vgpu/blob/steelbrain/reims-vgpu-rebase-2/meson.build
+[S03]: https://github.com/utmapp/qemu/blob/8ab298bc52158e52bbaf91b7f91b75d46d7384c9/meson_options.txt
+[S04]: https://github.com/utmapp/qemu/blob/8ab298bc52158e52bbaf91b7f91b75d46d7384c9/meson.build
+[S05]: https://github.com/steelbrain/qemu-reims-vgpu/blob/6770eb3195623444f7624ec2c86f2d998f54af14/meson.build
 [S06]: https://github.com/steelbrain/reims-vgpu/blob/master/crates/reims-restore/src/pipeline.rs
 [S07]: https://github.com/steelbrain/reims-vgpu/blob/master/crates/reims-restore/docs/design.md
 [S08]: https://www.graalvm.org/latest/reference-manual/native-image/

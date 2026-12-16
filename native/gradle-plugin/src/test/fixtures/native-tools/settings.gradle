@@ -1,0 +1,23 @@
+pluginManagement {
+    repositories {
+        def mirror = providers.gradleProperty('toolsRepository')
+        if (mirror.present) {
+            maven { url = uri(mirror.get()) }
+        }
+        mavenCentral()
+    }
+}
+
+dependencyResolutionManagement {
+    repositories {
+        maven { url = uri(providers.gradleProperty('goldberry.repository').get()) }
+        def mirror = providers.gradleProperty('toolsRepository')
+        if (mirror.present) {
+            maven { url = uri(mirror.get()) }
+        }
+        mavenCentral()
+    }
+}
+
+rootProject.name = 'native-tools'
+include 'app'

@@ -44,7 +44,12 @@ decisions.
   [Managed guest planning](gradle-plugin-progress.md#managed-guest-builds)
   checks target selection, Wrapper inputs and runtime library declarations
   with [`goldberryDoctor`](verification.md#managed-guest-planning).
-  VM execution and image preparation remain open.
+  The [Linux x64 rehearsal](verification.md#managed-guest-toolchain-and-engine)
+  runs native applications and tests with GraalVM Native Build Tools in
+  one project while another keeps Goldberry's compiler. A separate
+  [FFM probe](../native/guest-engine/probe/README.md) boots minimal x86 and
+  AArch64 guests and exercises restart and concurrent workers on x86.
+  Managed OS images and application builds inside a VM remain open.
   Qualify the remaining desktops and collect builds from live runners.
   The IDE build view, wizard,
   launch configurations and preview still need implementation.

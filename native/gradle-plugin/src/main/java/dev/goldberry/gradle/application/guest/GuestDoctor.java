@@ -44,6 +44,11 @@ public abstract class GuestDoctor extends DefaultTask {
         log.lifecycle("Goldberry guest {} (classifier {}, GraalVM {})", target.id(), target.classifier(),
                 profile.graalvmVersion());
         log.lifecycle("  Project Wrapper: {} {}", plan.wrapper(), plan.compileTask());
+        log.lifecycle("  Guest candidate: Native Build Tools {} on JDK 25.", NativeBuildTools.VERSION);
+        GraalVmArchive.candidate(profile).ifPresentOrElse(
+                archive -> log.lifecycle("  Candidate archive: {} (expected SHA-256 {})",
+                        archive.fileName(), archive.sha256()),
+                () -> log.lifecycle("  No pinned guest archive for GraalVM {}.", profile.graalvmVersion()));
         var root = getWorkspace().get().getAsFile().toPath();
         GuestWrapper.inspect(root, plan.wrapper()).forEach(finding -> log.lifecycle("  {}", finding));
         var host = GuestTarget.defaultForHost(getHostClassifier().get());

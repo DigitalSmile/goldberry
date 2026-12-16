@@ -276,8 +276,11 @@ The `targets { ... }` block leaves the [distribution list](#packaging-settings)
 and host tasks unchanged. Existing `-Pgoldberry.targets` values still use
 classifier spellings such as `linux-aarch64`.
 
-The default GraalVM request is `25.4.4.1.1`. Choose an exact release
-for JDK 25. CPU emulation defaults to `DENY`. To permit it on one
+The default GraalVM request is `25.4.4.1.1`. The doctor shows the candidate
+Native Build Tools version, archive name and expected SHA-256 for that
+release. It reports an unpinned release if you choose another exact
+GraalVM 25 version. It never downloads or verifies the archive.
+CPU emulation defaults to `DENY`. To permit it on one
 registered target, import
 `dev.goldberry.gradle.application.guest.model.EmulationPolicy` at the top
 of the build script and add the following inside `targets`.
@@ -307,6 +310,33 @@ Guest producers remain pending even if a matching host task exists.
 
 The host executable tasks build the application for the current OS and CPU.
 [Host native verification](../verification.md#gradle-application-and-ide-plugin-acceptance)
+
+### Choose the native task owner
+
+For the host builds and packaging settings below, apply `application` and
+`dev.goldberry.application` as shown in the counter. Goldberry owns
+`nativeCompile` and `nativeRun` by default.
+
+If your application already uses GraalVM Native Build Tools, the experimental
+integration requires version `1.1.21`. Apply it **before** Goldberry so
+the two plugins do not register the same tasks. With the Goldberry version
+configured in settings, use this order in either Gradle DSL.
+
+```kotlin
+plugins {
+    id("application")
+    id("org.graalvm.buildtools.native") version "1.1.21"
+    id("dev.goldberry.application")
+}
+```
+
+In that project GraalVM owns native compilation, execution and tests.
+Configure binaries and launchers through `graalvmNative`. Goldberry adds
+model weaving before native compilation and keeps the JVM and doctor tasks.
+Goldberry's host linkage, installer, native distribution and hosted collection
+tasks require its own compiler. Other projects can keep that compiler.
+This setup alone does not launch a guest or stage desktop libraries for
+GraalVM.
 
 ### Optional native settings
 

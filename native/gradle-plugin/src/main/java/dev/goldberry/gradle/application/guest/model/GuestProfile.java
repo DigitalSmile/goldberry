@@ -4,7 +4,7 @@ import java.io.Serializable;
 import java.util.Objects;
 
 /// Requested guest toolchain, before image resolution and qualification.
-/// A lock must still identify the exact platform archive and its checksum.
+/// A requested version may have no pinned platform archive.
 public record GuestProfile(GuestTarget target, String graalvmVersion) implements Serializable {
     /// First candidate for guest qualification with the application's Wrapper.
     public static final String DEFAULT_GRAALVM = "25.4.4.1.1";

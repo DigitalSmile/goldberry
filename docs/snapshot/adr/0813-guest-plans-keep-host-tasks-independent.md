@@ -44,8 +44,8 @@ Build Tools would also change the existing weaving and packaging pipeline.
 The two target spellings need a tested mapping. The doctor can detect
 missing declarations and inspect local inputs, but module availability,
 producer outputs and loader compatibility require later checks. The
-guest integration must select a single owner for `nativeCompile` and
-`nativeRun` before applying Native Build Tools. Revisit the boundary with
+guest integration uses [one native task owner per project](0816-one-plugin-owns-the-native-tasks-in-each-project.md).
+Revisit the boundary with
 a multi-project Wrapper build that runs a producer inside a real guest,
 leaves the host producer untouched and launches a relocated distribution.
 [Planning evidence](../../verification.md#managed-guest-planning)

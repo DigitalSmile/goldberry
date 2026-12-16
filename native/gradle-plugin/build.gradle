@@ -85,6 +85,8 @@ if (staticInputs.isPresent()) {
 
 dependencies {
     testImplementation gradleTestKit()
+    // Only the compatibility tests supply GraalVM's plugin. Consumers choose their own plugin classpath.
+    testRuntimeOnly catalog.findLibrary('native-build-tools').get()
     testImplementation platform(catalog.findLibrary('junit-bom').get())
     testImplementation catalog.findLibrary('junit-jupiter').get()
     testRuntimeOnly catalog.findLibrary('junit-platform-launcher').get()
