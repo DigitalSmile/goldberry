@@ -44,6 +44,14 @@ covers the Linux static link, Windows cache isolation and local consumers.
 | 4. Stage, package and verify | Runnable directories, host DEB, MSI and DMG tasks, signing options and multi-file collection | Qualify native installer tools, clean desktops and live runners before adding formats. |
 | [Build progress and logs](gradle-plugin-plan.md#build-progress-and-logs) | Target logs, plain and rich replay, transfer progress, compiler diagnostics, installer exits and smoke evidence | Verify live cancellation, connect the IDE build views and qualify the remaining platform tools. |
 
+### 2026-12-16 · Installer reports and console compatibility
+
+- [x] Keep installer artifact reporting within the progress owner's lifetime.
+  Check console replay on Gradle 9.2.0 and 9.9.3, including Unicode changes
+  on configuration cache reuse. Exercise exact checksum separators when
+  checking the Portal JAR.
+  [Verification](verification.md#snapshot-and-qodana-on-657fe56a)
+
 ### 2026-12-15 · Terminal progress and tool results
 
 - [x] Render live events and replay with the current Gradle console

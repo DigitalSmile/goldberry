@@ -91,6 +91,15 @@ class BuildConsoleTest {
         assertTrue(lines.get(3).endsWith("10 of 10 files"));
     }
 
+    @ParameterizedTest
+    @EnumSource(value = ConsoleOutput.class, names = {"Rich", "Verbose", "Colored"})
+    void explicitDecoratedModesHonorAnAsciiOnlyClient(ConsoleOutput mode) {
+        var console = new BuildConsole(mode, LogLevel.LIFECYCLE, false, false);
+        var lines = new ArrayList<String>();
+        console.event(TARGET, sample(":package", 2, 0), lines::add);
+        assertEquals(List.of("[linux-x64] [##--------] 2 of 10 files"), lines);
+    }
+
     @Test
     void preservesTheCollectedTargetWhenTheSharedQueueWasCancelled(@TempDir Path root) throws IOException {
         var log = new BuildLog(root, UUID.randomUUID(), TARGET, rich());

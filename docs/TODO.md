@@ -108,6 +108,11 @@ integration is on hold.
 
 ## Answered
 
+- **Snapshot and Qodana on `657fe56a`.** Keep formatter downloads out
+  of native classifier tests, isolate version-sensitive Gradle console
+  options, report installer artifacts through their owner and check
+  checksum separators. [Verification](verification.md#snapshot-and-qodana-on-657fe56a)
+
 - **Guest target filtering.** `--targets` selects dependencies of
   `goldberryDoctor` during task graph construction. Both Gradle DSLs reuse
   the configuration cache and leave guest producer tasks on the guest side.

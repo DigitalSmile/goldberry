@@ -69,16 +69,29 @@ Media and Vector have independent codec and SVG test lanes. Use
 Their workflows pass the corresponding `required` property and run sanitizer
 jobs.
 
-To reproduce the Vector classifier check, extract `vector-natives-linux-x64`
-to `vector-natives/` on Linux x64 and run the following command. The root
-build checks Maven Central first and Google's mirror second for project
-dependencies. [Repository checks](verification.md#project-dependency-repository-order)
+To reproduce the Linux x64 classifier jobs, extract the same run's
+`media-natives-linux-x64` and `vector-natives-linux-x64` into
+`media-natives/` and `vector-natives/`. Install the GStreamer plugins
+listed in the [Media workflow](../.github/workflows/media.yml) for
+the required platform decoder checks.
 
 ```sh
-./gradlew :optional:vector:check \
+./gradlew :optional:media:test :optional:media:testWithoutGpu \
+    :optional:media:testNativesJar :optional:media:gpuTest \
+    -Pgoldberry.skipNative=true -Pgoldberry.media.required=true \
+    -Pgoldberry.media.libdir="$PWD/media-natives" \
+    -Pgoldberry.platform.required=true --no-daemon
+./gradlew :optional:vector:test :optional:vector:testNativesJar \
     -Pgoldberry.skipNative=true -Pgoldberry.vector.required=true \
     -Pgoldberry.vector.libdir="$PWD/vector-natives" --no-daemon
 ```
+
+The full Java build runs formatting, static analysis, Javadoc and benchmark
+compilation. The classifier jobs run the suites that consume the artifacts.
+Keep the task lists in sync when adding a suite. The root build checks
+Maven Central first and Google's mirror second for project dependencies.
+[Repository checks](verification.md#project-dependency-repository-order) ·
+[Classifier checks](verification.md#snapshot-and-qodana-on-657fe56a)
 
 When a build includes the native, Camera and Showcase test tasks, Gradle runs
 them in that order. Their live tests may open the same host camera with

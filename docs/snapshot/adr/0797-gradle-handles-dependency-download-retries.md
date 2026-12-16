@@ -25,9 +25,15 @@ so the build fetches only the modules it uses.
 Give the HTML, Media and Vector workflows distinct job IDs. The Gradle
 action uses the job ID and matrix values to identify a runner's cached
 Gradle home. Two jobs with the same ID and matrix can restore the same
-entry and compete to save different sets of dependencies. The HTML
-classifier test, for example, does not use Vector's formatter.
+entry and compete to save different sets of dependencies. HTML verifies
+the packaged classifier. Media and Vector also exercise their decoders
+and SVG renderer respectively.
 [Gradle cache keys](https://github.com/gradle/actions/blob/v5/docs/setup-gradle.md#cache-keys)
+
+Run the full module checks in the Java build. Each classifier job runs
+the suites that consume its artifact. This keeps the formatter, PMD and
+SpotBugs downloads out of the classifier jobs while retaining their checks
+before publication.
 
 Declare Maven Central first and the
 [Google-hosted Maven Central mirror](https://docs.cloud.google.com/docs/buildpacks/java)
@@ -40,6 +46,8 @@ Central during metadata resolution. Both repositories use HTTPS.
 Per-command flags leave new workflows and local builds uncovered.
 Repeating a whole Gradle invocation can rerun failed tests and hide the
 original failure. A cache alone cannot cover a missing artifact.
+Repeating the full Java checks for each classifier multiplies requests
+for tools whose results are independent of the native library.
 
 ## Consequences
 
@@ -50,3 +58,6 @@ still fail after 105 seconds of backoff. The two retry settings are
 internal to Gradle. Repeat the [repository checks](../../verification.md#project-dependency-repository-order)
 when updating the wrapper.
 [Gradle resolution rules](https://docs.gradle.org/current/userguide/graph_resolution.html)
+
+Add any new native test suite to the corresponding classifier workflow
+and its [verification procedure](../../testing.md#14-native-layer).

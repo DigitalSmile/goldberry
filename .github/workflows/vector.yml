@@ -10,7 +10,7 @@
 # the Linux targets inside the manylinux_2_28 container that pins the glibc
 # floor, as media.yml does; macOS on the arm64 runner; Windows with MinGW-w64
 # from MSYS2's UCRT64 environment, the toolchain the media library shares.
-# macOS runs :optional:vector:check against its artifact on the build runner.
+# macOS verifies the downloaded classifier on the build runner.
 # `vector-test` does the same for Linux and Windows. A release requires the
 # `natives-<target>` classifier for all four targets (optional/vector/build.gradle).
 #
@@ -185,10 +185,12 @@ jobs:
         with: &classifier
           name: vector-natives-${{ matrix.target }}
           path: vector-natives
+      # The Java build owns formatting and static analysis. Run the SVG
+      # suite and verify the packaged library on each target.
       - name: Test :optional:vector against it
         if: runner.os == 'macOS'
         run: &verify >-
-          ./gradlew :optional:vector:check
+          ./gradlew :optional:vector:test :optional:vector:testNativesJar
           -Pgoldberry.skipNative=true -Pgoldberry.vector.required=true
           -Pgoldberry.vector.libdir="${{ github.workspace }}/vector-natives" --no-daemon
       - name: Keep JVM crash reports
@@ -228,8 +230,8 @@ jobs:
 
       # `required`, so a test that could not load the library fails rather than
       # skips: a verification job that skips is a green tick over nothing.
-      # `check` includes the natives-jar test, which packages this directory,
-      # and the robustness tests at their default rounds.
+      # testNativesJar packages this directory. The regular test suite
+      # includes the robustness tests at their default rounds.
       - name: Test :optional:vector against it
         run: *verify
 

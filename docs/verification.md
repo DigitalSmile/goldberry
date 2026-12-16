@@ -167,6 +167,73 @@ rewrites class files in place. The Showcase lane also loads the libraries
 and presents 300 frames during a resize in the GraalVM native image.
 [CI diagnostics](testing.md#windows-ci-diagnostics)
 
+### Snapshot and Qodana on 657fe56a
+
+The [Snapshot run](https://github.com/DigitalSmile/goldberry/actions/runs/49740545543)
+passed 31 jobs. Only [Linux x64 Media](https://github.com/DigitalSmile/goldberry/actions/runs/49740545543/job/153231068906)
+failed. Publication skipped. The log and public annotations show that
+Central returned HTTP 429 for `palantir-java-format` and its SPI JAR at
+2.103.0 during `:optional:media:spotlessJava`. The
+[repository fallback](#project-dependency-repository-order) cannot switch
+artifact hosts after metadata selection. Vector previously encountered
+[the same failure](#snapshot-and-nightly-on-43553e93).
+
+Media and Vector now run their [native suites](testing.md#14-native-layer)
+on each classifier. The full Java build still runs formatting, Javadoc,
+benchmark compilation and static analysis before publication.
+[Download policy](snapshot/adr/0797-gradle-handles-dependency-download-retries.md)
+
+The [Qodana run](https://github.com/DigitalSmile/goldberry/actions/runs/49740545469)
+reported seven new high-severity findings and 103 new moderate findings.
+The public annotations and SARIF agreed. The installer reports the
+finished file through the owner of the progress scope. Two small console
+helpers isolate the incubating Gradle APIs for colored output and the
+Unicode preference. The latter still checks the Gradle version first.
+The Plugin Portal checksum pattern explicitly requires two spaces.
+The inspection profile, severity thresholds and baseline are unchanged.
+
+Local verification used Linux x64, Temurin 25.0.5.1 and Gradle 9.9.3.
+
+- Verified the SHA-256 digests of the Linux x64 Media, Vector and core
+  archives from that run. In a private Gradle cache missing both affected
+  JARs, `:optional:media:spotlessJava --rerun --no-build-cache --offline`
+  failed on exactly those two downloads. Compared the original `check`
+  graphs with the new commands and parsed both workflows to verify that
+  the macOS, Linux and Windows steps use the same command per module.
+- Ran both [classifier commands](testing.md#14-native-layer) together
+  with task-scoped `--rerun`, `--offline` and `--no-build-cache` in
+  that same cache. Media passed 2,135 main tests, 1,369 without the GPU
+  module and both classifier tests. The two suites skipped 60 and 77
+  cases respectively. Vector passed 317 main tests and both classifier
+  tests. Its sanitizer-only case skipped. The first Media GPU run had no
+  device. Ran [offscreen lavapipe](#media-gpu-parity-on-linux) with
+  the downloaded core and Media libraries and GPU support required.
+  All 19 tests passed.
+- With a complete private cache, ran `./gradlew --offline
+  -Pgoldberry.skipNative=true :build-logic:test --rerun
+  :native:gradle-plugin:test --rerun :native:gradle-plugin:check
+  :native:gradle-plugin:validatePlugins :native:gradle-plugin:javadoc
+  :native:gradle-plugin:jar :optional:media:spotlessCheck
+  :optional:vector:spotlessCheck checkLicenses checkMarkdown
+  :native:libgoldberry:checkPinnedRefs`. All checks passed. 485
+  build-logic tests and 223 plugin tests passed. The same 17 optional
+  cases skipped as in [guest planning](#managed-guest-planning).
+- Loaded the plugin JAR in a standalone Groovy build and replayed one
+  progress event with `goldberryReplayBuild --build-id=<UUID>
+  --console=colored --configuration-cache`. Gradle 9.2.0 rendered ASCII.
+  Gradle 9.9.3 rendered ASCII with `--console-unicode=disable`, then
+  rendered Unicode with `--console-unicode=enable` on cache reuse.
+- Ran the [Qodana reproduction](testing.md#reproduce-a-hosted-run-locally)
+  with `jetbrains/qodana-jvm-community:2026.3`, `--air-gapped` and the
+  tracked baseline. The first import stalled downloading the Wrapper.
+  Mounted a private cache at `/data/cache` with the Gradle distribution
+  and dependencies under `gradle/`. The scan passed. Both reports used
+  build `263.8789`, 86 modules and 77 source folders. The local report
+  includes guest planning. It had zero new high or critical findings,
+  118 new moderate findings and 192 unchanged moderate findings.
+- **Open.** Verify the next hosted Snapshot and Qodana runs, including
+  the other classifier platforms and the downstream publication job.
+
 ### Project dependency repository order
 
 On 2026-12-15, exercised Gradle 9.9.3 with Temurin 25 and two loopback

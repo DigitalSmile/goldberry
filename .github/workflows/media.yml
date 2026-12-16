@@ -199,10 +199,13 @@ jobs:
         with: &classifier
           name: media-natives-${{ matrix.target }}
           path: media-natives
+      # The Java build owns formatting and static analysis. Exercise every
+      # Media test suite that consumes the classifier on each target.
       - name: Test :optional:media against it
         if: runner.os == 'macOS'
         run: &verify >-
-          ./gradlew :optional:media:check
+          ./gradlew :optional:media:test :optional:media:testWithoutGpu
+          :optional:media:testNativesJar :optional:media:gpuTest
           -Pgoldberry.skipNative=true -Pgoldberry.media.required=true
           -Pgoldberry.media.libdir="${{ github.workspace }}/media-natives"
           -Pgoldberry.platform.required=true --no-daemon
@@ -248,7 +251,7 @@ jobs:
 
       # `required`, so a test that could not load the library fails rather than
       # skips: a verification job that skips is a green tick over nothing.
-      # `check` includes the natives-jar test, which packages this directory.
+      # testNativesJar packages this directory and loads the resulting classifier.
       #
       # Each job requires its own system's decoders too: VideoToolbox and
       # AudioToolbox on macOS, GStreamer on Linux, Media Foundation on Windows.

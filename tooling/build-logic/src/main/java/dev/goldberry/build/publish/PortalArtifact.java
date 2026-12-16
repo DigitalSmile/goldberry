@@ -24,7 +24,7 @@ public final class PortalArtifact {
     private static final String PLUGINS = "META-INF/gradle-plugins/";
     private static final String DESCRIPTOR = PLUGINS + "dev.goldberry.application.properties";
     private static final String ROOT = "dev/goldberry/gradle/";
-    private static final Pattern PIN = Pattern.compile("[0-9a-f]{64}  (.+)");
+    private static final Pattern PIN = Pattern.compile("[0-9a-f]{64} {2}(.+)");
 
     private PortalArtifact() {}
 

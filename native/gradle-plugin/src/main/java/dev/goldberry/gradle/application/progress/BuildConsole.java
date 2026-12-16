@@ -31,9 +31,14 @@ class BuildConsole {
     /// Resolve the client's current mode when the stream opens, including on configuration cache reuse.
     @Inject
     public BuildConsole(LoggingConfiguration logging) {
-        this(logging.getConsoleOutput(), logging.getLogLevel(), System.getenv("NO_COLOR") == null,
-                GradleVersion.current().getBaseVersion().compareTo(GradleVersion.version("9.6")) >= 0
-                        && logging.getConsoleUnicodeSupport() != ConsoleUnicodeSupport.Disable);
+        this(logging.getConsoleOutput(), logging.getLogLevel(), System.getenv("NO_COLOR") == null, unicode(logging));
+    }
+
+    // Gradle exposes the client's Unicode preference only through this incubating API from 9.6.
+    @SuppressWarnings("UnstableApiUsage")
+    private static boolean unicode(LoggingConfiguration logging) {
+        return GradleVersion.current().getBaseVersion().compareTo(GradleVersion.version("9.6")) >= 0
+                && logging.getConsoleUnicodeSupport() != ConsoleUnicodeSupport.Disable;
     }
 
     static BuildConsole plain() {
@@ -41,14 +46,19 @@ class BuildConsole {
     }
 
     BuildConsole(ConsoleOutput mode, LogLevel level, boolean color, boolean unicode) {
-        // The daemon cannot tell whether the client attached an interactive terminal in auto mode.
-        rich = switch (mode) {
-            case Rich, Verbose, Colored -> true;
-            default -> false;
-        };
+        rich = decorated(mode);
         this.unicode = unicode;
         this.color = color;
         verbose = level == LogLevel.INFO || level == LogLevel.DEBUG;
+    }
+
+    // Colored is still incubating. Auto gives the daemon no information about the client's terminal.
+    @SuppressWarnings("UnstableApiUsage")
+    private static boolean decorated(ConsoleOutput mode) {
+        return switch (mode) {
+            case Rich, Verbose, Colored -> true;
+            default -> false;
+        };
     }
 
     void event(String target, Map<?, ?> event, Consumer<String> output) {

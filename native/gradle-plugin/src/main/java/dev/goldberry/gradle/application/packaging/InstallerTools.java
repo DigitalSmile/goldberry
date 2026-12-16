@@ -46,6 +46,13 @@ record InstallerTools(ExecOperations processes, BuildProgress progress) {
         });
     }
 
+    /// Completes the owning report with the final package after all checks and cleanup.
+    void artifact(Path file) throws IOException {
+        if (progress != null) {
+            progress.artifact(file);
+        }
+    }
+
     void run(String executable, Object... arguments) throws IOException {
         run(Map.of(), executable, arguments);
     }

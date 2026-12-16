@@ -55,6 +55,18 @@ class InstallerProgressTest {
     }
 
     @Test
+    void reportsTheFinishedArtifactOnceWhenTheInstallerScopeCloses() throws IOException {
+        var progress = new BuildProgress(root, "linux-x64", ":nativePackageDeb",
+                Logging.getLogger(getClass()), BuildProgress.Step.PACKAGE);
+        var file = Files.writeString(root.resolve("counter.deb"), "deb");
+        InstallerTools.report(simulatedProcesses(), progress, tools -> tools.artifact(file));
+        var events = Files.readString(progress.logFile().resolveSibling("events.jsonl"));
+        assertEquals(1, events.lines().filter(line -> line.contains("\"status\":\"success\"")).count());
+        assertTrue(events.contains("\"artifactBytes\":3"));
+        assertFalse(events.contains("\"status\":\"failed\""));
+    }
+
+    @Test
     void cancellationStopsSigningAndItsParentOnce() throws IOException {
         for (var tool : List.of("interrupted", "terminated")) {
             var progress = new BuildProgress(root, "windows-x64", ":nativePackageMsi",

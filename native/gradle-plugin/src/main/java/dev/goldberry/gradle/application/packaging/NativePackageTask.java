@@ -134,7 +134,7 @@ public abstract class NativePackageTask extends DefaultTask implements Reporting
                     }
                     return name;
                 });
-                tools.progress().artifact(artifact);
+                tools.artifact(artifact);
             });
         }
     }
@@ -171,7 +171,7 @@ public abstract class NativePackageTask extends DefaultTask implements Reporting
                 } finally {
                     ArchiveFiles.removeOutput(work);
                 }
-                tools.progress().artifact(file);
+                tools.artifact(file);
             });
         }
     }

@@ -63,8 +63,9 @@ class PublishWorkflowsTest {
     }
 
     @ParameterizedTest(name = "{0} verifies its macOS classifier on the build runner")
-    @CsvSource({"html, testNativesJar", "vector, check", "media, check"})
-    void macClassifierUsesTheBuildRunner(String module, String task) {
+    @CsvSource({"html, testNativesJar", "vector, test testNativesJar",
+            "media, test testWithoutGpu testNativesJar gpuTest"})
+    void macClassifierUsesTheBuildRunner(String module, String tasks) {
         var jobs = Repository.workflow(module + ".yml").split("\n  " + module + "-test:\n", 2);
         assertEquals(2, jobs.length);
         var build = jobs[0];
@@ -77,8 +78,13 @@ class PublishWorkflowsTest {
         var artifact = "name: " + module + "-natives-${{ matrix.target }}";
         var upload = build.indexOf(artifact);
         var download = build.indexOf("uses: actions/download-artifact");
-        var verify = build.indexOf("./gradlew :optional:" + module + ":" + task);
+        var verify = build.indexOf("./gradlew :optional:" + module + ":");
         assertTrue(upload >= 0 && upload < download && download < verify);
+        var command = build.substring(verify, build.indexOf("--no-daemon", verify)).replaceAll("\\s+", " ");
+        var prefix = " :optional:" + module + ":";
+        assertTrue(command.startsWith("./gradlew" + prefix + tasks.replace(" ", prefix)
+                + " -Pgoldberry.skipNative=true "), command);
+        assertFalse(command.contains(prefix + "check"));
         assertTrue(build.substring(upload, download)
                 .contains("overwrite: ${{ runner.os == 'macOS' && github.run_attempt != '1' }}"));
         assertTrue(build.substring(download, verify).contains(artifact));
@@ -89,13 +95,21 @@ class PublishWorkflowsTest {
         assertFalse(tests.contains("target: macos-aarch64"));
         assertTrue(tests.contains("needs: " + module + "-natives"));
         assertTrue(tests.contains("run: *verify"));
+        if (!module.equals("html")) {
+            assertTrue(command.contains("-Pgoldberry." + module + ".required=true"));
+        }
         if (module.equals("media")) {
-            assertTrue(build.contains("-Pgoldberry.media.required=true"));
-            assertTrue(build.contains("-Pgoldberry.platform.required=true"));
+            assertTrue(command.contains("-Pgoldberry.platform.required=true"));
         }
         for (var target : new String[]{"linux-x64", "linux-aarch64", "windows-x64"}) {
             assertTrue(tests.contains("target: " + target), target);
         }
+    }
+
+    @Test
+    void javaBuildStillRunsAllModuleChecksIncludingFormatting() {
+        assertTrue(Repository.workflow("linux.yml").contains(
+                "run: ./gradlew build checkLicenses checkMarkdown -Pgoldberry.skipNative=true --no-daemon"));
     }
 
     @Test

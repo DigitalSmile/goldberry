@@ -98,7 +98,9 @@ class PortalArtifactTest {
         var valid = pins(RELEASE);
         return List.of(valid.substring(valid.indexOf('\n') + 1), valid + valid, pins("2026.4"),
                 valid.replace("windows-x64-dynamic", "windows-x64-static"), "z" + valid.substring(1),
-                valid.substring(1), valid.replace("  goldberry", "  ../goldberry"));
+                valid.substring(1), valid.replace("  goldberry", "  ../goldberry"),
+                valid.replace("  goldberry", " goldberry"), valid.replace("  goldberry", "   goldberry"),
+                valid.replace("  goldberry", "\t\tgoldberry"));
     }
 
     private static String pins(String version) {
