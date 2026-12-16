@@ -1595,6 +1595,40 @@ decoded checksum assertions. A skipped row leaves the hardware check open.
 | T-25 | Exercise native spelling on Windows and macOS. [Spelling procedure](#native-spelling-checks) |
 | T-30 | Exercise in-place composition on Metal and Direct3D 12. [GPU checks](#gpu) |
 
+### Scaled pointer input
+
+Reproduced [#5](https://github.com/DigitalSmile/goldberry/issues/5) on
+2026-12-16 with JDK 25, Linux x64, Xvfb, X11 and CPU rendering. The
+2026.3 Showcase with SDL 3.4.18 opened Values when clicking Buttons at
+125%. At 100% the same control worked. The 2026.4 snapshot with SDL
+3.4.22 reproduced all three selections from the recording.
+
+Set `SDL_VIDEO_DRIVER=x11`, `SDL_VIDEO_X11_SCALING_FACTOR=1.25` and
+`-Dgoldberry.gpu=off` for the installed Showcase. Use a 2560 × 990
+client area and send window-relative clicks with `xdotool`.
+
+| Target | Position in pixels | Before | After |
+|---|---|---|---|
+| Home → Choices | 875, 568 | Rich input | Choices |
+| Sidebar → Buttons | 108, 495 | Values | Buttons |
+| Sidebar → Design system | 125, 404 | Buttons | Design system |
+
+All ten clicks passed after the fix. The other checks covered sidebar
+Choices at 125% and all three sidebar targets at 100% and 150%.
+
+With `-Pgoldberry.skipNative=true -Dgoldberry.native.library=<libgoldberry.so>`
+and the snapshot library, `./gradlew --offline :core:test --rerun
+:core:spotlessJavaCheck :core:pmdMain` passed under Xvfb. Of 6,410 tests,
+6,407 passed and three required popup support. All three passed separately
+with `SDL_VIDEO_DRIVER=x11` and `:core:test --tests '*.Sdl3PopupTest.real*'
+--tests '*.Sdl3PopupTest.popupIsSeeThroughOnX11'`.
+The 488 tests in `:build-logic:test` passed, as did `checkMarkdown`,
+`:core:spotlessCheck`, `:core:pmdMain` and `:core:javadoc`.
+
+Open on Windows 11 with Direct3D 12. Set display scale to 125% before
+launch, maximize Showcase and check that hover and click select the same
+row. Repeat after moving between displays with different scales.
+
 ### Native drag-out checks
 
 On X11, Wayland, Windows and macOS, use the Showcase Input screen to drag a

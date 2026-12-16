@@ -392,6 +392,12 @@ records its original fragments and destinations.
     uses the same `ToolLookup` as the MSVC check to name the first available
     alternative. This keeps `Optional<Path>` in Java, where Gradle's implicit
     import of the `Optional` task annotation cannot mask the diagnostic.
+68. Once accepted, move [ADR-0814](adr/0814-pointer-positions-use-the-frame-coordinate-system.md)
+    to `book/src/adr/` under **Windows and desktop integration** and update
+    its link to ADR-0211. Add the following to
+    [Logical pixels](../../book/src/layout/index.md#logical-pixels).
+    Pointer and drop positions use the same logical pixels as layout.
+    Use them directly when comparing a position with a widget's bounds.
 
 When staging a new widget, include its guide heading, catalogue row and a
 working example. Place upgrade steps in `changelog-breaking-changes.md`.

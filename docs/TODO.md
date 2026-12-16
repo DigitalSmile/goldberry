@@ -108,6 +108,10 @@ integration is on hold.
 
 ## Answered
 
+- **[Mouse clicks on scaled displays (#5)](https://github.com/DigitalSmile/goldberry/issues/5).**
+  Reconcile the SDL window coordinates before converting them for hit testing.
+  [Verification](verification.md#scaled-pointer-input)
+
 - **[Qodana import on PR #7](https://github.com/DigitalSmile/goldberry/pull/7).**
   Apply the Maven Central fallback to the included build and root plugin
   classpath. [Verification](verification.md#project-dependency-repository-order)

@@ -288,16 +288,14 @@ class Sdl3EventPathTest {
     }
 
     @Test
-    @DisplayName("a pointer inside its window is reported exactly as it arrived")
+    @DisplayName("a pointer inside a 1× window is reported exactly as it arrived")
     void coordinatesInsideTheWindowAreTakenAsGiven() {
         withBackend((backend, window) -> {
             var events = pump(backend, sink -> push(buffer -> buffer.writeMouseMotion(id(window), 100f, 80f)));
 
             var moved = only(events, BackendEvent.PointerMoved.class);
-            // The ordinary path, and the one the popup-pointer reconciliation must
-            // not touch: every event on every platform other than a macOS popup comes
-            // through here, so a correction that fired for one of these would
-            // move the pointer on all three.
+            // The dummy driver has one window unit per logical pixel. An
+            // in-bounds event needs no correction from the desktop.
             assertEquals(100f, moved.x());
             assertEquals(80f, moved.y());
         });

@@ -16,6 +16,10 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import dev.goldberry.render.backend.sdl3.composite.Composition;
 import dev.goldberry.render.backend.sdl3.pacing.FramePacer;
+import dev.goldberry.render.model.DisplayScale;
+import dev.goldberry.render.model.LogicalPoint;
+import dev.goldberry.render.model.LogicalSize;
+import dev.goldberry.render.model.PhysicalSize;
 
 /// The macOS first-thread diagnosis, and the pump's arithmetic.
 ///
@@ -25,6 +29,52 @@ import dev.goldberry.render.backend.sdl3.pacing.FramePacer;
 /// long to block, which a test that actually blocked could only measure with a
 /// stopwatch. So both are separated from what they read, and this pins them.
 class Sdl3BackendTest {
+
+    @ParameterizedTest
+    @CsvSource({"875, 568, 700, 454.4", "108, 495, 86.4, 396", "125, 404, 100, 323.2", "-10, 995, -8, 796"})
+    @DisplayName("at 125% a Windows pointer reaches the painted point, including during a drag outside")
+    void windowsPointer(float x, float y, float expectedX, float expectedY) {
+        var point = Sdl3Backend.logicalPointer(
+                LogicalSize.of(2560, 990), PhysicalSize.of(2560, 990), new DisplayScale(1.25f), x, y);
+        assertEquals(LogicalPoint.of(expectedX, expectedY), point);
+    }
+
+    @Test
+    @DisplayName("resizing keeps a pixel on the same side of a shared control edge")
+    void exactBoundary() {
+        var point = Sdl3Backend.logicalPointer(
+                LogicalSize.of(702, 703), PhysicalSize.of(702, 703), new DisplayScale(1.25f), 75, 75);
+        assertEquals(LogicalPoint.of(60, 60), point);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"800, 600, 1", "1000, 750, 1.25", "1600, 1200, 2"})
+    @DisplayName("an SDL window already in logical units keeps fractional pointer positions")
+    void pointerAlreadyInPoints(int width, int height, float scale) {
+        var point = Sdl3Backend.logicalPointer(
+                LogicalSize.of(800, 600), PhysicalSize.of(width, height), new DisplayScale(scale), 71.5f, 80.25f);
+        assertEquals(LogicalPoint.of(71.5f, 80.25f), point);
+    }
+
+    @Test
+    @DisplayName("each axis reaches the frame edge when the backing store rounds to whole pixels")
+    void fractionalFrameEdge() {
+        var pixels = PhysicalSize.of(1001, 753);
+        var scale = new DisplayScale(1.25f);
+        var point = Sdl3Backend.logicalPointer(LogicalSize.of(801, 602), pixels, scale, 801, 602);
+        assertEquals(scale.toLogical(pixels.width()), point.x());
+        assertEquals(scale.toLogical(pixels.height()), point.y());
+    }
+
+    @Test
+    @DisplayName("an empty window or buffer preserves the reported pointer coordinates")
+    void noDrawableExtent() {
+        var point = LogicalPoint.of(12, 34);
+        var scale = new DisplayScale(1.5f);
+        assertEquals(
+                point, Sdl3Backend.logicalPointer(LogicalSize.of(0, 600), PhysicalSize.of(800, 600), scale, 12, 34));
+        assertEquals(point, Sdl3Backend.logicalPointer(LogicalSize.of(800, 600), PhysicalSize.of(0, 0), scale, 12, 34));
+    }
 
     @ParameterizedTest
     @CsvSource({
