@@ -108,6 +108,14 @@ integration is on hold.
 
 ## Answered
 
+- **[Qodana import on PR #7](https://github.com/DigitalSmile/goldberry/pull/7).**
+  Apply the Maven Central fallback to the included build and root plugin
+  classpath. [Verification](verification.md#project-dependency-repository-order)
+
+- **[Missing MSVC diagnostic (#6)](https://github.com/DigitalSmile/goldberry/issues/6).**
+  Keep compiler lookup in Java so Gradle can report a missing `cl` even
+  when no other compiler is installed. [Verification](verification.md#missing-msvc-diagnostic)
+
 - **Snapshot and Qodana on `657fe56a`.** Keep formatter downloads out
   of native classifier tests, isolate version-sensitive Gradle console
   options, report installer artifacts through their owner and check

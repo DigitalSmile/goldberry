@@ -23,7 +23,7 @@ decisions.
   high-severity findings. Media and Vector classifier jobs now run their
   native suites directly. The Java build retains the full static checks.
   Both Linux x64 classifier suites and the pinned Qodana scan passed locally.
-  [Project dependencies](verification.md#project-dependency-repository-order)
+  [Project and plugin dependencies](verification.md#project-dependency-repository-order)
   use Maven Central first and Google's mirror second. Hosted verification and the
   [release rehearsal](verification.md#december-13-ci-and-release-rehearsal)
   remain open.
@@ -77,3 +77,6 @@ The Linux artifacts use the manylinux 2.28 glibc floor.
 | `linux-aarch64` | Ubuntu 24.04 ARM with `manylinux_2_28_aarch64` | `libgoldberry.so` |
 | `macos-aarch64` | macOS 15, with macOS 14 as the deployment floor | `libgoldberry.dylib` |
 | `windows-x64` | Windows Server 2022 with MSVC | `goldberry.dll` |
+
+On Windows, [`checkToolchain`](verification.md#missing-msvc-diagnostic) explains
+how to make `cl` available and names the first alternative compiler it finds.

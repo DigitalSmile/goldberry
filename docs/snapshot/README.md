@@ -387,6 +387,11 @@ records its original fragments and destinations.
     Adjust its working-note links. Include
     [guest planning](goldberry-gradle-plugin.md#check-a-managed-guest-plan)
     in step 36. Update the plugin README link to the promoted guide.
+67. Append to item 8 of [ADR-0338](../../book/src/adr/0338-a-red-run-says-why-in-public.md)
+    when merging the native build notes from step 6. `WindowsToolchain`
+    uses the same `ToolLookup` as the MSVC check to name the first available
+    alternative. This keeps `Optional<Path>` in Java, where Gradle's implicit
+    import of the `Optional` task annotation cannot mask the diagnostic.
 
 When staging a new widget, include its guide heading, catalogue row and a
 working example. Place upgrade steps in `changelog-breaking-changes.md`.

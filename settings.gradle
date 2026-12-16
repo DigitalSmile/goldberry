@@ -3,8 +3,15 @@ pluginManagement {
         name = 'build-logic'
     }
     repositories {
+        // The root resolves the included plugins' runtime dependencies here.
+        mavenCentral {
+            allowInsecureContinueWhenDisabled.set(true)
+        }
+        maven {
+            name = 'GoogleMavenCentralMirror'
+            url = uri('https://maven-central.storage-download.googleapis.com/maven2/')
+        }
         gradlePluginPortal()
-        mavenCentral()
     }
 }
 

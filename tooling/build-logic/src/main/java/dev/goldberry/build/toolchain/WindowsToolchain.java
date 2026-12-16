@@ -2,7 +2,6 @@ package dev.goldberry.build.toolchain;
 
 import java.nio.file.Path;
 import java.util.List;
-import java.util.Optional;
 
 /**
  * What a Windows machine needs before {@code :native:libgoldberry:cmakeBuild} may run: MSVC,
@@ -59,15 +58,10 @@ public final class WindowsToolchain {
         return List.of("-DCMAKE_C_COMPILER=" + path, "-DCMAKE_CXX_COMPILER=" + path);
     }
 
-    /**
-     * The message for a Windows machine on which {@code cl} could not be found.
-     *
-     * @param otherCompiler the compiler CMake would otherwise have picked, when
-     *                      one was found, so the message can say what the build
-     *                      would have quietly done instead
-     * @return the message, ready for a {@code GradleException}
-     */
-    public static String missingCompilerMessage(Optional<Path> otherCompiler) {
+    /// Explains how to make `cl` available and names the first alternative
+    /// compiler found by the same lookup that checked for MSVC.
+    public static String missingCompilerMessage(ToolLookup tools) {
+        var otherCompiler = tools.find("cc").or(() -> tools.find("gcc")).or(() -> tools.find("clang"));
         var message = new StringBuilder()
                 .append("libgoldberry on Windows is built with MSVC, and `")
                 .append(COMPILER)

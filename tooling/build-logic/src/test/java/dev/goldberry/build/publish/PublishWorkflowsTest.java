@@ -112,14 +112,24 @@ class PublishWorkflowsTest {
                 "run: ./gradlew build checkLicenses checkMarkdown -Pgoldberry.skipNative=true --no-daemon"));
     }
 
-    @Test
-    void projectDependenciesUseCentralBeforeTheGoogleMirror() {
-        var settings = Repository.read("settings.gradle");
-        var dependencies = settings.substring(settings.indexOf("dependencyResolutionManagement"));
+    @ParameterizedTest
+    @CsvSource({
+        "settings.gradle, dependencyResolutionManagement, false",
+        "settings.gradle, pluginManagement, true",
+        "tooling/build-logic/settings.gradle, dependencyResolutionManagement, true"
+    })
+    void repositoriesTryCentralThenItsMirrorBeforeThePluginPortal(String path, String block, boolean usesPortal) {
+        var settings = Repository.read(path);
+        var start = settings.indexOf(block + " {");
+        var dependencies = settings.substring(start, settings.indexOf("\n}", start));
         var central = dependencies.indexOf("mavenCentral {");
         var fallback = dependencies.indexOf("allowInsecureContinueWhenDisabled.set(true)");
         var mirror = dependencies.indexOf("https://maven-central.storage-download.googleapis.com/maven2/");
         assertTrue(central >= 0 && central < fallback && fallback < mirror);
+        if (usesPortal) {
+            assertTrue(dependencies.indexOf("gradlePluginPortal()") > mirror,
+                    "The Plugin Portal redirects Central modules to the same rate-limited endpoint");
+        }
         assertFalse(dependencies.contains("goldberry.centralMirror"));
         assertFalse(Repository.workflow("vector.yml").contains("goldberry.centralMirror"));
     }

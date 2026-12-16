@@ -4,7 +4,10 @@ import dev.goldberry.build.repository.Repository;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
@@ -34,11 +37,25 @@ class WindowsToolchainTest {
     @DisplayName("the message for a missing cl")
     class MissingCompiler {
 
+        @TempDir
+        Path bin;
+
+        // Override even absent tools so a compiler installed on the host cannot leak into the test.
+        private final ToolLookup tools = new ToolLookup("", "Windows", "",
+                name -> Optional.of(bin.resolve(name + ".exe").toString()));
+
+        private Path install(String name) throws IOException {
+            var file = Files.createFile(bin.resolve(name + ".exe"));
+            assertTrue(Files.isExecutable(file) || file.toFile().setExecutable(true), file.toString());
+            return file;
+        }
+
         @Test
         @DisplayName("says how to get one, on a machine and in CI")
         void namesTheRemedies() {
-            var message = WindowsToolchain.missingCompilerMessage(Optional.empty());
+            var message = WindowsToolchain.missingCompilerMessage(tools);
             assertAll(
+                    () -> assertTrue(message.contains("MSVC, and `cl` is not on the PATH"), message),
                     () -> assertTrue(message.contains("Native Tools Command Prompt"), message),
                     () -> assertTrue(message.contains("vcvars64.bat"), message),
                     () -> assertTrue(message.contains(WindowsToolchain.CI_SETUP_ACTION), message),
@@ -47,12 +64,23 @@ class WindowsToolchainTest {
 
         @Test
         @DisplayName("names the compiler CMake would have taken instead, and why that is worse")
-        void namesTheStandIn() {
-            var message = WindowsToolchain.missingCompilerMessage(Optional.of(Path.of("C:\\mingw64\\bin\\cc.exe")));
+        void namesTheStandIn() throws IOException {
+            var clang = install("clang");
+            var message = WindowsToolchain.missingCompilerMessage(tools);
             assertAll(
-                    () -> assertTrue(message.contains("Found instead: C:\\mingw64\\bin\\cc.exe"), message),
+                    () -> assertTrue(message.contains("Found instead: " + clang), message),
                     () -> assertTrue(message.contains("libgoldberry.dll"), message),
                     () -> assertTrue(message.contains("goldberry.dll"), message));
+        }
+
+        @Test
+        @DisplayName("prefers cc to gcc and gcc to clang")
+        void namesOnlyTheFirstCompiler() throws IOException {
+            install("clang");
+            var gcc = install("gcc");
+            assertTrue(WindowsToolchain.missingCompilerMessage(tools).contains("Found instead: " + gcc));
+            var cc = install("cc");
+            assertTrue(WindowsToolchain.missingCompilerMessage(tools).contains("Found instead: " + cc));
         }
     }
 

@@ -167,6 +167,29 @@ rewrites class files in place. The Showcase lane also loads the libraries
 and presents 300 frames during a resize in the GraalVM native image.
 [CI diagnostics](testing.md#windows-ci-diagnostics)
 
+### Missing MSVC diagnostic
+
+On December 16, 2026, a temporary copy of `native/libgoldberry/build.gradle`
+using `NativeTarget.byId('windows-x64')` in place of `NativeTarget.host()`
+reproduced [#6](https://github.com/DigitalSmile/goldberry/issues/6) at
+`b8e0539d` with and without `cc`. After the fix, the task gave MSVC setup
+instructions, named the first available override in `cc`, `gcc`, `clang`
+order and passed when `cl` resolved.
+
+Linux x64, JDK 25 and Gradle 9.9.3 passed 486 tests without skips and both
+checks below. The host check initially lacked PipeWire headers. The rerun
+used `PKG_CONFIG_PATH` with unpacked `libpipewire-0.3-dev` and `libspa-0.2-dev`.
+
+```sh
+./gradlew :build-logic:test :native:libgoldberry:checkToolchain checkMarkdown \
+    -Pgoldberry.skipNative=true --offline
+```
+
+Open on Windows with CMake and Ninja installed. Run
+`./gradlew :native:libgoldberry:checkToolchain -Pgoldberry.cl=C:/missing/cl.exe`
+in Git Bash. Expect failure with the Native Tools Command Prompt and
+`vcvars64.bat` instructions, plus `Found instead` only for an available alternative.
+
 ### Snapshot and Qodana on 657fe56a
 
 The [Snapshot run](https://github.com/DigitalSmile/goldberry/actions/runs/49740545543)
@@ -235,6 +258,25 @@ Local verification used Linux x64, Temurin 25.0.5.1 and Gradle 9.9.3.
   the other classifier platforms and the downstream publication job.
 
 ### Project dependency repository order
+
+On 2026-12-16, the [Qodana job](https://github.com/DigitalSmile/goldberry/actions/runs/49751377734/job/153263377205)
+on `3e1836b3` and its [rerun](https://github.com/DigitalSmile/goldberry/actions/runs/49751377734/job/153266188262)
+failed during Gradle import.
+The Plugin Portal redirected the Maven Publish plugin and JaCoCo POM
+requests to Central, which returned HTTP 429. Neither run reached inspection.
+
+On Linux x64 with JDK 25 and Gradle 9.9.3, the included build failed the
+new repository order test before the fix. With the updated settings, three
+loopback repositories returned 429 from Central, served both fixture POMs
+and JARs from the mirror, and served a Portal-only fixture from the Portal.
+A separate composite build confirmed that the root plugin classpath needs
+the same fallback after the included build compiles.
+
+`./gradlew --offline -Pgoldberry.skipNative=true :build-logic:test --rerun
+checkMarkdown :native:libgoldberry:checkPinnedRefs checkLicenses` passed all
+488 tests without skips and all three checks. The disconnected scanner
+required a Cloud API version check at startup. Verify the scan in the
+[PR checks](https://github.com/DigitalSmile/goldberry/pull/7/checks).
 
 On 2026-12-15, exercised Gradle 9.9.3 with Temurin 25 and two loopback
 Maven repositories in an isolated build. The root build now declares
