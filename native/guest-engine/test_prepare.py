@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from prepare import MANIFEST, checkout, git, prepare, read_config
+from prepare import MANIFEST, check, checkout, git, prepare, read_config
 
 
 def commit(directory, *paths):
@@ -53,6 +53,7 @@ class SourceTest(unittest.TestCase):
         source = self.root / "upstream"
         wraps = source / "subprojects"
         wraps.mkdir(parents=True)
+        (wraps / ".gitignore").write_text("dtc/\nkeycodemapdb/\n")
         git(source, "init", "--quiet", "--object-format=sha1")
         for name in ("dtc", "keycodemapdb"):
             project = wraps / name
@@ -65,7 +66,7 @@ class SourceTest(unittest.TestCase):
             (wraps / f"{name}.wrap").write_text(f"[wrap-git]\nrevision = {revision}\n")
         build = source / "meson.build"
         build.write_text("original\n")
-        base = commit(source, "meson.build", "subprojects/*.wrap")
+        base = commit(source, "meson.build", "subprojects/*.wrap", "subprojects/.gitignore")
         build.write_text("shared\n")
         patch = self.root / "port.patch"
         patch.write_text(git(source, "diff") + "\n")
@@ -76,11 +77,23 @@ class SourceTest(unittest.TestCase):
         manifest.write_text(f"[reims]\nrevision = {base}\n[port]\npatch = port.patch\ntree = {tree}\n")
 
         prepare(self.destination, source, manifest)
+        check(self.destination, manifest)
         self.assertEqual(base, git(self.destination, "rev-parse", "HEAD"))
         self.assertEqual("shared\n", (self.destination / "meson.build").read_text())
         self.assertEqual("uncommitted", build.read_text())
         for name in ("dtc", "keycodemapdb"):
             self.assertEqual(name, (self.destination / "subprojects" / name / "data").read_text())
+
+        dependency = self.destination / "subprojects" / "dtc"
+        (dependency / "data").write_text("edited")
+        with self.assertRaisesRegex(ValueError, "dtc differs"):
+            check(self.destination, manifest)
+        commit(dependency, "data")
+        with self.assertRaisesRegex(ValueError, "Expected commit"):
+            check(self.destination, manifest)
+        (self.destination / "meson.build").write_text("edited")
+        with self.assertRaisesRegex(ValueError, "Source tree"):
+            check(self.destination, manifest)
 
         patch.write_text(patch.read_text().replace("+shared", "+changed"))
         with self.assertRaisesRegex(ValueError, "Patched tree"):

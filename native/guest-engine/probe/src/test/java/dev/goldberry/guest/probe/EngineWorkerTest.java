@@ -1,102 +1,77 @@
 package dev.goldberry.guest.probe;
 
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.TimeUnit;
 
-/// Exercises the disposable process boundary. The parent never loads an engine.
+import dev.goldberry.guest.probe.ffm.SharedEngine;
+
+/// Exercises development launches and the C fixture without including them in the app image.
 final class EngineWorkerTest {
     private EngineWorkerTest() {}
 
-    public static void main(String[] args) throws Exception {
-        try (var returning = start(".", "fixture", "two words", "", "λ");
-                var exiting = start(".", "fixture", "two words", "", "exit")) {
+    public static void main(String[] args) throws Throwable {
+        if (args.length > 0 && args[0].equals("fixture")) {
+            if (System.getenv("_JPACKAGE_LAUNCHER") != null) {
+                throw new AssertionError("A new child must read its own launcher configuration");
+            }
+            System.exit(SharedEngine.run(Path.of("."), args));
+        }
+        var fixture = checks(EngineWorkerTest.class);
+        try (var returning = fixture.start("fixture", "two words", "", "λ");
+                var exiting = fixture.start("fixture", "two words", "", "exit")) {
             returning.expectExit(23);
             exiting.expectExit(24);
         }
-        System.out.println("C argv, return and exit passed");
-        if (args.length == 0) {
-            return;
-        }
-        for (String tool : List.of("qemu-img", "qemu-system-x86_64", "qemu-system-aarch64")) {
-            try (var worker = start(args[0], tool, "--version")) {
-                var version = new String(worker.process().getInputStream().readAllBytes(), StandardCharsets.UTF_8);
-                worker.expectExit(0);
-                var prefix = tool.equals("qemu-img") ? "qemu-img version " : "QEMU emulator version ";
-                if (!version.startsWith(prefix)) {
-                    throw new AssertionError(tool + " returned an unexpected banner: " + version);
-                }
-                System.out.println(tool + " " + version.substring(prefix.length()).lines().findFirst().orElseThrow());
+        profiles();
+        System.out.println("C argv, return, exit and profile checks passed");
+        if (args.length != 0) {
+            var checks = checks(EngineWorker.class);
+            checks.versions();
+            checks.boot("pc-tcg");
+            if (args[0].equals("both")) {
+                checks.boot("arm-tcg");
             }
-        }
-        try (var first = boot(args[0], args[1])) {
-            first.expect('R');
-            first.shutdown('A');
-        }
-        try (var restarted = boot(args[0], args[1]); var peer = boot(args[0], args[1])) {
-            restarted.expect('R');
-            peer.expect('R');
-            // Both guests are waiting for input. One must survive the other's exit.
-            restarted.shutdown('B');
-            peer.shutdown('C');
-        }
-        System.out.println("PC boot, ACPI shutdown, fresh restart and concurrent workers passed");
-        if (args.length == 3) {
-            try (var arm = start(args[0], "qemu-system-aarch64", "-machine", "virt,accel=tcg",
-                    "-cpu", "cortex-a57", "-nodefaults", "-display", "none", "-serial", "stdio",
-                    "-kernel", args[2])) {
-                arm.expect('R');
-                arm.shutdown('D');
-            }
-            System.out.println("AArch64 virt boot, serial echo and PSCI shutdown passed");
         }
     }
 
-    private static Worker boot(String directory, String bios) throws IOException {
-        return start(directory, "qemu-system-x86_64", "-L", bios, "-machine", "pc,accel=tcg",
-                "-nodefaults", "-display", "none", "-serial", "stdio", "-boot", "a",
-                "-drive", "file=boot.img,format=raw,if=floppy,readonly=on");
+    private static EngineChecks checks(Class<?> entry) {
+        var command = new ArrayList<String>();
+        command.add(Path.of(System.getProperty("java.home"), "bin", "java").toString());
+        if (System.getProperty("os.name").startsWith("Mac")) {
+            command.add("-XstartOnFirstThread");
+        }
+        command.addAll(List.of("--enable-native-access=ALL-UNNAMED", "-Dgoldberry.engine.home=.",
+                "-cp", System.getProperty("java.class.path"), entry.getName()));
+        return new EngineChecks(command);
     }
 
-    private static Worker start(String directory, String... argv) throws IOException {
-        var java = Path.of(System.getProperty("java.home"), "bin", "java");
-        var command = new ArrayList<>(List.of(java.toString(), "--enable-native-access=ALL-UNNAMED",
-                "-cp", System.getProperty("java.class.path"), EngineWorker.class.getName(), directory));
-        command.addAll(List.of(argv));
-        var process = new ProcessBuilder(command).redirectError(ProcessBuilder.Redirect.INHERIT).start();
-        CompletableFuture.delayedExecutor(60, TimeUnit.SECONDS).execute(process::destroyForcibly);
-        return new Worker(process);
-    }
-
-    private record Worker(Process process) implements AutoCloseable {
-        void expect(char token) throws IOException {
-            int actual = process.getInputStream().read();
-            if (actual != token) {
-                throw new AssertionError("Expected serial byte " + token + ", got " + actual);
+    private static void profiles() {
+        var home = Path.of("engine, folder");
+        var hvf = List.of(EngineWorker.arguments("arm-hvf", home));
+        if (!hvf.equals(List.of("qemu-system-aarch64", "-machine", "virt", "-accel", "hvf,kernel-irqchip=off",
+                "-cpu", "host", "-nodefaults", "-display", "none", "-serial", "stdio",
+                "-kernel", home.resolve("virt.bin").toString()))) {
+            throw new AssertionError("HVF must be the only accelerator: " + hvf);
+        }
+        var drive = EngineWorker.arguments("pc-tcg", home);
+        if (!drive[drive.length - 1].equals("file=engine,, folder/boot.img,format=raw,if=floppy,readonly=on")) {
+            throw new AssertionError("Unsafe QEMU drive path");
+        }
+        EngineWorker.requireAppleSilicon("Mac OS X", "aarch64");
+        for (var os : List.of("Linux", "Mac OS X")) {
+            try {
+                EngineWorker.requireAppleSilicon(os, os.equals("Linux") ? "aarch64" : "x86_64");
+                throw new AssertionError("Expected unsupported HVF host");
+            } catch (IllegalStateException expected) {
+                // Unsupported hosts must not be silently emulated.
             }
         }
-
-        void shutdown(char token) throws IOException, InterruptedException {
-            process.getOutputStream().write(token);
-            process.getOutputStream().flush();
-            expect(token);
-            expectExit(0);
-        }
-
-        void expectExit(int status) throws InterruptedException {
-            int actual = process.waitFor();
-            if (actual != status) {
-                throw new AssertionError("Expected status " + status + ", got " + actual);
-            }
-        }
-
-        @Override
-        public void close() {
-            process.destroyForcibly();
+        try {
+            EngineWorker.arguments("../unbundled", home);
+            throw new AssertionError("Accepted an arbitrary library");
+        } catch (IllegalArgumentException expected) {
+            // Only fixed entry points are allowed.
         }
     }
 }

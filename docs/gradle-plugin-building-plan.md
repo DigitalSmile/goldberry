@@ -675,7 +675,13 @@ Retain raw backend error detail in diagnostics while presenting the stage and ta
 
 ### 7.5 macOS packaging
 
-The executable that runs HVF needs the relevant hypervisor entitlement. Entitlements on a dylib do not grant an arbitrary Java process that capability. Package and validate a controlled worker runtime whose main executable has the required signing configuration. [Hypervisor entitlement][S13], [Apple signing guidance][S14].
+The [packaged worker](../native/guest-engine/probe/README.md#package-the-worker)
+starts a new copy of the same JDK 25 app for each VM. Its macOS launcher
+needs the hypervisor entitlement to run through Apple's Hypervisor framework
+(HVF). The hardware check requests HVF explicitly and fails if unavailable.
+The software mode uses QEMU's Tiny Code Generator (TCG) for both guest
+architectures. [Hypervisor entitlement][S13] · [Apple signing guidance][S14] ·
+[Verification](verification.md#packaged-guest-worker)
 
 Validate the shipped package on a clean machine. Include native dependency loading and any JIT-related signing requirements in that validation. Do not treat a successful unsigned/development launch as proof of distribution readiness.
 

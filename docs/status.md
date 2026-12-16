@@ -49,8 +49,9 @@ decisions.
   The [Linux x64 rehearsal](verification.md#managed-guest-toolchain-and-engine)
   runs native applications and tests with GraalVM Native Build Tools in
   one project while another keeps Goldberry's compiler. A separate
-  [FFM probe](../native/guest-engine/probe/README.md) boots minimal x86 and
-  AArch64 guests and exercises restart and concurrent workers on x86.
+  [packaged FFM probe](verification.md#packaged-guest-worker) runs minimal
+  x86 and AArch64 guests concurrently with peers on Linux x64. The
+  signed Apple Silicon worker still needs hardware verification.
   Managed OS images and application builds inside a VM remain open.
   Qualify the remaining desktops and collect builds from live runners.
   The IDE build view, wizard,

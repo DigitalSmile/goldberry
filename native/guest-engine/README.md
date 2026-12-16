@@ -18,45 +18,27 @@ executables keep their original link rules.
 | [Shared system library](https://github.com/utmapp/qemu/commit/e034ab0b4dd9ba3a5a70d9910ad5b863ef256616) | Build a position-independent library per system target with an explicit Ninja request. Include `system/main.c` so Reims owns startup, lock transfer, the event loop and shutdown. |
 | [Disable plugins](https://github.com/utmapp/qemu/commit/3428101c02857456a68a59c93d195e4d89f1e845) | Disable plugins and modules. Restrict the export list to `main`. |
 | [Shared qemu-img](https://github.com/utmapp/qemu/commit/cc24c9b7cbeae33b651e17819e447b9280119b19) | Build the image tool separately. Run each invocation in its own worker. |
-| [Move RCU thread registration](https://github.com/utmapp/qemu/commit/fc43b65e0613ea629b64571db63fc17975fa173e) | Keep Reims's constructor registration for the Linux experiment. The same platform thread loads the library and invokes `main`. Check constructor thread identity on Darwin before relying on this choice there. |
+| [Move RCU thread registration](https://github.com/utmapp/qemu/commit/fc43b65e0613ea629b64571db63fc17975fa173e) | Keep Reims's constructor registration. The same platform thread loads the library and invokes `main`. Verify the constructor thread on Darwin during qualification. |
 
 The process is the lifetime boundary. Keep the library loaded until the
 worker exits. Never re-enter `main` or load a second engine into the same
 worker. This entry point is private to the probe. The versioned adapter,
-macOS launcher, signing and Ambrosia boot need separate qualification.
+signed macOS worker and Ambrosia boot need separate qualification.
 
-## Build on Linux
+## Prepare the source and output directories
 
-Run from the repository root with Git, a C toolchain, pkg-config, GLib
-and zlib development files, Ninja and Python with venv, pip, setuptools
-and wheel. QEMU carries Meson and its Python support wheels. The full
-probe also needs JDK 25, Bash and NASM.
+Run from the repository root with Git, Bash, a C toolchain, pkg-config,
+GLib and zlib development files, Ninja and Python with venv, pip,
+setuptools and wheel. QEMU carries Meson and its Python support wheels.
+The full probe also needs JDK 25 and NASM.
 
 ```sh
 python3 -B -m unittest discover -s native/guest-engine -v
-work=$(mktemp -d)
+work=$(mktemp -d "${TMPDIR:-/tmp}/goldberry-engine.XXXXXXXX")
 reims="$work/reims"
 build="$work/build"
 python3 -B native/guest-engine/prepare.py "$reims"
-mkdir "$build"
-(
-  cd "$build" &&
-  "$reims/configure" --disable-download --without-default-features \
-    --target-list=x86_64-softmmu,aarch64-softmmu --enable-tcg --enable-tools \
-    --enable-fdt=internal --disable-docs --disable-tests --disable-plugins \
-    --disable-werror --disable-rust -Db_staticpic=true -Dgoldberry_shared=true \
-    -Doptimization=0 &&
-  ninja -j5 libqemu-img.so libqemu-system-x86_64.so libqemu-system-aarch64.so
-)
-nm -D --defined-only "$build"/libqemu-*.so
-native/guest-engine/probe/run.sh "$build" "$reims/pc-bios"
 ```
-
-Expect only `main` from each library. This configuration uses TCG on
-the CPU. KVM, HVF and the Reims virtual GPU are disabled. The command
-above checks all three versions and boots the x86 guest. To boot the
-[AArch64 guest](probe/README.md#optional-aarch64-guest) as well, supply
-its assembled image as the third argument.
 
 Source preparation fetches the exact Reims commit, applies the patch to
 a new checkout and compares the resulting Git tree with the lock. It
@@ -65,6 +47,57 @@ Meson wraps. To repeat offline, use
 `python3 -B native/guest-engine/prepare.py --local "$reims" "$work/copy"`
 with a complete checkout and both subproject repositories. Local edits
 are ignored. A pre-existing destination is refused.
+
+[The build script](build.sh) runs
+`python3 -B native/guest-engine/prepare.py --check "$reims"` before
+configuring offline. It verifies the staged port, the two subproject
+revisions and local changes. Choose an empty build directory outside the
+source tree or reuse a previous build of that checkout. QEMU rejects
+whitespace and colons in these paths. Set `JOBS` to change the default
+of four Ninja jobs.
+
+## Build on Linux
+
+Use an x64 or arm64 shell. Both system targets use TCG. KVM, HVF and the
+Reims virtual GPU are disabled. The script checks that each of the three
+shared objects exports only `main`.
+
+```sh
+native/guest-engine/build.sh "$reims" "$build"
+native/guest-engine/probe/run.sh "$build" "$reims/pc-bios"
+```
+
+The probe checks all three versions and boots the x86 guest. To boot
+the [AArch64 guest](probe/README.md#optional-aarch64-guest) as well,
+supply its assembled image as the third argument.
+
+## Build on Apple Silicon
+
+Use a native arm64 shell, Xcode command line tools with the macOS SDK,
+and arm64 dependencies. Use the same prepared inputs as on Linux.
+
+```sh
+native/guest-engine/build.sh "$reims" "$build"
+```
+
+The script requires TCG for both targets and HVF for AArch64 only. It
+checks the generated target headers, the arm64 slice of each dylib, its
+single exported symbol `_main` and the AArch64 engine's link to
+`Hypervisor.framework`. Review the printed `otool -L` output before
+packaging. Check GLib and its transitive dependencies for references to
+the build machine. The linker reserves space to rewrite install names in
+staged copies. The script leaves the libraries in the build directory.
+
+Use the [worker probe](probe/README.md) for execution. The
+[Reims entry point](https://github.com/steelbrain/qemu-reims-vgpu/blob/6770eb3195623444f7624ec2c86f2d998f54af14/system/main.c)
+keeps the Core Foundation run loop on the initial thread and hands the
+emulator loop to a separate thread. Check that
+[`rcu_init`](https://github.com/steelbrain/qemu-reims-vgpu/blob/6770eb3195623444f7624ec2c86f2d998f54af14/util/rcu.c#L488)
+runs on the same thread as the entry point. Exercise the signed worker
+with the [Hypervisor entitlement](https://developer.apple.com/documentation/bundleresources/entitlements/com.apple.security.hypervisor)
+for HVF and [JIT entitlement](https://developer.apple.com/documentation/bundleresources/entitlements/com.apple.security.cs.allow-jit)
+for executable memory under the hardened runtime. A successful link alone
+leaves these runtime checks open.
 
 ## Rebase the port
 

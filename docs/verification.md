@@ -210,6 +210,11 @@ Linux x64 with Temurin 25.0.5.1+2, Gradle 9.9.3 and a private offline cache.
   42 publishing checks. `:native:libgoldberry:checkPinnedRefs`,
   `checkLicenses`, `checkMarkdown` and `git diff --check` passed.
 
+On `2df7059d`, [Snapshot 140](https://github.com/DigitalSmile/goldberry/actions/runs/49836667612)
+requested a single Mac and skipped the three standalone Mac jobs. All
+28 jobs that started passed. The [desktop job](https://github.com/DigitalSmile/goldberry/actions/runs/49836667612/job/153558835386)
+could not acquire an Apple Silicon runner, so publication skipped.
+
 **Open.** Verify on a hosted Snapshot that one Mac completes the desktop
 and all three classifier checks. Confirm the Maven job receives all four
 targets for each library. On the next nonpublishing Release dispatch,
@@ -781,6 +786,54 @@ that change appearance. [Widget expansion plan](widget-expansion-plan.md)
   benchmark first-thumbnail latency, repeated zoom, peak memory and raster
   cache bytes on the same fixtures. Record which fixture demonstrates each
   supported-feature matrix row. [PDF engine plan](pdf-engine-plan.md)
+
+### Packaged guest worker
+
+2026-12-16, Linux x64 working tree based on `2df7059d`.
+[Progress](gradle-plugin-progress.md#managed-guest-builds) ·
+[Decision](snapshot/adr/0815-each-shared-engine-runs-in-a-fresh-worker.md) ·
+[Package and run](../native/guest-engine/probe/README.md#package-the-worker)
+
+- Ran `python3 -B -m unittest discover -s native/guest-engine -v` and
+  repeated with `-s native/guest-engine/probe/macos`. Nine tests in each
+  passed. Host selection, Apple tools, entitlement and signing failures
+  used fixtures. With LLVM 21, built five arm64 Mach-O fixture dylibs and
+  verified that staging relocated the dependencies and removed run paths.
+- Replayed the [pinned checkout](../native/guest-engine/README.md#prepare-the-source-and-output-directories)
+  offline with `prepare.py --local`. Used the Python wheels from the
+  [earlier build](#shared-engine) and ran
+  `JOBS=5 native/guest-engine/build.sh "$reims" "$build"`.
+  Reconfigured and relinked both system engines and the image tool.
+  All three QEMU 11.1.90 libraries exported only `main`.
+- Assembled `virt.S` with LLVM 21's `llvm-mc` and `llvm-objcopy`.
+  Ran `probe/run.sh` with the source fixtures and with both guest images.
+  On Temurin 25.0.5.1+2 and GraalVM CE 25.4.4.1.1+1.1, ran
+  `probe/package.sh "$build" "$reims/pc-bios" "$build/virt.bin" "$work/image"`,
+  moved the application into a directory with spaces, and ran
+  `probe/verify.sh "$moved" tcg`. Both packages booted the x86 and
+  AArch64 payloads, exchanged serial data, shut down, restarted and ran
+  two workers per architecture with no developer JDK on the path.
+- The initial Linux package inherited `_JPACKAGE_LAUNCHER` on relaunch.
+  Each child now removes that internal marker to read its own options.
+  Temurin's packager warned that it found no JDK modules. The generated
+  runtime's `release` file lists `java.base` and `dev.goldberry.guest.probe`.
+  Linux refused `hvf`, an unknown command and a missing AArch64 library.
+  Restoring the library restored the successful boot.
+- Compiled the probe with `javac --release 25 -Xlint:all -Werror`.
+  The only restricted FFM calls are in the module's native entry method.
+  With Gradle 9.9.3 and a private offline cache, `:build-logic:test --rerun`
+  passed all 492 tests. `:native:gradle-plugin:check`, `validatePlugins` and
+  `javadoc` were up to date. `:native:libgoldberry:checkPinnedRefs`,
+  `checkMarkdown`, `checkLicenses` and `git diff --check` passed. The
+  [module-path launch](#build-and-test-selection) painted three CPU frames.
+
+**Open.** Run the [Apple Silicon build](../native/guest-engine/README.md#build-on-apple-silicon)
+and check the moved application with both `tcg` and `hvf` on a Mac
+reporting `kern.hv_support=1`. Record the OS, SDK, JDK, signature type,
+launcher entitlements, loader paths and both serial checks. Verify the
+Darwin constructor thread. Repeat with the distribution signature on a
+clean Mac. Neither the Linux host nor Mach-O fixtures establish that
+evidence. Ambrosia and a full guest application build remain separate.
 
 ### Managed guest toolchain and engine
 

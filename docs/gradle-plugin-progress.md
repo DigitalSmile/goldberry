@@ -28,11 +28,10 @@ covers the Linux static link, Windows cache isolation and local consumers.
   [Host rehearsal](verification.md#managed-guest-toolchain-and-engine)
 - [x] **P0-03** Pin [Reims, UTM and the shared build port](../native/guest-engine/README.md).
   Verify the patched tree and link the image tool and both system libraries.
-- [ ] **P0-04** The [JDK 25 worker](snapshot/adr/0815-each-shared-engine-runs-in-a-fresh-worker.md)
-  passed x86 and AArch64 TCG boot and shutdown on Linux x64, including
-  fresh restart and two concurrent guests on x86. Exercise the packaged
-  worker on Apple Silicon with HVF.
-  [Engine checks](verification.md#managed-guest-toolchain-and-engine)
+- [ ] **P0-04** The [packaged JDK 25 worker](snapshot/adr/0815-each-shared-engine-runs-in-a-fresh-worker.md)
+  passed x86 and AArch64 TCG boot, shutdown, fresh restart and concurrent
+  workers after relocation on Linux x64. Run the [signed image](../native/guest-engine/probe/README.md#run-the-packaged-worker)
+  on Apple Silicon with HVF. [Engine checks](verification.md#packaged-guest-worker)
 - [ ] **P0-05, P0-07–09** Boot Ambrosia, investigate TPM, macOS setup and
   binary inspection. No host or target has qualified for guest application builds.
 - [ ] **P1-01, P2-01 and P2-03** Extend the declaration model with

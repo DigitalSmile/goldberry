@@ -80,13 +80,14 @@ capabilities and [Verification](verification.md) for outstanding checks.
 - **Hosted Mac verification.** Confirm the single Apple Silicon job and all
   four sets of artifacts on the next Snapshot and static archive rehearsal.
   [Verification](verification.md#apple-silicon-runner-capacity)
-- **Managed guest builds.** Qualify the signed Apple Silicon worker with
-  HVF and boot Ambrosia. Define the adapter and worker protocol, then
+- **Managed guest builds.** Run the [packaged probe](../native/guest-engine/probe/README.md#run-the-packaged-worker)
+  on an HVF-capable Apple Silicon Mac. Verify the signed launcher, boot
+  Ambrosia and define the adapter and worker protocol, then
   run the project Wrapper, native test and application inside a Linux
   guest. Validate the selected launcher and retain the user's settings.
   [Plan](gradle-plugin-building-plan.md#17-implementation-roadmap-and-work-packages) ·
   [Progress](gradle-plugin-progress.md#managed-guest-builds) ·
-  [Verification](verification.md#managed-guest-toolchain-and-engine)
+  [Verification](verification.md#packaged-guest-worker)
 - **Native distributions.** Qualify the hosted ZIP matrix and a published
   tag. Verify static linking on Linux AArch64 and macOS AArch64 and qualify
   Windows archives with MSVC. Cover the Showcase and a live WebView page,
@@ -110,6 +111,10 @@ integration is on hold.
 [ADR-0440](../book/src/adr/0440-the-accessibility-bridge-is-on-hold-and-the-semantics-tree-stays.md)
 
 ## Answered
+
+- **Packaged worker on Linux.** Relocate a JDK 25 app image and run x86
+  and AArch64 guests through the bundled launcher, including concurrent
+  restart checks. [Verification](verification.md#packaged-guest-worker)
 
 - **Snapshot runner demand.** Share one Mac across the desktop and
   optional classifiers during publication. Keep independent checks for

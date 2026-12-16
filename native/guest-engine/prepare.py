@@ -57,12 +57,37 @@ def prepare(destination, local=None, manifest=MANIFEST):
         checkout(destination / path, wrap["wrap-git"], local / path if local else None)
 
 
+def check_checkout(path, revision, tree=None):
+    if Path(git(path, "rev-parse", "--show-toplevel")).resolve() != path.resolve():
+        raise ValueError(f"Expected a separate Git checkout at {path}")
+    if git(path, "rev-parse", "HEAD") != revision:
+        raise ValueError(f"Expected commit {revision} at {path}")
+    if (git(path, "write-tree") != (tree or git(path, "rev-parse", "HEAD^{tree}"))
+            or git(path, "diff", "--name-only")
+            or git(path, "ls-files", "--others", "--exclude-standard")):
+        raise ValueError(f"Source tree at {path} differs from the pinned inputs")
+
+
+def check(destination, manifest=MANIFEST):
+    config = read_config(manifest)
+    check_checkout(destination, config["reims"]["revision"], config["port"]["tree"])
+    for name in SUBPROJECTS:
+        project = destination / "subprojects" / name
+        wrap = read_config(project.with_suffix(".wrap"))
+        check_checkout(project, wrap["wrap-git"]["revision"])
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("destination", type=Path, help="New source directory")
-    parser.add_argument("--local", type=Path, help="Read from an existing Reims checkout and its subprojects")
+    parser.add_argument("destination", type=Path, help="Source directory to create or check")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--local", type=Path, help="Read from an existing Reims checkout and its subprojects")
+    mode.add_argument("--check", action="store_true", help="Verify a prepared tree without fetching")
     args = parser.parse_args()
     try:
-        prepare(args.destination, args.local)
+        if args.check:
+            check(args.destination)
+        else:
+            prepare(args.destination, args.local)
     except (OSError, ValueError, KeyError, configparser.Error, subprocess.CalledProcessError) as error:
         sys.exit(f"Cannot prepare the guest engine. {error}")

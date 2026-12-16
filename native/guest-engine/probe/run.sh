@@ -12,11 +12,12 @@ trap 'rm -rf -- "$scratch"' EXIT
 if [[ $# -ge 2 ]]; then
     build=$(cd "$1" && pwd)
     bios=$(cd "$2" && pwd)
+    cp "$bios/bios-256k.bin" "$bios/kvmvapic.bin" "$scratch/"
     if [[ $# == 3 ]]; then
         cp "$3" "$scratch/virt.bin"
-        set -- "$build" "$bios" virt.bin
+        set -- both
     else
-        set -- "$build" "$bios"
+        set -- pc
     fi
     nasm -f bin "$source_dir/boot.asm" -o "$scratch/boot.img"
 fi
@@ -25,17 +26,27 @@ fi
 case "$(uname -s)" in
     Darwin)
         export LC_ALL=en_US.UTF-8
+        suffix=dylib
         flags=(-dynamiclib -o "$scratch/libfixture.dylib") ;;
     Linux)
         export LC_ALL=C.UTF-8
+        suffix=so
         flags=(-shared -fPIC -o "$scratch/libfixture.so") ;;
     *) echo "This probe requires Linux or macOS" >&2; exit 2 ;;
 esac
+if [[ $# != 0 ]]; then
+    for tool in qemu-img qemu-system-x86_64 qemu-system-aarch64; do
+        library="lib$tool.$suffix"
+        ln -s "$build/$library" "$scratch/$library"
+    done
+fi
 "${CC:-cc}" "${flags[@]}" "$source_dir/src/test/fixture.c"
-"$JAVA_HOME/bin/javac" --release 25 -d "$scratch" \
-    "$source_dir/src/main/java/dev/goldberry/guest/probe/EngineWorker.java" \
+"$JAVA_HOME/bin/javac" --release 25 -Xlint:all -Werror -d "$scratch" \
+    "$source_dir"/src/main/java/dev/goldberry/guest/probe/*.java \
+    "$source_dir"/src/main/java/dev/goldberry/guest/probe/ffm/*.java \
     "$source_dir/src/test/java/dev/goldberry/guest/probe/EngineWorkerTest.java"
 (
     cd "$scratch"
-    "$JAVA_HOME/bin/java" -cp . dev.goldberry.guest.probe.EngineWorkerTest "$@"
+    # Reproduce the marker inherited from a packaged Linux launcher.
+    _JPACKAGE_LAUNCHER=0 "$JAVA_HOME/bin/java" -cp . dev.goldberry.guest.probe.EngineWorkerTest "$@"
 )
