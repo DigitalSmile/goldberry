@@ -135,7 +135,7 @@ class NativeArchiveResolutionTest {
     void rejectsStaticWindowsHostBeforeLookingForAnArchive(@TempDir Path project) throws IOException {
         Files.writeString(project.resolve("settings.gradle"), "rootProject.name = 'windows'");
         Files.writeString(project.resolve("build.gradle"), """
-                plugins { id 'dev.goldberry.weave' }
+                plugins { id 'dev.goldberry.application' }
                 goldberry { nativeLinkage = 'static' }
                 dev.goldberry.gradle.application.archive.ResolveNativeLibraries.register(project,
                     providers.provider { 'windows-x64' }, providers.provider { ['core'] }, '2026.4', true)

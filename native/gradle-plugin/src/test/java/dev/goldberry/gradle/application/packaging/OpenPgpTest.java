@@ -1,5 +1,6 @@
 package dev.goldberry.gradle.application.packaging;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -11,10 +12,12 @@ import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Locale;
 
 import org.gradle.api.Action;
 import org.gradle.api.GradleException;
+import org.gradle.api.logging.Logging;
 import org.gradle.process.ExecOperations;
 import org.gradle.process.ExecResult;
 import org.gradle.process.ExecSpec;
@@ -26,6 +29,7 @@ import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
 import dev.goldberry.gradle.application.archive.ArchiveFiles;
+import dev.goldberry.gradle.application.progress.BuildProgress;
 
 class OpenPgpTest {
     @Test
@@ -51,8 +55,18 @@ class OpenPgpTest {
             var signature = directory.resolve("example.deb.asc");
             var signer = new OpenPgp(primary.toLowerCase(Locale.ROOT));
             var other = new OpenPgp("A".repeat(40));
-            assertThrows(IOException.class, () -> other.sign(deb, signature, isolated));
-            signer.sign(deb, signature, isolated);
+            assertThrows(IOException.class, () -> other.sign(deb, signature, new InstallerTools(isolated, null)));
+            try (var progress = new BuildProgress(directory, "linux-x64", ":nativePackageDeb",
+                    Logging.getLogger(getClass()), BuildProgress.Step.SIGN)) {
+                signer.sign(deb, signature, new InstallerTools(isolated, progress));
+                progress.success();
+                assertEquals(List.of("native-sign-deb gpg 0", "native-sign-deb gpg 0"),
+                        InstallerProgressTest.toolExits(progress));
+                var output = Files.readString(progress.logFile())
+                        + Files.readString(progress.logFile().resolveSibling("events.jsonl"));
+                assertFalse(output.contains(primary));
+                assertFalse(output.contains(subkey));
+            }
             assertTrue(Files.readString(signature).startsWith("-----BEGIN PGP SIGNATURE-----"));
             new OpenPgp(subkey).verify(deb, signature, isolated);
             assertThrows(IOException.class, () -> other.verify(deb, signature, isolated));

@@ -32,7 +32,7 @@ import dev.goldberry.gradle.application.hosted.HostedTargetTasks;
 import dev.goldberry.gradle.application.nativeimage.NativeApplicationTasks;
 import dev.goldberry.gradle.application.progress.NativeBuildReport;
 import dev.goldberry.gradle.weave.GoldberryWeaveExtension;
-import dev.goldberry.gradle.weave.WeavePlugin;
+import dev.goldberry.gradle.weave.WeavingTasks;
 
 /// Configures Goldberry weaving and extends Gradle's modular application launch.
 /// Projects that also apply Gradle's `application` plugin get the matching BOM,
@@ -49,7 +49,7 @@ public final class GoldberryApplicationPlugin implements Plugin<Project> {
 
     @Override
     public void apply(Project project) {
-        project.getPluginManager().apply(WeavePlugin.class);
+        WeavingTasks.configure(project);
         project.getPluginManager().withPlugin("application", ignored -> configureApplication(project));
     }
 

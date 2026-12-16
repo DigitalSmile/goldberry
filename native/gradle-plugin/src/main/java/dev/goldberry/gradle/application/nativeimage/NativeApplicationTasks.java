@@ -23,7 +23,7 @@ import dev.goldberry.gradle.application.packaging.NativeDistribution;
 import dev.goldberry.gradle.application.packaging.NativePackageTask;
 import dev.goldberry.gradle.weave.GoldberryWeaveExtension;
 import dev.goldberry.gradle.weave.NativeApplicationJar;
-import dev.goldberry.gradle.weave.WeavePlugin;
+import dev.goldberry.gradle.weave.WeavingTasks;
 
 /// Registers host executable tasks for a modular application.
 public final class NativeApplicationTasks {
@@ -63,7 +63,7 @@ public final class NativeApplicationTasks {
             task.setGroup("build");
             task.setDescription("Stages the application jar with models woven for Native Image.");
             task.getApplicationJar().set(jar.flatMap(Jar::getArchiveFile));
-            task.getWeaver().from(project.getConfigurations().named(WeavePlugin.CONFIGURATION));
+            task.getWeaver().from(project.getConfigurations().named(WeavingTasks.CONFIGURATION));
             task.getCompileClasspath().from(java.getSourceSets().named(SourceSet.MAIN_SOURCE_SET_NAME)
                     .map(SourceSet::getCompileClasspath));
             task.getJavaLauncher().set(toolchains.launcherFor(java.getToolchain()));

@@ -1,15 +1,18 @@
 # goldberry-gradle-plugin
 
-The Maven artifact is `dev.goldberry:goldberry-gradle-plugin`. Use
-`dev.goldberry.application` for build-time catalogue and model generation
-in applications and libraries. Applications also apply Gradle's built-in
-`application` plugin for JVM launches, distributions and host executables.
+Apply `dev.goldberry.application` to applications and libraries. The
+plugin includes widget catalogue generation and ahead-of-time model
+binding. Desktop applications also apply Gradle's built-in `application`
+plugin for JVM launches, distributions and host executables.
+
+The Maven artifact is `dev.goldberry:goldberry-gradle-plugin`.
 
 > [!NOTE]
 > JVM launches, portable distributions and host executable tasks are available
-> from a development build. The local publication rehearsal stages both
-> plugin markers, the toolkit and the native classifiers in a Maven repository.
-> The application marker is pending Maven Central publication.
+> from a development build. The local publication rehearsal stages the
+> application plugin marker, the toolkit and the native classifiers in
+> a Maven repository.
+> The first Gradle Plugin Portal publication is pending.
 > Hosted collection is implemented in development. Live runner verification
 > remains open. [Publication rehearsal](../releasing.md#rehearsing-locally) ·
 > [Hosted build verification](../gradle-plugin-plan.md#collect-executables-from-live-runners)
@@ -24,8 +27,14 @@ in your dependencies.
 [Counter fixture](../../native/gradle-plugin/src/test/fixtures/counter/README.md) ·
 [First Java application](../../book/src/getting-started/first-java-application.md)
 
-Use the isolated repository in `pluginManagement` to resolve the plugin
-marker and in the project build to resolve the Goldberry libraries.
+For a numbered release listed on the Gradle Plugin Portal, Gradle's
+default plugin repositories resolve `dev.goldberry.application`. If you
+set `pluginManagement.repositories` explicitly, include
+`gradlePluginPortal()`. Keep `mavenCentral()` in the project repositories
+for the toolkit, native classifiers and build tools.
+
+For a local build, use the isolated repository in `pluginManagement` to
+resolve the plugin marker and in the project build for the libraries.
 Replace `/path/to/goldberry-maven` with the repository path and
 `<goldberry-version>` with its Goldberry version. Once that version and
 marker are available on Maven Central, both repository blocks can use
@@ -133,10 +142,14 @@ its Goldberry default. [Gradle Application plugin](https://docs.gradle.org/curre
 
 ### Goldberry settings
 
-The optional `nativeImage` setting applies to applications and libraries.
-It adds model weaving to `classes` and `testClasses` when `true`. It
-defaults to `false` or the existing `-Pgoldberry.nativeImage` value. An
-explicit DSL value takes precedence. [Library setup](#use-weaving-in-a-library) ·
+The plugin generates widget catalogues during `classes` and `testClasses`.
+For applications, `nativeCompile` and `nativeImageMetadata` prepare a woven
+application JAR automatically. Ordinary JVM builds bind models at run time.
+
+Set `goldberry.nativeImage` to `true` to weave models during `classes` and
+`testClasses` too. It defaults to `false`. For one build, pass
+`-Pgoldberry.nativeImage=true`. An explicit DSL value takes precedence.
+[Library setup](#use-weaving-in-a-library) ·
 [Packaging settings](#packaging-settings)
 
 ## Run on the JVM
@@ -567,21 +580,35 @@ Each application project gets a fresh build ID on every native invocation,
 including configuration cache reuse. Gradle prints a summary and log
 location for each target. Open
 `build/goldberry/logs/<build-id>/<target>/build.log` for the steps and
-compiler diagnostics. Use `--info` to see the detailed compiler output
-as it arrives. Keep credentials out of `nativeImageArgs`. Gradle can
-print the command before the tool starts, so the plugin rejects arguments
+compiler diagnostics. The summary lists the paths and byte sizes of
+outputs reported in this invocation. The same path appears once, even
+when both packaging and verification reported it. A failed or cancelled
+target omits the output list. Restored and up-to-date steps can have no
+new file measurements.
+
+Use `--console=rich` for nested steps, status icons, elapsed times and
+progress bars. A bar with dots means the total is unknown. Use `--info`
+to see every recorded progress sample, successful process exits and live
+compiler diagnostics. The plugin also uses this layout for `--console=verbose`
+and `--console=colored`. Set `NO_COLOR` to omit the plugin's colors.
+Use `--console=plain` in CI. The plugin keeps plain lines in Gradle's
+automatic mode too.
+
+Keep credentials out of `nativeImageArgs`. Gradle can print the command
+before the tool starts, so the plugin rejects arguments
 that contain recognizable credentials, signed URLs or control characters.
 
 To compare a previous run with the current one, copy the UUID from its
 log path and run the replay task in the same application project.
 
 ```sh
-./gradlew goldberryReplayBuild --build-id=12345678-1234-1234-1234-123456789abc
+./gradlew goldberryReplayBuild --build-id=12345678-1234-1234-1234-123456789abc --console=rich
 ```
 
 Replay reads the saved events without launching the compiler, signing
-tools or hosted workflow. It needs the previous build directory. Preserve
-the logs before running `clean`.
+tools or hosted workflow. You can replay a plain build in rich mode or
+vice versa. The times and sizes refer to the original build. Replay
+doesn't recheck the files. Preserve the logs before running `clean`.
 
 For a build monitor, read `events.jsonl` beside the text log. Each line
 contains a schema version, build ID, target, task path, step and parent IDs,
@@ -590,11 +617,20 @@ Sequence numbers start at one for each target. Use this order for replay
 even if Gradle groups overlapping console messages differently. Match a
 step by task path and step ID. Signing, notarization and hosted operations
 have parent IDs.
-Use `completed`, `total` and `unit` for measured work. A null total means
-the amount is unknown. Compiler events include `javaVersion`, phase counts
-and the process `exitCode`. When present, `output` is relative to the
-project's build directory. Check the verification or collection result
-before using a package from that run.
+
+- Use `completed`, `total` and `unit` for phases, files, modules and
+  downloaded bytes. A null total means the amount is unknown. A completed
+  transfer still needs integrity checks.
+- Compiler events include `javaVersion`, phase counts and the process
+  `exitCode`. Installer steps can report several `tool` and `exitCode`
+  pairs. A tool that could not start has a diagnostic without an exit
+  code. The report omits installer command lines and raw output.
+- The `native-smoke` child of collection checks the hosted smoke result
+  for the target and revision. Local collection records `skipped`.
+  Run `nativeRun --args=--smoke` separately for the local counter.
+- When present, `output` is relative to the project's build directory.
+  Check the verification or collection result before using a package
+  from that run.
 
 A step emits `started`, optional `progress` records and a terminal status
 of `success`, `failed`, `cancelled`, `skipped`, `up-to-date` or `cached`.
@@ -780,11 +816,15 @@ workflow. On a filesystem without POSIX permissions, extract
 ## Use weaving in a library
 
 Use the same `pluginManagement` repositories and apply
-`dev.goldberry.application` in the library project. The ordinary `classes`
-and `testClasses` tasks run catalogue weaving. Set `nativeImage` to include
-model weaving in those lifecycles, or invoke `weaveModels` and
-`weaveTestModels` directly. The weaver matches the plugin release and runs
-on the project's Java toolchain.
+`dev.goldberry.application` in the library project. Leave out Gradle's
+`application` plugin. Set the library's Java toolchain and Goldberry
+dependency version explicitly. The plugin runs the matching weaver on
+that toolchain.
+
+The examples below enable model weaving for a library that ships
+models for a native image. For a library that only declares `@Markup` widgets,
+omit the `goldberry` block. To weave models on demand, run
+`weaveModels` or `weaveTestModels`.
 [Ahead-of-time binding](../../book/src/ahead-of-time-binding.md#gradle)
 
 **Groovy · `build.gradle`**
@@ -801,6 +841,10 @@ repositories {
 
 java {
     toolchain { languageVersion = JavaLanguageVersion.of(25) }
+}
+
+dependencies {
+    implementation 'dev.goldberry:goldberry:<goldberry-version>'
 }
 
 goldberry {
@@ -824,18 +868,11 @@ java {
     toolchain { languageVersion = JavaLanguageVersion.of(25) }
 }
 
+dependencies {
+    implementation("dev.goldberry:goldberry:<goldberry-version>")
+}
+
 goldberry {
     nativeImage = true
 }
 ```
-
-## Existing weave builds
-
-`dev.goldberry.weave` remains available for existing builds. It keeps its
-weaving behavior and leaves launch settings under the project's control,
-including when Gradle's `application` plugin is present. The plugin release
-selects the matching weaver.
-
-To opt into the new application conventions, change to
-`dev.goldberry.application` and declare Gradle's built-in `application`
-plugin in the same project.

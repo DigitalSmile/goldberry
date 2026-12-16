@@ -45,8 +45,9 @@ goldberry_line=$(sed -n 's/^goldberryVersion=//p' gradle.properties)
 | What | Where | When |
 |---|---|---|
 | `goldberry-{common,natives,core,widgets,html,emoji,gpu,media,vector,camera,mic,spell,weaver}`, `goldberry-bom`, `goldberry` — `-SNAPSHOT` | `https://central.sonatype.com/repository/maven-snapshots/` | qualifying pushes to `main` or `master`, and manual dispatch (`snapshot.yml`) |
-| `goldberry-gradle-plugin` and both plugin markers — `-SNAPSHOT` | Central snapshots, with the matching toolkit and weaver | the same Snapshot workflow |
-| Released libraries, BOM, umbrella, `goldberry-gradle-plugin` and its marker publications | Maven Central | a `v*` tag (`release.yml`) |
+| `goldberry-gradle-plugin` and the `dev.goldberry.application` marker — `-SNAPSHOT` | Central snapshots, with the matching toolkit and weaver | the same Snapshot workflow |
+| Released libraries, BOM, umbrella, `goldberry-gradle-plugin` and its application marker | Maven Central | a `v*` tag (`release.yml`) |
+| `dev.goldberry.application` and the released plugin JARs | Gradle Plugin Portal | Manual [tag dispatch](#gradle-plugin-portal) after Central and the GitHub Release are public |
 | `goldberry-natives` classifiers `linux-x64`, `linux-aarch64`, `macos-aarch64`, `windows-x64` | beside `goldberry-natives` | with it |
 | `goldberry-media` classifiers `natives-<target>` | beside `goldberry-media` | with it |
 | `goldberry-vector` classifiers `natives-<target>` | beside `goldberry-vector` | with it |
@@ -67,20 +68,76 @@ umbrella POM.
 ### Gradle plugin publication
 
 The `:native:gradle-plugin` project stages
-`dev.goldberry:goldberry-gradle-plugin` with the `dev.goldberry.application`
-and `dev.goldberry.weave` markers for the same version. The publication
-rehearsal checks both marker POMs and the implementation's descriptors,
-sources and Javadoc in the staged Maven repository. It also resolves the
-markers through `pluginManagement` in clean Groovy and Kotlin consumers.
+`dev.goldberry:goldberry-gradle-plugin` with one `dev.goldberry.application`
+marker. Rehearse in fresh repositories so artifacts from older local
+builds cannot affect plugin resolution. Check the marker POM, the single
+plugin descriptor, sources and Javadoc. In clean Groovy and Kotlin
+consumers, verify that applications launch and libraries weave models.
+The standalone weaving ID must fail to resolve at the new version.
 [Plugin acceptance](verification.md#gradle-application-and-ide-plugin-acceptance)
 
 After the Snapshot workflow uploads the candidate, run the
 [standalone counter](../native/gradle-plugin/src/test/fixtures/counter/README.md)
 with a fresh `GRADLE_USER_HOME` and set `goldberry.repository` to the Central
-snapshots repository. Check both DSLs with `run --args=--smoke test` and
-resolve the weave marker at the same version from an existing weave-only
-build. Repeat after the numbered version is published using Maven Central
+snapshots repository. Check both DSLs with `run --args=--smoke test`.
+Repeat after the numbered version is published using Maven Central
 in both repository blocks. [Publication milestone](gradle-plugin-plan.md#publish-goldberry-gradle-plugin)
+
+### Gradle Plugin Portal
+
+The [Portal workflow](../.github/workflows/plugin-portal.yml) submits only
+`dev.goldberry.application`. The [publisher](../native/gradle-plugin/portal/build.gradle)
+uses the binary, sources and Javadoc JARs from Maven Central. The
+[release rehearsal](#rehearsing-locally) tests a local copy of that handoff
+without contacting the publication API.
+[Decision](snapshot/adr/0812-the-plugin-portal-reuses-the-central-release.md) ·
+[Checks](verification.md#gradle-plugin-portal-rehearsal)
+
+**Set up once**
+
+1. Create a [Plugin Portal account](https://plugins.gradle.org/user/login)
+   using a project-controlled address. Review the Portal terms and generate
+   a key in **My profile → API keys**. Be ready to demonstrate control of
+   `goldberry.dev` with the DNS TXT record supplied by the reviewers.
+   [Gradle's publication and approval rules](https://plugins.gradle.org/docs/publish-plugin)
+2. Create a GitHub Actions environment named `gradle-plugin-portal`.
+   Restrict deployments to protected release tags matching `v*` and set
+   required reviewers. Store the key and secret as environment secrets
+   `GRADLE_PUBLISH_KEY` and `GRADLE_PUBLISH_SECRET`. They are separate
+   from the Maven Central credentials and signing key.
+
+**For each authorized release**
+
+1. Finish [cutting the release](#cutting-a-release). Wait for public Maven
+   Central resolution and the published GitHub Release with `SHA256SUMS`.
+   Confirm that the release tag contains this workflow, and that the
+   [plugin README](../native/gradle-plugin/README.md) and source links
+   are public. The workflow must also be on the default branch.
+2. Select the exact release tag. The following dispatch uses the checked
+   out line as an example. Run from the release checkout, since the default
+   branch may already be on the next line.
+
+   ```sh
+   tag="v$(sed -n 's/^goldberryVersion=//p' gradle.properties)"
+   gh workflow run plugin-portal.yml --ref "$tag" -f publish=false
+   ```
+
+   Check the run. It compares the JAR's version, application descriptor
+   and native pins with the release, runs the counter from Central and
+   calls [Gradle's validation service](https://docs.gradle.org/current/userguide/publishing_gradle_plugins.html)
+   with `publishPlugins --validate-only`. Validation requires Portal
+   credentials and uploads no plugin.
+3. After explicit upload authorization, dispatch the same workflow with
+   `gh workflow run plugin-portal.yml --ref "$tag" -f publish=true`.
+   This repeats validation and then submits the release. Portal versions
+   are immutable. If the result is unclear, check the Portal before
+   retrying. Reviewers may email the account owner about initial approval.
+4. Once the listing is public, run both counter DSLs with fresh Gradle
+   homes, `-Pgoldberry.version="${tag#v}"` and
+   `-Pgoldberry.pluginRepository=https://plugins.gradle.org/m2/`.
+   Leave `goldberry.repository` unset. Verify the application launches
+   with `run --args=--smoke test`. Record the result in
+   [Verification](verification.md#gradle-plugin-portal-rehearsal).
 
 ### Native release archives
 
@@ -227,10 +284,31 @@ goldberry_rehearsal=$(mktemp -d)
     -Pgoldberry.consumer.repository="$goldberry_rehearsal/maven" \
     --tests '*PublishedPluginArtifactsTest' \
     --tests '*PublishedApplicationPluginTest.counterRunsFromPublishedArtifacts' \
-    --tests '*PublishedApplicationPluginTest.publishedMarkersWeaveLibraries' \
-    --tests '*PublishedApplicationPluginTest.legacyApplicationKeepsItsOwnArgumentsAndDependencies'
+    --tests '*PublishedApplicationPluginTest.applicationPluginWeavesLibraries' \
+    --tests '*PublishedApplicationPluginTest.standaloneWeavePluginIsUnavailable'
 ```
 
 This checks local packaging after the platform suites have tested the real
 libraries. The [Publish workflow](../.github/workflows/publish.yml) stages
 the same files and runs these consumer checks on a dispatch rehearsal.
+
+For the Portal rehearsal, include the five archive inputs above when
+staging the Maven repository. Use a second empty directory for the
+application marker and the three plugin JARs.
+
+```sh
+./gradlew -p native/gradle-plugin/portal publishToMavenLocal \
+    -Pgoldberry.portalRepository="$goldberry_rehearsal/maven" \
+    -Pgoldberry.nativeChecksums="$PWD/native/gradle-plugin/build/native-release/SHA256SUMS" \
+    -Dmaven.repo.local="$goldberry_rehearsal/portal"
+./gradlew :native:gradle-plugin:test -Pgoldberry.skipNative=true \
+    -Pgoldberry.consumer.repository="$goldberry_rehearsal/maven" \
+    -Pgoldberry.consumer.portalRepository="$goldberry_rehearsal/portal" \
+    --tests '*PublishedPluginArtifactsTest' \
+    --tests '*PublishedApplicationPluginTest.counterRunsFromPortalArtifacts'
+```
+
+The Groovy and Kotlin consumers use the second repository exclusively for
+the plugin. The library repository still has its own application marker.
+An empty second repository must fail resolution. Neither command uploads
+to a public repository.

@@ -348,7 +348,6 @@ frame: each phase from process start, so you can see which part is yours.
 
 ## What the build does to all this
 
-Your model is plain Java. An ordinary jar binds it at run time, with no build
-step. A native image binds it ahead of time, through one Gradle plugin or one
-Maven `<execution>`. [Ahead-of-time binding](ahead-of-time-binding.md) says when
-you need it and how to add it.
+Your model is plain Java. An ordinary jar binds it at run time. For a
+native image, the build binds it ahead of time.
+[Ahead-of-time binding](ahead-of-time-binding.md) explains the build step.

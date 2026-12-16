@@ -2,7 +2,7 @@ plugins {
     id 'java-library'
     id 'goldberry.test-coverage'
     // Published as `goldberry-weaver`: an application's build runs it, through
-    // the `dev.goldberry.weave` plugin or by hand.
+    // the `dev.goldberry.application` plugin or by hand.
     id 'goldberry.publish'
     // The two binding schemes, measured against each other in one JVM. This is
     // the only module that can: it holds a raw model and can weave a copy of it

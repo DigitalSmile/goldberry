@@ -182,11 +182,17 @@ records its original fragments and destinations.
     [goldberry-gradle-plugin](goldberry-gradle-plugin.md) to
     `book/src/getting-started/goldberry-gradle-plugin.md`, add it to
     `SUMMARY.md` and link it from the installation and first-application
-    guides. Include the [resource placement examples](goldberry-gradle-plugin.md#choose-where-application-resources-live)
+    guides. In the [Gradle section](../../book/src/ahead-of-time-binding.md#gradle),
+    explain that `dev.goldberry.application` includes catalogue generation
+    and model weaving. Link to [library setup](goldberry-gradle-plugin.md#use-weaving-in-a-library)
+    from there and from the widget guide. Remove the platform classifier
+    plugin limitation in `book/src/overview/limitations.md`. Include the
+    [resource placement examples](goldberry-gradle-plugin.md#choose-where-application-resources-live)
     and link to them from the native image chapter when promoting the guide.
     Replace the version placeholders and planned status with the
-    numbered release after verifying the markers in the release rehearsal.
-    Note the version-selection change in ADR-0685 and include the migration
+    numbered release after verifying the application marker in the release rehearsal.
+    Note the replacement of the original plugin ID and the version-selection
+    change in ADR-0685 and include the migration
     from [Breaking changes](changelog-breaking-changes.md) in `CHANGELOG.md`.
 
 37. Move [ADR-0786](adr/0786-capture-threads-release-their-devices.md) to
@@ -366,8 +372,16 @@ records its original fragments and destinations.
 64. Once accepted, move [ADR-0811](adr/0811-native-builds-share-a-log-per-target.md)
     into `book/src/adr/` after ADR-0810 under **Build, testing and release**.
     Update its working-note links and include
-    [native build logs and replay](goldberry-gradle-plugin.md#read-and-replay-native-build-logs)
-    in step 36.
+    [console modes, native build logs and replay](goldberry-gradle-plugin.md#read-and-replay-native-build-logs)
+    in step 36. Retain the event fields for transfers, installer tools
+    and hosted smoke checks.
+65. Once accepted, move [ADR-0812](adr/0812-the-plugin-portal-reuses-the-central-release.md)
+    into `book/src/adr/` after ADR-0811 under **Build, testing and release**.
+    Update its links and record the application ID's additional repository
+    in ADR-0685. After Portal approval, update the status and links in
+    the [module README](../../native/gradle-plugin/README.md) and the
+    [setup instructions](goldberry-gradle-plugin.md#set-up-the-counter-project)
+    promoted in step 36. Keep snapshot instructions separate.
 
 When staging a new widget, include its guide heading, catalogue row and a
 working example. Place upgrade steps in `changelog-breaking-changes.md`.

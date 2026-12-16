@@ -1,23 +1,19 @@
 package dev.goldberry.gradle.application.packaging;
 
-import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.nio.file.LinkOption.NOFOLLOW_LINKS;
 
-import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
 import java.io.IOException;
-import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
+import java.util.Map;
 
 import org.gradle.api.GradleException;
-import org.gradle.process.ExecOperations;
 
 import dev.goldberry.gradle.application.archive.ArchiveFiles;
-import dev.goldberry.gradle.application.progress.BuildProgress;
 
 /// Builds a root-owned Debian package without privileges. Each operation uses a fresh task workspace.
 record DebianPackage(PackageMetadata metadata) implements NativeInstaller {
@@ -32,21 +28,20 @@ record DebianPackage(PackageMetadata metadata) implements NativeInstaller {
     }
 
     @Override
-    public void build(Path distribution, Path output, Path work, ExecOperations processes, BuildProgress progress)
-            throws IOException {
-        Files.move(assemble(distribution, work, processes), output, StandardCopyOption.REPLACE_EXISTING);
+    public void build(Path distribution, Path output, Path work, InstallerTools tools) throws IOException {
+        Files.move(assemble(distribution, work, tools), output, StandardCopyOption.REPLACE_EXISTING);
     }
 
     @Override
-    public void verify(Path distribution, Path output, Path work, ExecOperations processes) throws IOException {
+    public void verify(Path distribution, Path output, Path work, InstallerTools tools) throws IOException {
         // Compare every byte, including permissions and maintainer scripts, without unpacking untrusted paths.
         if (!Files.isRegularFile(output, NOFOLLOW_LINKS)
-                || Files.mismatch(assemble(distribution, work, processes), output) != -1) {
+                || Files.mismatch(assemble(distribution, work, tools), output) != -1) {
             throw new GradleException("Debian package differs from the staged application or its metadata: " + output);
         }
     }
 
-    private Path assemble(Path distribution, Path work, ExecOperations processes) throws IOException {
+    private Path assemble(Path distribution, Path work, InstallerTools tools) throws IOException {
         var identifier = metadata.identifier();
         var executable = metadata.executable();
         var name = metadata.name();
@@ -91,7 +86,7 @@ record DebianPackage(PackageMetadata metadata) implements NativeInstaller {
                 Depends: %s
                 Description: %s
                 """.formatted(identifier, metadata.version(), architecture, metadata.vendor(),
-                        dependencies(work, install, processes), name);
+                        dependencies(work, install, tools), name);
         Files.writeString(debian.resolve("control"), control);
         try (var paths = Files.walk(root)) {
             for (var path : paths.toList()) {
@@ -100,23 +95,15 @@ record DebianPackage(PackageMetadata metadata) implements NativeInstaller {
             }
         }
         var archive = work.resolve("result.deb");
-        processes.exec(process -> {
-            process.environment("SOURCE_DATE_EPOCH", "0");
-            process.commandLine("dpkg-deb", "--root-owner-group", "-Zgzip", "--build", root, archive);
-            process.setStandardOutput(OutputStream.nullOutputStream());
-        });
-        var fields = new ByteArrayOutputStream();
-        processes.exec(process -> {
-            process.commandLine("dpkg-deb", "--field", archive);
-            process.setStandardOutput(fields);
-        });
-        if (!fields.toString(UTF_8).equals(control)) {
+        tools.run(Map.of("SOURCE_DATE_EPOCH", "0"), "dpkg-deb",
+                "--root-owner-group", "-Zgzip", "--build", root, archive);
+        if (!tools.capture("dpkg-deb", "--field", archive).equals(control)) {
             throw new GradleException("dpkg-deb produced unexpected control fields for " + identifier);
         }
         return archive;
     }
 
-    private String dependencies(Path work, Path install, ExecOperations processes) throws IOException {
+    private String dependencies(Path work, Path install, InstallerTools tools) throws IOException {
         var identifier = metadata.identifier();
         var executable = metadata.executable();
         Files.writeString(Files.createDirectory(work.resolve("debian")).resolve("control"),
@@ -131,15 +118,13 @@ record DebianPackage(PackageMetadata metadata) implements NativeInstaller {
                         .filter(file -> !file.endsWith("libgoldberry-webview.so")).forEach(binaries::add);
             }
         }
-        var output = new ByteArrayOutputStream();
-        processes.exec(exec -> {
+        var output = tools.capture("dpkg-shlibdeps", null, exec -> {
             exec.workingDir(work);
-            exec.commandLine("dpkg-shlibdeps", "-O");
+            exec.args("-O");
             exec.args(binaries);
-            exec.setStandardOutput(output);
         });
         var prefix = "shlibs:Depends=";
-        var depends = output.toString(UTF_8).lines().filter(line -> line.startsWith(prefix))
+        var depends = output.lines().filter(line -> line.startsWith(prefix))
                 .map(line -> line.substring(prefix.length())).filter(line -> !line.isBlank()).findFirst()
                 .orElseThrow(() -> new GradleException("dpkg-shlibdeps found no dependencies for " + executable));
         // Embedded classifiers load the C++ runtime after the executable starts.

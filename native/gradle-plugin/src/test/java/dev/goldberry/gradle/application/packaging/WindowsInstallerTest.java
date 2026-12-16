@@ -108,12 +108,13 @@ class WindowsInstallerTest {
                 .anyMatch(path -> Files.exists(Path.of(path.replace("\"", ""), "wix.exe"))));
         var project = ProjectBuilder.builder().withProjectDir(dir.toFile()).build();
         var processes = project.getObjects().newInstance(DebianPackageTest.Services.class).getProcesses();
+        var tools = new InstallerTools(processes, null);
         var image = Files.createDirectory(dir.resolve("staged app"));
         Files.copy(Path.of(System.getProperty("java.home"), "bin", "java.exe"), image.resolve("hello world.exe"));
         Files.writeString(Files.createDirectories(image.resolve("resources/menu")).resolve("app.css"), "theme");
         var installer = new WindowsInstaller(metadata("1.2.0", null), false, null, null);
         var output = dir.resolve("hello.msi");
-        installer.build(image, output, Files.createDirectory(dir.resolve("build")), processes);
-        installer.verify(image, output, Files.createDirectory(dir.resolve("verify")), processes);
+        installer.build(image, output, Files.createDirectory(dir.resolve("build")), tools);
+        installer.verify(image, output, Files.createDirectory(dir.resolve("verify")), tools);
     }
 }

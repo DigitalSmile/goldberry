@@ -19,7 +19,7 @@ it builds. The weaver and plugin become `:native:weaver` and
 `:native:gradle-plugin`. The publication registry records Gradle project
 paths and Maven artifact IDs independently. Consumers use
 `goldberry-natives`, its platform classifiers, the `dev.goldberry.natives`
-module, `goldberry-weaver` and the `dev.goldberry.weave` plugin.
+module, `goldberry-weaver` and `goldberry-gradle-plugin`.
 
 ## Alternatives considered
 

@@ -28,10 +28,17 @@ decisions.
   remain open.
 - **Desktop performance.** Profile Text screen resizing and verify frame
   pacing across desktops. [Resize procedure](verification.md#compare-showcase-resize-traces)
-- **Gradle and IDE tooling.** The plugin groups native build steps by
-  target and [replays previous runs](snapshot/goldberry-gradle-plugin.md#read-and-replay-native-build-logs).
-  Qualify the remaining desktops, collect builds from live runners and
-  verify plugin publication. The IDE build view, wizard,
+- **Gradle and IDE tooling.** Applications and libraries use
+  [one Gradle plugin](verification.md#single-gradle-plugin-marker)
+  for catalogue generation and model weaving. Live native builds and
+  [replay](snapshot/goldberry-gradle-plugin.md#read-and-replay-native-build-logs)
+  show target progress, download counts, installer exits, smoke checks
+  and output sizes in [plain and rich modes](verification.md#native-build-console-and-tool-events).
+  The [Plugin Portal rehearsal](verification.md#gradle-plugin-portal-rehearsal)
+  stages the application marker with the Central JARs. Portal validation
+  and first publication await a public release and publisher credentials.
+  Qualify the remaining desktops and collect builds from live runners.
+  The IDE build view, wizard,
   launch configurations and preview still need implementation.
   [Gradle plan](gradle-plugin-plan.md) · [IDE plan](ide-plugin-plan.md) ·
   [Acceptance criteria](verification.md#gradle-application-and-ide-plugin-acceptance)

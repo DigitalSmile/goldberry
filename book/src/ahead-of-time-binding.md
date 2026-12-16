@@ -53,28 +53,10 @@ types against its compile classpath, `goldberry-core` included. `--models` and
 
 ### Gradle
 
-The `dev.goldberry.weave` plugin runs both halves at the right moments:
-
-```groovy
-// settings.gradle
-pluginManagement {
-    repositories {
-        mavenCentral()
-        gradlePluginPortal()
-    }
-}
-
-// build.gradle
-plugins {
-    id 'java'
-    id 'dev.goldberry.weave' version '2026.3'
-}
-```
-
-The catalog is declared before `classes` on every build. The models are woven
-when `goldberry { nativeImage = true }` is set, or for one build with
-`-Pgoldberry.nativeImage=true`; `./gradlew weaveModels` weaves them on demand.
-The weaver runs on the project's Java toolchain.
+For a native image, weave the models after `compileJava` and before `jar`.
+[Your first native application](getting-started/first-native-application.md)
+shows the Gradle tasks for the counter. A library that defines `@Markup`
+widgets also needs a [widget catalogue](#widget-catalogues) on every build.
 
 ### Maven
 

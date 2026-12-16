@@ -5,7 +5,6 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.concurrent.CancellationException;
 import java.util.regex.Pattern;
 
 import javax.inject.Inject;
@@ -37,6 +36,7 @@ import dev.goldberry.gradle.application.archive.ArchiveFiles;
 import dev.goldberry.gradle.application.progress.BuildProgress;
 import dev.goldberry.gradle.application.progress.LogRedaction;
 import dev.goldberry.gradle.application.progress.ReportingTask;
+import dev.goldberry.gradle.application.progress.ToolCancellation;
 
 /// Builds an executable with the host's embedded, adjacent or statically linked libraries.
 @DisableCachingByDefault(because = "Native Image uses the host toolchain and linker")
@@ -195,7 +195,7 @@ public abstract class NativeCompile extends DefaultTask implements ReportingTask
                 process.setIgnoreExitValue(true);
             }).getExitValue();
         } catch (RuntimeException failure) {
-            if (cancelled(failure)) {
+            if (ToolCancellation.requested(failure)) {
                 progress.cancelled();
                 throw new BuildCancelledException("Native Image compilation cancelled.");
             }
@@ -209,8 +209,7 @@ public abstract class NativeCompile extends DefaultTask implements ReportingTask
 
     static void checkExit(BuildProgress progress, int exit, String diagnostic) throws IOException {
         progress.exitCode(exit);
-        // Gradle can return the terminated process's status after SIGINT, SIGTERM or Windows Ctrl+C.
-        if (Thread.currentThread().isInterrupted() || exit == 130 || exit == 143 || exit == 0xc000013a) {
+        if (ToolCancellation.requested(exit)) {
             progress.cancelled();
             throw new BuildCancelledException("Native Image compilation cancelled.");
         }
@@ -218,15 +217,5 @@ public abstract class NativeCompile extends DefaultTask implements ReportingTask
             throw new GradleException("Native Image failed with exit code " + exit + "."
                     + (diagnostic == null ? "" : " " + diagnostic));
         }
-    }
-
-    private static boolean cancelled(Throwable failure) {
-        for (var cause = failure; cause != null; cause = cause.getCause()) {
-            if (cause instanceof BuildCancelledException || cause instanceof CancellationException
-                    || cause instanceof InterruptedException) {
-                return true;
-            }
-        }
-        return Thread.currentThread().isInterrupted();
     }
 }

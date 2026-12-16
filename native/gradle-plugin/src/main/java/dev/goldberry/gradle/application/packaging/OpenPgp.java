@@ -1,9 +1,6 @@
 package dev.goldberry.gradle.application.packaging;
 
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.OutputStream;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
@@ -25,19 +22,23 @@ public record OpenPgp(String fingerprint) {
         fingerprint = fingerprint.toUpperCase(Locale.ROOT);
     }
 
-    void sign(Path deb, Path asc, ExecOperations processes) throws IOException {
-        gpg(processes, "Cannot sign the DEB. Check goldberry.packaging.linux.signingKey and unlock the key in gpg-agent.",
+    void sign(Path deb, Path asc, InstallerTools tools) throws IOException {
+        gpg(tools, "Cannot sign the DEB. Check goldberry.packaging.linux.signingKey and unlock the key in gpg-agent.",
                 "--local-user", fingerprint, "--armor", "--output", asc.toAbsolutePath(),
                 "--detach-sign", deb.toAbsolutePath());
-        verify(deb, asc, processes);
+        verify(deb, asc, tools);
     }
 
     /// Requires one valid binary signature by the selected key or a signing subkey of the selected certificate.
     public void verify(Path deb, Path asc, ExecOperations processes) throws IOException {
+        verify(deb, asc, new InstallerTools(processes, null));
+    }
+
+    void verify(Path deb, Path asc, InstallerTools tools) throws IOException {
         if (!Files.isRegularFile(deb, LinkOption.NOFOLLOW_LINKS) || !Files.isRegularFile(asc, LinkOption.NOFOLLOW_LINKS)) {
             throw new IOException(INVALID);
         }
-        var report = gpg(processes, INVALID, "--verify", asc.toAbsolutePath(), deb.toAbsolutePath());
+        var report = gpg(tools, INVALID, "--verify", asc.toAbsolutePath(), deb.toAbsolutePath());
         var signatures = report.lines().filter(line -> line.startsWith("[GNUPG:] VALIDSIG ")).toList();
         // VALIDSIG alone also covers expired and revoked keys.
         if (signatures.size() != 1 || report.lines().noneMatch(line -> line.startsWith("[GNUPG:] GOODSIG "))) {
@@ -50,23 +51,11 @@ public record OpenPgp(String fingerprint) {
         }
     }
 
-    private static String gpg(ExecOperations processes, String failure, Object... arguments) throws IOException {
-        var status = new ByteArrayOutputStream();
-        try {
-            var result = processes.exec(exec -> {
-                exec.commandLine("gpg", "--no-options", "--batch", "--no-tty", "--pinentry-mode", "error",
-                        "--no-auto-key-retrieve", "--status-fd", "1");
-                exec.args(arguments);
-                exec.setStandardOutput(status);
-                exec.setErrorOutput(OutputStream.nullOutputStream());
-                exec.setIgnoreExitValue(true);
-            });
-            if (result.getExitValue() != 0) {
-                throw new IOException(failure);
-            }
-        } catch (GradleException e) {
-            throw new IOException("Cannot run gpg. Check that GnuPG is installed and on PATH.");
-        }
-        return status.toString(StandardCharsets.UTF_8);
+    private static String gpg(InstallerTools tools, String failure, Object... arguments) throws IOException {
+        return tools.capture("gpg", failure, exec -> {
+            exec.args("--no-options", "--batch", "--no-tty", "--pinentry-mode", "error",
+                    "--no-auto-key-retrieve", "--status-fd", "1");
+            exec.args(arguments);
+        });
     }
 }

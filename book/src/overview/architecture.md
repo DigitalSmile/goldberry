@@ -91,7 +91,7 @@ make an assignment observable, and they are interchangeable:
 | | On the JVM | In a native image |
 |---|---|---|
 | mechanism | reflection over the annotations at run time | the compiled class rewritten at build time |
-| build step | none | the weaver, one Gradle plugin or one Maven execution |
+| build step | none | the weaver processes the compiled model classes |
 | a change notifies | at the next sweep | inside the assignment |
 
 The same model, the same paths and the same refusals both ways.

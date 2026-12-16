@@ -1,0 +1,13 @@
+pluginManagement {
+    includeBuild('../../../tooling/build-logic')
+}
+
+dependencyResolutionManagement {
+    versionCatalogs {
+        libs {
+            from(files('../../../gradle/libs.versions.toml'))
+        }
+    }
+}
+
+rootProject.name = 'plugin-portal'

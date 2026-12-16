@@ -46,7 +46,7 @@ The `:native` Gradle project groups three children under `native/`.
 |---|---|---|
 | `:native:libgoldberry` | FFM bindings and the CMake build of the desktop and raster libraries | `dev.goldberry:goldberry-natives`, platform classifiers and the `dev.goldberry.natives` JPMS module |
 | `:native:weaver` | Bytecode generation for widget catalogs and ahead-of-time model binding | `dev.goldberry:goldberry-weaver` |
-| `:native:gradle-plugin` | Gradle integration that resolves and runs the weaver | `dev.goldberry.weave` plugin ID |
+| `:native:gradle-plugin` | Catalogue generation, model weaving, desktop launches and packaging | `dev.goldberry.application` plugin ID |
 
 Core and native-backed widgets depend on the bindings project. Goldberry's
 build invokes the weaver from a dedicated build configuration. The published

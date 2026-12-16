@@ -90,16 +90,21 @@ class PublishedModulesTest {
     }
 
     @Test
-    @DisplayName("publishes both plugin markers beside the same implementation artifact")
-    void gradlePluginMarkersMatchTheBuild() {
+    @DisplayName("the application plugin is the only published Gradle marker")
+    void applicationPluginMarkerMatchesTheBuild() {
         var plugin = assertInstanceOf(GradlePlugin.class, PublishedModules.require("gradle-plugin"));
-        var build = Repository.read(Repository.projectDirectory(plugin.projectPath()) + "/build.gradle");
-        var declaredIds = DECLARED_PLUGIN_ID.matcher(build).results()
+        var directory = Repository.projectDirectory(plugin.projectPath());
+        var build = Repository.read(directory + "/build.gradle");
+        var application = Repository.read(directory + "/application.gradle");
+        var declaredIds = DECLARED_PLUGIN_ID.matcher(build + "\n" + application).results()
                 .map(match -> match.group(1)).collect(Collectors.toSet());
 
         assertAll(
-                () -> assertEquals(Set.of("dev.goldberry.application", "dev.goldberry.weave"), plugin.pluginIds()),
-                () -> assertEquals(plugin.pluginIds(), declaredIds));
+                () -> assertEquals(Set.of("dev.goldberry.application"), plugin.pluginIds()),
+                () -> assertEquals(plugin.pluginIds(), declaredIds),
+                () -> assertTrue(build.contains("apply from: 'application.gradle'")),
+                () -> assertEquals(List.of("dev.goldberry.application"), DECLARED_PLUGIN_ID.matcher(application)
+                        .results().map(match -> match.group(1)).toList()));
     }
 
     @Test

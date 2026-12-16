@@ -68,7 +68,7 @@ public abstract class NativeApplicationJar extends DefaultTask {
         getProcesses().javaexec(process -> {
             process.setExecutable(getJavaLauncher().get().getExecutablePath().getAsFile());
             process.classpath(getWeaver(), classes, getCompileClasspath());
-            process.getMainClass().set(WeavePlugin.MAIN_CLASS);
+            process.getMainClass().set(WeavingTasks.MAIN_CLASS);
             process.args("--models", classes.toAbsolutePath().toString());
         });
 

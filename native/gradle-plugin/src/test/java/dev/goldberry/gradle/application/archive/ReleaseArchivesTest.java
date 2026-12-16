@@ -15,11 +15,13 @@ import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.FutureTask;
 
 import com.sun.net.httpserver.HttpServer;
+import groovy.json.JsonSlurper;
 import org.gradle.api.logging.Logging;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -75,6 +77,27 @@ class ReleaseArchivesTest {
     @AfterEach
     void stop() {
         server.stop(0);
+    }
+
+    @Test
+    void reportsTransferBytesOnlyForUncachedDownloads() throws IOException {
+        serve(CONTENT.length);
+        var releases = new ReleaseArchives(root.resolve("cache"), false, base);
+        for (var attempt : List.of("cold", "warm")) {
+            try (var progress = progress(RELEASE)) {
+                releases.fetch(RELEASE, pin, root.resolve(attempt), progress);
+                progress.success();
+                var lines = Files.readAllLines(progress.logFile().resolveSibling("events.jsonl"));
+                var samples = lines.stream().map(line -> (Map<?, ?>) new JsonSlurper().parseText(line))
+                        .filter(event -> "bytes".equals(event.get("unit"))).toList();
+                assertEquals(attempt.equals("cold") ? 1 : 0, samples.size());
+                for (var sample : samples) {
+                    assertEquals(CONTENT.length, sample.get("completed"));
+                    assertEquals(CONTENT.length, sample.get("total"));
+                }
+                assertFalse(lines.toString().contains("private"));
+            }
+        }
     }
 
     @Test

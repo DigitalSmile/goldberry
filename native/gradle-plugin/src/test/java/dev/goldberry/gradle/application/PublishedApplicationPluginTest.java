@@ -37,16 +37,15 @@ import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
-/// Exercises the plugin markers and artifacts in a Maven repository prepared
-/// by the publication rehearsal.
+/// Exercises the application plugin in the Maven repositories prepared by the publication rehearsal.
 @EnabledIfSystemProperty(named = "goldberry.consumer.repository", matches = ".+")
 @Timeout(180)
 class PublishedApplicationPluginTest {
 
     private static final String PORTABLE_REPOSITORY = "goldberry.consumer.portableRepository";
+    private static final String PORTAL_REPOSITORY = "goldberry.consumer.portalRepository";
     private static final String GRAALVM_HOME = "goldberry.consumer.graalvmHome";
     private static final String USER_METADATA = "META-INF/native-image/com.example/hello/reachability-metadata.json";
 
@@ -58,17 +57,40 @@ class PublishedApplicationPluginTest {
     void counterRunsFromPublishedArtifacts(String script, @TempDir Path project) throws IOException {
         stageCounter(project, script);
         var result = consume(project, "--configuration-cache", "run", "--args=--smoke", "test").build();
-        succeeds(result, ":weaveCatalog");
-        succeeds(result, ":run");
-        succeeds(result, ":test");
-        assertNull(result.task(":weaveModels"));
-        assertTrue(result.getOutput().contains("Goldberry counter smoke passed"), result::getOutput);
+        assertCounterRuns(result);
 
         if (script.equals("gradle")) {
             var repeated = consume(project, "--configuration-cache", "run", "--args=--smoke", "test").build();
             assertTrue(repeated.getOutput().contains("Reusing configuration cache"), repeated::getOutput);
             assertTrue(repeated.getOutput().contains("Goldberry counter smoke passed"), repeated::getOutput);
         }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "gradle", "gradle.kts" })
+    @EnabledIfSystemProperty(named = PORTAL_REPOSITORY, matches = ".+")
+    void counterRunsFromPortalArtifacts(String script, @TempDir Path project, @TempDir Path testKit)
+            throws IOException {
+        stageCounter(project, script);
+        var portal = Path.of(requiredProperty(PORTAL_REPOSITORY));
+        var result = consume(project, "-Pgoldberry.pluginRepository=" + portal.toUri(),
+                "--configuration-cache", "run", "--args=--smoke", "test")
+                .withTestKitDir(testKit.toFile()).build();
+        assertCounterRuns(result);
+
+        // The library repository also contains a marker. An empty override must still fail resolution.
+        var empty = Files.createDirectory(project.resolve("empty-portal"));
+        var missing = consume(project, "-Pgoldberry.pluginRepository=" + empty.toUri(),
+                "--configuration-cache", "help").withTestKitDir(testKit.toFile()).buildAndFail();
+        assertTrue(missing.getOutput().contains("dev.goldberry.application"), missing::getOutput);
+    }
+
+    private static void assertCounterRuns(BuildResult result) {
+        succeeds(result, ":weaveCatalog");
+        succeeds(result, ":run");
+        succeeds(result, ":test");
+        assertNull(result.task(":weaveModels"));
+        assertTrue(result.getOutput().contains("Goldberry counter smoke passed"), result::getOutput);
     }
 
     @Test
@@ -223,10 +245,10 @@ class PublishedApplicationPluginTest {
     }
 
     @ParameterizedTest
-    @CsvSource({ "gradle, application", "gradle.kts, application", "gradle, weave", "gradle.kts, weave" })
-    void publishedMarkersWeaveLibraries(String script, String marker, @TempDir Path project) throws IOException {
+    @ValueSource(strings = { "gradle", "gradle.kts" })
+    void applicationPluginWeavesLibraries(String script, @TempDir Path project) throws IOException {
         var build = script.equals("gradle") ? """
-                plugins { id 'dev.goldberry.%s' version '%s' }
+                plugins { id 'dev.goldberry.application' version '%s' }
                 java { toolchain { languageVersion = JavaLanguageVersion.of(25) } }
                 goldberry { nativeImage = true }
 
@@ -238,7 +260,7 @@ class PublishedApplicationPluginTest {
                     it.moduleVersion.toString() == 'dev.goldberry:goldberry-weaver:%s'
                 }
                 """ : """
-                plugins { id("dev.goldberry.%s") version "%s" }
+                plugins { id("dev.goldberry.application") version "%s" }
                 java { toolchain { languageVersion = JavaLanguageVersion.of(25) } }
                 goldberry { nativeImage = true }
 
@@ -250,30 +272,24 @@ class PublishedApplicationPluginTest {
                     it.moduleVersion.toString() == "dev.goldberry:goldberry-weaver:%s"
                 })
                 """;
-        stageBuild(project, script, build.formatted(marker, version(), version()));
+        stageSettings(project, script);
+        Files.writeString(project.resolve("build." + script), build.formatted(version(), version()));
+        var java = Files.createDirectories(project.resolve("src/main/java"));
+        Files.writeString(java.resolve("Simple.java"), "public class Simple {}");
         var result = consume(project, "classes").build();
         succeeds(result, ":weaveCatalog");
         succeeds(result, ":weaveModels");
     }
 
     @Test
-    void legacyApplicationKeepsItsOwnArgumentsAndDependencies(@TempDir Path project) throws IOException {
-        stageBuild(project, "gradle", """
-                plugins {
-                    id 'dev.goldberry.weave' version '%s'
-                    id 'application'
-                }
-                assert configurations.runtimeClasspath.allDependencies.empty
-                assert !tasks.names.contains('nativeCompile')
-                application {
-                    mainClass = 'Simple'
-                    applicationDefaultJvmArgs = ['-Dlegacy.application=preserved']
-                }
+    void standaloneWeavePluginIsUnavailable(@TempDir Path project) throws IOException {
+        stageSettings(project, "gradle");
+        Files.writeString(project.resolve("build.gradle"), """
+                plugins { id 'dev.goldberry.weave' version '%s' }
                 """.formatted(version()));
-        var result = consume(project, "run").build();
-        succeeds(result, ":weaveCatalog");
-        succeeds(result, ":run");
-        assertTrue(result.getOutput().contains("legacy option: preserved"), result::getOutput);
+        var failure = consume(project, "help").buildAndFail();
+        assertTrue(failure.getOutput().contains("dev.goldberry.weave:dev.goldberry.weave.gradle.plugin:" + version()),
+                failure::getOutput);
     }
 
     @Test
@@ -501,19 +517,6 @@ class PublishedApplicationPluginTest {
             Files.copy(wrapper.resolve(launcher), project.resolve(launcher), StandardCopyOption.COPY_ATTRIBUTES);
         }
         copyTree(wrapper.resolve("gradle/wrapper"), project.resolve("gradle/wrapper"));
-    }
-
-    private static void stageBuild(Path project, String script, String build) throws IOException {
-        stageSettings(project, script);
-        Files.writeString(project.resolve("build." + script), build);
-        var java = Files.createDirectories(project.resolve("src/main/java"));
-        Files.writeString(java.resolve("Simple.java"), """
-                public class Simple {
-                    public static void main(String[] args) {
-                        System.out.println("legacy option: " + System.getProperty("legacy.application"));
-                    }
-                }
-                """);
     }
 
     private static void copyTree(Path source, Path destination) throws IOException {

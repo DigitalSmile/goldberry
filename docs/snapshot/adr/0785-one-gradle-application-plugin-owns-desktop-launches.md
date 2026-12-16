@@ -9,19 +9,19 @@
 
 Goldberry publishes platform classifier jars. A JVM application can carry
 several classifiers and select one on the destination. A GraalVM executable
-uses the native libraries and linker for one OS and architecture. The existing
-weave marker serves libraries and applications. The IDE integration needs the
+uses the native libraries and linker for one OS and architecture. The original
+weaving marker served libraries and applications. The IDE integration needs the
 same launch and packaging behavior as a standalone Gradle consumer.
 
 ## Decision
 
-Use `dev.goldberry.application` as the single Goldberry plugin ID for new
+Use `dev.goldberry.application` as the single Goldberry plugin ID for
 applications and libraries. Both use the same catalogue and model weaving.
 Projects opt into launch and packaging conventions by applying Gradle's
-built-in `application` plugin, whose extension owns the entry point. Keep
-`dev.goldberry.weave` as a compatibility marker with its weave-only behavior.
-Both markers resolve `dev.goldberry:goldberry-gradle-plugin` and ship with
-the Goldberry release. Both use that release for the weaver. Application
+built-in `application` plugin, whose extension owns the entry point.
+The marker resolves `dev.goldberry:goldberry-gradle-plugin`. Its entry
+point registers the weaving tasks directly. Keep `goldberry-weaver`
+as a separate tool that runs on the project's Java toolchain. Application
 builds align the BOM and native classifiers with it. This updates the
 version-selection rule in [ADR-0685](../../../book/src/adr/0685-the-weaver-is-published-with-a-gradle-plugin-that-runs-it.md).
 
@@ -67,9 +67,9 @@ GitHub's artifact packaging.
 
 ## Alternatives considered
 
-- Adding application conventions to the published `dev.goldberry.weave`
-  entry point would change existing projects that already use Gradle's
-  `application` plugin and configure their own launches.
+- Keeping a second plugin ID for weaving would require maintaining and
+  testing two public entry points for the same catalogue and model tasks.
+  Libraries already get those tasks with the application ID alone.
 - Selecting classifiers in the IDE would leave command-line launches and
   distribution scripts with a second implementation to maintain.
 - Using the local `run` classpath for packaging would omit other target
@@ -82,11 +82,11 @@ GitHub's artifact packaging.
 
 ## Consequences
 
-The release publishes one canonical marker and one compatibility marker for
-the same implementation artifact. Rehearsals check the generated Maven
-publications and resolve both markers in standalone builds through
-`pluginManagement`. This tests the coordinates consumers use as well as the
-plugin behavior. The application plugin owns dependency
+Builds upgrading from `dev.goldberry.weave` must change their plugin ID.
+Previously released versions retain their original marker. Rehearsals
+verify the [single application marker](../../verification.md#single-gradle-plugin-marker)
+in both repositories and test that the old ID fails at the new version.
+The application plugin owns dependency
 views and launchers that have to be tested on the supported platforms.
 Executable distribution needs a matching builder and a target-side smoke test
 for each advertised target. Record that evidence before accepting this

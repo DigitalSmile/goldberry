@@ -1,0 +1,47 @@
+# Goldberry Desktop Application
+
+`dev.goldberry.application` builds modular Java desktop applications with
+[Goldberry](https://goldberry.dev/). It selects the matching toolkit BOM
+and platform libraries, generates widget catalogues and binds models when
+building a native image. Application projects also apply Gradle's
+`application` plugin. Libraries use the same Goldberry plugin ID.
+
+## Start with the counter
+
+Use JDK 25 and the [counter project](src/test/fixtures/counter/README.md).
+It includes Groovy and Kotlin build scripts, a KDL view, styles and a
+test that clicks the button and checks the updated label.
+
+For a version listed on the [Gradle Plugin Portal](https://plugins.gradle.org/),
+replace `<version>` with that version. Gradle's default plugin repository
+resolves the plugin. Maven Central supplies the application libraries.
+The first Portal publication is pending. For development snapshots use
+the [snapshot or local repositories](../../docs/snapshot/goldberry-gradle-plugin.md#set-up-the-counter-project)
+in the example settings.
+
+```kotlin
+plugins {
+    application
+    id("dev.goldberry.application") version "<version>"
+}
+
+repositories { mavenCentral() }
+
+dependencies { implementation("dev.goldberry:goldberry") }
+
+application {
+    mainModule = "com.example.hello"
+    mainClass = "com.example.hello.Hello"
+}
+```
+
+Run `./gradlew run` to open the counter or `./gradlew run --args=--smoke test`
+to exercise it offscreen. Use `./gradlew distZip` for a JVM distribution.
+With GraalVM for JDK 25 and a host linker, use `./gradlew nativeCompile`
+for an executable. Run `./gradlew nativeVerify` with the host installer
+tools to build and verify a package.
+
+- [Application plugin guide](../../docs/snapshot/goldberry-gradle-plugin.md)
+- [Source](src/main/java/dev/goldberry/gradle/application/)
+- [License](../../LICENSE)
+- [Publication and local verification](../../docs/releasing.md#gradle-plugin-publication)

@@ -1,6 +1,5 @@
 package dev.goldberry.gradle.application.packaging;
 
-import static dev.goldberry.gradle.application.packaging.InstallerTools.run;
 import static java.nio.file.LinkOption.NOFOLLOW_LINKS;
 
 import java.io.DataInputStream;
@@ -19,7 +18,6 @@ import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.parsers.ParserConfigurationException;
 
 import org.gradle.api.GradleException;
-import org.gradle.process.ExecOperations;
 import org.w3c.dom.Element;
 import org.xml.sax.SAXException;
 
@@ -57,36 +55,35 @@ record WindowsInstaller(PackageMetadata metadata, boolean signing, String signin
     }
 
     @Override
-    public void build(Path distribution, Path output, Path work, ExecOperations processes, BuildProgress progress)
-            throws IOException {
+    public void build(Path distribution, Path output, Path work, InstallerTools tools) throws IOException {
         var image = work.resolve("image");
         ArchiveFiles.copyTree(distribution, image);
         var files = payload(image);
         var source = Files.writeString(work.resolve("package.wxs"), descriptor(files, image));
         if (signing) {
-            NativeInstaller.step(progress, BuildProgress.Step.SIGN_WINDOWS, () -> {
+            tools.step(BuildProgress.Step.SIGN_WINDOWS, child -> {
                 for (var relative : files.values()) {
                     if (code(relative)) {
-                        sign(image.resolve(relative), processes);
+                        sign(image.resolve(relative), child);
                     }
                 }
             });
         }
-        run(processes, "wix", "build", "-arch", "x64", "-pdbtype", "none", "-o", output, source);
+        tools.run("wix", "build", "-arch", "x64", "-pdbtype", "none", "-o", output, source);
         if (signing) {
-            NativeInstaller.step(progress, BuildProgress.Step.SIGN_MSI, () -> sign(output, processes));
+            tools.step(BuildProgress.Step.SIGN_MSI, child -> sign(output, child));
         }
     }
 
-    private void sign(Path file, ExecOperations processes) throws IOException {
-        run(processes, "signtool", "sign", "/sha1", signingKey, "/fd", "SHA256",
+    private void sign(Path file, InstallerTools tools) throws IOException {
+        tools.run("signtool", "sign", "/sha1", signingKey, "/fd", "SHA256",
                 "/tr", timestampUrl, "/td", "SHA256", file);
-        verifySignature(file, processes);
+        verifySignature(file, tools);
     }
 
-    private void verifySignature(Path file, ExecOperations processes) throws IOException {
-        run(processes, "signtool", "verify", "/pa", "/all", "/tw", file);
-        run(processes, Map.of("GB_SIGNED_FILE", file.toAbsolutePath().toString(), "GB_SIGNER", signingKey),
+    private void verifySignature(Path file, InstallerTools tools) throws IOException {
+        tools.run("signtool", "verify", "/pa", "/all", "/tw", file);
+        tools.run(Map.of("GB_SIGNED_FILE", file.toAbsolutePath().toString(), "GB_SIGNER", signingKey),
                 "powershell.exe", "-NoProfile", "-NonInteractive", "-Command", """
                         $ErrorActionPreference = 'Stop'
                         $signature = Get-AuthenticodeSignature -LiteralPath $env:GB_SIGNED_FILE
@@ -179,17 +176,17 @@ record WindowsInstaller(PackageMetadata metadata, boolean signing, String signin
     }
 
     @Override
-    public void verify(Path distribution, Path output, Path work, ExecOperations processes) throws IOException {
+    public void verify(Path distribution, Path output, Path work, InstallerTools tools) throws IOException {
         if (signing) {
-            verifySignature(output, processes);
+            verifySignature(output, tools);
         }
         var source = work.resolve("check.wxs");
         var extracted = work.resolve("extracted");
-        run(processes, "wix", "msi", "decompile", "-x", extracted, "-o", source, output);
-        verifyContents(distribution, source, extracted, processes);
+        tools.run("wix", "msi", "decompile", "-x", extracted, "-o", source, output);
+        verifyContents(distribution, source, extracted, tools);
     }
 
-    void verifyContents(Path distribution, Path source, Path extracted, ExecOperations processes) throws IOException {
+    void verifyContents(Path distribution, Path source, Path extracted, InstallerTools tools) throws IOException {
         var files = payload(distribution);
         inspect(source, new LinkedHashMap<>(files));
         for (var entry : files.entrySet()) {
@@ -200,7 +197,7 @@ record WindowsInstaller(PackageMetadata metadata, boolean signing, String signin
             }
             if (signing && code(relative)) {
                 var extension = relative.toString().toLowerCase(Locale.ROOT).endsWith(".exe") ? ".exe" : ".dll";
-                verifySignature(Files.move(file, file.resolveSibling(entry.getKey() + extension)), processes);
+                verifySignature(Files.move(file, file.resolveSibling(entry.getKey() + extension)), tools);
             } else if (Files.mismatch(file, distribution.resolve(relative)) != -1) {
                 throw new IOException("MSI payload differs from the staged " + relative);
             }

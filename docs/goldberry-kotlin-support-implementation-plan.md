@@ -54,7 +54,7 @@ The feasibility assessment remains positive. The source review identifies specif
 | Annotations | `Bind` targets fields; `Action` targets methods. [G03][G04] | Use explicit `@field:Bind` and ordinary instance action methods in the initial Kotlin subset. |
 | Binding direction | Widgets receive read-only values; controls report input through actions. [G05] | A slider needs an observable value and a change callback. A property reference alone is insufficient. |
 | Notification modes | Unwoven models use refresh sweeps; woven models notify from rewritten writes. [G06] | Test semantic agreement at defined refresh boundaries, without pretending timing is identical. |
-| Gradle integration | The current weaving plugin selects Java compile tasks and their destination directories. [G07] | Kotlin output must be discovered and scheduled explicitly. |
+| Gradle integration | The application plugin's weaving tasks select Java compile tasks and their destination directories. [G07] | Kotlin output must be discovered and scheduled explicitly. |
 | Multi-root weaving | `WeaverMain` accepts several roots but analyzes each separately. [G08] | Adding a Kotlin directory to the command line does not solve cross-root analysis. |
 | Development native-build path | The application plugin already stages a separate model-woven application JAR. Its single staging directory combines the JAR's classes. [G14] | Reuse this path; the direct class-directory/catalog path still needs mixed-language integration. |
 | Development application plugin | It owns native build tasks and uses its Goldberry extension; its application marker is documented as pending publication. [G15][G16] | Qualify against staged development artifacts and do not confuse it with the older Native Build Tools proposal. |
@@ -93,7 +93,7 @@ This is a responsibility diagram, not a proposed replacement for the current run
 | `goldberry-kotlin-test` | Kotlin helpers for existing headless, semantic, input, and clock facilities | Test dependencies only |
 | Internal DSL generator | Descriptor validation and deterministic `.kt` generation | Build-time only; not an application dependency |
 | Shared widget descriptors | Types, defaults, child roles, events, factory mappings, source ownership | Shared tooling contract, reused by other planned tooling |
-| Existing weaving plugin/weaver | Kotlin output discovery and coherent bytecode transformation | Existing `dev.goldberry.weave` integration; no parallel Kotlin weaver |
+| Application plugin and weaver | Kotlin output discovery and coherent bytecode transformation | Reuse the weaving tasks in `dev.goldberry.application` |
 
 Physical paths should follow the development tree's optional/tooling conventions. The currently inspected weaving projects are `:native:weaver` and `:native:gradle-plugin`; do not copy older flat paths from the public architecture page. [G01][G07]
 
@@ -322,7 +322,7 @@ This preferred template follows the current development plugin profile: apply Gr
 
 Use the current plugin's `goldberry.graalvmHome`, `nativeImageArgs`, resource and native-linkage settings where needed. Its native tasks stage model weaving independently; setting `goldberry.nativeImage=true` is not required merely to build the staged executable. Do not apply the external Native Build Tools plugin alongside this profile without a designed compatibility layer: both own native task names. [G15]
 
-The older saved application-plugin plan proposed keeping `graalvmNative` authoritative. That is a design proposal, not the current development API. Preserve its useful toolchain/workspace requirements while using the inspected implementation as the integration baseline. An external Native Build Tools profile can use `application` plus the standalone weave plugin and its own documented configuration, with separate tests. [P02]
+The older saved application-plugin plan proposed keeping `graalvmNative` authoritative. Preserve its toolchain and workspace requirements while using the application plugin as the integration baseline. An external Native Build Tools profile would need separate integration and tests for the shared weaving tasks. [P02]
 
 Qualify classpath and JPMS layouts. Preserve the existing unwoven package `opens` requirement and test Kotlin/Java module compilation, service discovery, and downstream consumption. Avoid a broad `open module` as a convenience workaround.
 

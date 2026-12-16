@@ -1,6 +1,5 @@
 package dev.goldberry.gradle.application.packaging;
 
-import static dev.goldberry.gradle.application.packaging.InstallerTools.run;
 import static java.nio.file.LinkOption.NOFOLLOW_LINKS;
 import static java.nio.file.StandardCopyOption.REPLACE_EXISTING;
 
@@ -15,7 +14,6 @@ import java.util.Set;
 import groovy.json.JsonException;
 import groovy.json.JsonSlurper;
 import org.gradle.api.GradleException;
-import org.gradle.process.ExecOperations;
 
 import dev.goldberry.gradle.application.progress.BuildProgress;
 
@@ -60,76 +58,80 @@ record MacInstaller(PackageMetadata metadata, boolean signing, String signingKey
     }
 
     @Override
-    public void build(Path distribution, Path output, Path work, ExecOperations processes, BuildProgress progress)
-            throws IOException {
+    public void build(Path distribution, Path output, Path work, InstallerTools tools) throws IOException {
         var app = bundle(distribution, work);
         if (signing) {
-            NativeInstaller.step(progress, BuildProgress.Step.SIGN_APP, () -> signApp(app, work, processes));
+            tools.step(BuildProgress.Step.SIGN_APP, child -> signApp(app, work, child));
         }
-        run(processes, HDIUTIL, "create", "-srcfolder", app.getParent(), "-volname", metadata.name(),
+        tools.run(HDIUTIL, "create", "-srcfolder", app.getParent(), "-volname", metadata.name(),
                 "-fs", "HFS+", "-format", "UDZO", output);
         if (signing) {
-            NativeInstaller.step(progress, BuildProgress.Step.SIGN_DMG, () -> {
-                run(processes, CODESIGN, "--sign", signingKey, "--timestamp", "--identifier",
+            tools.step(BuildProgress.Step.SIGN_DMG, child -> {
+                child.run(CODESIGN, "--sign", signingKey, "--timestamp", "--identifier",
                         metadata.identifier() + ".dmg", output);
-                verifySignature(processes, output);
+                verifySignature(child, output);
             });
         }
         if (notarization) {
-            NativeInstaller.step(progress, BuildProgress.Step.NOTARIZE, () -> {
-                requireAccepted(InstallerTools.capture(processes, XCRUN, "notarytool", "submit", output,
+            tools.step(BuildProgress.Step.NOTARIZE, child -> {
+                requireAccepted(child.capture(XCRUN, "notarytool", "submit", output,
                         "--keychain-profile", notaryProfile, "--wait", "--output-format", "json"));
-                run(processes, XCRUN, "stapler", "staple", output);
-                checkTicket(processes, output);
+                child.run(XCRUN, "stapler", "staple", output);
+                checkTicket(child, output);
             });
         }
     }
 
-    private void signApp(Path app, Path work, ExecOperations processes) throws IOException {
+    private void signApp(Path app, Path work, InstallerTools tools) throws IOException {
         var frameworks = app.resolve("Contents/Frameworks");
         if (Files.isDirectory(frameworks)) {
             try (var files = Files.list(frameworks)) {
                 for (var library : files.sorted().toList()) {
-                    run(processes, CODESIGN, "--force", "--sign", signingKey, "--timestamp", library);
+                    tools.run(CODESIGN, "--force", "--sign", signingKey, "--timestamp", library);
                 }
             }
         }
         var rights = Files.writeString(work.resolve("entitlements.plist"), entitlements());
-        run(processes, CODESIGN, "--force", "--sign", signingKey, "--timestamp", "--options", "runtime",
+        tools.run(CODESIGN, "--force", "--sign", signingKey, "--timestamp", "--options", "runtime",
                 "--entitlements", rights, app);
-        verifySignature(processes, app);
+        verifySignature(tools, app);
     }
 
     @Override
-    public void verify(Path distribution, Path output, Path work, ExecOperations processes) throws IOException {
+    public void verify(Path distribution, Path output, Path work, InstallerTools tools) throws IOException {
         if (!Files.isRegularFile(output, NOFOLLOW_LINKS)) {
             throw new IOException("Expected a regular DMG file.");
         }
         if (signing) {
-            verifySignature(processes, output);
+            verifySignature(tools, output);
         }
         if (notarization) {
-            checkTicket(processes, output);
+            checkTicket(tools, output);
         }
-        run(processes, HDIUTIL, "verify", output);
+        tools.run(HDIUTIL, "verify", output);
         var mount = Files.createDirectory(work.resolve("mounted"));
-        run(processes, HDIUTIL, "attach", "-readonly", "-nobrowse", "-noautoopen", "-mountpoint", mount, output);
+        int code = tools.launch(HDIUTIL,
+                exec -> exec.args("attach", "-readonly", "-nobrowse", "-noautoopen", "-mountpoint", mount, output));
         try {
+            // Detach after a successful mount even if writing its progress event fails.
+            tools.check(HDIUTIL, code, null);
             var app = mount.resolve(metadata.name() + ".app");
-            verifyBundle(distribution, app, work, processes);
+            verifyBundle(distribution, app, work, tools);
             if (signing) {
-                verifySignature(processes, app);
+                verifySignature(tools, app);
             }
         } finally {
-            run(processes, HDIUTIL, "detach", mount);
+            if (code == 0) {
+                tools.run(HDIUTIL, "detach", mount);
+            }
         }
     }
 
-    private void verifySignature(ExecOperations processes, Path path) throws IOException {
+    private void verifySignature(InstallerTools tools, Path path) throws IOException {
         var requirement = "=anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] exists "
                 + "and certificate leaf[field.1.2.840.113635.100.6.1.13] exists and certificate leaf = H\""
                 + signingKey + "\"";
-        run(processes, CODESIGN, "--verify", "--deep", "--strict", "-R", requirement, path);
+        tools.run(CODESIGN, "--verify", "--deep", "--strict", "-R", requirement, path);
     }
 
     static void requireAccepted(String response) throws IOException {
@@ -144,9 +146,9 @@ record MacInstaller(PackageMetadata metadata, boolean signing, String signingKey
         }
     }
 
-    private static void checkTicket(ExecOperations processes, Path output) throws IOException {
-        run(processes, XCRUN, "stapler", "validate", output);
-        run(processes, "/usr/sbin/spctl", "--assess", "--type", "open", "--context", "context:primary-signature", output);
+    private static void checkTicket(InstallerTools tools, Path output) throws IOException {
+        tools.run(XCRUN, "stapler", "validate", output);
+        tools.run("/usr/sbin/spctl", "--assess", "--type", "open", "--context", "context:primary-signature", output);
     }
 
     Path bundle(Path distribution, Path work) throws IOException {
@@ -201,7 +203,7 @@ record MacInstaller(PackageMetadata metadata, boolean signing, String signingKey
         return files;
     }
 
-    void verifyBundle(Path distribution, Path app, Path work, ExecOperations processes) throws IOException {
+    void verifyBundle(Path distribution, Path app, Path work, InstallerTools tools) throws IOException {
         try (var entries = Files.list(app.getParent())) {
             for (var entry : entries.toList()) {
                 if (!Files.isDirectory(entry, NOFOLLOW_LINKS)
@@ -232,7 +234,7 @@ record MacInstaller(PackageMetadata metadata, boolean signing, String signingKey
                     // Compare Mach-O contents after removing the build and distribution signatures from scratch copies.
                     source = Files.copy(source, work.resolve("staged"), REPLACE_EXISTING);
                     actual = Files.copy(path, work.resolve("installed"), REPLACE_EXISTING);
-                    run(processes, CODESIGN, "--remove-signature", source, actual);
+                    tools.run(CODESIGN, "--remove-signature", source, actual);
                 }
                 if (Files.mismatch(source, actual) != -1) {
                     throw new IOException("macOS application differs from the staged files: " + relative);

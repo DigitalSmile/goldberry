@@ -7,6 +7,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.UUID;
 import java.util.function.Consumer;
 
@@ -58,6 +59,8 @@ public final class BuildProgress implements AutoCloseable {
         QUEUE("hosted-queue", "Wait for hosted build", "Check the workflow and runner availability."),
         TRANSFER("hosted-transfer", "Download hosted artifact",
                 "Check the runner's artifact and retry collection."),
+        SMOKE("native-smoke", "Check smoke test evidence",
+                "Check the hosted smoke result, revision and smoke.log."),
         COLLECT("collect-native-artifacts", "Collect native artifacts",
                 "Check the build revision, package files and smoke result.");
 
@@ -166,6 +169,20 @@ public final class BuildProgress implements AutoCloseable {
         emit("progress", ". Process exited with code " + code + ".");
     }
 
+    /// Reports one installer process by its fixed tool name, without paths or arguments.
+    public synchronized void toolExit(String tool, int code) throws IOException {
+        var name = tool.matches("[a-zA-Z0-9_.-]+") ? LogRedaction.line(tool) : "[redacted]";
+        var sample = new LinkedHashMap<>(event);
+        sample.put("tool", name);
+        sample.put("exitCode", code);
+        emit("progress", ". " + name + " exited with code " + code + ".", elapsedMillis(), sample);
+    }
+
+    /// Reports bytes received so far. An unknown content length is -1.
+    public synchronized void transfer(long completed, long total) throws IOException {
+        progress(completed, total, "bytes", new LinkedHashMap<>(event));
+    }
+
     /// Records the bytes received for a hosted artifact.
     public synchronized void downloaded(long bytes) throws IOException {
         event.put("downloadedBytes", bytes);
@@ -187,19 +204,27 @@ public final class BuildProgress implements AutoCloseable {
 
     /// Reports completed modules or staged files. Pass -1 for an unknown total.
     public synchronized void progress(long completed, long total) throws IOException {
+        progress(completed, total, step == Step.RESOLVE ? "modules" : "files", event);
+    }
+
+    private void progress(long completed, long total, String unit, Map<String, Object> sample) throws IOException {
         if (completed < 0 || total < -1 || (total >= 0 && completed > total)) {
             throw new IllegalArgumentException("Invalid progress count.");
         }
-        event.put("completed", completed);
-        event.put("total", total < 0 ? null : total);
-        var unit = step == Step.RESOLVE ? "modules" : "files";
-        event.put("unit", unit);
-        emit("progress", " " + completed + (total < 0 ? "" : " of " + total) + " " + unit);
+        sample.put("completed", completed);
+        sample.put("total", total < 0 ? null : total);
+        sample.put("unit", unit);
+        emit("progress", " " + completed + (total < 0 ? "" : " of " + total) + " " + unit, elapsedMillis(), sample);
     }
 
     /// Records the only successful terminal event.
     public synchronized void success() throws IOException {
         emit("success", "");
+    }
+
+    /// Ends work that does not apply to this target.
+    public synchronized void skipped() throws IOException {
+        emit("skipped", "");
     }
 
     /// Records the size of the executable only after the compiler produced it.
@@ -232,7 +257,7 @@ public final class BuildProgress implements AutoCloseable {
     }
 
     synchronized void outcome(String status, long durationMillis) throws IOException {
-        emit(status, status.equals("failed") ? ". " + step.remedy : "", Math.max(0, durationMillis));
+        emit(status, status.equals("failed") ? ". " + step.remedy : "", Math.max(0, durationMillis), event);
     }
 
     /// Records a failure for an unfinished attempt without copying exception text into the logs.
@@ -253,11 +278,15 @@ public final class BuildProgress implements AutoCloseable {
         }
     }
 
-    private void emit(String status, String detail) throws IOException {
-        emit(status, detail, Math.max(0, Duration.between(start, clock.instant()).toMillis()));
+    private long elapsedMillis() {
+        return Math.max(0, Duration.between(start, clock.instant()).toMillis());
     }
 
-    private void emit(String status, String detail, long elapsed) throws IOException {
+    private void emit(String status, String detail) throws IOException {
+        emit(status, detail, elapsedMillis(), event);
+    }
+
+    private void emit(String status, String detail, long elapsed, Map<String, Object> sample) throws IOException {
         requireOpen();
         var now = clock.instant();
         var message = "[" + log.target + "] " + step.title + " " + status + detail;
@@ -266,15 +295,15 @@ public final class BuildProgress implements AutoCloseable {
             message += " See goldberry/logs/" + log.id + "/" + log.target
                     + "/build.log in the build directory.";
         }
-        event.put("timestamp", now.toString());
-        event.put("elapsedMillis", elapsed);
-        event.put("level", failed ? "ERROR" : "LIFECYCLE");
-        event.put("status", status);
-        event.put("message", message);
+        sample.put("timestamp", now.toString());
+        sample.put("elapsedMillis", elapsed);
+        sample.put("level", failed ? "ERROR" : "LIFECYCLE");
+        sample.put("status", status);
+        sample.put("message", message);
         synchronized (log) {
-            log.event(now, event);
+            log.event(now, sample);
             finished = !status.equals("started") && !status.equals("progress");
-            console.accept(message);
+            log.console.event(log.target, sample, console);
         }
     }
 }

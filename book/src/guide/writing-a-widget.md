@@ -215,14 +215,9 @@ for `bind=`, `wiring.action(node, "press")` for a `Runnable`,
 `wiring.icon(node)` for `icon=`, and `wiring.handle(node, "controller",
 FormController.class)` for a named object.
 
-The build of a widget module writes the catalogue. In Gradle that is one line:
-
-```groovy
-plugins { id 'goldberry.weave' }
-```
-
-The Maven form is in
-[Ahead-of-time binding](../ahead-of-time-binding.md#widget-catalogues).
+Build the [widget catalogue](../ahead-of-time-binding.md#widget-catalogues)
+whenever you build the module. The catalogue lets an application find
+`gauge` by name when it loads a document.
 
 ## Input and focus
 

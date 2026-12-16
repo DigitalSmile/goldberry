@@ -193,6 +193,54 @@ class PublishWorkflowsTest {
     }
 
     @Test
+    void portalRequiresADeliberateReleaseDispatchAfterCentralAndThePublicRelease() {
+        var workflow = Repository.workflow("plugin-portal.yml");
+        var triggers = workflow.substring(workflow.indexOf("on:"), workflow.indexOf("permissions:"));
+        var release = workflow.indexOf("gh release download");
+        var check = workflow.indexOf("verifyPortalArtifacts");
+        var counter = workflow.indexOf("run --args=--smoke test");
+        var credentials = workflow.indexOf("secrets.GRADLE_PUBLISH_KEY");
+        var validate = workflow.indexOf("publishPlugins --validate-only");
+        var submit = workflow.indexOf("if: inputs.publish");
+        var publish = workflow.indexOf("publishPlugins --no-validate-only");
+        assertAll(
+                () -> assertTrue(triggers.contains("workflow_dispatch:")),
+                () -> assertTrue(triggers.contains("type: boolean\n        default: false")),
+                () -> assertFalse(PUSH_TRIGGER.matcher(triggers).find()),
+                () -> assertFalse(triggers.contains("pull_request")),
+                () -> assertTrue(workflow.contains("startsWith(github.ref, 'refs/tags/v')")),
+                () -> assertTrue(workflow.contains("environment: gradle-plugin-portal")),
+                () -> assertTrue(workflow.contains("contents: read")),
+                () -> assertTrue(workflow.contains("--json isDraft --jq .isDraft")),
+                () -> assertTrue(workflow.contains("-Pgoldberry.releaseTag=\"$TAG\"")),
+                () -> assertTrue(workflow.contains("-Pgoldberry.nativeChecksums=\"$RUNNER_TEMP/SHA256SUMS\"")),
+                () -> assertTrue(release >= 0 && release < check && check < counter && counter < credentials),
+                () -> assertTrue(credentials < validate && validate < submit && submit < publish),
+                () -> assertFalse(workflow.contains("publishToMavenCentral")));
+        for (var name : Repository.workflowNames()) {
+            if (!name.equals("plugin-portal.yml")) {
+                var other = Repository.workflow(name);
+                assertFalse(other.contains("publishPlugins") || other.contains("secrets.GRADLE_PUBLISH_"), name);
+            }
+        }
+    }
+
+    @Test
+    void rehearsalSeparatesThePortalMarkerFromTheToolkitRepository() {
+        var workflow = Repository.workflow("publish.yml");
+        var stage = workflow.indexOf("-p native/gradle-plugin/portal publishToMavenLocal");
+        var consume = workflow.indexOf("counterRunsFromPortalArtifacts");
+        assertTrue(stage > workflow.indexOf("- name: Rehearse into mavenLocal") && consume > stage);
+        assertTrue(workflow.contains("-Pgoldberry.portalRepository=\"$RUNNER_TEMP/goldberry-maven\""));
+        assertTrue(workflow.contains("-Dmaven.repo.local=\"$RUNNER_TEMP/goldberry-portal\""));
+        assertTrue(workflow.contains("-Pgoldberry.consumer.portalRepository=$RUNNER_TEMP/goldberry-portal"));
+        var portal = Repository.read("native/gradle-plugin/portal/build.gradle");
+        assertTrue(portal.contains("apply from: '../application.gradle'"));
+        assertTrue(portal.contains("validateOnly.convention(true)"));
+        assertFalse(portal.contains("dev.goldberry.weave"));
+    }
+
+    @Test
     @DisplayName("the rehearsal checks the Gradle plugin from its isolated Maven repository")
     void rehearsalVerifiesTheGradlePluginPublication() {
         var workflow = Repository.workflow("publish.yml");
@@ -210,8 +258,8 @@ class PublishWorkflowsTest {
                 () -> assertTrue(verification.contains("-Pgoldberry.consumer.repository=" + repository)),
                 () -> assertTrue(verification.contains("--tests '*PublishedPluginArtifactsTest'")),
                 () -> assertTrue(verification.contains("counterRunsFromPublishedArtifacts")),
-                () -> assertTrue(verification.contains("publishedMarkersWeaveLibraries")),
-                () -> assertTrue(verification.contains("legacyApplicationKeepsItsOwnArgumentsAndDependencies")));
+                () -> assertTrue(verification.contains("applicationPluginWeavesLibraries")),
+                () -> assertTrue(verification.contains("standaloneWeavePluginIsUnavailable")));
     }
 
     @ParameterizedTest(name = "{0} uploads nested diagnostics")

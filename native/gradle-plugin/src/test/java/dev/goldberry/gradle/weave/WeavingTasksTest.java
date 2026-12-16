@@ -16,19 +16,15 @@ import org.gradle.testfixtures.ProjectBuilder;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 
 import dev.goldberry.gradle.GoldberryPluginVersion;
 
-/// The plugin applied to a project of an application's: what it registers,
-/// what it hangs off `classes`, and which weaver it resolves.
-@DisplayName("the weave plugin")
-class WeavePluginTest {
+@DisplayName("weaving through the Goldberry application plugin")
+class WeavingTasksTest {
 
     private static Project project(File directory) {
         var project = ProjectBuilder.builder().withProjectDir(directory).build();
-        project.getPluginManager().apply("dev.goldberry.weave");
+        project.getPluginManager().apply("dev.goldberry.application");
         return project;
     }
 
@@ -43,7 +39,7 @@ class WeavePluginTest {
         var project = project(directory);
         for (var name : List.of("weaveCatalog", "weaveTestCatalog", "weaveModels", "weaveTestModels")) {
             var task = (JavaExec) project.getTasks().getByName(name);
-            assertEquals(WeavePlugin.MAIN_CLASS, task.getMainClass().get(), name);
+            assertEquals(WeavingTasks.MAIN_CLASS, task.getMainClass().get(), name);
             assertEquals("build", task.getGroup());
         }
     }
@@ -62,13 +58,10 @@ class WeavePluginTest {
         assertTrue(dependsOn(image.getTasks().getByName("classes"), "weaveModels"));
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = {"dev.goldberry.application", "dev.goldberry.weave"})
-    @DisplayName("both plugin IDs require the weaver released with the plugin")
-    void weaverVersion(String pluginId, @TempDir File directory) {
-        var project = ProjectBuilder.builder().withProjectDir(directory).build();
-        project.getPluginManager().apply(pluginId);
-        var configuration = project.getConfigurations().getByName(WeavePlugin.CONFIGURATION);
+    @Test
+    @DisplayName("the application plugin requires the weaver released with it")
+    void weaverVersion(@TempDir File directory) {
+        var configuration = project(directory).getConfigurations().getByName(WeavingTasks.CONFIGURATION);
         var dependency = assertInstanceOf(ExternalModuleDependency.class,
                 configuration.getIncoming().getDependencies().iterator().next());
         assertEquals("dev.goldberry", dependency.getGroup());

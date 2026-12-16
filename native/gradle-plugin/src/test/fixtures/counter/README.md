@@ -20,6 +20,12 @@ with a fresh `GRADLE_USER_HOME` for each. Set `goldberry.repository` to the
 or the Central snapshot repository URL for a snapshot. Omit the property
 when using a numbered release from Maven Central.
 
+To rehearse the Gradle Plugin Portal separately, add
+`-Pgoldberry.pluginRepository=<portal-repository>`. This selects the
+repository for the application marker and plugin JAR. The toolkit,
+weaver and native classifiers still come from `goldberry.repository`.
+By default the plugin uses that same repository.
+
 With GraalVM for JDK 25 and the platform compiler installed, use
 `nativeRun --args=--smoke` to run the offscreen check in a host executable.
 The `native/` overlay is for the published-artifact integration test. It
@@ -43,10 +49,12 @@ check. Edit a comment in the source CSS, then run `nativeCompile` again.
 `goldberryStageNativeResources` should replace the CSS and `nativeCompile`
 should be up to date. The KDL stays in the image.
 
-Run `nativeDistribution --configuration-cache --build-cache` twice.
-Check that the second invocation prints a new ID under `build/goldberry/logs/`
-and records up-to-date work. Use `goldberryReplayBuild --build-id=<UUID>`
-with the first ID to inspect the original steps without rebuilding.
+Run `nativeDistribution --configuration-cache --build-cache --console=rich`
+and repeat with `--console=plain`. Check that the second invocation reuses
+the configuration, prints a new ID under `build/goldberry/logs/` and records
+up-to-date work in plain text. Use `goldberryReplayBuild --build-id=<UUID>
+--console=rich` with the first ID to inspect the original steps, times and
+output sizes without rebuilding. Add `--info` to see every recorded sample.
 [Log fields and replay](../../../../../../docs/snapshot/goldberry-gradle-plugin.md#read-and-replay-native-build-logs)
 
 ## Native distributions and packages

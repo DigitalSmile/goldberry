@@ -5,7 +5,13 @@
   source in plain-text output. Enable `MarkdownExtension.MATH` or set
   `math=#true` on `markdown-view` to parse Markdown formula delimiters.
 
-- The Gradle plugin resolves the weaver from the selected plugin release.
+- Replace `dev.goldberry.weave` with `dev.goldberry.application` in
+  `plugins { }`. The new release ships only the application marker.
+  Libraries get catalogue generation and model weaving with that ID alone.
+  Projects that also apply Gradle's `application` plugin get desktop
+  launch and packaging tasks. Review custom launch arguments and native
+  task names before upgrading those projects.
+  The plugin resolves the weaver from the selected plugin release.
   Remove any `weaverVersion` assignment from `goldberry { }` when upgrading.
   Use the plugin version in `plugins { }` to select the matching release.
 

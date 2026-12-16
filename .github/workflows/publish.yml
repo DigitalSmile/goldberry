@@ -289,6 +289,15 @@ jobs:
             -Pgoldberry.html.artifactsDir="$PWD/html-artifacts" \
             $VERSION_ARGS
 
+      - name: Rehearse the application marker in a separate local repository
+        if: ${{ !inputs.publish }}
+        run: |
+          ./gradlew -p native/gradle-plugin/portal publishToMavenLocal --no-daemon \
+            -Pgoldberry.portalRepository="$RUNNER_TEMP/goldberry-maven" \
+            -Pgoldberry.nativeChecksums="$PWD/native/gradle-plugin/build/native-release/SHA256SUMS" \
+            -Dmaven.repo.local="$RUNNER_TEMP/goldberry-portal"
+          echo "PORTAL_ARGS=-Pgoldberry.consumer.portalRepository=$RUNNER_TEMP/goldberry-portal" >> "$GITHUB_ENV"
+
       - name: Verify the Gradle plugin publication
         if: steps.gate.outputs.upload != 'true'
         run: >-
@@ -297,9 +306,10 @@ jobs:
           -Pgoldberry.consumer.repository="$RUNNER_TEMP/goldberry-maven"
           --tests '*PublishedPluginArtifactsTest'
           --tests '*PublishedApplicationPluginTest.counterRunsFromPublishedArtifacts'
-          --tests '*PublishedApplicationPluginTest.publishedMarkersWeaveLibraries'
-          --tests '*PublishedApplicationPluginTest.legacyApplicationKeepsItsOwnArgumentsAndDependencies'
-          $VERSION_ARGS
+          --tests '*PublishedApplicationPluginTest.counterRunsFromPortalArtifacts'
+          --tests '*PublishedApplicationPluginTest.applicationPluginWeavesLibraries'
+          --tests '*PublishedApplicationPluginTest.standaloneWeavePluginIsUnavailable'
+          $PORTAL_ARGS $VERSION_ARGS
 
       - uses: actions/upload-artifact@v7.0.2
         with:

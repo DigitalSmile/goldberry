@@ -17,9 +17,12 @@ and the capability needed to finish it.
 
 ### Hosted follow-up
 
-- **Gradle plugin publication.** Verify both markers in the hosted
+- **Gradle plugin publication.** Verify the [single application marker](#single-gradle-plugin-marker) in the hosted
   rehearsal and in clean consumers of Central snapshots and the numbered
-  release. [Plugin checks](#gradle-application-and-ide-plugin-acceptance)
+  release. After the release, validate the application listing with the
+  [Plugin Portal workflow](releasing.md#gradle-plugin-portal) and confirm
+  public resolution. [Local rehearsal](#gradle-plugin-portal-rehearsal) ·
+  [Plugin checks](#gradle-application-and-ide-plugin-acceptance)
 - **CodeQL.** Reconcile the 79 tracked findings in
   `build/reports/codeql/document-sound-follow-up.sarif` with the hosted
   branch by rule and file. Compare the same commit and analysis category.
@@ -621,6 +624,104 @@ that change appearance. [Widget expansion plan](widget-expansion-plan.md)
   cache bytes on the same fixtures. Record which fixture demonstrates each
   supported-feature matrix row. [PDF engine plan](pdf-engine-plan.md)
 
+### Single Gradle plugin marker
+
+2026-12-16, Linux x64, working tree based on `e4c24585`, Temurin
+25.0.5.1 and Gradle 9.9.3. Used a private Gradle home with
+`--offline -Pgoldberry.skipNative=true`.
+[Decision](snapshot/adr/0785-one-gradle-application-plugin-owns-desktop-launches.md) ·
+[Release procedure](releasing.md#gradle-plugin-publication)
+
+- Ran `publishToMavenLocal :native:gradle-plugin:validatePlugins` with
+  the five [rehearsal input directories](releasing.md#rehearsing-locally)
+  and a fresh local Maven repository. Reused the local Linux x64 libraries
+  and cross-platform fixtures. Ran `-p native/gradle-plugin/portal
+  publishToMavenLocal` with that repository, its native checksum manifest
+  and a second empty output repository.
+- Inspected both repositories. Each had one marker POM and one Gradle
+  descriptor for `dev.goldberry.application`. The implementation, source
+  and Javadoc JARs matched byte for byte. The implementation contained the
+  weaving tasks and native checksums. No standalone weaving plugin class
+  or marker remained. Parsed both workflow YAML files and checked each
+  shell step with `bash -n`.
+- Inspected `:native:gradle-plugin:publishToMavenCentral --dry-run` in
+  release mode with `-Pgoldberry.release=true -Pgoldberry.releaseTag=v2026.4`.
+  Only the application marker and implementation were scheduled for upload.
+  All publication tasks were skipped.
+- Ran `:native:gradle-plugin:test --rerun :native:gradle-plugin:check
+  :native:gradle-plugin:validatePlugins :native:gradle-plugin:javadoc`
+  with the staged Central, Portal and portable consumer repositories
+  and `-Pgoldberry.consumer.offline=true`. 208 tests passed. Both
+  Groovy and Kotlin consumers wove libraries and ran the counter. The
+  standalone plugin request failed resolution as expected. The Windows
+  MSI and macOS DMG checks and the optional GraalVM rebuild were skipped.
+- Ran `:build-logic:test --rerun checkMarkdown checkLicenses
+  :native:libgoldberry:checkPinnedRefs`. All 481 build-logic tests passed,
+  including Portal checks that reject additional plugin descriptors.
+  The [module-path launch](#build-and-test-selection) painted three CPU
+  frames with the dummy driver and local Linux x64 libraries.
+  `mdbook build book` passed.
+- Public publication and the hosted rehearsal remain
+  [open](#hosted-follow-up). Earlier records of two markers below describe
+  the versions under test on those dates.
+
+### Gradle Plugin Portal rehearsal
+
+2026-12-15, Linux x64, working tree through `e4c24585`, Temurin 25.0.5.1
+and Gradle 9.9.3. Used a private Gradle home and a read-only dependency
+cache. Fetched the official Plugin Publish 2.2.1 and compatibility 1.1.0
+plugins. Rehearsed offline with local Linux inputs and cross-platform
+fixtures. [Procedure](releasing.md#rehearsing-locally) ·
+[Progress](gradle-plugin-progress.md#gradle-plugin-portal)
+
+- Staged the plugin in a copy of the toolkit repository using
+  `:native:gradle-plugin:publishToMavenLocal` with the five artifact
+  directories and `-Pgoldberry.skipNative=true`. The first separate
+  publisher resolved itself when given the same project name as the
+  implementation. Gave it a distinct name and set the Maven artifact ID
+  from the registry. The new validation also caught a build missing the
+  native checksum file. Declared that file explicitly as a resource.
+- With a fresh output directory, ran `:native:gradle-plugin:jar` with
+  the archive inputs, without them and with them again. Checked that
+  `SHA256SUMS` followed the selection. Repeated in local release mode
+  with `-Pgoldberry.release=true -Pgoldberry.releaseTag=v2026.4` and
+  `:native:gradle-plugin:test --tests '*NativeReleaseArchivesTest'`.
+  The manifest in the JAR matched all seven ZIPs. No tag was created.
+- Ran `./gradlew -p native/gradle-plugin/portal publishToMavenLocal`
+  against the local snapshot and staged checksums with a separate
+  `maven.repo.local`. Only the application marker appeared. Compared
+  implementation, source and documentation JARs byte for byte. Checked
+  Java 17 class files, module variants and the configuration cache flag.
+- Ran `:native:gradle-plugin:test --rerun :native:gradle-plugin:check
+  :native:gradle-plugin:validatePlugins :native:gradle-plugin:javadoc`
+  with the Central, portable and Portal test repositories. 212 tests
+  passed. Native MSI and DMG tests and the optional GraalVM rebuild
+  were skipped. After the resource change, repeated local publication
+  and the 12 workflow consumer checks. All passed. Both DSLs ran the
+  counter using separate plugin and library repositories. An empty
+  plugin repository failed resolution in each.
+- Checked the `publishPlugins --validate-only` task graph with
+  `--dry-run` for the matching tag. A mismatched tag and an attempt to
+  validate a local snapshot both failed before contacting the API.
+  Confirmed that the publisher selected the three staged JARs and the
+  expected implementation coordinate. Checked the submission task
+  graph with `--no-validate-only --dry-run`.
+  Parsed both workflow YAML files and ran `bash -n` on their shell
+  steps. Built the guide with `mdbook build book` and checked that
+  consumer guides no longer name the standalone weaving plugin.
+- The [module-path launch](#build-and-test-selection) painted three
+  Showcase frames with the dummy driver and local Linux libraries.
+  Ran `:build-logic:test --rerun checkMarkdown`. All 479 tests passed.
+  The Linux lane's Markdown check flagged three hard breaks in
+  `docs/goldberry-default-theme-design-review.md`. Changed their trailing
+  spaces to backslashes. The repeat passed, as did `checkLicenses`
+  for 29 components and `:native:libgoldberry:checkPinnedRefs` for
+  CMake and 16 workflows.
+- Open checks require the hosted Release rehearsal, a public tagged
+  release, authenticated Portal validation, authorized submission and
+  verification in fresh consumers after approval. No credentials were
+  supplied and no external artifacts were published.
+
 ### Gradle application and IDE plugin acceptance
 
 Use the [standalone counter](../native/gradle-plugin/src/test/fixtures/counter/README.md)
@@ -640,8 +741,8 @@ and a clean Gradle user home for each consumer. The
 3. **Hosted builds and publication.** Test the
    [live runner matrix](gradle-plugin-plan.md#collect-executables-from-live-runners)
    with successful, unavailable and failed targets. Check executable
-   permissions, checkout SHA and smoke results. Verify both plugin
-   markers through the [publication procedure](releasing.md#gradle-plugin-publication).
+   permissions, checkout SHA and smoke results. Verify the single
+   application marker through the [publication procedure](releasing.md#gradle-plugin-publication).
 4. **IDE compatibility and editor.** Install a single ZIP on compatible
    IDEA and OpenIDE builds. Check KDL parser support against the corpus,
    incomplete edits and both distributions. In both IDEs, navigate from
@@ -668,6 +769,67 @@ and a clean Gradle user home for each consumer. The
    Repeat the counter workflow with optional CSS support disabled.
    [Plugin Verifier](https://plugins.jetbrains.com/docs/intellij/verifying-plugin-compatibility.html) ·
    [IDE plugin plan](ide-plugin-plan.md)
+
+### Native build console and tool events
+
+2026-12-15, Linux x64, working tree based on `8286043f`. Used Temurin
+25.0.5.1, Gradle 9.9.3, GraalVM CE 25.4.4.1.1, a private Gradle user home
+and `--offline -Pgoldberry.skipNative=true`.
+[Progress](gradle-plugin-progress.md) ·
+[Console modes](snapshot/goldberry-gradle-plugin.md#read-and-replay-native-build-logs)
+
+- Checked the seven existing rehearsal ZIPs with `sha256sum --check
+  --strict SHA256SUMS`. Reconstructed the five input directories and ran
+  `publishToMavenLocal -Dmaven.repo.local=<temporary-repository>` with
+  the [rehearsal properties](releasing.md#rehearsing-locally). The rebuilt
+  ZIP manifest matched the original. Other platforms include fixtures.
+- Ran focused plugin tests for downloads, hosted collection, packaging
+  and progress. TestKit caught a logging service that was unavailable
+  when Gradle isolated the task listener parameters. Creating the
+  console at execution through Gradle's object factory fixed it.
+- Ran `:native:gradle-plugin:test --rerun :native:gradle-plugin:check
+  :native:gradle-plugin:validatePlugins :native:gradle-plugin:javadoc`
+  with both consumer repositories pointing at the local staging area,
+  `-Pgoldberry.consumer.offline=true`, the five archive inputs and
+  `-Pgoldberry.consumer.graalvmHome=<GraalVM>`. 207 tests passed,
+  including the published counter rebuilds and tracing. Only the
+  platform-native MSI and DMG checks skipped on Linux.
+- Ran the Groovy [counter](../native/gradle-plugin/src/test/fixtures/counter/README.md)
+  against that repository with dynamic linkage, external resources and
+  the local archive directory. Ran `goldberryPackageTargets
+  -Pgoldberry.targets=linux-x64 --configuration-cache --build-cache
+  --console=rich` and repeated with `--console=plain`. The first build
+  recorded 40 events for 11 steps, all eight compiler phases and six
+  installer exits. Local smoke evidence was skipped. The plain build
+  reused the configuration, reported seven up-to-date tasks and recorded
+  25 events under a fresh ID. Both streams had one outcome per step.
+- Checked the collected DEB with `sha256sum --check`, extracted it with
+  `dpkg-deb --extract` and ran the relocated `hello -Djava.io.tmpdir=/dev/null
+  --smoke` from `/` with `TMPDIR=/dev/null`. The counter passed.
+- After staging the updated plugin again, ran `goldberryReplayBuild
+  --build-id=<first-id>` in plain and rich modes, with `--info` and
+  with `--quiet`. Plain replay matched all 40 event messages in order.
+  Rich replay reused the configuration, nested the smoke step and listed
+  three distinct outputs. It hid successful tool exits until `--info`.
+  Checked status colors with `NO_COLOR` unset. Quiet replay was silent.
+  Neither saved log contained terminal escapes. Replayed the same ID
+  with the locally installed Gradle 9.2.0 and confirmed ASCII symbols.
+- Repeated the plugin checks in a separate output directory after the
+  final queue and installer cancellation changes. With the optional
+  GraalVM rebuild omitted, 209 tests passed and three skipped. Covered
+  a cancelled queue with a verified result, a missing tool, wrapped
+  interruption and a terminated signing process. Repackaged the same
+  counter with `goldberryPackageTargets -x nativeCompile --console=rich`.
+  All six zero exits stayed in the event file. The summary listed the
+  built and collected DEBs once each. The checksum and extracted counter
+  smoke check passed again.
+- Ran `:build-logic:test --rerun checkMarkdown --continue`. All 459 tests
+  passed and Markdown checks passed. The [module-path launch](#build-and-test-selection)
+  with the local Linux x64 library, Media and Vector directories and SDL's
+  dummy driver painted three Showcase frames on the CPU.
+- Live hosted transfers and cancellation, signed platform packages,
+  application test reporting and both IDE clients remain open.
+  [Acceptance](#native-distribution-acceptance)
 
 ### Native distribution acceptance
 
@@ -1129,9 +1291,10 @@ Unit cases cover synthetic Windows static files, invalid paths, missing
 files, ABI and identity mismatches, log ordering and failure isolation.
 
 An isolated offline rehearsal ran nine additional tests with no skips.
-Both markers resolved and wove libraries from Groovy and Kotlin. The
-legacy launch, off-host task selection and dirty checkout checks passed.
-The full counter and portable distribution suites still need the
+At that revision, both markers resolved and wove libraries from Groovy
+and Kotlin. The legacy launch, off-host task selection and dirty checkout
+checks passed. The commands below use the [current marker checks](#single-gradle-plugin-marker).
+The full counter and portable distribution suites need the
 [toolkit repository and classifiers](releasing.md#rehearsing-locally).
 
 ```sh
@@ -1140,8 +1303,8 @@ repo=$(mktemp -d)
     :native:gradle-plugin:publishToMavenLocal :native:weaver:publishToMavenLocal
 ./gradlew --offline -Pgoldberry.skipNative=true :native:gradle-plugin:test \
     -Pgoldberry.consumer.repository="$repo" -Pgoldberry.consumer.offline=true \
-    --tests '*PublishedPluginArtifactsTest' --tests '*publishedMarkersWeaveLibraries' \
-    --tests '*legacyApplicationKeepsItsOwnArgumentsAndDependencies' \
+    --tests '*PublishedPluginArtifactsTest' --tests '*applicationPluginWeavesLibraries' \
+    --tests '*standaloneWeavePluginIsUnavailable' \
     --tests '*offHostTargetOverrideDoesNotScheduleLocalCompilation' \
     --tests '*mixedDirtyBuildFailsPreflightAndClearsOnlySelectedResults'
 ```

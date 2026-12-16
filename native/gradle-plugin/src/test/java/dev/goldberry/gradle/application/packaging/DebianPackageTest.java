@@ -10,16 +10,20 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.util.Base64;
+import java.util.List;
 
 import javax.inject.Inject;
 
 import org.gradle.api.GradleException;
+import org.gradle.api.logging.Logging;
 import org.gradle.process.ExecOperations;
 import org.gradle.testfixtures.ProjectBuilder;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
+
+import dev.goldberry.gradle.application.progress.BuildProgress;
 
 class DebianPackageTest {
     public abstract static class Services {
@@ -47,6 +51,7 @@ class DebianPackageTest {
         assumeTrue(Files.isExecutable(Path.of("/usr/bin/dpkg-deb")) && Files.isExecutable(Path.of("/usr/bin/dpkg-shlibdeps")));
         var project = ProjectBuilder.builder().withProjectDir(dir.toFile()).build();
         var processes = project.getObjects().newInstance(Services.class).getProcesses();
+        var tools = new InstallerTools(processes, null);
         var distribution = Files.createDirectory(dir.resolve("staged app"));
         var binary = Files.copy(Path.of("/usr/bin/true"), distribution.resolve("hello world"));
         Files.setPosixFilePermissions(binary, PosixFilePermissions.fromString("rwx------"));
@@ -57,8 +62,15 @@ class DebianPackageTest {
         var deb = new DebianPackage(new PackageMetadata("Hello", "com.example.hello", "1.2.0", "Example", "linux-aarch64",
                 "hello world", icon));
         var output = dir.resolve("hello.deb");
-        deb.build(distribution, output, Files.createDirectory(dir.resolve("build-deb")), processes);
-        deb.verify(distribution, output, Files.createDirectory(dir.resolve("verify")), processes);
+        deb.build(distribution, output, Files.createDirectory(dir.resolve("build-deb")), tools);
+        try (var progress = new BuildProgress(dir, "linux-aarch64", ":nativeVerify",
+                Logging.getLogger(getClass()), BuildProgress.Step.VERIFY)) {
+            deb.verify(distribution, output, Files.createDirectory(dir.resolve("verify")),
+                    new InstallerTools(processes, progress));
+            progress.success();
+            assertEquals(List.of("native-verify dpkg-shlibdeps 0", "native-verify dpkg-deb 0",
+                    "native-verify dpkg-deb 0"), InstallerProgressTest.toolExits(progress));
+        }
 
         var root = dir.resolve("extracted");
         processes.exec(exec -> exec.commandLine("dpkg-deb", "--raw-extract", output, root));
@@ -82,14 +94,14 @@ class DebianPackageTest {
             exec.commandLine("dpkg-deb", "--root-owner-group", "-Zgzip", "--build", root, output);
         });
         assertThrows(GradleException.class, () -> deb.verify(distribution, output,
-                Files.createDirectory(dir.resolve("tampered")), processes));
+                Files.createDirectory(dir.resolve("tampered")), tools));
         Files.writeString(icon, "invalid");
         var invalid = assertThrows(GradleException.class, () -> deb.build(distribution, output,
-                Files.createDirectory(dir.resolve("bad-icon")), processes));
+                Files.createDirectory(dir.resolve("bad-icon")), tools));
         assertTrue(invalid.getMessage().contains("goldberry.packaging.icon"));
         Files.createSymbolicLink(distribution.resolve("resources/escape"), output);
         var failure = assertThrows(IOException.class, () -> deb.build(distribution, output,
-                Files.createDirectory(dir.resolve("link")), processes));
+                Files.createDirectory(dir.resolve("link")), tools));
         assertTrue(failure.getMessage().contains("Cannot package link or special file"));
     }
 }

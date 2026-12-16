@@ -20,6 +20,8 @@ jacoco = "0.8.16"
 # Central Portal uploads, snapshots and in-memory signing. Resolved from Maven
 # Central rather than the plugin portal, whose marker stopped at 0.13.
 mavenPublishPlugin = "0.37.0"
+pluginCompatibility = "1.1.0"
+pluginPublish = "2.2.1"
 
 # --- Static analysis ----------------------------------------------------------
 # https://goldberry.dev/docs/contributing/testing.html#static-analysis
@@ -175,6 +177,8 @@ jqwik-api = { module = "net.jqwik:jqwik-api", version.ref = "jqwik" }
 jqwik-engine = { module = "net.jqwik:jqwik-engine", version.ref = "jqwik" }
 
 [plugins]
+plugin-compatibility = { id = "org.gradle.plugin-compatibility", version.ref = "pluginCompatibility" }
+plugin-publish = { id = "com.gradle.plugin-publish", version.ref = "pluginPublish" }
 # Applied by :core only -- see its build script. The other analysis plugins are
 # applied by the conventions plugin and so are ordinary dependencies of
 # build-logic rather than entries here.

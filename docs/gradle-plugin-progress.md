@@ -15,7 +15,23 @@ covers the Linux static link, Windows cache isolation and local consumers.
 | 2. Select linkage | Embedded, dynamic and static host builds | Verify static executables on Linux AArch64 and macOS AArch64. Qualify Windows static dependencies with MSVC. |
 | 3. Place application resources | Embedded, external and hybrid host builds | Qualify the remaining desktop combinations. |
 | 4. Stage, package and verify | Runnable directories, host DEB, MSI and DMG tasks, signing options and multi-file collection | Qualify native installer tools, clean desktops and live runners before adding formats. |
-| [Build progress and logs](gradle-plugin-plan.md#build-progress-and-logs) | One report per application invocation, target streams, cache outcomes, compiler diagnostics, nested signing and hosted steps, CLI replay | Verify live cancellation, connect the IDE build views and qualify the remaining platform tools. |
+| [Build progress and logs](gradle-plugin-plan.md#build-progress-and-logs) | Target logs, plain and rich replay, transfer progress, compiler diagnostics, installer exits and smoke evidence | Verify live cancellation, connect the IDE build views and qualify the remaining platform tools. |
+
+### 2026-12-15 · Terminal progress and tool results
+
+- [x] Render live events and replay with the current Gradle console
+  settings. Use event time to throttle repeated updates. Show nested
+  steps, elapsed time and a list of measured outputs for each successful
+  target. Keep the text and event logs plain.
+- [x] Report downloaded bytes for release archives and hosted results
+  with known and unknown lengths. Record host installer tool exits,
+  launch failures and cancellation. Separate validation of hosted smoke
+  evidence from local collection. Keep verified artifacts visible when
+  the shared workflow is cancelled.
+- [ ] Qualify live cancellation and the remaining desktop tools.
+  Connect the IDE clients and extend reporting to application tests.
+  [Guide](snapshot/goldberry-gradle-plugin.md#read-and-replay-native-build-logs) ·
+  [Verification](verification.md#native-build-console-and-tool-events)
 
 ### 2026-12-14 · Native build reports and replay
 
@@ -187,11 +203,34 @@ paths in the manifest's `files` field. The verifier allows up to
 1,024 entries and 1 MiB per metadata file. The ZIP and the total expanded
 contents each have a 512 MiB limit.
 
+## Gradle Plugin Portal
+
+### 2026-12-16 · Single application plugin
+
+- [x] Configure both repositories to publish only `dev.goldberry.application`.
+  Register catalogue generation and model weaving inside that plugin.
+  Keep `goldberry-weaver` as the versioned build tool.
+- [x] Check both repositories for a single descriptor and the absence
+  of a separate weaving marker. Test library builds in both DSLs.
+  [Verification](verification.md#single-gradle-plugin-marker)
+
+### 2026-12-15 · Release handoff
+
+- [x] Share the application declaration and configuration cache metadata.
+  Stage the application marker in the separate publishing build and
+  verify the native checksum manifest.
+- [x] Test both DSLs with separate plugin and dependency repositories.
+  Compare all three JARs and check rejection of missing plugin markers.
+- [ ] Set up the protected environment, validate a public tag, submit
+  after authorization and verify the approved listing.
+  [Procedure](releasing.md#gradle-plugin-portal) ·
+  [Results](verification.md#gradle-plugin-portal-rehearsal)
+
 ## Other plugin work
 
 The [consumer guide](snapshot/goldberry-gradle-plugin.md) covers the existing
-weaving, JVM, host executable and hosted build tasks. Both plugin markers
-passed the [local rehearsal](verification.md#native-distribution-acceptance).
+weaving, JVM, host executable and hosted build tasks.
+See the [local publication checks](verification.md#single-gradle-plugin-marker).
 Desktop qualification,
 live runners and marker publication remain [open](verification.md#gradle-application-and-ide-plugin-acceptance).
 The [managed guest roadmap](gradle-plugin-building-plan.md#17-implementation-roadmap-and-work-packages)

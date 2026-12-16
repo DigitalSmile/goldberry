@@ -22,12 +22,25 @@ import java.util.concurrent.TimeoutException;
 /// Streams a GitHub artifact into a staging file with a size limit and a deadline.
 public final class GithubDownload {
     private static final Duration DOWNLOAD_TIMEOUT = Duration.ofMinutes(5);
+    private static final long SAMPLE_NANOS = TimeUnit.MILLISECONDS.toNanos(500);
 
     private GithubDownload() {}
+
+    /// Receives cumulative byte counts on the calling thread. A missing length is reported as `-1`.
+    @FunctionalInterface
+    public interface Progress {
+        void transfer(long completed, long total) throws IOException;
+    }
 
     /// Fetches a public or signed URL into a caller-created staging file without adding credentials.
     /// The caller supplies a safe display name for errors and discards the file on failure.
     public static void download(HttpClient client, URI uri, String name, Path destination, long limit)
+            throws IOException, InterruptedException {
+        download(client, uri, name, destination, limit, (completed, total) -> {});
+    }
+
+    /// Samples a running download and reports its final size before returning.
+    public static void download(HttpClient client, URI uri, String name, Path destination, long limit, Progress progress)
             throws IOException, InterruptedException {
         HttpRequest fileRequest;
         try {
@@ -35,29 +48,40 @@ public final class GithubDownload {
         } catch (IllegalArgumentException invalid) {
             throw new IOException("Invalid download location for GitHub artifact " + name + ".");
         }
+        var download = new LimitedDownload(destination, limit);
         var pending = client.sendAsync(fileRequest, info -> {
             if (info.statusCode() != 200) {
                 return BodySubscribers.replacing(null);
             }
-            if (info.headers().firstValueAsLong("Content-Length").orElse(0) > limit) {
+            download.total = info.headers().firstValueAsLong("Content-Length").orElse(-1);
+            if (download.total > limit) {
                 throw new UncheckedIOException(new DownloadLimitExceeded());
             }
-            return new LimitedDownload(destination, limit);
+            return download;
         });
-        int status;
+        // Keep logging on the task thread so cancellation cannot leave callbacks writing to a closed step.
+        var deadline = System.nanoTime() + DOWNLOAD_TIMEOUT.toNanos();
         try {
-            status = pending.get(DOWNLOAD_TIMEOUT.toMillis(), TimeUnit.MILLISECONDS).statusCode();
-        } catch (TimeoutException timedOut) {
-            pending.cancel(true);
+            long remaining;
+            while ((remaining = deadline - System.nanoTime()) > 0) {
+                try {
+                    var status = pending.get(Math.min(remaining, SAMPLE_NANOS), TimeUnit.NANOSECONDS).statusCode();
+                    if (status != 200) {
+                        throw new IOException("GitHub artifact " + name + " download returned HTTP " + status + ".");
+                    }
+                    download.report(progress, true);
+                    return;
+                } catch (TimeoutException waiting) {
+                    download.report(progress, false);
+                }
+            }
             throw new IOException("Timed out downloading GitHub artifact " + name + ".");
-        } catch (InterruptedException interrupted) {
-            pending.cancel(true);
-            throw interrupted;
         } catch (ExecutionException failure) {
             throw downloadFailure(name, failure, limit);
-        }
-        if (status != 200) {
-            throw new IOException("GitHub artifact " + name + " download returned HTTP " + status + ".");
+        } finally {
+            if (!pending.isDone()) {
+                pending.cancel(true);
+            }
         }
     }
 
@@ -80,12 +104,22 @@ public final class GithubDownload {
         private final BodySubscriber<Path> file;
         private final long limit;
         private Flow.Subscription subscription;
-        private long bytes;
+        private volatile long bytes;
+        private long total;
+        private long reported = -1;
 
         private LimitedDownload(Path destination, long limit) {
             this.limit = limit;
             // A late subscription must never recreate a staging file deleted after cancellation.
             file = BodySubscribers.ofFile(destination, StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING);
+        }
+
+        private void report(Progress progress, boolean finished) throws IOException {
+            var received = bytes;
+            if (received > reported && (finished || received > 0)) {
+                progress.transfer(received, total);
+                reported = received;
+            }
         }
 
         @Override
@@ -101,13 +135,14 @@ public final class GithubDownload {
 
         @Override
         public void onNext(List<ByteBuffer> buffers) {
-            bytes += buffers.stream().mapToLong(ByteBuffer::remaining).sum();
-            if (bytes > limit) {
+            var received = bytes + buffers.stream().mapToLong(ByteBuffer::remaining).sum();
+            if (received > limit) {
                 subscription.cancel();
                 file.onError(new DownloadLimitExceeded());
                 return;
             }
             file.onNext(buffers);
+            bytes = received;
         }
 
         @Override

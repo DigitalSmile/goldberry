@@ -99,6 +99,9 @@ public abstract class BuildTargets extends DefaultTask implements ReportingTask 
                         : getBuildDirectory().get().getAsFile().toPath().resolve("native");
                 var installed = HostedArtifacts.installLocal(source, host, revision.sha(),
                         revision.dirty() || !revision.equals(actual), output.resolve(host), packages.get(host));
+                try (var smoke = progress.child(BuildProgress.Step.SMOKE)) {
+                    smoke.skipped();
+                }
                 progress.artifact(installed);
                 getLogger().lifecycle("{} built locally at {}", host, installed);
             } catch (IOException | GradleException e) {

@@ -1,0 +1,98 @@
+import dev.goldberry.build.publish.PortalArtifact
+import dev.goldberry.build.publish.PublishedModules
+import dev.goldberry.build.version.BuildVersion
+
+plugins {
+    id 'goldberry.versioning' apply false
+    alias(libs.plugins.plugin.publish)
+}
+
+// The distribution build owns compilation, native checksums and Central signing.
+// The Portal uses the same application marker and three JARs.
+def propertiesFile = new Properties()
+file('../../../gradle.properties').withInputStream { propertiesFile.load(it) }
+def rehearsal = providers.gradleProperty('goldberry.portalRepository')
+def release = BuildVersion.resolve(propertiesFile.getProperty('goldberryVersion'), !rehearsal.present,
+        providers.gradleProperty('goldberry.releaseTag').orNull)
+group = PublishedModules.GROUP
+version = release.toString()
+apply from: '../application.gradle'
+
+repositories {
+    if (rehearsal.present) {
+        maven { url = file(rehearsal.get()).toURI() }
+    } else {
+        mavenCentral()
+    }
+}
+
+java {
+    targetCompatibility = JavaVersion.VERSION_17
+    withSourcesJar()
+    withJavadocJar()
+}
+
+// The publisher's assemble task would otherwise also make empty archives.
+tasks.withType(Jar).configureEach {
+    enabled = false
+}
+
+// Keep the publishing project distinct from the Maven module it resolves.
+def implementation = PublishedModules.requireProjectPath(':native:gradle-plugin').artifactId()
+publishing.publications.withType(MavenPublication).configureEach {
+    if (name == 'pluginMaven') {
+        artifactId = implementation
+    }
+}
+def coordinates = "${project.group}:${implementation}:${release}"
+def jars = configurations.create('publishedPlugin') {
+    canBeConsumed = false
+    transitive = false
+}
+dependencies {
+    publishedPlugin "${coordinates}@jar"
+    publishedPlugin "${coordinates}:sources@jar"
+    publishedPlugin "${coordinates}:javadoc@jar"
+}
+
+def staged = layout.buildDirectory.dir("central/${release}")
+def stage = tasks.register('stagePortalJars', Sync) {
+    from(jars)
+    into(staged)
+}
+def base = "${implementation}-${release}"
+def pins = layout.projectDirectory.file(providers.gradleProperty('goldberry.nativeChecksums'))
+def verify = tasks.register('verifyPortalArtifacts') {
+    group = 'verification'
+    description = 'Checks the application descriptor, plugin version and native archive checksums.'
+    inputs.files(stage)
+    inputs.file(pins)
+    doLast {
+        PortalArtifact.verify(staged.get().file(base + '.jar').asFile.toPath(),
+                release.toString(), pins.get().asFile.toPath())
+    }
+}
+
+// Replace the Java component's files so Maven and Gradle module metadata describe the same bytes.
+[apiElements: '', runtimeElements: '', sourcesElements: 'sources', javadocElements: 'javadoc'].each { variant, kind ->
+    configurations.named(variant) {
+        outgoing.artifacts.clear()
+        outgoing.artifact(staged.map { it.file(base + (kind ? "-${kind}" : '') + '.jar') }) {
+            classifier = kind ?: null
+            builtBy verify
+        }
+    }
+}
+
+tasks.withType(AbstractPublishToMaven).configureEach {
+    dependsOn verify
+}
+tasks.named('publishPlugins') {
+    dependsOn verify
+    validateOnly.convention(true)
+    doFirst {
+        if (release.isSnapshot()) {
+            throw new GradleException('Local rehearsals must use publishToMavenLocal. The Plugin Portal requires a release tag.')
+        }
+    }
+}

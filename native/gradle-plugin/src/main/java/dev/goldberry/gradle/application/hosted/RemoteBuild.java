@@ -79,7 +79,7 @@ final class RemoteBuild {
                     try {
                         var requested = packages.get(target);
                         transfer(github, matches.get(0), zip, requested, log);
-                        var artifact = HostedArtifacts.install(zip, target, sha, output.resolve(target), requested);
+                        var artifact = HostedArtifacts.install(zip, target, sha, output.resolve(target), requested, log);
                         log.artifact(artifact);
                         progress.accept(target + " passed its hosted smoke test and was collected at " + artifact);
                     } finally {
@@ -127,7 +127,7 @@ final class RemoteBuild {
             BuildProgress log) throws IOException, InterruptedException {
         try (var step = log.child(Step.TRANSFER)) {
             try {
-                github.download(artifact, zip, HostedArtifacts.downloadLimit(requested));
+                github.download(artifact, zip, HostedArtifacts.downloadLimit(requested), step::transfer);
             } catch (InterruptedException interrupted) {
                 Thread.currentThread().interrupt();
                 throw interrupted;

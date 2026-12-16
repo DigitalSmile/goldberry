@@ -7,8 +7,10 @@ capabilities and [Verification](verification.md) for outstanding checks.
 
 - **Gradle and IDE plugins.** Verify portable JVM distributions and host
   executables across the runner matrix. Verify collection from live hosted
-  builders. Verify both plugin markers in clean snapshot and release
-  consumers. Use the standalone JDK 25 counter in IntelliJ IDEA and OpenIDE.
+  builders. Verify the application marker in clean snapshot and release
+  consumers. Complete the [first Plugin Portal submission](releasing.md#gradle-plugin-portal)
+  and check the default plugin resolver after approval.
+  Use the standalone JDK 25 counter in IntelliJ IDEA and OpenIDE.
   [Gradle milestones](gradle-plugin-plan.md#handoff-and-progress) ·
   [Plugin guide](snapshot/goldberry-gradle-plugin.md) ·
   [IDE plan](ide-plugin-plan.md) · [Verification](verification.md#gradle-application-and-ide-plugin-acceptance)
@@ -81,8 +83,9 @@ capabilities and [Verification](verification.md) for outstanding checks.
   then qualify packages on clean hosts and collect them from live
   runners. Test signed MSI upgrades, notarized DMGs and Apple Silicon JIT
   rendering. Qualify remote signing before enabling it for Windows and
-  macOS. Add the remaining formats, exercise live cancellation and
-  connect the IDE build views to the event stream.
+  macOS. Add the remaining formats, exercise live cancellation,
+  report application tests and more tool versions, and connect the IDE
+  build views to the event stream.
   [Progress](gradle-plugin-progress.md) ·
   [Plan](gradle-plugin-plan.md#native-distributions) ·
   [Progress and logs](gradle-plugin-plan.md#build-progress-and-logs) ·
@@ -97,6 +100,23 @@ integration is on hold.
 [ADR-0440](../book/src/adr/0440-the-accessibility-bridge-is-on-hold-and-the-semantics-tree-stays.md)
 
 ## Answered
+
+- **Single Gradle plugin.** Use `dev.goldberry.application` for both
+  applications and libraries. Check that the standalone weaving marker
+  and descriptor are absent from new publications.
+  [Verification](verification.md#single-gradle-plugin-marker)
+
+- **Plugin Portal preparation.** Give the application plugin one
+  listing, reuse the Central JARs and verify the local handoff in
+  Groovy and Kotlin. Show the integrated plugin in the guide.
+  [Decision](snapshot/adr/0812-the-plugin-portal-reuses-the-central-release.md) ·
+  [Verification](verification.md#gradle-plugin-portal-rehearsal)
+
+- **Native build console.** Share terminal formatting between live runs
+  and replay. Show elapsed times, transfer progress and output sizes.
+  Record installer exits and distinguish hosted smoke checks from local
+  skips. [Guide](snapshot/goldberry-gradle-plugin.md#read-and-replay-native-build-logs) ·
+  [Verification](verification.md#native-build-console-and-tool-events)
 
 - **Classifier dependency downloads.** Separate HTML, Media and Vector
   Gradle cache keys and keep the macOS Media runner through the classifier

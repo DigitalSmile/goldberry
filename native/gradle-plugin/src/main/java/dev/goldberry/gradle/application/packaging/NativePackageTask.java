@@ -118,7 +118,7 @@ public abstract class NativePackageTask extends DefaultTask implements Reporting
         @TaskAction
         public void assemble() throws IOException {
             var format = getFormat().get();
-            try (var progress = start(getTarget().get(), format.step)) {
+            InstallerTools.report(getProcesses(), start(getTarget().get(), format.step), tools -> {
                 var output = getOutputDirectory().get().getAsFile().toPath();
                 ArchiveFiles.removeOutput(output);
                 var metadata = metadata();
@@ -126,16 +126,16 @@ public abstract class NativePackageTask extends DefaultTask implements Reporting
                 var artifact = ArchiveFiles.publish(output, (work, result) -> {
                     var name = metadata.identifier() + "." + format.extension();
                     var file = result.resolve(name);
-                    installer.build(getDistribution().get().getAsFile().toPath(), file, work, getProcesses(), progress);
+                    installer.build(getDistribution().get().getAsFile().toPath(), file, work, tools);
                     Files.writeString(result.resolve(name + ".sha256"), ArchiveFiles.checksum(file));
                     if (format == InstallerFormat.DEB && signed()) {
-                        NativeInstaller.step(progress, BuildProgress.Step.SIGN,
-                                () -> signingKey().sign(file, result.resolve(name + ".asc"), getProcesses()));
+                        tools.step(BuildProgress.Step.SIGN,
+                                child -> signingKey().sign(file, result.resolve(name + ".asc"), child));
                     }
                     return name;
                 });
-                progress.artifact(artifact);
-            }
+                tools.progress().artifact(artifact);
+            });
         }
     }
 
@@ -148,7 +148,7 @@ public abstract class NativePackageTask extends DefaultTask implements Reporting
 
         @TaskAction
         public void verify() throws IOException {
-            try (var progress = start(getTarget().get(), BuildProgress.Step.VERIFY)) {
+            InstallerTools.report(getProcesses(), start(getTarget().get(), BuildProgress.Step.VERIFY), tools -> {
                 var format = getFormat().get();
                 var metadata = metadata();
                 var installer = format.installer(metadata, getPackaging().get());
@@ -163,16 +163,16 @@ public abstract class NativePackageTask extends DefaultTask implements Reporting
                     throw new GradleException("Missing package or SHA-256 mismatch for " + file);
                 }
                 if (format == InstallerFormat.DEB && signed()) {
-                    signingKey().verify(file, directory.resolve(name + ".asc"), getProcesses());
+                    signingKey().verify(file, directory.resolve(name + ".asc"), tools);
                 }
                 var work = Files.createTempDirectory(getTemporaryDir().toPath(), "verify-");
                 try {
-                    installer.verify(getDistribution().get().getAsFile().toPath(), file, work, getProcesses());
+                    installer.verify(getDistribution().get().getAsFile().toPath(), file, work, tools);
                 } finally {
                     ArchiveFiles.removeOutput(work);
                 }
-                progress.artifact(file);
-            }
+                tools.progress().artifact(file);
+            });
         }
     }
 }

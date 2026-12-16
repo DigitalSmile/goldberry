@@ -1,0 +1,19 @@
+gradlePlugin {
+    website = 'https://github.com/DigitalSmile/goldberry/tree/master/native/gradle-plugin'
+    vcsUrl = 'https://github.com/DigitalSmile/goldberry.git'
+    plugins {
+        application {
+            id = 'dev.goldberry.application'
+            implementationClass = 'dev.goldberry.gradle.application.GoldberryApplicationPlugin'
+            displayName = 'Goldberry Desktop Application'
+            description = 'Build modular Java desktop applications with Goldberry, generate widget catalogues, ' +
+                    'bind models and package JVM distributions and GraalVM native executables.'
+            tags.set(['desktop', 'java', 'ui', 'graalvm', 'native-image'])
+            compatibility(it) {
+                features {
+                    configurationCache = true
+                }
+            }
+        }
+    }
+}

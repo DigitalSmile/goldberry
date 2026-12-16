@@ -56,6 +56,9 @@ API, and needs no JNI, no bundled browser and no platform widgets.
 
 ## Install
 
+For the application plugin under development, see the
+[Gradle plugin and counter example](native/gradle-plugin/README.md).
+
 Goldberry needs **JDK 25** or newer. Add the BOM, the toolkit, and the native
 library for each platform you ship. The right one is picked at run time, so
 listing all four is the safe default:

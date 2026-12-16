@@ -158,6 +158,11 @@ final class GithubActions {
     }
 
     void download(Artifact artifact, Path destination, long limit) throws IOException, InterruptedException {
+        download(artifact, destination, limit, (completed, total) -> {});
+    }
+
+    void download(Artifact artifact, Path destination, long limit, GithubDownload.Progress progress)
+            throws IOException, InterruptedException {
         if (artifact.expired()) {
             throw new IOException("GitHub artifact " + artifact.name() + " has expired.");
         }
@@ -171,7 +176,7 @@ final class GithubActions {
                 || !api.getScheme().equalsIgnoreCase(download.getScheme())) {
             throw new IOException("GitHub returned an invalid artifact download location.");
         }
-        GithubDownload.download(client, download, artifact.name(), destination, limit);
+        GithubDownload.download(client, download, artifact.name(), destination, limit, progress);
     }
 
     private HttpRequest.Builder request(String path, Duration timeout) {

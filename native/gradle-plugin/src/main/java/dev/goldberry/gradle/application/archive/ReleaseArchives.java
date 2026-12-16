@@ -45,7 +45,7 @@ record ReleaseArchives(Path cache, boolean offline, URI base) {
                 .followRedirects(HttpClient.Redirect.NORMAL).build();
         var pending = Files.createTempFile(Files.createDirectories(directory), "download-", ".part");
         try {
-            GithubDownload.download(client, uri, name, pending, NativeArchive.MAX_BYTES);
+            GithubDownload.download(client, uri, name, pending, NativeArchive.MAX_BYTES, progress::transfer);
             if (!NativeArchive.verifiedCopy(pending, snapshot, pin)) {
                 throw new IOException("Downloaded ZIP failed SHA-256 verification. Check the trusted release manifest.");
             }

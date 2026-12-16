@@ -42,7 +42,7 @@ toolkit.
 |---|---|
 | GraalVM | GraalVM Community for JDK 25, the 25.3 line. A stock JDK has no `native-image` |
 | A C toolchain | `native-image` links with the system compiler. On Linux it also needs zlib's development package: `build-essential zlib1g-dev` on Debian and Ubuntu, `gcc glibc-devel zlib-devel libstdc++-static` on Fedora. Without it the build runs for a minute and fails at the last step with `cannot find -lz` |
-| Ahead-of-time binding | A build step over your compiled classes, one Gradle plugin or one Maven execution. [Ahead-of-time binding](../ahead-of-time-binding.md) explains why an image needs it and a jar does not |
+| Ahead-of-time binding | The weaver processes the compiled model classes before you build the image. [Ahead-of-time binding](../ahead-of-time-binding.md) explains the Gradle and Maven steps |
 
 ## To build the toolkit itself
 

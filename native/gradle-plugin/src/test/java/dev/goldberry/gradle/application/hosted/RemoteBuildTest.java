@@ -50,7 +50,8 @@ class RemoteBuildTest {
             assertTrue(result.failures().stream().anyMatch(message -> message.contains("reported failure")));
             assertSuccessfulSibling(directory, fixture, result);
             var events = fixture.events(WINDOWS);
-            assertEquals(List.of("collect-native-artifacts", "hosted-dispatch", "hosted-queue", "hosted-transfer"),
+            assertEquals(List.of("collect-native-artifacts", "hosted-dispatch", "hosted-queue", "hosted-transfer",
+                            "native-smoke"),
                     events.stream().filter(event -> "started".equals(event.get("status")))
                             .map(event -> event.get("stepId")).toList());
             assertTrue(events.stream().filter(event -> !"collect-native-artifacts".equals(event.get("stepId")))
@@ -58,7 +59,13 @@ class RemoteBuildTest {
             assertTrue(events.stream().anyMatch(event -> "hosted-transfer".equals(event.get("stepId"))
                     && "progress".equals(event.get("status"))
                     && Integer.valueOf(fixture.artifact.length).equals(event.get("downloadedBytes"))));
+            assertTrue(events.stream().anyMatch(event -> "hosted-transfer".equals(event.get("stepId"))
+                    && "bytes".equals(event.get("unit"))
+                    && Integer.valueOf(fixture.artifact.length).equals(event.get("completed"))
+                    && Integer.valueOf(fixture.artifact.length).equals(event.get("total"))));
             assertEquals(List.of("started", "success"), outcomes(events, "collect-native-artifacts"));
+            assertEquals(List.of("started", "success"), outcomes(events, "native-smoke"));
+            assertTrue(outcomes(fixture.events(MACOS), "native-smoke").isEmpty());
             assertEquals(List.of("started", "failed"), outcomes(fixture.events(MACOS), "collect-native-artifacts"));
         }
     }

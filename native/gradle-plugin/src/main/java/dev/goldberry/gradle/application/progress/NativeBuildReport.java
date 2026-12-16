@@ -10,10 +10,13 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
+import javax.inject.Inject;
+
 import org.gradle.api.Project;
 import org.gradle.api.file.DirectoryProperty;
 import org.gradle.api.logging.Logger;
 import org.gradle.api.logging.Logging;
+import org.gradle.api.model.ObjectFactory;
 import org.gradle.api.provider.ListProperty;
 import org.gradle.api.provider.Property;
 import org.gradle.api.provider.Provider;
@@ -45,6 +48,9 @@ public abstract class NativeBuildReport implements BuildService<NativeBuildRepor
     private final Map<String, BuildLog> logs = new LinkedHashMap<>();
     private final Set<TaskTarget> reported = new HashSet<>();
     private final Map<TaskTarget, BuildProgress> running = new LinkedHashMap<>();
+
+    @Inject
+    protected abstract ObjectFactory getObjects();
 
     /// Attaches native tasks and Gradle's completion events to the same service.
     public static void register(Project project, BuildEventsListenerRegistry events,
@@ -80,7 +86,8 @@ public abstract class NativeBuildReport implements BuildService<NativeBuildRepor
     private BuildProgress open(TaskTarget key, Logger logger, Step step) throws IOException {
         var log = logs.get(key.target());
         if (log == null) {
-            log = new BuildLog(getParameters().getLogsRoot().get().getAsFile().toPath(), build, key.target());
+            log = new BuildLog(getParameters().getLogsRoot().get().getAsFile().toPath(), build, key.target(),
+                    getObjects().newInstance(BuildConsole.class));
             logs.put(key.target(), log);
         }
         return new BuildProgress(log, key.task(), logger::lifecycle, logger::info, Clock.systemUTC(), step, null);
@@ -177,6 +184,7 @@ public abstract class NativeBuildReport implements BuildService<NativeBuildRepor
             var project = LogRedaction.line(getParameters().getProjectPath().get());
             LOGGER.lifecycle("[{}] Goldberry project {} ({}). See goldberry/logs/{}/{}/build.log in the build directory.",
                     log.target, project, log.summary(), log.id, log.target);
+            log.console.artifacts(log.target, LOGGER::lifecycle);
         }
     }
 }

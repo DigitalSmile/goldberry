@@ -59,7 +59,7 @@ public final class PublishedModules {
             // What an application's build runs over its compiled classes, and the
             // plugin that runs it: in the BOM, and in no application's run time.
             new Library(":native:weaver", Inclusion.TOOL),
-            new GradlePlugin(":native:gradle-plugin", Set.of("dev.goldberry.application", "dev.goldberry.weave")),
+            new GradlePlugin(":native:gradle-plugin", Set.of("dev.goldberry.application")),
             new Bom(),
             new Umbrella());
 

@@ -1,0 +1,72 @@
+name: Gradle Plugin Portal
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish dev.goldberry.application after validation
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: plugin-portal-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  portal:
+    if: github.repository == 'DigitalSmile/goldberry' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    environment: gradle-plugin-portal
+    timeout-minutes: 20
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          cache-read-only: true
+
+      - name: Check the published GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          test "$TAG" = "v$(sed -n 's/^goldberryVersion=//p' gradle.properties)"
+          test "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = false
+          gh release download "$TAG" --pattern SHA256SUMS --dir "$RUNNER_TEMP"
+
+      - name: Verify Central artifacts and run the counter
+        run: |
+          ./gradlew -p native/gradle-plugin/portal verifyPortalArtifacts --no-daemon \
+            -Pgoldberry.releaseTag="$TAG" -Pgoldberry.nativeChecksums="$RUNNER_TEMP/SHA256SUMS"
+          ./gradlew -p native/gradle-plugin/src/test/fixtures/counter --no-daemon \
+            -Pgoldberry.version="${TAG#v}" run --args=--smoke test
+
+      - name: Validate with the Gradle Plugin Portal
+        env:
+          GRADLE_PUBLISH_KEY: ${{ secrets.GRADLE_PUBLISH_KEY }}
+          GRADLE_PUBLISH_SECRET: ${{ secrets.GRADLE_PUBLISH_SECRET }}
+        run: |
+          test -n "$GRADLE_PUBLISH_KEY" && test -n "$GRADLE_PUBLISH_SECRET" || {
+            echo "::error::Set GRADLE_PUBLISH_KEY and GRADLE_PUBLISH_SECRET in the gradle-plugin-portal environment."
+            exit 1
+          }
+          ./gradlew -p native/gradle-plugin/portal publishPlugins --validate-only --no-daemon \
+            -Pgoldberry.releaseTag="$TAG" -Pgoldberry.nativeChecksums="$RUNNER_TEMP/SHA256SUMS"
+
+      - name: Submit the application plugin
+        if: inputs.publish
+        env:
+          GRADLE_PUBLISH_KEY: ${{ secrets.GRADLE_PUBLISH_KEY }}
+          GRADLE_PUBLISH_SECRET: ${{ secrets.GRADLE_PUBLISH_SECRET }}
+        run: |
+          ./gradlew -p native/gradle-plugin/portal publishPlugins --no-validate-only --no-daemon \
+            -Pgoldberry.releaseTag="$TAG" -Pgoldberry.nativeChecksums="$RUNNER_TEMP/SHA256SUMS"

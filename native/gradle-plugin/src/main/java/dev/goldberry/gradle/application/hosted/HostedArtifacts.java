@@ -20,6 +20,7 @@ import groovy.json.JsonOutput;
 import groovy.json.JsonSlurper;
 
 import dev.goldberry.gradle.application.archive.ArchiveFiles;
+import dev.goldberry.gradle.application.progress.BuildProgress;
 
 /// Validates hosted output before making it available under the selected target.
 final class HostedArtifacts {
@@ -50,11 +51,16 @@ final class HostedArtifacts {
 
     static Path install(Path artifactZip, String target, String revision, Path destination, HostedPackage packages)
             throws IOException {
+        return install(artifactZip, target, revision, destination, packages, null);
+    }
+
+    static Path install(Path artifactZip, String target, String revision, Path destination, HostedPackage packages,
+            BuildProgress progress) throws IOException {
         var windows = WINDOWS_TARGET.equals(target);
         var payload = windows ? EXE : TAR;
         return ArchiveFiles.publish(destination, (temporary, result) -> {
             unpack(artifactZip, temporary, result, payload, packages);
-            var manifest = readManifest(result.resolve(MANIFEST), target, revision, packages != null);
+            var manifest = verifySmoke(result, target, revision, packages != null, progress);
             var executable = (String) manifest.get("executable");
             checkName(executable, windows);
             var binary = temporary.resolve(payload);
@@ -62,8 +68,7 @@ final class HostedArtifacts {
                 var files = temporary.resolve(FILES);
                 if (!packages.target().equals(target) || !packages.executable().equals(executable)
                         || !ArchiveFiles.sha256(binary).equals(manifest.get("sha256"))
-                        || !ArchiveFiles.sha256(files).equals(manifest.get("filesSha256"))
-                        || !ArchiveFiles.sha256(result.resolve(LOG)).equals(manifest.get("smokeSha256"))) {
+                        || !ArchiveFiles.sha256(files).equals(manifest.get("filesSha256"))) {
                     throw new IOException("Hosted package identity or SHA-256 digest mismatch.");
                 }
                 Files.createDirectory(result.resolve("distribution"));
@@ -136,6 +141,20 @@ final class HostedArtifacts {
         }
         if (!entries.equals(limits.keySet())) {
             throw new IOException("Hosted artifact must contain " + limits.keySet());
+        }
+    }
+
+    private static Map<?, ?> verifySmoke(Path result, String target, String revision, boolean packages,
+            BuildProgress progress) throws IOException {
+        try (var smoke = progress == null ? null : progress.child(BuildProgress.Step.SMOKE)) {
+            var manifest = readManifest(result.resolve(MANIFEST), target, revision, packages);
+            if (packages && !ArchiveFiles.sha256(result.resolve(LOG)).equals(manifest.get("smokeSha256"))) {
+                throw new IOException("Hosted smoke log SHA-256 digest mismatch.");
+            }
+            if (smoke != null) {
+                smoke.success();
+            }
+            return manifest;
         }
     }
 

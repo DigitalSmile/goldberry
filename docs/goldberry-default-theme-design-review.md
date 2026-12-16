@@ -1,8 +1,8 @@
 # Goldberry default theme: deeper design and implementation review
 
-**Updated:** 15 December 2026  
-**Scope:** Default Nord dark and light themes, stock widgets, component states, typography and density, Showcase composition, and visual acceptance checks  
-**Executed/source baseline:** [a823be98c4e33a923db04ed56c55e77e7c494f88][revision]  
+**Updated:** 15 December 2026\
+**Scope:** Default Nord dark and light themes, stock widgets, component states, typography and density, Showcase composition, and visual acceptance checks\
+**Executed/source baseline:** [a823be98c4e33a923db04ed56c55e77e7c494f88][revision]\
 **Current master checked:** [8286043f0d2b9855d4676ccbc47d5a1abbafcf87][current-revision]. The six intervening commits do not change the reviewed theme, widget, renderer, typography or relevant Showcase files. The native experiments use matching baseline binaries, not a claimed rebuild of the latest commit.
 
 ## Executive assessment

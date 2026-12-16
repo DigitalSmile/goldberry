@@ -2,7 +2,7 @@ import dev.goldberry.build.release.NativeReleaseArchives
 
 plugins {
     id 'java-gradle-plugin'
-    // Both plugin markers resolve the `goldberry-gradle-plugin` implementation jar.
+    alias(libs.plugins.plugin.compatibility)
     id 'goldberry.publish'
 }
 
@@ -27,22 +27,8 @@ tasks.withType(JavaCompile).configureEach {
     options.compilerArgs << '-Xlint:all,-serial' << '-Werror'
 }
 
-gradlePlugin {
-    plugins {
-        application {
-            id = 'dev.goldberry.application'
-            implementationClass = 'dev.goldberry.gradle.application.GoldberryApplicationPlugin'
-            displayName = 'goldberry-gradle-plugin'
-            description = 'Configures Goldberry weaving and modular desktop application launches'
-        }
-        weave {
-            id = 'dev.goldberry.weave'
-            implementationClass = 'dev.goldberry.gradle.weave.WeavePlugin'
-            displayName = 'Goldberry weave'
-            description = 'Declares a module\'s @Markup widgets, and weaves its @Model classes for a native image'
-        }
-    }
-}
+// Both repositories use the same application plugin declaration.
+apply from: 'application.gradle'
 
 // The weaver the plugin adds by default is the one released with it: the
 // version is written into the jar rather than asked of the application.
@@ -91,8 +77,7 @@ def nativeReleaseArchives = tasks.register('nativeReleaseArchives') {
 
 if (staticInputs.isPresent()) {
     tasks.named('processResources') {
-        from(nativeReleaseArchives) {
-            include 'SHA256SUMS'
+        from(nativeReleaseArchives.map { releases.get().file('SHA256SUMS') }) {
             into 'dev/goldberry/gradle/application/archive'
         }
     }
@@ -132,6 +117,11 @@ tasks.named('test') {
     if (portableRepository != null) {
         systemProperty 'goldberry.consumer.portableRepository', portableRepository
         inputs.dir(portableRepository).withPathSensitivity(PathSensitivity.RELATIVE)
+    }
+    def portalRepository = providers.gradleProperty('goldberry.consumer.portalRepository').orNull
+    if (portalRepository != null) {
+        systemProperty 'goldberry.consumer.portalRepository', portalRepository
+        inputs.dir(portalRepository).withPathSensitivity(PathSensitivity.RELATIVE)
     }
     def consumerGraalvmHome = providers.gradleProperty('goldberry.consumer.graalvmHome').orNull
     if (consumerGraalvmHome != null) {

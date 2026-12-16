@@ -23,7 +23,7 @@
 | `:toolkit` | `goldberry` | The umbrella: no code, the required modules as dependencies, the optional ones listed `<optional>` | Yes |
 | `:assets` | none | A build-time tool that fetches the pinned fonts and icon set and compiles them into resources `:core` packages | No |
 | `:weaver` | `goldberry-weaver` | A build-time tool that runs over compiled classes: it collects `@Markup` widgets into a catalog, and binds `@Bind` and `@Action` ahead of time for a native image | Yes |
-| `:gradle-plugin` | `dev.goldberry.weave` | Gradle support for ahead-of-time binding | Yes |
+| `:gradle-plugin` | `goldberry-gradle-plugin` | Gradle integration for application builds | Yes |
 | `:example` | none | The showcase. A subproject so Gradle and every IDE see it | No. A native image of it is attached to each release |
 
 A new optional module is one line in `PublishedModules` in build-logic plus `id 'goldberry.publish'` in its build script. The BOM and the umbrella pick it up, and `PublishedModulesTest` holds each module's build script to the list.
@@ -56,7 +56,10 @@ A new optional module is one line in `PublishedModules` in build-logic plus `id 
 
 **Which document wins.** `design-system.md` and `core-widgets.md` are the authority on what a widget is. `ARCHITECTURE.md` is a summary of them and says where it departs from them, in its §17.1. The decision log is the authority on why, and a design document describes what. [Status](https://github.com/DigitalSmile/goldberry/blob/master/docs/status.md) says what is built. [TODO](https://github.com/DigitalSmile/goldberry/blob/master/docs/TODO.md) tracks implementation work. [Verification](https://github.com/DigitalSmile/goldberry/blob/master/docs/verification.md) records checks, commands and results.
 
-**The convention plugins** are seven precompiled Groovy script plugins under `build-logic/src/main/groovy/`, thin over the Java beside them, which carries the logic and its unit tests:
+**Convention plugins** live under `build-logic/src/main/groovy/`. The
+Groovy scripts configure Gradle. The Java code beside them implements
+the build logic and has its own unit tests. Common conventions include
+the following.
 
 | Plugin | What it configures |
 |---|---|
@@ -66,7 +69,6 @@ A new optional module is one line in `PublishedModules` in build-logic plus `id 
 | `goldberry.asset-tool` | `assetTool.bundle(entries, package)`: `prepareAssets` into the resources, and `vendorLicences` |
 | `goldberry.versioning` | The group and the calendar version, `printVersion` and `bumpVersion` |
 | `goldberry.publish` | The Maven Central publication, applied by the shipped modules and refused anywhere else |
-| `goldberry.weave` | The weaver over a module's compiled classes, catalog half always and model half for a native image |
 
 No build script reads another project's configuration. What one module's tests share with another's is a test fixture — `:natives`' library and GPU requirements and its first-thread launcher, `:gpu`'s compositing harness, `:core`'s goldens and `TimeBudget` — and the native target matrix is `NativeTarget` in build-logic rather than a table `:natives` lends out.
 

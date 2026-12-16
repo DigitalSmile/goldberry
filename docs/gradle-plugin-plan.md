@@ -39,16 +39,23 @@ as its result. [Hosted build settings](snapshot/goldberry-gradle-plugin.md#confi
 
 ## Publish goldberry-gradle-plugin
 
+The [local Portal rehearsal](verification.md#gradle-plugin-portal-rehearsal)
+checks a separate plugin repository with the exact Central JARs.
+
 1. Run the hosted [publication rehearsal](releasing.md#rehearsing-locally)
-   and verify both plugin markers from Central snapshots.
+   and verify the [single application marker](verification.md#single-gradle-plugin-marker)
+   from Central snapshots.
 2. At the authorized numbered release, promote the consumer guide and
    document the plugin coordinates and migration from `weaverVersion`.
    Follow the [release runbook](releasing.md#cutting-a-release).
-3. For both snapshot and release, resolve `dev.goldberry.application` and
-   `dev.goldberry.weave` from fresh Gradle user homes in Groovy and Kotlin
-   builds. Run the counter outside the checkout. Verify that the toolkit,
-   classifiers and weaver match the plugin release and that existing
-   weave-only projects keep their launch settings.
+3. For both snapshot and release, resolve `dev.goldberry.application`
+   from fresh Gradle user homes in Groovy and Kotlin builds. Run the
+   counter outside the checkout. Verify that the toolkit, classifiers
+   and weaver match the plugin release and that libraries can weave
+   models without registering desktop tasks.
+4. After Central and the GitHub Release are public, follow the
+   [Plugin Portal procedure](releasing.md#gradle-plugin-portal) for
+   `dev.goldberry.application`. Verify resolution after approval.
 
 ## Native distributions
 
@@ -206,11 +213,14 @@ separate from building a package.
 ## Build progress and logs
 
 **In progress.** The [Gradle report and replay command](snapshot/goldberry-gradle-plugin.md#read-and-replay-native-build-logs)
-cover native application tasks and distinguish Gradle task outcomes
-from archive cache hits. The richer terminal presentation, additional
-tool and test reporting, live cancellation checks and IDE clients below
-remain open. [Decision](snapshot/adr/0811-native-builds-share-a-log-per-target.md) ·
-[Results](verification.md#native-distribution-acceptance)
+show per-target progress, measured outputs, transfer counts, installer
+exits and hosted smoke checks. Rich output groups child steps under
+their tasks. Check live cancellation and IDE connections next. Further
+coverage includes tool versions beyond Native Image and application
+test results beyond the worker's smoke evidence.
+[Decision](snapshot/adr/0811-native-builds-share-a-log-per-target.md) ·
+[Console checks](verification.md#native-build-console-and-tool-events) ·
+[Acceptance](verification.md#native-distribution-acceptance)
 
 Every Goldberry build step emits structured events, from toolchain discovery,
 dependency selection, downloads and verification through weaving, compilation,

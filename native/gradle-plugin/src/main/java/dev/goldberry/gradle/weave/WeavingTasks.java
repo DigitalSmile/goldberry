@@ -8,7 +8,6 @@ import java.util.Locale;
 import java.util.Map;
 
 import org.gradle.api.Action;
-import org.gradle.api.Plugin;
 import org.gradle.api.Project;
 import org.gradle.api.Task;
 import org.gradle.api.artifacts.Configuration;
@@ -28,8 +27,8 @@ import org.gradle.process.CommandLineArgumentProvider;
 
 import dev.goldberry.gradle.GoldberryPluginVersion;
 
-/// Gradle plugin `dev.goldberry.weave` that runs the weaver over an
-/// application's compiled classes on the project's Java toolchain.
+/// Catalogue and model tasks configured by the Goldberry application plugin
+/// for both applications and libraries. They use the project's Java toolchain.
 ///
 /// `weaveCatalog` and `weaveTestCatalog` register `@Markup` widgets before
 /// `classes` and `testClasses` respectively. `weaveModels` and `weaveTestModels`
@@ -37,19 +36,19 @@ import dev.goldberry.gradle.GoldberryPluginVersion;
 /// [GoldberryWeaveExtension#getNativeImage()] to add them to the lifecycle.
 ///
 /// Read more: [Ahead-of-time binding](https://goldberry.dev/docs/ahead-of-time-binding.html).
-public final class WeavePlugin implements Plugin<Project> {
+public final class WeavingTasks {
+    private WeavingTasks() {}
 
-    /** The configuration the weaver is resolved through. */
+    /// The configuration the weaver is resolved through.
     public static final String CONFIGURATION = "goldberryWeaver";
 
-    /** The weaver's coordinates, without the version. */
-    public static final String WEAVER = "dev.goldberry:goldberry-weaver";
+    private static final String WEAVER = "dev.goldberry:goldberry-weaver";
 
-    /** The weaver's entry point. */
+    /// The weaver's entry point.
     static final String MAIN_CLASS = "dev.goldberry.weaver.WeaverMain";
 
-    @Override
-    public void apply(Project project) {
+    /// Registers the Goldberry extension and the main and test source set tasks.
+    public static void configure(Project project) {
         project.getPluginManager().apply(JavaPlugin.class);
         var extension = project.getExtensions().create(GoldberryWeaveExtension.NAME, GoldberryWeaveExtension.class);
         extension.getNativeImage().convention(project.getProviders()
@@ -104,7 +103,7 @@ public final class WeavePlugin implements Plugin<Project> {
         }
     }
 
-    /** One weaving task over a compiled source set, running the half `flag` names. */
+    /// One weaving task over a compiled source set, running the half `flag` names.
     private static TaskProvider<JavaExec> register(
             Project project,
             Configuration weaver,
@@ -142,7 +141,7 @@ public final class WeavePlugin implements Plugin<Project> {
         });
     }
 
-    /** Writes the task's stamp, as a class so the configuration cache keeps it. */
+    /// Writes the task's stamp, as a class so the configuration cache keeps it.
     private record StampWriter(Provider<RegularFile> stamp, String what) implements Action<Task> {
         @Override
         public void execute(Task task) {

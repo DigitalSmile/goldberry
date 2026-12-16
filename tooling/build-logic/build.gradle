@@ -60,6 +60,7 @@ tasks.named('test') {
                 '*/build.gradle', 'optional/*/build.gradle', 'native/*/build.gradle',
                 'tooling/*/build.gradle', 'build.gradle', 'settings.gradle',
                 'tooling/build-logic/settings.gradle', 'tooling/build-logic/src/main/groovy/*.gradle',
+                'native/gradle-plugin/application.gradle', 'native/gradle-plugin/portal/*.gradle',
                 'gradle.properties', 'tooling/build-logic/gradle.properties',
                 'native/gradle-plugin/src/test/fixtures/counter/gradle.properties'
         exclude '**/build/**'

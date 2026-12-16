@@ -32,6 +32,22 @@ terminal controls before recording diagnostic text. Promote recognized
 compiler phases to structured events. Replay the events in sequence
 without running the tools again.
 
+Render the terminal view from the same events after writing them to
+the target log. Resolve Gradle's logging settings when a stream opens.
+A cached task graph can serve clients with different console settings.
+Only explicit rich, verbose and colored modes opt into decorations.
+Let Gradle control the cursor and log levels. Throttle repeated counts
+by the step's recorded elapsed time so replay uses the same samples.
+Keep tool exits in the stream even when a compact view hides zero exits.
+
+Sample network transfers on the Gradle task thread. A final sample
+records received bytes. A separate check establishes integrity.
+Record installer processes by tool name and exit code. Collection
+checks the worker's smoke evidence. A local copy skips that step.
+Report cancellation after cleanup so a mounted image can be detached
+before the operation ends. Use the top-level outcome of collection for
+the output list. A cancelled workflow can still have a completed target.
+
 ## Alternatives considered
 
 Task actions alone miss restored work. A console parser depends on
@@ -39,6 +55,10 @@ Gradle's formatting and verbosity. A shared file for every target would
 force clients to separate concurrent builders and coordinate unrelated
 writes. Caching a log with a task's outputs would replay old diagnostics
 as part of a new invocation.
+
+Drawing over earlier console lines would interfere with Gradle's own
+progress display when tasks run in parallel. A clock tied to the viewer
+would hide nearly every intermediate update during a fast replay.
 
 ## Consequences
 
@@ -49,5 +69,10 @@ clients use the reported elapsed time for a step. Compiler lines that
 look sensitive or exceed the buffer limit lose detail. Applications
 must keep secrets out of build arguments and generated diagnostics.
 
+The output summary reports measurements made in that invocation.
+Omit the summary for a failed or cancelled target. Replaying a path
+does not establish that the file is still present or unchanged.
+
 [Plan](../../gradle-plugin-plan.md#build-progress-and-logs) ·
-[Verification](../../verification.md#native-distribution-acceptance)
+[Verification](../../verification.md#native-distribution-acceptance) ·
+[Console checks](../../verification.md#native-build-console-and-tool-events)

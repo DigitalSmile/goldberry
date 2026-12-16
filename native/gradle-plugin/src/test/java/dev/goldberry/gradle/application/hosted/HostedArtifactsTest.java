@@ -18,12 +18,15 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.Arrays;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
 import groovy.json.JsonOutput;
+import groovy.json.JsonSlurper;
+import org.gradle.api.logging.Logging;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -31,6 +34,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import dev.goldberry.gradle.application.archive.ArchiveFiles;
+import dev.goldberry.gradle.application.progress.BuildProgress;
 
 class HostedArtifactsTest {
 
@@ -97,8 +101,20 @@ class HostedArtifactsTest {
     void rejectsTamperedOrIncompletePackageArtifacts(String fault, @TempDir Path directory) throws Exception {
         var zip = packageZip(directory, "distribution/resources/style.css", fault);
         var target = directory.resolve("linux-aarch64");
-        assertThrows(IOException.class, () -> HostedArtifacts.install(zip, "linux-aarch64", REVISION, target, PACKAGE));
+        var progress = new BuildProgress(directory.resolve("logs"), PACKAGE.target(), ":goldberryPackageTargets",
+                Logging.getLogger(HostedArtifactsTest.class), BuildProgress.Step.COLLECT);
+        try (progress) {
+            assertThrows(IOException.class,
+                    () -> HostedArtifacts.install(zip, PACKAGE.target(), REVISION, target, PACKAGE, progress));
+        }
         assertFalse(Files.exists(target));
+        var events = Files.readAllLines(progress.logFile().resolveSibling("events.jsonl"));
+        var smoke = events.stream().map(line -> (Map<?, ?>) new JsonSlurper().parseText(line))
+                .filter(event -> "native-smoke".equals(event.get("stepId")))
+                .map(event -> event.get("status")).toList();
+        var invalidEvidence = fault.equals("log") || fault.equals("smoke");
+        assertEquals(List.of("started", invalidEvidence ? "failed" : "success"), smoke);
+        assertFalse(events.toString().contains("Smoke passed"));
     }
 
     @Test

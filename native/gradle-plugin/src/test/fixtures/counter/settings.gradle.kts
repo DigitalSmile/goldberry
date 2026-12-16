@@ -3,10 +3,11 @@ pluginManagement {
         id("dev.goldberry.application") version providers.gradleProperty("goldberry.version").get()
     }
     repositories {
-        val goldberryRepository = providers.gradleProperty("goldberry.repository")
-        if (goldberryRepository.isPresent) {
+        val pluginRepository = providers.gradleProperty("goldberry.pluginRepository")
+            .orElse(providers.gradleProperty("goldberry.repository"))
+        if (pluginRepository.isPresent) {
             exclusiveContent {
-                forRepository { maven { url = uri(goldberryRepository.get()) } }
+                forRepository { maven { url = uri(pluginRepository.get()) } }
                 filter { includeGroupByRegex("dev\\.goldberry(\\..*)?") }
             }
         }

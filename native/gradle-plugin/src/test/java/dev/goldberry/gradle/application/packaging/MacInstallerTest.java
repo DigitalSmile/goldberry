@@ -122,15 +122,16 @@ class MacInstallerTest {
     void roundTripsAnUnsignedDiskImage(@TempDir Path dir) throws IOException {
         var project = ProjectBuilder.builder().withProjectDir(dir.toFile()).build();
         var processes = project.getObjects().newInstance(Services.class).getProcesses();
+        var tools = new InstallerTools(processes, null);
         var installer = new MacInstaller(metadata(null), false, null, false, null, null, null);
         var distribution = Files.createDirectory(dir.resolve("distribution"));
         Files.copy(Path.of("/usr/bin/true"), distribution.resolve("video"));
         var output = dir.resolve("video.dmg");
-        installer.build(distribution, output, Files.createDirectory(dir.resolve("build")), processes);
-        installer.verify(distribution, output, Files.createDirectory(dir.resolve("verify")), processes);
+        installer.build(distribution, output, Files.createDirectory(dir.resolve("build")), tools);
+        installer.verify(distribution, output, Files.createDirectory(dir.resolve("verify")), tools);
         Files.writeString(distribution.resolve("changed"), "unexpected");
         var tampered = Files.createDirectory(dir.resolve("tampered"));
-        assertThrows(IOException.class, () -> installer.verify(distribution, output, tampered, processes));
+        assertThrows(IOException.class, () -> installer.verify(distribution, output, tampered, tools));
         assertFalse(Files.exists(tampered.resolve("mounted/Photo & Video.app")));
     }
 }
