@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 import org.gradle.api.GradleException;
@@ -28,6 +29,67 @@ import dev.goldberry.gradle.application.guest.library.NativeVariant;
 @Timeout(value = 3, unit = TimeUnit.MINUTES)
 class GuestDoctorTest {
     private static final String DOCTOR = ":app:goldberryDoctor";
+
+    @Test
+    void checksOnlyNonemptyVmFilesInTheSpecifiedDirectory(@TempDir Path root) throws IOException {
+        var image = Files.createDirectory(root.resolve("private image"));
+        Files.createFile(image.resolve("disk.img"));
+        Files.createDirectory(image.resolve("aux.img.trimmed"));
+        Files.writeString(image.resolve("config.cpio"), "bundle");
+        assertEquals(List.of("disk.img", "aux.img.trimmed", "machine-identifier.bin"),
+                MacosImage.missing(root, image.toString()));
+        var all = List.of("disk.img", "aux.img.trimmed", "config.cpio", "machine-identifier.bin");
+        for (var file : all) {
+            Files.writeString(root.resolve(file), "local");
+        }
+        assertEquals(all, MacosImage.missing(root, "  "));
+        assertEquals(all, MacosImage.missing(root, "invalid\0path"));
+        assertEquals(all, MacosImage.missing(root, "absent"));
+        assertFalse(Files.exists(root.resolve("absent")));
+    }
+
+    @Test
+    void warnsOnlyForSelectedMacosGuestsWithoutPrebuiltFiles(@TempDir Path root) throws IOException {
+        var app = workspace(root);
+        Files.writeString(app.resolve("build.gradle"), """
+                plugins {
+                    id 'application'
+                    id 'dev.goldberry.application'
+                }
+                goldberry { targets { linuxX64(); macosArm64() } }
+                """);
+        var runner = runner(root);
+        var linux = runner.withArguments("--offline", DOCTOR, "--targets=linux-x64").build();
+        assertFalse(linux.getOutput().contains("prebuilt macOS VM"));
+        var mac = "--targets=macos-arm64";
+        var absent = runner.withArguments("--offline", "--configuration-cache", DOCTOR, mac).build().getOutput();
+        assertTrue(absent.contains("No prebuilt macOS VM"), () -> absent);
+        assertTrue(absent.contains("-Pgoldberry.macos.image=<dir>"));
+        assertTrue(absent.contains("eligible Mac running macOS"));
+        assertTrue(absent.contains("including for testing"));
+        assertTrue(absent.contains("several GB"));
+        assertTrue(absent.contains("personalization"));
+        assertTrue(absent.contains("downloads nothing and creates no VM"));
+
+        var image = Files.createDirectory(root.resolve("private image"));
+        for (var name : List.of("disk.img", "aux.img.trimmed", "machine-identifier.bin")) {
+            Files.writeString(image.resolve(name), "local");
+        }
+        runner.withArguments("--offline", "--configuration-cache", "-Pgoldberry.macos.image=private image", DOCTOR, mac);
+        var incomplete = runner.build().getOutput();
+        assertTrue(incomplete.contains("Incomplete prebuilt macOS VM"));
+        assertTrue(incomplete.contains("config.cpio"), () -> incomplete);
+        assertTrue(incomplete.contains("including for testing"));
+        assertFalse(Files.exists(image.resolve("config.cpio")));
+        Files.writeString(image.resolve("config.cpio"), "bundle");
+        var present = runner.build().getOutput();
+        assertTrue(present.contains("Reusing configuration cache"), () -> present);
+        assertTrue(present.contains("Prebuilt macOS VM files found."));
+        assertTrue(present.contains("Planning only."));
+        assertFalse(present.contains("personalization"));
+        assertFalse(present.contains("private image"));
+        assertEquals("local", Files.readString(image.resolve("disk.img")));
+    }
 
     @Test
     @DisabledOnOs(OS.WINDOWS)

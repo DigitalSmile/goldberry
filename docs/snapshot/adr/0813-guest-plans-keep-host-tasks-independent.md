@@ -31,6 +31,13 @@ guest through its own Wrapper. The resulting file digests belong to a
 later materialized plan. Keep the host plugin compatible with Java 17
 daemons and place Java 25 FFM operations in a separate worker.
 
+Keep the optional `goldberry.macos.image` directory local to the selected
+macOS doctor task. At execution time, check the files that identify a
+prebuilt VM and warn about the download, personalization and applicable
+license when they are absent. Leave the path and the VM's identity out
+of the portable plan. Checking file metadata keeps the doctor offline
+and lets it observe a new image after configuration cache reuse.
+
 ## Alternatives considered
 
 Reusing the distribution list would change the contents of JVM archives

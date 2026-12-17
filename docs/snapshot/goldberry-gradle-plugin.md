@@ -276,6 +276,31 @@ The `targets { ... }` block leaves the [distribution list](#packaging-settings)
 and host tasks unchanged. Existing `-Pgoldberry.targets` values still use
 classifier spellings such as `linux-aarch64`.
 
+### Check a prebuilt macOS image
+
+For a registered `macos-arm64` target, give the doctor the directory
+of an existing VM. Relative paths start at the settings directory.
+
+```sh
+./gradlew goldberryDoctor --targets=macos-arm64 \
+  -Pgoldberry.macos.image="$HOME/GoldberryGuest/vm"
+```
+
+The doctor checks that `disk.img`, `aux.img.trimmed`, `config.cpio` and
+`machine-identifier.bin` are nonempty regular files. It rejects symbolic
+links for those files. Keep the files from one restore together. The
+check reads file metadata only and leaves boot compatibility unverified.
+
+If the directory is absent or incomplete, the doctor warns about
+installer size, Apple personalization and licensing. Preparing a fresh
+image can require a multi-gigabyte download. Even with a local installer,
+the restore tool contacts Apple for the VM's tickets. Review the
+[terms for your macOS release](https://www.apple.com/legal/sla/) before
+installing or running a guest, including when using a prebuilt image for
+testing. The doctor never starts a restore.
+
+### Check the guest toolchain and emulation policy
+
 The default GraalVM request is `25.4.4.1.1`. The doctor shows the candidate
 Native Build Tools version, archive name and expected SHA-256 for that
 release. It reports an unpinned release if you choose another exact

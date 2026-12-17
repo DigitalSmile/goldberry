@@ -10,6 +10,24 @@ covers the Linux static link, Windows cache isolation and local consumers.
 
 ## Managed guest builds
 
+### 2026-12-16 · Worker control and macOS observation
+
+- [x] **P1-03, private adapter.** Check the ABI version and the compiled
+  capabilities of each of the three Linux x64 libraries. Reject malformed
+  arguments and repeated entry. [ABI](../native/guest-engine/README.md#private-worker-abi)
+- [x] **P1-04, test guests.** Exercise the [GBW/1 protocol](../native/guest-engine/probe/README.md#control-one-test-guest)
+  through the relocated launcher. Cancel a live guest while its peer
+  remains responsive. Check disconnection and native failure separately.
+  [Verification](verification.md#guest-worker-control)
+- [ ] **P0-08.** First-boot logs separate the general key-removal warning
+  from successful D-key revocation. A second boot started WindowServer
+  and loginwindow. The fallback display still showed the boot bar.
+  Confirm Setup Assistant on an interactive display, then qualify
+  account and agent setup. [Evidence](verification.md#macos-second-boot-under-tcg)
+- [ ] Extend the coordinator to an OS guest and agent. Materialize a
+  Linux x64 workspace and run the application Wrapper. The test payloads
+  cannot run Gradle. [First milestone](gradle-plugin-building-plan.md#191-first-useful-internal-milestone)
+
 ### 2026-12-16 · Phase 0 planning
 
 - [x] **P0-01** Select the four guest IDs independently of distribution
@@ -32,8 +50,15 @@ covers the Linux static link, Windows cache isolation and local consumers.
   passed x86 and AArch64 TCG boot, shutdown, fresh restart and concurrent
   workers after relocation on Linux x64. Run the [signed image](../native/guest-engine/probe/README.md#run-the-packaged-worker)
   on Apple Silicon with HVF. [Engine checks](verification.md#packaged-guest-worker)
-- [ ] **P0-05, P0-07–09** Boot Ambrosia, investigate TPM, macOS setup and
-  binary inspection. No host or target has qualified for guest application builds.
+- [x] **P0-05** The packaged shared engine booted macOS 27.3 (26C62)
+  through Ambrosia 0.1.3 under TCG on Linux x64. Verified kernel handoff,
+  the guest reset, restore finalization and the paired APFS Data volume
+  on a private copy. The guest reported a key-removal warning. The
+  signed Apple Silicon check remains under P0-04.
+  [Local preparation](verification.md#local-macos-image-preparation) ·
+  [First boot](verification.md#macos-first-boot-under-tcg)
+- [ ] **P0-07–09** Investigate TPM, macOS setup and binary inspection.
+  No host or target has qualified for guest application builds.
 - [ ] **P1-01, P2-01 and P2-03** Extend the declaration model with
   resolved profiles and job results. Add execution tasks when a backend
   can run them. The doctor currently checks declarations and local inputs.

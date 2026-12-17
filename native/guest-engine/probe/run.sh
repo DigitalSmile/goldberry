@@ -43,8 +43,8 @@ fi
 "${CC:-cc}" "${flags[@]}" "$source_dir/src/test/fixture.c"
 "$JAVA_HOME/bin/javac" --release 25 -Xlint:all -Werror -d "$scratch" \
     "$source_dir"/src/main/java/dev/goldberry/guest/probe/*.java \
-    "$source_dir"/src/main/java/dev/goldberry/guest/probe/ffm/*.java \
-    "$source_dir/src/test/java/dev/goldberry/guest/probe/EngineWorkerTest.java"
+    "$source_dir"/src/main/java/dev/goldberry/guest/probe/*/*.java \
+    "$source_dir"/src/test/java/dev/goldberry/guest/probe/*.java
 (
     cd "$scratch"
     # Reproduce the marker inherited from a packaged Linux launcher.

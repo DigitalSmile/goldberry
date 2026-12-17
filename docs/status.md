@@ -49,10 +49,18 @@ decisions.
   The [Linux x64 rehearsal](verification.md#managed-guest-toolchain-and-engine)
   runs native applications and tests with GraalVM Native Build Tools in
   one project while another keeps Goldberry's compiler. A separate
-  [packaged FFM probe](verification.md#packaged-guest-worker) runs minimal
-  x86 and AArch64 guests concurrently with peers on Linux x64. The
-  signed Apple Silicon worker still needs hardware verification.
-  Managed OS images and application builds inside a VM remain open.
+  [packaged FFM probe](verification.md#guest-worker-control) checks a
+  versioned native ABI and can start, query, stop and cancel minimal
+  x86 and AArch64 guests independently on Linux x64. The
+  [VMApple check](verification.md#macos-first-boot-under-tcg) booted
+  macOS 27.3 (26C62) under software emulation on Linux x64. The guest
+  reset and the restore tool finalized the Data volume on a copy of the
+  [prepared disk](verification.md#local-macos-image-preparation).
+  On a [second boot](verification.md#macos-second-boot-under-tcg)
+  WindowServer and loginwindow started. The captured display showed
+  only the boot progress bar. The doctor warns when a prebuilt image
+  is missing. The signed Apple Silicon worker, interactive setup,
+  provisioning and application builds inside a VM remain open.
   Qualify the remaining desktops and collect builds from live runners.
   The IDE build view, wizard,
   launch configurations and preview still need implementation.

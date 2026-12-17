@@ -23,6 +23,12 @@ class BuildTest(unittest.TestCase):
         self.tool("uname", 'if [ "$1" = -s ]; then echo "$OS"; else echo "$CPU"; fi')
         self.tool("reims/configure", """
             echo "$@" > config.args
+            if [ "$FAULT" != nettle ]; then
+                echo '#define CONFIG_NETTLE' > config-host.h
+            fi
+            if [ "$FAULT" != machine ]; then
+                echo '#define CONFIG_VMAPPLE 1' > aarch64-softmmu-config-devices.h
+            fi
             echo '#define CONFIG_TCG 1' > x86_64-softmmu-config-target.h
             cp x86_64-softmmu-config-target.h aarch64-softmmu-config-target.h
             if [ "$OS" = Darwin ] && [ "$FAULT" != hvf ]; then
@@ -33,8 +39,11 @@ class BuildTest(unittest.TestCase):
         self.tool("lipo", '[ "$2 $3" = "-verify_arch arm64" ]')
         self.tool("otool", 'if [ "$FAULT" != framework ]; then echo /Hypervisor.framework/Hypervisor; fi')
         self.tool("nm", """
-            if [ "$OS" = Darwin ]; then echo _main; else echo main; fi
-            if [ "$FAULT" = export ]; then echo qemu_init; fi
+            if [ "$OS" = Darwin ]; then prefix=_; else prefix=; fi
+            echo "${prefix}gb_engine_run"
+            echo "${prefix}gb_engine_abi_version"
+            if [ "$FAULT" != missing ]; then echo "${prefix}gb_engine_capabilities"; fi
+            if [ "$FAULT" = export ]; then echo "${prefix}main"; fi
         """)
 
     def tool(self, name, commands):
@@ -53,6 +62,8 @@ class BuildTest(unittest.TestCase):
         self.assertEqual(0, result.returncode, result.stderr)
         options = (self.build / "config.args").read_text().split()
         self.assertIn("--disable-hvf", options)
+        self.assertIn("-Doptimization=2", options)
+        self.assertIn("--enable-nettle", options)
         self.assertIn("--enable-tcg", options)
         self.assertIn("--disable-download", options)
         self.assertIn("libqemu-system-x86_64.so", (self.build / "ninja.args").read_text())
@@ -62,17 +73,34 @@ class BuildTest(unittest.TestCase):
         self.assertEqual(0, result.returncode, result.stderr)
         options = (self.build / "config.args").read_text().split()
         self.assertIn("--enable-hvf", options)
+        self.assertIn("--enable-nettle", options)
         self.assertIn("--enable-tcg", options)
         self.assertEqual(["-j", "2", "libqemu-img.dylib", "libqemu-system-x86_64.dylib",
                           "libqemu-system-aarch64.dylib"], (self.build / "ninja.args").read_text().split())
 
-    def test_missing_hvf_or_unexpected_exports_fail_the_build(self):
-        for fault, message in (("hvf", "Missing HVF"), ("framework", "Hypervisor.framework"),
-                               ("export", "Expected only _main")):
+    def test_requires_vmapple_and_its_aes_provider_before_linking(self):
+        for fault, message in (("nettle", "Missing Nettle"), ("machine", "Missing VMApple")):
+            with self.subTest(fault=fault):
+                output = self.root / fault
+                result = self.invoke("Linux", "x86_64", fault, output)
+                self.assertNotEqual(0, result.returncode)
+                self.assertIn(message, result.stderr)
+                self.assertFalse((output / "ninja.args").exists())
+
+    def test_missing_hvf_fails_the_build(self):
+        for fault, message in (("hvf", "Missing HVF"), ("framework", "Hypervisor.framework")):
             with self.subTest(fault=fault):
                 result = self.invoke(fault=fault, output=self.root / fault)
                 self.assertNotEqual(0, result.returncode)
                 self.assertIn(message, result.stderr)
+
+    def test_adapter_rejects_missing_functions_and_leaked_main(self):
+        for host, cpu in (("Linux", "x86_64"), ("Darwin", "arm64")):
+            for fault in ("missing", "export"):
+                with self.subTest(host=host, fault=fault):
+                    result = self.invoke(host, cpu, fault, self.root / (host + fault))
+                    self.assertNotEqual(0, result.returncode)
+                    self.assertIn("Expected only the Goldberry adapter ABI", result.stderr)
 
     def test_refuses_translated_shell_and_overlapping_directories(self):
         self.assertIn("Unsupported host", self.invoke(cpu="x86_64").stderr)

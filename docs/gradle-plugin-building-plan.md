@@ -605,9 +605,18 @@ Do not overwrite another target's build/native directory. Use build/goldberry/<t
 
 The [pinned sources and port](../native/guest-engine/README.md) produce
 private shared libraries on Linux x64. A [JDK 25 probe](../native/guest-engine/probe/README.md)
-exercises a disposable process per invocation. The private `main` entry
-point lets us check startup and shutdown before committing to a versioned
-adapter. [Results and open checks](verification.md#managed-guest-toolchain-and-engine)
+exercises a disposable process per invocation. A
+[private adapter](../native/guest-engine/README.md#private-worker-abi)
+checks the version and capabilities before entering the selected tool.
+[Results and open checks](verification.md#guest-worker-control)
+
+The packaged worker [boots Ambrosia](../native/guest-engine/probe/README.md#boot-ambrosia)
+on VMApple. The macOS 27.3 guest reached its first reset and completed
+restore finalization on Linux x64. Keep the empty-media check, the
+[macOS guest under TCG](verification.md#macos-first-boot-under-tcg)
+and the [signed Apple Silicon worker under HVF](verification.md#ambrosia-firmware-and-macos-restore)
+as distinct results. Only a real reset followed by successful finalization
+qualifies first boot.
 
 1. Pin exact Reims and UTM source revisions.
 2. Identify and isolate UTM shared-library build, visibility and initialization changes.
@@ -632,35 +641,28 @@ The adapter must preserve QEMU initialization, lock/thread ownership and platfor
 
 ### 7.3 C ABI design
 
-Define a versioned interface using fixed-width scalars, bounded UTF-8 data and opaque handles. A possible shape is:
+The [v1 worker decision](snapshot/adr/0817-worker-control-stays-outside-the-engine.md)
+keeps the native surface small. The worker retains all allocations,
+validates the version and required bits and submits one bounded argument
+vector. The caller and callee use the same platform thread.
 
 ~~~c
-/* Proposed Goldberry adapter ABI, not existing upstream functions. */
 uint32_t gb_engine_abi_version(void);
-int gb_engine_capabilities(char **json, uint64_t *length);
-int gb_engine_run(const char *request_json, uint64_t length);
-int gb_engine_request_stop(uint32_t mode);
-int gb_engine_poll_events(char **json, uint64_t *length);
-void gb_engine_free(void *allocation);
+uint32_t gb_engine_capabilities(void);
+int32_t gb_engine_run(int32_t argc, char **argv);
 ~~~
 
-The final header must specify:
-
-- Allocator ownership and matching release operations.
-- Blocking behavior and thread-affinity rules.
-- Handle/request lifetime.
-- Which control operations are thread-safe.
-- Error codes and recoverability.
-- Native event/log queue behavior.
-- ABI compatibility and feature discovery.
-
-Prefer a bounded native event queue polled by Java initially. Avoid arbitrary native threads calling Java callbacks until their shutdown and memory lifetime are tested.
-
-FFM arenas holding native requests or callback state must outlive all native uses. A worker process boundary limits crash impact but does not excuse incorrect memory ownership.
+The adapter blocks and may exit. The supervisor owns control and diagnostics
+through process pipes. A future native control API would need explicit
+thread safety, lifetime, queue and recovery rules.
 
 ### 7.4 Worker protocol
 
-The host worker protocol should carry capability, start, state, progress, stop, failure and exit messages. Include job IDs, sequence numbers, protocol version and native ABI version.
+The [GBW/1 probe](../native/guest-engine/probe/README.md#control-one-test-guest)
+checks capabilities, start, readiness, liveness, graceful stop, cancellation,
+failure and exit for fixed payloads. It carries the job ID, sequence
+number, protocol version and native ABI version. OS lifecycle management,
+build progress and guest agent messages remain open.
 
 Use structured failures such as:
 
@@ -788,6 +790,22 @@ libtpms supplies TPM functionality; QEMU expects a compatible emulator backend. 
 Optional wimlib integration can be added when offline WIM/ESD customization is required. The initial recipe should let Windows Setup handle installation and boot configuration.
 
 ### 9.4 macOS ARM64
+
+The private [restore rehearsal](../native/guest-engine/probe/README.md#create-a-macos-vm)
+uses the pinned CLI to prepare a new VM and obtain its identity.
+Disk preparation can stop before first boot. Use a private copy with
+the packaged worker for first boot and Data volume finalization. Select
+TCG or HVF explicitly. The combined restore and boot path requires HVF.
+The CLI exercises the upstream restore contract ahead of the C ABI in
+Phase 6. A [second boot](verification.md#macos-second-boot-under-tcg)
+checks an independent copy of the finalized VM. Account setup remains open.
+
+For a prebuilt macOS image, the [doctor](snapshot/goldberry-gradle-plugin.md#check-a-prebuilt-macos-image)
+checks the local directory supplied by `-Pgoldberry.macos.image=<dir>`.
+Missing inputs trigger a warning about download size, personalization
+and licensing. The local directory stays outside the portable plan.
+Neither a successful metadata check nor a prepared disk makes a guest
+ready to build applications.
 
 Keep distinct:
 
@@ -1792,8 +1810,8 @@ These primary sources establish the external component behavior used by the plan
 [S03]: https://github.com/utmapp/qemu/blob/8ab298bc52158e52bbaf91b7f91b75d46d7384c9/meson_options.txt
 [S04]: https://github.com/utmapp/qemu/blob/8ab298bc52158e52bbaf91b7f91b75d46d7384c9/meson.build
 [S05]: https://github.com/steelbrain/qemu-reims-vgpu/blob/6770eb3195623444f7624ec2c86f2d998f54af14/meson.build
-[S06]: https://github.com/steelbrain/reims-vgpu/blob/master/crates/reims-restore/src/pipeline.rs
-[S07]: https://github.com/steelbrain/reims-vgpu/blob/master/crates/reims-restore/docs/design.md
+[S06]: https://github.com/steelbrain/reims-vgpu/blob/2b6b3c5592bb881970a97609ef6a91151cf0fc44/crates/reims-restore/src/pipeline.rs
+[S07]: https://github.com/steelbrain/reims-vgpu/blob/2b6b3c5592bb881970a97609ef6a91151cf0fc44/crates/reims-restore/docs/design.md
 [S08]: https://www.graalvm.org/latest/reference-manual/native-image/
 [S09]: https://www.qemu.org/docs/master/system/introduction.html
 [S10]: https://github.com/steelbrain/reims-vgpu

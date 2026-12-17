@@ -2,8 +2,14 @@
 # Run from outside the app, with no developer JDK or library search paths.
 set -euo pipefail
 
-if [[ $# != 2 || ( $2 != tcg && $2 != hvf ) ]]; then
-    echo "Usage: $0 <GoldberryProbe[.app]> <tcg|hvf>" >&2
+if [[ ( $# != 2 && $# != 3 && $# != 6 && $# != 8 ) || ( $2 != tcg && $2 != hvf ) ||
+      ( $# == 6 && $4 != --first-boot && $4 != --second-boot ) ||
+      ( $# == 8 && ! ( $4 == --second-boot && $7 == --seconds ) &&
+         ( $2 != hvf || $4 != --restore || ( $7 != --ipsw && $7 != --download ) ) ) ]]; then
+    echo "Usage: $0 <GoldberryProbe[.app]> <tcg|hvf> [<ambrosia.zip>]" >&2
+    echo "       $0 <GoldberryProbe.app> hvf <ambrosia.zip> --restore <reims-restore> <new-vm-dir> (--ipsw <file>|--download <cache>)" >&2
+    echo "       $0 <GoldberryProbe[.app]> <tcg|hvf> <ambrosia.zip> --first-boot <reims-restore> <prepared-vm-dir>" >&2
+    echo "       $0 <GoldberryProbe[.app]> <tcg|hvf> <ambrosia.zip> --second-boot <finalized-vm-dir> <new-output-dir> [--seconds N]" >&2
     exit 2
 fi
 image=$(cd "$1" && pwd -P)
@@ -15,6 +21,15 @@ if [[ $mode == hvf && $host != Darwin-arm64 ]]; then
 fi
 scratch=$(mktemp -d "${TMPDIR:-/tmp}/goldberry-verify.XXXXXXXX")
 trap 'rm -rf -- "$scratch"' EXIT
+args=("$mode")
+caller=$PWD
+if [[ $# -ge 3 ]]; then
+    probe=$(cd "$(dirname "$0")" && pwd -P)
+    archive=$3
+    [[ $archive = /* ]] || archive="$PWD/$archive"
+    (cd "$scratch" && python3 -B "$probe/ambrosia.py" "$archive")
+    args+=(ambrosia)
+fi
 cd "$scratch"
 case "$host" in
     Darwin-arm64)
@@ -39,4 +54,17 @@ case "$host" in
         ;;
     *) echo "Unsupported host $host" >&2; exit 1 ;;
 esac
-env -i PATH=/usr/bin:/bin HOME="$scratch" LC_ALL="$locale" "$launcher" "$mode"
+env -i PATH=/usr/bin:/bin HOME="$PWD" TMPDIR="$PWD" LC_ALL="$locale" "$launcher" "${args[@]}"
+if [[ $# -gt 3 ]]; then
+    # Reuse the accelerator that just passed the empty-media check.
+    operation=$4
+    shift 4
+    cd "$caller"
+    if [[ $operation == --second-boot ]]; then
+        python3 -B "$probe/macos/second_boot.py" "$launcher" "$scratch" "$mode" "$@"
+        exit
+    elif [[ $# == 2 ]]; then
+        set -- "$@" --prepared
+    fi
+    python3 -B "$probe/macos/restore.py" --boot "$launcher" "$scratch" --accelerator "$mode" "$@"
+fi

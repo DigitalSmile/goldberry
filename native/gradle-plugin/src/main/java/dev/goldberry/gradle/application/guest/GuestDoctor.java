@@ -34,6 +34,10 @@ public abstract class GuestDoctor extends DefaultTask {
     @Internal
     public abstract DirectoryProperty getApplicationDirectory();
 
+    /// Local prebuilt VM directory, relative to the settings directory or absolute.
+    @Internal
+    public abstract Property<String> getMacosImage();
+
     /// Reports planned inputs separately from installed capabilities.
     @TaskAction
     public void diagnose() {
@@ -51,6 +55,22 @@ public abstract class GuestDoctor extends DefaultTask {
                 () -> log.lifecycle("  No pinned guest archive for GraalVM {}.", profile.graalvmVersion()));
         var root = getWorkspace().get().getAsFile().toPath();
         GuestWrapper.inspect(root, plan.wrapper()).forEach(finding -> log.lifecycle("  {}", finding));
+        if (target == GuestTarget.MACOS_ARM64) {
+            var directory = getMacosImage().getOrElse("");
+            var missing = MacosImage.missing(root, directory);
+            if (missing.isEmpty()) {
+                log.lifecycle("  Prebuilt macOS VM files found. Boot compatibility is unverified.");
+            } else {
+                var reason = directory.isBlank() ? "No prebuilt macOS VM specified."
+                        : "Incomplete prebuilt macOS VM. Check these missing or invalid files ("
+                                + String.join(", ", missing) + ").";
+                log.warn("  WARNING  {} Set -P{}=<dir> to check an existing image.\n"
+                        + "  Creating an image contacts Apple for personalization and may download several GB.\n"
+                        + "  Apple's standard macOS license requires an eligible Mac running macOS, including for testing. "
+                        + "Check https://www.apple.com/legal/sla/\n"
+                        + "  This check downloads nothing and creates no VM.", reason, MacosImage.PROPERTY);
+            }
+        }
         var host = GuestTarget.defaultForHost(getHostClassifier().get());
         if (host.isEmpty()) {
             log.lifecycle("  No managed runtime profile for this host.");

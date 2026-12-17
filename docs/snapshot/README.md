@@ -404,6 +404,10 @@ records its original fragments and destinations.
     Adjust their repository and verification links. Include the archive
     diagnostics and [native task ownership](goldberry-gradle-plugin.md#choose-the-native-task-owner)
     with the application plugin guide in step 36.
+70. Once accepted, move [ADR-0817](adr/0817-worker-control-stays-outside-the-engine.md)
+    into `book/src/adr/` after ADR-0816 under **Build, testing and release**.
+    Update the links between ADR-0815 and ADR-0817 and adjust links to
+    the native probe and verification notes.
 
 When staging a new widget, include its guide heading, catalogue row and a
 working example. Place upgrade steps in `changelog-breaking-changes.md`.

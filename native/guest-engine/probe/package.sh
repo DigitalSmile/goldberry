@@ -41,7 +41,7 @@ cp "$3" "$input/virt.bin"
 nasm -f bin "$here/boot.asm" -o "$input/boot.img"
 
 "$JAVA_HOME/bin/javac" --release 25 -Xlint:all -Werror -d "$scratch/classes" "$sources/module-info.java" \
-    "$sources"/dev/goldberry/guest/probe/*.java "$sources"/dev/goldberry/guest/probe/ffm/*.java
+    "$sources"/dev/goldberry/guest/probe/*.java "$sources"/dev/goldberry/guest/probe/*/*.java
 "$JAVA_HOME/bin/jar" --create --file "$scratch/worker.jar" -C "$scratch/classes" .
 options=(--type app-image --name "$name" --dest "$out" --input "$input"
     --module-path "$scratch/worker.jar" --module "$module/$module.EngineWorker"

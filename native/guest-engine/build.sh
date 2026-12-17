@@ -18,11 +18,13 @@ case "$host" in
     Linux-x86_64|Linux-aarch64)
         platform=(--disable-hvf)
         suffix=so
+        prefix=
         ;;
     Darwin-arm64)
         # Leave room for install_name_tool to relocate packaged dependencies.
         platform=(--enable-hvf --extra-ldflags=-Wl,-headerpad_max_install_names)
         suffix=dylib
+        prefix=_
         ;;
     *) fail "Unsupported host $host. Use Linux x64 or arm64, or a native arm64 shell on Apple Silicon." ;;
 esac
@@ -41,11 +43,14 @@ fi
 
 "$reims/configure" --disable-download --without-default-features \
     --target-list=x86_64-softmmu,aarch64-softmmu --enable-tcg "${platform[@]}" \
-    --enable-tools --enable-fdt=internal --disable-kvm --disable-reims-vgpu \
+    --enable-tools --enable-fdt=internal --enable-nettle --disable-kvm --disable-reims-vgpu \
     --disable-docs --disable-tests --disable-plugins --disable-modules \
     --disable-werror --disable-rust -Db_staticpic=true -Dgoldberry_shared=true \
-    -Doptimization=0
+    -Doptimization=2
 
+# The VMApple AES device rejects QEMU's built-in cipher implementation.
+grep -qx '#define CONFIG_NETTLE' config-host.h || fail "Missing Nettle for VMApple AES."
+grep -qx '#define CONFIG_VMAPPLE 1' aarch64-softmmu-config-devices.h || fail "Missing VMApple machine."
 for target in x86_64 aarch64; do
     header="$target-softmmu-config-target.h"
     grep -qx '#define CONFIG_TCG 1' "$header" || fail "Missing TCG for $target."
@@ -57,20 +62,20 @@ for target in x86_64 aarch64; do
 done
 
 libraries=("libqemu-img.$suffix" "libqemu-system-x86_64.$suffix" "libqemu-system-aarch64.$suffix")
+expected=$(printf '%s\n' "${prefix}gb_engine_abi_version" "${prefix}gb_engine_capabilities" "${prefix}gb_engine_run")
 ninja -j "$jobs" "${libraries[@]}"
 for lib in "${libraries[@]}"; do
     if [[ $host == Darwin-arm64 ]]; then
         lipo "$lib" -verify_arch arm64 || fail "Missing arm64 slice in $lib."
-        exports=$(nm -arch arm64 -gUj "$lib")
-        [[ $exports == _main ]] || fail "Expected only _main in $lib, got '$exports'."
+        exports=$(nm -arch arm64 -gUj "$lib" | LC_ALL=C sort)
         dependencies=$(otool -arch arm64 -L "$lib")
         printf '%s\n' "$dependencies"
         if [[ $lib == libqemu-system-aarch64.dylib ]]; then
             [[ $dependencies == *"/Hypervisor.framework/"* ]] || fail "Missing Hypervisor.framework in $lib."
         fi
     else
-        exports=$(nm -D --defined-only -j "$lib")
-        [[ $exports == main ]] || fail "Expected only main in $lib, got '$exports'."
+        exports=$(nm -D --defined-only -j "$lib" | LC_ALL=C sort)
     fi
+    [[ $exports == "$expected" ]] || fail "Expected only the Goldberry adapter ABI in $lib, got '$exports'."
     echo "Verified $build/$lib"
 done

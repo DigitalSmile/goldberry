@@ -1,8 +1,9 @@
 # Shared engine probe
 
 This test runs a trusted shared engine in a fresh JDK 25 process. Each
-child uses FFM to load one library and call its C `main` on the same
-platform thread. QEMU may call `exit` itself. The library and UTF-8
+child uses FFM to load one library, check the [private ABI](../README.md#private-worker-abi)
+and call its entry point on the same platform thread. QEMU may call
+`exit` itself. The library and UTF-8
 arguments live until the child exits. The parent checks serial responses
 and exit status without loading QEMU.
 
@@ -21,8 +22,10 @@ python3 -B -m unittest discover -s native/guest-engine/probe/macos -v
 native/guest-engine/probe/run.sh
 ```
 
-The fixture checks `argc`, `argv[0]`, spacing, empty and UTF-8 arguments,
-the final null pointer and both ways of exiting. It needs no engine build.
+The fixture checks ABI and capability mismatches, bounded UTF-8 arguments,
+the final null pointer, one-shot entry and both ways of exiting. A synthetic
+worker tests malformed messages, disconnects, a crash, missing serial
+evidence and cancellation. These checks need no engine build.
 
 For the PC test, install NASM and pass the [engine build](../README.md)
 and the matching Reims PC firmware directory.
@@ -109,5 +112,197 @@ unusable hypervisor fails the check. There is no fallback to TCG.
 Expect a version banner for each library and a successful restart and
 concurrent run for `pc-tcg` and `arm-tcg` in software mode or `arm-hvf`
 in hardware mode. These small guests exercise the entry point and worker
-lifetime. Managed OS images, application builds and a versioned engine
-ABI remain separate checks.
+lifetime. Application builds require a provisioned image and a guest agent.
+
+## Control one test guest
+
+Run `GoldberryProbe session <job> <profile>` through the packaged launcher.
+The supervisor relaunches the same binary as an isolated native child.
+Select `pc-tcg`, `arm-tcg` or `arm-hvf`. A job ID contains 1–64 ASCII
+letters, digits, underscores or hyphens. The following command inspects the
+x86 library and exits before boot. Use the launcher under `Contents/MacOS`
+on a Mac.
+
+```sh
+printf 'GBW/1 check 1 STOP\n' | "$app/bin/GoldberryProbe" session check pc-tcg
+```
+
+Standard input and output each carry printable ASCII records of up to 128
+bytes plus LF. Each direction counts from one independently. Standard error
+carries diagnostics. After the initial capability record the client can
+start the selected profile. Wait for `STATE READY` before requesting a
+guest shutdown. The following transcript uses arrows to show direction.
+
+```text
+← GBW/1 demo 1 CAPABILITIES 1 X86_64,TCG
+→ GBW/1 demo 1 START
+← GBW/1 demo 2 STATE STARTING
+← GBW/1 demo 3 STATE READY
+→ GBW/1 demo 2 PING
+← GBW/1 demo 4 PONG READY
+→ GBW/1 demo 3 STOP
+← GBW/1 demo 5 STATE STOPPING
+← GBW/1 demo 6 EXIT 0
+```
+
+The first number after `CAPABILITIES` identifies the C ABI. The list
+describes the compiled library. The test guest signals readiness with
+its serial byte. A successful run requires its shutdown echo, a clean
+child exit and a successful supervisor exit. `PING` reports supervisor
+state. `STOP` before `START` reports `STATE CLOSING` and exits without
+entering the engine. `CANCEL` forcibly stops this worker and reports
+`FAILURE CANCELLED`. An input disconnect before a stop request also
+terminates the worker. A failure always fails the supervisor, even when
+the child exits with zero. Treat a missing terminal record as a lost
+session. The test has a 60-second hang guard. These commands have no
+access to operating system images, application code or arbitrary arguments.
+
+## Boot Ambrosia
+
+Run the packaged worker with a local [Ambrosia 0.1.3 release](https://github.com/steelbrain/ambrosia/releases/tag/v0.1.3).
+The [stager](ambrosia.py) checks the [pinned](../sources.ini) SHA-256 of
+both the ZIP and the firmware before starting the worker. The release stays
+outside the app. Use Python 3 and set `app` to the moved image from above.
+
+```sh
+firmware="$work/ambrosia-0.1.3.zip"
+curl --fail --location -o "$firmware" \
+  https://github.com/steelbrain/ambrosia/releases/download/v0.1.3/ambrosia-0.1.3.zip
+"$probe/verify.sh" "$app" tcg "$firmware"
+```
+
+On Apple Silicon, also run `"$probe/verify.sh" "$app" hvf "$firmware"`.
+VMApple uses four CPUs and 8 GiB RAM. Its HVF profile uses the in-kernel
+interrupt controller and needs [macOS 15 or later](https://github.com/steelbrain/qemu-reims-vgpu/blob/6770eb3195623444f7624ec2c86f2d998f54af14/target/arm/hvf/hvf.c#L1364).
+TCG uses software emulation. The firmware must report its version, CPU count,
+RAM range and test machine ID, then read the blank root disk and report
+the missing partition table. The parent sends Ctrl-A x to QEMU and
+checks its exit. This check uses no Apple software.
+
+## Create a macOS VM
+
+This private rehearsal separates writing the disk from booting it.
+Before creating or running a VM, review the
+[terms for your macOS release](https://www.apple.com/legal/sla/).
+Apple's standard virtualization terms require an eligible Apple-branded
+computer running macOS, including for testing. Use a local filesystem with
+space for the IPSW, a 64 GiB sparse disk and restore checkpoints. Filesystems
+without cloning may need a second copy of the allocated disk data.
+Keep the VM, logs and download cache private and outside version control.
+
+Build the [restore tool](https://github.com/steelbrain/reims-vgpu/tree/2b6b3c5592bb881970a97609ef6a91151cf0fc44/crates/reims-restore)
+once with Git, Cargo and Rust 1.98.1 or newer. The helper verifies that
+the upstream QEMU commit matches the shared build and uses the upstream
+Cargo lock. Use a new checkout directory. A repeat build can use
+`--local <previous-checkout>` and a populated Cargo cache.
+
+```sh
+python3 -B native/guest-engine/build_restore.py "$work/restore-source"
+restore="$work/restore-source/crates/reims-restore/target/release/reims-restore"
+private=$(mktemp -d "$HOME/GoldberryGuest.XXXXXXXX")
+```
+
+### Prepare the disks
+
+The standalone command can run on Linux or macOS. It warns before
+creating an image. Use a new VM directory and a trusted local
+UniversalMac IPSW for macOS 14 or later. A local IPSW is an installer.
+A prebuilt VM already contains disks and an identity.
+
+```sh
+python3 -B "$probe/macos/restore.py" "$restore" "$private/vm" \
+  --ipsw "/path/to/UniversalMac_Restore.ipsw"
+```
+
+To download the current IPSW from Apple, replace the last line with
+`--download "$private/ipsw"`. In both cases the
+[restore process](https://github.com/steelbrain/reims-vgpu/blob/2b6b3c5592bb881970a97609ef6a91151cf0fc44/crates/reims-restore/docs/design.md)
+contacts Apple for personalized tickets and, for encrypted images, keys.
+The command checks the resulting files and stops before launching a VM.
+The Data volume and first boot remain pending.
+
+In an application that registers `macosArm64()`, check the prebuilt
+directory with the [Gradle doctor](../../../docs/snapshot/goldberry-gradle-plugin.md#check-a-prebuilt-macos-image).
+This only checks the four runtime files. The first boot also needs the
+original auxiliary image and restore checkpoints.
+
+```sh
+./gradlew goldberryDoctor --targets=macos-arm64 -Pgoldberry.macos.image="$private/vm"
+```
+
+### Boot a prepared VM
+
+Use the packaged worker, matching native restore tool and
+[firmware](#boot-ambrosia) under the applicable authorization for the host
+and guest. First boot writes to the disks and consumes recovery checkpoints.
+Keep the entire prepared directory together, including the three
+`*.pre-eacs` backups. To preserve the original, make an independent private
+copy with sparse files or filesystem clones and compare file checksums.
+Hard links to either writable disk are rejected.
+
+Choose one accelerator. Use HVF on an eligible Apple Silicon Mac with
+macOS 15 or later to test the signed launcher and hardware virtualization.
+For a software-emulation test, select TCG explicitly. Neither path falls
+back to the other.
+
+```sh
+"$probe/verify.sh" "$app" hvf "$firmware" --first-boot "$restore" "$private/hvf-copy"
+
+# Separate software-emulation test on a fresh copy
+"$probe/verify.sh" "$app" tcg "$firmware" --first-boot "$restore" "$private/tcg-copy"
+```
+
+Both commands skip acquisition and personalization. Only a VM waiting for
+first boot can enter this step. The combined restore and boot command
+requires HVF and a fresh destination.
+
+```sh
+"$probe/verify.sh" "$app" hvf "$firmware" --restore "$restore" "$private/new-vm" \
+  --download "$private/ipsw"
+```
+
+Each path checks the selected accelerator on blank media before opening
+prepared disks. On macOS the signature and entitlement checks apply to
+both modes. The combined command also accepts `--ipsw <file>`.
+
+The restore creates the disk, auxiliary storage, machine identity and
+Ambrosia configuration together. The worker uses the saved ECID, the
+machine's numeric identifier. It attaches the same writable disks for
+firmware and macOS. The first boot creates the Data volume and resets.
+The hang guard allows 15 minutes for HVF or 60 minutes for TCG per boot.
+On TCG the worker checks the stream of ARM power-management calls for a
+guest reset. A power-off also returns a zero exit code. The worker drops
+the register values and forwards other engine diagnostics.
+The coordinator calls `finish-eacs` to validate the disk and complete
+the restore. It runs another boot only when the pinned tool advances a
+first-boot counter and prepares the disk for that boot.
+
+Check for `first-boot-complete` in the directory you booted. It records
+the restore revision and accelerator. Failures leave the VM for inspection.
+After a timeout, make another copy from the unbooted original. A partial
+Data volume can exist before the guest completes migration.
+Keep [hardware results](../../../docs/verification.md#ambrosia-firmware-and-macos-restore)
+separate from the firmware and fixture checks.
+
+### Observe the next boot
+
+Use an idle, finalized VM and a new private output directory outside it.
+Allow space for another sparse copy. The observer locks the original
+identity, copies the disks and configuration and compares every byte.
+It starts only the disposable copy with networking disabled.
+
+```sh
+"$probe/verify.sh" "$app" tcg "$firmware" --second-boot "$private/tcg-copy" "$private/observation"
+```
+
+Choose `hvf` for a separate signed Apple Silicon test. The sample delay
+defaults to 600 seconds under TCG and 90 under HVF. Append `--seconds N`
+to sample after 1–3,600 seconds. The worker quits after a single capture.
+The observer removes its temporary disks. Keep `frame.ppm`, `serial.log`
+and `engine.log` private. The serial log contains the machine identity.
+
+The observer checks the pinned Ambrosia 0.1.3 handoff and its exact
+640 × 1136 fallback framebuffer layout on the 8 GiB VMApple profile.
+It refuses other layouts. Inspect the frame before drawing conclusions.
+A boot progress bar establishes no graphical login or Setup Assistant
+readiness. Account creation and agent provisioning are separate checks.

@@ -2,8 +2,13 @@ package dev.goldberry.guest.probe;
 
 import java.nio.file.Path;
 import java.util.List;
+import java.util.OptionalLong;
+import java.util.Set;
+import java.util.stream.Collectors;
 
+import dev.goldberry.guest.probe.ambrosia.Ambrosia;
 import dev.goldberry.guest.probe.ffm.SharedEngine;
+import dev.goldberry.guest.probe.ffm.SharedEngine.Capability;
 
 /// Entry point for the packaged feasibility probe. Only the fixed guest
 /// profiles and version queries below can reach the native entry point.
@@ -11,21 +16,30 @@ final class EngineWorker {
     private EngineWorker() {}
 
     public static void main(String[] args) throws Throwable {
-        if (args.length != 1) {
+        if (args.length == 0) {
             throw new IllegalArgumentException("Select tcg or hvf.");
         }
         var command = args[0];
-        if (command.equals("hvf") || command.equals("arm-hvf")) {
+        if (command.equals("session") && args.length == 3) {
+            required(args[2]);
+            if (!packagedChecks().session(args[1], args[2])) {
+                System.exit(1);
+            }
+            return;
+        }
+        if (command.equals("engine") && args.length == 2) {
+            controlled(args[1]);
+            return;
+        }
+        if (command.equals("hvf") || command.equals("arm-hvf") || command.equals("vmapple-hvf")) {
             requireAppleSilicon(System.getProperty("os.name"), System.getProperty("os.arch"));
         }
+        if (args.length > 1) {
+            ambrosia(args);
+            return;
+        }
         if (command.equals("tcg") || command.equals("hvf")) {
-            // Launch the signed executable again. A developer JDK would not
-            // exercise either the packaged runtime or the Mac entitlement.
-            var launcher = System.getProperty("jpackage.app-path");
-            if (launcher == null || !Path.of(launcher).isAbsolute()) {
-                throw new IllegalStateException("Use the packaged probe launcher.");
-            }
-            var checks = new EngineChecks(List.of(launcher));
+            var checks = packagedChecks();
             checks.versions();
             if (command.equals("tcg")) {
                 checks.boot("pc-tcg");
@@ -36,13 +50,93 @@ final class EngineWorker {
             return;
         }
         var home = Path.of(System.getProperty("goldberry.engine.home"));
-        System.exit(SharedEngine.run(home, arguments(command, home)));
+        var features = switch (command) {
+            case "qemu-img" -> Set.of(Capability.IMAGE);
+            case "qemu-system-x86_64" -> Set.of(Capability.X86_64);
+            case "qemu-system-aarch64" -> Set.of(Capability.AARCH64);
+            default -> required(command);
+        };
+        System.exit(SharedEngine.run(home, features, arguments(command, home)));
+    }
+
+    private static Set<Capability> required(String profile) {
+        return switch (profile) {
+            case "pc-tcg" -> Set.of(Capability.X86_64, Capability.TCG);
+            case "arm-tcg" -> Set.of(Capability.AARCH64, Capability.TCG);
+            case "arm-hvf" -> Set.of(Capability.AARCH64, Capability.HVF);
+            default -> throw new IllegalArgumentException("Expected pc-tcg, arm-tcg or arm-hvf.");
+        };
+    }
+
+    private static void controlled(String profile) throws Throwable {
+        var required = required(profile);
+        if (required.contains(Capability.HVF) && !isAppleSilicon(System.getProperty("os.name"), System.getProperty("os.arch"))) {
+            System.out.println("ACCELERATOR_UNAVAILABLE");
+            return;
+        }
+        // Once native code owns stdin, a supervisor crash can otherwise
+        // strand the guest waiting for its serial token.
+        var parent = ProcessHandle.current().parent().orElseThrow();
+        parent.onExit().thenRun(() -> Runtime.getRuntime().halt(1));
+        var home = Path.of(System.getProperty("goldberry.engine.home"));
+        var argv = arguments(profile, home);
+        var features = SharedEngine.capabilities(home, argv[0]);
+        if (!features.containsAll(required)) {
+            throw new IllegalStateException("Missing native capabilities for " + profile);
+        }
+        // The supervisor owns the control channel. After the start byte, the
+        // native serial device has exclusive use of both standard streams.
+        System.out.println(SharedEngine.ABI_VERSION + " "
+                + features.stream().sorted().map(Enum::name).collect(Collectors.joining(",")));
+        System.out.flush();
+        int request = System.in.read();
+        if (request == 'Q') {
+            return;
+        }
+        if (request != 'S') {
+            throw new IllegalArgumentException("Expected a worker start request.");
+        }
+        System.exit(SharedEngine.run(home, required, argv));
+    }
+
+    private static void ambrosia(String[] args) throws Throwable {
+        boolean setup = args[1].equals("setup") && args.length == 3 && args[0].startsWith("vmapple-");
+        if (!setup && (!args[1].equals("ambrosia") || args.length > 3)) {
+            throw new IllegalArgumentException("Expected ambrosia and an optional restored machine ID.");
+        }
+        var hvf = switch (args[0]) {
+            case "tcg", "vmapple-tcg" -> false;
+            case "hvf", "vmapple-hvf" -> true;
+            default -> throw new IllegalArgumentException("Unknown VMApple mode.");
+        };
+        var profile = new Ambrosia(hvf, args.length == 3
+                ? OptionalLong.of(Long.parseUnsignedLong(args[2])) : OptionalLong.empty());
+        if (args[0].startsWith("vmapple-")) {
+            var features = Set.of(Capability.AARCH64, Capability.VMAPPLE, hvf ? Capability.HVF : Capability.TCG);
+            var argv = setup ? profile.setupArguments() : profile.arguments();
+            System.exit(SharedEngine.run(Path.of(System.getProperty("goldberry.engine.home")), features, argv));
+            return;
+        }
+        packagedChecks().ambrosia(profile);
+    }
+
+    private static EngineChecks packagedChecks() {
+        // Launch the signed executable again so each child gets the same runtime and entitlements.
+        var launcher = System.getProperty("jpackage.app-path");
+        if (launcher == null || !Path.of(launcher).isAbsolute()) {
+            throw new IllegalStateException("Use the packaged probe launcher.");
+        }
+        return new EngineChecks(List.of(launcher));
     }
 
     static void requireAppleSilicon(String os, String arch) {
-        if (!os.startsWith("Mac") || !arch.equals("aarch64")) {
+        if (!isAppleSilicon(os, arch)) {
             throw new IllegalStateException("HVF requires a native Apple Silicon launcher on macOS.");
         }
+    }
+
+    private static boolean isAppleSilicon(String os, String arch) {
+        return os.startsWith("Mac") && arch.equals("aarch64");
     }
 
     static String[] arguments(String command, Path home) {

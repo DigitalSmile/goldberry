@@ -787,6 +787,287 @@ that change appearance. [Widget expansion plan](widget-expansion-plan.md)
   cache bytes on the same fixtures. Record which fixture demonstrates each
   supported-feature matrix row. [PDF engine plan](pdf-engine-plan.md)
 
+### Guest worker control
+
+2026-12-16, Linux x64 working tree based on `7eba5869`. Temurin
+25.0.5.1+2, GraalVM Community 25.4.4.1.1+1.1 and Reims QEMU 11.1.90.
+[Decision](snapshot/adr/0817-worker-control-stays-outside-the-engine.md) ·
+[Probe](../native/guest-engine/probe/README.md#control-one-test-guest)
+
+- Used `prepare.py --local` against the cached Reims sources, then
+  `prepare.py --check`. The patched tree was
+  `9eb86003de8d2ccd0e14ce799d46eac9a2b99918`. Ran
+  `JOBS=3 native/guest-engine/build.sh "$reims" "$build"` offline.
+  A terminated build shell left Ninja finishing in the background.
+  After both invocations ended, moved aside the affected outputs and
+  rebuilt 87 actions with a single Ninja. All three libraries matched
+  the earlier SHA-256 digests. The dynamic symbol tables contained only
+  `gb_engine_abi_version`, `gb_engine_capabilities` and `gb_engine_run`.
+- Ran `python3 -B -m unittest discover -s native/guest-engine -v` and
+  repeated with `native/guest-engine/probe/macos`. All 21 and 43 tests
+  passed. These include the C adapter with a test entry point, invalid
+  input, target feature masks and second-boot capture fixtures.
+- Ran `probe/run.sh "$build" "$reims/pc-bios" "$virt"` with both JDKs.
+  The fixture exercised ABI rejection, capability mismatch, UTF-8,
+  re-entry, a missing echo, an unexpected native exit, malformed commands
+  and a dropped client. The real PC and ARM test guests booted, restarted,
+  ran in pairs, cancelled independently and powered down.
+- Packaged with Temurin 25 using `probe/package.sh`, moved the image
+  to a directory with a space and a non-ASCII name, then ran
+  `probe/verify.sh "$app" tcg` with and without the firmware ZIP.
+  Both passed. jpackage warned that it found no JDK modules. The runtime
+  lists `java.base` and `dev.goldberry.guest.probe`.
+- Drove the moved launcher's `session` command with pipes and a minimal
+  environment. Inspected the PC engine without booting, refused HVF on
+  Linux, then started a PC and ARM guest. After cancelling ARM, PC
+  answered a ping and completed its serial handshake with exit zero.
+  Killing a supervisor exposed a wait on the inherited error descriptor.
+  Routing diagnostics through the supervisor fixed the lost-client test.
+- With a private Gradle home and the dependency cache mounted read-only,
+  ran `./gradlew --offline --max-workers=2 -Pgoldberry.skipNative=true
+  :native:libgoldberry:checkPinnedRefs :native:gradle-plugin:test --rerun
+  :native:gradle-plugin:check :native:gradle-plugin:validatePlugins
+  :native:gradle-plugin:javadoc checkLicenses checkMarkdown :build-logic:test --rerun`.
+  Gradle 9.9.3 passed 492 build-logic tests and 230 plugin tests.
+  The 17 skips need staged repositories, release archive checksums,
+  the optional native counter rebuild or other desktop installer tools.
+  `bash -n` on the build and probe scripts and `git diff --check` passed.
+
+**Open.** Run the signed build under Apple Silicon HVF. No public toolkit
+ABI or classifier changed. The private ABI still needs a Mac build.
+Extend the test payload protocol to OS guest management and verify a
+separate agent and application job before enabling Gradle execution.
+
+### macOS second boot under TCG
+
+2026-12-16, Linux x64, macOS 27.3 (26C62), Ambrosia 0.1.3, four
+emulated ARM CPUs and 8 GiB of RAM. No guest network or graphics device.
+[First boot](#macos-first-boot-under-tcg) ·
+[Private capture](../native/guest-engine/probe/README.md#observe-the-next-boot)
+
+- Reviewed the finalized disk's Update volume read-only. The first-boot
+  `mo.log` records issues dropping keys, then successful D-key revocation
+  on lines 202–203, Data creation with result zero and final fixup.
+  The summary gives POSIX error zero without identifying the failing
+  operation. A separate progress UI warning precedes reboot. The Data
+  volume is marked unencrypted. No secure erasure claim follows from
+  the log or the second boot.
+- Copied the six finalized files to a private directory on ext4. Checked
+  separate inodes, single links and byte equality with `cmp` before
+  boot. A separate digest comparison against the running copy observed
+  writes to both writable disks. The original remained outside the VM.
+- Used a development JDK 25 harness and the previous optimized shared
+  engine with a local QMP socket. Verified the firmware metadata and
+  captured only the 640 × 1136 fallback frame. The bar advanced to
+  about halfway and remained there at ten minutes. The shell exited
+  while the engine continued. Sent QMP `quit` and confirmed the worker
+  had stopped before inspecting its disposable disk.
+- A private read-only inspector built with the pinned `reims-apfs` code
+  found a paired Data volume with 9,150 files and 3,970 directories.
+  The launchd log recorded successful WindowServer and loginwindow starts.
+  Services were still starting near the end of the log. No Setup Assistant
+  launch, new user account, setup-completion marker or crash report was
+  established. Seventeen compressed unified-log chunks were undecoded.
+- Repeated through the packaged ABI v1 launcher with
+  `probe/verify.sh "$app" tcg "$firmware" --second-boot "$vm" "$output" --seconds 150`.
+  A previous read-only scan held a shared lock. The observer refused
+  to start until that scan stopped. The run passed the blank-media
+  check, private copy comparison, handoff, display metadata check, QMP
+  capture and shutdown. The image showed a boot bar. The observer
+  removed its temporary disks and retained private logs and a PPM.
+- Rechecked all six source files after the two runs. SHA-256 digests,
+  sizes, inode numbers, link counts, modification times and change times
+  matched the baseline. Removed the independent development VM.
+
+**Open.** Verify a working display and input path and observe Setup
+Assistant directly. This evidence establishes neither a boot hang nor
+interactive readiness. Account creation, agent startup, application
+builds and the signed HVF path need independent checks.
+
+### macOS first boot under TCG
+
+2026-12-16, Linux x64 working tree based on `7eba5869`. Intel Core
+i7-4790K, Temurin 25.0.5.1, shared Reims QEMU 11.1.90, Ambrosia 0.1.3
+and `reims-restore 2026-12-16.2b6b3c5`. Four emulated ARM CPUs, 8 GiB
+RAM, no graphics device or guest network.
+[P0-05](gradle-plugin-progress.md#managed-guest-builds) ·
+[Worker decision](snapshot/adr/0815-each-shared-engine-runs-in-a-fresh-worker.md) ·
+[Run the probe](../native/guest-engine/probe/README.md#boot-a-prepared-vm)
+
+- Copied all eight [prepared files](#local-macos-image-preparation)
+  privately on ext4. Compared lengths and SHA-256 digests against the
+  unbooted original and verified distinct inodes and single links.
+  Before boot, both disks reported macOS 27.3 (26C62) and the System,
+  Preboot, Recovery and Update roles. No Data volume was present.
+- Ran `probe/verify.sh "$app" tcg "$firmware" --first-boot "$restore" "$copy"`.
+  The unoptimized engine reached kernel handoff but hit its 30-minute
+  hang guard during template migration. The worker exited with status
+  137. The stopped disk contained a partial Data volume. No finalization
+  ran. Preserved the diagnostic findings and started over on a fresh
+  copy of the original.
+- Rebuilt the pinned shared libraries with `JOBS=3` and Meson
+  `-Doptimization=2`. Packaged the updated JDK 25 worker. The TCG
+  guard now allows 60 minutes, and a virtual thread reads the power
+  management trace alongside the serial output. The second test passed
+  the empty-media check, loaded the restored VM's configuration and
+  kernel collection, observed the handoff and saw PSCI `SYSTEM_RESET`.
+  The worker exited with status 0 under `-no-reboot`. `finish-eacs`
+  succeeded without a second boot. The recovery files were consumed
+  and `first-boot-complete` recorded the revision and TCG.
+- After the worker stopped, used `apfs-cat` and a read-only inspector
+  built from the pinned `reims-apfs` crate. Verified 27.3 (26C62),
+  new Data and VM roles, a Data volume in the System volume group
+  with 8,955 files and 3,755 directories, and no outstanding first-boot
+  request on Preboot. Both auxiliary images agreed after stripping the
+  header. The EAN header CRC passed and the entry count rose from one
+  to three. The machine identifier and configuration matched the
+  originals. The finalized directory occupies about 25.1 GiB.
+- Rehashed the entire unbooted original after the test. All eight
+  SHA-256 digests, lengths, inodes, modification and change times
+  and the directory listing matched the baseline. The completed copy
+  has private files and an independent inode for each.
+- Ran `python3 -B -m unittest discover -s native/guest-engine -v`
+  and repeated for `native/guest-engine/probe/macos`. All 17 and 35
+  tests passed. Ran `probe/run.sh` with both payloads and
+  `probe/verify.sh "$app" tcg`. The Java checks include a power-off
+  that must fail reset verification. Both guest architectures passed
+  shutdown, restart and parallel worker checks. With JDK 25, Gradle
+  9.9.3, `--offline -Pgoldberry.skipNative=true` and a private Gradle
+  cache, `:build-logic:test --rerun` passed 492 tests.
+  `:native:libgoldberry:checkPinnedRefs`, `:native:gradle-plugin:check`,
+  `:native:gradle-plugin:validatePlugins`, `:native:gradle-plugin:javadoc`,
+  `checkLicenses`, `checkMarkdown`, `bash -n` on the build and probe
+  scripts, and `git diff --check` passed.
+- **Guest warnings.** The Update volume's `mo.log` reports an issue
+  dropping keys and an unavailable progress UI. It also records successful
+  D-key revocation, Data creation, final fixup and reboot. This test
+  establishes first boot only. It provides no assurance of secure key
+  erasure, subsequent login or application readiness.
+
+The [second-boot investigation](#macos-second-boot-under-tcg) covers the
+warning and the next startup. **Open.** Confirm Setup Assistant and
+verify the [signed HVF path](#ambrosia-firmware-and-macos-restore)
+independently on Apple Silicon. Account setup, the guest agent and a
+native application build have separate acceptance checks.
+
+### Local macOS image preparation
+
+2026-12-16, Linux x64 working tree based on `7eba5869`.
+[P0-05](gradle-plugin-progress.md#managed-guest-builds) ·
+[Image preparation](../native/guest-engine/probe/README.md#prepare-the-disks) ·
+[Planning decision](snapshot/adr/0813-guest-plans-keep-host-tasks-independent.md)
+
+- Temurin 25.0.5.1, private Gradle home, Gradle 9.9.3 with
+  `--offline -Pgoldberry.skipNative=true`. Ran
+  `:native:gradle-plugin:test --tests '*GuestDoctorTest' --rerun`
+  followed by `:native:gradle-plugin:test --rerun :native:gradle-plugin:check
+  :native:gradle-plugin:validatePlugins :native:gradle-plugin:javadoc :native:gradle-plugin:jar`.
+  230 passed. The 17 skips cover staged repositories, release checksums,
+  the optional GraalVM counter rebuild and platform-specific installers.
+  TestKit selected Linux without a warning. Selecting macOS with no
+  directory or a missing file warned. Supplying the last file cleared
+  the warning on configuration cache reuse.
+- Ran `python3 -B -m unittest discover -s native/guest-engine/probe/macos -v`.
+  The 32 tests passed. Fixtures prepared the disk separately and handed
+  the same files to first boot without a second restore. The tests also
+  cover a busy VM, hard-linked disks, a second installer, persisted
+  restore counters and warnings for both local and downloaded IPSWs.
+- The pinned restore tool listed Apple's UniversalMac 27.3 (26C62).
+  Continued the download with HTTP byte ranges after the initial
+  transfer slowed. The assembled 25,967,679,363 bytes matched the
+  catalogue SHA-1 and the Apple CDN SHA-256
+  `4a7db30fe135832b8955753c21722894324640f6cf772a5cb7522cda31d9cb87`.
+  `reims-restore inspect "$ipsw"` recognized both VirtualMac identities.
+- Ran `python3 -B native/guest-engine/probe/macos/restore.py "$tool" "$vm" --ipsw "$ipsw"`
+  with `reims-restore 2026-12-16.2b6b3c5`. Apple issued the tickets. The
+  command wrote a 64 GiB sparse disk, auxiliary storage, identity,
+  configuration and three recovery files. The private directory used
+  50.04 GiB on ext4 including the second sparse disk. No VM was started.
+- Checked that both GPT headers and partition arrays passed their CRCs
+  and agreed. Found APFS superblocks on the iBoot, main and recovery
+  partitions. Checked the auxiliary images against each other and the
+  machine ID and configuration formats. Built the pinned `reims-apfs`
+  example with `cargo build --offline --locked --release -p reims-apfs --example apfs-cat`
+  and the restore crate's `--manifest-path`. Read
+  `/System/Library/CoreServices/SystemVersion.plist` from `disk.img`.
+  Its version and build matched the IPSW. The reader listed Macintosh HD,
+  Preboot, Recovery and Update. The Data volume and `first-boot-complete`
+  were absent as expected.
+- A separate offline project loaded the rebuilt plugin JAR and ran
+  `goldberryDoctor --targets=macos-arm64 --configuration-cache` with
+  and without `-Pgoldberry.macos.image="$vm"`. The warning cleared
+  for the real VM on configuration cache reuse. A directory with only
+  partial files warned. No machine ID or image path appeared in the output.
+  The 17 engine tests, `probe/run.sh` and the packaged TCG firmware
+  check also passed. `:build-logic:test --rerun` passed all 492 tests.
+  `:native:libgoldberry:checkPinnedRefs`, `checkMarkdown`, `checkLicenses`
+  and `git diff --check` passed.
+
+The [signed first boot](#ambrosia-firmware-and-macos-restore), account
+setup and build agent checks remain open.
+
+### Ambrosia firmware and macOS restore
+
+2026-12-16, Linux x64 working tree based on `7eba5869`.
+[P0-05](gradle-plugin-progress.md#managed-guest-builds) ·
+[Worker decision](snapshot/adr/0815-each-shared-engine-runs-in-a-fresh-worker.md) ·
+[Rehearsal](../native/guest-engine/probe/README.md#create-a-macos-vm)
+
+- Reproduced the old VMApple startup failure through JDK 25 FFM. The
+  AES device could not use AES-128 in ECB mode. Extracted Ubuntu's
+  `nettle-dev` 3.10.2-1 into a private build directory and used the
+  installed runtime. Ran `JOBS=6 native/guest-engine/build.sh "$reims" "$build"`
+  against the [pinned checkout](../native/guest-engine/README.md). Both
+  system engines and the image tool built and exported only `main`.
+- Ran `python3 -B -m unittest discover -s native/guest-engine -v` and
+  repeated with `-s native/guest-engine/probe/macos`. All 17 and 26 tests
+  passed. They include failed digest, identity, signing, launch and
+  finalization checks. Restore tests use local process fixtures.
+  Ran `bash -n` on the build and probe scripts.
+- Assembled `virt.S` with LLVM 21. On Temurin 25.0.5.1+2 and GraalVM
+  CE 25.4.4.1.1+1.1 ran `probe/run.sh "$build" "$reims/pc-bios" "$work/virt.bin"`
+  and packaged each worker with `probe/package.sh`. Moved each app into a
+  path with spaces, a comma and Greek text. The [packaging warning](#packaged-guest-worker)
+  recurred on Temurin. Both passed `probe/verify.sh "$app" tcg` and
+  `probe/verify.sh "$app" tcg "$work/ambrosia.zip"`. Ambrosia 0.1.3
+  reported four CPUs, 8 GiB and the expected ECID. It read the empty
+  partition table before the parent requested exit. The Java fixtures
+  reject that response for an installed guest.
+- The private pkg-config directory introduced a temporary ELF run path.
+  Relinked with the system soname `-l:libnettle.so.8` and repackaged
+  the Temurin worker. `readelf -d` and `ldd` confirmed all three
+  libraries use the system Nettle without RPATH or RUNPATH. Both TCG
+  checks passed again from the ignored `build/guest-engine/` directory.
+  The verifier refused the raw firmware in place of its ZIP and rejected
+  an HVF restore on Linux before creating a VM or a download cache.
+- Built [reims-restore](https://github.com/steelbrain/reims-vgpu/tree/2b6b3c5592bb881970a97609ef6a91151cf0fc44/crates/reims-restore)
+  with the same QEMU gitlink. The host Rust 1.93.1 was too old. Used
+  SHA-256-checked Rust 1.98.1 and Cargo in a temporary prefix. Ran
+  `cargo build --release --locked --offline` in the restore workspace
+  via `--manifest-path` and replayed the build with
+  `CARGO_NET_OFFLINE=true python3 -B native/guest-engine/build_restore.py --local "$source" "$copy"`.
+  Both tools reported `2026-12-16.2b6b3c5`. Ran
+  `cargo test --workspace --locked --release` with the same manifest.
+  157 passed including the doc test. The live signing test was ignored.
+  `reims-restore list --cache "$work/restore-cache"` read Apple's
+  catalogue. Passing a non-IPSW ZIP to `restore` failed for lack of
+  a build manifest and left no disks. No IPSW download or personalization ran.
+- Gradle 9.9.3, private cache, Temurin 25, `--offline -Pgoldberry.skipNative=true`.
+  The plugin's `check`, `validatePlugins` and `javadoc` were up to date.
+  `:native:libgoldberry:checkPinnedRefs` passed. The
+  [module-path launch](#build-and-test-selection) with the existing Linux
+  x64 library and dummy driver painted three CPU frames.
+  `:build-logic:test --rerun` passed all 492 tests. `checkMarkdown`,
+  `checkLicenses` and `git diff --check` passed.
+
+**Open.** Run the [signed launcher checks](#packaged-guest-worker) and
+the [fresh VM rehearsal](../native/guest-engine/probe/README.md#create-a-macos-vm)
+on an eligible Apple Silicon Mac. Record the host and guest builds,
+signature type, accelerator, kernel handoff, first reset, finalizer result
+and completion marker. Keep personal identifiers and disks local. A
+firmware run alone leaves P0-05 open. Setup Assistant, a guest agent and
+an application build require separate evidence.
+
 ### Packaged guest worker
 
 2026-12-16, Linux x64 working tree based on `2df7059d`.

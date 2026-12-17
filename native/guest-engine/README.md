@@ -16,21 +16,58 @@ executables keep their original link rules.
 | UTM change | Goldberry choice |
 |---|---|
 | [Shared system library](https://github.com/utmapp/qemu/commit/e034ab0b4dd9ba3a5a70d9910ad5b863ef256616) | Build a position-independent library per system target with an explicit Ninja request. Include `system/main.c` so Reims owns startup, lock transfer, the event loop and shutdown. |
-| [Disable plugins](https://github.com/utmapp/qemu/commit/3428101c02857456a68a59c93d195e4d89f1e845) | Disable plugins and modules. Restrict the export list to `main`. |
+| [Disable plugins](https://github.com/utmapp/qemu/commit/3428101c02857456a68a59c93d195e4d89f1e845) | Disable plugins and modules. Restrict exports to the private worker ABI. |
 | [Shared qemu-img](https://github.com/utmapp/qemu/commit/cc24c9b7cbeae33b651e17819e447b9280119b19) | Build the image tool separately. Run each invocation in its own worker. |
 | [Move RCU thread registration](https://github.com/utmapp/qemu/commit/fc43b65e0613ea629b64571db63fc17975fa173e) | Keep Reims's constructor registration. The same platform thread loads the library and invokes `main`. Verify the constructor thread on Darwin during qualification. |
 
 The process is the lifetime boundary. Keep the library loaded until the
 worker exits. Never re-enter `main` or load a second engine into the same
-worker. This entry point is private to the probe. The versioned adapter,
-signed macOS worker and Ambrosia boot need separate qualification.
+worker. This entry point is private to the probe. The
+[Ambrosia check](probe/README.md#boot-ambrosia) runs on empty media.
+The [restore rehearsal](probe/README.md#create-a-macos-vm) can prepare
+disks on Linux or macOS. Use a separate writable copy for each
+[first-boot test](probe/README.md#boot-a-prepared-vm). The engine builds
+with compiler optimization enabled for software emulation. Hardware
+qualification needs a signed launcher on Apple Silicon.
+
+## Private worker ABI
+
+The [patch](shared-engine.patch) supplies `goldberry-engine.h`. Each library
+exports three functions. Only a disposable worker loads the library. The
+[JDK 25 binding](probe/src/main/java/dev/goldberry/guest/probe/ffm/SharedEngine.java)
+checks the version and requested features before entering QEMU.
+
+| Function | Contract |
+|---|---|
+| `uint32_t gb_engine_abi_version(void)` | Require exactly 1 before using the other calls. |
+| `uint32_t gb_engine_capabilities(void)` | Bit mask with image tool (1), x86_64 (2), AArch64 (4), TCG (8), HVF (16) and VMApple (32). Exactly one of the first three bits identifies the tool. |
+| `int32_t gb_engine_run(int32_t argc, char **argv)` | Enter the private Reims `main` once. Block until it returns or terminates the process. Invalid input returns −1 and a repeated call returns −2. |
+
+Capabilities come from the selected target and device headers. An HVF bit
+reports compiled support. Run a signed boot probe to check the machine and
+entitlements. Discard the worker on a failed bind or any return from
+`gb_engine_run`, including an argument error.
+
+Use the same platform thread for binding, inspection and execution. Keep
+the initial thread on macOS. The worker owns a writable vector of 1–256
+NUL-terminated UTF-8 strings, including the library name in `argv[0]`.
+Together they may occupy at most 65,536 bytes including terminators.
+`argv[argc]` must be null. The global arena retains these allocations
+until process exit. The adapter exposes no callbacks or owned allocations
+to release. Output and termination travel through the worker process.
+
+The Python suite compiles the patched adapter with a stand-in entry point
+and checks the byte and count limits, UTF-8 validation and re-entry. The
+Java probe checks the other direction with a small native fixture.
 
 ## Prepare the source and output directories
 
 Run from the repository root with Git, Bash, a C toolchain, pkg-config,
-GLib and zlib development files, Ninja and Python with venv, pip,
+GLib, zlib and Nettle (3.7.3 or newer) development files, Ninja and Python with venv, pip,
 setuptools and wheel. QEMU carries Meson and its Python support wheels.
 The full probe also needs JDK 25 and NASM.
+VMApple checks its AES ciphers at machine startup. The build selects
+Nettle explicitly and checks the generated host and AArch64 device headers.
 
 ```sh
 python3 -B -m unittest discover -s native/guest-engine -v
@@ -59,8 +96,8 @@ of four Ninja jobs.
 ## Build on Linux
 
 Use an x64 or arm64 shell. Both system targets use TCG. KVM, HVF and the
-Reims virtual GPU are disabled. The script checks that each of the three
-shared objects exports only `main`.
+Reims virtual GPU are disabled. The script checks the complete export
+list of each of the three shared objects.
 
 ```sh
 native/guest-engine/build.sh "$reims" "$build"
@@ -82,7 +119,7 @@ native/guest-engine/build.sh "$reims" "$build"
 
 The script requires TCG for both targets and HVF for AArch64 only. It
 checks the generated target headers, the arm64 slice of each dylib, its
-single exported symbol `_main` and the AArch64 engine's link to
+three adapter exports and the AArch64 engine's link to
 `Hypervisor.framework`. Review the printed `otool -L` output before
 packaging. Check GLib and its transitive dependencies for references to
 the build machine. The linker reserves space to rewrite install names in
@@ -101,7 +138,10 @@ leaves these runtime checks open.
 
 ## Rebase the port
 
-1. Inspect the new Reims and UTM commits, including the dependency lists,
+1. Match the restore checkout's `vendor/qemu` gitlink to the new Reims
+   revision. Review its [firmware pins](https://github.com/steelbrain/reims-vgpu/blob/2b6b3c5592bb881970a97609ef6a91151cf0fc44/crates/reims-ctl/src/ambrosia.rs),
+   restore outputs, first-boot transitions and serial assertions.
+   Inspect the new Reims and UTM commits, including the dependency lists,
    PIC flags, plugin settings, RCU registration and thread handoff. Record
    full commit IDs in the lock and check each UTM reference with
    `git merge-base --is-ancestor <change> <utm-revision>` in the donor clone.

@@ -49,6 +49,9 @@ public final class GuestTasks {
                 task.getHostClassifier().set(host);
                 task.getWorkspace().set(root);
                 task.getApplicationDirectory().set(directory);
+                if (target == GuestTarget.MACOS_ARM64) {
+                    task.getMacosImage().set(providers.gradleProperty(MacosImage.PROPERTY));
+                }
                 var libraries = extension.getNativeLibraries().plan(target, directory);
                 task.getPlan().set(providers.provider(() -> {
                     if (!enabled.get().contains(target)) {

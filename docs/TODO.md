@@ -81,13 +81,18 @@ capabilities and [Verification](verification.md) for outstanding checks.
   four sets of artifacts on the next Snapshot and static archive rehearsal.
   [Verification](verification.md#apple-silicon-runner-capacity)
 - **Managed guest builds.** Run the [packaged probe](../native/guest-engine/probe/README.md#run-the-packaged-worker)
-  on an HVF-capable Apple Silicon Mac. Verify the signed launcher, boot
-  Ambrosia and define the adapter and worker protocol, then
-  run the project Wrapper, native test and application inside a Linux
-  guest. Validate the selected launcher and retain the user's settings.
+  on an HVF-capable Apple Silicon Mac. Verify the signed launcher and
+  [boot a prepared macOS VM](../native/guest-engine/probe/README.md#boot-a-prepared-vm).
+  Confirm the first reset and Data volume finalization under HVF.
+  Qualify a display and input path, then confirm Setup Assistant and
+  guided account setup. [Second-boot evidence](verification.md#macos-second-boot-under-tcg)
+  Extend the [test worker](verification.md#guest-worker-control) to an OS
+  guest. Run the project Wrapper, native test and application inside
+  a Linux x64 guest. Validate the selected launcher and retain the user's
+  settings. Windows TPM and binary inspection choices remain open.
   [Plan](gradle-plugin-building-plan.md#17-implementation-roadmap-and-work-packages) ·
   [Progress](gradle-plugin-progress.md#managed-guest-builds) ·
-  [Verification](verification.md#packaged-guest-worker)
+  [Verification](verification.md#ambrosia-firmware-and-macos-restore)
 - **Native distributions.** Qualify the hosted ZIP matrix and a published
   tag. Verify static linking on Linux AArch64 and macOS AArch64 and qualify
   Windows archives with MSVC. Cover the Showcase and a live WebView page,
@@ -111,6 +116,29 @@ integration is on hold.
 [ADR-0440](../book/src/adr/0440-the-accessibility-bridge-is-on-hold-and-the-semantics-tree-stays.md)
 
 ## Answered
+
+- **Private worker control.** Check the native ABI and capabilities,
+  exercise controlled boot and shutdown, cancel one guest and verify its
+  peer still responds. [Verification](verification.md#guest-worker-control)
+
+- **macOS restore warning.** Locate the key-removal warning in the
+  first-boot log and check the next boot independently. The log reports
+  error code zero and separately records successful D-key revocation.
+  The underlying cause and secure erasure remain unverified.
+  [Investigation](verification.md#macos-second-boot-under-tcg)
+
+- **macOS first boot under TCG.** Boot a separate copy with the packaged
+  shared engine on Linux x64. Check the guest reset, restore finalization
+  and APFS Data volume. [Verification](verification.md#macos-first-boot-under-tcg)
+
+- **Prebuilt macOS images.** Check local files on demand and warn when
+  creating a fresh image would contact Apple. Prepared a 64 GiB macOS
+  27.3 disk and verified its APFS system version independently of first
+  boot. [Verification](verification.md#local-macos-image-preparation)
+
+- **VMApple firmware.** Enable the AES device, boot pinned Ambrosia
+  through the packaged JDK 25 worker on Linux x64 and verify the
+  [restore tool and first-boot fixtures](verification.md#ambrosia-firmware-and-macos-restore).
 
 - **Packaged worker on Linux.** Relocate a JDK 25 app image and run x86
   and AArch64 guests through the bundled launcher, including concurrent
