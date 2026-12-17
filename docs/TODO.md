@@ -90,9 +90,10 @@ capabilities and [Verification](verification.md) for outstanding checks.
   Confirm the first reset and Data volume finalization under HVF.
   Qualify a display and input path, then confirm Setup Assistant and
   guided account setup. [Second-boot evidence](verification.md#macos-second-boot-under-tcg)
-  Extend the [Linux counter](verification.md#linux-native-guest-counter)
-  to a pinned base OS, general native library descriptors and a
-  project-selected Native Image task. Generalize input selection,
+  Run a project-selected Native Image task on the
+  [Linux cloud disk](verification.md#linux-x64-cloud-image).
+  Extend [local staging](verification.md#native-library-descriptors) to
+  repository artifacts and guest-produced libraries. Generalize input selection,
   validate the guest context and prevent recursive builds before enabling
   public execution tasks. Validate the selected launcher and retain the user's
   settings. Windows TPM and binary inspection choices remain open.
@@ -122,6 +123,16 @@ integration is on hold.
 [ADR-0440](../book/src/adr/0440-the-accessibility-bridge-is-on-hold-and-the-semantics-tree-stays.md)
 
 ## Answered
+
+- **Local runtime library lookup.** Generate a target-specific descriptor
+  from local declarations and resolve entries by logical name on the JVM
+  and in the relocated native counter.
+  [Verification](verification.md#native-library-descriptors)
+
+- **Linux x64 cloud provisioning.** Acquire and verify a pinned Ubuntu
+  Minimal disk. Install the local toolchain and agent through NoCloud,
+  validate the compiler in the guest and publish a reusable overlay.
+  [Verification](verification.md#linux-x64-cloud-image)
 
 - **Independent engine release path.** Separate engine tags, package the
   worker and sources, check the handoff and resolve verified host archives

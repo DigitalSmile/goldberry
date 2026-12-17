@@ -6,9 +6,9 @@ import java.lang.foreign.Linker;
 import java.lang.foreign.SymbolLookup;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
-import java.nio.file.Path;
 
 import dev.goldberry.bind.Property;
+import dev.goldberry.platform.GoldberryNativeLibraries;
 
 import static java.lang.foreign.ValueLayout.ADDRESS;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
@@ -18,7 +18,7 @@ public final class NativeCounter {
     public static void main(String[] args) throws Throwable {
         boolean test = args.length == 1 && args[0].equals("--test");
         var count = Property.of(test ? 20 : 0);
-        var library = Path.of("/proc/self/exe").toRealPath().resolveSibling("libcounter.so");
+        var library = GoldberryNativeLibraries.path("counter");
         try (var arena = Arena.ofConfined()) {
             var linker = Linker.nativeLinker();
             var nativeCount = linker.downcallHandle(SymbolLookup.libraryLookup(library, arena).findOrThrow("count"),

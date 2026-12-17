@@ -23,6 +23,7 @@ import org.gradle.api.plugins.JavaPluginExtension;
 import org.gradle.api.provider.Provider;
 import org.gradle.api.tasks.JavaExec;
 import org.gradle.api.tasks.bundling.Jar;
+import org.gradle.api.tasks.testing.Test;
 import org.gradle.build.event.BuildEventsListenerRegistry;
 import org.gradle.jvm.toolchain.JavaLanguageVersion;
 
@@ -30,6 +31,7 @@ import dev.goldberry.gradle.GoldberryPluginVersion;
 import dev.goldberry.gradle.application.archive.ResolveNativeLibraries;
 import dev.goldberry.gradle.application.guest.GuestTasks;
 import dev.goldberry.gradle.application.guest.NativeBuildTools;
+import dev.goldberry.gradle.application.guest.library.StageNativeLibraries;
 import dev.goldberry.gradle.application.hosted.HostedTargetTasks;
 import dev.goldberry.gradle.application.nativeimage.NativeApplicationTasks;
 import dev.goldberry.gradle.application.progress.NativeBuildReport;
@@ -75,19 +77,31 @@ public final class GoldberryApplicationPlugin implements Plugin<Project> {
         // Keep this graph free of plugin-selected classifiers: distributions can resolve without the host's jars.
         var libraries = runtime.getIncoming().getResolutionResult().getRootComponent().map(NativeLibraries::from);
         var hostNatives = nativeClassifiers(project, "goldberryHostNatives", host.map(List::of), libraries, version);
+        var extension = project.getExtensions().getByType(GoldberryWeaveExtension.class);
+        var hostClassifier = host.map(HostTarget::classifier);
+        var local = StageNativeLibraries.register(project, extension.getNativeLibraries(), hostClassifier);
+        var rootArgument = local.map(dir -> List.of("-Dgoldberry.native.root=" + dir.getAsFile().getAbsolutePath()))
+                .orElse(List.of());
         var launchArguments = host.zip(libraries, (target, selected) -> {
             var arguments = new ArrayList<>(selected.nativeAccessArguments());
             arguments.addAll(target.platformArguments());
+            return arguments;
+        }).zip(rootArgument, (arguments, root) -> {
+            arguments.addAll(root);
             return List.copyOf(arguments);
         });
         project.getTasks().named("run", JavaExec.class).configure(task -> {
             task.classpath(hostNatives);
+            task.getInputs().dir(local).optional();
             task.getJvmArgumentProviders().add(launchArguments::get);
+        });
+        project.getTasks().named("test", Test.class).configure(task -> {
+            task.getInputs().dir(local).optional();
+            task.getJvmArgumentProviders().add(rootArgument::get);
         });
         configurations.named(JavaPlugin.TEST_RUNTIME_CLASSPATH_CONFIGURATION_NAME).configure(configuration ->
                 configuration.extendsFrom(hostNatives));
 
-        var extension = project.getExtensions().getByType(GoldberryWeaveExtension.class);
         GuestTasks.configure(project, extension,
                 properties.systemProperty("os.name").zip(properties.systemProperty("os.arch"), HostTarget::platform));
         extension.getTargets().convention(host.map(target -> List.of(target.classifier())));
@@ -107,7 +121,6 @@ public final class GoldberryApplicationPlugin implements Plugin<Project> {
             // Host packaging and collection consume Goldberry's typed compiler outputs.
             return;
         }
-        var hostClassifier = host.map(HostTarget::classifier);
         var classifiers = distributionTargets.map(targets -> targets.stream().map(HostTarget::classifier).toList());
         var target = classifiers.map(selected -> {
             if (selected.size() != 1) {
@@ -124,7 +137,7 @@ public final class GoldberryApplicationPlugin implements Plugin<Project> {
         var hostLibraries = ResolveNativeLibraries.register(project, hostClassifier,
                 archiveModules(runtime, hostClassifier, html), version, true);
         var nativeCompile = NativeApplicationTasks.configure(project, application, extension, jar, runtime, hostNatives,
-                hostClassifier, libraries.map(NativeLibraries::nativeAccessArguments), launchArguments, hostLibraries);
+                hostClassifier, libraries.map(NativeLibraries::nativeAccessArguments), launchArguments, hostLibraries, local);
         HostedTargetTasks.configure(project, extension, hostClassifier, classifiers, nativeCompile);
         NativeBuildReport.register(project, events, hostClassifier, classifiers);
     }

@@ -422,6 +422,13 @@ records its original fragments and destinations.
     Adjust its runbook and verification links. Merge
     [host engine installation](goldberry-gradle-plugin.md#verify-a-host-engine)
     with the plugin guide in step 36 after checking the published pins.
+73. Once accepted, move [ADR-0820](adr/0820-linux-builds-boot-snapshots-of-a-verified-toolchain-disk.md)
+    into `book/src/adr/` after ADR-0819 under **Build, testing and release**.
+    Adjust its probe and verification links.
+74. Once accepted, move [ADR-0821](adr/0821-native-library-names-resolve-from-a-movable-directory.md)
+    into `book/src/adr/` after ADR-0820 under **Build, testing and release**.
+    Include [local library lookup](goldberry-gradle-plugin.md#load-a-local-native-library)
+    with the plugin guide in step 36. Update the example and verification links.
 
 When staging a new widget, include its guide heading, catalogue row and a
 working example. Place upgrade steps in `changelog-breaking-changes.md`.

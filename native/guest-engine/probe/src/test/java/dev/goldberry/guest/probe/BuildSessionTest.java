@@ -48,12 +48,30 @@ final class BuildSessionTest {
     }
 
     static void check() throws Exception {
+        var home = Path.of("engine directory");
+        var temporary = CHECKS.builder("linux-engine").environment().get("TMPDIR");
+        if (!Path.of("").toAbsolutePath().toString().equals(temporary)) {
+            throw new AssertionError("Snapshots must use the job directory");
+        }
+        var install = List.of(EngineWorker.installArguments(home));
+        if (!install.get(install.indexOf("-nic") + 1).equals("none")
+                || !install.contains("file=tools.tar,format=raw,if=virtio,readonly=on")
+                || !install.contains("file=seed.iso,format=raw,media=cdrom,readonly=on")
+                || !install.contains("virtserialport,chardev=agent,name=dev.goldberry.provision")) {
+            throw new AssertionError("Unsafe Linux installation profile");
+        }
         for (var job : LinuxJob.values()) {
-            var args = List.of(EngineWorker.linuxArguments(Path.of("engine directory"), JOB.boot(), job));
+            var args = List.of(EngineWorker.linuxArguments(home, JOB.boot(), job, null));
             if (!args.contains("virtio-serial-pci") || !args.get(args.indexOf("-nic") + 1).equals("none")
                     || !args.get(args.indexOf("-m") + 1).equals(job == LinuxJob.NATIVE ? "8192" : "4096")
                     || !args.getLast().endsWith("goldberry.boot=" + JOB.boot())) {
                 throw new AssertionError("Unexpected Linux profile for " + job);
+            }
+            var cloud = List.of(EngineWorker.linuxArguments(home, JOB.boot(), job, Path.of("a,b/disk.qcow2")));
+            if (!cloud.get(cloud.indexOf("-uuid") + 1).equals(JOB.boot().toString())
+                    || !cloud.getLast().equals("file=a,,b/disk.qcow2,format=qcow2,if=virtio,snapshot=on")
+                    || cloud.contains("-initrd") || cloud.contains("-kernel")) {
+                throw new AssertionError("Expected an isolated Linux disk for " + job);
             }
         }
         try {
@@ -76,6 +94,8 @@ final class BuildSessionTest {
                 chmod +x counter
                 echo primary > libcounter.so
                 echo support > libsupport.so
+                echo 'goldberry-native-libraries\t1\tlinux-x64' > goldberry-native-libraries.tsv
+                echo 'counter\tlibcounter.so\tlibsupport.so' >> goldberry-native-libraries.tsv
                 echo 'linux-probe linux-x64 :app:guestNativeCheck passed' > report.txt
                 """;
         run(LinuxJob.NATIVE, bundle, 0);
@@ -83,6 +103,9 @@ final class BuildSessionTest {
         refuse("invalid", "exit 0", JOB, "log chunk");
         refuse("wrong-guest", "exit 0", new BuildSession(UUID.randomUUID()), "boot ID");
         refuse("empty", bundle + ": > libsupport.so", JOB, "libsupport.so");
+        refuse("missing-descriptor", bundle + "rm goldberry-native-libraries.tsv",
+                JOB, "goldberry-native-libraries.tsv");
+        refuse("wrong-descriptor", bundle.replace("\tlinux-x64", "\tlinux-x86"), JOB, "library descriptor");
         refuse("mode", bundle + "chmod -x counter", JOB, "not executable");
         refuse("extra", bundle + "touch unexpected", JOB, "contents");
         refuse("wrong-report", bundle + "echo 'linux-probe linux-x64 :app:guestCheck passed' > report.txt",

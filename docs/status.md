@@ -66,8 +66,12 @@ decisions.
   the project's Wrapper and returns a smoke-tested JVM counter and report.
   The [native counter](verification.md#linux-native-guest-counter) built
   twice with the same GraalVM and GCC image. Both executables ran with
-  their two libraries in a clean guest. These jobs use the private
-  worker. Public guest execution tasks remain open. The
+  their two libraries in a clean guest. A [NoCloud installer](verification.md#linux-x64-cloud-image)
+  now prepares a reusable Linux x64 disk from a pinned Ubuntu base and
+  trusted local tools. The [local library descriptor](verification.md#native-library-descriptors)
+  lets the JVM and a moved native executable resolve the same logical
+  name. Guest jobs use the private worker. Public guest execution tasks
+  remain open. The
   [VMApple check](verification.md#macos-first-boot-under-tcg) booted
   macOS 27.3 (26C62) under software emulation on Linux x64. The guest
   reset and the restore tool finalized the Data volume on a copy of the

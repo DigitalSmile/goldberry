@@ -10,6 +10,32 @@ covers the Linux static link, Windows cache isolation and local consumers.
 
 ## Managed guest builds
 
+### 2026-12-17 · Local runtime libraries
+
+- [x] **P3-05.** Stage local variants for the current platform, generate a
+  versioned descriptor and resolve entries with
+  `GoldberryNativeLibraries.path(name)`. Run the counter's FFM calls on the
+  JVM and in Native Image. Move the native bundle to a clean Linux x64 VM
+  and verify failure and recovery for both the descriptor and support file.
+  [Example](snapshot/goldberry-gradle-plugin.md#load-a-local-native-library) ·
+  [Decision](snapshot/adr/0821-native-library-names-resolve-from-a-movable-directory.md) ·
+  [Verification](verification.md#native-library-descriptors)
+- [ ] Generalize workspace selection and project-selected Native Image
+  tasks. Validate guest context and prevent recursive builds before
+  enabling public execution tasks.
+  [First milestone](gradle-plugin-building-plan.md#191-first-useful-internal-milestone)
+
+### 2026-12-17 · Ubuntu Minimal x64
+
+- [x] **P3-01, private worker.** Verify a dated Ubuntu Minimal image
+  and prepare a QCOW2 overlay with a NoCloud CD. Stage only the trusted
+  toolchain archive. Require the guest's native compiler check, a
+  provisioning response and shutdown before caching the disk. Reuse it
+  offline and run the JVM counter on a disposable snapshot.
+  [Recipe](../native/guest-engine/probe/README.md#prepare-a-linux-x64-cloud-image) ·
+  [Decision](snapshot/adr/0820-linux-builds-boot-snapshots-of-a-verified-toolchain-disk.md) ·
+  [Verification](verification.md#linux-x64-cloud-image)
+
 ### 2026-12-17 · Linux x64 Native Image counter
 
 - [x] **P3-02, local inputs.** Prepare a reusable offline image with
@@ -27,11 +53,6 @@ covers the Linux static link, Windows cache isolation and local consumers.
   libraries and smoke report after shutdown. A Java edit changed the
   counter from 1 to 3 while the native test still returned 41.
   [Evidence](verification.md#linux-native-guest-counter)
-- [ ] **P3-01 and P3-05.** Acquire a pinned base OS, provision it with
-  NoCloud and implement general runtime descriptors and logical library
-  lookup. General workspace selection, guest context, recursion prevention
-  and public execution tasks remain open.
-  [First milestone](gradle-plugin-building-plan.md#191-first-useful-internal-milestone)
 
 ### 2026-12-17 · Independent engine releases
 

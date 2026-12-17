@@ -30,7 +30,7 @@ public final class GuestAgent {
             throw new IOException("Expected a Linux x64 guest");
         }
         var prefix = "goldberry.boot=";
-        var boot = Arrays.stream(Files.readString(Path.of("/proc/cmdline")).strip().split(" "))
+        var boot = args.length == 1 ? args[0] : Arrays.stream(Files.readString(Path.of("/proc/cmdline")).strip().split(" "))
                 .filter(arg -> arg.startsWith(prefix)).findFirst().orElseThrow().substring(prefix.length());
         var port = new FileInputStream(FileDescriptor.in) {
             // virtio ports cannot seek or report pending bytes after a short read.

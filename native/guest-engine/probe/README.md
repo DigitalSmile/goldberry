@@ -15,6 +15,8 @@ The [packaged check](#run-the-packaged-worker) selects just one of these.
 ## Development checks
 
 Run the fixture with a C compiler and Bash from the repository root.
+On Linux x64 the ISO tests also need `libarchive.so.13` (`libarchive13t64`
+on Ubuntu 24.04 and 26.04).
 
 ```sh
 export JAVA_HOME="$HOME/.sdkman/candidates/java/current"  # JDK 25
@@ -264,19 +266,67 @@ does not require a new image. Only the toolchain and Wrapper distribution
 persist between jobs.
 
 The [fixture tasks](linux/fixture/native.gradle) run through the project's
-Wrapper. Gradle compiles the Goldberry counter, weaves the catalogue,
-builds two shared libraries with GCC and invokes the guest JDK's
-`native-image` directly. The native test uses `--test` and checks 41.
-The staged executable checks 1 by default. It finds `libcounter.so`
-beside the executable. The library resolves `libsupport.so` via
-`$ORIGIN` and calls back into Java. The agent returns the executable,
-both libraries and the report only after both checks pass.
+Wrapper. Gradle compiles the Goldberry counter, weaves the catalogue
+and builds two shared libraries with GCC. `goldberryStageNativeLibraries`
+stages both files and a descriptor. The JVM test supplies the staging
+root explicitly. Gradle then invokes the guest JDK's `native-image`
+directly and places the executable beside the same files.
+`GoldberryNativeLibraries.path("counter")` resolves `libcounter.so`.
+That library resolves `libsupport.so` via `$ORIGIN` and calls back into
+Java. Both tests check 41. The staged executable checks 1 by default.
+The agent verifies the descriptor contents and returns it with the
+executable, both libraries and the report.
 
 The [relocation check](linux/check-result.sh) boots another Linux VM
-with BusyBox, the system loader, libc, zlib and the three application
-files. It runs from a different directory, checks failure with the
-supporting library removed and restores the library for a final run.
+with BusyBox, the system loader, libc, zlib and the four application
+files. It runs from a different directory, checks failure when only
+the working directory has the descriptor and checks failure without
+the supporting library. Restoring each file must restore the counter.
 Keep these locally assembled Linux images private.
+
+## Prepare a Linux x64 cloud image
+
+This private probe uses a full Ubuntu disk. Use Ubuntu 26.04 x64 with
+`libarchive.so.13`, the [packaged worker](#package-the-worker), the
+[counter's Gradle artifacts](#run-an-offline-linux-application-job) and
+the [native compiler prerequisites](#build-a-native-linux-counter).
+Ubuntu supplies the guest kernel and bootloader. Set `app` to the absolute
+path of the packaged GoldberryProbe and `graal` to the verified GraalVM
+Community 25.4.4.1.1 installation. Use a private local cache.
+
+```sh
+probe=native/guest-engine/probe
+cache="$PWD/build/guest-engine/cloud"
+tools=$(JAVA_HOME="$graal" "$probe/linux/image.sh" "$app/lib/app/agent.jar" "$cache/tools" --cloud)
+image=$("$app/bin/GoldberryProbe" linux-prepare "$cache/images" "$tools")
+job=$(mktemp -d "$cache/job.XXXXXXXX")
+"$probe/linux/fixture.sh" "$job/workspace"
+(cd "$job" && env -i PATH=/usr/bin:/bin HOME="$job" LC_ALL=C.UTF-8 \
+    "$app/bin/GoldberryProbe" linux-cloud-job "$image")
+cat "$job/result/report.txt"
+```
+
+The host downloads the [20261215 Ubuntu Minimal image](https://cloud-images.ubuntu.com/minimal/releases/resolute/release-20261215/)
+once. For offline preparation, place the verified
+`ubuntu-26.04-minimal-cloudimg-amd64.img` in `$cache/images` first. The
+worker checks the pinned SHA-256 before use. When changing the pin,
+verify the dated release's `SHA256SUMS.gpg` over `SHA256SUMS` with the
+Ubuntu cloud image keyring. Use a fresh cache for a new Ubuntu release.
+
+Only supply a trusted tool archive from the [image script](linux/image.sh).
+The guest installs it as root from a read-only disk. The NoCloud CD
+contains the [provisioning script](linux/provision.sh). It sets up the
+unprivileged build account, checks Native Image and compiles and runs
+a C program against zlib. No guest network, SSH login, host mount or
+application checkout is needed. Inspect `console.log` in the printed
+staging directory if preparation fails.
+
+Keep the Ubuntu file and its prepared subdirectories together. Each
+application run gets a temporary writable snapshot. Repeat the commands
+with a fresh job directory to reuse the disk. For the Native Image
+fixture, append `--native` to both `fixture.sh` and `linux-cloud-job`.
+The compiler and headers still come from the host. Use matching trusted
+Ubuntu packages and keep the image private.
 
 ## Boot Ambrosia
 

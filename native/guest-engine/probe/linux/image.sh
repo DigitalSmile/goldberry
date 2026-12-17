@@ -3,9 +3,9 @@
 set -euo pipefail
 umask 022
 if [[ $(uname -sm) != "Linux x86_64" || $# -lt 2 || $# -gt 3 || -L $2 ||
-      ($# == 2 && -e $2) || ($# == 3 && ($3 != --native || (-e $2 && ! -d $2))) ]]; then
+      ($# == 2 && -e $2) || ($# == 3 && (($3 != --native && $3 != --cloud) || (-e $2 && ! -d $2))) ]]; then
     echo "Usage on Linux x64: $0 <agent.jar> <new-initramfs-path>" >&2
-    echo "                     $0 <agent.jar> <cache-directory> --native" >&2
+    echo "                     $0 <agent.jar> <cache-directory> (--native|--cloud)" >&2
     exit 2
 fi
 : "${JAVA_HOME:?Set JAVA_HOME to a JDK 25 installation}"
@@ -40,9 +40,16 @@ fi
 source_dir=$(realpath -e -- "$(dirname "${markers[0]}")")
 distribution=("$source_dir/${dist%-bin}" "$source_dir/$dist.zip.ok")
 jdk=("$JAVA_HOME"/{bin,conf,lib,release})
-libraries=(/lib/x86_64-linux-gnu/{libc.so.6,libdl.so.2,libpthread.so.0,librt.so.1,libm.so.6}
-    /lib/x86_64-linux-gnu/{libgcc_s.so.1,libstdc++.so.6,libz.so.1})
-busybox=$(command -v busybox)
+if [[ ${3-} == --cloud ]]; then
+    output=toolchain.tar
+    runtime=()
+else
+    output=initramfs
+    busybox=$(command -v busybox)
+    libraries=(/lib/x86_64-linux-gnu/{libc.so.6,libdl.so.2,libpthread.so.0,librt.so.1,libm.so.6}
+        /lib/x86_64-linux-gnu/{libgcc_s.so.1,libstdc++.so.6,libz.so.1})
+    runtime=("$busybox" /lib64/ld-linux-x86-64.so.2 "${libraries[@]}" /usr/lib/locale/C.utf8)
+fi
 parent=$(dirname "$2")
 if [[ $# == 3 ]]; then
     mkdir -p -m 700 -- "$2"
@@ -70,46 +77,66 @@ if [[ $# == 3 ]]; then
         env -i PATH=/usr/bin:/bin LC_ALL=C ldd "${tools[@]}" |
             awk '$2 == "=>" { sub("^/lib/", "/usr/lib/", $3); if ($3 !~ "^/usr/lib/x86_64-linux-gnu/") exit 1; print $3 }'
     } | LC_ALL=C sort -u > "$scratch/compiler"
+    if [[ $3 == --cloud ]]; then
+        # Keep the cloud image's runtime and dynamic loader together.
+        sed -i -E '/\/lib(c|m|mvec|gcc_s|z|zstd|gmp)\.so\.[0-9]+$/d' "$scratch/compiler"
+    fi
 
     # Hash exactly the selected inputs, including file modes but ignoring timestamps.
     archive=(tar -cP --format=gnu --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner)
     key=$({
-        "${archive[@]}" --exclude='*/lib/src.zip' -- "${jdk[@]}" "${distribution[@]}" /usr/lib/locale/C.utf8 || exit 1
-        "${archive[@]}" -h -T "$scratch/compiler" -- "$here/image.sh" "$agent" "$busybox" \
-            /lib64/ld-linux-x86-64.so.2 "${libraries[@]}"
+        echo "$output"
+        "${archive[@]}" --exclude='*/lib/src.zip' -- "${jdk[@]}" "${distribution[@]}" || exit 1
+        "${archive[@]}" -h -T "$scratch/compiler" -- "$here/image.sh" "$agent" "${runtime[@]}"
     } | sha256sum | cut -d' ' -f1)
     entry="$parent/$key"
     # Lock the cache directory without creating or truncating a lock file.
     exec 9<"$parent"
     flock 9
     if [[ -e $entry || -L $entry ]]; then
-        if [[ -L $entry || -L $entry/initramfs || ! -f $entry/initramfs ||
+        if [[ -L $entry || -L $entry/$output || ! -f $entry/$output ||
               -L $entry/SHA256SUMS || ! -f $entry/SHA256SUMS ]] ||
-                ! (cd "$entry" && sha256sum initramfs | cmp -s - SHA256SUMS); then
+                ! (cd "$entry" && sha256sum "$output" | cmp -s - SHA256SUMS); then
             echo "Damaged native image cache entry: $entry" >&2
             exit 1
         fi
-        echo "$entry/initramfs"
+        echo "$entry/$output"
         exit 0
     fi
 fi
 
+publish() {
+    mkdir -m 700 "$scratch/entry"
+    mv "$scratch/image" "$scratch/entry/$output"
+    (cd "$scratch/entry" && sha256sum "$output" > SHA256SUMS && chmod 400 "$output" SHA256SUMS)
+    mv -T "$scratch/entry" "$entry"
+    echo "$entry/$output"
+}
+
 wrapper=$root/home/build/.gradle/wrapper/dists/$dist/${source_dir##*/}
-mkdir -p "$root"/{bin,dev,etc,jdk,lib,lib64,proc,sys,tmp,usr/lib/locale} "$wrapper"
+mkdir -p "$root/jdk" "$wrapper"
 cp -R "${distribution[@]}" "$wrapper/"
 cp -R "${jdk[@]}" "$root/jdk/"
+install -m 644 "$agent" "$root/agent.jar"
+if [[ $# == 3 ]]; then
+    xargs -d '\n' cp -L --parents -t "$root/" < "$scratch/compiler"
+    if [[ $3 == --cloud ]]; then
+        "${archive[@]}" -C "$root" --exclude='*/lib/src.zip' -- agent.jar home/build/.gradle jdk usr > "$scratch/image"
+        publish
+        exit 0
+    fi
+fi
+mkdir -p "$root"/{bin,dev,etc,lib,lib64,proc,sys,tmp,usr/lib/locale}
 cp -R /usr/lib/locale/C.utf8 "$root/usr/lib/locale/"
 cp -L /lib64/ld-linux-x86-64.so.2 "$root/lib64/"
 cp -L "${libraries[@]}" "$root/lib/"
 cp "$busybox" "$root/bin/busybox"
 if [[ $# == 3 ]]; then
-    xargs -d '\n' cp -L --parents -t "$root/" < "$scratch/compiler"
     ln -s ../../bin/env "$root/usr/bin/env"
     ln -s ../usr/lib/x86_64-linux-gnu "$root/lib/x86_64-linux-gnu"
 else
     ln -s ../bin "$root/usr/bin"
 fi
-install -m 644 "$agent" "$root/agent.jar"
 echo 'build:x:1000:1000:Build:/home/build:/bin/sh' > "$root/etc/passwd"
 echo 'build:x:1000:' > "$root/etc/group"
 echo '127.0.0.1 localhost guest' > "$root/etc/hosts"
@@ -140,11 +167,7 @@ chmod 755 "$root/init"
     find . ! -path ./jdk/lib/src.zip -print0 | cpio --quiet --null -o -H newc --owner=0:0
 ) > "$scratch/image"
 if [[ $# == 3 ]]; then
-    mkdir -m 700 "$scratch/entry"
-    mv "$scratch/image" "$scratch/entry/initramfs"
-    (cd "$scratch/entry" && sha256sum initramfs > SHA256SUMS && chmod 400 initramfs SHA256SUMS)
-    mv -T "$scratch/entry" "$entry"
-    echo "$entry/initramfs"
+    publish
 else
     chmod 600 "$scratch/image"
     ln -T "$scratch/image" "$2"

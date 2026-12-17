@@ -41,6 +41,14 @@ With GraalVM for JDK 25 and a host linker, use `./gradlew nativeCompile`
 for an executable. Run `./gradlew nativeVerify` with the host installer
 tools to build and verify a package.
 
+## Stage local native libraries
+
+Declare a local file or directory in `goldberry.nativeLibraries`.
+`goldberryStageNativeLibraries` writes the current platform's files
+and descriptor under `build/goldberry/native-libraries`. Use
+`GoldberryNativeLibraries.path("codec")` to find the declared entry.
+See the [local library example](../../docs/snapshot/goldberry-gradle-plugin.md#load-a-local-native-library).
+
 ## Check a guest plan
 
 In a development build, register guest targets with

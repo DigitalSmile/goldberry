@@ -41,6 +41,11 @@ public abstract class NativeDistribution extends DefaultTask implements Reportin
     @Optional
     @InputDirectory
     @PathSensitive(PathSensitivity.RELATIVE)
+    public abstract DirectoryProperty getApplicationLibraries();
+
+    @Optional
+    @InputDirectory
+    @PathSensitive(PathSensitivity.RELATIVE)
     public abstract DirectoryProperty getResources();
 
     @Optional
@@ -67,6 +72,7 @@ public abstract class NativeDistribution extends DefaultTask implements Reportin
                 copy(getLibraries(), result.resolve("goldberry-libs"));
                 copy(getResources(), result.resolve("resources"));
                 copy(getNotices(), result.resolve("notices"));
+                copy(getApplicationLibraries(), result);
                 return executable.getFileName().toString();
             });
             progress.success();

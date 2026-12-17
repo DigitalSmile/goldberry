@@ -11,6 +11,8 @@ checks guest declarations and candidate archive pins. The
 run independently. The packaged worker supports separate offline
 [JVM](verification.md#linux-guest-application-job) and
 [Native Image](verification.md#linux-native-guest-counter) counter jobs.
+The [NoCloud rehearsal](verification.md#linux-x64-cloud-image) uses a
+dated Ubuntu image and a separately staged compiler archive.
 The [engine release path](verification.md#guest-engine-releases) packages
 workers independently and resolves one verified host archive on request.
 The managed build API and full platform matrix remain proposals.
@@ -763,10 +765,12 @@ Distinguish declared input identity from byte-for-byte reproducibility. Personal
 
 ### 9.2 Linux AMD64 and ARM64
 
-The [Linux x64 probe](../native/guest-engine/probe/README.md#build-a-native-linux-counter)
-uses a local kernel and an immutable initramfs with GraalVM and GCC.
-The agent receives application sources after boot. This checks the
-toolchain independently of cloud image acquisition and NoCloud setup.
+The [Linux x64 disk recipe](../native/guest-engine/probe/README.md#prepare-a-linux-x64-cloud-image)
+uses a pinned Ubuntu Minimal base, a NoCloud CD and a read-only archive
+of the local GraalVM, compiler, agent and Wrapper distribution. The
+[initramfs probe](../native/guest-engine/probe/README.md#build-a-native-linux-counter)
+still checks the toolchain independently. In both cases the agent receives
+application sources after boot. [Verification](verification.md#linux-x64-cloud-image)
 
 Preferred recipe:
 
@@ -1057,7 +1061,16 @@ Use two outputs:
 
 This avoids a circular executable hash and prevents irrelevant report changes from forcing native recompilation.
 
-Example runtime descriptor:
+The [local staging implementation](verification.md#native-library-descriptors)
+uses a UTF-8 file named `goldberry-native-libraries.tsv`. The first row
+contains `goldberry-native-libraries`, schema version `1` and the target
+ID. Each subsequent row has a logical name, the relative entry path
+and any remaining files in path order. Tabs separate the fields. The
+filename rules exclude tabs and line breaks. The file sits beside the
+executable and carries no absolute paths or compile-time digests.
+
+The following JSON illustrates the planned distinction between
+supporting libraries and runtime data for richer sources.
 
 ~~~json
 {
@@ -1532,11 +1545,11 @@ Use a deterministic backend test double for fast orchestration tests, but retain
 
 Work packages:
 
-- P3-01: implement Linux x64 cloud-image acquisition and NoCloud provisioning.
+- P3-01: [Linux x64 cloud-image acquisition and NoCloud provisioning](verification.md#linux-x64-cloud-image).
 - P3-02: provision GraalVM, Native Image prerequisites and agent.
 - P3-03: build the fixture application through its Wrapper.
 - P3-04: support one local runtime-library directory with an entry and supporting library.
-- P3-05: generate the runtime descriptor and implement path(name).
+- P3-05: [generate the runtime descriptor and implement path(name)](verification.md#native-library-descriptors).
 - P3-06: return a directory distribution and native test reports.
 - P3-07: verify environment reuse and changed-source execution.
 

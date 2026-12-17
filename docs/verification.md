@@ -929,6 +929,132 @@ dependencies, distribution source and notice review, first tagged draft,
 public release and downloads using published pins remain unverified.
 The Linux rehearsal reused built libraries. No hosted workflow ran.
 
+### Native library descriptors
+
+2026-12-17, Linux x64 working tree based on `679bb627`. Temurin
+25.0.5.1, Gradle 9.9.3, GCC 15.2.0, GraalVM Community 25.4.4.1.1
+and the private worker with Reims 11.1.90 under TCG.
+[Consumer example](snapshot/goldberry-gradle-plugin.md#load-a-local-native-library) ·
+[Decision](snapshot/adr/0821-native-library-names-resolve-from-a-movable-directory.md)
+
+- With a private Gradle home, `--offline --no-daemon --max-workers=2
+  -Pgoldberry.skipNative=true`, built `:native:gradle-plugin:jar
+  :native:weaver:jar :core:jar :tooling:bom:generatePomFileForMavenPublication`.
+  Ran `:core:test --tests dev.goldberry.platform.GoldberryNativeLibrariesTest
+  :core:spotlessJavaCheck`. All five lookup tests and the formatting check
+  passed. The tests cover target and version mismatches, relocation,
+  an absent or relative root, malformed rows, missing files and links.
+- The first TestKit launch exposed a task reference in the configuration
+  cache. Passing the output directory provider fixed the issue.
+  TestKit ran the Linux host with a Windows-only guest matrix, reused
+  configuration and restaged changed files. A simulated Native Image
+  compiler verified `nativeRun` uses `nativeDistribution` and changing
+  the local library leaves `nativeCompile` up to date.
+- Ran `:native:gradle-plugin:check :native:gradle-plugin:validatePlugins
+  :native:gradle-plugin:javadoc :native:gradle-plugin:jar`. All tasks
+  passed. The plugin suite passed 247 tests with 17 skips for published
+  consumers and artifacts, release archives and Mac and Windows installers.
+  The host test also checked that restricting the declaration to a guest
+  leaves the staging task and root property out of a Linux launch.
+- Ran `probe/run.sh "$build" "$bios" "$virt"`, packaged the worker
+  with `probe/package.sh` and ran `probe/verify.sh "$app" tcg`.
+  The agent checks rejected a missing or wrong-target descriptor.
+  Both x86 and AArch64 test guests passed.
+- Staged `probe/linux/fixture.sh "$job/workspace" --native`.
+  On the Linux host ran the fixture Wrapper with GraalVM 25,
+  `--offline --no-daemon --max-workers=1 -Pgoldberry.guest=true
+  -Pgoldberry.job=linux-probe :app:guestNativeCheck`. The JVM and
+  native tests printed 41 and the packaged counter printed 1.
+  The image builder registered one downcall and one upcall.
+  All eleven tasks passed. Copied `app/build/guest-result` to
+  `$job/result` and supplied the existing kernel and boot ROMs.
+  `probe/linux/check-result.sh "$app" "$job"` booted a compiler-free
+  guest with the executable, descriptor and both shared libraries in
+  a moved directory. The counter failed when the descriptor was only
+  in the working directory and when the supporting library was absent.
+  Restoring each file restored the application.
+- Ran `:example:run -Pgoldberry.example.frames=3
+  -Dgoldberry.backend.videoDriver=dummy -Dgoldberry.native.library=<local-linux-x64-library>
+  checkLicenses checkMarkdown` with the same Gradle flags. The module-path
+  Showcase painted three CPU frames and exited. Both repository checks
+  and `git diff --check` passed.
+
+**Open.** Run the updated native build inside the provisioned cloud VM.
+Qualify other desktop loaders, installer formats, repository sources
+and guest-task producers separately.
+
+### Linux x64 cloud image
+
+2026-12-17, Linux x64 working tree based on `679bb627`. Ubuntu 26.04,
+Temurin 25.0.5.1, GraalVM Community 25.4.4.1.1, Gradle 9.9.3 and
+the packaged Reims 11.1.90 libraries with TCG.
+[Reproduction](../native/guest-engine/probe/README.md#prepare-a-linux-x64-cloud-image) ·
+[Decision](snapshot/adr/0820-linux-builds-boot-snapshots-of-a-verified-toolchain-disk.md)
+
+- Fetched the [20261215 release](https://cloud-images.ubuntu.com/minimal/releases/resolute/release-20261215/).
+  Ran `gpgv --keyring /usr/share/keyrings/ubuntu-cloudimage-keyring.gpg
+  SHA256SUMS.gpg SHA256SUMS` and `sha256sum -c --ignore-missing SHA256SUMS`.
+  The signed manifest and 403728896-byte AMD64 disk passed. A second
+  acquisition through the packaged Java worker produced the same digest.
+  The launcher rejected a group-writable cache and a same-size disk
+  with the wrong checksum before starting a VM.
+- Ran `./gradlew --offline --no-daemon --max-workers=2
+  -Pgoldberry.skipNative=true :native:gradle-plugin:jar :native:weaver:jar
+  :core:jar :tooling:bom:generatePomFileForMavenPublication` with JDK 25,
+  a private Gradle home and the shared dependency cache read-only.
+  All 28 tasks were up to date.
+- Ran `probe/linux/image.sh "$agent" "$cache" --cloud` with GraalVM.
+  Two independently packaged agents produced identical tool archives.
+  Extracted the CIDATA CD with `bsdtar`. Both `cloud-init schema -c user-data`
+  and `cloud-init schema --schema-type network-config -c network-config`
+  passed on the revised seed.
+- Ran `GoldberryProbe linux-prepare "$images" "$tools"`. Early boots
+  exposed incompatible tar options and a network wait on bare script
+  input. The failed extraction powered off and never published a disk.
+  A revised installer printed glibc 2.43 and the GraalVM version, ran
+  the zlib check and signalled readiness before poweroff. The first
+  job needed a writable snapshot directory. The worker now sets
+  `TMPDIR` to the job directory. An additional provisioning boot under
+  concurrent build load reached systemd emergency mode after a timeout
+  waiting for the BOOT partition. Cancelled that attempt and left its
+  staging directory unpublished.
+- Ran `GoldberryProbe linux-cloud-job "$image"` from two new fixture
+  directories using the two earlier prepared images. Both agents echoed
+  the boot ID and ran the offline Wrapper with `:app:guestCheck`. All
+  five tasks passed. Both jobs returned `app.jar`, `goldberry-core.jar`
+  and the success report. The moved JAR printed `Goldberry counter = 1`.
+  After each run `sha256sum -c SHA256SUMS` verified the recipe, Ubuntu
+  file and overlay.
+- Repackaged after setting the job's temporary directory and disabling
+  the SSH socket, service and network wait for subsequent boots. Used
+  the verified base in a fresh cache and ran `linux-prepare` twice with
+  the same 894 MiB tool archive in the network-restricted sandbox.
+  Both calls returned the same directory with a read-only 925 MiB
+  overlay. The second call did not boot another installer. Ran
+  `linux-cloud-job "$image"` from a fresh workspace with just `PATH`,
+  `HOME` and `LC_ALL` in the environment. All five Gradle tasks passed.
+  The guest powered off, the returned report named `:app:guestCheck`
+  and `java -jar result/app.jar` printed `Goldberry counter = 1`.
+  The recipe, backing file and overlay checksums still matched.
+- Ran `probe/run.sh "$build" "$bios" "$virt"` with Temurin 25 and the
+  existing shared engines. The ISO content, cache identity, failed
+  installation, damaged disk, worker, agent and both architecture
+  checks passed. Packaged with `probe/package.sh` and verified the
+  relocated worker with `probe/verify.sh "$app" tcg`. Ran
+  `python3 -B -m unittest discover -s native/guest-engine -q` and
+  repeated for `native/guest-engine/probe/macos`. All 35 and 43 tests
+  passed respectively. Shell syntax and `git diff --check` passed.
+- Ran `./gradlew --offline --no-daemon --max-workers=2
+  -Pgoldberry.skipNative=true :native:gradle-plugin:test
+  --tests 'dev.goldberry.gradle.application.guest.*' checkLicenses checkMarkdown`.
+  All 43 guest plugin tests passed with no skips. The licence and Markdown
+  checks passed.
+
+**Open.** Qualify the complete Native Image counter on the cloud disk,
+provision the compiler independently of local Ubuntu packages and
+check resource limits for concurrent emulated boots. Public Gradle
+execution tasks and other host and guest pairs remain open.
+
 ### Linux native guest counter
 
 2026-12-17, Linux x64 working tree based on `2b8b990e`. Ubuntu 26.04,
@@ -991,9 +1117,11 @@ GraalVM Community 25.4.4.1.1, GCC 15.2.0, Gradle 9.9.3 and Reims
   Those checks and `git diff --check` passed.
 
 **Open.** This fixture invokes the guest JDK's Native Image tool from
-Gradle. General project task selection, logical library lookup, pinned
-cloud provisioning and public guest orchestration still need separate
-acceptance. The private image uses local packages and a previously
+Gradle. General project task selection and public guest orchestration
+still need separate acceptance. See the [NoCloud check](#linux-x64-cloud-image)
+for the pinned OS and [descriptor checks](#native-library-descriptors)
+for logical library lookup.
+The private image uses local packages and a previously
 verified JDK. Other distributions and other architectures remain open.
 
 ### Linux guest application job

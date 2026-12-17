@@ -6,6 +6,8 @@ for the [isolated JDK 25 probe](probe/README.md). The
 a Java agent inside a disposable VM to build a small application. The
 [native counter](probe/README.md#build-a-native-linux-counter) uses an
 offline GraalVM and GCC image and a second minimal VM for relocation.
+The [NoCloud recipe](probe/README.md#prepare-a-linux-x64-cloud-image)
+installs the same tools on a pinned Ubuntu base for disposable disk boots.
 
 ## Who runs the engine
 
