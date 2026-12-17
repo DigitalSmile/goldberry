@@ -126,6 +126,7 @@ public final class ForeignSurface {
             "dev.goldberry.natives.x11.XlibVisuals",
             "dev.goldberry.natives.x11.XlibCompositing",
             "dev.goldberry.natives.x11.XcursorSize",
+            "dev.goldberry.natives.x11.XlibMutterHints",
             "dev.goldberry.natives.desktop.shortcuts.PollWakeup",
             "dev.goldberry.natives.desktop.shortcuts.XlibHotkeys",
             "dev.goldberry.natives.desktop.shortcuts.WindowsHotkeys",

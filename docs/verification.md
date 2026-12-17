@@ -2270,6 +2270,42 @@ for both modules. The 496 cases in `:build-logic:test` passed, as did
 `checkMarkdown` and `checkLicenses`. A physical desktop
 check on native Wayland, Windows and macOS remains open.
 
+#### GNOME title bar scaling
+
+On 2026-12-17, Ubuntu 26.04.1, GNOME Shell and Mutter 50.1, GTK 4.22.4,
+XWayland 24.1.10, Showcase `5cd7965e`, SDL 3.4.18 and JDK 25. At 200%
+after a live change, `xwininfo -tree` showed a separate
+`mutter-x11-frames` parent. The client's `_NET_FRAME_EXTENTS` reported
+38 pixels at the top. Fresh ordinary and maximized X11 clients both
+reported 74. The maximized test client kept its XID while Mutter replaced
+its frame.
+
+In a private Xvfb display and D-Bus session, ran the installed
+`mutter-x11-frames` with an SDL test window. A test harness supplied the
+window manager's frame requests and copied the measured frame extents
+back to the client. Changed `Xft.dpi` with `xrdb` and the matching
+`Xft/DPI` and `Gdk/WindowScalingFactor` with `xsettingsd`. At 100%, 200%
+and 100% again, the native header measured 37, 74 and 37 pixels on the
+same client. An earlier run missed the return trip when old extents
+outlived the frame. The regression test covers that delay.
+
+Repeated the round trip with the Showcase module at 1920 × 976 using
+`SDL_FRAMEBUFFER_ACCELERATION=0` to keep the XID stable on the CPU path.
+The harness waited for the client's decoration request before asking
+the helper for a new frame. The measured heights were 37, 74 and 37.
+
+With the same renderer flags as above, `:core:test` passed 6,417 cases.
+Three popup cases skipped and passed separately at 125% under X11.
+`:native:libgoldberry:test` passed 27 cases with `--tests` for
+`*MutterFrameTest`, `*ForeignSurfaceTest`, `*XlibVisualsTest` and
+`*XcursorSizeTest`. The 496 build-logic tests, `checkMarkdown`,
+`checkLicenses`, Spotless, PMD and Javadoc passed.
+
+Open on the full desktop with the updated Showcase. Change the display
+scale in Settings and back while maximized, then while restored. Check
+that the title bar and its controls match a freshly opened window,
+the window keeps its state and the buttons still work.
+
 ### Scaled pointer input
 
 Reproduced [#5](https://github.com/DigitalSmile/goldberry/issues/5) on

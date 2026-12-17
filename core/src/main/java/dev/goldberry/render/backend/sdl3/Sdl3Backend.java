@@ -30,6 +30,7 @@ import dev.goldberry.natives.sdl.SdlException;
 import dev.goldberry.natives.sdl.SdlLog;
 import dev.goldberry.natives.sdl.SdlSubsystem;
 import dev.goldberry.natives.sdl.SdlVideo;
+import dev.goldberry.natives.sdl.desktop.MutterFrame;
 import dev.goldberry.natives.sdl.event.SdlEventType;
 import dev.goldberry.natives.sdl.window.SdlWindowFlag;
 import dev.goldberry.platform.Capability;
@@ -902,6 +903,9 @@ public final class Sdl3Backend implements Backend {
         }
         var wait = timeout;
         for (var window : windowsById.values()) {
+            if (window.decoration != null) {
+                wait = window.decoration.beforeWait(wait, now, !window.hidden && !window.fullscreen);
+            }
             if (window.isFramePending()) {
                 wait = pacer.capWait(wait, window.cap(), window.presentMode().waitsForTheDisplay(), now);
             }
@@ -1117,8 +1121,18 @@ public final class Sdl3Backend implements Backend {
         } else if (type == SdlEventType.WINDOW_OCCLUDED.value()
                 || type == SdlEventType.WINDOW_HIDDEN.value()
                 || type == SdlEventType.WINDOW_MINIMIZED.value()) {
+            if (type != SdlEventType.WINDOW_OCCLUDED.value()) {
+                window.hidden = true;
+            }
             out.add(new BackendEvent.OcclusionChanged(window, true));
         } else if (type == SdlEventType.WINDOW_SHOWN.value()) {
+            window.hidden = false;
+            if (!(window instanceof Sdl3Popup)
+                    && window.decoration == null
+                    && "x11".equals(Sdl.get().videoDriver())) {
+                window.decoration =
+                        MutterFrame.watch(window.handle(), window.scale().factor());
+            }
             out.add(new BackendEvent.OcclusionChanged(window, false));
         } else if (type == SdlEventType.WINDOW_FOCUS_GAINED.value()) {
             out.add(new BackendEvent.FocusChanged(window, true));
@@ -1127,6 +1141,7 @@ public final class Sdl3Backend implements Backend {
         } else if (type == SdlEventType.WINDOW_MAXIMIZED.value()) {
             out.add(new BackendEvent.MaximizedChanged(window, true));
         } else if (type == SdlEventType.WINDOW_RESTORED.value()) {
+            window.hidden = false;
             // SDL reports `RESTORED` for un-maximizing *and* un-minimizing, and
             // both mean the same thing to a window that only tracks the one
             // state: it is no longer maximized. Un-minimizing is also being
@@ -1134,8 +1149,10 @@ public final class Sdl3Backend implements Backend {
             out.add(new BackendEvent.MaximizedChanged(window, false));
             out.add(new BackendEvent.OcclusionChanged(window, false));
         } else if (type == SdlEventType.WINDOW_ENTER_FULLSCREEN.value()) {
+            window.fullscreen = true;
             out.add(new BackendEvent.FullscreenChanged(window, true));
         } else if (type == SdlEventType.WINDOW_LEAVE_FULLSCREEN.value()) {
+            window.fullscreen = false;
             out.add(new BackendEvent.FullscreenChanged(window, false));
         } else if (type == SdlEventType.WINDOW_MOVED.value()) {
             // The position is read off the window rather than out of the event,
@@ -1293,6 +1310,9 @@ public final class Sdl3Backend implements Backend {
             // life of the window if it is not dropped here.
             window.forgetRefreshRate();
             var scale = window.scale();
+            if (window.decoration != null) {
+                window.decoration.scaleChanged(scale.factor(), System.nanoTime());
+            }
             if (cursors != null) {
                 cursors.scaleChanged(window.handle(), scale.factor());
             }

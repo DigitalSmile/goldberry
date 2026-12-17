@@ -407,6 +407,9 @@ records its original fragments and destinations.
     them to the units of the owning window.
     Append [the live cursor behaviour](guide/input.md#the-cursor) to
     **The cursor** in `book/src/guide/input.md`.
+    Add to [Displays](../../book/src/guide/windows.md#displays). On GNOME
+    with XWayland, a native title bar that keeps its old size after a
+    scale change may disappear briefly while the desktop replaces it.
     Add to [Tooltips](../../book/src/components/overlays.md#tooltips) under
     **Styling**. Long labels wrap at the panel width. An identifier too wide
     for a line breaks between grapheme clusters. A visible tooltip follows

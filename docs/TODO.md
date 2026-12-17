@@ -122,6 +122,7 @@ integration is on hold.
   scaled displays, fit long labels, refresh scaling on a Windows DPI change
   and keep the scroll thumb in place as it fades.
   [Live cursor scaling](verification.md#live-cursor-scaling) ·
+  [GNOME title bar](verification.md#gnome-title-bar-scaling) ·
   [Verification](verification.md#showcase-card-navigation)
 
 - **Snapshot on one Mac.** The shared job passed and uploaded all four
