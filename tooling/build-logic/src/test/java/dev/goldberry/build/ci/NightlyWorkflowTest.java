@@ -4,13 +4,31 @@ import dev.goldberry.build.repository.Repository;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
 import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @DisplayName("the Nightly workflow")
 class NightlyWorkflowTest {
+
+    @Test
+    @DisplayName("only the PIT invocation opts into the mirror first and keeps Central as fallback")
+    void pitClasspathUsesTheMirrorFromTheFirstRequest() {
+        var settings = Repository.read("settings.gradle");
+        var projects = settings.substring(settings.indexOf("dependencyResolutionManagement {"));
+        var optedIn = Repository.workflow("nightly.yml").lines()
+                .filter(line -> line.contains("goldberry.mirrorFirst")).map(String::strip).toList();
+        var fallback = Pattern.compile("if \\(mirrorFirst\\) \\{\\s*remove\\(central\\)\\s*add\\(central\\)\\s*}");
+        assertAll(
+                () -> assertEquals(List.of("run: ./gradlew pitest -Pgoldberry.mirrorFirst=true --no-daemon --continue"),
+                        optedIn),
+                () -> assertTrue(projects.contains("providers.gradleProperty('goldberry.mirrorFirst').orNull == 'true'")),
+                () -> assertTrue(projects.contains("allowInsecureContinueWhenDisabled.set(mirrorFirst)")),
+                () -> assertTrue(fallback.matcher(projects).find()));
+    }
 
     @Test
     @DisplayName("skips a scheduled run only after the latest run succeeded on the same commit")

@@ -46,7 +46,13 @@ The library's own `goldberry_media.c` instantiates minimp3, answers the ABI (3) 
 
 Why one library and not seven: a distribution's libdav1d or libvpx may already be in the process (GStreamer's plugins load them), and one private name with every upstream symbol local means neither is ever mistaken for the other. The exported symbols are listed in `exports/goldberry-media.symbols`. The library needs libc and libm only.
 
-Build: every upstream at `-O2`, position-independent. dav1d through meson (nasm on x86), libvpx through its configure script with the encoders, tools, examples and tests off. Linux targets build in the manylinux_2_28 container; Windows builds with MinGW-w64 from MSYS2's UCRT64, runtime linked statically and the exports named by a `.def` file.
+The build uses position-independent code at `-O2` for every upstream.
+Meson builds dav1d with NASM on x86. The libvpx configure script needs
+Perl and diffutils and disables encoders, tools, examples and tests.
+Linux targets build in the manylinux_2_28 container. Windows uses
+MinGW-w64 from MSYS2's UCRT64, links the runtime statically and names
+exports in a `.def` file. Install the MSYS2 `perl` package in the same
+shell environment that runs configure.
 
 Codec policy: royalty-free or patent-expired only. **Not built, by decision:** H.264, HEVC, AAC, AC-3/E-AC-3, MPEG-2/4. A file in one of them opens and plays through a system decoder provider (§5) where the system has one, or an application's; with neither, the Engine reports `UNSUPPORTED_CODEC` naming the codec.
 

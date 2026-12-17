@@ -167,6 +167,62 @@ rewrites class files in place. The Showcase lane also loads the libraries
 and presents 300 frames during a resize in the GraalVM native image.
 [CI diagnostics](testing.md#windows-ci-diagnostics)
 
+### Snapshot 140 and Nightly 95
+
+2026-12-17, Linux x64. Inspected job logs and public check annotations.
+The local changes follow `a8e3ac55`. The hosted runs below used earlier commits.
+
+- [Snapshot 140, Windows Media](https://github.com/DigitalSmile/goldberry/actions/runs/49836667612/job/154067556433)
+  on `2df7059d` failed at libvpx 1.17.0 configure line 202. The UCRT64
+  shell lacked Perl. The workflow now installs the MSYS2 `perl` package.
+  Reproduced the missing-Perl error with the pinned configure script,
+  a restricted PATH and `--target=x86_64-win64-gcc`. With Perl present,
+  extracted the SHA-256-checked Ubuntu MinGW-w64 packages into a private
+  directory. Configured the same Windows target with the Media decoder
+  flags and built `libvpx.a` with `make -j3`. MinGW `objdump -f` found
+  158 PE x64 objects. `nm --defined-only` found both VP8 and VP9 decoder
+  entry points. The Linux x64 build passed too. The new workflow test
+  failed before the package was added and passed afterward.
+- [Mac attempt 2](https://github.com/DigitalSmile/goldberry/actions/runs/49836667612/job/153606720987)
+  uploaded HTML artifact `17027019432` and listed it, then failed to
+  download that ID. [Attempt 3](https://github.com/DigitalSmile/goldberry/actions/runs/49836667612/job/154067556318)
+  passed all four Mac checks and the run listed all four Mac artifacts.
+  The [shared action](../.github/actions/macos-classifier/action.yml)
+  now retries a failed transfer once with the exact upload ID.
+  `actionlint` 1.7.12 passed all workflows and the composite steps in
+  a temporary workflow. Parsed the composite YAML, ran `bash -n` on its
+  scripts and exercised retry cleanup with and without partial output for
+  all three modules. [Artifact decision](snapshot/adr/0804-macos-verifies-optional-libraries-on-the-build-runner.md)
+- [Nightly 95, mutation testing](https://github.com/DigitalSmile/goldberry/actions/runs/49824894247/job/153517121104)
+  on `e1ab4ec9` failed to resolve all 16 PIT configurations after Central
+  returned HTTP 429. A parent POM still depended on the disabled repository.
+  A Gradle fixture with two local Maven endpoints reproduced this failure.
+  With `-Pgoldberry.mirrorFirst=true` it passed both the Central 429 case
+  and a mirror 429 with Central available. A fresh PIT resolution through
+  Google's mirror produced the same SHA-256 values for all 15 JARs as
+  the warm cache. [Repository decision](snapshot/adr/0797-gradle-handles-dependency-download-retries.md)
+- On the checkout, resolved all 16 `pitest` configurations offline
+  with an init script that checked repository order and both formerly
+  missing libraries. Ran `:common:pitest :widgets:pitest --continue`
+  with `-Pgoldberry.mirrorFirst=true -Pgoldberry.skipNative=true` and
+  `-Dgoldberry.native.library=<local linux-x64 libgoldberry.so>`.
+  Common had no matching mutations. Widgets completed all 1,879
+  mutations. PIT reported 1,300 killed, 12 timed out, 434 survived and
+  133 uncovered. Gradle succeeded.
+- Temurin 25.0.5.1 and Gradle 9.9.3, private cache,
+  `--offline -Pgoldberry.skipNative=true`. Ran `:build-logic:test --rerun
+  :native:gradle-plugin:test --rerun :native:gradle-plugin:check
+  :native:gradle-plugin:validatePlugins :native:gradle-plugin:javadoc
+  :native:libgoldberry:checkPinnedRefs checkLicenses checkMarkdown --continue`.
+  495 build-logic tests and 230 plugin tests passed. The 17 skips cover
+  staged consumers and checksums, installer hosts and the optional counter.
+  The two Python suites in `native/guest-engine` and `probe/macos` passed
+  21 and 43 tests. `probe/run.sh` and the packaged TCG worker passed the
+  native fixture, payloads and blank-media firmware check.
+
+**Open.** Confirm the new Windows and Mac steps on hosted runners,
+the static archive rehearsal and the full Nightly mutation sweep.
+
 ### Apple Silicon runner capacity
 
 On 2026-12-16, [Snapshot 139](https://github.com/DigitalSmile/goldberry/actions/runs/49815769737)

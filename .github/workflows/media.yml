@@ -110,8 +110,7 @@ jobs:
           /opt/python/cp312-cp312/bin/pip install --upgrade cmake ninja meson
           echo /opt/python/cp312-cp312/bin >> $GITHUB_PATH
 
-      # The whole toolchain from one environment: GCC, CMake, Ninja, meson and
-      # nasm as UCRT64 packages, make and git from MSYS2 itself.
+      # libvpx's configure needs Perl in the MSYS2 shell.
       - name: Install the tools (Windows)
         if: runner.os == 'Windows'
         uses: msys2/setup-msys2@v2
@@ -119,7 +118,7 @@ jobs:
           msystem: UCRT64
           update: false
           install: >-
-            make git diffutils
+            make git diffutils perl
             mingw-w64-ucrt-x86_64-toolchain mingw-w64-ucrt-x86_64-cmake
             mingw-w64-ucrt-x86_64-ninja mingw-w64-ucrt-x86_64-meson
             mingw-w64-ucrt-x86_64-nasm

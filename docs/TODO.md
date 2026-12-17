@@ -77,9 +77,10 @@ capabilities and [Verification](verification.md) for outstanding checks.
 
 ## Build, artifacts and release
 
-- **Hosted Mac verification.** Confirm the single Apple Silicon job and all
-  four sets of artifacts on the next Snapshot and static archive rehearsal.
-  [Verification](verification.md#apple-silicon-runner-capacity)
+- **Hosted CI verification.** Confirm Windows Media and the macOS artifact
+  handoff on the next Snapshot, the four Mac artifacts in a static archive
+  rehearsal and PIT resolution on Nightly.
+  [Verification](verification.md#snapshot-140-and-nightly-95)
 - **Managed guest builds.** Run the [packaged probe](../native/guest-engine/probe/README.md#run-the-packaged-worker)
   on an HVF-capable Apple Silicon Mac. Verify the signed launcher and
   [boot a prepared macOS VM](../native/guest-engine/probe/README.md#boot-a-prepared-vm).
@@ -116,6 +117,10 @@ integration is on hold.
 [ADR-0440](../book/src/adr/0440-the-accessibility-bridge-is-on-hold-and-the-semantics-tree-stays.md)
 
 ## Answered
+
+- **Snapshot on one Mac.** The shared job passed and uploaded all four
+  Apple Silicon artifacts in Snapshot 140, attempt 3.
+  [Verification](verification.md#snapshot-140-and-nightly-95)
 
 - **Private worker control.** Check the native ABI and capabilities,
   exercise controlled boot and shutdown, cancel one guest and verify its

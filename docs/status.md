@@ -27,9 +27,13 @@ decisions.
   native suites directly. The Java build retains the full static checks.
   Both Linux x64 classifier suites and the pinned Qodana scan passed locally.
   [Project and plugin dependencies](verification.md#project-dependency-repository-order)
-  use Maven Central first and Google's mirror second. Publishing requests
-  [one Apple Silicon runner](verification.md#apple-silicon-runner-capacity)
-  for desktop, Media, Vector and HTML. Hosted verification and the
+  use Maven Central first and Google's mirror second by default.
+  [Snapshot 140 and Nightly 95](verification.md#snapshot-140-and-nightly-95)
+  led to explicit Perl installation for Windows Media, a second download
+  attempt for macOS artifacts and mirror-first resolution for Nightly PIT.
+  The [single Apple Silicon runner](verification.md#apple-silicon-runner-capacity)
+  passed desktop, Media, Vector and HTML together. Hosted checks of
+  the fixes and the
   [release rehearsal](verification.md#december-13-ci-and-release-rehearsal)
   remain open.
 - **Desktop performance.** Profile Text screen resizing and verify frame

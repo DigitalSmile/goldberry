@@ -84,14 +84,18 @@ bash .github/scripts/verify-optional.sh html
 
 Snapshot and Release use one Apple Silicon job for the desktop and all
 three optional libraries. The [macOS action](../.github/actions/macos-classifier/action.yml)
-uploads and downloads each classifier before calling the same verification
-script. A failed check blocks publication. Rerunning that job rebuilds
-the Mac artifacts. A standalone module build still requests its own Mac.
+downloads each classifier by its upload ID before calling the verification
+script. A failed download gets one further attempt. A failed check blocks
+publication. Rerunning that job rebuilds the Mac artifacts. A standalone
+module build still requests its own Mac.
 
 The full Java build runs formatting, static analysis, Javadoc and benchmark
 compilation. The classifier jobs run the suites that consume the artifacts.
 Keep the task lists in sync when adding a suite. The root build checks
 Maven Central first and Google's mirror second for project dependencies.
+To reproduce Nightly's [PIT dependency order](verification.md#snapshot-140-and-nightly-95),
+run `./gradlew pitest -Pgoldberry.mirrorFirst=true --no-daemon --continue`
+after building the host library. This invocation tries Google's mirror first.
 [Repository checks](verification.md#project-dependency-repository-order) ·
 [Classifier checks](verification.md#apple-silicon-runner-capacity)
 

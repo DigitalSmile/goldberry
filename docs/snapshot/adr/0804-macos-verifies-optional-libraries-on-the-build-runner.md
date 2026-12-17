@@ -26,6 +26,12 @@ after the desktop and GPU checks. Each library keeps its own artifact
 name, upload, download and verification. Standalone builds, including
 Showcase dependencies, use the same action on their own runners.
 
+Download by the ID returned by the upload. GitHub can list an artifact
+before serving its bytes. On a failed download, move any partial output
+aside and try the same ID once after a short delay. Keep digest checking
+and the final download mandatory. Run the classifier tests only once.
+[Observed failure](../../verification.md#snapshot-140-and-nightly-95)
+
 ## Alternatives considered
 
 Step retries cannot help a job that never starts. Testing the install

@@ -93,11 +93,9 @@ class PublishWorkflowsTest {
         var download = action.indexOf("uses: actions/download-artifact");
         var verify = action.indexOf("verify-optional.sh \"$MODULE\"");
         assertTrue(build >= 0 && build < upload && upload < download && download < verify);
-        assertTrue(action.substring(download, verify).contains(artifact));
-        assertTrue(action.substring(download, verify).contains("path: ${{ inputs.module }}-natives"));
+        assertTrue(action.contains("id: classifier\n      with:\n        " + artifact));
         assertTrue(action.contains("if: env.GOLDBERRY_STATIC_ARCHIVES == 'ON'"));
         assertTrue(action.contains("name: ${{ inputs.module }}-static-macos-aarch64"));
-        assertFalse(action.contains("continue-on-error: true"));
         for (var workflow : new String[]{action, Repository.workflow("macos.yml")}) {
             for (var step : workflow.split("\n +- ")) {
                 if (step.contains("uses: actions/upload-artifact")) {
@@ -105,6 +103,31 @@ class PublishWorkflowsTest {
                 }
             }
         }
+    }
+
+    @Test
+    void macClassifierRetriesOnlyTheDownloadAndRequiresTheSameUploadBeforeTesting() {
+        var action = Repository.read(".github/actions/macos-classifier/action.yml");
+        var steps = Pattern.compile("\n    - ").splitAsStream(action).toList();
+        var downloads = steps.stream().filter(step -> step.contains("uses: actions/download-artifact@")).toList();
+        assertEquals(2, downloads.size());
+        for (var download : downloads) {
+            assertTrue(download.contains("artifact-ids: ${{ steps.classifier.outputs.artifact-id || 'missing' }}"));
+            assertTrue(download.contains("path: ${{ inputs.module }}-natives"));
+            assertFalse(download.contains("digest-mismatch:"));
+        }
+        var first = downloads.getFirst();
+        var next = steps.indexOf(first) + 1;
+        assertTrue(first.contains("id: fetch\n      continue-on-error: true"));
+        assertEquals(1, action.lines().filter(line -> line.contains("continue-on-error:")).count());
+        var condition = "if: steps.fetch.outcome == 'failure'";
+        assertTrue(steps.get(next).contains(condition));
+        assertTrue(steps.get(next).contains("mv \"$MODULE-natives\" \"$RUNNER_TEMP/$MODULE-incomplete\""));
+        assertTrue(steps.get(next).contains("sleep "));
+        assertEquals(downloads.getLast(), steps.get(next + 1));
+        assertTrue(downloads.getLast().contains(condition));
+        assertTrue(steps.get(next + 2).contains("verify-optional.sh \"$MODULE\""));
+        assertEquals(1, action.lines().filter(line -> line.contains("verify-optional.sh")).count());
     }
 
     @ParameterizedTest(name = "{0} keeps the classifier checks on every runner")
@@ -340,6 +363,16 @@ class PublishWorkflowsTest {
     @DisplayName("the benchmark upload includes grouped projects")
     void uploadIncludesNestedBenchmarks() {
         assertTrue(Repository.workflow("benchmarks.yml").contains("**/build/reports/tests/benchmark"));
+    }
+
+    @Test
+    void windowsMediaInstallsPerlForLibvpx() {
+        var media = Repository.workflow("media.yml");
+        var setup = media.indexOf("uses: msys2/setup-msys2@");
+        assertTrue(setup >= 0);
+        var packages = media.substring(setup, media.indexOf("\n\n", setup)).split("install: >-", 2);
+        assertEquals(2, packages.length);
+        assertTrue(Pattern.compile("\\s+").splitAsStream(packages[1]).anyMatch("perl"::equals));
     }
 
     @Test

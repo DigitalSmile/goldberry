@@ -17,13 +17,21 @@ pluginManagement {
 
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    def mirrorFirst = providers.gradleProperty('goldberry.mirrorFirst').orNull == 'true'
     repositories {
-        mavenCentral {
+        def central = mavenCentral {
             allowInsecureContinueWhenDisabled.set(true)
         }
         maven {
             name = 'GoogleMavenCentralMirror'
             url = uri('https://maven-central.storage-download.googleapis.com/maven2/')
+            allowInsecureContinueWhenDisabled.set(mirrorFirst)
+        }
+        // A 429 can strand parent POMs on Central after resolution has begun.
+        // Nightly can choose the mirror up front and keep Central as fallback.
+        if (mirrorFirst) {
+            remove(central)
+            add(central)
         }
     }
 }

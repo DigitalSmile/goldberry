@@ -42,6 +42,12 @@ classpath. Use the same order locally and in CI. Allow Gradle to continue
 to the mirror when it disables Central during metadata resolution.
 Both repositories use HTTPS.
 
+Nightly's PIT invocation opts into the reverse order with
+`-Pgoldberry.mirrorFirst=true`. This selects the mirror before resolving
+the tool's parent POMs and allows fallback to Central. Keep the option
+local to that invocation. It leaves plugin and included-build resolution
+unchanged. [Rate-limit reproduction](../../verification.md#snapshot-140-and-nightly-95)
+
 Keep the Gradle Plugin Portal last in the two plugin resolution paths.
 It redirects requests for many libraries to Central, so putting it first
 can stop project import before Gradle tries the mirror. The included build
@@ -50,7 +56,7 @@ their runtime dependencies again when it loads them.
 
 ## Alternatives considered
 
-Per-command flags leave new workflows and local builds uncovered.
+A per-command flag alone would leave new workflows and local builds uncovered.
 Repeating a whole Gradle invocation can rerun failed tests and hide the
 original failure. A cache alone cannot cover a missing artifact.
 Repeating the full Java checks for each classifier multiplies requests
