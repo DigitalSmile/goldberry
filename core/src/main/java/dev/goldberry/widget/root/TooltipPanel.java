@@ -11,8 +11,9 @@ import dev.goldberry.widget.Widget;
 import dev.goldberry.widget.style.Paints;
 import dev.goldberry.widget.style.Styled;
 
-/// The little plate a `tooltip="…"` shows: one line of plain text, opened by
-/// the toolkit when the pointer rests on the widget that carries the attribute.
+/// A plain text panel shown when a widget with a `tooltip` gains keyboard
+/// focus or the pointer rests on it. The default style wraps long labels,
+/// including words wider than the panel.
 ///
 /// ## Why it is in `:core` when the catalog is in `:widgets`
 ///

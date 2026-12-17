@@ -3366,6 +3366,7 @@ tooltip {
      tooltip. 320 because a tooltip is "a label rather than a surface" and should
      not be able to reach a `dialog`'s minimum width. */
   max-width: 320px;
+  overflow-wrap: anywhere;
   /* The metrics row, both numbers, after a long run of disagreeing with it.
      The stylesheet used to write 8 and `body` with an argument
      beside each; the argument was good and the design system is the authority,

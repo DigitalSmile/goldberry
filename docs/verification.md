@@ -2208,6 +2208,36 @@ once each while the preceding highlight is visible. Hover a chip and
 check that its tooltip stays aligned with it. Watch the thumb stay at the new
 position until it disappears.
 
+#### Tooltip wrapping and live DPI changes
+
+On `90bdd16b`, the four-word test label painted three lines in a popup
+measured for two. A long identifier needed 870 logical pixels in a
+294-pixel content area. Measuring the height at the final width and
+allowing breaks inside long words fixed both. On the installed Showcase
+at 125% under Xvfb, **States** showed all seven lines. **Scroll bars**
+and **Accessibility baseline** also fit.
+
+With the same JDK 25 and Linux x64 renderer, `:core:test` passed 6,414
+cases. The three skipped popup cases passed separately at 125% using
+the command above. `:widgets:test --tests '*Tooltip*'` passed all 12
+cases, including the existing goldens. The headless tests cover a scale
+change with a fixed backing size and an open tooltip. Spotless passed in
+all three modules, as did `:core:pmdMain`, `:core:javadoc` and
+`:example:installDist`. With the missing library path above, the 27
+cases in `WindowDamageTest`, `TooltipTest` and `TooltipGoldenTest`
+skipped as expected.
+
+`:native:libgoldberry:test --tests '*SdlPatchTest'` passed four checks.
+The Linux camera source check skipped in the isolated worktree.
+Applied the Windows patch with `apply_patch.cmake` against SDL 3.4.22 and
+cross-compiled `SDL_windowsevents.c` and `SDL_windowsmodes.c` for Windows
+x64 with CMake and MinGW-w64 GCC 13. The two objects linked together.
+
+Open on Windows with a rebuilt native library. Change the active monitor
+from 100% to 125% to 150% and back while Showcase is running. Check the
+layout, pointer targets and the full **States** tooltip at each step.
+Repeat with two monitors at different scales.
+
 ### Scaled pointer input
 
 Reproduced [#5](https://github.com/DigitalSmile/goldberry/issues/5) on

@@ -31,6 +31,7 @@ import dev.goldberry.input.key.Modifiers;
 import dev.goldberry.input.key.Repeat;
 import dev.goldberry.input.key.Shortcut;
 import dev.goldberry.input.tap.ModifierKey;
+import dev.goldberry.layout.Length;
 import dev.goldberry.motion.Clock;
 import dev.goldberry.paint.Frame;
 import dev.goldberry.paint.tree.RenderTree;
@@ -725,6 +726,11 @@ final class HostedWindow implements WindowHost {
         // than where a fresh layout would put it. The window bounds go in first,
         // and that ordering is the sequence's too.
         regions = sequence.captureRegions(frame, router);
+        // A tooltip needs both its new anchor and a fresh native window at the owner's scale.
+        if (tooltip != null && tooltipScale != frame.scale().factor()) {
+            hideTooltip();
+            showTooltip();
+        }
 
         // **After the regions**, which is the whole of why this is a flag and not
         // a call in the resize handler: `anchor(id)` answers from the capture the
@@ -943,6 +949,7 @@ final class HostedWindow implements WindowHost {
 
     /// The tooltip that is showing, or null.
     private @Nullable Popup tooltip;
+    private float tooltipScale;
 
     /// When the last tooltip was opened, in `System.nanoTime` units, or 0.
     ///
@@ -1085,6 +1092,7 @@ final class HostedWindow implements WindowHost {
         // was clicked.
         tooltip = OpenedFrom.unlessNamed(target, () -> tooltipPopup(new TooltipPanel(text), anchor.get()))
                 .orElse(null);
+        tooltipScale = window.scale().factor();
         tooltipOpenedAt = tooltip == null ? 0 : System.nanoTime();
     }
 
@@ -1744,6 +1752,11 @@ final class HostedWindow implements WindowHost {
         // as the control it drops from. Bounded by the cap, because a
         // popup wider than the window it belongs to is not what any anchor meant.
         var floor = Math.min(minimumWidth, cap);
+        if (tree.root().widget() instanceof TooltipPanel) {
+            // The widest line omits trailing spaces. Pin that width so the height includes any extra wrap.
+            var width = Math.clamp(natural.width(), floor, cap);
+            return render.measure(box.size(Length.points(width), box.height()), window.scale(), width, Float.NaN);
+        }
         if (natural.width() >= floor && natural.width() <= cap) {
             return natural;
         }

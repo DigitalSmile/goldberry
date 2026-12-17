@@ -16,6 +16,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
+import dev.goldberry.assets.BundledFont;
 import dev.goldberry.css.ComputedStyle;
 import dev.goldberry.css.Stylesheet;
 import dev.goldberry.css.cascade.CascadeLayer;
@@ -30,8 +31,11 @@ import dev.goldberry.render.backend.headless.HeadlessPopup;
 import dev.goldberry.render.backend.headless.HeadlessWindow;
 import dev.goldberry.render.event.BackendEvent;
 import dev.goldberry.render.event.EventLoop;
+import dev.goldberry.render.model.DisplayScale;
 import dev.goldberry.render.model.LogicalSize;
 import dev.goldberry.render.popup.PopupKind;
+import dev.goldberry.text.Paragraph;
+import dev.goldberry.text.font.Font;
 import dev.goldberry.widget.Widget;
 import dev.goldberry.widget.attr.Attributed;
 import dev.goldberry.widget.attr.Attributes;
@@ -255,6 +259,46 @@ class TooltipTest {
 
         assertTrue(shown[0], "no tooltip appeared after the delay");
         assertEquals(PopupKind.TOOLTIP, kind[0]);
+    }
+
+    @Test
+    @Timeout(20)
+    @DisplayName("a visible tooltip follows a live display scale change without another hover")
+    void rescaleWhileShown() {
+        var scale = new DisplayScale(1.25f);
+        Goldberry.launch(new TestApp(
+                new Target(Attributes.NONE.tooltip("Save")).id("target"),
+                host -> hover(
+                        host,
+                        () -> elapsed(DEFAULT_DELAY.plus(A_TICK), () -> {
+                            assertTrue(tooltipIsUp());
+                            host.window().onFrame(frame -> {
+                                assertEquals(
+                                        scale, tooltipWindow().orElseThrow().scale());
+                                Goldberry.stop();
+                            });
+                            ownerWindow().rescaleTo(scale);
+                        }))));
+    }
+
+    @Test
+    @Timeout(20)
+    @DisplayName("a wrapped tooltip reserves height for the lines at its final width")
+    void wrapsAtItsPaintedWidth() {
+        var label = "one one one one";
+        Goldberry.launch(new TestApp(
+                new Target(Attributes.NONE.tooltip(label)).id("target"),
+                host -> hover(
+                        host,
+                        () -> elapsed(DEFAULT_DELAY.plus(A_TICK), () -> {
+                            var size = tooltipWindow().orElseThrow().size();
+                            try (var font = Font.bundled(BundledFont.UI, 14)) {
+                                var lines = Paragraph.of(font, label).layout(size.width() - 8);
+                                assertTrue(lines.height() <= size.height() - 8, () -> "clipped tooltip " + size);
+                            }
+                            Goldberry.stop();
+                        })),
+                "tooltip { font-size: 14px; max-width: 76px }"));
     }
 
     /// And it does not appear the instant the pointer arrives, which is the whole

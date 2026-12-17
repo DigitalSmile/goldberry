@@ -27,11 +27,20 @@ once at the SDL boundary. At 125% on Windows a logical offset of 80 becomes
 100 window units. On a Retina display with two pixels per point and a
 display scale of two, it stays 80.
 
+On Windows, refresh SDL's cached monitor scales on `WM_DPICHANGED`.
+Changing a monitor's scaling in Settings can leave its display mode
+unchanged. Query each monitor's effective DPI and let SDL notify windows
+whose scale changed. Reopen a visible tooltip against the new frame's
+anchor so the popup uses the same scale as its owner.
+
 ## Alternatives considered
 
 Dividing every position by the display scale would halve Retina coordinates
 that already match the layout. Selecting a factor by operating system would
 miss the difference between X11 and Wayland on the same machine.
+Applying the DPI in the Windows message to every monitor would misplace
+popups on another monitor. Polling for DPI on every frame would also
+miss changes while the application is idle.
 
 ## Consequences
 
@@ -40,3 +49,5 @@ Scroll amounts stay in gesture units. The backend reads the current pixel
 size and scale for each position, so a monitor change needs no cached
 transform. For an empty window or buffer there is no ratio to apply and
 the backend keeps the window coordinates.
+Windows builds carry a small patch until SDL refreshes those scales on
+the DPI notification. Applications need the rebuilt native library.

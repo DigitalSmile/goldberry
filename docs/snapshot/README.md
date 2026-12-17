@@ -405,6 +405,10 @@ records its original fragments and destinations.
     Use them directly when comparing a position with a widget's bounds.
     Pass popup anchors and sizes in logical pixels too. The backend converts
     them to the units of the owning window.
+    Add to [Tooltips](../../book/src/components/overlays.md#tooltips) under
+    **Styling**. Long labels wrap at the panel width. An identifier too wide
+    for a line breaks between grapheme clusters. A visible tooltip follows
+    its owner when the display scale changes.
 69. Once accepted, move [ADR-0815](adr/0815-each-shared-engine-runs-in-a-fresh-worker.md)
     and [ADR-0816](adr/0816-one-plugin-owns-the-native-tasks-in-each-project.md)
     into `book/src/adr/` after ADR-0813 under **Build, testing and release**.
