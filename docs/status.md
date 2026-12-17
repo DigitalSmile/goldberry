@@ -57,6 +57,10 @@ decisions.
   [packaged FFM probe](verification.md#guest-worker-control) checks a
   versioned native ABI and can start, query, stop and cancel minimal
   x86 and AArch64 guests independently on Linux x64. The
+  [Linux job](verification.md#linux-guest-application-job) runs an offline
+  multi-project build in a disposable Linux x64 VM. Its Java agent runs
+  the project's Wrapper and returns a smoke-tested JVM counter and report.
+  Public guest execution tasks and native guest builds remain open. The
   [VMApple check](verification.md#macos-first-boot-under-tcg) booted
   macOS 27.3 (26C62) under software emulation on Linux x64. The guest
   reset and the restore tool finalized the Data volume on a copy of the
@@ -65,7 +69,7 @@ decisions.
   WindowServer and loginwindow started. The captured display showed
   only the boot progress bar. The doctor warns when a prebuilt image
   is missing. The signed Apple Silicon worker, interactive setup,
-  provisioning and application builds inside a VM remain open.
+  macOS provisioning and application builds on macOS remain open.
   Qualify the remaining desktops and collect builds from live runners.
   The IDE build view, wizard,
   launch configurations and preview still need implementation.

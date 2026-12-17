@@ -882,6 +882,66 @@ that change appearance. [Widget expansion plan](widget-expansion-plan.md)
   cache bytes on the same fixtures. Record which fixture demonstrates each
   supported-feature matrix row. [PDF engine plan](pdf-engine-plan.md)
 
+### Linux guest application job
+
+2026-12-17, Linux x64 working tree based on `6738b309`. Temurin
+25.0.5.1+2, Gradle 9.9.3 and the existing Reims 11.1.90 private ABI 1
+libraries. [Agent decision](snapshot/adr/0818-a-guest-build-uses-a-private-agent-channel.md) ·
+[Reproduction](../native/guest-engine/probe/README.md#run-an-offline-linux-application-job)
+
+- Set `probe=native/guest-engine/probe`. Ran
+  `"$probe/run.sh" "$build" "$bios" "$virt"` with Temurin and
+  GraalVM Community 25.4.4.1.1. The workspace tests covered UTF names,
+  executable bits, nested sources called `build`, links, path escapes,
+  duplicate entries, lengths, truncation and checksum failure. A separate
+  JVM checked the agent handshake, invalid log framing, Wrapper arguments,
+  cancellation, exit status and incomplete output. PC and ARM worker
+  startup, restart, concurrency and cancellation passed under TCG.
+- With a private Gradle home and read-only dependency cache, ran
+  `./gradlew --offline --max-workers=2 -Pgoldberry.skipNative=true
+  :native:gradle-plugin:jar :native:weaver:jar :core:jar
+  :tooling:bom:generatePomFileForMavenPublication :native:gradle-plugin:test --rerun`.
+  The sandbox blocked Gradle's local lock socket. The offline run with
+  loopback available passed 230 tests. The 17 skips require published
+  fixture inputs, installer tools or the optional native counter check.
+- Repackaged with `"$probe/package.sh" "$build" "$bios" "$virt" "$image"`
+  from the existing three libraries and firmware. The jpackage warning
+  about JDK modules also appeared in the earlier worker rehearsal.
+  `"$probe/verify.sh" "$app" tcg` passed. The two Python suites
+  (`python3 -B -m unittest discover -s native/guest-engine` and the same
+  command with `-s native/guest-engine/probe/macos`) passed 21 and 43 tests.
+- Used `apt-get download linux-image-7.0.0-48-generic=7.0.0-48.48`
+  and `dpkg-deb -x` in a temporary directory. The kernel SHA-256 was
+  `f913bd9c704ac8a5fc7f06603d8edc5f93714e9ebadade2a846c4cb0beb410a3`.
+  Used the host's `qemu-system-data` Linux boot ROMs, static BusyBox,
+  JDK and Wrapper distribution. Ran the linked `linux/fixture.sh`,
+  `linux/image.sh` and packaged `linux-job` sequence. A short virtio
+  read exposed a failed seek in the buffering layer. Reporting zero
+  immediately available bytes keeps the agent on blocking reads.
+- The non-root agent received the workspace over virtio, ran the offline
+  Wrapper and completed `:app:compileJava`, `:app:weaveCatalog`, `:app:jar`,
+  `:app:stageGuest` and `:app:guestCheck`. The counter printed
+  `Goldberry counter = 1`. The VM powered off and the coordinator
+  published `app.jar`, `goldberry-core.jar` and `report.txt`. The returned
+  core JAR matched the host input byte for byte. Copied the three files
+  to a directory with a space in its name. Ran `java -jar application/app.jar`
+  there and saw the same counter output.
+- Repeated the packaged boot with separate stand-in Wrappers. Exit 17
+  preserved stderr and the status. Sending TERM to the supervisor during
+  a sleeping job exposed an attempt to remove a running shutdown hook.
+  After the fix both sides reported cancellation, the guest powered off
+  and the launcher exited 143. Neither failed job published a result.
+- Ran `./gradlew --offline --max-workers=2 -Pgoldberry.skipNative=true
+  checkLicenses checkMarkdown`, `bash -n` for each probe script and
+  `git diff --check`. All passed.
+
+**Open.** The fixture uses one explicitly staged project and disposable
+RAM filesystem. Qualify a reusable image with a pinned GraalVM, native
+tests, FFM dependencies and a relocated native application. Check
+general workspace selection, recursive dispatch prevention, Gradle
+cancellation and cache reuse before exposing managed execution tasks.
+No other guest or accelerator is qualified by this check.
+
 ### Guest worker control
 
 2026-12-16, Linux x64 working tree based on `7eba5869`. Temurin
@@ -930,8 +990,8 @@ that change appearance. [Widget expansion plan](widget-expansion-plan.md)
 
 **Open.** Run the signed build under Apple Silicon HVF. No public toolkit
 ABI or classifier changed. The private ABI still needs a Mac build.
-Extend the test payload protocol to OS guest management and verify a
-separate agent and application job before enabling Gradle execution.
+The [Linux application job](#linux-guest-application-job) exercises the
+separate agent. Public Gradle execution remains open.
 
 ### macOS second boot under TCG
 

@@ -45,6 +45,8 @@ final class EngineWorkerTest {
         profiles();
         ambrosia();
         WorkerSessionTest.check();
+        WorkspaceTest.run();
+        BuildSessionTest.check();
         System.out.println("C argv, return, exit and profile checks passed");
         if (args.length != 0) {
             var checks = checks(EngineWorker.class);

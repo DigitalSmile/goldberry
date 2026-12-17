@@ -1,0 +1,47 @@
+buildscript {
+    dependencies { classpath files('../plugin.jar') }
+}
+
+apply plugin: 'application'
+apply plugin: 'dev.goldberry.application'
+
+repositories {
+    maven {
+        url = uri('../repo')
+        metadataSources {
+            mavenPom()
+            ignoreGradleMetadataRedirection()
+            artifact()
+        }
+    }
+}
+
+dependencies { implementation 'dev.goldberry:goldberry-core' }
+application { mainClass = 'dev.goldberry.counter.Counter' }
+
+jar {
+    manifest.attributes('Main-Class': application.mainClass.get(), 'Class-Path': 'goldberry-core.jar')
+}
+
+def result = layout.buildDirectory.dir('guest-result')
+tasks.register('stageGuest', Sync) {
+    into result
+    from jar
+    from(configurations.runtimeClasspath) { rename 'goldberry-core-.*[.]jar', 'goldberry-core.jar' }
+}
+
+tasks.register('guestCheck', JavaExec) {
+    dependsOn 'stageGuest'
+    classpath = files(result.map { it.file('app.jar') })
+    def job = providers.gradleProperty('goldberry.job')
+    def guest = providers.gradleProperty('goldberry.guest')
+    doFirst {
+        assert guest.get() == 'true' && job.get() == 'linux-probe'
+        assert System.getProperty('os.name') == 'Linux'
+        assert System.getProperty('os.arch') == 'amd64'
+        assert Runtime.version().feature() == 25
+    }
+    doLast {
+        result.get().file('report.txt').asFile.text = "${job.get()} linux-x64 :app:guestCheck passed\n"
+    }
+}

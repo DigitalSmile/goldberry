@@ -10,6 +10,21 @@ covers the Linux static link, Windows cache isolation and local consumers.
 
 ## Managed guest builds
 
+### 2026-12-17 · Offline Linux application job
+
+- [x] **P2-05, P2-07 and P2-08, private fixture.** Boot Linux x64
+  under TCG and check the Java agent on a dedicated virtio port.
+  Transfer a curated multi-project workspace to the disposable guest.
+  Run the project's Wrapper, weave and smoke-test a Goldberry JVM counter
+  and return two JARs and a report after a clean shutdown.
+  [Agent decision](snapshot/adr/0818-a-guest-build-uses-a-private-agent-channel.md) ·
+  [Verification](verification.md#linux-guest-application-job)
+- [ ] **P3-01–07.** Provision a reusable Linux toolchain with GraalVM
+  and native prerequisites. Run the native test, application and FFM
+  dependency fixture. Check reuse after a source edit. General workspace
+  selection, guest context, recursion prevention and public execution
+  tasks remain open. [First milestone](gradle-plugin-building-plan.md#191-first-useful-internal-milestone)
+
 ### 2026-12-16 · Worker control and macOS observation
 
 - [x] **P1-03, private adapter.** Check the ABI version and the compiled
@@ -24,9 +39,7 @@ covers the Linux static link, Windows cache isolation and local consumers.
   and loginwindow. The fallback display still showed the boot bar.
   Confirm Setup Assistant on an interactive display, then qualify
   account and agent setup. [Evidence](verification.md#macos-second-boot-under-tcg)
-- [ ] Extend the coordinator to an OS guest and agent. Materialize a
-  Linux x64 workspace and run the application Wrapper. The test payloads
-  cannot run Gradle. [First milestone](gradle-plugin-building-plan.md#191-first-useful-internal-milestone)
+- [x] Run a project Wrapper in a separate [Linux OS guest](verification.md#linux-guest-application-job).
 
 ### 2026-12-16 · Phase 0 planning
 

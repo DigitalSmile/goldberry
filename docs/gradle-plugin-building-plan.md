@@ -8,7 +8,9 @@ the [Gradle plugin plan](gradle-plugin-plan.md). Track implementation in
 The [doctor](snapshot/goldberry-gradle-plugin.md#check-a-managed-guest-plan)
 checks guest declarations and candidate archive pins. The
 [compiler rehearsal and engine probe](verification.md#managed-guest-toolchain-and-engine)
-run independently. The managed build API, worker packages and platform
+run independently. A [Linux application rehearsal](verification.md#linux-guest-application-job)
+now runs one offline JVM fixture inside the packaged worker.
+The managed build API, worker packages and platform
 matrix below remain proposals.
 
 **Purpose:** build, test and package applications written with Goldberry on the developer's machine, using managed guest environments and an FFM-integrated VM runtime.
@@ -661,8 +663,9 @@ thread safety, lifetime, queue and recovery rules.
 The [GBW/1 probe](../native/guest-engine/probe/README.md#control-one-test-guest)
 checks capabilities, start, readiness, liveness, graceful stop, cancellation,
 failure and exit for fixed payloads. It carries the job ID, sequence
-number, protocol version and native ABI version. OS lifecycle management,
-build progress and guest agent messages remain open.
+number, protocol version and native ABI version. The
+[Linux application job](verification.md#linux-guest-application-job) uses
+a separate agent protocol. General OS lifecycle and build progress remain open.
 
 Use structured failures such as:
 
@@ -879,6 +882,11 @@ The guest agent owns:
 Keep shell execution explicit for declared setup scripts. Normal build commands should not be assembled through unquoted shell interpolation.
 
 ### 10.2 Transport
+
+The [Linux probe](../native/guest-engine/probe/README.md#run-an-offline-linux-application-job)
+uses a private virtio serial port with a per-boot identifier and a single
+ordered job. It needs no guest network. Additional OS drivers and reusable
+sessions remain unqualified. [Agent decision](snapshot/adr/0818-a-guest-build-uses-a-private-agent-channel.md)
 
 Use a local, job-scoped transport that works with all profiles. A forwarded local TCP channel is an initial implementation candidate; virtio/vsock can be a later backend optimization.
 

@@ -86,9 +86,11 @@ capabilities and [Verification](verification.md) for outstanding checks.
   Confirm the first reset and Data volume finalization under HVF.
   Qualify a display and input path, then confirm Setup Assistant and
   guided account setup. [Second-boot evidence](verification.md#macos-second-boot-under-tcg)
-  Extend the [test worker](verification.md#guest-worker-control) to an OS
-  guest. Run the project Wrapper, native test and application inside
-  a Linux x64 guest. Validate the selected launcher and retain the user's
+  Extend the [Linux JVM job](verification.md#linux-guest-application-job)
+  to a reusable GraalVM image, a native test and a packaged native
+  application with a custom runtime library. Generalize input selection,
+  validate the guest context and prevent recursive builds before enabling
+  public execution tasks. Validate the selected launcher and retain the user's
   settings. Windows TPM and binary inspection choices remain open.
   [Plan](gradle-plugin-building-plan.md#17-implementation-roadmap-and-work-packages) ·
   [Progress](gradle-plugin-progress.md#managed-guest-builds) ·
@@ -116,6 +118,11 @@ integration is on hold.
 [ADR-0440](../book/src/adr/0440-the-accessibility-bridge-is-on-hold-and-the-semantics-tree-stays.md)
 
 ## Answered
+
+- **Linux guest agent and workspace.** Run the project's Wrapper inside
+  an offline Linux x64 guest, exercise a Goldberry JVM counter and return
+  its application directory and smoke report.
+  [Verification](verification.md#linux-guest-application-job)
 
 - **Snapshot on one Mac.** The shared job passed and uploaded all four
   Apple Silicon artifacts in Snapshot 140, attempt 3.

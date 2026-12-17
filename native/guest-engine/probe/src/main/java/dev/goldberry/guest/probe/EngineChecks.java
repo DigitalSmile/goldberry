@@ -1,16 +1,25 @@
 package dev.goldberry.guest.probe;
 
+import java.io.EOFException;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.io.Writer;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
 import dev.goldberry.guest.probe.ambrosia.Ambrosia;
+import dev.goldberry.guest.probe.protocol.BuildSession;
 import dev.goldberry.guest.probe.protocol.WorkerSession;
 
 /// Exercises the disposable process boundary. The parent never loads an engine.
@@ -52,6 +61,29 @@ record EngineChecks(List<String> launcher) {
         var session = new WorkerSession(job, System.out);
         var engine = builder("engine", profile).start();
         return session.run(engine, System.in, System.err);
+    }
+
+    void linuxJob() throws IOException, InterruptedException {
+        var job = new BuildSession(UUID.randomUUID());
+        var incoming = Path.of("incoming");
+        var result = Path.of("result");
+        if (Files.exists(result, LinkOption.NOFOLLOW_LINKS)) {
+            throw new IOException("Use a new Linux job directory");
+        }
+        try (var log = Files.newOutputStream(Path.of("gradle.log"), StandardOpenOption.CREATE_NEW);
+                var worker = start(Duration.ofMinutes(30), false, "linux-engine", job.boot().toString())) {
+            int status = job.exchange(worker.process(), Path.of("workspace"), incoming, log);
+            worker.expectExit(0);
+            if (status != 0) {
+                throw new IOException("Guest Wrapper exited with status " + status + ". See gradle.log.");
+            }
+            Files.move(incoming, result, StandardCopyOption.ATOMIC_MOVE);
+            System.out.println("Linux guest powered off. Collected the application and report in result/.");
+        } catch (CancellationException cancelled) {
+            System.err.println(cancelled.getMessage());
+        } catch (EOFException failure) {
+            throw new IOException("Linux agent disconnected. See console.log and gradle.log.", failure);
+        }
     }
 
     void ambrosia(Ambrosia profile) throws IOException, InterruptedException {

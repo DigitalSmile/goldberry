@@ -227,6 +227,8 @@ guest build. It runs offline, reads the project Wrapper declaration and
 reports the application task path, requested GraalVM release, CPU emulation
 policy and runtime libraries for each selected target. It does not create
 images, launch virtual machines, compile the app or resolve artifacts.
+You can run the check without QEMU or Python. The application and its
+distribution have no dependency on a VM worker.
 
 **Groovy and Kotlin**
 

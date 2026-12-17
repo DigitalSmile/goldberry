@@ -1,8 +1,32 @@
 # Shared QEMU feasibility build
 
 This maintainer experiment builds private QEMU system and image libraries
-for the [isolated JDK 25 probe](probe/README.md). The application plugin
-does not fetch, load or distribute these libraries.
+for the [isolated JDK 25 probe](probe/README.md). The
+[Linux job](probe/README.md#run-an-offline-linux-application-job) uses
+a Java agent inside a disposable VM to build a small application.
+
+## Who runs the engine
+
+Application developers can currently [check a guest plan](../gradle-plugin/README.md#check-a-guest-plan)
+with `goldberryDoctor`. The plugin does not download or launch this probe.
+Ordinary host tasks and the installed desktop application run independently
+of the engine.
+
+The [planned workflow](../../docs/gradle-plugin-building-plan.md#5-gradle-task-model-and-execution-lifecycle)
+starts with a target-specific Gradle task. The plugin will acquire a
+verified runtime for the build host, prepare or reuse a toolchain image
+and start one isolated worker per VM. The worker loads the shared engine
+with Java FFM. A separate agent in the guest runs the project's Wrapper
+and returns the application and reports. Only the developer doing the
+build needs the runtime and image cache. A desktop user receives the
+application and its runtime dependencies.
+
+Maintainers use Python to prepare pinned source trees, build the restore
+tool, stage the Mac worker and exercise firmware and restore checks.
+QEMU itself uses Python and Meson during compilation. Keep these scripts
+in the toolchain build. Implement job execution and any provisioning steps
+that ship to application developers in the packaged runtime. The Linux
+job needs no Python interpreter on either side of the job channel.
 
 ## Source and patch selection
 

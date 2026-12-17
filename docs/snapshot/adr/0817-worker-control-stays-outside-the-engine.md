@@ -37,7 +37,9 @@ The supervisor can report a crash even when the native entry point never
 returns. Changing the C contract requires a matching worker and a rebuilt
 set of libraries. Serial readiness and compiled features cannot establish
 hardware acceleration, successful OS provisioning or build support.
-Future OS jobs need their own shutdown, disk recovery and agent contracts.
+The [Linux job](0818-a-guest-build-uses-a-private-agent-channel.md)
+has its own agent and shutdown contract. Persistent disks require recovery
+checks.
 
 [Native ABI](../../../native/guest-engine/README.md#private-worker-abi) ·
 [Control records](../../../native/guest-engine/probe/README.md#control-one-test-guest) ·

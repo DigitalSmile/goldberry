@@ -55,7 +55,9 @@ For a project that already uses GraalVM Native Build Tools, see
 [native task ownership](../../docs/snapshot/goldberry-gradle-plugin.md#choose-the-native-task-owner).
 The [compatibility fixture](src/test/fixtures/native-tools/) exercises
 both compilers in separate projects with one Wrapper.
-The [shared engine probe](../guest-engine/README.md) runs independently.
+The [shared engine probe](../guest-engine/README.md#who-runs-the-engine)
+is a separate maintainer check. You can use the plugin without installing
+QEMU, Python or the probe. Your application has no guest engine dependency.
 
 - [Application plugin guide](../../docs/snapshot/goldberry-gradle-plugin.md)
 - [Source](src/main/java/dev/goldberry/gradle/application/)

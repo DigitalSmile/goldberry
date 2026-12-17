@@ -1,9 +1,11 @@
 package dev.goldberry.guest.probe;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.OptionalLong;
 import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 import dev.goldberry.guest.probe.ambrosia.Ambrosia;
@@ -20,6 +22,18 @@ final class EngineWorker {
             throw new IllegalArgumentException("Select tcg or hvf.");
         }
         var command = args[0];
+        if (command.equals("linux-job") && args.length == 1) {
+            packagedChecks().linuxJob();
+            return;
+        }
+        if (command.equals("linux-engine") && args.length == 2) {
+            watchParent();
+            var home = Path.of(System.getProperty("goldberry.engine.home"));
+            var argv = linuxArguments(home, UUID.fromString(args[1]));
+            Files.createFile(Path.of("console.log"));
+            System.exit(SharedEngine.run(home, required("pc-tcg"), argv));
+            return;
+        }
         if (command.equals("session") && args.length == 3) {
             required(args[2]);
             if (!packagedChecks().session(args[1], args[2])) {
@@ -74,10 +88,7 @@ final class EngineWorker {
             System.out.println("ACCELERATOR_UNAVAILABLE");
             return;
         }
-        // Once native code owns stdin, a supervisor crash can otherwise
-        // strand the guest waiting for its serial token.
-        var parent = ProcessHandle.current().parent().orElseThrow();
-        parent.onExit().thenRun(() -> Runtime.getRuntime().halt(1));
+        watchParent();
         var home = Path.of(System.getProperty("goldberry.engine.home"));
         var argv = arguments(profile, home);
         var features = SharedEngine.capabilities(home, argv[0]);
@@ -97,6 +108,22 @@ final class EngineWorker {
             throw new IllegalArgumentException("Expected a worker start request.");
         }
         System.exit(SharedEngine.run(home, required, argv));
+    }
+
+    private static void watchParent() {
+        // A supervisor crash must not strand the guest waiting for input.
+        var parent = ProcessHandle.current().parent().orElseThrow();
+        parent.onExit().thenRun(() -> Runtime.getRuntime().halt(1));
+    }
+
+    static String[] linuxArguments(Path home, UUID boot) {
+        return new String[]{"qemu-system-x86_64", "-L", home.toString(), "-L", ".", "-machine", "pc",
+                "-accel", "tcg,thread=multi", "-cpu", "max", "-smp", "2", "-m", "4096", "-no-reboot",
+                "-nodefaults", "-display", "none", "-nic", "none", "-serial", "file:console.log",
+                "-chardev", "stdio,id=agent,signal=off", "-device", "virtio-serial-pci",
+                "-device", "virtserialport,chardev=agent,name=dev.goldberry.agent",
+                "-kernel", "vmlinuz", "-initrd", "initramfs",
+                "-append", "rootfstype=ramfs console=ttyS0 quiet panic=-1 goldberry.boot=" + boot};
     }
 
     private static void ambrosia(String[] args) throws Throwable {

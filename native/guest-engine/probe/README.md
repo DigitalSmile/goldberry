@@ -25,7 +25,10 @@ native/guest-engine/probe/run.sh
 The fixture checks ABI and capability mismatches, bounded UTF-8 arguments,
 the final null pointer, one-shot entry and both ways of exiting. A synthetic
 worker tests malformed messages, disconnects, a crash, missing serial
-evidence and cancellation. These checks need no engine build.
+evidence and cancellation. The application tests run a separate Java
+agent with a stand-in Wrapper. They check the workspace, boot identity,
+output contract, cancellation, malformed records and Wrapper failures.
+These checks need no engine build.
 
 For the PC test, install NASM and pass the [engine build](../README.md)
 and the matching Reims PC firmware directory.
@@ -156,6 +159,68 @@ terminates the worker. A failure always fails the supervisor, even when
 the child exits with zero. Treat a missing terminal record as a lost
 session. The test has a 60-second hang guard. These commands have no
 access to operating system images, application code or arbitrary arguments.
+
+## Run an offline Linux application job
+
+This private Linux x64 rehearsal boots a disposable OS with a JDK 25
+agent. It builds and runs a JVM counter using the Goldberry application
+plugin. The VM has two emulated CPUs, 4 GiB of RAM and no network device,
+writable host mount or persistent disk. Allow space for a roughly 405 MiB
+uncompressed initramfs. The fixture uses the project's Gradle Wrapper.
+The plugin's public guest API still performs planning only.
+
+Use a trusted Ubuntu x64 host with a standalone JDK 25, static BusyBox,
+GNU cpio, the Ubuntu glibc layout and the repository's cached Wrapper
+distribution. Build the [Linux application image](#package-the-worker)
+first. Supply a readable, trusted x64 kernel with initramfs, devtmpfs,
+8250 console, virtio PCI and virtio console built in. Use the matching PC
+boot ROMs. The example uses the Ubuntu `qemu-system-data` copies.
+Run from the repository root with `JAVA_HOME`, `app` (the absolute
+GoldberryProbe image path) and `kernel` set.
+
+```sh
+probe=native/guest-engine/probe
+./gradlew -Pgoldberry.skipNative=true :native:gradle-plugin:jar :native:weaver:jar \
+    :core:jar :tooling:bom:generatePomFileForMavenPublication
+mkdir -p build/guest-engine
+job=$(mktemp -d "$PWD/build/guest-engine/linux.XXXXXXXX")
+"$probe/linux/fixture.sh" "$job/workspace"
+"$probe/linux/image.sh" "$app/lib/app/agent.jar" "$job/initramfs"
+cp "$kernel" "$job/vmlinuz"
+cp /usr/share/qemu/linuxboot.bin /usr/share/qemu/linuxboot_dma.bin "$job/"
+(cd "$job" && env -i PATH=/usr/bin:/bin HOME="$job" LC_ALL=C.UTF-8 \
+    "$app/bin/GoldberryProbe" linux-job)
+cat "$job/result/report.txt"
+```
+
+Use a fresh private job directory each time. The
+[fixture](linux/fixture.sh) copies only its Wrapper, build scripts, source
+and required local artifacts. Keep credentials, unrelated project files
+and Gradle user state out of this directory. The
+[image recipe](linux/image.sh) copies the selected distribution and its
+completion marker from the Wrapper cache. The agent runs as `build` and
+invokes `:app:guestCheck` offline. Look in `console.log` for boot and
+agent errors and `gradle.log` for the combined Wrapper output. The
+30-minute guard covers boot through shutdown.
+
+The private `GBA/1` port carries a single job. The agent echoes the
+per-boot UUID and target before receiving a workspace. This correlates
+the dedicated pipe with the launched instance. It provides no protection
+against an untrusted kernel or agent. The console uses a separate UART.
+The host sends a fixed task and a directory tree. After the Wrapper starts,
+the agent sends bounded log chunks (16 MiB total), exit status and, on
+success, the result tree. An acknowledgement lets the guest power off.
+Cancellation during the build requests process termination before the
+supervisor discards the VM.
+
+Each tree has a 512 MiB and 16,384-entry limit. Only stable POSIX
+directories and regular files are supported. Transfer preserves the
+owner execute bit, checks SHA-256 and rejects links, unsafe paths and
+duplicate entries. Git and Gradle state directories are excluded.
+The host checks the two JARs and the smoke report, waits for clean poweroff
+and atomically renames `incoming` to `result`. Discard failed jobs and
+partial files. The bundled JDK, distribution and engine are for private
+testing only.
 
 ## Boot Ambrosia
 
