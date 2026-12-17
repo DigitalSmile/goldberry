@@ -31,9 +31,10 @@ decisions.
   [Snapshot 140 and Nightly 95](verification.md#snapshot-140-and-nightly-95)
   led to explicit Perl installation for Windows Media, a second download
   attempt for macOS artifacts and mirror-first resolution for Nightly PIT.
-  The [single Apple Silicon runner](verification.md#apple-silicon-runner-capacity)
-  passed desktop, Media, Vector and HTML together. Hosted checks of
-  the fixes and the
+  [Snapshot 141](verification.md#snapshot-141-on-windows) passed all four
+  Mac checks. Windows Media now rebuilds against the current headers,
+  and guest tests respect reserved Windows filenames. Hosted Windows
+  verification, Nightly PIT and the
   [release rehearsal](verification.md#december-13-ci-and-release-rehearsal)
   remain open.
 - **Desktop performance.** Profile Text screen resizing and verify frame

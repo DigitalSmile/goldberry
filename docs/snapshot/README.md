@@ -319,7 +319,12 @@ records its original fragments and destinations.
 
 55. Move [ADR-0804](adr/0804-macos-verifies-optional-libraries-on-the-build-runner.md)
     into `book/src/adr/` under **Build, testing and release**. Adjust its
-    link to the CI matrix for the published location.
+    link to the CI matrix for the published location. Extend the cache
+    paragraph in [ADR-0553](../../book/src/adr/0553-macos-and-windows-build-and-test-their-library-in-one-gradle-job.md)
+    to cover Windows Media. Keep CMake's Git checkout records with the
+    sources to avoid cloning them again. Regenerate build outputs and
+    header dependencies because MSYS2 can update the toolchain independently
+    of the pinned codec versions.
 
 56. Move [ADR-0805](adr/0805-upload-mappings-end-before-the-copy.md) into
     `book/src/adr/` under **Drawing and GPU**. Link it from ADR-0731 and

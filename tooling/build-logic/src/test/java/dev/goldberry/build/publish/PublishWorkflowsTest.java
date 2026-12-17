@@ -366,6 +366,24 @@ class PublishWorkflowsTest {
     }
 
     @Test
+    void windowsMediaCachesOnlyCheckoutsAndGitMetadata() {
+        var media = Repository.workflow("media.yml");
+        var job = media.substring(media.indexOf("  media-natives:"), media.indexOf("  media-macos:"));
+        assertTrue(job.contains("""
+                if: runner.os == 'Linux'
+                        with:
+                          path: optional/media/.deps/${{ matrix.target }}
+                """));
+        assertTrue(job.contains("""
+                if: runner.os == 'Windows'
+                        with:
+                          path: |
+                            optional/media/.deps/windows-x64/*-src
+                            optional/media/.deps/windows-x64/*/src/*-stamp/*-git*.txt
+                          key: media-sources-windows-x64-"""));
+    }
+
+    @Test
     void windowsMediaInstallsPerlForLibvpx() {
         var media = Repository.workflow("media.yml");
         var setup = media.indexOf("uses: msys2/setup-msys2@");

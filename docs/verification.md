@@ -167,6 +167,44 @@ rewrites class files in place. The Showcase lane also loads the libraries
 and presents 300 frames during a resize in the GraalVM native image.
 [CI diagnostics](testing.md#windows-ci-diagnostics)
 
+### Snapshot 141 on Windows
+
+2026-12-17, [Snapshot 141](https://github.com/DigitalSmile/goldberry/actions/runs/49987102025)
+on `6738b309`. Checked both failure annotations and job logs.
+The [shared Mac](https://github.com/DigitalSmile/goldberry/actions/runs/49987102025/job/154081664423)
+passed desktop, Media, Vector and HTML. The three standalone Mac jobs
+skipped as intended. Windows failures blocked Media classifier tests
+and publication.
+
+- [Windows Media](https://github.com/DigitalSmile/goldberry/actions/runs/49987102025/job/154081664535)
+  passed configure with Perl. It restored [Snapshot 140's cache](https://github.com/DigitalSmile/goldberry/actions/runs/49836667612/job/153558836634)
+  after the UCRT64 headers changed from `r598` to `r777`. Make still
+  required [the removed header](https://github.com/mingw-w64/mingw-w64/commit/a795908f586b82df18835961dc7027a0e5fc599c)
+  `_mingw_secapi.h` for `vpx_decoder.c.o`.
+- Reproduced on Linux x64 with a CMake 4.2.3 external project for libvpx
+  1.17.0 and a simulated header merge. Ran `cmake -S . -B build -G Ninja`
+  and `cmake --build build --target libvpx`. The old build failed with
+  the same missing header. Restored only `*-src` and
+  `*/src/*-stamp/*-git*.txt` with the upstream offline. CMake reused the
+  checkout, regenerated dependencies and installed `libvpx.a`.
+- [Windows desktop](https://github.com/DigitalSmile/goldberry/actions/runs/49987102025/job/154081664748)
+  failed two `GuestDoctorTest` fixtures that tried to create
+  [a reserved device name](https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file),
+  `aux.img.trimmed`. Both tests still run on Windows. The doctor reports
+  the missing file there. Other hosts also check a complete image.
+- `actionlint .github/workflows/*.yml` passed with 1.7.12. The new cache
+  test failed against the original workflow.
+- In an isolated checkout with Temurin 25.0.5.1 and Gradle 9.9.3, ran
+  `./gradlew --offline -Pgoldberry.skipNative=true :build-logic:test
+  :native:gradle-plugin:test :native:gradle-plugin:check --continue`.
+  All 496 build-logic tests and 230 plugin tests passed, including all
+  six guest doctor cases. The 17 skips cover publication fixtures,
+  release archives and platform installers. `checkLicenses checkMarkdown`
+  passed with the same settings.
+
+**Open.** Confirm both jobs on hosted Windows and repeat Windows Media
+with a warm source cache. Check the three Media classifier jobs.
+
 ### Snapshot 140 and Nightly 95
 
 2026-12-17, Linux x64. Inspected job logs and public check annotations.
@@ -220,8 +258,9 @@ The local changes follow `a8e3ac55`. The hosted runs below used earlier commits.
   21 and 43 tests. `probe/run.sh` and the packaged TCG worker passed the
   native fixture, payloads and blank-media firmware check.
 
-**Open.** Confirm the new Windows and Mac steps on hosted runners,
-the static archive rehearsal and the full Nightly mutation sweep.
+**Open.** Confirm the static archive rehearsal and the full Nightly
+mutation sweep. [Snapshot 141](#snapshot-141-on-windows) exercised the
+new Windows and Mac steps.
 
 ### Apple Silicon runner capacity
 

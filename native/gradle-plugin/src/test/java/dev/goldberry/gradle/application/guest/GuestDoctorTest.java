@@ -34,14 +34,12 @@ class GuestDoctorTest {
     void checksOnlyNonemptyVmFilesInTheSpecifiedDirectory(@TempDir Path root) throws IOException {
         var image = Files.createDirectory(root.resolve("private image"));
         Files.createFile(image.resolve("disk.img"));
-        Files.createDirectory(image.resolve("aux.img.trimmed"));
+        Files.createDirectory(image.resolve("machine-identifier.bin"));
         Files.writeString(image.resolve("config.cpio"), "bundle");
         assertEquals(List.of("disk.img", "aux.img.trimmed", "machine-identifier.bin"),
                 MacosImage.missing(root, image.toString()));
         var all = List.of("disk.img", "aux.img.trimmed", "config.cpio", "machine-identifier.bin");
-        for (var file : all) {
-            Files.writeString(root.resolve(file), "local");
-        }
+        Files.writeString(root.resolve("disk.img"), "local");
         assertEquals(all, MacosImage.missing(root, "  "));
         assertEquals(all, MacosImage.missing(root, "invalid\0path"));
         assertEquals(all, MacosImage.missing(root, "absent"));
@@ -72,8 +70,11 @@ class GuestDoctorTest {
         assertTrue(absent.contains("downloads nothing and creates no VM"));
 
         var image = Files.createDirectory(root.resolve("private image"));
-        for (var name : List.of("disk.img", "aux.img.trimmed", "machine-identifier.bin")) {
-            Files.writeString(image.resolve(name), "local");
+        Files.writeString(image.resolve("disk.img"), "local");
+        Files.writeString(image.resolve("machine-identifier.bin"), "local");
+        // Windows reserves AUX even when the name has extensions.
+        if (!OS.WINDOWS.isCurrentOs()) {
+            Files.writeString(image.resolve("aux.img.trimmed"), "local");
         }
         runner.withArguments("--offline", "--configuration-cache", "-Pgoldberry.macos.image=private image", DOCTOR, mac);
         var incomplete = runner.build().getOutput();
@@ -82,12 +83,18 @@ class GuestDoctorTest {
         assertTrue(incomplete.contains("including for testing"));
         assertFalse(Files.exists(image.resolve("config.cpio")));
         Files.writeString(image.resolve("config.cpio"), "bundle");
-        var present = runner.build().getOutput();
-        assertTrue(present.contains("Reusing configuration cache"), () -> present);
-        assertTrue(present.contains("Prebuilt macOS VM files found."));
-        assertTrue(present.contains("Planning only."));
-        assertFalse(present.contains("personalization"));
-        assertFalse(present.contains("private image"));
+        var updated = runner.build().getOutput();
+        assertTrue(updated.contains("Reusing configuration cache"), () -> updated);
+        assertFalse(updated.contains("config.cpio"));
+        if (OS.WINDOWS.isCurrentOs()) {
+            assertTrue(updated.contains("Incomplete prebuilt macOS VM"));
+            assertTrue(updated.contains("aux.img.trimmed"));
+        } else {
+            assertTrue(updated.contains("Prebuilt macOS VM files found."));
+            assertFalse(updated.contains("personalization"));
+        }
+        assertTrue(updated.contains("Planning only."));
+        assertFalse(updated.contains("private image"));
         assertEquals("local", Files.readString(image.resolve("disk.img")));
     }
 

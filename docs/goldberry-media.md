@@ -52,7 +52,10 @@ Perl and diffutils and disables encoders, tools, examples and tests.
 Linux targets build in the manylinux_2_28 container. Windows uses
 MinGW-w64 from MSYS2's UCRT64, links the runtime statically and names
 exports in a `.def` file. Install the MSYS2 `perl` package in the same
-shell environment that runs configure.
+shell environment that runs configure. Windows CI keeps the upstream
+checkouts and CMake's Git download records. It rebuilds the codecs against
+the installed UCRT64 headers because libvpx records their absolute paths
+in its Make dependencies. [Cache verification](verification.md#snapshot-141-on-windows)
 
 Codec policy: royalty-free or patent-expired only. **Not built, by decision:** H.264, HEVC, AAC, AC-3/E-AC-3, MPEG-2/4. A file in one of them opens and plays through a system decoder provider (§5) where the system has one, or an application's; with neither, the Engine reports `UNSUPPORTED_CODEC` naming the codec.
 

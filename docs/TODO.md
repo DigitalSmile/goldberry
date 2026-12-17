@@ -77,10 +77,9 @@ capabilities and [Verification](verification.md) for outstanding checks.
 
 ## Build, artifacts and release
 
-- **Hosted CI verification.** Confirm Windows Media and the macOS artifact
-  handoff on the next Snapshot, the four Mac artifacts in a static archive
-  rehearsal and PIT resolution on Nightly.
-  [Verification](verification.md#snapshot-140-and-nightly-95)
+- **Hosted CI verification.** Confirm [Windows Media and the guest tests](verification.md#snapshot-141-on-windows)
+  on Snapshot, including a Windows source cache hit. Verify the four Mac
+  artifacts in a static archive rehearsal and [PIT resolution on Nightly](verification.md#snapshot-140-and-nightly-95).
 - **Managed guest builds.** Run the [packaged probe](../native/guest-engine/probe/README.md#run-the-packaged-worker)
   on an HVF-capable Apple Silicon Mac. Verify the signed launcher and
   [boot a prepared macOS VM](../native/guest-engine/probe/README.md#boot-a-prepared-vm).
@@ -121,6 +120,10 @@ integration is on hold.
 - **Snapshot on one Mac.** The shared job passed and uploaded all four
   Apple Silicon artifacts in Snapshot 140, attempt 3.
   [Verification](verification.md#snapshot-140-and-nightly-95)
+
+- **Snapshot artifact handoff.** All three optional libraries passed on
+  the shared Mac. Windows libvpx passed the Perl configure step.
+  [Snapshot 141](verification.md#snapshot-141-on-windows)
 
 - **Private worker control.** Check the native ABI and capabilities,
   exercise controlled boot and shutdown, cancel one guest and verify its
