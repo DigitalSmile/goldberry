@@ -418,11 +418,32 @@ class PublishWorkflowsTest {
     @Test
     @DisplayName("exactly one workflow publishes to Maven Central")
     void oneCentralPublisher() {
-        for (var name : new String[]{"linux.yml", "macos.yml", "windows.yml", "showcase.yml",
+        for (var name : new String[]{"linux.yml", "macos.yml", "windows.yml", "showcase.yml", "guest-engine-release.yml",
                 "snapshot.yml", "release.yml", "nightly.yml", "benchmarks.yml", "codeql.yml", "qodana.yml"}) {
             assertFalse(Repository.workflow(name).contains("publishToMavenCentral"),
                     name + " publishes to Central; only publish.yml may");
         }
+    }
+
+    @Test
+    @DisplayName("only a matching engine tag can open a separate draft after assembly")
+    void guestEngineReleaseIsIndependent() {
+        var workflow = Repository.workflow("guest-engine-release.yml");
+        var draft = workflow.substring(workflow.indexOf("\n  draft:"));
+        assertAll(
+                () -> assertTrue(Repository.workflow("release.yml").contains("tags: ['v*']")),
+                () -> assertTrue(workflow.contains("tags: ['guest-engine-*']")),
+                () -> assertTrue(workflow.contains("workflow_dispatch:")),
+                () -> assertTrue(workflow.contains("release/tag.sh \"$GITHUB_REF_NAME\"")),
+                () -> assertFalse(workflow.contains("publish.yml")),
+                () -> assertFalse(workflow.contains("gradle.properties")),
+                () -> assertEquals(1, workflow.lines().filter(line -> line.contains("contents: write")).count()),
+                () -> assertTrue(draft.contains("contents: write")),
+                () -> assertTrue(draft.contains("needs: [candidate, assemble]")),
+                () -> assertTrue(draft.contains("github.event_name == 'push' && startsWith(github.ref, 'refs/tags/guest-engine-')")),
+                () -> assertTrue(draft.contains("sha256sum --check --strict SHA256SUMS")),
+                () -> assertTrue(draft.contains("gh release create \"$TAG\" --draft --verify-tag --latest=false")),
+                () -> assertFalse(draft.contains("--clobber")));
     }
 
     @Test

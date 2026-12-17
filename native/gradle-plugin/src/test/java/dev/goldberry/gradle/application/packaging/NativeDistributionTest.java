@@ -74,6 +74,31 @@ class NativeDistributionTest {
     }
 
     @Test
+    void runsFromTheDistributionAndRestagesApplicationLibrariesWithoutRelinking() throws IOException {
+        application("gradle");
+        Files.writeString(project.resolve("build.gradle"), """
+                goldberry.nativeLibraries {
+                    runtime('codec') {
+                        variants { linuxX64 { from('codec'); entryFile = 'libcodec.so' } }
+                    }
+                }
+                """, APPEND);
+        var library = Files.createDirectory(project.resolve("codec")).resolve("libcodec.so");
+        Files.writeString(library, "initial");
+        var runner = runner("nativeRun");
+        var dist = project.resolve("build/native/nativeDistribution/linux-x64");
+        var first = runner.build();
+        assertEquals(SUCCESS, first.task(":nativeDistribution").getOutcome());
+        assertEquals("goldberry-native-libraries\t1\tlinux-x64\ncodec\tlibcodec.so\n",
+                Files.readString(dist.resolve("goldberry-native-libraries.tsv")));
+        Files.writeString(library, "replacement");
+        var refreshed = runner.build();
+        assertTrue(refreshed.getOutput().contains("Reusing configuration cache"), refreshed::getOutput);
+        assertEquals(UP_TO_DATE, refreshed.task(":nativeCompile").getOutcome());
+        assertEquals("replacement", Files.readString(dist.resolve("libcodec.so")));
+    }
+
+    @Test
     void keepsParallelProjectsAndTheirSummariesSeparate() throws IOException {
         Files.writeString(project.resolve("settings.gradle"), "include 'alpha', 'beta'");
         Files.writeString(project.resolve("build.gradle"), """

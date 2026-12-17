@@ -13,7 +13,7 @@ import dev.goldberry.gradle.application.guest.model.GuestProfile;
 import dev.goldberry.gradle.application.guest.model.GuestTarget;
 import dev.goldberry.gradle.weave.GoldberryWeaveExtension;
 
-/// Registers application-only diagnostics. Only selected task providers read guest declarations.
+/// Registers application-only guest tasks. Only selected task providers read guest declarations.
 public final class GuestTasks {
     private static final String DOCTOR = "goldberryDoctor";
 
@@ -42,6 +42,17 @@ public final class GuestTasks {
         var path = project.getPath();
         var directory = project.getLayout().getProjectDirectory();
         var root = project.getLayout().getSettingsDirectory();
+        tasks.register("goldberryResolveGuestEngine", ResolveGuestEngine.class, task -> {
+            task.setGroup("distribution");
+            task.setDescription("Installs and verifies the managed guest engine for the current host.");
+            task.getHostClassifier().set(host);
+            var gradle = project.getGradle();
+            task.getCache().fileValue(gradle.getGradleUserHomeDir().toPath()
+                    .resolve("caches/goldberry/guest-engines").toFile());
+            task.getOffline().set(gradle.getStartParameter().isOffline());
+            task.getArchive().set(directory.file(providers.gradleProperty("goldberry.guestEngine.archive")));
+            task.getSha256().set(providers.gradleProperty("goldberry.guestEngine.sha256"));
+        });
         for (var target : GuestTarget.values()) {
             tasks.register(DOCTOR + target.taskSuffix(), GuestDoctor.class, task -> {
                 task.setGroup("verification");

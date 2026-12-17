@@ -55,6 +55,10 @@ decisions.
   The [Plugin Portal rehearsal](verification.md#gradle-plugin-portal-rehearsal)
   stages the application marker with the Central JARs. Portal validation
   and first publication await a public release and publisher credentials.
+  The [guest engine workflow](releasing.md#guest-engine-releases) uses
+  separate `guest-engine-*` tags. The plugin can verify and cache a local
+  host archive. [Release checks](verification.md#guest-engine-releases)
+  and published plugin pins are pending.
   [Managed guest planning](gradle-plugin-progress.md#managed-guest-builds)
   checks target selection, Wrapper inputs and runtime library declarations
   with [`goldberryDoctor`](verification.md#managed-guest-planning).
@@ -64,6 +68,17 @@ decisions.
   [packaged FFM probe](verification.md#guest-worker-control) checks a
   versioned native ABI and can start, query, stop and cancel minimal
   x86 and AArch64 guests independently on Linux x64. The
+  [Linux job](verification.md#linux-guest-application-job) runs an offline
+  multi-project build in a disposable Linux x64 VM. Its Java agent runs
+  the project's Wrapper and returns a smoke-tested JVM counter and report.
+  The [native counter](verification.md#linux-native-guest-counter) built
+  twice with the same GraalVM and GCC image. Both executables ran with
+  their two libraries in a clean guest. A [NoCloud installer](verification.md#linux-x64-cloud-image)
+  now prepares a reusable Linux x64 disk from a pinned Ubuntu base and
+  trusted local tools. The [local library descriptor](verification.md#native-library-descriptors)
+  lets the JVM and a moved native executable resolve the same logical
+  name. Guest jobs use the private worker. Public guest execution tasks
+  remain open. The
   [VMApple check](verification.md#macos-first-boot-under-tcg) booted
   macOS 27.3 (26C62) under software emulation on Linux x64. The guest
   reset and the restore tool finalized the Data volume on a copy of the
@@ -72,7 +87,7 @@ decisions.
   WindowServer and loginwindow started. The captured display showed
   only the boot progress bar. The doctor warns when a prebuilt image
   is missing. The signed Apple Silicon worker, interactive setup,
-  provisioning and application builds inside a VM remain open.
+  macOS provisioning and application builds on macOS remain open.
   Qualify the remaining desktops and collect builds from live runners.
   The IDE build view, wizard,
   launch configurations and preview still need implementation.

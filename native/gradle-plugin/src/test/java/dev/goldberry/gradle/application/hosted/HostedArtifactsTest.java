@@ -19,7 +19,6 @@ import java.security.NoSuchAlgorithmException;
 import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
@@ -34,6 +33,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import dev.goldberry.gradle.application.archive.ArchiveFiles;
+import dev.goldberry.gradle.application.archive.TestTar;
 import dev.goldberry.gradle.application.progress.BuildProgress;
 
 class HostedArtifactsTest {
@@ -233,7 +233,7 @@ class HostedArtifactsTest {
     void acceptsWorkerTarRecordPadding(int size, @TempDir Path directory) throws IOException {
         var binary = Arrays.copyOf(BINARY, size);
         binary[size - 1] = 42;
-        var minimal = tar("app", 0755, '0', binary);
+        var minimal = TestTar.archive("app", 0755, '0', binary);
         // Python tarfile rounds the archive up to a 10 KiB record after the two end blocks.
         var payload = Arrays.copyOf(minimal, (minimal.length + 10_239) / 10_240 * 10_240);
         var archive = workerZip(directory, manifest("linux-x64", "app", REVISION, "passed"), "payload.tar", payload);
@@ -247,6 +247,10 @@ class HostedArtifactsTest {
     void rejectsMissingPartialExcessOrNonzeroTarEndBlocks(@TempDir Path directory) throws IOException {
         var payload = tar("app", 0755, '0');
         var path = directory.resolve("payload.tar");
+        var padding = payload.clone();
+        padding[512 + BINARY.length] = 1;
+        Files.write(path, padding);
+        assertThrows(IOException.class, () -> WorkerTar.verify(path, "app", null));
         for (var delta : new int[] {-512, 1, 20 * 512}) {
             Files.write(path, Arrays.copyOf(payload, payload.length + delta));
             assertThrows(IOException.class, () -> WorkerTar.verify(path, "app", null));
@@ -396,28 +400,6 @@ class HostedArtifactsTest {
     }
 
     private static byte[] tar(String name, int mode, char type) {
-        return tar(name, mode, type, BINARY);
-    }
-
-    private static byte[] tar(String name, int mode, char type, byte[] binary) {
-        var bytes = new byte[(3 + (binary.length + 511) / 512) * 512];
-        put(bytes, 0, name);
-        put(bytes, 100, String.format(Locale.ROOT, "%07o", mode));
-        put(bytes, 124, String.format(Locale.ROOT, "%011o", binary.length));
-        bytes[156] = (byte) type;
-        put(bytes, 257, "ustar\0" + "00");
-        Arrays.fill(bytes, 148, 156, (byte) ' ');
-        var checksum = 0;
-        for (var index = 0; index < 512; index++) {
-            checksum += Byte.toUnsignedInt(bytes[index]);
-        }
-        put(bytes, 148, String.format(Locale.ROOT, "%06o\0 ", checksum));
-        System.arraycopy(binary, 0, bytes, 512, binary.length);
-        return bytes;
-    }
-
-    private static void put(byte[] archive, int offset, String contents) {
-        var text = contents.getBytes(StandardCharsets.UTF_8);
-        System.arraycopy(text, 0, archive, offset, text.length);
+        return TestTar.archive(name, mode, type, BINARY);
     }
 }

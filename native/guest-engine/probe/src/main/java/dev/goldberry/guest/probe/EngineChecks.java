@@ -1,16 +1,26 @@
 package dev.goldberry.guest.probe;
 
+import java.io.EOFException;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.io.Writer;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
 import dev.goldberry.guest.probe.ambrosia.Ambrosia;
+import dev.goldberry.guest.probe.protocol.BuildSession;
+import dev.goldberry.guest.probe.protocol.LinuxJob;
 import dev.goldberry.guest.probe.protocol.WorkerSession;
 
 /// Exercises the disposable process boundary. The parent never loads an engine.
@@ -52,6 +62,45 @@ record EngineChecks(List<String> launcher) {
         var session = new WorkerSession(job, System.out);
         var engine = builder("engine", profile).start();
         return session.run(engine, System.in, System.err);
+    }
+
+    void installLinux(Path staging) throws IOException, InterruptedException {
+        try (var tool = startIn(staging, Duration.ofMinutes(1), false, "linux-disk")) {
+            tool.expectExit(0);
+        }
+        try (var worker = startIn(staging, Duration.ofMinutes(15), false, "linux-install")) {
+            var reply = worker.process().getInputStream().readNBytes(6);
+            worker.expectExit(0);
+            if (!new String(reply, StandardCharsets.US_ASCII).equals("READY\n")) {
+                throw new IOException("Linux provisioning failed. See " + staging.resolve("console.log"));
+            }
+        }
+    }
+
+    void linuxJob(LinuxJob job, List<String> image) throws IOException, InterruptedException {
+        var session = new BuildSession(UUID.randomUUID());
+        var timeout = Duration.ofMinutes(job == LinuxJob.NATIVE ? 90 : 30);
+        var command = new ArrayList<>(List.of("linux-engine", session.boot().toString(), job.name()));
+        command.addAll(image);
+        var incoming = Path.of("incoming");
+        var result = Path.of("result");
+        if (Files.exists(result, LinkOption.NOFOLLOW_LINKS)) {
+            throw new IOException("Use a new Linux job directory");
+        }
+        try (var log = Files.newOutputStream(Path.of("gradle.log"), StandardOpenOption.CREATE_NEW);
+                var worker = start(timeout, false, command.toArray(String[]::new))) {
+            int status = session.exchange(worker.process(), job, Path.of("workspace"), incoming, log);
+            worker.expectExit(0);
+            if (status != 0) {
+                throw new IOException("Guest Wrapper exited with status " + status + ". See gradle.log.");
+            }
+            Files.move(incoming, result, StandardCopyOption.ATOMIC_MOVE);
+            System.out.println("Linux guest powered off. Collected the application and report in result/.");
+        } catch (CancellationException cancelled) {
+            System.err.println(cancelled.getMessage());
+        } catch (EOFException failure) {
+            throw new IOException("Linux agent disconnected. See console.log and gradle.log.", failure);
+        }
     }
 
     void ambrosia(Ambrosia profile) throws IOException, InterruptedException {
@@ -101,6 +150,10 @@ record EngineChecks(List<String> launcher) {
         var command = new ArrayList<>(launcher);
         command.addAll(List.of(argv));
         var builder = new ProcessBuilder(command);
+        if (argv[0].equals("linux-engine")) {
+            // QEMU otherwise puts its writable snapshot in the host's /var/tmp.
+            builder.environment().put("TMPDIR", Path.of("").toAbsolutePath().toString());
+        }
         // The Linux launcher sets this marker for an internal JVM re-exec.
         // An independent child needs to read its own module and FFM options.
         builder.environment().remove("_JPACKAGE_LAUNCHER");
@@ -108,7 +161,11 @@ record EngineChecks(List<String> launcher) {
     }
 
     private Worker start(Duration timeout, boolean traceReset, String... argv) throws IOException {
-        var builder = builder(argv);
+        return startIn(Path.of("."), timeout, traceReset, argv);
+    }
+
+    private Worker startIn(Path directory, Duration timeout, boolean traceReset, String... argv) throws IOException {
+        var builder = builder(argv).directory(directory.toFile());
         if (!traceReset) {
             builder.redirectError(ProcessBuilder.Redirect.INHERIT);
         }

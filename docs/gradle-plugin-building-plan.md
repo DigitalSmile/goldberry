@@ -8,8 +8,14 @@ the [Gradle plugin plan](gradle-plugin-plan.md). Track implementation in
 The [doctor](snapshot/goldberry-gradle-plugin.md#check-a-managed-guest-plan)
 checks guest declarations and candidate archive pins. The
 [compiler rehearsal and engine probe](verification.md#managed-guest-toolchain-and-engine)
-run independently. The managed build API, worker packages and platform
-matrix below remain proposals.
+run independently. The packaged worker supports separate offline
+[JVM](verification.md#linux-guest-application-job) and
+[Native Image](verification.md#linux-native-guest-counter) counter jobs.
+The [NoCloud rehearsal](verification.md#linux-x64-cloud-image) uses a
+dated Ubuntu image and a separately staged compiler archive.
+The [engine release path](verification.md#guest-engine-releases) packages
+workers independently and resolves one verified host archive on request.
+The managed build API and full platform matrix remain proposals.
 
 **Purpose:** build, test and package applications written with Goldberry on the developer's machine, using managed guest environments and an FFM-integrated VM runtime.
 
@@ -471,6 +477,7 @@ Freeze these semantics in API tests:
 | Task | Responsibility |
 | --- | --- |
 | goldberryDoctor | Inspect capabilities and explain selected profiles, cache state and missing inputs |
+| goldberryResolveGuestEngine | Install and verify the pinned host worker without starting a VM |
 | goldberryPrepareImages | Prepare the environments for selected targets |
 | goldberryAssembleLinuxX64 | Compile and package the Linux x64 application |
 | goldberryTestLinuxX64 | Run selected JVM/native/packaged tests for Linux x64 |
@@ -661,8 +668,9 @@ thread safety, lifetime, queue and recovery rules.
 The [GBW/1 probe](../native/guest-engine/probe/README.md#control-one-test-guest)
 checks capabilities, start, readiness, liveness, graceful stop, cancellation,
 failure and exit for fixed payloads. It carries the job ID, sequence
-number, protocol version and native ABI version. OS lifecycle management,
-build progress and guest agent messages remain open.
+number, protocol version and native ABI version. The
+[Linux application job](verification.md#linux-guest-application-job) uses
+a separate agent protocol. General OS lifecycle and build progress remain open.
 
 Use structured failures such as:
 
@@ -756,6 +764,13 @@ An image recipe should declare:
 Distinguish declared input identity from byte-for-byte reproducibility. Personalized OS restores and package repositories may prevent identical disk bytes even when the declared configuration is equivalent.
 
 ### 9.2 Linux AMD64 and ARM64
+
+The [Linux x64 disk recipe](../native/guest-engine/probe/README.md#prepare-a-linux-x64-cloud-image)
+uses a pinned Ubuntu Minimal base, a NoCloud CD and a read-only archive
+of the local GraalVM, compiler, agent and Wrapper distribution. The
+[initramfs probe](../native/guest-engine/probe/README.md#build-a-native-linux-counter)
+still checks the toolchain independently. In both cases the agent receives
+application sources after boot. [Verification](verification.md#linux-x64-cloud-image)
 
 Preferred recipe:
 
@@ -879,6 +894,11 @@ The guest agent owns:
 Keep shell execution explicit for declared setup scripts. Normal build commands should not be assembled through unquoted shell interpolation.
 
 ### 10.2 Transport
+
+The [Linux probe](../native/guest-engine/probe/README.md#run-an-offline-linux-application-job)
+uses a private virtio serial port with a per-boot identifier and a single
+ordered job. It needs no guest network. Additional OS drivers and reusable
+sessions remain unqualified. [Agent decision](snapshot/adr/0818-a-guest-build-uses-a-private-agent-channel.md)
 
 Use a local, job-scoped transport that works with all profiles. A forwarded local TCP channel is an initial implementation candidate; virtio/vsock can be a later backend optimization.
 
@@ -1041,7 +1061,16 @@ Use two outputs:
 
 This avoids a circular executable hash and prevents irrelevant report changes from forcing native recompilation.
 
-Example runtime descriptor:
+The [local staging implementation](verification.md#native-library-descriptors)
+uses a UTF-8 file named `goldberry-native-libraries.tsv`. The first row
+contains `goldberry-native-libraries`, schema version `1` and the target
+ID. Each subsequent row has a logical name, the relative entry path
+and any remaining files in path order. Tabs separate the fields. The
+filename rules exclude tabs and line breaks. The file sits beside the
+executable and carries no absolute paths or compile-time digests.
+
+The following JSON illustrates the planned distinction between
+supporting libraries and runtime data for richer sources.
 
 ~~~json
 {
@@ -1207,6 +1236,10 @@ Dynamic plugin loading may not appear in import tables. Require explicit runtime
 ## 14. Cache identity, persistence and recovery
 
 ### 14.1 Separate cache layers
+
+The [Linux counter](verification.md#linux-native-guest-counter) caches
+the compiler image separately from the host worker and application.
+The maintainer supplies the kernel and boot ROMs on each launch.
 
 | Layer | Key inputs | Important exclusions |
 | --- | --- | --- |
@@ -1465,7 +1498,8 @@ Acceptance:
 Work packages:
 
 - P1-01: implement versioned target/profile/job/result records.
-- P1-02: implement host runtime package manifest, resolution and compatibility checks.
+- P1-02: [host runtime package manifest, resolution and compatibility checks](verification.md#guest-engine-releases).
+  Local Linux x64 installation passed. Hosted release qualification remains open.
 - P1-03: implement the C ABI and Java FFM binding.
 - P1-04: implement worker control, events, liveness and cancellation.
 - P1-05: implement image-operation worker and disk ownership rules.
@@ -1511,11 +1545,11 @@ Use a deterministic backend test double for fast orchestration tests, but retain
 
 Work packages:
 
-- P3-01: implement Linux x64 cloud-image acquisition and NoCloud provisioning.
+- P3-01: [Linux x64 cloud-image acquisition and NoCloud provisioning](verification.md#linux-x64-cloud-image).
 - P3-02: provision GraalVM, Native Image prerequisites and agent.
 - P3-03: build the fixture application through its Wrapper.
 - P3-04: support one local runtime-library directory with an entry and supporting library.
-- P3-05: generate the runtime descriptor and implement path(name).
+- P3-05: [generate the runtime descriptor and implement path(name)](verification.md#native-library-descriptors).
 - P3-06: return a directory distribution and native test reports.
 - P3-07: verify environment reuse and changed-source execution.
 

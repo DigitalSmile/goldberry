@@ -38,7 +38,7 @@ public final class NativeApplicationTasks {
             GoldberryWeaveExtension extension,
             TaskProvider<Jar> jar, FileCollection runtime, FileCollection hostNatives, Provider<String> host,
             Provider<List<String>> nativeAccess, Provider<List<String>> launchArguments,
-            Provider<Directory> hostLibraries) {
+            Provider<Directory> hostLibraries, Provider<Directory> applicationLibraries) {
         var tasks = project.getTasks();
         var layout = project.getLayout();
         var java = project.getExtensions().getByType(JavaPluginExtension.class);
@@ -152,6 +152,7 @@ public final class NativeApplicationTasks {
             task.setDescription("Stages a runnable application directory for the current host.");
             task.getTarget().set(host);
             task.getExecutable().set(compile.flatMap(NativeCompile::getExecutable));
+            task.getApplicationLibraries().set(applicationLibraries);
             task.getLibraries().set(linkage.flatMap(mode -> mode.equals("dynamic")
                     ? compile.flatMap(NativeCompile::getLibraryOutput) : null));
             task.getNotices().set(linkage.flatMap(mode -> mode.equals("static")
@@ -167,7 +168,9 @@ public final class NativeApplicationTasks {
             task.setGroup(GROUP);
             task.setDescription("Builds and runs the application executable for the current host.");
             task.getApplicationArguments().convention(List.of());
-            task.getExecutable().set(compile.flatMap(NativeCompile::getExecutable));
+            var packaged = distribution.flatMap(NativeDistribution::getDistribution).zip(executableName, Directory::file);
+            task.getExecutable().set(applicationLibraries.flatMap(ignored -> packaged)
+                    .orElse(compile.flatMap(NativeCompile::getExecutable)));
             task.getWorkingDirectory().set(layout.getProjectDirectory());
         });
         var defaults = project.getProviders().provider(application::getApplicationDefaultJvmArgs);
@@ -176,6 +179,7 @@ public final class NativeApplicationTasks {
             task.setDescription("Traces the woven application with GraalVM's Native Image agent.");
             task.getApplicationArguments().convention(List.of());
             task.dependsOn(modulePath, classifiers);
+            task.getInputs().dir(applicationLibraries).optional();
             task.getModulePath().from(modulePath);
             task.getNativeClassifiers().from(classifiers);
             task.getModuleName().set(application.getMainModule());

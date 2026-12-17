@@ -1,0 +1,74 @@
+def compiled = layout.buildDirectory.dir('counter-libraries').get().asFile
+def executable = layout.buildDirectory.file('counter').get().asFile
+def result = layout.buildDirectory.dir('guest-result').get().asFile
+def guest = providers.gradleProperty('goldberry.guest')
+def job = providers.gradleProperty('goldberry.job')
+
+goldberry.nativeLibraries {
+    runtime('counter') {
+        variants {
+            linuxX64 {
+                from(compiled)
+                entryFile.set('libcounter.so')
+            }
+        }
+    }
+}
+
+tasks.register('support', Exec) {
+    doFirst { compiled.mkdirs() }
+    commandLine 'gcc', '-fPIC', '-shared', 'support.c', '-o', new File(compiled, 'libsupport.so')
+}
+
+tasks.register('counterLibrary', Exec) {
+    dependsOn 'support'
+    commandLine 'gcc', '-fPIC', '-shared', 'counter.c', '-L', compiled, '-lsupport',
+        '-Wl,-rpath,$ORIGIN', '-o', new File(compiled, 'libcounter.so')
+}
+
+def staged = tasks.named('goldberryStageNativeLibraries') {
+    dependsOn 'counterLibrary'
+}
+
+tasks.register('counterJvmTest', JavaExec) {
+    dependsOn staged
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'dev.goldberry.counter.NativeCounter'
+    jvmArgs '--enable-native-access=ALL-UNNAMED'
+    systemProperty 'goldberry.native.root', staged.flatMap { it.outputDirectory }.get().asFile.absolutePath
+    args '--test'
+}
+
+tasks.register('counterImage', Exec) {
+    dependsOn 'counterJvmTest'
+    doFirst {
+        assert guest.get() == 'true' && job.get() == 'linux-probe'
+        assert System.getProperty('os.name') == 'Linux'
+        assert System.getProperty('os.arch') == 'amd64'
+        assert Runtime.version().feature() == 25
+        commandLine "${System.getProperty('java.home')}/bin/native-image",
+            '-Ob', '-march=compatibility', '--gc=serial', '--parallelism=2', '-J-Xmx3g',
+            '-J-XX:TieredStopAtLevel=1', '--enable-native-access=ALL-UNNAMED',
+            '-cp', sourceSets.main.runtimeClasspath.asPath, 'dev.goldberry.counter.NativeCounter',
+            '-o', executable
+    }
+}
+
+tasks.register('stageNativeGuest', Sync) {
+    dependsOn 'counterImage'
+    from executable, staged
+    into result
+}
+
+tasks.register('counterTest', Exec) {
+    dependsOn 'stageNativeGuest'
+    commandLine new File(result, 'counter'), '--test'
+}
+
+tasks.register('guestNativeCheck', Exec) {
+    dependsOn 'counterTest'
+    commandLine new File(result, 'counter')
+    doLast {
+        new File(result, 'report.txt').text = "${job.get()} linux-x64 :app:guestNativeCheck passed\n"
+    }
+}

@@ -1,14 +1,19 @@
 package dev.goldberry.guest.probe;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.OptionalLong;
 import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 import dev.goldberry.guest.probe.ambrosia.Ambrosia;
 import dev.goldberry.guest.probe.ffm.SharedEngine;
 import dev.goldberry.guest.probe.ffm.SharedEngine.Capability;
+import dev.goldberry.guest.probe.linux.LinuxImage;
+import dev.goldberry.guest.probe.protocol.LinuxJob;
 
 /// Entry point for the packaged feasibility probe. Only the fixed guest
 /// profiles and version queries below can reach the native entry point.
@@ -20,6 +25,36 @@ final class EngineWorker {
             throw new IllegalArgumentException("Select tcg or hvf.");
         }
         var command = args[0];
+        if (command.equals("linux-prepare") && args.length == 3) {
+            System.out.println(LinuxImage.prepare(Path.of(args[1]), Path.of(args[2]), packagedChecks()::installLinux));
+            return;
+        }
+        if (command.equals("linux-disk") && args.length == 1) {
+            watchParent();
+            var home = Path.of(System.getProperty("goldberry.engine.home"));
+            System.exit(SharedEngine.run(home, Set.of(Capability.IMAGE), LinuxImage.createDisk()));
+            return;
+        }
+        if (command.equals("linux-job") || command.equals("linux-cloud-job")) {
+            int count = command.equals("linux-job") ? 1 : 2;
+            if (args.length != count && !(args.length == count + 1 && args[count].equals("--native"))) {
+                throw new IllegalArgumentException("Expected linux-job or linux-cloud-job <image-dir>, then optional --native.");
+            }
+            var job = args.length == count ? LinuxJob.JVM : LinuxJob.NATIVE;
+            packagedChecks().linuxJob(job, count == 2 ? List.of(args[1]) : List.of());
+            return;
+        }
+        if (command.equals("linux-install") && args.length == 1
+                || command.equals("linux-engine") && (args.length == 3 || args.length == 4)) {
+            watchParent();
+            var home = Path.of(System.getProperty("goldberry.engine.home"));
+            var argv = args.length == 1 ? installArguments(home)
+                    : linuxArguments(home, UUID.fromString(args[1]), LinuxJob.valueOf(args[2]),
+                            args.length == 4 ? LinuxImage.verifiedDisk(Path.of(args[3])) : null);
+            Files.createFile(Path.of("console.log"));
+            System.exit(SharedEngine.run(home, required("pc-tcg"), argv));
+            return;
+        }
         if (command.equals("session") && args.length == 3) {
             required(args[2]);
             if (!packagedChecks().session(args[1], args[2])) {
@@ -74,10 +109,7 @@ final class EngineWorker {
             System.out.println("ACCELERATOR_UNAVAILABLE");
             return;
         }
-        // Once native code owns stdin, a supervisor crash can otherwise
-        // strand the guest waiting for its serial token.
-        var parent = ProcessHandle.current().parent().orElseThrow();
-        parent.onExit().thenRun(() -> Runtime.getRuntime().halt(1));
+        watchParent();
         var home = Path.of(System.getProperty("goldberry.engine.home"));
         var argv = arguments(profile, home);
         var features = SharedEngine.capabilities(home, argv[0]);
@@ -97,6 +129,42 @@ final class EngineWorker {
             throw new IllegalArgumentException("Expected a worker start request.");
         }
         System.exit(SharedEngine.run(home, required, argv));
+    }
+
+    private static void watchParent() {
+        // A supervisor crash must not strand the guest waiting for input.
+        var parent = ProcessHandle.current().parent().orElseThrow();
+        parent.onExit().thenRun(() -> Runtime.getRuntime().halt(1));
+    }
+
+    private static List<String> linux(Path home, String memory, String port) {
+        return new ArrayList<>(List.of("qemu-system-x86_64", "-L", home.toString(), "-L", ".", "-machine", "pc",
+                "-accel", "tcg,thread=multi", "-cpu", "max", "-smp", "2",
+                "-m", memory, "-no-reboot",
+                "-nodefaults", "-display", "none", "-nic", "none", "-serial", "file:console.log",
+                "-chardev", "stdio,id=agent,signal=off", "-device", "virtio-serial-pci",
+                "-device", "virtserialport,chardev=agent,name=dev.goldberry." + port));
+    }
+
+    static String[] installArguments(Path home) {
+        var argv = linux(home, "4096", "provision");
+        argv.addAll(List.of("-smbios", "type=1,serial=ds=nocloud",
+                "-drive", "file=disk.qcow2,format=qcow2,if=virtio",
+                "-drive", "file=tools.tar,format=raw,if=virtio,readonly=on",
+                "-drive", "file=seed.iso,format=raw,media=cdrom,readonly=on"));
+        return argv.toArray(String[]::new);
+    }
+
+    static String[] linuxArguments(Path home, UUID boot, LinuxJob job, Path disk) {
+        var argv = linux(home, job == LinuxJob.NATIVE ? "8192" : "4096", "agent");
+        if (disk == null) {
+            argv.addAll(List.of("-kernel", "vmlinuz", "-initrd", "initramfs",
+                    "-append", "rootfstype=ramfs console=ttyS0 quiet panic=-1 goldberry.boot=" + boot));
+        } else {
+            argv.addAll(List.of("-uuid", boot.toString(), "-drive",
+                    "file=" + disk.toString().replace(",", ",,") + ",format=qcow2,if=virtio,snapshot=on"));
+        }
+        return argv.toArray(String[]::new);
     }
 
     private static void ambrosia(String[] args) throws Throwable {

@@ -44,9 +44,14 @@ fi
 "$JAVA_HOME/bin/javac" --release 25 -Xlint:all -Werror -d "$scratch" \
     "$source_dir"/src/main/java/dev/goldberry/guest/probe/*.java \
     "$source_dir"/src/main/java/dev/goldberry/guest/probe/*/*.java \
-    "$source_dir"/src/test/java/dev/goldberry/guest/probe/*.java
+    "$source_dir"/src/test/java/dev/goldberry/guest/probe/*.java \
+    "$source_dir"/src/test/java/dev/goldberry/guest/probe/linux/*.java
 (
     cd "$scratch"
+    if [[ $(uname -sm) == "Linux x86_64" ]]; then
+        "$JAVA_HOME/bin/java" --enable-native-access=ALL-UNNAMED -cp . dev.goldberry.guest.probe.linux.NoCloudSeedTest
+        "$JAVA_HOME/bin/java" --enable-native-access=ALL-UNNAMED -cp . dev.goldberry.guest.probe.linux.LinuxImageTest
+    fi
     # Reproduce the marker inherited from a packaged Linux launcher.
     _JPACKAGE_LAUNCHER=0 "$JAVA_HOME/bin/java" -cp . dev.goldberry.guest.probe.EngineWorkerTest "$@"
 )

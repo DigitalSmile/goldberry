@@ -227,6 +227,8 @@ guest build. It runs offline, reads the project Wrapper declaration and
 reports the application task path, requested GraalVM release, CPU emulation
 policy and runtime libraries for each selected target. It does not create
 images, launch virtual machines, compile the app or resolve artifacts.
+You can run the check without QEMU or Python. The application and its
+distribution have no dependency on a VM worker.
 
 **Groovy and Kotlin**
 
@@ -275,6 +277,33 @@ Linux ARM64 and Apple Silicon. Other hosts require explicit targets.
 The `targets { ... }` block leaves the [distribution list](#packaging-settings)
 and host tasks unchanged. Existing `-Pgoldberry.targets` values still use
 classifier spellings such as `linux-aarch64`.
+
+### Verify a host engine
+
+`goldberryResolveGuestEngine` installs a worker for the machine running
+Gradle. It leaves application dependencies unchanged and never starts a VM.
+The task selects the package by host CPU and OS, independently of the
+guest targets. Neither `goldberryDoctor` nor a normal application build
+requests this installation.
+
+To check a local archive, supply its path and a SHA-256 from a trusted
+source. Relative paths start at the application project. The archive
+must match the plugin's engine version, ABI and host.
+
+```sh
+./gradlew goldberryResolveGuestEngine --offline \
+    -Pgoldberry.guestEngine.archive="$archive" \
+    -Pgoldberry.guestEngine.sha256="$digest"
+```
+
+Omit both properties to use the release pinned by the plugin. Without
+a published digest for the host, this fails before making a request.
+The cache lives under
+`$GRADLE_USER_HOME/caches/goldberry/guest-engines/<version>/<host>/<sha256>/`.
+The task verifies the archive and installed files on reuse. For a damaged
+entry, stop workers using that installation and move the affected digest
+directory aside before resolving it again. Offline resolution needs
+either the cached installation or the local archive and digest.
 
 ### Check a prebuilt macOS image
 
@@ -330,6 +359,67 @@ accept include patterns and a prefix to remove after selection.
 The doctor reports missing local files and Wrapper inputs. Invalid paths,
 conflicting sources and missing required variants fail the check.
 Guest producers remain pending even if a matching host task exists.
+
+## Load a local native library
+
+Suppose `native/linux-x64` contains `libcodec.so` and `libsupport.so`.
+Declare the directory and identify the library that Java opens.
+
+```kotlin
+goldberry {
+    nativeLibraries {
+        runtime("codec") {
+            onlyOn("linux-x64")
+            variants {
+                linuxX64 {
+                    from("native/linux-x64")
+                    entryFile.set("libcodec.so")
+                }
+            }
+        }
+    }
+}
+```
+
+In the application, resolve the logical name and pass the returned
+absolute path to the Java foreign function API.
+
+```java
+import dev.goldberry.platform.GoldberryNativeLibraries;
+import java.io.IOException;
+import java.lang.foreign.Arena;
+import java.lang.foreign.SymbolLookup;
+
+class Codec {
+    static SymbolLookup open(Arena arena) throws IOException {
+        var entry = GoldberryNativeLibraries.path("codec");
+        return SymbolLookup.libraryLookup(entry, arena);
+    }
+}
+```
+
+Keep the arena alive for as long as the application needs the symbols.
+Configure native access for the calling module and supply the Native
+Image metadata for its foreign calls. The platform loader must be able
+to locate the supporting library. On Linux the primary library can
+use a runpath of `$ORIGIN` for a sibling.
+
+`goldberryStageNativeLibraries` selects the current platform independently
+of the guest matrix. It copies local inputs into
+`build/goldberry/native-libraries` and writes `goldberry-native-libraries.tsv`.
+Directory inputs keep their relative paths. A single file uses its
+basename. Use distinct paths across libraries. Missing entries,
+conflicting files and links outside the source directory fail staging.
+Module and guest-task sources currently support planning only.
+
+Gradle's `run` and `test` tasks supply the staging directory automatically.
+For a separate JVM launch, set `-Dgoldberry.native.root` to its absolute
+path. Goldberry's `nativeRun` and `nativeDistribution` use the staged files
+beside the executable. Move the whole directory together. A bare
+`nativeCompile` output still needs those files. When GraalVM Native Build
+Tools owns the native tasks, copy the staged contents beside its binary.
+The helper throws `IOException` for an unknown name, incompatible descriptor
+or missing required file.
 
 ## Native builds
 

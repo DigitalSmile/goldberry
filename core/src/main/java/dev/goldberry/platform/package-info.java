@@ -7,6 +7,9 @@
 /// report. `Goldberry.capabilities()` is the door, and this is the one place the
 /// native module's word for it becomes the toolkit's.
 ///
+/// [dev.goldberry.platform.GoldberryNativeLibraries] looks up application-specific
+/// native libraries in a staged distribution by their logical names.
+///
 /// Null-marked: a parameter or return is non-null unless it says `@Nullable`.
 ///
 /// Read more:

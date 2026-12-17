@@ -42,6 +42,12 @@ nasm -f bin "$here/boot.asm" -o "$input/boot.img"
 
 "$JAVA_HOME/bin/javac" --release 25 -Xlint:all -Werror -d "$scratch/classes" "$sources/module-info.java" \
     "$sources"/dev/goldberry/guest/probe/*.java "$sources"/dev/goldberry/guest/probe/*/*.java
+if [[ $host == Linux-x86_64 ]]; then
+    cp "$here/linux/provision.sh" "$scratch/classes/dev/goldberry/guest/probe/linux/"
+    # The agent bytes contribute to the toolchain cache key.
+    (cd "$scratch/classes" && "$JAVA_HOME/bin/jar" --create --date=1980-01-01T00:00:02Z --file "$input/agent.jar" \
+        dev/goldberry/guest/probe/{agent,protocol/BuildSession.class,protocol/LinuxJob.class,workspace})
+fi
 "$JAVA_HOME/bin/jar" --create --file "$scratch/worker.jar" -C "$scratch/classes" .
 options=(--type app-image --name "$name" --dest "$out" --input "$input"
     --module-path "$scratch/worker.jar" --module "$module/$module.EngineWorker"

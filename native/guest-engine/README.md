@@ -1,8 +1,75 @@
-# Shared QEMU feasibility build
+# Shared QEMU guest engine
 
 This maintainer experiment builds private QEMU system and image libraries
-for the [isolated JDK 25 probe](probe/README.md). The application plugin
-does not fetch, load or distribute these libraries.
+for the [isolated JDK 25 probe](probe/README.md). The
+[Linux job](probe/README.md#run-an-offline-linux-application-job) uses
+a Java agent inside a disposable VM to build a small application. The
+[native counter](probe/README.md#build-a-native-linux-counter) uses an
+offline GraalVM and GCC image and a second minimal VM for relocation.
+The [NoCloud recipe](probe/README.md#prepare-a-linux-x64-cloud-image)
+installs the same tools on a pinned Ubuntu base for disposable disk boots.
+
+## Who runs the engine
+
+Application developers can currently [check a guest plan](../gradle-plugin/README.md#check-a-guest-plan)
+with `goldberryDoctor`. The explicit `goldberryResolveGuestEngine` task
+can install a [verified worker archive](#verify-a-release-archive).
+Launching a VM from an application task is still under development.
+Ordinary host tasks and the installed desktop application run independently
+of the engine.
+
+The [planned workflow](../../docs/gradle-plugin-building-plan.md#5-gradle-task-model-and-execution-lifecycle)
+starts with a target-specific Gradle task. The plugin will acquire a
+verified runtime for the build host, prepare or reuse a toolchain image
+and start one isolated worker per VM. The worker loads the shared engine
+with Java FFM. A separate agent in the guest runs the project's Wrapper
+and returns the application and reports. Only the developer doing the
+build needs the runtime and image cache. A desktop user receives the
+application and its runtime dependencies.
+
+Maintainers use Python to prepare pinned source trees, build the restore
+tool, stage the Mac worker and exercise firmware and restore checks.
+QEMU itself uses Python and Meson during compilation. Keep these scripts
+in the toolchain build. Implement job execution and any provisioning steps
+that ship to application developers in the packaged runtime. The Linux
+job needs no Python interpreter on either side of the job channel.
+
+## Verify a release archive
+
+The [engine workflow](../../.github/workflows/guest-engine-release.yml) has
+its own [version and ABI](release/engine.properties). It stages a draft
+for the matching `guest-engine-*` tag. See the
+[release runbook](../../docs/releasing.md#guest-engine-releases) for
+the three hosts, review steps and adoption in the Gradle plugin.
+
+Use a [prepared source tree](#prepare-the-source-and-output-directories)
+and the [packaged worker](probe/README.md#package-the-worker) built from
+that tree. Set `app` to the worker directory including `.app` on macOS.
+Run from the repository root.
+
+```sh
+out=$(mktemp -d)
+REIMS_SOURCE="$reims" native/guest-engine/release/package.sh "$app" "$out"
+archive=$(find "$out" -name 'goldberry-engine-*.tar.gz')
+digest=$(shasum -a 256 "$archive" | cut -d' ' -f1)
+```
+
+The packager includes notices and metadata and tests the relocated worker
+with TCG. On Linux, `linux-libraries.txt` records shared library requirements.
+The Mac worker needs a separate signing and hardware check.
+
+In a consumer using the matching development plugin, use the paths and
+digest from the trusted local build above. For a downloaded archive use
+the independently verified release digest.
+
+```sh
+./gradlew --offline --configuration-cache goldberryResolveGuestEngine \
+    -Pgoldberry.guestEngine.archive="$archive" \
+    -Pgoldberry.guestEngine.sha256="$digest"
+```
+
+Repeat the command to check reuse. The task prints the verified launcher.
+The first public release still needs [qualification](../../docs/verification.md#guest-engine-releases).
 
 ## Source and patch selection
 
@@ -156,4 +223,5 @@ leaves these runtime checks open.
 
 The patch header records its license and attribution. See the
 [QEMU license and firmware notes](https://github.com/steelbrain/qemu-reims-vgpu/blob/6770eb3195623444f7624ec2c86f2d998f54af14/LICENSE)
-in the pinned source. This experiment ships no QEMU binaries or firmware.
+in the pinned source. Review the [distribution inputs](../../docs/releasing.md#guest-engine-releases)
+before publishing a draft.

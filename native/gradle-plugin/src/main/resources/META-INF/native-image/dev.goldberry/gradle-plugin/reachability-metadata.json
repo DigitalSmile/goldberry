@@ -1,0 +1,5 @@
+{
+  "resources": [
+    { "glob": "dev/goldberry/gradle/guest-engine.properties" }
+  ]
+}

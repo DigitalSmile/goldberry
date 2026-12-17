@@ -10,6 +10,71 @@ covers the Linux static link, Windows cache isolation and local consumers.
 
 ## Managed guest builds
 
+### 2026-12-17 · Local runtime libraries
+
+- [x] **P3-05.** Stage local variants for the current platform, generate a
+  versioned descriptor and resolve entries with
+  `GoldberryNativeLibraries.path(name)`. Run the counter's FFM calls on the
+  JVM and in Native Image. Move the native bundle to a clean Linux x64 VM
+  and verify failure and recovery for both the descriptor and support file.
+  [Example](snapshot/goldberry-gradle-plugin.md#load-a-local-native-library) ·
+  [Decision](snapshot/adr/0821-native-library-names-resolve-from-a-movable-directory.md) ·
+  [Verification](verification.md#native-library-descriptors)
+- [ ] Generalize workspace selection and project-selected Native Image
+  tasks. Validate guest context and prevent recursive builds before
+  enabling public execution tasks.
+  [First milestone](gradle-plugin-building-plan.md#191-first-useful-internal-milestone)
+
+### 2026-12-17 · Ubuntu Minimal x64
+
+- [x] **P3-01, private worker.** Verify a dated Ubuntu Minimal image
+  and prepare a QCOW2 overlay with a NoCloud CD. Stage only the trusted
+  toolchain archive. Require the guest's native compiler check, a
+  provisioning response and shutdown before caching the disk. Reuse it
+  offline and run the JVM counter on a disposable snapshot.
+  [Recipe](../native/guest-engine/probe/README.md#prepare-a-linux-x64-cloud-image) ·
+  [Decision](snapshot/adr/0820-linux-builds-boot-snapshots-of-a-verified-toolchain-disk.md) ·
+  [Verification](verification.md#linux-x64-cloud-image)
+
+### 2026-12-17 · Linux x64 Native Image counter
+
+- [x] **P3-02, local inputs.** Prepare a reusable offline image with
+  GraalVM Community 25.4.4.1.1, GCC, binutils, development headers and
+  the Java agent. Reject a corrupt cache entry. Check that replacing
+  the compiler selects another entry.
+  [Recipe](../native/guest-engine/probe/README.md#build-a-native-linux-counter) ·
+  [Verification](verification.md#linux-native-guest-counter)
+- [x] **P3-04, fixture.** Link a pair of adjacent libraries and exercise
+  a downcall and an upcall through a Goldberry property. Verify a moved
+  application in a minimal VM without a compiler or JDK.
+  [Decision](snapshot/adr/0818-a-guest-build-uses-a-private-agent-channel.md)
+- [x] **P3-03, P3-06 and P3-07, private fixture.** Run the Wrapper
+  in two fresh VMs with one compiler image. Return the executable,
+  libraries and smoke report after shutdown. A Java edit changed the
+  counter from 1 to 3 while the native test still returned 41.
+  [Evidence](verification.md#linux-native-guest-counter)
+
+### 2026-12-17 · Independent engine releases
+
+- [x] **P1-02, local installation.** Use an independent engine version
+  and ABI, verify each runner handoff and generate host pins. Resolve
+  a local Linux x64 worker, recheck the offline cache and boot both
+  test guests from it. [Decision](snapshot/adr/0819-guest-engines-have-independent-release-tags.md) ·
+  [Verification](verification.md#guest-engine-releases)
+- [ ] Rehearse the three-host [release workflow](releasing.md#guest-engine-releases).
+  Qualify distribution, then verify the published archives before
+  promoting their digests into the plugin.
+
+### 2026-12-17 · Offline Linux application job
+
+- [x] **P2-05, P2-07 and P2-08, private fixture.** Boot Linux x64
+  under TCG and check the Java agent on a dedicated virtio port.
+  Transfer a curated multi-project workspace to the disposable guest.
+  Run the project's Wrapper, weave and smoke-test a Goldberry JVM counter
+  and return two JARs and a report after a clean shutdown.
+  [Agent decision](snapshot/adr/0818-a-guest-build-uses-a-private-agent-channel.md) ·
+  [Verification](verification.md#linux-guest-application-job)
+
 ### 2026-12-16 · Worker control and macOS observation
 
 - [x] **P1-03, private adapter.** Check the ABI version and the compiled
@@ -24,9 +89,7 @@ covers the Linux static link, Windows cache isolation and local consumers.
   and loginwindow. The fallback display still showed the boot bar.
   Confirm Setup Assistant on an interactive display, then qualify
   account and agent setup. [Evidence](verification.md#macos-second-boot-under-tcg)
-- [ ] Extend the coordinator to an OS guest and agent. Materialize a
-  Linux x64 workspace and run the application Wrapper. The test payloads
-  cannot run Gradle. [First milestone](gradle-plugin-building-plan.md#191-first-useful-internal-milestone)
+- [x] Run a project Wrapper in a separate [Linux OS guest](verification.md#linux-guest-application-job).
 
 ### 2026-12-16 · Phase 0 planning
 

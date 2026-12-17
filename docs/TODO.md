@@ -80,15 +80,22 @@ capabilities and [Verification](verification.md) for outstanding checks.
 - **Hosted CI verification.** Confirm [Windows Media and the guest tests](verification.md#snapshot-141-on-windows)
   on Snapshot, including a Windows source cache hit. Verify the four Mac
   artifacts in a static archive rehearsal and [PIT resolution on Nightly](verification.md#snapshot-140-and-nightly-95).
+- **Guest engine distribution.** Rehearse the [independent engine workflow](releasing.md#guest-engine-releases)
+  on all three hosts. Check clean Linux installations, Mac distribution
+  signing and notarization, source and notice coverage and public download
+  with reviewed plugin pins. [Verification](verification.md#guest-engine-releases)
 - **Managed guest builds.** Run the [packaged probe](../native/guest-engine/probe/README.md#run-the-packaged-worker)
   on an HVF-capable Apple Silicon Mac. Verify the signed launcher and
   [boot a prepared macOS VM](../native/guest-engine/probe/README.md#boot-a-prepared-vm).
   Confirm the first reset and Data volume finalization under HVF.
   Qualify a display and input path, then confirm Setup Assistant and
   guided account setup. [Second-boot evidence](verification.md#macos-second-boot-under-tcg)
-  Extend the [test worker](verification.md#guest-worker-control) to an OS
-  guest. Run the project Wrapper, native test and application inside
-  a Linux x64 guest. Validate the selected launcher and retain the user's
+  Run a project-selected Native Image task on the
+  [Linux cloud disk](verification.md#linux-x64-cloud-image).
+  Extend [local staging](verification.md#native-library-descriptors) to
+  repository artifacts and guest-produced libraries. Generalize input selection,
+  validate the guest context and prevent recursive builds before enabling
+  public execution tasks. Validate the selected launcher and retain the user's
   settings. Windows TPM and binary inspection choices remain open.
   [Plan](gradle-plugin-building-plan.md#17-implementation-roadmap-and-work-packages) ·
   [Progress](gradle-plugin-progress.md#managed-guest-builds) ·
@@ -124,6 +131,31 @@ integration is on hold.
   [Live cursor scaling](verification.md#live-cursor-scaling) ·
   [GNOME title bar](verification.md#gnome-title-bar-scaling) ·
   [Verification](verification.md#showcase-card-navigation)
+
+- **Local runtime library lookup.** Generate a target-specific descriptor
+  from local declarations and resolve entries by logical name on the JVM
+  and in the relocated native counter.
+  [Verification](verification.md#native-library-descriptors)
+
+- **Linux x64 cloud provisioning.** Acquire and verify a pinned Ubuntu
+  Minimal disk. Install the local toolchain and agent through NoCloud,
+  validate the compiler in the guest and publish a reusable overlay.
+  [Verification](verification.md#linux-x64-cloud-image)
+
+- **Independent engine release path.** Separate engine tags, package the
+  worker and sources, check the handoff and resolve verified host archives
+  in the Gradle user cache. [Verification](verification.md#guest-engine-releases)
+
+- **Local Linux toolchain.** Cache the offline compiler image separately
+  from application sources. Compile the counter and its FFM pair in
+  a guest, run the native test and smoke-test the moved application in
+  a compiler-free VM. Verify reuse after editing Java.
+  [Verification](verification.md#linux-native-guest-counter)
+
+- **Linux guest agent and workspace.** Run the project's Wrapper inside
+  an offline Linux x64 guest, exercise a Goldberry JVM counter and return
+  its application directory and smoke report.
+  [Verification](verification.md#linux-guest-application-job)
 
 - **Snapshot on one Mac.** The shared job passed and uploaded all four
   Apple Silicon artifacts in Snapshot 140, attempt 3.
