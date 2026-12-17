@@ -536,8 +536,8 @@ public final class Window implements AutoCloseable {
         presentationHandler.accept(now);
     }
 
-    /// Called when the window moves to a display with a different scale. The
-    /// logical size is unchanged — only the resolution it is drawn at.
+    /// Called when the display scale changes, including a change to the current
+    /// monitor's settings. The next frame uses the new scale.
     public Window onScaleChange(Consumer<DisplayScale> handler) {
         this.scaleHandler = Objects.requireNonNull(handler, "handler");
         return this;

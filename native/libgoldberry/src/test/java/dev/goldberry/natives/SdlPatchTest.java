@@ -55,6 +55,24 @@ class SdlPatchTest {
     }
 
     @Test
+    @DisplayName("a Windows DPI change refreshes each monitor's own content scale before resizing")
+    void windowsDpi() {
+        var cmakeLists = read(cmakeDir.resolve("CMakeLists.txt"));
+        var patch = read(cmakeDir.resolve("patches/sdl3-windows-display-scale.patch"));
+        assertAll(
+                () -> assertTrue(cmakeLists.contains("""
+                        elseif(CMAKE_SYSTEM_NAME STREQUAL "Windows")
+                            set(_sdl3_patch "${CMAKE_CURRENT_LIST_DIR}/patches/sdl3-windows-display-scale.patch")
+                        """)),
+                () -> assertTrue(patch.contains("case WM_DPICHANGED:")),
+                () -> assertTrue(patch.contains("Goldberry patch")),
+                () -> assertTrue(patch.contains("+            WIN_UpdateDisplayScales(SDL_GetVideoDevice());")),
+                () -> assertTrue(
+                        patch.contains(
+                                "+        SDL_SetDisplayContentScale(display, WIN_GetContentScale(_this, display->internal->MonitorHandle));")));
+    }
+
+    @Test
     @DisplayName("on macOS SDL inserts its Metal view beneath other content subviews")
     void cocoaStacking() {
         var cmakeLists = read(cmakeDir.resolve("CMakeLists.txt"));
