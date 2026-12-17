@@ -17,6 +17,7 @@ import dev.goldberry.bind.Subscription;
 import dev.goldberry.bind.runtime.Models;
 import dev.goldberry.css.lint.StyleLint;
 import dev.goldberry.css.media.MediaContext;
+import dev.goldberry.frame.FrameCoordinates;
 import dev.goldberry.frame.FrameSequence;
 import dev.goldberry.frame.pacing.AnimationPacing;
 import dev.goldberry.frame.pacing.WindowActivity;
@@ -561,7 +562,7 @@ final class HostedWindow implements WindowHost {
             return false;
         }
         var painted = region.painted();
-        var size = window.size();
+        var size = window.scale().toLogical(window.pixelSize());
         return painted.right() > 0
                 && painted.left() < size.width()
                 && painted.bottom() > 0
@@ -1738,7 +1739,7 @@ final class HostedWindow implements WindowHost {
     private LogicalSize measure(ElementTree tree, RenderTree render, float minimumWidth) {
         var box = renderer().render(tree);
         var natural = render.measure(box, window.scale(), Float.NaN, Float.NaN);
-        var cap = window.size().width();
+        var cap = window.scale().toLogical(window.pixelSize().width());
         // A floor under the width, for a dropdown that must be at least as wide
         // as the control it drops from. Bounded by the cap, because a
         // popup wider than the window it belongs to is not what any anchor meant.
@@ -1772,10 +1773,11 @@ final class HostedWindow implements WindowHost {
         var backendWindow = window.backendWindow();
         var origin = backendWindow.position();
         var area = backendWindow.workArea();
-        if (origin.isEmpty() || area.isEmpty()) {
-            return new LogicalRect(LogicalPoint.ZERO, window.size());
-        }
-        return area.get().offsetBy(-origin.get().x(), -origin.get().y());
+        var size = window.size();
+        var bounds = origin.isEmpty() || area.isEmpty()
+                ? new LogicalRect(LogicalPoint.ZERO, size)
+                : area.get().offsetBy(-origin.get().x(), -origin.get().y());
+        return FrameCoordinates.of(size, window.pixelSize(), window.scale()).logical(bounds);
     }
 
     @Override

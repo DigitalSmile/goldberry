@@ -393,7 +393,8 @@ public final class Popup implements AutoCloseable {
             return;
         }
         var size = measurer.measure(tree, render);
-        if (size != null && !size.equals(margin.within(window.size()))) {
+        // At 125% a requested 90 pixels comes back as 90.4 logical pixels. Both occupy 113 device pixels.
+        if (size != null && !window.scale().toPhysical(margin.around(size)).equals(window.pixelSize())) {
             resize(size);
         }
     }

@@ -120,13 +120,21 @@ class Sdl3PopupTest {
             // the old one. Measuring straight after this call and drawing to the
             // answer is the bug the SPI's wording — and the headless backend's
             // matching delay — exist to stop.
-            popup.resize(LogicalSize.of(200, 90));
+            var requested = LogicalSize.of(200, 90);
+            var scale = window.scale();
+            var expected = scale.toLogical(scale.toPhysical(requested));
+            popup.resize(requested);
             var settled = false;
             for (var i = 0; i < 40 && !settled; i++) {
                 backend.pumpEvents(e -> {}, java.time.Duration.ofMillis(25));
-                settled = popup.size().equals(LogicalSize.of(200, 90));
+                settled = popup.size().equals(expected);
             }
             assertTrue(settled, "the resize never reached the window system; it was " + popup.size());
+            if ("x11".equals(Sdl.get().videoDriver())) {
+                assertEquals(
+                        LogicalPoint.of(scale.toPhysical(64), scale.toPhysical(200)),
+                        popup.position().orElseThrow());
+            }
 
             assertThrows(UnsupportedOperationException.class, () -> popup.setTitle("Edit"));
 
@@ -141,15 +149,24 @@ class Sdl3PopupTest {
     void realTooltip() {
         assumeADisplay();
         withBackend(null, (backend, window) -> {
-            var opened =
-                    backend.createPopup(window, PopupSpec.tooltip(LogicalPoint.of(20, 20), LogicalSize.of(140, 24)));
+            var size = LogicalSize.of(140, 24);
+            var opened = backend.createPopup(window, PopupSpec.tooltip(LogicalPoint.of(80, 20), size));
             Assumptions.assumeTrue(opened.isPresent(), "this video driver has no popup windows");
 
             // The flags are SDL's business once set; what this asserts is that
             // asking for a tooltip produces something SDL accepted, which it does
             // not if TOOLTIP and POPUP_MENU are both set or neither is.
-            assertEquals(PopupKind.TOOLTIP, opened.get().kind());
-            opened.get().close();
+            var popup = opened.orElseThrow();
+            assertEquals(PopupKind.TOOLTIP, popup.kind());
+            if ("x11".equals(Sdl.get().videoDriver())) {
+                var scale = window.scale();
+                assertEquals(
+                        LogicalPoint.of(scale.toPhysical(80), scale.toPhysical(20)),
+                        popup.position().orElseThrow());
+                assertEquals(scale.toPhysical(size), popup.physicalSize());
+                assertEquals(scale.toLogical(popup.physicalSize()), popup.size());
+            }
+            popup.close();
         });
     }
 

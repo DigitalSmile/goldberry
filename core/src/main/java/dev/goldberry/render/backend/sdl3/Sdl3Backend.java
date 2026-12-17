@@ -67,8 +67,6 @@ import dev.goldberry.render.event.EventSink;
 import dev.goldberry.render.model.DisplayScale;
 import dev.goldberry.render.model.LogicalPoint;
 import dev.goldberry.render.model.LogicalRect;
-import dev.goldberry.render.model.LogicalSize;
-import dev.goldberry.render.model.PhysicalSize;
 import dev.goldberry.render.popup.BackendPopup;
 import dev.goldberry.render.popup.PopupSpec;
 import dev.goldberry.render.tray.BackendTray;
@@ -666,12 +664,13 @@ public final class Sdl3Backend implements Backend {
         // whole of how a popup leaves the platform's focus where it was.
         var flags = PopupFlags.of(spec.kind());
 
+        var coordinates = parent.coordinates();
         var handle = video.createPopupWindow(
                 parent.handle(),
-                Math.round(spec.position().x()),
-                Math.round(spec.position().y()),
-                Math.round(spec.size().width()),
-                Math.round(spec.size().height()),
+                coordinates.windowX(spec.position().x()),
+                coordinates.windowY(spec.position().y()),
+                coordinates.windowX(spec.size().width()),
+                coordinates.windowY(spec.size().height()),
                 flags);
         if (handle.isEmpty()) {
             // The driver has no popups -- SDL's `dummy` is the one Goldberry's own
@@ -1337,7 +1336,8 @@ public final class Sdl3Backend implements Backend {
     /// how a click is cancelled — is unaffected: the desktop reading agrees that
     /// it is outside, and the numbers change only in magnitude.
     private static LogicalPoint inTheWindowsOwnSpace(Sdl3Window window, float x, float y) {
-        var size = window.size();
+        var coordinates = window.coordinates();
+        var size = coordinates.units();
         if (x < 0 || y < 0 || x > size.width() || y > size.height()) {
             var origin = desktopOrigin(window);
             if (origin.isPresent()) {
@@ -1357,21 +1357,7 @@ public final class Sdl3Backend implements Backend {
                 y = localY;
             }
         }
-        return logicalPointer(size, window.physicalSize(), window.scale(), x, y);
-    }
-
-    /// SDL window units are device pixels on Windows, but points on Retina.
-    /// Map each axis to the same logical extent as the frame. Keep positions
-    /// outside the window outside so releasing a drag can still cancel a click.
-    static LogicalPoint logicalPointer(LogicalSize units, PhysicalSize pixels, DisplayScale scale, float x, float y) {
-        if (units.isEmpty() || pixels.isEmpty()) {
-            return new LogicalPoint(x, y);
-        }
-        // Round only the final position. Rounding a scale ratio first can
-        // shift a point on a shared edge into the neighbouring control.
-        var pixelX = (double) x * pixels.width() / units.width();
-        var pixelY = (double) y * pixels.height() / units.height();
-        return new LogicalPoint((float) (pixelX / scale.factor()), (float) (pixelY / scale.factor()));
+        return coordinates.logical(x, y);
     }
 
     /// Where `window`'s top-left corner is on the desktop.
@@ -1384,9 +1370,11 @@ public final class Sdl3Backend implements Backend {
     /// own offset, built out of two readings that are not in doubt.
     private static Optional<LogicalPoint> desktopOrigin(Sdl3Window window) {
         if (window instanceof Sdl3Popup popup && popup.owner() instanceof Sdl3Window owner) {
+            var coordinates = owner.coordinates();
             return owner.position()
-                    .map(at -> new LogicalPoint(
-                            at.x() + popup.offset().x(), at.y() + popup.offset().y()));
+                    .map(at -> at.offsetBy(
+                            coordinates.windowX(popup.offset().x()),
+                            coordinates.windowY(popup.offset().y())));
         }
         return window.position();
     }

@@ -20,6 +20,13 @@ pixels before dispatch. Multiply the window coordinate by the ratio of
 physical pixels to window units on that axis and divide by the frame's
 display scale. Round only the result to a float.
 
+Place popups in that same frame. Convert the desktop work area relative
+to the owner into logical pixels before fitting the panel. For creation,
+movement and resizing, convert back to the owner's window units and round
+once at the SDL boundary. At 125% on Windows a logical offset of 80 becomes
+100 window units. On a Retina display with two pixels per point and a
+display scale of two, it stays 80.
+
 ## Alternatives considered
 
 Dividing every position by the display scale would halve Retina coordinates

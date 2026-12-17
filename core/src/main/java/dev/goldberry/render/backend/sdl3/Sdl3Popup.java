@@ -50,11 +50,17 @@ final class Sdl3Popup extends Sdl3Window implements BackendPopup {
     }
 
     @Override
+    public LogicalSize size() {
+        return scale().toLogical(physicalSize());
+    }
+
+    @Override
     public void move(LogicalPoint next) {
         Objects.requireNonNull(next, "position");
         backend().requireUiThread();
         requireUsable();
-        video().setWindowPosition(handle(), Math.round(next.x()), Math.round(next.y()));
+        var coordinates = owner.coordinates();
+        video().setWindowPosition(handle(), coordinates.windowX(next.x()), coordinates.windowY(next.y()));
         offset = next;
     }
 
@@ -66,7 +72,8 @@ final class Sdl3Popup extends Sdl3Window implements BackendPopup {
         if (size.width() <= 0 || size.height() <= 0) {
             throw new IllegalArgumentException("a popup needs a positive size, and " + size + " has none");
         }
-        video().setWindowSize(handle(), Math.round(size.width()), Math.round(size.height()));
+        var coordinates = owner.coordinates();
+        video().setWindowSize(handle(), coordinates.windowX(size.width()), coordinates.windowY(size.height()));
     }
 
     /// A popup outlives nothing: the platform destroys it with its parent, so a
