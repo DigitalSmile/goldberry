@@ -18,6 +18,10 @@ decisions.
 
 ## Current development
 
+- **Showcase navigation.** The card highlight lets clicks reach other chips
+  and controls. Tooltips follow their anchors on scaled displays and scroll
+  thumbs fade at their current position.
+  [Verification](verification.md#showcase-card-navigation)
 - **Pointer input.** The SDL backend maps pointer and drop positions into
   the frame's logical pixels on scaled displays.
   [Verification](verification.md#scaled-pointer-input)

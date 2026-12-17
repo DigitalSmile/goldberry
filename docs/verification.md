@@ -2145,6 +2145,69 @@ decoded checksum assertions. A skipped row leaves the hardware check open.
 | T-25 | Exercise native spelling on Windows and macOS. [Spelling procedure](#native-spelling-checks) |
 | T-30 | Exercise in-place composition on Metal and Direct3D 12. [GPU checks](#gpu) |
 
+### Showcase card navigation
+
+Reproduced [#9](https://github.com/DigitalSmile/goldberry/issues/9) on
+2026-12-17 with JDK 25 and the Linux x64 renderer on a branch from
+`793e6093`. Three checks exposed separate causes.
+
+- The offscreen click on `#jump-design-scrollbars` hit the full-window
+  `spotlight`. Its transparent background still received input.
+  `pointer-events: none` lets clicks reach both the chips and the card.
+- At 125% under Xvfb, SDL placed a tooltip at (80, 20) instead of
+  (100, 25). [ADR-0814](snapshot/adr/0814-pointer-positions-use-the-frame-coordinate-system.md)
+  describes the conversion in both directions.
+- The [cached layer](../book/src/adr/0071-a-layer-is-a-subtrees-raster.md)
+  still held the old thumb when the second fade began. Invalidate changed
+  content during layout even on frames that skip the layer. Pixel tests
+  cover both a moving thumb and a rounded clip outside the damaged area.
+
+Use `-Pgoldberry.skipNative=true` and `-Dgoldberry.native.library=<libgoldberry.so>`.
+Under Xvfb, `./gradlew --offline :core:test :core:spotlessCheck :core:pmdMain
+:build-logic:test checkMarkdown` passed with 6,411 core tests, three
+popup skips and 496 build-logic tests. `:core:javadoc` passed. Set `library`
+to the absolute path to `libgoldberry.so` for the three skipped tests,
+which passed at each scale.
+
+```sh
+for scale in 1 1.25 1.5; do
+    SDL_VIDEO_DRIVER=x11 SDL_VIDEO_X11_SCALING_FACTOR=$scale \
+        xvfb-run -a -s "-screen 0 2560x1280x24" ./gradlew --offline \
+        -Pgoldberry.skipNative=true -Dgoldberry.native.library="$library" \
+        :core:test --tests '*.Sdl3PopupTest.real*' \
+        --tests '*.Sdl3PopupTest.popupIsSeeThroughOnX11' --rerun
+done
+```
+
+Forcing X11 at 125% across the SDL tests caused nine failures in tests that
+require the dummy driver or 100% scaling. All nine passed under their
+normal settings.
+
+`./gradlew --offline :example:installDist :example:spotlessCheck :example:test
+--tests '*.ui.shell.*' --tests '*.ui.search.*' --tests '*ShowcaseNavigationTest'
+--tests '*ShowcaseShellTest'` passed all 75 cases. An initial concurrent
+build replaced the core jar during compilation. The run with the completed
+jar passed.
+
+Replayed the three clicks with `xdotool` on the installed Showcase at
+1920 × 976 with X11 at 125%, SDL 3.4.18 and `-Dgoldberry.gpu=off`.
+Each jump took one click. The tooltip centred above its chip and flipped
+below it when the window touched the top of the display. The recorded
+thumb faded in place after each jump.
+
+With `-Dgoldberry.native.library=/nonexistent/libgoldberry.so`, rerun
+`:core:test` with `--tests` for `dev.goldberry.paint.LayerTest*`,
+`dev.goldberry.paint.tree.RoundedClipTest`, `*PopupLifecycleTest` and
+`*FrameCoordinatesTest`. All 11 coordinate cases passed and 40
+renderer-dependent cases skipped. The three `*CardSpotlightTest` cases
+in `:example:test` also skipped without a renderer.
+
+Open on Windows 11 with Direct3D 12 at 125%. In **Design system**, click
+**Accessibility baseline**, **Scroll bars** and **Keyboard conventions**
+once each while the preceding highlight is visible. Hover a chip and
+check that its tooltip stays aligned with it. Watch the thumb stay at the new
+position until it disappears.
+
 ### Scaled pointer input
 
 Reproduced [#5](https://github.com/DigitalSmile/goldberry/issues/5) on

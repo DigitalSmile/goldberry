@@ -117,6 +117,11 @@ integration is on hold.
 
 ## Answered
 
+- **[Showcase #9](https://github.com/DigitalSmile/goldberry/issues/9).**
+  Keep **On this page** responsive during a highlight, align tooltips on
+  scaled displays and keep the scroll thumb in place as it fades.
+  [Verification](verification.md#showcase-card-navigation)
+
 - **Snapshot on one Mac.** The shared job passed and uploaded all four
   Apple Silicon artifacts in Snapshot 140, attempt 3.
   [Verification](verification.md#snapshot-140-and-nightly-95)
