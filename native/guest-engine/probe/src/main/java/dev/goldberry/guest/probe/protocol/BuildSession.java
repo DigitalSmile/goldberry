@@ -4,7 +4,6 @@ import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.UUID;
 import java.util.concurrent.CancellationException;
@@ -18,14 +17,13 @@ public record BuildSession(UUID boot) {
     public static final int LOG_CHUNK = 8192;
     public static final int ACK = 1;
     public static final int CANCEL = 2;
-    public static final String TASK = ":app:guestCheck";
 
     public String greeting() {
         return "GBA/1 linux-x64 " + boot;
     }
 
     /// Receive into unpublished staging. The caller also verifies the VM exit.
-    public int exchange(Process guest, Path workspace, Path incoming, OutputStream log)
+    public int exchange(Process guest, LinuxJob job, Path workspace, Path incoming, OutputStream log)
             throws IOException {
         var in = new DataInputStream(guest.getInputStream());
         var out = new DataOutputStream(guest.getOutputStream());
@@ -33,17 +31,17 @@ public record BuildSession(UUID boot) {
             throw new IOException("Unexpected guest agent, target or boot ID");
         }
         System.out.println("Linux x64 agent ready. Transferring the application workspace.");
-        out.writeUTF(TASK);
+        out.writeUTF(job.task());
         Workspace.send(workspace, out);
         out.flush();
         if (!"STARTED".equals(in.readUTF())) {
             throw new IOException("Guest failed to start the project Wrapper");
         }
-        System.out.println("Running " + TASK + " through the guest Wrapper.");
+        System.out.println("Running " + job.task() + " through the guest Wrapper.");
         var cancel = Thread.ofPlatform().unstarted(() -> cancel(guest, out));
         Runtime.getRuntime().addShutdownHook(cancel);
         try {
-            return collect(in, out, incoming, log);
+            return collect(in, out, job, incoming, log);
         } finally {
             try {
                 Runtime.getRuntime().removeShutdownHook(cancel);
@@ -68,7 +66,7 @@ public record BuildSession(UUID boot) {
         }
     }
 
-    private static int collect(DataInputStream in, DataOutputStream out, Path incoming, OutputStream log)
+    private static int collect(DataInputStream in, DataOutputStream out, LinuxJob job, Path incoming, OutputStream log)
             throws IOException {
         var buffer = new byte[LOG_CHUNK];
         int remaining = 16 << 20;
@@ -83,27 +81,10 @@ public record BuildSession(UUID boot) {
         int status = in.readInt();
         if (status == 0) {
             Workspace.receive(incoming, in);
-            verifyResult(incoming);
+            job.verifyResult(incoming);
         }
         out.writeByte(ACK);
         out.flush();
         return status;
-    }
-
-    private static void verifyResult(Path directory) throws IOException {
-        var report = directory.resolve("report.txt");
-        var expected = "linux-probe linux-x64 " + TASK + " passed\n";
-        try (var files = Files.list(directory)) {
-            if (files.count() != 3 || !nonempty(directory.resolve("app.jar"))
-                    || !nonempty(directory.resolve("goldberry-core.jar"))
-                    || !Files.isRegularFile(report) || Files.size(report) != expected.length()
-                    || !Files.readString(report).equals(expected)) {
-                throw new IOException("Incomplete Linux application or smoke report");
-            }
-        }
-    }
-
-    private static boolean nonempty(Path file) throws IOException {
-        return Files.isRegularFile(file) && Files.size(file) > 0;
     }
 }

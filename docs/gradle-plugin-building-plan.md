@@ -8,8 +8,9 @@ the [Gradle plugin plan](gradle-plugin-plan.md). Track implementation in
 The [doctor](snapshot/goldberry-gradle-plugin.md#check-a-managed-guest-plan)
 checks guest declarations and candidate archive pins. The
 [compiler rehearsal and engine probe](verification.md#managed-guest-toolchain-and-engine)
-run independently. A [Linux application rehearsal](verification.md#linux-guest-application-job)
-now runs one offline JVM fixture inside the packaged worker.
+run independently. The packaged worker supports separate offline
+[JVM](verification.md#linux-guest-application-job) and
+[Native Image](verification.md#linux-native-guest-counter) counter jobs.
 The [engine release path](verification.md#guest-engine-releases) packages
 workers independently and resolves one verified host archive on request.
 The managed build API and full platform matrix remain proposals.
@@ -762,6 +763,11 @@ Distinguish declared input identity from byte-for-byte reproducibility. Personal
 
 ### 9.2 Linux AMD64 and ARM64
 
+The [Linux x64 probe](../native/guest-engine/probe/README.md#build-a-native-linux-counter)
+uses a local kernel and an immutable initramfs with GraalVM and GCC.
+The agent receives application sources after boot. This checks the
+toolchain independently of cloud image acquisition and NoCloud setup.
+
 Preferred recipe:
 
 1. Acquire a pinned architecture-specific cloud image.
@@ -1217,6 +1223,10 @@ Dynamic plugin loading may not appear in import tables. Require explicit runtime
 ## 14. Cache identity, persistence and recovery
 
 ### 14.1 Separate cache layers
+
+The [Linux counter](verification.md#linux-native-guest-counter) caches
+the compiler image separately from the host worker and application.
+The maintainer supplies the kernel and boot ROMs on each launch.
 
 | Layer | Key inputs | Important exclusions |
 | --- | --- | --- |

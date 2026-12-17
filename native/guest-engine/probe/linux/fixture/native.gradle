@@ -1,0 +1,50 @@
+def compiled = layout.buildDirectory.dir('native-counter').get().asFile
+def result = layout.buildDirectory.dir('guest-result').get().asFile
+def guest = providers.gradleProperty('goldberry.guest')
+def job = providers.gradleProperty('goldberry.job')
+
+tasks.register('support', Exec) {
+    doFirst { compiled.mkdirs() }
+    commandLine 'gcc', '-fPIC', '-shared', 'support.c', '-o', new File(compiled, 'libsupport.so')
+}
+
+tasks.register('counterLibrary', Exec) {
+    dependsOn 'support'
+    commandLine 'gcc', '-fPIC', '-shared', 'counter.c', '-L', compiled, '-lsupport',
+        '-Wl,-rpath,$ORIGIN', '-o', new File(compiled, 'libcounter.so')
+}
+
+tasks.register('counterImage', Exec) {
+    dependsOn 'counterLibrary', 'classes'
+    doFirst {
+        assert guest.get() == 'true' && job.get() == 'linux-probe'
+        assert System.getProperty('os.name') == 'Linux'
+        assert System.getProperty('os.arch') == 'amd64'
+        assert Runtime.version().feature() == 25
+        commandLine "${System.getProperty('java.home')}/bin/native-image",
+            '-Ob', '-march=compatibility', '--gc=serial', '--parallelism=2', '-J-Xmx3g',
+            '-J-XX:TieredStopAtLevel=1', '--enable-native-access=ALL-UNNAMED',
+            '-cp', sourceSets.main.runtimeClasspath.asPath, 'dev.goldberry.counter.NativeCounter',
+            '-o', new File(compiled, 'counter')
+    }
+}
+
+tasks.register('counterTest', Exec) {
+    dependsOn 'counterImage'
+    commandLine new File(compiled, 'counter'), '--test'
+}
+
+tasks.register('stageNativeGuest', Sync) {
+    dependsOn 'counterTest'
+    from compiled
+    include 'counter', 'libcounter.so', 'libsupport.so'
+    into result
+}
+
+tasks.register('guestNativeCheck', Exec) {
+    dependsOn 'stageNativeGuest'
+    commandLine new File(result, 'counter')
+    doLast {
+        new File(result, 'report.txt').text = "${job.get()} linux-x64 :app:guestNativeCheck passed\n"
+    }
+}

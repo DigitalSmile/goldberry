@@ -167,7 +167,8 @@ agent. It builds and runs a JVM counter using the Goldberry application
 plugin. The VM has two emulated CPUs, 4 GiB of RAM and no network device,
 writable host mount or persistent disk. Allow space for a roughly 405 MiB
 uncompressed initramfs. The fixture uses the project's Gradle Wrapper.
-The plugin's public guest API still performs planning only.
+The plugin can plan a guest build and resolve the host worker. These
+application jobs run through the packaged probe directly.
 
 Use a trusted Ubuntu x64 host with a standalone JDK 25, static BusyBox,
 GNU cpio, the Ubuntu glibc layout and the repository's cached Wrapper
@@ -221,6 +222,61 @@ The host checks the two JARs and the smoke report, waits for clean poweroff
 and atomically renames `incoming` to `result`. Discard failed jobs and
 partial files. The bundled JDK, distribution and engine are for private
 testing only.
+
+## Build a native Linux counter
+
+This private probe exercises Native Image, a downcall, an upcall and a
+supporting library. Start with the [Linux JVM prerequisites](#run-an-offline-linux-application-job)
+and build the same project artifacts and worker. On Ubuntu x64, add
+`build-essential`, `zlib1g-dev`, GNU tar and `flock`. Set `graal` to a
+trusted GraalVM Community 25.4.4.1.1 Linux x64 installation. The recipe
+checks its release metadata. It assumes that the local JDK, OS packages
+and Gradle distribution have already been verified.
+
+```sh
+probe=native/guest-engine/probe
+cache="$PWD/build/guest-engine/linux-toolchains"
+ramfs=$(JAVA_HOME="$graal" "$probe/linux/image.sh" "$app/lib/app/agent.jar" "$cache" --native)
+job=$(mktemp -d "$PWD/build/guest-engine/native.XXXXXXXX")
+"$probe/linux/fixture.sh" "$job/workspace" --native
+ln -s "$ramfs" "$job/initramfs"
+cp "$kernel" "$job/vmlinuz"
+cp /usr/share/qemu/linuxboot.bin /usr/share/qemu/linuxboot_dma.bin "$job/"
+(cd "$job" && env -i PATH=/usr/bin:/bin HOME="$job" LC_ALL=C.UTF-8 \
+    "$app/bin/GoldberryProbe" linux-job --native)
+cat "$job/result/report.txt"
+"$probe/linux/check-result.sh" "$app" "$job"
+```
+
+`image.sh` prints the absolute path to a read-only initramfs in the
+supplied private cache. It fingerprints the recipe, agent, JDK, Wrapper
+distribution and selected system tools, libraries and headers. Leave
+those files stable during preparation. A cache hit checks the image
+against its saved SHA-256. A changed compiler or agent selects a new
+entry. Move a damaged entry aside while idle before retrying. The
+kernel and boot ROMs remain explicit, trusted inputs for each launch.
+
+The native profile uses two emulated CPUs, 8 GiB of guest RAM and a
+90-minute hang guard. Each job boots a fresh copy in RAM. To check reuse,
+create another job directory, stage the fixture again and change the
+Java source under its `workspace` before launch. The application edit
+does not require a new image. Only the toolchain and Wrapper distribution
+persist between jobs.
+
+The [fixture tasks](linux/fixture/native.gradle) run through the project's
+Wrapper. Gradle compiles the Goldberry counter, weaves the catalogue,
+builds two shared libraries with GCC and invokes the guest JDK's
+`native-image` directly. The native test uses `--test` and checks 41.
+The staged executable checks 1 by default. It finds `libcounter.so`
+beside the executable. The library resolves `libsupport.so` via
+`$ORIGIN` and calls back into Java. The agent returns the executable,
+both libraries and the report only after both checks pass.
+
+The [relocation check](linux/check-result.sh) boots another Linux VM
+with BusyBox, the system loader, libc, zlib and the three application
+files. It runs from a different directory, checks failure with the
+supporting library removed and restores the library for a final run.
+Keep these locally assembled Linux images private.
 
 ## Boot Ambrosia
 

@@ -20,6 +20,7 @@ import java.util.concurrent.TimeUnit;
 
 import dev.goldberry.guest.probe.ambrosia.Ambrosia;
 import dev.goldberry.guest.probe.protocol.BuildSession;
+import dev.goldberry.guest.probe.protocol.LinuxJob;
 import dev.goldberry.guest.probe.protocol.WorkerSession;
 
 /// Exercises the disposable process boundary. The parent never loads an engine.
@@ -63,16 +64,17 @@ record EngineChecks(List<String> launcher) {
         return session.run(engine, System.in, System.err);
     }
 
-    void linuxJob() throws IOException, InterruptedException {
-        var job = new BuildSession(UUID.randomUUID());
+    void linuxJob(LinuxJob job) throws IOException, InterruptedException {
+        var session = new BuildSession(UUID.randomUUID());
+        var timeout = Duration.ofMinutes(job == LinuxJob.NATIVE ? 90 : 30);
         var incoming = Path.of("incoming");
         var result = Path.of("result");
         if (Files.exists(result, LinkOption.NOFOLLOW_LINKS)) {
             throw new IOException("Use a new Linux job directory");
         }
         try (var log = Files.newOutputStream(Path.of("gradle.log"), StandardOpenOption.CREATE_NEW);
-                var worker = start(Duration.ofMinutes(30), false, "linux-engine", job.boot().toString())) {
-            int status = job.exchange(worker.process(), Path.of("workspace"), incoming, log);
+                var worker = start(timeout, false, "linux-engine", session.boot().toString(), job.name())) {
+            int status = session.exchange(worker.process(), job, Path.of("workspace"), incoming, log);
             worker.expectExit(0);
             if (status != 0) {
                 throw new IOException("Guest Wrapper exited with status " + status + ". See gradle.log.");

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if [[ $# != 1 ]]; then
-    echo "Usage: $0 <new-workspace>" >&2
+if [[ $# != 1 && ( $# != 2 || $2 != --native ) ]]; then
+    echo "Usage: $0 <new-workspace> [--native]" >&2
     exit 2
 fi
 here=$(cd "$(dirname "$0")" && pwd -P)
@@ -16,6 +16,14 @@ cp "$repo"/gradle/wrapper/gradle-wrapper.{jar,properties} "$out/gradle/wrapper/"
 cp "$here/fixture/settings.gradle" "$out/"
 cp "$here/fixture/build.gradle" "$out/app/"
 cp "$here/fixture/Counter.java" "$out/app/src/main/java/dev/goldberry/counter/"
+if [[ $# == 2 ]]; then
+    cp "$here/fixture"/{native.gradle,counter.c,support.c} "$out/app/"
+    cp "$here/fixture/NativeCounter.java" "$out/app/src/main/java/dev/goldberry/counter/"
+    metadata="$out/app/src/main/resources/META-INF/native-image/dev.goldberry/counter"
+    mkdir -p "$metadata"
+    cp "$here/fixture/reachability-metadata.json" "$metadata/"
+    echo "apply from: 'native.gradle'" >> "$out/app/build.gradle"
+fi
 cp "$repo/native/gradle-plugin/build/libs/gradle-plugin-$version.jar" "$out/plugin.jar"
 
 repository="$out/repo/dev/goldberry"

@@ -17,6 +17,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import dev.goldberry.guest.probe.protocol.BuildSession;
+import dev.goldberry.guest.probe.protocol.LinuxJob;
 import dev.goldberry.guest.probe.workspace.Workspace;
 
 /// Unprivileged, one-shot Linux build agent. Its standard streams belong to
@@ -50,12 +51,10 @@ public final class GuestAgent {
             throws IOException, InterruptedException {
         out.writeUTF(session.greeting());
         out.flush();
-        if (!BuildSession.TASK.equals(in.readUTF())) {
-            throw new IOException("Unsupported guest task");
-        }
+        var job = LinuxJob.forTask(in.readUTF());
         Workspace.receive(root, in);
         var wrapper = new ProcessBuilder("./gradlew", "--offline", "--no-daemon", "--max-workers=1", "--console=plain",
-                "-Pgoldberry.guest=true", "-Pgoldberry.job=linux-probe", BuildSession.TASK)
+                "-Pgoldberry.guest=true", "-Pgoldberry.job=linux-probe", job.task())
                 .directory(root.toFile()).redirectErrorStream(true).start();
         final int pending = -2;
         var reply = new AtomicInteger(pending);

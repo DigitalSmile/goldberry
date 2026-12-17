@@ -2,14 +2,31 @@
 # Disposable, offline Linux x64 probe built from a trusted JDK and Wrapper distribution.
 set -euo pipefail
 umask 022
-if [[ $# != 2 || $(uname -sm) != "Linux x86_64" || -e $2 || -L $2 ]]; then
+if [[ $(uname -sm) != "Linux x86_64" || $# -lt 2 || $# -gt 3 || -L $2 ||
+      ($# == 2 && -e $2) || ($# == 3 && ($3 != --native || (-e $2 && ! -d $2))) ]]; then
     echo "Usage on Linux x64: $0 <agent.jar> <new-initramfs-path>" >&2
+    echo "                     $0 <agent.jar> <cache-directory> --native" >&2
     exit 2
 fi
 : "${JAVA_HOME:?Set JAVA_HOME to a JDK 25 installation}"
+JAVA_HOME=$(realpath -e -- "$JAVA_HOME")
+agent=$(realpath -e -- "$1")
 if ! grep -q '^JAVA_VERSION="25[."]' "$JAVA_HOME/release"; then
     echo "The Linux probe needs JDK 25." >&2
     exit 1
+fi
+if [[ $# == 3 ]]; then
+    for property in 'IMPLEMENTOR="GraalVM Community"' 'GRAALVM_VERSION="25.4.4.1.1"' \
+        'JAVA_RUNTIME_VERSION="25.0.4.1.1+1-jvmci-25.4-b23"' 'OS_NAME="Linux"' 'OS_ARCH="x86_64"' 'LIBC="gnu"'; do
+        if ! grep -Fxq "$property" "$JAVA_HOME/release"; then
+            echo "The native probe needs GraalVM Community 25.4.4.1.1 with $property." >&2
+            exit 1
+        fi
+    done
+    if [[ ! -x $JAVA_HOME/bin/native-image ]]; then
+        echo "Missing executable $JAVA_HOME/bin/native-image" >&2
+        exit 1
+    fi
 fi
 here=$(cd "$(dirname "$0")" && pwd -P)
 dist=$(sed -n 's|^distributionUrl=.*/\(gradle-[0-9.]*-bin\)\.zip$|\1|p' \
@@ -20,21 +37,79 @@ if [[ -z $dist || ${#markers[@]} != 1 || ! -f ${markers[0]} ]]; then
     echo "Expected one cached $dist distribution in $cache. Run ./gradlew --version first." >&2
     exit 1
 fi
-source_dir=$(dirname "${markers[0]}")
-scratch=$(mktemp -d "$(dirname "$2")/.goldberry-linux.XXXXXXXX")
+source_dir=$(realpath -e -- "$(dirname "${markers[0]}")")
+distribution=("$source_dir/${dist%-bin}" "$source_dir/$dist.zip.ok")
+jdk=("$JAVA_HOME"/{bin,conf,lib,release})
+libraries=(/lib/x86_64-linux-gnu/{libc.so.6,libdl.so.2,libpthread.so.0,librt.so.1,libm.so.6}
+    /lib/x86_64-linux-gnu/{libgcc_s.so.1,libstdc++.so.6,libz.so.1})
+busybox=$(command -v busybox)
+parent=$(dirname "$2")
+if [[ $# == 3 ]]; then
+    mkdir -p -m 700 -- "$2"
+    parent=$(cd "$2" && pwd -P)
+    if [[ ! -O $parent ]] || (( 8#$(stat -c %a "$parent") & 0022 )); then
+        echo "Use an owned image cache directory without group or other write access." >&2
+        exit 1
+    fi
+fi
+scratch=$(mktemp -d "$parent/.goldberry-linux.XXXXXXXX")
 trap 'rm -rf -- "$scratch"' EXIT
 root=$scratch/root
+if [[ $# == 3 ]]; then
+    jdk+=("$JAVA_HOME"/{include,jmods})
+    major=$(/usr/bin/gcc -dumpversion)
+    gcc_dir=gcc/x86_64-linux-gnu/$major
+    tools=(/usr/bin/{gcc,cc,as,ld,ar,nm,ranlib,objcopy,objdump,readelf,strip,strings}
+        /usr/libexec/"$gcc_dir"/{cc1,collect2,lto-wrapper,liblto_plugin.so})
+    # Restrict headers and linker inputs to the installed development packages.
+    {
+        printf '%s\n' "${tools[@]}" /usr/lib/x86_64-linux-gnu/{libmvec.so.1,libgcc_s.so.1} \
+            /usr/lib/"$gcc_dir"/{crt*.o,libgcc*,liblto_plugin.so,libatomic.so,libstdc++.so}
+        dpkg-query -L libc6-dev linux-libc-dev zlib1g-dev "libgcc-$major-dev" |
+            grep -E '^/usr/((lib/gcc/[^/]+/[0-9]+/)?include/.+\.h|lib/x86_64-linux-gnu/[^/]+\.(a|o|so))$' || exit 1
+        env -i PATH=/usr/bin:/bin LC_ALL=C ldd "${tools[@]}" |
+            awk '$2 == "=>" { sub("^/lib/", "/usr/lib/", $3); if ($3 !~ "^/usr/lib/x86_64-linux-gnu/") exit 1; print $3 }'
+    } | LC_ALL=C sort -u > "$scratch/compiler"
+
+    # Hash exactly the selected inputs, including file modes but ignoring timestamps.
+    archive=(tar -cP --format=gnu --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner)
+    key=$({
+        "${archive[@]}" --exclude='*/lib/src.zip' -- "${jdk[@]}" "${distribution[@]}" /usr/lib/locale/C.utf8 || exit 1
+        "${archive[@]}" -h -T "$scratch/compiler" -- "$here/image.sh" "$agent" "$busybox" \
+            /lib64/ld-linux-x86-64.so.2 "${libraries[@]}"
+    } | sha256sum | cut -d' ' -f1)
+    entry="$parent/$key"
+    # Lock the cache directory without creating or truncating a lock file.
+    exec 9<"$parent"
+    flock 9
+    if [[ -e $entry || -L $entry ]]; then
+        if [[ -L $entry || -L $entry/initramfs || ! -f $entry/initramfs ||
+              -L $entry/SHA256SUMS || ! -f $entry/SHA256SUMS ]] ||
+                ! (cd "$entry" && sha256sum initramfs | cmp -s - SHA256SUMS); then
+            echo "Damaged native image cache entry: $entry" >&2
+            exit 1
+        fi
+        echo "$entry/initramfs"
+        exit 0
+    fi
+fi
+
 wrapper=$root/home/build/.gradle/wrapper/dists/$dist/${source_dir##*/}
 mkdir -p "$root"/{bin,dev,etc,jdk,lib,lib64,proc,sys,tmp,usr/lib/locale} "$wrapper"
-cp -R "$source_dir/${dist%-bin}" "${markers[0]}" "$wrapper/"
-cp -R "$JAVA_HOME"/{bin,conf,lib,release} "$root/jdk/"
+cp -R "${distribution[@]}" "$wrapper/"
+cp -R "${jdk[@]}" "$root/jdk/"
 cp -R /usr/lib/locale/C.utf8 "$root/usr/lib/locale/"
 cp -L /lib64/ld-linux-x86-64.so.2 "$root/lib64/"
-cp -L /lib/x86_64-linux-gnu/{libc.so.6,libdl.so.2,libpthread.so.0,librt.so.1,libm.so.6} \
-    /lib/x86_64-linux-gnu/{libgcc_s.so.1,libstdc++.so.6,libz.so.1} "$root/lib/"
-cp "$(command -v busybox)" "$root/bin/busybox"
-ln -s ../bin "$root/usr/bin"
-install -m 644 "$1" "$root/agent.jar"
+cp -L "${libraries[@]}" "$root/lib/"
+cp "$busybox" "$root/bin/busybox"
+if [[ $# == 3 ]]; then
+    xargs -d '\n' cp -L --parents -t "$root/" < "$scratch/compiler"
+    ln -s ../../bin/env "$root/usr/bin/env"
+    ln -s ../usr/lib/x86_64-linux-gnu "$root/lib/x86_64-linux-gnu"
+else
+    ln -s ../bin "$root/usr/bin"
+fi
+install -m 644 "$agent" "$root/agent.jar"
 echo 'build:x:1000:1000:Build:/home/build:/bin/sh' > "$root/etc/passwd"
 echo 'build:x:1000:' > "$root/etc/group"
 echo '127.0.0.1 localhost guest' > "$root/etc/hosts"
@@ -42,6 +117,7 @@ cat > "$root/init" <<'INIT'
 #!/bin/busybox sh
 set -eu
 export PATH=/bin:/jdk/bin JAVA_HOME=/jdk LANG=C.UTF-8
+if [ -x /usr/bin/gcc ]; then export PATH=/usr/bin:$PATH; fi
 /bin/busybox --install -s /bin
 mount -t devtmpfs devtmpfs /dev
 exec </dev/console >/dev/console 2>&1
@@ -63,5 +139,13 @@ chmod 755 "$root/init"
     cd "$root"
     find . ! -path ./jdk/lib/src.zip -print0 | cpio --quiet --null -o -H newc --owner=0:0
 ) > "$scratch/image"
-chmod 600 "$scratch/image"
-ln -T "$scratch/image" "$2"
+if [[ $# == 3 ]]; then
+    mkdir -m 700 "$scratch/entry"
+    mv "$scratch/image" "$scratch/entry/initramfs"
+    (cd "$scratch/entry" && sha256sum initramfs > SHA256SUMS && chmod 400 initramfs SHA256SUMS)
+    mv -T "$scratch/entry" "$entry"
+    echo "$entry/initramfs"
+else
+    chmod 600 "$scratch/image"
+    ln -T "$scratch/image" "$2"
+fi

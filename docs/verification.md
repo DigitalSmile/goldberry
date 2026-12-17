@@ -929,6 +929,73 @@ dependencies, distribution source and notice review, first tagged draft,
 public release and downloads using published pins remain unverified.
 The Linux rehearsal reused built libraries. No hosted workflow ran.
 
+### Linux native guest counter
+
+2026-12-17, Linux x64 working tree based on `2b8b990e`. Ubuntu 26.04,
+GraalVM Community 25.4.4.1.1, GCC 15.2.0, Gradle 9.9.3 and Reims
+11.1.90 under TCG. [Reproduction](../native/guest-engine/probe/README.md#build-a-native-linux-counter) ·
+[Agent and image decision](snapshot/adr/0818-a-guest-build-uses-a-private-agent-channel.md)
+
+- Ran `python3 -B -m unittest discover -s native/guest-engine -q` with
+  34 passes and repeated for `native/guest-engine/probe/macos` with
+  43 passes. Checked the default JVM image and a native sysroot, a
+  relocated agent path, application edits, compiler replacement,
+  corrupt cache entries, directory permissions and isolation of
+  Gradle user settings. Ran `bash -n` on the Linux scripts.
+- Ran `probe/run.sh "$build" "$bios" "$virt"` with Temurin 25 and
+  GraalVM Community 25. The process tests checked both approved
+  task names, wrong task reports, missing execute permission, extra
+  files, empty libraries, cancellation and nonzero Wrapper exit.
+  Repackaged the existing libraries with `probe/package.sh` and ran
+  `probe/verify.sh "$app" tcg`. Both payloads passed.
+- On the host, staged the JVM and native fixtures separately and ran
+  `./gradlew --offline --no-daemon --max-workers=1 -Pgoldberry.guest=true
+  -Pgoldberry.job=linux-probe` with `:app:guestCheck` and
+  `:app:guestNativeCheck` respectively. The native test printed 41
+  and the moved application printed 1. The FFM registration covered
+  a downcall and an upcall. The first simple boot check looked for the
+  supporting library name in an error that named only the primary
+  library. The revised `linux/check-result.sh` verifies failure and
+  recovery by removing and restoring the supporting library inside
+  the VM. The host-built application passed that check.
+- Built the native initramfs twice with the same inputs using
+  `probe/linux/image.sh "$agent" "$cache" --native`. Both calls selected
+  the same 906 MiB file. A new VM used the cached image to run
+  `:app:guestCheck` with additional dependencies on the C library build
+  and `native-image --version`. It reported the expected GraalVM release,
+  ran the JVM counter and powered off. The image checksum still matched.
+- Started two `GoldberryProbe linux-job --native` runs with separate
+  `fixture.sh <workspace> --native` directories and the **same** earlier
+  919 MiB initramfs. The guest builds used the first version of the recipe,
+  before narrowing the header set and adding cache lookup. Each ran
+  the offline Wrapper's `:app:guestNativeCheck` and all nine tasks passed.
+  Each compiler reported GCC 15.2.0, one downcall and one upcall. The
+  test printed 41. In the second workspace only `NativeCounter.java`
+  changed. The initial value changed from 0 to 1 and the expected
+  application value from 1 to 3. Both jobs finished in about 65 minutes
+  under TCG. Both emitted deprecation warnings for `--no-fallback`.
+- Verified SHA-256 of the initramfs, kernel and both boot ROMs after
+  both guests powered off. The two returned x86-64 ELF executables
+  differed. `cmp` found identical shared libraries and reports.
+  `readelf -d libcounter.so` listed `libsupport.so` and `$ORIGIN`.
+  Ran `probe/linux/check-result.sh "$app" "$job"` on each returned
+  directory. In separate compiler-free guests the applications printed
+  1 and 3 respectively. Both failed with the supporting library removed
+  and succeeded after restoration.
+- Rebuilt the host native fixture without the obsolete `--no-fallback`
+  option. All nine Gradle tasks and the isolated relocation check passed.
+  Ran `./gradlew --offline --max-workers=2 -Pgoldberry.skipNative=true
+  :native:gradle-plugin:jar :native:weaver:jar :core:jar
+  :tooling:bom:generatePomFileForMavenPublication checkLicenses checkMarkdown`
+  in a private Gradle home with the shared dependencies read-only.
+  Those checks and `git diff --check` passed.
+
+**Open.** This fixture invokes the guest JDK's Native Image tool from
+Gradle. General project task selection, logical library lookup, pinned
+cloud provisioning and public guest orchestration still need separate
+acceptance. The private image uses local packages and a previously
+verified JDK. Other distributions and other architectures remain open.
+
 ### Linux guest application job
 
 2026-12-17, Linux x64 working tree based on `6738b309`. Temurin

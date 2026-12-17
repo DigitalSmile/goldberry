@@ -90,9 +90,9 @@ capabilities and [Verification](verification.md) for outstanding checks.
   Confirm the first reset and Data volume finalization under HVF.
   Qualify a display and input path, then confirm Setup Assistant and
   guided account setup. [Second-boot evidence](verification.md#macos-second-boot-under-tcg)
-  Extend the [Linux JVM job](verification.md#linux-guest-application-job)
-  to a reusable GraalVM image, a native test and a packaged native
-  application with a custom runtime library. Generalize input selection,
+  Extend the [Linux counter](verification.md#linux-native-guest-counter)
+  to a pinned base OS, general native library descriptors and a
+  project-selected Native Image task. Generalize input selection,
   validate the guest context and prevent recursive builds before enabling
   public execution tasks. Validate the selected launcher and retain the user's
   settings. Windows TPM and binary inspection choices remain open.
@@ -126,6 +126,12 @@ integration is on hold.
 - **Independent engine release path.** Separate engine tags, package the
   worker and sources, check the handoff and resolve verified host archives
   in the Gradle user cache. [Verification](verification.md#guest-engine-releases)
+
+- **Local Linux toolchain.** Cache the offline compiler image separately
+  from application sources. Compile the counter and its FFM pair in
+  a guest, run the native test and smoke-test the moved application in
+  a compiler-free VM. Verify reuse after editing Java.
+  [Verification](verification.md#linux-native-guest-counter)
 
 - **Linux guest agent and workspace.** Run the project's Wrapper inside
   an offline Linux x64 guest, exercise a Goldberry JVM counter and return

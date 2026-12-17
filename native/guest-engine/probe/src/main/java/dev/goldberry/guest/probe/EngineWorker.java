@@ -11,6 +11,7 @@ import java.util.stream.Collectors;
 import dev.goldberry.guest.probe.ambrosia.Ambrosia;
 import dev.goldberry.guest.probe.ffm.SharedEngine;
 import dev.goldberry.guest.probe.ffm.SharedEngine.Capability;
+import dev.goldberry.guest.probe.protocol.LinuxJob;
 
 /// Entry point for the packaged feasibility probe. Only the fixed guest
 /// profiles and version queries below can reach the native entry point.
@@ -22,14 +23,17 @@ final class EngineWorker {
             throw new IllegalArgumentException("Select tcg or hvf.");
         }
         var command = args[0];
-        if (command.equals("linux-job") && args.length == 1) {
-            packagedChecks().linuxJob();
+        if (command.equals("linux-job")) {
+            if (args.length > 2 || args.length == 2 && !args[1].equals("--native")) {
+                throw new IllegalArgumentException("Expected linux-job [--native].");
+            }
+            packagedChecks().linuxJob(args.length == 2 ? LinuxJob.NATIVE : LinuxJob.JVM);
             return;
         }
-        if (command.equals("linux-engine") && args.length == 2) {
+        if (command.equals("linux-engine") && args.length == 3) {
             watchParent();
             var home = Path.of(System.getProperty("goldberry.engine.home"));
-            var argv = linuxArguments(home, UUID.fromString(args[1]));
+            var argv = linuxArguments(home, UUID.fromString(args[1]), LinuxJob.valueOf(args[2]));
             Files.createFile(Path.of("console.log"));
             System.exit(SharedEngine.run(home, required("pc-tcg"), argv));
             return;
@@ -116,9 +120,10 @@ final class EngineWorker {
         parent.onExit().thenRun(() -> Runtime.getRuntime().halt(1));
     }
 
-    static String[] linuxArguments(Path home, UUID boot) {
+    static String[] linuxArguments(Path home, UUID boot, LinuxJob job) {
         return new String[]{"qemu-system-x86_64", "-L", home.toString(), "-L", ".", "-machine", "pc",
-                "-accel", "tcg,thread=multi", "-cpu", "max", "-smp", "2", "-m", "4096", "-no-reboot",
+                "-accel", "tcg,thread=multi", "-cpu", "max", "-smp", "2",
+                "-m", job == LinuxJob.NATIVE ? "8192" : "4096", "-no-reboot",
                 "-nodefaults", "-display", "none", "-nic", "none", "-serial", "file:console.log",
                 "-chardev", "stdio,id=agent,signal=off", "-device", "virtio-serial-pci",
                 "-device", "virtserialport,chardev=agent,name=dev.goldberry.agent",

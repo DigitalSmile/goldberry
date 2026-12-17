@@ -64,7 +64,10 @@ decisions.
   [Linux job](verification.md#linux-guest-application-job) runs an offline
   multi-project build in a disposable Linux x64 VM. Its Java agent runs
   the project's Wrapper and returns a smoke-tested JVM counter and report.
-  Public guest execution tasks and native guest builds remain open. The
+  The [native counter](verification.md#linux-native-guest-counter) built
+  twice with the same GraalVM and GCC image. Both executables ran with
+  their two libraries in a clean guest. These jobs use the private
+  worker. Public guest execution tasks remain open. The
   [VMApple check](verification.md#macos-first-boot-under-tcg) booted
   macOS 27.3 (26C62) under software emulation on Linux x64. The guest
   reset and the restore tool finalized the Data volume on a copy of the

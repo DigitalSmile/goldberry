@@ -45,7 +45,7 @@ nasm -f bin "$here/boot.asm" -o "$input/boot.img"
 "$JAVA_HOME/bin/jar" --create --file "$scratch/worker.jar" -C "$scratch/classes" .
 if [[ $host == Linux-x86_64 ]]; then
     (cd "$scratch/classes" && "$JAVA_HOME/bin/jar" --create --file "$input/agent.jar" \
-        dev/goldberry/guest/probe/{agent,protocol/BuildSession.class,workspace})
+        dev/goldberry/guest/probe/{agent,protocol/BuildSession.class,protocol/LinuxJob.class,workspace})
 fi
 options=(--type app-image --name "$name" --dest "$out" --input "$input"
     --module-path "$scratch/worker.jar" --module "$module/$module.EngineWorker"

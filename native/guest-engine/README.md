@@ -3,7 +3,9 @@
 This maintainer experiment builds private QEMU system and image libraries
 for the [isolated JDK 25 probe](probe/README.md). The
 [Linux job](probe/README.md#run-an-offline-linux-application-job) uses
-a Java agent inside a disposable VM to build a small application.
+a Java agent inside a disposable VM to build a small application. The
+[native counter](probe/README.md#build-a-native-linux-counter) uses an
+offline GraalVM and GCC image and a second minimal VM for relocation.
 
 ## Who runs the engine
 

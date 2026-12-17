@@ -10,6 +10,29 @@ covers the Linux static link, Windows cache isolation and local consumers.
 
 ## Managed guest builds
 
+### 2026-12-17 · Linux x64 Native Image counter
+
+- [x] **P3-02, local inputs.** Prepare a reusable offline image with
+  GraalVM Community 25.4.4.1.1, GCC, binutils, development headers and
+  the Java agent. Reject a corrupt cache entry. Check that replacing
+  the compiler selects another entry.
+  [Recipe](../native/guest-engine/probe/README.md#build-a-native-linux-counter) ·
+  [Verification](verification.md#linux-native-guest-counter)
+- [x] **P3-04, fixture.** Link a pair of adjacent libraries and exercise
+  a downcall and an upcall through a Goldberry property. Verify a moved
+  application in a minimal VM without a compiler or JDK.
+  [Decision](snapshot/adr/0818-a-guest-build-uses-a-private-agent-channel.md)
+- [x] **P3-03, P3-06 and P3-07, private fixture.** Run the Wrapper
+  in two fresh VMs with one compiler image. Return the executable,
+  libraries and smoke report after shutdown. A Java edit changed the
+  counter from 1 to 3 while the native test still returned 41.
+  [Evidence](verification.md#linux-native-guest-counter)
+- [ ] **P3-01 and P3-05.** Acquire a pinned base OS, provision it with
+  NoCloud and implement general runtime descriptors and logical library
+  lookup. General workspace selection, guest context, recursion prevention
+  and public execution tasks remain open.
+  [First milestone](gradle-plugin-building-plan.md#191-first-useful-internal-milestone)
+
 ### 2026-12-17 · Independent engine releases
 
 - [x] **P1-02, local installation.** Use an independent engine version
@@ -30,11 +53,6 @@ covers the Linux static link, Windows cache isolation and local consumers.
   and return two JARs and a report after a clean shutdown.
   [Agent decision](snapshot/adr/0818-a-guest-build-uses-a-private-agent-channel.md) ·
   [Verification](verification.md#linux-guest-application-job)
-- [ ] **P3-01–07.** Provision a reusable Linux toolchain with GraalVM
-  and native prerequisites. Run the native test, application and FFM
-  dependency fixture. Check reuse after a source edit. General workspace
-  selection, guest context, recursion prevention and public execution
-  tasks remain open. [First milestone](gradle-plugin-building-plan.md#191-first-useful-internal-milestone)
 
 ### 2026-12-16 · Worker control and macOS observation
 
