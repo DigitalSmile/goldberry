@@ -291,6 +291,34 @@ class LayerTest {
         }
 
         @Test
+        @DisplayName("a scrollbar fading again shows the thumb where it moved while opaque")
+        void thumbMovesBetweenFades() {
+            try (var tree = RenderTree.create()) {
+                tree.update(target.frame(), scrollbar(0.5, 20));
+                tree.paint(target.frame());
+                tree.update(target.frame(), scrollbar(1, 100));
+                tree.paint(target.frame());
+                tree.update(target.frame(), scrollbar(0.5, 100));
+                tree.paint(target.frame());
+            } finally {
+                target.end();
+            }
+
+            assertEquals(BACKDROP, target.pixel(5, 25), "the old thumb is gone");
+            assertNotEquals(BACKDROP, target.pixel(5, 105), "the new thumb is fading in place");
+        }
+
+        private static Box scrollbar(double opacity, int offset) {
+            return square(BACKDROP, 200)
+                    .children(Box.of()
+                            .size(Length.points(10), Length.points(200))
+                            .opacity(opacity)
+                            .children(square(RED, 10)
+                                    .transform(Transform.of(new Transform.Function.Translate(
+                                            Transform.Length.ZERO, Transform.Length.px(offset))))));
+        }
+
+        @Test
         @DisplayName("a fading group keeps its raster — the case promotion exists for")
         void fadingReusesTheRaster() {
             // The actual promise of a layer. The subtree looks the same; only the alpha

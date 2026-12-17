@@ -3,6 +3,8 @@ package dev.goldberry.paint.tree;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
+
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -14,6 +16,7 @@ import dev.goldberry.layout.Length;
 import dev.goldberry.layout.Overflow;
 import dev.goldberry.paint.Box;
 import dev.goldberry.paint.TestFrames;
+import dev.goldberry.render.DamageRect;
 
 /// `overflow: hidden` with a `border-radius` clips the children to the curve —
 /// and with square corners it costs exactly what it always did.
@@ -125,6 +128,24 @@ class RoundedClipTest {
             assertEquals(0, tree.layersRepainted(), "nothing under the box changed and its children were drawn again");
             assertEquals(BLUE, target.pixel(1, 1));
             assertEquals(RED, target.pixel(20, 20));
+        }
+    }
+
+    @Test
+    @DisplayName("a rounded clip changed outside the damage is redrawn when visible again")
+    void clipChangedWhileCulled() {
+        try (var tree = RenderTree.create()) {
+            tree.update(target.frame(), scene(20));
+            tree.paint(target.frame());
+            assertEquals(BLUE, target.pixel(4, 4));
+
+            tree.update(target.frame(), scene(10));
+            tree.paint(target.frame(), List.of(new DamageRect(80, 80, 10, 10)));
+            assertEquals(0, tree.layersRepainted());
+
+            tree.update(target.frame(), scene(10));
+            tree.paint(target.frame());
+            assertEquals(RED, target.pixel(4, 4));
         }
     }
 

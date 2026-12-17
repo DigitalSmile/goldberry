@@ -250,6 +250,16 @@ public final class RenderObject implements AutoCloseable {
         if (!changed && layout.equals(before)) {
             return inParentSpace(ink, layout);
         }
+        // A culled or fully opaque box can skip its layer until after this frame's change flag resets.
+        if (contentChanged) {
+            if (layer != null) {
+                layer.valid(false);
+            }
+            if (clipLayer != null) {
+                clipLayer.valid(false);
+                clipHoldsGpu = false;
+            }
+        }
         var union = applied == null ? Ink.NONE : BoxInk.of(applied, layout.width(), layout.height());
         for (var child : children) {
             union = union.union(child.settle());
@@ -695,16 +705,8 @@ public final class RenderObject implements AutoCloseable {
             }
             layer = Layer.of(size);
         }
-        // The raster is only reusable if the subtree drew the same thing *and*
-        // drew it in the same place within the layer. A node that moved keeps its
-        // raster and is blitted somewhere else; one whose bounds changed shape
-        // has to be drawn again.
-        // `contentChanged`, not `changed`: this node's own opacity and transform
-        // are applied to the composite, so a group that is only fading or moving
-        // keeps the raster it already has. That is the whole of layer
-        // promotion, and reading `changed` here would make an opacity
-        // transition invalidate the raster on every frame of itself.
-        if (contentChanged || !bounds.equals(layerBounds)) {
+        // Settle invalidates changed content. The bounds can still move it within the raster.
+        if (!bounds.equals(layerBounds)) {
             layer.valid(false);
         }
         layerBounds = bounds;
@@ -758,7 +760,7 @@ public final class RenderObject implements AutoCloseable {
             }
             clipLayer = Layer.of(size);
         }
-        if (contentChanged || !bounds.equals(clipLayerBounds) || alpha != clipLayerAlpha) {
+        if (!bounds.equals(clipLayerBounds) || alpha != clipLayerAlpha) {
             clipLayer.valid(false);
         }
         clipLayerBounds = bounds;
@@ -777,7 +779,7 @@ public final class RenderObject implements AutoCloseable {
     /// then tried through the rounded layer again, because the GPU content may
     /// have left the subtree.
     boolean clipHoldsGpu() {
-        return clipHoldsGpu && !contentChanged;
+        return clipHoldsGpu;
     }
 
     /// See [#clipHoldsGpu()].
