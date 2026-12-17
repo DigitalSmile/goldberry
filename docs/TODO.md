@@ -124,6 +124,14 @@ integration is on hold.
 
 ## Answered
 
+- **[Showcase #9](https://github.com/DigitalSmile/goldberry/issues/9).**
+  Keep **On this page** responsive during a highlight, align tooltips on
+  scaled displays, fit long labels, refresh scaling on a Windows DPI change
+  and keep the scroll thumb in place as it fades.
+  [Live cursor scaling](verification.md#live-cursor-scaling) ·
+  [GNOME title bar](verification.md#gnome-title-bar-scaling) ·
+  [Verification](verification.md#showcase-card-navigation)
+
 - **Local runtime library lookup.** Generate a target-specific descriptor
   from local declarations and resolve entries by logical name on the JVM
   and in the relocated native counter.

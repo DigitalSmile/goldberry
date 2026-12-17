@@ -436,6 +436,7 @@ column.page.fills > .screen {
    shows through; only the ring is drawn. */
 spotlight {
   background: transparent;
+  pointer-events: none;
 }
 
 spotlight-ring {

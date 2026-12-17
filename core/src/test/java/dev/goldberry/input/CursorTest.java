@@ -35,6 +35,7 @@ import dev.goldberry.render.backend.headless.HeadlessBackend;
 import dev.goldberry.render.backend.headless.HeadlessWindow;
 import dev.goldberry.render.model.DisplayScale;
 import dev.goldberry.render.model.LogicalSize;
+import dev.goldberry.render.model.PhysicalSize;
 import dev.goldberry.render.window.WindowSpec;
 import dev.goldberry.widget.Element;
 import dev.goldberry.widget.ElementTree;
@@ -296,6 +297,34 @@ class CursorTest {
             router.updateRegions(List.of(
                     new HitTest.Region(outer, Cursor.DEFAULT, 0, 0, 100, 100),
                     new HitTest.Region(inner, shape, 20, 20, 40, 40)));
+        }
+
+        @Test
+        @DisplayName("a stationary cursor follows the new hit target when the display scale changes")
+        void displayScaleChanges() {
+            var units = LogicalSize.of(100, 100);
+            var pixels = PhysicalSize.of(100, 100);
+            router.pointerScale(units, pixels, DisplayScale.ONE);
+            router.pointerMoved(30, 30);
+            router.pointerScale(units, pixels, new DisplayScale(2));
+            paint(Cursor.POINTER);
+            assertEquals(Cursor.DEFAULT, router.cursor());
+            assertSame(outer, router.hovered());
+            router.pointerScale(units, pixels, DisplayScale.ONE);
+            paint(Cursor.POINTER);
+            assertSame(inner, router.hovered());
+            assertEquals(List.of(Cursor.POINTER, Cursor.DEFAULT, Cursor.POINTER), seen);
+        }
+
+        @Test
+        @DisplayName("a denser backing buffer leaves a pointer already reported in points in place")
+        void windowInPoints() {
+            var units = LogicalSize.of(100, 100);
+            router.pointerScale(units, PhysicalSize.of(100, 100), DisplayScale.ONE);
+            router.pointerMoved(30, 30);
+            router.pointerScale(units, PhysicalSize.of(200, 200), new DisplayScale(2));
+            paint(Cursor.POINTER);
+            assertEquals(List.of(Cursor.POINTER), seen);
         }
 
         @Test

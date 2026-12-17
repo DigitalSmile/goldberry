@@ -2447,6 +2447,167 @@ decoded checksum assertions. A skipped row leaves the hardware check open.
 | T-25 | Exercise native spelling on Windows and macOS. [Spelling procedure](#native-spelling-checks) |
 | T-30 | Exercise in-place composition on Metal and Direct3D 12. [GPU checks](#gpu) |
 
+### Showcase card navigation
+
+Reproduced [#9](https://github.com/DigitalSmile/goldberry/issues/9) on
+2026-12-17 with JDK 25 and the Linux x64 renderer on a branch from
+`793e6093`. Three checks exposed separate causes.
+
+- The offscreen click on `#jump-design-scrollbars` hit the full-window
+  `spotlight`. Its transparent background still received input.
+  `pointer-events: none` lets clicks reach both the chips and the card.
+- At 125% under Xvfb, SDL placed a tooltip at (80, 20) instead of
+  (100, 25). [ADR-0814](snapshot/adr/0814-pointer-positions-use-the-frame-coordinate-system.md)
+  describes the conversion in both directions.
+- The [cached layer](../book/src/adr/0071-a-layer-is-a-subtrees-raster.md)
+  still held the old thumb when the second fade began. Invalidate changed
+  content during layout even on frames that skip the layer. Pixel tests
+  cover both a moving thumb and a rounded clip outside the damaged area.
+
+Use `-Pgoldberry.skipNative=true` and `-Dgoldberry.native.library=<libgoldberry.so>`.
+Under Xvfb, `./gradlew --offline :core:test :core:spotlessCheck :core:pmdMain
+:build-logic:test checkMarkdown` passed with 6,411 core tests, three
+popup skips and 496 build-logic tests. `:core:javadoc` passed. Set `library`
+to the absolute path to `libgoldberry.so` for the three skipped tests,
+which passed at each scale.
+
+```sh
+for scale in 1 1.25 1.5; do
+    SDL_VIDEO_DRIVER=x11 SDL_VIDEO_X11_SCALING_FACTOR=$scale \
+        xvfb-run -a -s "-screen 0 2560x1280x24" ./gradlew --offline \
+        -Pgoldberry.skipNative=true -Dgoldberry.native.library="$library" \
+        :core:test --tests '*.Sdl3PopupTest.real*' \
+        --tests '*.Sdl3PopupTest.popupIsSeeThroughOnX11' --rerun
+done
+```
+
+Forcing X11 at 125% across the SDL tests caused nine failures in tests that
+require the dummy driver or 100% scaling. All nine passed under their
+normal settings.
+
+`./gradlew --offline :example:installDist :example:spotlessCheck :example:test
+--tests '*.ui.shell.*' --tests '*.ui.search.*' --tests '*ShowcaseNavigationTest'
+--tests '*ShowcaseShellTest'` passed all 75 cases. An initial concurrent
+build replaced the core jar during compilation. The run with the completed
+jar passed.
+
+Replayed the three clicks with `xdotool` on the installed Showcase at
+1920 × 976 with X11 at 125%, SDL 3.4.18 and `-Dgoldberry.gpu=off`.
+Each jump took one click. The tooltip centred above its chip and flipped
+below it when the window touched the top of the display. The recorded
+thumb faded in place after each jump.
+
+With `-Dgoldberry.native.library=/nonexistent/libgoldberry.so`, rerun
+`:core:test` with `--tests` for `dev.goldberry.paint.LayerTest*`,
+`dev.goldberry.paint.tree.RoundedClipTest`, `*PopupLifecycleTest` and
+`*FrameCoordinatesTest`. All 11 coordinate cases passed and 40
+renderer-dependent cases skipped. The three `*CardSpotlightTest` cases
+in `:example:test` also skipped without a renderer.
+
+Open on Windows 11 with Direct3D 12 at 125%. In **Design system**, click
+**Accessibility baseline**, **Scroll bars** and **Keyboard conventions**
+once each while the preceding highlight is visible. Hover a chip and
+check that its tooltip stays aligned with it. Watch the thumb stay at the new
+position until it disappears.
+
+#### Tooltip wrapping and live DPI changes
+
+On `90bdd16b`, the four-word test label painted three lines in a popup
+measured for two. A long identifier needed 870 logical pixels in a
+294-pixel content area. Measuring the height at the final width and
+allowing breaks inside long words fixed both. On the installed Showcase
+at 125% under Xvfb, **States** showed all seven lines. **Scroll bars**
+and **Accessibility baseline** also fit.
+
+With the same JDK 25 and Linux x64 renderer, `:core:test` passed 6,414
+cases. The three skipped popup cases passed separately at 125% using
+the command above. `:widgets:test --tests '*Tooltip*'` passed all 12
+cases, including the existing goldens. The headless tests cover a scale
+change with a fixed backing size and an open tooltip. Spotless passed in
+all three modules, as did `:core:pmdMain`, `:core:javadoc` and
+`:example:installDist`. With the missing library path above, the 27
+cases in `WindowDamageTest`, `TooltipTest` and `TooltipGoldenTest`
+skipped as expected.
+
+`:native:libgoldberry:test --tests '*SdlPatchTest'` passed four checks.
+The Linux camera source check skipped in the isolated worktree.
+Applied the Windows patch with `apply_patch.cmake` against SDL 3.4.22 and
+cross-compiled `SDL_windowsevents.c` and `SDL_windowsmodes.c` for Windows
+x64 with CMake and MinGW-w64 GCC 13. The two objects linked together.
+
+Open on Windows with a rebuilt native library. Change the active monitor
+from 100% to 125% to 150% and back while Showcase is running. Check the
+layout, pointer targets and the full **States** tooltip at each step.
+Repeat with two monitors at different scales.
+
+#### Live cursor scaling
+
+On Linux x64, JDK 25 and SDL 3.4.18, launched Showcase from `c3abc817`
+under Xvfb with the Yaru cursor theme. With the pointer stationary, changed
+`Xft.dpi` and `Xcursor.size` using `xrdb -merge` and signalled the matching
+`Xft/DPI` through `xsettingsd`. Leave `SDL_VIDEO_X11_SCALING_FACTOR` unset.
+Read the image and hot spot with `XFixesGetCursorImage` after each change.
+
+| Display scale | 100% | 125% | 150% | 200% | 100% |
+|---|---:|---:|---:|---:|---:|
+| Requested desktop size | 24 | 30 | 36 | 48 | 24 |
+| Previous image width | 24 | 24 | 24 | 24 | 24 |
+| Updated image width | 24 | 32 | 32 | 48 | 24 |
+
+The theme supplies discrete sizes. A fixed size of 32 through either
+`Xcursor.size` or `XCURSOR_SIZE` stayed at 32. The hand over **Scroll bars**
+kept its image and hot spot when its tooltip opened. With the pointer over
+the search field, changing to 200% moved the field away from the pointer
+and the cursor became an arrow without mouse motion.
+
+Ran `./gradlew --offline -Pgoldberry.skipNative=true
+-Dgoldberry.native.library=<libgoldberry.so> :core:test :native:libgoldberry:test
+--tests '*XcursorSizeTest' --tests '*ForeignSurfaceTest'` under Xvfb.
+6,417 core tests and 14 native tests passed. The three skipped popup
+checks passed separately under X11 at 125% with the command above.
+Without a renderer, `:core:test --tests '*Sdl3CursorIntegrationTest'
+--tests '*Sdl3PopupTest' --tests '*CursorTest'` passed 23 cases and
+skipped the 16 that needed a renderer. Spotless, PMD and Javadoc passed
+for both modules. The 496 cases in `:build-logic:test` passed, as did
+`checkMarkdown` and `checkLicenses`. A physical desktop
+check on native Wayland, Windows and macOS remains open.
+
+#### GNOME title bar scaling
+
+On 2026-12-17, Ubuntu 26.04.1, GNOME Shell and Mutter 50.1, GTK 4.22.4,
+XWayland 24.1.10, Showcase `5cd7965e`, SDL 3.4.18 and JDK 25. At 200%
+after a live change, `xwininfo -tree` showed a separate
+`mutter-x11-frames` parent. The client's `_NET_FRAME_EXTENTS` reported
+38 pixels at the top. Fresh ordinary and maximized X11 clients both
+reported 74. The maximized test client kept its XID while Mutter replaced
+its frame.
+
+In a private Xvfb display and D-Bus session, ran the installed
+`mutter-x11-frames` with an SDL test window. A test harness supplied the
+window manager's frame requests and copied the measured frame extents
+back to the client. Changed `Xft.dpi` with `xrdb` and the matching
+`Xft/DPI` and `Gdk/WindowScalingFactor` with `xsettingsd`. At 100%, 200%
+and 100% again, the native header measured 37, 74 and 37 pixels on the
+same client. An earlier run missed the return trip when old extents
+outlived the frame. The regression test covers that delay.
+
+Repeated the round trip with the Showcase module at 1920 × 976 using
+`SDL_FRAMEBUFFER_ACCELERATION=0` to keep the XID stable on the CPU path.
+The harness waited for the client's decoration request before asking
+the helper for a new frame. The measured heights were 37, 74 and 37.
+
+With the same renderer flags as above, `:core:test` passed 6,417 cases.
+Three popup cases skipped and passed separately at 125% under X11.
+`:native:libgoldberry:test` passed 27 cases with `--tests` for
+`*MutterFrameTest`, `*ForeignSurfaceTest`, `*XlibVisualsTest` and
+`*XcursorSizeTest`. The 496 build-logic tests, `checkMarkdown`,
+`checkLicenses`, Spotless, PMD and Javadoc passed.
+
+Open on the full desktop with the updated Showcase. Change the display
+scale in Settings and back while maximized, then while restored. Check
+that the title bar and its controls match a freshly opened window,
+the window keeps its state and the buttons still work.
+
 ### Scaled pointer input
 
 Reproduced [#5](https://github.com/DigitalSmile/goldberry/issues/5) on

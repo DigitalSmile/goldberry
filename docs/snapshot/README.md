@@ -403,6 +403,17 @@ records its original fragments and destinations.
     [Logical pixels](../../book/src/layout/index.md#logical-pixels).
     Pointer and drop positions use the same logical pixels as layout.
     Use them directly when comparing a position with a widget's bounds.
+    Pass popup anchors and sizes in logical pixels too. The backend converts
+    them to the units of the owning window.
+    Append [the live cursor behaviour](guide/input.md#the-cursor) to
+    **The cursor** in `book/src/guide/input.md`.
+    Add to [Displays](../../book/src/guide/windows.md#displays). On GNOME
+    with XWayland, a native title bar that keeps its old size after a
+    scale change may disappear briefly while the desktop replaces it.
+    Add to [Tooltips](../../book/src/components/overlays.md#tooltips) under
+    **Styling**. Long labels wrap at the panel width. An identifier too wide
+    for a line breaks between grapheme clusters. A visible tooltip follows
+    its owner when the display scale changes.
 69. Once accepted, move [ADR-0815](adr/0815-each-shared-engine-runs-in-a-fresh-worker.md)
     and [ADR-0816](adr/0816-one-plugin-owns-the-native-tasks-in-each-project.md)
     into `book/src/adr/` after ADR-0813 under **Build, testing and release**.

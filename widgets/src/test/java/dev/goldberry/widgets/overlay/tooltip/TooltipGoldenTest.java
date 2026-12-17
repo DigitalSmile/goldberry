@@ -1,18 +1,25 @@
 package dev.goldberry.widgets.overlay.tooltip;
 
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 import java.util.List;
 import java.util.Set;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import dev.goldberry.RendererRequirement;
 import dev.goldberry.css.Stylesheet;
 import dev.goldberry.css.Theme;
 import dev.goldberry.css.cascade.CascadeLayer;
 import dev.goldberry.golden.GoldenImage;
+import dev.goldberry.paint.BoxEdges;
 import dev.goldberry.paint.BoxPainter;
+import dev.goldberry.paint.tree.RenderTree;
+import dev.goldberry.render.model.DisplayScale;
 import dev.goldberry.widget.ElementTree;
 import dev.goldberry.widget.WidgetRenderer;
 import dev.goldberry.widget.root.TooltipPanel;
@@ -68,6 +75,23 @@ class TooltipGoldenTest {
     @DisplayName("a short one")
     void short_() {
         paint("tooltip-short", Theme.NORD_DARK, 120, "Save");
+    }
+
+    @ParameterizedTest
+    @ValueSource(floats = {1, 1.25f, 1.5f})
+    @DisplayName("a long identifier wraps inside the tooltip")
+    void longIdentifier(float factor) {
+        var renderer = new WidgetRenderer(Controls.stylesheets(Theme.NORD_DARK), TestFont.get());
+        var box = renderer.render(new ElementTree(new TooltipPanel("abc123".repeat(20))));
+        try (var render = RenderTree.create()) {
+            var size = render.measure(box, new DisplayScale(factor), Float.NaN, Float.NaN);
+            var edges = BoxEdges.content(box, size.width(), size.height());
+            var text = box.text();
+            var width = size.width() - edges.horizontal();
+            var painted = text.paragraph().layout(width, text.flow());
+            assertTrue(painted.width() <= width);
+            assertTrue(painted.height() + edges.vertical() <= size.height());
+        }
     }
 
     /// At 3× so the padding either side of the text can be counted rather than

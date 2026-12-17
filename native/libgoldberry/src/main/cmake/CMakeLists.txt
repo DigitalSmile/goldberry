@@ -445,6 +445,9 @@ set(SKIP_INSTALL_ALL ON CACHE BOOL "" FORCE)
 # join its capture thread even when no frames arrive. Drop the patch when
 # upstream handles negotiation and permission itself.
 #
+# Windows can change a monitor's DPI without changing its display mode.
+# Refresh SDL's per-display scales on WM_DPICHANGED until SDL does this itself.
+#
 # On macOS, SDL adds its Metal view above any existing WKWebView on a claim.
 # The Cocoa patch inserts the Metal view below its siblings so an embedded
 # page remains visible if the compositor claims or reclaims its window.
@@ -453,6 +456,8 @@ set(_sdl3_patch_arguments "")
 set(_sdl3_patch "")
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     set(_sdl3_patch "${CMAKE_CURRENT_LIST_DIR}/patches/sdl3-pipewire-camera.patch")
+elseif(CMAKE_SYSTEM_NAME STREQUAL "Windows")
+    set(_sdl3_patch "${CMAKE_CURRENT_LIST_DIR}/patches/sdl3-windows-display-scale.patch")
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
     set(_sdl3_patch "${CMAKE_CURRENT_LIST_DIR}/patches/sdl3-cocoa-metal-stacking.patch")
 endif()

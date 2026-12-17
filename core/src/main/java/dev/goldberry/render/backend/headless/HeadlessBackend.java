@@ -230,7 +230,7 @@ public final class HeadlessBackend implements Backend {
             throw new IllegalStateException("cannot open a popup on a window that has closed");
         }
 
-        var popup = new HeadlessPopup(this, parent, spec, scale);
+        var popup = new HeadlessPopup(this, parent, spec, parent.scale());
         windows.add(popup);
         LOG.trace("created headless {} popup {} at {}", spec.kind(), spec.size(), spec.position());
         return Optional.of(popup);

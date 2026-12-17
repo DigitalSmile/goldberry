@@ -9,10 +9,12 @@ import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
+import dev.goldberry.frame.FrameCoordinates;
 import dev.goldberry.log.Logs;
 import dev.goldberry.natives.sdl.SdlException;
 import dev.goldberry.natives.sdl.SdlVideo;
 import dev.goldberry.natives.sdl.SdlWindowHandle;
+import dev.goldberry.natives.sdl.desktop.MutterFrame;
 import dev.goldberry.natives.sdl.window.SdlFlashOperation;
 import dev.goldberry.natives.sdl.window.SdlIconImage;
 import dev.goldberry.render.BackendException;
@@ -73,6 +75,13 @@ sealed class Sdl3Window implements BackendWindow permits Sdl3Popup {
     private boolean open = true;
     private boolean framePending;
     private boolean shown;
+
+    /// Only for a decorated X11 client managed by Mutter.
+    @Nullable
+    MutterFrame decoration;
+
+    boolean hidden;
+    boolean fullscreen;
 
     /// The buffer handed out by the last [#acquireFrame()], so [#present] can
     /// recognise it coming back and skip the copy.
@@ -176,9 +185,17 @@ sealed class Sdl3Window implements BackendWindow permits Sdl3Popup {
 
     @Override
     public LogicalSize size() {
+        return windowUnits();
+    }
+
+    private LogicalSize windowUnits() {
         backend.requireUiThread();
         var size = video().windowSize(handle);
         return new LogicalSize(size.width(), size.height());
+    }
+
+    final FrameCoordinates coordinates() {
+        return FrameCoordinates.of(windowUnits(), physicalSize(), scale());
     }
 
     @Override

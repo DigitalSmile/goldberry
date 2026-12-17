@@ -536,8 +536,8 @@ public final class Window implements AutoCloseable {
         presentationHandler.accept(now);
     }
 
-    /// Called when the window moves to a display with a different scale. The
-    /// logical size is unchanged — only the resolution it is drawn at.
+    /// Called when the display scale changes, including a change to the current
+    /// monitor's settings. The next frame uses the new scale.
     public Window onScaleChange(Consumer<DisplayScale> handler) {
         this.scaleHandler = Objects.requireNonNull(handler, "handler");
         return this;
@@ -1231,7 +1231,11 @@ public final class Window implements AutoCloseable {
     }
 
     void handleScaleChange(DisplayScale scale) {
-        LOG.info("window moved to a {} display -> {}", scale, window.physicalSize());
+        var pixels = window.physicalSize();
+        LOG.info("window moved to a {} display -> {}", scale, pixels);
+        if (router != null) {
+            router.pointerScale(window.size(), pixels, scale);
+        }
         scaleHandler.accept(scale);
         repaint();
     }
@@ -1322,6 +1326,7 @@ public final class Window implements AutoCloseable {
     /// box tree it painted.
     public Window pointerRouter(dev.goldberry.input.PointerRouter router) {
         this.router = router;
+        router.pointerScale(window.size(), window.physicalSize(), window.scale());
         // The router decides the shape and knows nothing about the platform;
         // this is the one wire between the two.
         router.onCursorChange(window::setCursor);

@@ -30,6 +30,7 @@ import dev.goldberry.natives.sdl.SdlException;
 import dev.goldberry.natives.sdl.SdlLog;
 import dev.goldberry.natives.sdl.SdlSubsystem;
 import dev.goldberry.natives.sdl.SdlVideo;
+import dev.goldberry.natives.sdl.desktop.MutterFrame;
 import dev.goldberry.natives.sdl.event.SdlEventType;
 import dev.goldberry.natives.sdl.window.SdlWindowFlag;
 import dev.goldberry.platform.Capability;
@@ -67,8 +68,6 @@ import dev.goldberry.render.event.EventSink;
 import dev.goldberry.render.model.DisplayScale;
 import dev.goldberry.render.model.LogicalPoint;
 import dev.goldberry.render.model.LogicalRect;
-import dev.goldberry.render.model.LogicalSize;
-import dev.goldberry.render.model.PhysicalSize;
 import dev.goldberry.render.popup.BackendPopup;
 import dev.goldberry.render.popup.PopupSpec;
 import dev.goldberry.render.tray.BackendTray;
@@ -666,12 +665,13 @@ public final class Sdl3Backend implements Backend {
         // whole of how a popup leaves the platform's focus where it was.
         var flags = PopupFlags.of(spec.kind());
 
+        var coordinates = parent.coordinates();
         var handle = video.createPopupWindow(
                 parent.handle(),
-                Math.round(spec.position().x()),
-                Math.round(spec.position().y()),
-                Math.round(spec.size().width()),
-                Math.round(spec.size().height()),
+                coordinates.windowX(spec.position().x()),
+                coordinates.windowY(spec.position().y()),
+                coordinates.windowX(spec.size().width()),
+                coordinates.windowY(spec.size().height()),
                 flags);
         if (handle.isEmpty()) {
             // The driver has no popups -- SDL's `dummy` is the one Goldberry's own
@@ -903,6 +903,9 @@ public final class Sdl3Backend implements Backend {
         }
         var wait = timeout;
         for (var window : windowsById.values()) {
+            if (window.decoration != null) {
+                wait = window.decoration.beforeWait(wait, now, !window.hidden && !window.fullscreen);
+            }
             if (window.isFramePending()) {
                 wait = pacer.capWait(wait, window.cap(), window.presentMode().waitsForTheDisplay(), now);
             }
@@ -1118,8 +1121,18 @@ public final class Sdl3Backend implements Backend {
         } else if (type == SdlEventType.WINDOW_OCCLUDED.value()
                 || type == SdlEventType.WINDOW_HIDDEN.value()
                 || type == SdlEventType.WINDOW_MINIMIZED.value()) {
+            if (type != SdlEventType.WINDOW_OCCLUDED.value()) {
+                window.hidden = true;
+            }
             out.add(new BackendEvent.OcclusionChanged(window, true));
         } else if (type == SdlEventType.WINDOW_SHOWN.value()) {
+            window.hidden = false;
+            if (!(window instanceof Sdl3Popup)
+                    && window.decoration == null
+                    && "x11".equals(Sdl.get().videoDriver())) {
+                window.decoration =
+                        MutterFrame.watch(window.handle(), window.scale().factor());
+            }
             out.add(new BackendEvent.OcclusionChanged(window, false));
         } else if (type == SdlEventType.WINDOW_FOCUS_GAINED.value()) {
             out.add(new BackendEvent.FocusChanged(window, true));
@@ -1128,6 +1141,7 @@ public final class Sdl3Backend implements Backend {
         } else if (type == SdlEventType.WINDOW_MAXIMIZED.value()) {
             out.add(new BackendEvent.MaximizedChanged(window, true));
         } else if (type == SdlEventType.WINDOW_RESTORED.value()) {
+            window.hidden = false;
             // SDL reports `RESTORED` for un-maximizing *and* un-minimizing, and
             // both mean the same thing to a window that only tracks the one
             // state: it is no longer maximized. Un-minimizing is also being
@@ -1135,8 +1149,10 @@ public final class Sdl3Backend implements Backend {
             out.add(new BackendEvent.MaximizedChanged(window, false));
             out.add(new BackendEvent.OcclusionChanged(window, false));
         } else if (type == SdlEventType.WINDOW_ENTER_FULLSCREEN.value()) {
+            window.fullscreen = true;
             out.add(new BackendEvent.FullscreenChanged(window, true));
         } else if (type == SdlEventType.WINDOW_LEAVE_FULLSCREEN.value()) {
+            window.fullscreen = false;
             out.add(new BackendEvent.FullscreenChanged(window, false));
         } else if (type == SdlEventType.WINDOW_MOVED.value()) {
             // The position is read off the window rather than out of the event,
@@ -1293,7 +1309,14 @@ public final class Sdl3Backend implements Backend {
             // case where the cached refresh rate can be wrong -- and wrong for the
             // life of the window if it is not dropped here.
             window.forgetRefreshRate();
-            out.add(new BackendEvent.ScaleChanged(window, window.scale(), window.physicalSize()));
+            var scale = window.scale();
+            if (window.decoration != null) {
+                window.decoration.scaleChanged(scale.factor(), System.nanoTime());
+            }
+            if (cursors != null) {
+                cursors.scaleChanged(window.handle(), scale.factor());
+            }
+            out.add(new BackendEvent.ScaleChanged(window, scale, window.physicalSize()));
         }
 
         // Nothing here destroys the window surface. SDL invalidates it itself on
@@ -1337,7 +1360,8 @@ public final class Sdl3Backend implements Backend {
     /// how a click is cancelled — is unaffected: the desktop reading agrees that
     /// it is outside, and the numbers change only in magnitude.
     private static LogicalPoint inTheWindowsOwnSpace(Sdl3Window window, float x, float y) {
-        var size = window.size();
+        var coordinates = window.coordinates();
+        var size = coordinates.units();
         if (x < 0 || y < 0 || x > size.width() || y > size.height()) {
             var origin = desktopOrigin(window);
             if (origin.isPresent()) {
@@ -1357,21 +1381,7 @@ public final class Sdl3Backend implements Backend {
                 y = localY;
             }
         }
-        return logicalPointer(size, window.physicalSize(), window.scale(), x, y);
-    }
-
-    /// SDL window units are device pixels on Windows, but points on Retina.
-    /// Map each axis to the same logical extent as the frame. Keep positions
-    /// outside the window outside so releasing a drag can still cancel a click.
-    static LogicalPoint logicalPointer(LogicalSize units, PhysicalSize pixels, DisplayScale scale, float x, float y) {
-        if (units.isEmpty() || pixels.isEmpty()) {
-            return new LogicalPoint(x, y);
-        }
-        // Round only the final position. Rounding a scale ratio first can
-        // shift a point on a shared edge into the neighbouring control.
-        var pixelX = (double) x * pixels.width() / units.width();
-        var pixelY = (double) y * pixels.height() / units.height();
-        return new LogicalPoint((float) (pixelX / scale.factor()), (float) (pixelY / scale.factor()));
+        return coordinates.logical(x, y);
     }
 
     /// Where `window`'s top-left corner is on the desktop.
@@ -1384,9 +1394,11 @@ public final class Sdl3Backend implements Backend {
     /// own offset, built out of two readings that are not in doubt.
     private static Optional<LogicalPoint> desktopOrigin(Sdl3Window window) {
         if (window instanceof Sdl3Popup popup && popup.owner() instanceof Sdl3Window owner) {
+            var coordinates = owner.coordinates();
             return owner.position()
-                    .map(at -> new LogicalPoint(
-                            at.x() + popup.offset().x(), at.y() + popup.offset().y()));
+                    .map(at -> at.offsetBy(
+                            coordinates.windowX(popup.offset().x()),
+                            coordinates.windowY(popup.offset().y())));
         }
         return window.position();
     }

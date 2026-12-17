@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 
@@ -13,6 +14,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
+import dev.goldberry.paint.Box;
+import dev.goldberry.paint.tree.RenderTree;
 import dev.goldberry.render.DamageRect;
 import dev.goldberry.render.backend.headless.HeadlessBackend;
 import dev.goldberry.render.backend.headless.HeadlessWindow;
@@ -99,6 +102,37 @@ class WindowDamageTest {
         var rect = presented.lastDamage().getFirst();
         assertEquals(600, rect.width(), "damage kept the pre-resize width");
         assertEquals(450, rect.height(), "damage kept the pre-resize height");
+    }
+
+    @Test
+    @Timeout(10)
+    @DisplayName("a live scale change redraws the whole tree even when the backing size stays the same")
+    void scaleChangeAtConstantPixelSize() {
+        var window = Window.open(WindowSpec.of("scale", LogicalSize.of(200, 100)));
+        var platform = (HeadlessWindow) backend.windows().getFirst();
+        var next = new DisplayScale(1.25f);
+        var scales = new ArrayList<DisplayScale>();
+        window.onScaleChange(scales::add);
+        try (var tree = RenderTree.create()) {
+            var box = Box.filled(0xFF204060);
+            window.onPaint(frame -> {
+                tree.update(frame, box);
+                var damage = tree.damage(frame);
+                tree.paint(frame, damage);
+                window.damaged(damage);
+                if (platform.presentCount() == 0) {
+                    platform.rescaleTo(next);
+                    platform.resizeTo(LogicalSize.of(240, 120));
+                } else {
+                    assertEquals(next, frame.scale());
+                    assertEquals(LogicalSize.of(240, 120), frame.size());
+                    Goldberry.stop();
+                }
+            });
+            Goldberry.run();
+        }
+        assertEquals(List.of(next), scales);
+        assertEquals(new DamageRect(0, 0, 300, 150), presentedDamage(platform));
     }
 
     @Test

@@ -30,6 +30,7 @@ import dev.goldberry.render.backend.headless.HeadlessBackend;
 import dev.goldberry.render.backend.headless.HeadlessPopup;
 import dev.goldberry.render.backend.headless.HeadlessWindow;
 import dev.goldberry.render.event.BackendEvent;
+import dev.goldberry.render.model.DisplayScale;
 import dev.goldberry.render.model.LogicalPoint;
 import dev.goldberry.render.model.LogicalRect;
 import dev.goldberry.render.model.LogicalSize;
@@ -255,6 +256,7 @@ class PopupLifecycleTest {
             return List.of(Stylesheet.parse(CascadeLayer.APPLICATION, """
                     plate { background: #204060 }
                     sized { width: 200px; height: 80px; background: #eceff4 }
+                    #rounded { height: 90px }
                     item { width: 100px; height: 24px }
                     #menu { background: #eceff4 }
                     viewport { flex-grow: 1; flex-direction: column }
@@ -589,6 +591,28 @@ class PopupLifecycleTest {
                 new LogicalPoint(40, 74),
                 backing[0].offset(),
                 "4px under a 30px-tall anchor at y=40, left edges together");
+    }
+
+    @Test
+    @Timeout(20)
+    @DisplayName("remeasurement accepts a popup rounded to the nearest physical pixel")
+    void roundedPopupSize() {
+        Goldberry.launch(
+                new TestApp(
+                        host -> {
+                            var popup = host.popup(
+                                            new Sized("rounded"), LogicalRect.of(40, 40, 100, 30), Placement.BELOW)
+                                    .orElseThrow();
+                            var backing = onlyPopup();
+                            backing.rescaleTo(new DisplayScale(1.25f));
+                            backing.resizeTo(LogicalSize.of(200, 90.4f));
+                            popup.content(new Sized("rounded"));
+                            assertEquals(0, backing.resizeCount());
+                            popup.content(new Sized("menu"));
+                            assertEquals(1, backing.resizeCount());
+                        },
+                        host -> {}),
+                new String[] {"--frames=2"});
     }
 
     /// The anchor by id, which is what a document-driven application has.

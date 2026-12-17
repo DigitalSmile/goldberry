@@ -15,12 +15,11 @@ import dev.goldberry.RendererRequirement;
 import dev.goldberry.css.Theme;
 import dev.goldberry.example.ShowcaseScene;
 import dev.goldberry.example.ui.Screen;
-import dev.goldberry.example.ui.search.index.SearchIndex;
 import dev.goldberry.example.ui.shell.navigation.JumpBar;
 import dev.goldberry.offscreen.Offscreen;
 import dev.goldberry.offscreen.Session;
 import dev.goldberry.text.font.Fonts;
-import dev.goldberry.widgets.controls.pressable.Pressable;
+import dev.goldberry.widgets.Scrollbars;
 
 /// The jump bar and the ring it draws, in the window the showcase builds.
 @DisplayName("jumping to a card")
@@ -35,10 +34,10 @@ class CardSpotlightTest {
         RendererRequirement.enforce();
         scene = new ShowcaseScene();
         fonts = Fonts.bundled();
-        session = Offscreen.of(1280, 800)
+        session = Offscreen.of(1920, 976)
                 .stylesheets(scene.stylesheets(Theme.NORD_DARK))
                 .fonts(fonts)
-                .session(scene.root("buttons"));
+                .session(scene.root("design"));
     }
 
     @AfterEach
@@ -58,31 +57,41 @@ class CardSpotlightTest {
         return session.overlays().stream().anyMatch(overlay -> overlay.widget() instanceof Spotlight);
     }
 
+    private void jumpTo(String id) {
+        session.click(JumpBar.chipId(id)).advance(Duration.ofMillis(600));
+        var card = session.host().anchor(id).orElseThrow().painted();
+        assertEquals(new Spotlight(card), session.overlays().getLast().widget());
+    }
+
     @Test
     @DisplayName("a chip scrolls its card to the top of the screen and rings it for a moment")
     void aChipJumps() {
-        var last = SearchIndex.shipped().cardsOn("buttons").getLast();
+        var card = "design-accessibility";
         var page = session.host().anchor(Screen.PAGE).orElseThrow().painted();
-        var before = session.host().anchor(last.id()).orElseThrow().painted().top();
-        assertTrue(before > page.top() + page.size().height(), "the last card starts below the fold");
+        var before = session.host().anchor(card).orElseThrow().painted().top();
+        assertTrue(before > page.top() + page.size().height(), "the card starts below the fold");
 
-        // Pressed rather than clicked: the last chip is off the end of the bar,
-        // which scrolls sideways, and what is under test is where it goes.
-        var chip = session.byId(JumpBar.chipId(last.id())).orElseThrow();
-        ((Pressable) chip.widget()).onPress().run();
-        session.advance(Duration.ofMillis(600));
+        jumpTo(card);
 
-        // The last card cannot reach the top -- the page ends under it -- so
-        // what is asserted is that it moved up and is now on screen.
-        var after = session.host().anchor(last.id()).orElseThrow().painted().top();
+        // The page ends before this card can reach the top.
+        var after = session.host().anchor(card).orElseThrow().painted().top();
         assertTrue(after < before, () -> "the page did not move: " + before + " then " + after);
         assertTrue(
                 after >= page.top() && after < page.top() + page.size().height(),
                 () -> "the card is at " + after + ", outside a page at " + page);
-        assertTrue(ringed(), "the card is ringed once the page has glided there");
 
         session.advance(Duration.ofMillis(1600));
         assertFalse(ringed(), "and the ring goes again");
+    }
+
+    @Test
+    @DisplayName("one click reaches the next chip and the controls inside the highlighted card")
+    void clicksThroughSpotlight() {
+        jumpTo("design-accessibility");
+        jumpTo("design-scrollbars");
+        session.click("design-scrollbars-switch");
+        assertEquals(Scrollbars.ALWAYS, scene.model().appearance().scrollbars());
+        jumpTo("design-keyboard");
     }
 
     @Test
@@ -92,6 +101,6 @@ class CardSpotlightTest {
 
         assertFalse(spotlight.show(session.host(), "no-such-card"));
         session.advance(Duration.ofMillis(600));
-        assertEquals(false, ringed());
+        assertFalse(ringed());
     }
 }

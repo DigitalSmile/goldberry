@@ -15,10 +15,12 @@ import dev.goldberry.log.Logs;
 import dev.goldberry.natives.NativeLibrary;
 import dev.goldberry.natives.sdl.Sdl;
 import dev.goldberry.natives.sdl.SdlVideo;
+import dev.goldberry.natives.sdl.SdlWindowHandle;
 import dev.goldberry.natives.sdl.desktop.calls.SdlCursorCalls;
 import dev.goldberry.natives.sdl.window.SdlIconImage;
 import dev.goldberry.natives.sdl.window.SdlPixelFormat;
 import dev.goldberry.natives.sdl.window.calls.SdlSurfaceCalls;
+import dev.goldberry.natives.x11.XcursorSize;
 
 /// SDL3's mouse cursor calls.
 ///
@@ -170,6 +172,21 @@ public final class SdlCursors implements AutoCloseable {
         var _ = sdlCursorCalls.hideCursor().call();
     }
 
+    /// Re-reads the display's size for the current shape. X11 needs new handles
+    /// for the system shapes. Other drivers pick a scale when SDL redraws.
+    public void scaleChanged(SdlWindowHandle window) {
+        if (closed) {
+            return;
+        }
+        var display = SdlVideo.get().x11Display(window);
+        if (display.isPresent() && XcursorSize.refresh(display.getAsLong())) {
+            forgetSystem();
+        } else {
+            // SDL_SetCursor(NULL) redraws even when the handle has not changed.
+            setCursor(MemorySegment.NULL);
+        }
+    }
+
     /// Destroys every cursor created here.
     ///
     /// Idempotent. It used to set the default cursor first, on the grounds that
@@ -185,14 +202,20 @@ public final class SdlCursors implements AutoCloseable {
             return;
         }
         closed = true;
+        forgetSystem();
+        forgetPictures();
+    }
+
+    private void forgetSystem() {
         for (var entry : cursors.entrySet()) {
             if (!MemorySegment.NULL.equals(entry.getValue())) {
                 sdlCursorCalls.destroyCursor().call(entry.getValue());
             }
         }
         cursors.clear();
-        forgetPictures();
-        current = null;
+        if (current instanceof SdlSystemCursor) {
+            current = null;
+        }
     }
 
     private MemorySegment create(SdlSystemCursor shape) {

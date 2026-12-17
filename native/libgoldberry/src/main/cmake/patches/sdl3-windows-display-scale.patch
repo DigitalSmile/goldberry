@@ -1,0 +1,49 @@
+diff --git a/src/video/windows/SDL_windowsevents.c b/src/video/windows/SDL_windowsevents.c
+--- a/src/video/windows/SDL_windowsevents.c
++++ b/src/video/windows/SDL_windowsevents.c
+@@ -2438,12 +2438,14 @@
+     case WM_DPICHANGED:
+         // Windows 8.1+
+         {
+             const int newDPI = HIWORD(wParam);
+             RECT *const suggestedRect = (RECT *)lParam;
+             int w, h;
++            // Goldberry patch: a change in Settings may arrive without WM_DISPLAYCHANGE.
++            WIN_UpdateDisplayScales(SDL_GetVideoDevice());
+
+ #ifdef HIGHDPI_DEBUG
+             SDL_Log("WM_DPICHANGED: to %d\tsuggested rect: (%d, %d), (%dx%d)", newDPI,
+                     suggestedRect->left, suggestedRect->top, suggestedRect->right - suggestedRect->left, suggestedRect->bottom - suggestedRect->top);
+ #endif
+
+diff --git a/src/video/windows/SDL_windowsmodes.c b/src/video/windows/SDL_windowsmodes.c
+--- a/src/video/windows/SDL_windowsmodes.c
++++ b/src/video/windows/SDL_windowsmodes.c
+@@ -964,6 +964,15 @@ void WIN_RefreshDisplays(SDL_VideoDevice *_this)
+     }
+ }
+
++// Goldberry patch: query each monitor separately when a window changes DPI.
++void WIN_UpdateDisplayScales(SDL_VideoDevice *_this)
++{
++    for (int i = 0; i < _this->num_displays; ++i) {
++        SDL_VideoDisplay *display = _this->displays[i];
++        SDL_SetDisplayContentScale(display, WIN_GetContentScale(_this, display->internal->MonitorHandle));
++    }
++}
++
+ void WIN_UpdateDisplayUsableBounds(SDL_VideoDevice *_this)
+ {
+     // This almost never happens, so just go ahead and send update events for all displays
+diff --git a/src/video/windows/SDL_windowsmodes.h b/src/video/windows/SDL_windowsmodes.h
+--- a/src/video/windows/SDL_windowsmodes.h
++++ b/src/video/windows/SDL_windowsmodes.h
+@@ -50,7 +50,8 @@
+ extern bool WIN_GetDisplayModes(SDL_VideoDevice *_this, SDL_VideoDisplay *display);
+ extern bool WIN_SetDisplayMode(SDL_VideoDevice *_this, SDL_VideoDisplay *display, SDL_DisplayMode *mode);
+ extern void WIN_RefreshDisplays(SDL_VideoDevice *_this);
++extern void WIN_UpdateDisplayScales(SDL_VideoDevice *_this); // Goldberry patch
+ extern void WIN_UpdateDisplayUsableBounds(SDL_VideoDevice *_this);
+ extern void WIN_QuitModes(SDL_VideoDevice *_this);
+
+ #endif // SDL_windowsmodes_h_
