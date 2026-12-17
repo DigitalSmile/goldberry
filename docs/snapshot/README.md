@@ -417,6 +417,11 @@ records its original fragments and destinations.
     into `book/src/adr/` after ADR-0817 under **Build, testing and release**.
     Adjust the probe and verification links. Include the guest planning
     prerequisites in the plugin guide in step 36.
+72. Once accepted, move [ADR-0819](adr/0819-guest-engines-have-independent-release-tags.md)
+    into `book/src/adr/` after ADR-0818 under **Build, testing and release**.
+    Adjust its runbook and verification links. Merge
+    [host engine installation](goldberry-gradle-plugin.md#verify-a-host-engine)
+    with the plugin guide in step 36 after checking the published pins.
 
 When staging a new widget, include its guide heading, catalogue row and a
 working example. Place upgrade steps in `changelog-breaking-changes.md`.

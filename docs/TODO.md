@@ -80,6 +80,10 @@ capabilities and [Verification](verification.md) for outstanding checks.
 - **Hosted CI verification.** Confirm [Windows Media and the guest tests](verification.md#snapshot-141-on-windows)
   on Snapshot, including a Windows source cache hit. Verify the four Mac
   artifacts in a static archive rehearsal and [PIT resolution on Nightly](verification.md#snapshot-140-and-nightly-95).
+- **Guest engine distribution.** Rehearse the [independent engine workflow](releasing.md#guest-engine-releases)
+  on all three hosts. Check clean Linux installations, Mac distribution
+  signing and notarization, source and notice coverage and public download
+  with reviewed plugin pins. [Verification](verification.md#guest-engine-releases)
 - **Managed guest builds.** Run the [packaged probe](../native/guest-engine/probe/README.md#run-the-packaged-worker)
   on an HVF-capable Apple Silicon Mac. Verify the signed launcher and
   [boot a prepared macOS VM](../native/guest-engine/probe/README.md#boot-a-prepared-vm).
@@ -118,6 +122,10 @@ integration is on hold.
 [ADR-0440](../book/src/adr/0440-the-accessibility-bridge-is-on-hold-and-the-semantics-tree-stays.md)
 
 ## Answered
+
+- **Independent engine release path.** Separate engine tags, package the
+  worker and sources, check the handoff and resolve verified host archives
+  in the Gradle user cache. [Verification](verification.md#guest-engine-releases)
 
 - **Linux guest agent and workspace.** Run the project's Wrapper inside
   an offline Linux x64 guest, exercise a Goldberry JVM counter and return

@@ -278,6 +278,33 @@ The `targets { ... }` block leaves the [distribution list](#packaging-settings)
 and host tasks unchanged. Existing `-Pgoldberry.targets` values still use
 classifier spellings such as `linux-aarch64`.
 
+### Verify a host engine
+
+`goldberryResolveGuestEngine` installs a worker for the machine running
+Gradle. It leaves application dependencies unchanged and never starts a VM.
+The task selects the package by host CPU and OS, independently of the
+guest targets. Neither `goldberryDoctor` nor a normal application build
+requests this installation.
+
+To check a local archive, supply its path and a SHA-256 from a trusted
+source. Relative paths start at the application project. The archive
+must match the plugin's engine version, ABI and host.
+
+```sh
+./gradlew goldberryResolveGuestEngine --offline \
+    -Pgoldberry.guestEngine.archive="$archive" \
+    -Pgoldberry.guestEngine.sha256="$digest"
+```
+
+Omit both properties to use the release pinned by the plugin. Without
+a published digest for the host, this fails before making a request.
+The cache lives under
+`$GRADLE_USER_HOME/caches/goldberry/guest-engines/<version>/<host>/<sha256>/`.
+The task verifies the archive and installed files on reuse. For a damaged
+entry, stop workers using that installation and move the affected digest
+directory aside before resolving it again. Offline resolution needs
+either the cached installation or the local archive and digest.
+
 ### Check a prebuilt macOS image
 
 For a registered `macos-arm64` target, give the doctor the directory

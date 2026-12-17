@@ -10,6 +10,17 @@ covers the Linux static link, Windows cache isolation and local consumers.
 
 ## Managed guest builds
 
+### 2026-12-17 · Independent engine releases
+
+- [x] **P1-02, local installation.** Use an independent engine version
+  and ABI, verify each runner handoff and generate host pins. Resolve
+  a local Linux x64 worker, recheck the offline cache and boot both
+  test guests from it. [Decision](snapshot/adr/0819-guest-engines-have-independent-release-tags.md) ·
+  [Verification](verification.md#guest-engine-releases)
+- [ ] Rehearse the three-host [release workflow](releasing.md#guest-engine-releases).
+  Qualify distribution, then verify the published archives before
+  promoting their digests into the plugin.
+
 ### 2026-12-17 · Offline Linux application job
 
 - [x] **P2-05, P2-07 and P2-08, private fixture.** Boot Linux x64

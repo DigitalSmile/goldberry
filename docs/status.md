@@ -48,6 +48,10 @@ decisions.
   The [Plugin Portal rehearsal](verification.md#gradle-plugin-portal-rehearsal)
   stages the application marker with the Central JARs. Portal validation
   and first publication await a public release and publisher credentials.
+  The [guest engine workflow](releasing.md#guest-engine-releases) uses
+  separate `guest-engine-*` tags. The plugin can verify and cache a local
+  host archive. [Release checks](verification.md#guest-engine-releases)
+  and published plugin pins are pending.
   [Managed guest planning](gradle-plugin-progress.md#managed-guest-builds)
   checks target selection, Wrapper inputs and runtime library declarations
   with [`goldberryDoctor`](verification.md#managed-guest-planning).

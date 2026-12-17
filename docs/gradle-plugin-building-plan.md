@@ -10,8 +10,9 @@ checks guest declarations and candidate archive pins. The
 [compiler rehearsal and engine probe](verification.md#managed-guest-toolchain-and-engine)
 run independently. A [Linux application rehearsal](verification.md#linux-guest-application-job)
 now runs one offline JVM fixture inside the packaged worker.
-The managed build API, worker packages and platform
-matrix below remain proposals.
+The [engine release path](verification.md#guest-engine-releases) packages
+workers independently and resolves one verified host archive on request.
+The managed build API and full platform matrix remain proposals.
 
 **Purpose:** build, test and package applications written with Goldberry on the developer's machine, using managed guest environments and an FFM-integrated VM runtime.
 
@@ -473,6 +474,7 @@ Freeze these semantics in API tests:
 | Task | Responsibility |
 | --- | --- |
 | goldberryDoctor | Inspect capabilities and explain selected profiles, cache state and missing inputs |
+| goldberryResolveGuestEngine | Install and verify the pinned host worker without starting a VM |
 | goldberryPrepareImages | Prepare the environments for selected targets |
 | goldberryAssembleLinuxX64 | Compile and package the Linux x64 application |
 | goldberryTestLinuxX64 | Run selected JVM/native/packaged tests for Linux x64 |
@@ -1473,7 +1475,8 @@ Acceptance:
 Work packages:
 
 - P1-01: implement versioned target/profile/job/result records.
-- P1-02: implement host runtime package manifest, resolution and compatibility checks.
+- P1-02: [host runtime package manifest, resolution and compatibility checks](verification.md#guest-engine-releases).
+  Local Linux x64 installation passed. Hosted release qualification remains open.
 - P1-03: implement the C ABI and Java FFM binding.
 - P1-04: implement worker control, events, liveness and cancellation.
 - P1-05: implement image-operation worker and disk ownership rules.

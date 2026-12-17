@@ -157,6 +157,7 @@ behavior and rendering tests and Showcase examples.
 | Nightly | [Nightly](../.github/workflows/nightly.yml) | PIT mutation testing, SpotBugs reports and benchmarks when relevant inputs change. Dispatch can run the workflow on demand |
 | Packaging | [Snapshot](../.github/workflows/snapshot.yml), [Release](../.github/workflows/release.yml), [Publish](../.github/workflows/publish.yml) | Run the library verification matrix and stage or publish the complete artifact set |
 | [Native release archives](releasing.md#native-release-archives) | Release tag or dispatch | Build four dynamic and three static ZIPs. Link probes on Linux x64, Linux AArch64 and macOS AArch64. Verify ZIPs against the plugin manifest. Only a tag attaches the files to the draft. |
+| [Guest engine releases](#guest-engine-releases) | [Guest engine release](../.github/workflows/guest-engine-release.yml) | Linux x64, Linux ARM64 and macOS ARM64. Verify the extracted worker and handoff. Only a matching engine tag creates a draft. |
 | Pages | [Pages](../.github/workflows/pages.yml) | Check site and book scripts, guide links and the assembled deployment |
 
 Start with the failed test's check annotation, then read the job log and
@@ -881,6 +882,52 @@ that change appearance. [Widget expansion plan](widget-expansion-plan.md)
   benchmark first-thumbnail latency, repeated zoom, peak memory and raster
   cache bytes on the same fixtures. Record which fixture demonstrates each
   supported-feature matrix row. [PDF engine plan](pdf-engine-plan.md)
+
+### Guest engine releases
+
+2026-12-17, Linux x64 working tree based on `752e9f8c`. Temurin
+25.0.5.1+2, Gradle 9.9.3, Reims 11.1.90, worker ABI 1.
+[Decision](snapshot/adr/0819-guest-engines-have-independent-release-tags.md) ·
+[Runbook](releasing.md#guest-engine-releases)
+
+- Ran `python3 -B native/guest-engine/prepare.py "$reims"` and the
+  corresponding `--check` with the pinned upstreams. Two source bundles
+  from an isolated Git fixture and those checkouts compared byte for byte.
+  Verified 12,023 tracked source files across Reims, dtc and keycodemapdb.
+- Ran `python3 -B -m unittest discover -s native/guest-engine -q` and
+  repeated with `-s native/guest-engine/probe/macos`. Passed 32 and 43 tests.
+  Fixtures covered a malformed tag, stale sources, a bad checksum, mixed
+  platform metadata and the complete three-host manifest and pins.
+  GNU tar and bsdtar both passed the packaging fixtures. Ran
+  `actionlint .github/workflows/*.yml` with 1.7.12 and `bash -n` on each
+  build, release and probe script.
+- Reused the [packaged Linux worker](#linux-guest-application-job) for the
+  [archive rehearsal](../native/guest-engine/README.md#verify-a-release-archive).
+  Ran `goldberryResolveGuestEngine --offline --configuration-cache` twice
+  in a standalone consumer with a private Gradle user home and the local
+  archive and digest. Verified reuse. Ran `probe/verify.sh "$cachedApp" tcg`
+  against the cached installation. Both test guests passed boot, echo,
+  shutdown, restart and concurrent worker checks. With no properties the
+  development plugin rejected the missing remote pin. In a disposable
+  copy of the plugin JAR the matching Linux digest enabled offline reuse.
+- A resource ownership check caught the missing declaration for
+  `guest-engine.properties`. Added the resource glob and reran
+  `./gradlew --offline --max-workers=2 -Pgoldberry.skipNative=true
+  :native:gradle-plugin:jar :native:gradle-plugin:test --rerun
+  :native:gradle-plugin:check :native:gradle-plugin:validatePlugins
+  :native:gradle-plugin:javadoc :build-logic:test --rerun
+  :native:libgoldberry:checkPinnedRefs :example:run -Pgoldberry.example.frames=3
+  -Dgoldberry.backend.videoDriver=dummy -Dgoldberry.native.library=<linux-x64-library>`.
+  Passed 497 build-logic tests and 242 plugin tests. The same 17 optional
+  plugin checks as the Linux application job skipped. The module-path
+  launch painted three CPU frames. `./gradlew --offline --max-workers=2
+  -Pgoldberry.skipNative=true checkLicenses checkMarkdown` and
+  `git diff --check` passed.
+
+**Open.** The hosted matrix, Mac signing and notarization, clean-host
+dependencies, distribution source and notice review, first tagged draft,
+public release and downloads using published pins remain unverified.
+The Linux rehearsal reused built libraries. No hosted workflow ran.
 
 ### Linux guest application job
 
