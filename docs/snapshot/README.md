@@ -405,6 +405,8 @@ records its original fragments and destinations.
     Use them directly when comparing a position with a widget's bounds.
     Pass popup anchors and sizes in logical pixels too. The backend converts
     them to the units of the owning window.
+    Append [the live cursor behaviour](guide/input.md#the-cursor) to
+    **The cursor** in `book/src/guide/input.md`.
     Add to [Tooltips](../../book/src/components/overlays.md#tooltips) under
     **Styling**. Long labels wrap at the panel width. An identifier too wide
     for a line breaks between grapheme clusters. A visible tooltip follows

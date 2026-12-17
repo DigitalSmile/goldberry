@@ -24,7 +24,8 @@ decisions.
   while the window is open.
   [Verification](verification.md#showcase-card-navigation)
 - **Pointer input.** The SDL backend maps pointer and drop positions into
-  the frame's logical pixels on scaled displays.
+  the frame's logical pixels on scaled displays. The [cursor](verification.md#live-cursor-scaling)
+  follows display scale changes without waiting for motion.
   [Verification](verification.md#scaled-pointer-input)
 - **Build verification.** The [Snapshot and Qodana checks](verification.md#snapshot-and-qodana-on-657fe56a)
   on `657fe56a` caught rate-limited formatter downloads and seven

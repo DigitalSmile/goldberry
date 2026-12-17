@@ -10,6 +10,13 @@ Hover follows the widget under the pointer when the painted scene moves.
 Scrolling or animation can change the hovered widget while the pointer stays
 still.
 
+## The cursor
+
+When the display scale changes, the next frame checks which control is
+under the stationary pointer. On X11 the toolkit reloads system cursors
+when the desktop cursor size changes and selects the closest size of an
+application picture. A fixed desktop cursor size stays fixed.
+
 ## Keys and text are different events
 
 The window's router checks `wantsTextInput()` when focus moves and after

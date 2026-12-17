@@ -2238,6 +2238,38 @@ from 100% to 125% to 150% and back while Showcase is running. Check the
 layout, pointer targets and the full **States** tooltip at each step.
 Repeat with two monitors at different scales.
 
+#### Live cursor scaling
+
+On Linux x64, JDK 25 and SDL 3.4.18, launched Showcase from `c3abc817`
+under Xvfb with the Yaru cursor theme. With the pointer stationary, changed
+`Xft.dpi` and `Xcursor.size` using `xrdb -merge` and signalled the matching
+`Xft/DPI` through `xsettingsd`. Leave `SDL_VIDEO_X11_SCALING_FACTOR` unset.
+Read the image and hot spot with `XFixesGetCursorImage` after each change.
+
+| Display scale | 100% | 125% | 150% | 200% | 100% |
+|---|---:|---:|---:|---:|---:|
+| Requested desktop size | 24 | 30 | 36 | 48 | 24 |
+| Previous image width | 24 | 24 | 24 | 24 | 24 |
+| Updated image width | 24 | 32 | 32 | 48 | 24 |
+
+The theme supplies discrete sizes. A fixed size of 32 through either
+`Xcursor.size` or `XCURSOR_SIZE` stayed at 32. The hand over **Scroll bars**
+kept its image and hot spot when its tooltip opened. With the pointer over
+the search field, changing to 200% moved the field away from the pointer
+and the cursor became an arrow without mouse motion.
+
+Ran `./gradlew --offline -Pgoldberry.skipNative=true
+-Dgoldberry.native.library=<libgoldberry.so> :core:test :native:libgoldberry:test
+--tests '*XcursorSizeTest' --tests '*ForeignSurfaceTest'` under Xvfb.
+6,417 core tests and 14 native tests passed. The three skipped popup
+checks passed separately under X11 at 125% with the command above.
+Without a renderer, `:core:test --tests '*Sdl3CursorIntegrationTest'
+--tests '*Sdl3PopupTest' --tests '*CursorTest'` passed 23 cases and
+skipped the 16 that needed a renderer. Spotless, PMD and Javadoc passed
+for both modules. The 496 cases in `:build-logic:test` passed, as did
+`checkMarkdown` and `checkLicenses`. A physical desktop
+check on native Wayland, Windows and macOS remains open.
+
 ### Scaled pointer input
 
 Reproduced [#5](https://github.com/DigitalSmile/goldberry/issues/5) on

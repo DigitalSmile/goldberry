@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
 import java.util.function.BiConsumer;
 
 import org.junit.jupiter.api.Assumptions;
@@ -16,8 +17,12 @@ import org.junit.jupiter.api.Test;
 
 import dev.goldberry.RendererRequirement;
 import dev.goldberry.natives.sdl.Sdl;
+import dev.goldberry.render.Cursor;
 import dev.goldberry.render.DamageRect;
 import dev.goldberry.render.PixelBuffer;
+import dev.goldberry.render.backend.sdl3.platform.Sdl3Cursors;
+import dev.goldberry.render.cursor.CursorPicture;
+import dev.goldberry.render.cursor.CursorPictures;
 import dev.goldberry.render.model.DisplayScale;
 import dev.goldberry.render.model.LogicalPoint;
 import dev.goldberry.render.model.LogicalSize;
@@ -26,6 +31,7 @@ import dev.goldberry.render.popup.BackendPopup;
 import dev.goldberry.render.popup.PopupKind;
 import dev.goldberry.render.popup.PopupSpec;
 import dev.goldberry.render.window.BackendWindow;
+import dev.goldberry.render.window.IconImage;
 import dev.goldberry.render.window.WindowSpec;
 
 /// Popups against the **real** SDL, in both of the two states a driver can be in.
@@ -159,6 +165,13 @@ class Sdl3PopupTest {
             var popup = opened.orElseThrow();
             assertEquals(PopupKind.TOOLTIP, popup.kind());
             if ("x11".equals(Sdl.get().videoDriver())) {
+                var hand = new CursorPicture(IconImage.of(24, 24, (x, y) -> 0xFFC8A04A), 4, 2);
+                backend.setCursorPictures(List.of(new CursorPictures(Cursor.POINTER, List.of(hand))));
+                window.setCursor(Cursor.POINTER);
+                popup.setCursor(Cursor.DEFAULT);
+                assertEquals(
+                        new Sdl3Cursors.PictureKey(Cursor.POINTER, 24),
+                        backend.cursorsForTest().shownPicture());
                 var scale = window.scale();
                 assertEquals(
                         LogicalPoint.of(scale.toPhysical(80), scale.toPhysical(20)),

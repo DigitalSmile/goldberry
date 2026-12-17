@@ -17,6 +17,7 @@ import org.jspecify.annotations.Nullable;
 import dev.goldberry.bind.Subscription;
 import dev.goldberry.bind.internal.Registration;
 import dev.goldberry.css.select.Selector.PseudoClass;
+import dev.goldberry.frame.FrameCoordinates;
 import dev.goldberry.input.dragout.DragHandOff;
 import dev.goldberry.input.dragout.DragOut;
 import dev.goldberry.input.drop.Dragging;
@@ -39,8 +40,11 @@ import dev.goldberry.input.key.Repeat;
 import dev.goldberry.input.key.Shortcut;
 import dev.goldberry.input.select.TextSelection;
 import dev.goldberry.render.Cursor;
+import dev.goldberry.render.model.DisplayScale;
 import dev.goldberry.render.model.LogicalPoint;
 import dev.goldberry.render.model.LogicalRect;
+import dev.goldberry.render.model.LogicalSize;
+import dev.goldberry.render.model.PhysicalSize;
 import dev.goldberry.widget.Element;
 import dev.goldberry.widget.Widget;
 import dev.goldberry.widget.attr.Attributed;
@@ -160,6 +164,22 @@ public final class PointerRouter {
     /// window's pointer or none at all, and either way not a place to ask about.
     private float pointerX = Float.NaN;
     private float pointerY = Float.NaN;
+    private @Nullable FrameCoordinates coordinates;
+
+    /// Records the mapping from window units to logical pixels on attachment and
+    /// when the display scale changes. The next [#updateRegions] hit-tests the
+    /// stationary pointer in the new frame without dispatching a move or drag.
+    public void pointerScale(LogicalSize units, PhysicalSize pixels, DisplayScale scale) {
+        if (units.isEmpty() || pixels.isEmpty()) {
+            return;
+        }
+        var previous = coordinates;
+        coordinates = FrameCoordinates.of(units, pixels, scale);
+        if (previous != null) {
+            pointerX = (float) (pointerX * previous.x() / coordinates.x());
+            pointerY = (float) (pointerY * previous.y() / coordinates.y());
+        }
+    }
 
     /// Whether anything changed that a stylesheet could react to.
     private boolean stylesDirty;

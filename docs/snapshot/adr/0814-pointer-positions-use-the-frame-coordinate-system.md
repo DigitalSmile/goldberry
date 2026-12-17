@@ -33,6 +33,17 @@ unchanged. Query each monitor's effective DPI and let SDL notify windows
 whose scale changed. Reopen a visible tooltip against the new frame's
 anchor so the popup uses the same scale as its owner.
 
+Keep the last pointer location in the same window units across a scale
+change. Convert it back to logical pixels for the next hit test. A
+stationary pointer can now land on a different control without sending
+the application a mouse move or starting a drag.
+
+SDL shares a cursor across windows. A tooltip leaves its owner's shape
+alone. On X11, ask Xcursor for the desktop's current size on a fresh
+connection because both Xlib and Xcursor cache settings per connection.
+Update SDL's connection and drop cached system shapes only when the size
+changed. Select the nearest application picture again for the new scale.
+
 ## Alternatives considered
 
 Dividing every position by the display scale would halve Retina coordinates
@@ -41,6 +52,8 @@ miss the difference between X11 and Wayland on the same machine.
 Applying the DPI in the Windows message to every monitor would misplace
 popups on another monitor. Polling for DPI on every frame would also
 miss changes while the application is idle.
+Multiplying the old cursor size by the scale ratio would override a fixed
+size chosen by the user.
 
 ## Consequences
 
@@ -51,3 +64,5 @@ transform. For an empty window or buffer there is no ratio to apply and
 the backend keeps the window coordinates.
 Windows builds carry a small patch until SDL refreshes those scales on
 the DPI notification. Applications need the rebuilt native library.
+The X11 cursor refresh costs a temporary connection on a scale change.
+If the library or connection is unavailable, retain the system shapes.

@@ -3,6 +3,7 @@ package dev.goldberry.render.backend.sdl3;
 import java.util.Objects;
 
 import dev.goldberry.natives.sdl.SdlWindowHandle;
+import dev.goldberry.render.Cursor;
 import dev.goldberry.render.model.LogicalPoint;
 import dev.goldberry.render.model.LogicalSize;
 import dev.goldberry.render.popup.BackendPopup;
@@ -47,6 +48,14 @@ final class Sdl3Popup extends Sdl3Window implements BackendPopup {
     @Override
     public LogicalPoint offset() {
         return offset;
+    }
+
+    @Override
+    public void setCursor(Cursor cursor) {
+        // Opening a tooltip wires its router with the default arrow. The pointer is still on its owner.
+        if (kind != PopupKind.TOOLTIP) {
+            super.setCursor(cursor);
+        }
     }
 
     @Override

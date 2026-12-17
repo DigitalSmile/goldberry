@@ -9,6 +9,7 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
 import dev.goldberry.log.Logs;
+import dev.goldberry.natives.sdl.SdlWindowHandle;
 import dev.goldberry.natives.sdl.desktop.SdlColorCursor;
 import dev.goldberry.natives.sdl.desktop.SdlCursors;
 import dev.goldberry.natives.sdl.desktop.SdlSystemCursor;
@@ -54,6 +55,8 @@ public final class Sdl3Cursors implements AutoCloseable {
 
     /// Whether the pointer is hidden, by [Cursor#NONE].
     private boolean hidden;
+    private Cursor requested = Cursor.DEFAULT;
+    private double x11Scale;
 
     /// @param videoDriver the video driver SDL is running, by SDL's name for it
     public Sdl3Cursors(String videoDriver) {
@@ -81,7 +84,10 @@ public final class Sdl3Cursors implements AutoCloseable {
 
     /// Shows `shape` on a window at a display scale of `scale`.
     public void show(Cursor shape, double scale) {
-        Objects.requireNonNull(shape, "shape");
+        requested = Objects.requireNonNull(shape, "shape");
+        if (pixelForPixel && x11Scale == 0) {
+            x11Scale = scale;
+        }
         var sdl = cursors();
         if (sdl == null) {
             return;
@@ -109,6 +115,19 @@ public final class Sdl3Cursors implements AutoCloseable {
             LOG.trace("the {} cursor's picture could not be shown; showing the platform's", shape);
         }
         sdl.set(systemShape(shape));
+    }
+
+    /// Refreshes the active shape even when the pointer has not moved.
+    public void scaleChanged(SdlWindowHandle window, double scale) {
+        // X11 reports its one display-wide scale change once per window.
+        if (cursors == null || (pixelForPixel && x11Scale == scale)) {
+            return;
+        }
+        cursors.scaleChanged(window);
+        if (pixelForPixel) {
+            x11Scale = scale;
+            show(requested, scale);
+        }
     }
 
     /// The sizes of `picture` that go to SDL, the one it draws at 100% first.

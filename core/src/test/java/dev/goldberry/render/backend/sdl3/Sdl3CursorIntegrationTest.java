@@ -26,10 +26,29 @@ class Sdl3CursorIntegrationTest {
     private static final CursorPictures GRAB =
             new CursorPictures(Cursor.GRAB, List.of(size(32), size(48), size(64), size(96)));
 
-    /// Against the real SDL under its `dummy` driver, which makes a picture
-    /// cursor out of any surface and no system cursor at all: the binding
-    /// links, each shape's picture is made and shown, and taking the pictures
-    /// away forgets them.
+    /// Run X11's picture selection against SDL's dummy driver so the test can control the scale.
+    @Test
+    @DisplayName("a stationary X11 hand follows scale changes and keeps a hidden pointer hidden")
+    void liveScale() {
+        RendererRequirement.enforce();
+        withBackend((backend, window) -> {
+            try (var cursors = new Sdl3Cursors("x11")) {
+                cursors.pictures(List.of(GRAB));
+                cursors.show(Cursor.GRAB, 1);
+                cursors.scaleChanged(window.handle(), 1.5);
+                assertEquals(new Sdl3Cursors.PictureKey(Cursor.GRAB, 48), cursors.shownPicture());
+                cursors.scaleChanged(window.handle(), 1);
+                assertEquals(new Sdl3Cursors.PictureKey(Cursor.GRAB, 32), cursors.shownPicture());
+                cursors.show(Cursor.NONE, 1);
+                cursors.scaleChanged(window.handle(), 2);
+                assertEquals(new Sdl3Cursors.PictureKey(Cursor.GRAB, 32), cursors.shownPicture());
+                cursors.show(Cursor.GRAB, 2);
+                assertEquals(new Sdl3Cursors.PictureKey(Cursor.GRAB, 64), cursors.shownPicture());
+            }
+        });
+    }
+
+    /// SDL's dummy driver makes a picture cursor out of any surface and no system cursor at all.
     @Test
     @DisplayName("a shape with a picture shows it, and taking the pictures away forgets it")
     void againstSdl() {

@@ -1292,7 +1292,11 @@ public final class Sdl3Backend implements Backend {
             // case where the cached refresh rate can be wrong -- and wrong for the
             // life of the window if it is not dropped here.
             window.forgetRefreshRate();
-            out.add(new BackendEvent.ScaleChanged(window, window.scale(), window.physicalSize()));
+            var scale = window.scale();
+            if (cursors != null) {
+                cursors.scaleChanged(window.handle(), scale.factor());
+            }
+            out.add(new BackendEvent.ScaleChanged(window, scale, window.physicalSize()));
         }
 
         // Nothing here destroys the window surface. SDL invalidates it itself on
