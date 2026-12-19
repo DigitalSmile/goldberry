@@ -60,6 +60,9 @@ offline. On Linux x64, [`goldberryBuildLinuxX64`](../../docs/snapshot/goldberry-
 prepares an Ubuntu disk, stages the plugin and Maven dependencies and
 uses the project's Wrapper offline. The default runs tests and packages
 the JVM application. Add `-Pgoldberry.guestNative=true` for Native Image.
+The task checks declared libraries before guest tests and inspects the
+returned files. See [Linux dependencies](../../docs/snapshot/goldberry-gradle-plugin.md#check-linux-library-dependencies)
+for the supported loader paths and the per-job `linux-elf.txt` report.
 The [managed counter](../guest-engine/probe/README.md#run-the-managed-counter)
 shows how to supply a custom guest task instead.
 See [progress](../../docs/gradle-plugin-progress.md#managed-guest-builds).

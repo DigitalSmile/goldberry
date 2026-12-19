@@ -81,7 +81,7 @@ class GuestBootstrapTest {
                 test ! -e workspace/host-repo
                 cp -R workspace staged
                 mkdir -p result/distribution/bin result/reports
-                echo executable > result/distribution/bin/hello
+                printf '%s\\n' '#!/bin/sh' 'exit 0' > result/distribution/bin/hello
                 chmod 700 result/distribution/bin/hello
                 echo smoke > result/reports/build.txt
                 echo "$4 linux-x64 $3 passed" > result/report.txt

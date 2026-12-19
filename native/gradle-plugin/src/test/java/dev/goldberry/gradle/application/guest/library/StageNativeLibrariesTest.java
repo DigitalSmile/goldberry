@@ -34,7 +34,7 @@ class StageNativeLibrariesTest {
     }
 
     private static void stage(DeclaredNativePlan plan, Path project, Path output) throws IOException {
-        StageNativeLibraries.stage(plan, project, output, project, Map.of());
+        StageNativeLibraries.stage(plan, project, output, project, Map.of(), false);
     }
 
     @Test

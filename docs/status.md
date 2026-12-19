@@ -82,7 +82,9 @@ decisions.
   dependencies. The offline Wrapper runs tests and assembles a JVM or
   native distribution. Applications can supply smoke arguments or a
   [custom task](verification.md#managed-linux-x64-application-build).
-  Each job gets separate logs and results.
+  Each job gets separate logs and results. The [Linux x64 ELF checks](verification.md#linux-x64-guest-elf-inspection)
+  validate staged libraries and returned distributions. The per-job
+  `linux-elf.txt` lists dependencies, loader paths and version requirements.
   Other targets and aggregate execution remain open. The
   [VMApple check](verification.md#macos-first-boot-under-tcg) booted
   macOS 27.3 (26C62) under software emulation on Linux x64. The guest

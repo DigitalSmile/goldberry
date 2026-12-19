@@ -448,6 +448,10 @@ records its original fragments and destinations.
     into `book/src/adr/` after ADR-0822 under **Build, testing and release**.
     Include the default guest workflow in step 36. Update the guide
     and verification links.
+77. Once accepted, move [ADR-0824](adr/0824-linux-guest-builds-check-the-staged-and-returned-elf-files.md)
+    into `book/src/adr/` after ADR-0823 under **Build, testing and release**.
+    Include [Linux library checks](goldberry-gradle-plugin.md#check-linux-library-dependencies)
+    in step 36. Update the guide, descriptor and verification links.
 
 When staging a new widget, include its guide heading, catalogue row and a
 working example. Place upgrade steps in `changelog-breaking-changes.md`.

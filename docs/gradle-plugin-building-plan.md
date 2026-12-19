@@ -19,6 +19,8 @@ The [Linux x64 task](snapshot/goldberry-gradle-plugin.md#build-in-a-linux-x64-gu
 prepares a disk, stages the application and dependencies, and returns
 its distribution and reports. See [automatic builds](verification.md#automatic-linux-x64-guest-builds)
 and [custom tasks](verification.md#managed-linux-x64-application-build).
+The [ELF checks](verification.md#linux-x64-guest-elf-inspection) cover
+staged libraries and returned Linux x64 distributions.
 The rest of the task and platform matrix is proposed.
 
 **Purpose:** build, test and package applications written with Goldberry on the developer's machine, using managed guest environments and an FFM-integrated VM runtime.
@@ -1171,7 +1173,12 @@ Inspect:
 - Discoverable GLIBC/GLIBCXX/CXXABI version requirements.
 - Required symlink/alias names.
 
-Initial layout: executable at the distribution root, application libraries in lib, data in share/<logical-name>.
+The [Linux x64 implementation](snapshot/goldberry-gradle-plugin.md#check-linux-library-dependencies)
+keeps the declared paths beside a native executable. JVM distributions
+put that same tree in `goldberry-native-libraries/`. A Java reader
+uses program headers so stripped files need no section table. See
+[ADR-0824](snapshot/adr/0824-linux-guest-builds-check-the-staged-and-returned-elf-files.md)
+for the system baseline and loader policy.
 
 Validate relative loader behavior for primary and supporting libraries. The Linux loader's RPATH/RUNPATH and origin-relative behavior provide the relevant mechanism; detecting headers alone does not prove compatibility. [Linux loader][S24].
 
@@ -1584,7 +1591,8 @@ Work packages:
 - P4-02: implement classifier archive resolution and extraction rules.
 - P4-03: implement guest task source wiring and declared-output collection.
 - P4-04: define published native variant metadata and Goldberry module integration.
-- P4-05: implement ELF inspection and dependency findings.
+- P4-05: [ELF inspection and dependency findings for Linux x64](verification.md#linux-x64-guest-elf-inspection).
+  Qualify AArch64 with the Linux ARM64 recipe.
 - P4-06: separate runtime descriptors from provenance reports.
 - P4-07: implement ZIP packaging and tested link/mode behavior.
 
@@ -1811,6 +1819,8 @@ The first sequence of reviewable changes should be:
 9. Add the primary/supporting-library FFM fixture.
 10. Add repository artifacts and fromGuestTask.
 11. Add target inspectors/layouts and clean-runtime validation.
+    [Linux x64 counter verified](verification.md#linux-x64-guest-elf-inspection).
+    Other platforms and reusable clean profiles remain open.
 12. Extend and qualify the remaining OS recipes.
 
 Each change should include the minimum meaningful fixture needed to establish its contract. Keep a runnable application path throughout implementation.

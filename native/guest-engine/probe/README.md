@@ -361,8 +361,11 @@ The host schedules only the managed build. The guest runs the project's
 libraries. The JVM test, Native Image compilation, native test and packaged
 smoke check must succeed before the guest exports the distribution and
 reports. The agent creates a separate job receipt after the Wrapper exits
-successfully. Check the printed job directory for `gradle.log` and
-`result/{distribution,reports,report.txt}`. A failed boot can also leave
+successfully. Check the printed job directory for `gradle.log`,
+`linux-elf.txt` and `result/{distribution,reports,report.txt}`. The
+[ELF report](../../../docs/snapshot/goldberry-gradle-plugin.md#check-linux-library-dependencies)
+should show `libcounter.so` resolving `libsupport.so` via `$ORIGIN`.
+Compare the files with `readelf -dV` and `sha256sum`. A failed boot can also leave
 a private `console.log`. The native job has a 90-minute hang guard.
 
 To check relocation in a second VM, use the kernel and ROM files from

@@ -104,7 +104,9 @@ class LinuxGuestBuildTest {
                         + "distributionSha256Sum=" + "a".repeat(64));
         Files.writeString(wrapper.resolve("gradle-wrapper.jar"), "jar");
         assertTrue(Files.writeString(root.resolve("gradlew"), "wrapper").toFile().setExecutable(true, true));
-        var input = Files.writeString(app.resolve("input"), "first");
+        var firstScript = "#!/bin/sh\necho first\n";
+        var secondScript = "#!/bin/sh\necho second\n";
+        var input = Files.writeString(app.resolve("input"), firstScript);
         var runner = GradleRunner.create().withProjectDir(root.toFile()).withPluginClasspath()
                 .withTestKitDir(Files.createDirectory(root.resolve("kit")).toFile());
         var target = ":app:goldberryBuildLinuxX64";
@@ -118,7 +120,7 @@ class LinuxGuestBuildTest {
         runner.withArguments("--offline", "--configuration-cache", "-Pallow", "-Pgoldberry.linux.image=image",
                 "-Pgoldberry.guestEngine.archive=" + archive, "-Pgoldberry.guestEngine.sha256=" + ArchiveFiles.sha256(archive),
                 target).build();
-        Files.writeString(input, "second");
+        Files.writeString(input, secondScript);
         var second = runner.build();
         assertTrue(second.getOutput().contains("Reusing configuration cache"), second::getOutput);
         try (var directories = Files.list(app.resolve("out/goldberry/guests/linux-x64"))) {
@@ -126,6 +128,7 @@ class LinuxGuestBuildTest {
             assertEquals(2, jobs.size());
             for (var directory : jobs) {
                 assertFalse(Files.exists(directory.resolve("workspace")));
+                assertTrue(Files.readString(directory.resolve("linux-elf.txt")).contains("demo script"));
                 var log = Files.readString(directory.resolve("gradle.log"));
                 assertTrue(log.contains("stderr diagnostic") && log.contains("[redacted]"));
                 assertFalse(log.contains("test-secret"));
@@ -134,7 +137,10 @@ class LinuxGuestBuildTest {
             }
             var relative = "result/distribution/demo";
             assertTrue(List.of(Files.readString(jobs.get(0).resolve(relative)),
-                    Files.readString(jobs.get(1).resolve(relative))).containsAll(List.of("first", "second")));
+                    Files.readString(jobs.get(1).resolve(relative))).containsAll(List.of(firstScript, secondScript)));
         }
+        Files.writeString(input, "not a Linux executable");
+        var bad = runner.buildAndFail();
+        assertTrue(bad.getOutput().contains("Invalid Linux launcher format: demo"), bad::getOutput);
     }
 }

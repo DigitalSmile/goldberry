@@ -26,6 +26,7 @@ import org.gradle.process.ExecOperations;
 
 import dev.goldberry.gradle.application.archive.ArchiveFiles;
 import dev.goldberry.gradle.application.guest.dependencies.GuestRepository;
+import dev.goldberry.gradle.application.guest.library.LinuxRuntime;
 import dev.goldberry.gradle.application.guest.model.GuestPlan;
 import dev.goldberry.gradle.application.guest.workspace.GuestWorkspace;
 import dev.goldberry.gradle.application.progress.RedactedOutput;
@@ -127,6 +128,9 @@ public abstract class LinuxGuestBuild extends GuestEngineTask {
             }
             var output = directory.resolve("result");
             verify(output, job, task, executable);
+            var inspection = LinuxRuntime.inspect(output.resolve("distribution"), executable,
+                    automatic && getNativeImage().get());
+            Files.writeString(directory.resolve("linux-elf.txt"), inspection, StandardOpenOption.CREATE_NEW);
             getLogger().lifecycle("Linux x64 distribution and test reports in {}", output);
         } finally {
             ArchiveFiles.removeOutput(workspace);

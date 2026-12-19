@@ -41,6 +41,10 @@ public abstract class StageNativeLibraries extends DefaultTask {
     @Input
     public abstract Property<DeclaredNativePlan> getPlan();
 
+    /// Applies the guest target's runtime checks before publishing the libraries.
+    @Input
+    public abstract Property<Boolean> getManagedGuest();
+
     @Internal
     public abstract DirectoryProperty getApplicationDirectory();
 
@@ -53,6 +57,12 @@ public abstract class StageNativeLibraries extends DefaultTask {
 
     /// One classifier artifact or a guest producer's declared output.
     public record SourceRoot(FileCollection files) {
+        /// A second declared output can be absent from Gradle's file snapshot.
+        @Input
+        public int getRootCount() {
+            return files.getFiles().size();
+        }
+
         @InputFiles
         @PathSensitive(PathSensitivity.RELATIVE)
         public FileCollection getFiles() {
@@ -86,6 +96,7 @@ public abstract class StageNativeLibraries extends DefaultTask {
             task.getApplicationDirectory().set(directory);
             task.getWorkspace().set(project.getLayout().getSettingsDirectory());
             task.getPlan().set(local);
+            task.getManagedGuest().set(managedGuest);
             task.getResolvedSources().set(project.provider(() -> sources(project, local.get(), managedGuest)));
             task.getOutputDirectory().convention(output);
         });
@@ -117,19 +128,20 @@ public abstract class StageNativeLibraries extends DefaultTask {
     public void stage() throws IOException {
         var resolved = new TreeMap<String, Path>();
         for (var entry : getResolvedSources().get().entrySet()) {
-            var files = entry.getValue().files();
-            if (files.getFiles().size() != 1) {
+            var source = entry.getValue();
+            if (source.getRootCount() != 1) {
                 throw new GradleException("Native library '" + entry.getKey()
                         + "' requires exactly one declared output file or directory.");
             }
-            resolved.put(entry.getKey(), files.getSingleFile().toPath());
+            resolved.put(entry.getKey(), source.files().getSingleFile().toPath());
         }
         stage(getPlan().get(), getApplicationDirectory().get().getAsFile().toPath(),
-                getOutputDirectory().get().getAsFile().toPath(), getWorkspace().get().getAsFile().toPath(), resolved);
+                getOutputDirectory().get().getAsFile().toPath(), getWorkspace().get().getAsFile().toPath(), resolved,
+                getManagedGuest().get());
     }
 
-    static void stage(DeclaredNativePlan plan, Path project, Path output, Path workspace, Map<String, Path> resolved)
-            throws IOException {
+    static void stage(DeclaredNativePlan plan, Path project, Path output, Path workspace, Map<String, Path> resolved,
+            boolean managedGuest) throws IOException {
         ArchiveFiles.publish(output, (temporary, result) -> {
             var inputs = new NativeInputs(project, output, workspace, temporary);
             var files = new TreeMap<String, Path>();
@@ -157,6 +169,9 @@ public abstract class StageNativeLibraries extends DefaultTask {
                 var destination = result.resolve(file.getKey());
                 Files.createDirectories(destination.getParent());
                 Files.copy(file.getValue(), destination);
+            }
+            if (managedGuest && plan.target() == GuestTarget.LINUX_X64) {
+                LinuxRuntime.checkLibraries(result, plan);
             }
             Files.writeString(result.resolve(DESCRIPTOR), descriptor, StandardOpenOption.CREATE_NEW);
             ArchiveFiles.removeOutput(output);

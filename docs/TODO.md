@@ -92,8 +92,9 @@ capabilities and [Verification](verification.md) for outstanding checks.
   guided account setup. [Second-boot evidence](verification.md#macos-second-boot-under-tcg)
   Provision Linux compilers independently of local Ubuntu packages.
   Qualify resource limits, additional target and aggregate tasks,
-  provenance reports and ZIP packaging. Windows TPM and binary inspection
-  choices remain open.
+  provenance reports and ZIP packaging. Extend [Linux x64 inspection](verification.md#linux-x64-guest-elf-inspection)
+  to the remaining targets and qualify reusable clean runtime images.
+  Windows TPM, PE and Mach-O inspection choices remain open.
   [Linux x64 build](verification.md#managed-linux-x64-application-build) ·
   [Plan](gradle-plugin-building-plan.md#17-implementation-roadmap-and-work-packages) ·
   [Progress](gradle-plugin-progress.md#managed-guest-builds) ·
@@ -121,6 +122,11 @@ integration is on hold.
 [ADR-0440](../book/src/adr/0440-the-accessibility-bridge-is-on-hold-and-the-semantics-tree-stays.md)
 
 ## Answered
+
+- **Linux x64 guest ELF inspection.** Check the guest's staged libraries
+  and returned distribution against the Ubuntu profile. Exercise the moved
+  counter in a compiler-free VM.
+  [Verification](verification.md#linux-x64-guest-elf-inspection)
 
 - **Automatic Linux x64 application build.** Prepare or reuse a disk,
   stage the running plugin and Maven dependencies, package the app

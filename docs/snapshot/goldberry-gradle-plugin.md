@@ -453,6 +453,37 @@ private. After successful shutdown use `result/distribution/`,
 The receipt in `result/report.txt` identifies the job. A failed guest
 build never retries on the host.
 
+### Check Linux library dependencies
+
+The managed Linux x64 build checks the staged application libraries
+before guest tests use them. After shutdown it checks the files in the
+returned distribution, including custom task outputs. Open
+`linux-elf.txt` next to `gradle.log` for the relative paths, SHA-256
+digests, loader settings, version requirements and the file or system
+library selected for each direct ELF dependency. A script launcher
+needs a shebang. Automatic Native Image builds require an ELF executable.
+
+For example, if `libcodec.so` needs `libsupport.so.1`, include that exact
+filename. An internal SONAME alone cannot supply the name on disk.
+For adjacent libraries, link the importing library with
+`-Wl,-rpath,'$ORIGIN'` in a shell. Use `$ORIGIN/lib` for a `lib`
+subdirectory. Give each importer its own search path. The check uses
+RUNPATH when present and otherwise RPATH. Empty entries, absolute
+directories and paths outside the bundle fail the check.
+
+The Ubuntu 26.04 profile expects little-endian x86-64 ELF files and the
+glibc loader. It allows the system C and math libraries, libdl, pthread,
+realtime, resolver, libutil, libgcc_s, libstdc++ and zlib. Other direct
+dependencies must travel with the application. The optional Goldberry
+WebView sidecar lists extra desktop dependencies for you to verify on
+machines using WebView. Numeric version ceilings are GLIBC 2.43,
+GLIBCXX 3.4.35 and CXXABI 1.3.17.
+
+The report covers loose ELF files. It cannot check libraries inside
+JARs, names chosen at runtime or individual symbol definitions. Move
+the distribution to a clean system and exercise the features that load
+those libraries from another working directory.
+
 ### Use a custom guest task
 
 Setting `execution.buildTask` replaces automatic packaging and dependency

@@ -10,6 +10,19 @@ covers the Linux static link, Windows cache isolation and local consumers.
 
 ## Managed guest builds
 
+### 2026-12-19 · Linux x64 runtime inspection
+
+- [x] **P0-09 and P4-05, Linux x64.** Read ELF64 program headers in Java.
+  Check the combined library layout before guest tests and the returned
+  files after shutdown. Record hashes, search paths, dependencies and
+  version requirements in the job directory. Verify a moved counter
+  without a compiler or JDK.
+- [ ] Extend inspection with each remaining platform recipe. Qualify
+  reusable clean runtime images separately from the counter fixture.
+  [Guide](snapshot/goldberry-gradle-plugin.md#check-linux-library-dependencies) ·
+  [Decision](snapshot/adr/0824-linux-guest-builds-check-the-staged-and-returned-elf-files.md) ·
+  [Verification](verification.md#linux-x64-guest-elf-inspection)
+
 ### 2026-12-18 · Automatic Linux x64 application builds
 
 - [x] Prepare and verify a cached toolchain disk from Gradle. Reuse the
@@ -39,7 +52,7 @@ covers the Linux static link, Windows cache isolation and local consumers.
   provisioned Ubuntu disk. Verify both foreign-call tests, the packaged
   application and a moved distribution in a compiler-free VM. Reuse
   the disk to check an offline classifier alongside a guest producer.
-- [ ] Qualify additional toolchains and hosts, dependency inspection,
+- [ ] Qualify additional toolchains and hosts, other binary formats,
   provenance and ZIP outputs. Add the remaining target and aggregate tasks.
   [Guide](snapshot/goldberry-gradle-plugin.md#build-in-a-linux-x64-guest) ·
   [Decision](snapshot/adr/0822-a-managed-build-runs-one-project-task-in-a-disposable-guest.md) ·
@@ -151,7 +164,7 @@ covers the Linux static link, Windows cache isolation and local consumers.
   signed Apple Silicon check remains under P0-04.
   [Local preparation](verification.md#local-macos-image-preparation) ·
   [First boot](verification.md#macos-first-boot-under-tcg)
-- [ ] **P0-07–09** Investigate TPM, macOS setup and binary inspection.
+- [ ] **P0-07–09** Investigate TPM, macOS setup and PE and Mach-O inspection.
   Other host and guest combinations still require qualification.
 - [ ] **P1-01, P2-01 and P2-03** Extend the declaration model with
   resolved profiles and job results. Extend the Linux x64 execution

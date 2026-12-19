@@ -929,6 +929,68 @@ dependencies, distribution source and notice review, first tagged draft,
 public release and downloads using published pins remain unverified.
 The Linux rehearsal reused built libraries. No hosted workflow ran.
 
+### Linux x64 guest ELF inspection
+
+2026-12-19, Linux x64 working tree based on `f0b452f7`, Ubuntu 26.04.1,
+Temurin 25.0.5.1, Gradle 9.9.3 and the packaged Reims worker under TCG.
+[Decision](snapshot/adr/0824-linux-guest-builds-check-the-staged-and-returned-elf-files.md) ·
+[Guide](snapshot/goldberry-gradle-plugin.md#check-linux-library-dependencies) ·
+[Progress](gradle-plugin-progress.md#managed-guest-builds)
+
+- Used a private Gradle home, the shared dependency cache read-only
+  and `./gradlew --offline --no-daemon --max-workers=2 -Pgoldberry.skipNative=true`.
+  Ran `:native:weaver:jar :core:jar :tooling:bom:generatePomFileForMavenPublication`
+  and `:native:gradle-plugin:jar :native:gradle-plugin:validatePlugins`.
+  The first focused tests exposed acceptance of a missing directory
+  before `..`, disabled default lookup, a checksum mistaken for a library
+  and a missing second producer output hidden by an up-to-date check.
+  After correction, all 22 tests in `ElfFileTest`, `LinuxRuntimeTest`,
+  `NativeInputsTest`, `LinuxGuestBuildTest` and `StageNativeLibrariesTest`
+  passed. TestKit reused the configuration cache and preserved the last
+  valid library directory across a failed inspection.
+- Ran `:app:goldberryBuildLinuxX64 --offline --configuration-cache` with
+  the [managed counter](../native/guest-engine/probe/README.md#run-the-managed-counter)
+  and the prepared Ubuntu image. Reused the prior Native Image executable
+  and the offline classifier for `libsupport.so`. The guest built
+  `libcounter.so` with GCC, staged both sources and ran all 13 tasks.
+  The JVM and native callback checks returned 41. The packaged counter
+  returned 1. Verified the receipt, workspace cleanup and absence of host C
+  outputs. Compared `linux-elf.txt` with `readelf -dV` and `sha256sum`.
+  The executable needs libc and zlib. The library needs `libsupport.so`
+  through `$ORIGIN`. The image passed `sha256sum -c SHA256SUMS`.
+- Copied the distribution and ran `native/guest-engine/probe/linux/check-result.sh`
+  with the packaged worker. The compiler-free VM verified a moved path
+  containing a space, a separate working directory and failure and
+  recovery after removing each of the descriptor and support file.
+  Rechecked the files with the revised reader. A separate copy without
+  the supporting library failed static inspection. Inspected the previous
+  desktop executable alongside the local dynamic core and WebView libraries.
+  The report distinguished optional desktop imports. Compared numeric
+  version limits with `readelf -V` on the Ubuntu C and C++ runtimes.
+- Ran the standalone desktop counter's `goldberryBuildLinuxX64 --offline
+  --configuration-cache` on the same prepared image. Declared the two
+  returned libraries as a local directory. The JVM guest executed 11 tasks,
+  including staging, one passing JUnit test and the packaged smoke check.
+  The receipt matched and the host removed the workspace. The report
+  resolved `libsupport.so` under `goldberry-native-libraries/`. Both files
+  matched the inputs byte for byte. Copied the distribution to
+  `moved desktop` and ran its `bin/hello --smoke` from `/tmp` successfully.
+- Ran `:native:gradle-plugin:test --rerun :native:gradle-plugin:check
+  :native:gradle-plugin:validatePlugins :native:gradle-plugin:javadoc
+  :build-logic:test --rerun checkLicenses checkMarkdown :example:run
+  -Pgoldberry.example.frames=3 -Dgoldberry.backend.videoDriver=dummy
+  -Dgoldberry.native.library=<local-linux-x64-library> --continue`.
+  All 497 build-logic tests passed. The Showcase painted three CPU
+  frames. The plugin suite found one worker fixture returning plain text
+  as a launcher. Gave it a runnable shell script and repeated the plugin
+  tests and checks. The XML results counted 283 passes and 17 skips for
+  published consumers and artifacts, release archives, MSI and DMG.
+  Plugin validation, Javadoc, `checkMarkdown`, `checkLicenses` and
+  `git diff --check` passed.
+
+**Open.** Other target profiles, arbitrary runtime loads, live WebView,
+and clean desktop qualification remain separate checks.
+
 ### Automatic Linux x64 guest builds
 
 2026-12-18, Linux x64 working tree based on `185fea1a`, Ubuntu 26.04,

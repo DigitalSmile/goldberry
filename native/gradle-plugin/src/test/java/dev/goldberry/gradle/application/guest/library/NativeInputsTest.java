@@ -4,6 +4,7 @@ import static dev.goldberry.gradle.application.guest.library.StageNativeLibrarie
 import static dev.goldberry.gradle.application.guest.model.GuestTarget.LINUX_X64;
 import static org.gradle.testkit.runner.TaskOutcome.SUCCESS;
 import static org.gradle.testkit.runner.TaskOutcome.UP_TO_DATE;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -52,11 +53,11 @@ class NativeInputsTest {
         var plan = new DeclaredNativePlan(LINUX_X64, Map.of("codec", new NativeVariant(source, "codec.so")));
         var inputs = Map.of("codec", archive);
         archive(archive, "doc.txt");
-        StageNativeLibraries.stage(plan, root, output, root, inputs);
+        StageNativeLibraries.stage(plan, root, output, root, inputs, false);
         archive(archive, "../escape");
-        assertThrows(IllegalArgumentException.class, () -> StageNativeLibraries.stage(plan, root, output, root, inputs));
+        assertThrows(IllegalArgumentException.class, () -> StageNativeLibraries.stage(plan, root, output, root, inputs, false));
         archive(archive, "lib/codec.so/");
-        assertThrows(IOException.class, () -> StageNativeLibraries.stage(plan, root, output, root, inputs));
+        assertThrows(IOException.class, () -> StageNativeLibraries.stage(plan, root, output, root, inputs, false));
         assertFalse(Files.exists(root.resolve("escape")));
         assertEquals("lib/codec.so", Files.readString(output.resolve("codec.so")));
     }
@@ -135,16 +136,19 @@ class NativeInputsTest {
                 }
                 """);
         var producer = Files.createDirectory(root.resolve("codec")).resolve("build.gradle");
+        var entry = root.resolve("codec/entry");
+        var first = ElfFileTest.library("libc.so.6", "codec.so", null, null);
+        Files.write(entry, first);
         Files.writeString(producer, """
                 def folder = file('build/install')
-                def value = providers.gradleProperty('value').orElse('first')
+                def entry = file('entry')
                 tasks.register('installNative') {
                     outputs.dir(folder)
                     if (providers.gradleProperty('extra').isPresent()) outputs.file('build/another')
-                    inputs.property('value', value)
+                    inputs.file(entry)
                     doLast {
                         new File(folder, 'lib').mkdirs()
-                        new File(folder, 'lib/codec.so').text = value.get()
+                        new File(folder, 'lib/codec.so').bytes = entry.bytes
                     }
                 }
                 """);
@@ -155,11 +159,17 @@ class NativeInputsTest {
         var guest = runner.withArguments("--offline", "--configuration-cache", "-Pinside", TASK).build();
         assertEquals(SUCCESS, guest.task(":codec:installNative").getOutcome());
         var staged = root.resolve("build/goldberry/native-libraries/codec.so");
-        assertEquals("first", Files.readString(staged));
+        assertArrayEquals(first, Files.readAllBytes(staged));
         var second = runner.build();
         assertEquals(UP_TO_DATE, second.task(":" + TASK).getOutcome());
-        runner.withArguments("--offline", "--configuration-cache", "-Pinside", "-Pvalue=second", TASK).build();
-        assertEquals("second", Files.readString(staged));
+        Files.write(entry, ElfFileTest.library("support.so", null, null, "$ORIGIN"));
+        var missing = runner.buildAndFail();
+        assertTrue(missing.getOutput().contains("codec.so needs support.so"), missing::getOutput);
+        assertArrayEquals(first, Files.readAllBytes(staged));
+        var changed = ElfFileTest.library("libm.so.6", "codec.so", null, null);
+        Files.write(entry, changed);
+        assertEquals(SUCCESS, runner.build().task(":" + TASK).getOutcome());
+        assertArrayEquals(changed, Files.readAllBytes(staged));
         var invalid = runner.withArguments("--offline", "-Pinside", "-Pextra", TASK).buildAndFail();
         assertTrue(invalid.getOutput().contains("exactly one declared output"), invalid::getOutput);
     }
