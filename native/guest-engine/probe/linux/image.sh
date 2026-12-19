@@ -29,8 +29,8 @@ if [[ $# == 3 ]]; then
     fi
 fi
 here=$(cd "$(dirname "$0")" && pwd -P)
-dist=$(sed -n 's|^distributionUrl=.*/\(gradle-[0-9.]*-bin\)\.zip$|\1|p' \
-    "$here/../../../../gradle/wrapper/gradle-wrapper.properties")
+properties=${GOLDBERRY_WRAPPER_PROPERTIES:-$here/../../../../gradle/wrapper/gradle-wrapper.properties}
+dist=$(sed -nE 's#^distributionUrl=.*/(gradle-[0-9.]+-(bin|all))\.zip\r?$#\1#p' "$properties")
 cache=${GRADLE_USER_HOME:-$HOME/.gradle}/wrapper/dists
 markers=("$cache/$dist"/*/"$dist.zip.ok")
 if [[ -z $dist || ${#markers[@]} != 1 || ! -f ${markers[0]} ]]; then
@@ -38,7 +38,7 @@ if [[ -z $dist || ${#markers[@]} != 1 || ! -f ${markers[0]} ]]; then
     exit 1
 fi
 source_dir=$(realpath -e -- "$(dirname "${markers[0]}")")
-distribution=("$source_dir/${dist%-bin}" "$source_dir/$dist.zip.ok")
+distribution=("$source_dir/${dist%-*}" "$source_dir/$dist.zip.ok")
 jdk=("$JAVA_HOME"/{bin,conf,lib,release})
 if [[ ${3-} == --cloud ]]; then
     output=toolchain.tar
@@ -87,7 +87,7 @@ if [[ $# == 3 ]]; then
     key=$({
         echo "$output"
         "${archive[@]}" --exclude='*/lib/src.zip' -- "${jdk[@]}" "${distribution[@]}" || exit 1
-        "${archive[@]}" -h -T "$scratch/compiler" -- "$here/image.sh" "$agent" "${runtime[@]}"
+        "${archive[@]}" -h -T "$scratch/compiler" -C "$here" -- image.sh "$agent" "${runtime[@]}"
     } | sha256sum | cut -d' ' -f1)
     entry="$parent/$key"
     # Lock the cache directory without creating or truncating a lock file.

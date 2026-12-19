@@ -4,6 +4,7 @@ import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.UUID;
 import java.util.concurrent.CancellationException;
@@ -13,13 +14,45 @@ import dev.goldberry.guest.probe.workspace.Workspace;
 
 /// One offline application job on a private, ordered virtio port. The boot
 /// identifier binds the ready message to the instance before sending source.
-public record BuildSession(UUID boot) {
+public final class BuildSession implements AutoCloseable {
     public static final int LOG_CHUNK = 8192;
     public static final int ACK = 1;
     public static final int CANCEL = 2;
 
+    private final UUID boot;
+    private Thread shutdown;
+    private Process child;
+    private DataOutputStream control;
+
+    public BuildSession(UUID boot) {
+        this.boot = boot;
+    }
+
+    public UUID boot() {
+        return boot;
+    }
+
     public String greeting() {
-        return "GBA/1 linux-x64 " + boot;
+        return "GBA/3 linux-x64 " + boot;
+    }
+
+    /// Register before spawning. Shutdown cannot inspect the child until start returns.
+    public synchronized Process start(ProcessBuilder command) throws IOException {
+        shutdown = Thread.ofPlatform().unstarted(this::cancel);
+        Runtime.getRuntime().addShutdownHook(shutdown);
+        child = command.start();
+        return child;
+    }
+
+    @Override
+    public void close() {
+        if (shutdown != null) {
+            try {
+                Runtime.getRuntime().removeShutdownHook(shutdown);
+            } catch (IllegalStateException shuttingDown) {
+                throw new CancellationException("Linux job cancelled");
+            }
+        }
     }
 
     /// Receive into unpublished staging. The caller also verifies the VM exit.
@@ -27,46 +60,64 @@ public record BuildSession(UUID boot) {
             throws IOException {
         var in = new DataInputStream(guest.getInputStream());
         var out = new DataOutputStream(guest.getOutputStream());
-        if (!greeting().equals(in.readUTF())) {
-            throw new IOException("Unexpected guest agent, target or boot ID");
+        var hello = in.readUTF();
+        boolean compatible = (hello.equals("GBA/2 linux-x64 " + boot)
+                && !Files.exists(workspace.resolve("goldberry-guest.init.gradle")))
+                || (!job.project() && hello.equals("GBA/1 linux-x64 " + boot));
+        if (!greeting().equals(hello) && !compatible) {
+            throw new IOException("Unexpected guest agent, target or boot ID. Rebuild the image with the current agent.");
         }
         System.out.println("Linux x64 agent ready. Transferring the application workspace.");
+        if (job.project()) {
+            out.writeUTF("PROJECT");
+            out.writeUTF(job.id());
+        }
         out.writeUTF(job.task());
         Workspace.send(workspace, out);
         out.flush();
         if (!"STARTED".equals(in.readUTF())) {
             throw new IOException("Guest failed to start the project Wrapper");
         }
-        System.out.println("Running " + job.task() + " through the guest Wrapper.");
-        var cancel = Thread.ofPlatform().unstarted(() -> cancel(guest, out));
-        Runtime.getRuntime().addShutdownHook(cancel);
+        synchronized (this) {
+            control = out;
+        }
         try {
-            return collect(in, out, job, incoming, log);
+            System.out.println("Running " + job.task() + " through the guest Wrapper.");
+            int status = collect(in, job, incoming, log);
+            synchronized (this) {
+                control = null;
+                out.writeByte(ACK);
+                out.flush();
+            }
+            return status;
         } finally {
-            try {
-                Runtime.getRuntime().removeShutdownHook(cancel);
-            } catch (IllegalStateException shuttingDown) {
-                // A signal started the hook while the reader was still collecting output.
-                throw new CancellationException("Linux job cancelled");
+            synchronized (this) {
+                control = null;
             }
         }
     }
 
-    private static void cancel(Process guest, DataOutputStream out) {
+    private synchronized void cancel() {
+        if (child == null || !child.isAlive()) {
+            return;
+        }
         try {
-            out.writeByte(CANCEL);
-            out.flush();
-            guest.waitFor(5, TimeUnit.SECONDS);
+            if (control != null) {
+                control.writeByte(CANCEL);
+                control.flush();
+                child.waitFor(5, TimeUnit.SECONDS);
+            }
         } catch (IOException ignored) {
             // The guest may already have exited.
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
         } finally {
-            guest.destroyForcibly();
+            child.toHandle().destroyForcibly();
+            child.onExit().join();
         }
     }
 
-    private static int collect(DataInputStream in, DataOutputStream out, LinuxJob job, Path incoming, OutputStream log)
+    private static int collect(DataInputStream in, LinuxJob job, Path incoming, OutputStream log)
             throws IOException {
         var buffer = new byte[LOG_CHUNK];
         int remaining = 16 << 20;
@@ -83,8 +134,6 @@ public record BuildSession(UUID boot) {
             Workspace.receive(incoming, in);
             job.verifyResult(incoming);
         }
-        out.writeByte(ACK);
-        out.flush();
         return status;
     }
 }

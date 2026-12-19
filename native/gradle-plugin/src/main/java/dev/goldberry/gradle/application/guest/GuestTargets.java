@@ -9,10 +9,8 @@ import javax.inject.Inject;
 import org.gradle.api.Action;
 import org.gradle.api.GradleException;
 import org.gradle.api.model.ObjectFactory;
-import org.gradle.api.provider.Provider;
 import org.gradle.api.tasks.Nested;
 
-import dev.goldberry.gradle.application.guest.model.EmulationPolicy;
 import dev.goldberry.gradle.application.guest.model.GuestTarget;
 
 /// Managed guest destinations. Each convenience method registers one destination.
@@ -64,9 +62,9 @@ public abstract class GuestTargets {
         return List.copyOf(targets.keySet());
     }
 
-    Provider<EmulationPolicy> emulation(GuestTarget target, Provider<EmulationPolicy> common) {
+    GuestExecution execution(GuestTarget target) {
         var options = targets.get(target);
-        return options == null ? common : options.getExecution().getEmulation().orElse(common);
+        return options == null ? null : options.getExecution();
     }
 
     /// Settings local to one target. Unset values inherit the common settings.

@@ -4,18 +4,45 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.UUID;
 
-/// The fixed Wrapper entry points and the exact files each may return.
-public enum LinuxJob {
-    JVM(":app:guestCheck", "app.jar", "goldberry-core.jar"),
-    NATIVE(":app:guestNativeCheck", "counter", "libcounter.so", "libsupport.so", "goldberry-native-libraries.tsv");
+/// One Wrapper task and the application outputs it may return.
+public final class LinuxJob {
+    private static final String FIXTURE = "linux-probe";
+    public static final LinuxJob JVM = new LinuxJob(":app:guestCheck", FIXTURE, "app.jar", "goldberry-core.jar");
+    public static final LinuxJob NATIVE = new LinuxJob(":app:guestNativeCheck", FIXTURE,
+            "counter", "libcounter.so", "libsupport.so", "goldberry-native-libraries.tsv");
 
     private final String task;
+    private final String id;
     private final List<String> artifacts;
 
-    LinuxJob(String task, String... artifacts) {
+    private LinuxJob(String task, String id, String... artifacts) {
         this.task = task;
+        this.id = id;
         this.artifacts = List.of(artifacts);
+    }
+
+    public static LinuxJob project(String task, String id) throws IOException {
+        if (task.length() > 1024 || !task.matches("(?::[A-Za-z0-9_][A-Za-z0-9_.-]*+)++")) {
+            throw new IOException("Expected an absolute Gradle task path");
+        }
+        try {
+            if (UUID.fromString(id).toString().equals(id)) {
+                return new LinuxJob(task, id);
+            }
+        } catch (IllegalArgumentException invalid) {
+            throw new IOException("Invalid guest job UUID", invalid);
+        }
+        throw new IOException("Expected a canonical guest job UUID");
+    }
+
+    public boolean project() {
+        return !id.equals(FIXTURE);
+    }
+
+    public String id() {
+        return id;
     }
 
     public String task() {
@@ -23,7 +50,7 @@ public enum LinuxJob {
     }
 
     public static LinuxJob forTask(String task) throws IOException {
-        for (var job : values()) {
+        for (var job : List.of(JVM, NATIVE)) {
             if (job.task.equals(task)) {
                 return job;
             }
@@ -31,7 +58,28 @@ public enum LinuxJob {
         throw new IOException("Unsupported guest task");
     }
 
+    public String successReport() {
+        return id + " linux-x64 " + task + " passed\n";
+    }
+
     void verifyResult(Path directory) throws IOException {
+        var report = directory.resolve("report.txt");
+        if (project()) {
+            try (var files = Files.list(directory)) {
+                if (files.count() != 3 || !matches(report, successReport())) {
+                    throw new IOException("Unexpected guest build contents or smoke report");
+                }
+            }
+            for (var name : List.of("distribution", "reports")) {
+                var root = directory.resolve(name);
+                try (var files = Files.find(root, 64, (_, attrs) -> attrs.isRegularFile() && attrs.size() > 0)) {
+                    if (!Files.isDirectory(root) || files.findAny().isEmpty()) {
+                        throw new IOException("Missing or empty guest " + name);
+                    }
+                }
+            }
+            return;
+        }
         for (String name : artifacts) {
             var file = directory.resolve(name);
             if (!Files.isRegularFile(file) || Files.size(file) == 0) {
@@ -47,10 +95,8 @@ public enum LinuxJob {
                 throw new IOException("Unexpected Linux native library descriptor");
             }
         }
-        var report = directory.resolve("report.txt");
-        var expected = "linux-probe linux-x64 " + task + " passed\n";
         try (var files = Files.list(directory)) {
-            if (files.count() != artifacts.size() + 1L || !matches(report, expected)) {
+            if (files.count() != artifacts.size() + 1L || !matches(report, successReport())) {
                 throw new IOException("Unexpected Linux application contents or smoke report");
             }
         }

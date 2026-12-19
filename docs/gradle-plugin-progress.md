@@ -10,6 +10,41 @@ covers the Linux static link, Windows cache isolation and local consumers.
 
 ## Managed guest builds
 
+### 2026-12-18 · Automatic Linux x64 application builds
+
+- [x] Prepare and verify a cached toolchain disk from Gradle. Reuse the
+  Linux image recipe, a trusted local GraalVM, compiler and Wrapper.
+  Keep explicit tool archives and prepared disk overrides.
+- [x] Stage the running application plugin and resolved Maven modules for
+  the offline Wrapper. Run the standard test and distribution tasks and
+  support a packaged smoke check. Keep the custom task path independent.
+- [x] Build the desktop counter through `goldberryBuildLinuxX64` with
+  both JVM and Native Image packaging. Check each returned launcher on
+  the host and verify the JUnit XML, job receipt and smoke result.
+  [Guide](snapshot/goldberry-gradle-plugin.md#build-in-a-linux-x64-guest) ·
+  [Decision](snapshot/adr/0823-automatic-guest-builds-use-a-job-local-maven-repository.md) ·
+  [Verification](verification.md#automatic-linux-x64-guest-builds)
+
+### 2026-12-18 · Project-selected Linux x64 builds
+
+- [x] **P2-03–08, Linux x64.** Register `goldberryBuildLinuxX64`, serialize
+  guest jobs within the build, stage selected workspace files and invoke
+  one project task through the offline Wrapper. Validate the execution
+  context, disable nested dispatch and collect the distribution, receipt
+  and test reports in a fresh job directory.
+- [x] **P4-02–03.** Stage classifier artifacts and the declared output
+  of a guest task with include patterns and prefix removal. Preserve the
+  existing runtime descriptor and the separation from host producers.
+- [x] **P3, managed counter.** Build the Native Image counter on the
+  provisioned Ubuntu disk. Verify both foreign-call tests, the packaged
+  application and a moved distribution in a compiler-free VM. Reuse
+  the disk to check an offline classifier alongside a guest producer.
+- [ ] Qualify additional toolchains and hosts, dependency inspection,
+  provenance and ZIP outputs. Add the remaining target and aggregate tasks.
+  [Guide](snapshot/goldberry-gradle-plugin.md#build-in-a-linux-x64-guest) ·
+  [Decision](snapshot/adr/0822-a-managed-build-runs-one-project-task-in-a-disposable-guest.md) ·
+  [Verification](verification.md#managed-linux-x64-application-build)
+
 ### 2026-12-17 · Local runtime libraries
 
 - [x] **P3-05.** Stage local variants for the current platform, generate a
@@ -20,10 +55,6 @@ covers the Linux static link, Windows cache isolation and local consumers.
   [Example](snapshot/goldberry-gradle-plugin.md#load-a-local-native-library) ·
   [Decision](snapshot/adr/0821-native-library-names-resolve-from-a-movable-directory.md) ·
   [Verification](verification.md#native-library-descriptors)
-- [ ] Generalize workspace selection and project-selected Native Image
-  tasks. Validate guest context and prevent recursive builds before
-  enabling public execution tasks.
-  [First milestone](gradle-plugin-building-plan.md#191-first-useful-internal-milestone)
 
 ### 2026-12-17 · Ubuntu Minimal x64
 
@@ -121,10 +152,10 @@ covers the Linux static link, Windows cache isolation and local consumers.
   [Local preparation](verification.md#local-macos-image-preparation) ·
   [First boot](verification.md#macos-first-boot-under-tcg)
 - [ ] **P0-07–09** Investigate TPM, macOS setup and binary inspection.
-  No host or target has qualified for guest application builds.
+  Other host and guest combinations still require qualification.
 - [ ] **P1-01, P2-01 and P2-03** Extend the declaration model with
-  resolved profiles and job results. Add execution tasks when a backend
-  can run them. The doctor currently checks declarations and local inputs.
+  resolved profiles and job results. Extend the Linux x64 execution
+  task to additional targets as their backends qualify.
   [Roadmap](gradle-plugin-building-plan.md#17-implementation-roadmap-and-work-packages) ·
   [Guide](snapshot/goldberry-gradle-plugin.md#check-a-managed-guest-plan) ·
   [Verification](verification.md#managed-guest-planning)

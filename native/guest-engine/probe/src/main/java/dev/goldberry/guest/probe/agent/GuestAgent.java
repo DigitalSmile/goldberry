@@ -10,6 +10,7 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.util.Arrays;
 import java.util.UUID;
 import java.util.concurrent.CancellationException;
@@ -45,17 +46,36 @@ public final class GuestAgent {
         }
     }
 
-    /// Run the fixed fixture in a new guest workspace. No command text from
+    /// Run one task in a new guest workspace. No command text from
     /// the coordinator is passed to a shell.
     public static void execute(BuildSession session, DataInputStream in, DataOutputStream out, Path root)
             throws IOException, InterruptedException {
         out.writeUTF(session.greeting());
         out.flush();
-        var job = LinuxJob.forTask(in.readUTF());
+        var request = in.readUTF();
+        LinuxJob job;
+        if (request.equals("PROJECT")) {
+            var id = in.readUTF();
+            job = LinuxJob.project(in.readUTF(), id);
+        } else {
+            job = LinuxJob.forTask(request);
+        }
         Workspace.receive(root, in);
-        var wrapper = new ProcessBuilder("./gradlew", "--offline", "--no-daemon", "--max-workers=1", "--console=plain",
-                "-Pgoldberry.guest=true", "-Pgoldberry.job=linux-probe", job.task())
-                .directory(root.toFile()).redirectErrorStream(true).start();
+        var result = root.toRealPath().resolve(job.project() ? "goldberry-guest-result" : "app/build/guest-result");
+        var builder = new ProcessBuilder("./gradlew", "--offline", "--no-daemon", "--max-workers=1", "--console=plain",
+                "-Pgoldberry.guest=true", "-Pgoldberry.job=" + job.id());
+        if (job.project()) {
+            if (!Files.isRegularFile(root.resolve("goldberry-guest.properties")) || Files.exists(result)) {
+                throw new IOException("Missing guest context or existing guest output");
+            }
+            builder.command().add("-Pgoldberry.guestContext=goldberry-guest.properties");
+            if (Files.isRegularFile(root.resolve("goldberry-guest.init.gradle"))) {
+                builder.command().add("--init-script");
+                builder.command().add("goldberry-guest.init.gradle");
+            }
+        }
+        builder.command().add(job.task());
+        var wrapper = builder.directory(root.toFile()).redirectErrorStream(true).start();
         final int pending = -2;
         var reply = new AtomicInteger(pending);
         try {
@@ -88,9 +108,11 @@ public final class GuestAgent {
             out.writeInt(0);
             out.writeInt(status);
             if (status == 0) {
-                var result = root.toRealPath().resolve("app/build/guest-result");
                 if (!result.toRealPath().equals(result)) {
                     throw new IOException("Linked guest output directory");
+                }
+                if (job.project()) {
+                    Files.writeString(result.resolve("report.txt"), job.successReport(), StandardOpenOption.CREATE_NEW);
                 }
                 Workspace.send(result, out);
             }

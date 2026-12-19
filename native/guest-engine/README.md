@@ -14,14 +14,16 @@ installs the same tools on a pinned Ubuntu base for disposable disk boots.
 Application developers can currently [check a guest plan](../gradle-plugin/README.md#check-a-guest-plan)
 with `goldberryDoctor`. The explicit `goldberryResolveGuestEngine` task
 can install a [verified worker archive](#verify-a-release-archive).
-Launching a VM from an application task is still under development.
+On Linux x64, [`goldberryBuildLinuxX64`](../../docs/snapshot/goldberry-gradle-plugin.md#build-in-a-linux-x64-guest)
+uses a verified worker and a reusable Ubuntu disk to run the project's
+build and tests offline. It depends on `goldberryPrepareLinuxX64`, which
+can provision the image or select an existing one.
 Ordinary host tasks and the installed desktop application run independently
 of the engine.
 
 The [planned workflow](../../docs/gradle-plugin-building-plan.md#5-gradle-task-model-and-execution-lifecycle)
-starts with a target-specific Gradle task. The plugin will acquire a
-verified runtime for the build host, prepare or reuse a toolchain image
-and start one isolated worker per VM. The worker loads the shared engine
+also covers other guest targets.
+The worker loads the shared engine
 with Java FFM. A separate agent in the guest runs the project's Wrapper
 and returns the application and reports. Only the developer doing the
 build needs the runtime and image cache. A desktop user receives the

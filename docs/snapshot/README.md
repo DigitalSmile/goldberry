@@ -440,6 +440,14 @@ records its original fragments and destinations.
     into `book/src/adr/` after ADR-0820 under **Build, testing and release**.
     Include [local library lookup](goldberry-gradle-plugin.md#load-a-local-native-library)
     with the plugin guide in step 36. Update the example and verification links.
+75. Once accepted, move [ADR-0822](adr/0822-a-managed-build-runs-one-project-task-in-a-disposable-guest.md)
+    into `book/src/adr/` after ADR-0821 under **Build, testing and release**.
+    Include [Linux x64 guest builds](goldberry-gradle-plugin.md#build-in-a-linux-x64-guest)
+    with the plugin guide in step 36. Adjust the probe and verification links.
+76. Once accepted, move [ADR-0823](adr/0823-automatic-guest-builds-use-a-job-local-maven-repository.md)
+    into `book/src/adr/` after ADR-0822 under **Build, testing and release**.
+    Include the default guest workflow in step 36. Update the guide
+    and verification links.
 
 When staging a new widget, include its guide heading, catalogue row and a
 working example. Place upgrade steps in `changelog-breaking-changes.md`.

@@ -1,7 +1,6 @@
 package dev.goldberry.gradle.application.guest.library;
 
 import static dev.goldberry.gradle.application.guest.library.StageNativeLibraries.DESCRIPTOR;
-import static dev.goldberry.gradle.application.guest.library.StageNativeLibraries.stage;
 import static dev.goldberry.gradle.application.guest.model.GuestTarget.LINUX_X64;
 import static org.gradle.testkit.runner.TaskOutcome.SUCCESS;
 import static org.gradle.testkit.runner.TaskOutcome.UP_TO_DATE;
@@ -32,6 +31,10 @@ class StageNativeLibrariesTest {
 
     private static NativeVariant local(String path, String entry) {
         return new NativeVariant(new NativeSource.Local(path), entry);
+    }
+
+    private static void stage(DeclaredNativePlan plan, Path project, Path output) throws IOException {
+        StageNativeLibraries.stage(plan, project, output, project, Map.of());
     }
 
     @Test

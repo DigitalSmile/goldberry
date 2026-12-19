@@ -56,7 +56,12 @@ In a development build, register guest targets with
 `./gradlew goldberryDoctor --targets=linux-x64`. The
 [doctor](../../docs/snapshot/goldberry-gradle-plugin.md#check-a-managed-guest-plan)
 checks the project's Wrapper and selected runtime library declarations
-offline. Guest builds and image provisioning are still under development.
+offline. On Linux x64, [`goldberryBuildLinuxX64`](../../docs/snapshot/goldberry-gradle-plugin.md#build-in-a-linux-x64-guest)
+prepares an Ubuntu disk, stages the plugin and Maven dependencies and
+uses the project's Wrapper offline. The default runs tests and packages
+the JVM application. Add `-Pgoldberry.guestNative=true` for Native Image.
+The [managed counter](../guest-engine/probe/README.md#run-the-managed-counter)
+shows how to supply a custom guest task instead.
 See [progress](../../docs/gradle-plugin-progress.md#managed-guest-builds).
 
 For a project that already uses GraalVM Native Build Tools, see

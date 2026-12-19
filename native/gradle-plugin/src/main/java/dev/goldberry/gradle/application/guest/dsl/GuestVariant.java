@@ -51,12 +51,13 @@ public abstract class GuestVariant {
         });
     }
 
-    /// Selects the entire classifier artifact.
+    /// Selects the contents of a ZIP or JAR classifier, or a single file by basename.
     public void fromModule(String coordinate) {
         fromModule(coordinate, ignored -> {});
     }
 
-    /// Selects files from a classifier artifact in the project's repositories.
+    /// Selects files from one classifier artifact in the project's repositories.
+    /// Resolution is non-transitive and runs where the application is built.
     public void fromModule(String coordinate, Action<? super Selection> configure) {
         var selection = getObjects().newInstance(Selection.class);
         configure.execute(selection);
@@ -64,12 +65,13 @@ public abstract class GuestVariant {
                 selection.getStripPrefix().getOrElse("")));
     }
 
-    /// Records the absolute path of a guest task whose entire output is needed.
+    /// Selects the single declared output file or directory of a task inside a managed guest.
     public void fromGuestTask(String taskPath) {
         fromGuestTask(taskPath, ignored -> {});
     }
 
-    /// Records an absolute task path and output selection for later guest evaluation.
+    /// Selects files under one declared guest output. The path is an absolute Gradle task path.
+    /// The host never schedules this producer.
     public void fromGuestTask(String taskPath, Action<? super Selection> configure) {
         var selection = getObjects().newInstance(Selection.class);
         configure.execute(selection);
@@ -95,7 +97,7 @@ public abstract class GuestVariant {
 
     /// Paths relative to the archive or the producer's single output root.
     public interface Selection {
-        /// Include patterns. An empty list selects every file.
+        /// Case-sensitive Ant patterns relative to the root. An empty list selects every file.
         ListProperty<String> getIncludes();
 
         /// Adds include patterns before prefix removal.
@@ -103,7 +105,7 @@ public abstract class GuestVariant {
             getIncludes().addAll(patterns);
         }
 
-        /// Optional path prefix removed from selected files.
+        /// Optional directory prefix that every selected file must have. Staging removes it.
         Property<String> getStripPrefix();
 
         /// Sets the prefix to remove.

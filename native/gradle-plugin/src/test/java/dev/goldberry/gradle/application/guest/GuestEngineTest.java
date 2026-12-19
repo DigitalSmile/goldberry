@@ -110,6 +110,10 @@ class GuestEngineTest {
     }
 
     private static Path fixture(Path root, String host, String fault) throws IOException {
+        return fixture(root, host, fault, "launcher");
+    }
+
+    static Path fixture(Path root, String host, String fault, String launcher) throws IOException {
         var file = root.resolve("engine.tar.gz");
         var engine = GuestEngine.select(GuestTarget.parse(host).classifier(), file, ZERO);
         var metadata = "version=" + engine.version() + "\nabi=" + engine.abi() + "\nhost=" + host
@@ -118,7 +122,7 @@ class GuestEngineTest {
             var properties = metadata.replace(fault + "=", fault + "=wrong");
             member(out, "engine.properties", '0', fault.isEmpty() ? metadata : properties);
             member(out, "GoldberryProbe/", '5', "");
-            member(out, LAUNCHER, '0', "launcher");
+            member(out, LAUNCHER, '0', launcher);
             member(out, "GoldberryProbe/lib/runtime/lib/modules", '0', "runtime");
             member(out, "licenses/" + "a".repeat(96) + "/text", '0', "notice");
             for (var tool : List.of("qemu-img", "qemu-system-x86_64", "qemu-system-aarch64")) {

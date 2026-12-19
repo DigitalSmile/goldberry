@@ -929,6 +929,157 @@ dependencies, distribution source and notice review, first tagged draft,
 public release and downloads using published pins remain unverified.
 The Linux rehearsal reused built libraries. No hosted workflow ran.
 
+### Automatic Linux x64 guest builds
+
+2026-12-18, Linux x64 working tree based on `185fea1a`, Ubuntu 26.04,
+Temurin 25.0.5.1, Gradle 9.9.3, GraalVM Community 25.4.4.1.1,
+GCC 15.2.0 and the packaged Reims libraries under TCG.
+[Guide](snapshot/goldberry-gradle-plugin.md#build-in-a-linux-x64-guest) ·
+[Decision](snapshot/adr/0823-automatic-guest-builds-use-a-job-local-maven-repository.md) ·
+[Progress](gradle-plugin-progress.md#managed-guest-builds)
+
+- Ran `probe/package.sh`, `release/package.sh` and
+  `probe/run.sh "$libs" "$bios" "$virt"` against the existing shared
+  engines. Both CPU probes, process cancellation and the agent checks
+  passed. The latest worker requires the `GBA/3` init script capability
+  for automatic jobs. The worker rejects missing offline Ubuntu inputs
+  while holding the cache lock.
+- Copied the standalone desktop counter with its Gradle settings,
+  project Wrapper, sources and local snapshot repository. Added
+  `execution.emulation` and `smokeArgs` and configured the engine
+  path, trusted checksum, Linux cache and GraalVM home. Kept the host
+  composite plugin build. Used private Gradle homes and a read-only
+  host dependency cache. Started with the verified Ubuntu base file
+  and no tool archive or prepared disk.
+- Ran `./gradlew --offline goldberryPrepareLinuxX64`. The task assembled
+  the local tools and published a verified disk in five minutes.
+  Ran `./gradlew --offline --configuration-cache goldberryBuildLinuxX64`.
+  Gradle reused that disk and transferred 15 MiB of dependencies. The
+  guest ran all ten tasks, including `test`, `installDist` and the smoke
+  check. The returned XML reported one passing `HelloTest` with no skips,
+  `reports/build.txt` recorded `smoke=passed` and
+  `result/distribution/bin/hello --smoke` passed on the host.
+  The job removed its staged workspace. `sha256sum -c SHA256SUMS`
+  passed for the recipe, base and disk.
+- On a separate copy of the staged inputs, ran the project's Wrapper
+  with `--offline --init-script goldberry-guest.init.gradle test installDist`
+  on GraalVM with an empty dependency cache. All nine tasks and the moved
+  launcher smoke check passed.
+- Repeated with the final `GBA/3` worker, a fresh cache and the pinned
+  Ubuntu base. A native build provisioned the disk. A second project
+  ran `./gradlew --offline goldberryBuildLinuxX64` on the same disk
+  while the native guest was active. The JVM Wrapper completed all ten
+  tasks in 4 minutes 27 seconds. Checked the job receipt, one passing
+  JUnit test, `smoke=passed`, removal of the staged workspace, the
+  returned launcher and all three image checksums.
+- Ran the desktop counter from that fresh cache with
+  `./gradlew --offline --no-daemon --max-workers=2 --configuration-cache
+  goldberryBuildLinuxX64 -Pgoldberry.guestNative=true`. Provisioning,
+  emulated compilation, tests and transfer completed in 1 hour 12
+  minutes 58 seconds. The guest Wrapper executed all 13 tasks, including
+  `nativeCompile`, `nativeDistribution`, `test` and `goldberryPackageGuest`.
+  The receipt matched the job, the XML reported one passing test and
+  `reports/build.txt` recorded `executable=hello` and `smoke=passed`.
+  Ran the returned 52,365,568-byte executable with `--smoke` from another
+  directory with only `HOME`, `PATH=/usr/bin:/bin` and `LANG=C.UTF-8`.
+  It printed `Goldberry counter smoke passed`. Checked workspace cleanup,
+  the absence of a host compilation and the worker and image checksums.
+- Ran `./gradlew --offline --no-daemon --max-workers=2 -Pgoldberry.skipNative=true
+  :native:gradle-plugin:jar :native:gradle-plugin:test --rerun
+  :native:gradle-plugin:check :native:gradle-plugin:validatePlugins
+  :native:gradle-plugin:javadoc :build-logic:test --rerun checkLicenses
+  checkMarkdown :example:run -Pgoldberry.example.frames=3
+  -Dgoldberry.backend.videoDriver=dummy -Dgoldberry.native.library=<local-linux-x64-library>
+  --continue`. All 497 build-logic tests and 272 plugin tests passed.
+  The 17 skips covered published artifacts and consumers, release archives
+  and Windows and macOS installer tools. The Showcase painted three CPU
+  frames. TestKit checked offline plugin resolution in a second Gradle
+  home, configuration cache reuse, preparation overrides and isolation
+  of project producers. Ran `python3 -B -m unittest discover -s native/guest-engine -q`
+  and repeated for `native/guest-engine/probe/macos`. All 35 and 43 tests passed.
+
+**Open.** Qualify additional hosts, third-party build plugins and
+Gradle-specific variants. The toolchain recipe still uses the local
+Ubuntu compiler packages.
+
+### Managed Linux x64 application build
+
+2026-12-18, working tree based on `185fea1a`, Linux x64, Ubuntu 26.04,
+Temurin 25.0.5.1, Gradle 9.9.3, GraalVM Community 25.4.4.1.1 and
+the packaged Reims 11.1.90 engines with TCG.
+[Managed counter](../native/guest-engine/probe/README.md#run-the-managed-counter) ·
+[Guide](snapshot/goldberry-gradle-plugin.md#build-in-a-linux-x64-guest) ·
+[Decision](snapshot/adr/0822-a-managed-build-runs-one-project-task-in-a-disposable-guest.md)
+
+- Used a private Gradle home, the shared dependency cache read-only and
+  `./gradlew --offline --no-daemon --max-workers=2 -Pgoldberry.skipNative=true`.
+  Ran `:native:weaver:jar :core:jar :tooling:bom:generatePomFileForMavenPublication`
+  and `:native:gradle-plugin:jar :native:gradle-plugin:test --rerun
+  :native:gradle-plugin:check :native:gradle-plugin:validatePlugins
+  :native:gradle-plugin:javadoc --continue`. 262 tests passed. The 17
+  skips covered published consumers and artifacts, release archives and
+  Windows and macOS installer tools. TestKit used a local worker double,
+  changed the selected input between configuration cache hits and
+  checked redaction, independent receipts and output directory exclusions.
+- Ran `probe/run.sh "$libs" "$bios" "$virt"`, `probe/package.sh` and
+  `release/package.sh` against the existing shared engines. Worker boot,
+  concurrent sessions and cancellation passed for both CPU architectures.
+  Process tests covered supervisor shutdown during boot, execution and
+  after receipt. Ran `python3 -B -m unittest discover -s native/guest-engine -q`
+  and repeated with `native/guest-engine/probe/macos`. All 35 and 43 tests
+  passed respectively. Shell syntax checks passed.
+- Reused the verified Ubuntu base. Built the updated agent archive with
+  `probe/linux/image.sh "$agent" "$cache" --cloud` and ran
+  `GoldberryProbe linux-prepare "$images" "$tools"`. Staged the
+  multi-project consumer with `probe/linux/fixture.sh "$project" --managed`.
+  Ran `:app:goldberryBuildLinuxX64 --offline --configuration-cache`
+  with a local worker archive, trusted SHA-256 and prepared image.
+  Only the coordinator task ran on the host. The first guest build
+  failed because the second C task claimed the directory containing
+  the supporting library. The host retained the logs and returned no
+  result. Declared individual files and gathered them with a separate
+  `:app:installCounter` task. The next VM staged both and ran the JVM
+  callback test, which returned 41. The project's Wrapper completed all
+  13 tasks on the disposable disk in 33 minutes 17 seconds. Native Image
+  built a 12.75 MiB executable. The native test returned 41 and the
+  packaged counter returned 1. The host received both libraries, their
+  descriptor, the executable, the test report and a matching receipt
+  after shutdown. It never created the C build directory locally.
+  Ran `probe/linux/check-result.sh` on a relocated copy of this guest
+  build in a compiler-free VM. Normal launch, removal and restoration
+  of the descriptor and support file passed. The recipe, Ubuntu base and
+  overlay still passed `sha256sum -c SHA256SUMS`.
+- Repackaged the worker with shutdown handling from launch through
+  exit and redacted Wrapper logging in Gradle. Ran a second consumer
+  on the same disk with the revised plugin and a prebuilt counter
+  from the descriptor check. Used `fromModule` with an offline
+  `local:support:1:linux-x64@zip`, filtered `linux/*.so` and stripped
+  `linux`. Selected `libcounter.so` from the guest producer. The guest
+  Wrapper executed all 13 tasks. The JVM and native tests returned 41
+  and the staged executable returned 1. The fake token was absent from
+  both host and Wrapper logs. The host checked the named executable
+  and receipt and removed the staged workspace. Copied the returned
+  distribution into a fresh job for `probe/linux/check-result.sh`.
+  Relocation, removal and restoration of the descriptor and supporting
+  library passed in a compiler-free VM. `sha256sum -c SHA256SUMS`
+  passed for the recipe, Ubuntu base and prepared disk.
+- Reran the fixed `--native` fixture on the GraalVM host through
+  `:app:guestNativeCheck` with `-Pgoldberry.guest=true -Pgoldberry.job=linux-probe`.
+  All 11 tasks passed, including both callback tests and the packaged
+  smoke check. Ran `:build-logic:test --rerun checkLicenses checkMarkdown
+  :example:run -Pgoldberry.example.frames=3 -Dgoldberry.backend.videoDriver=dummy
+  -Dgoldberry.native.library=<local-linux-x64-library> --continue`.
+  All 497 build-logic tests and both repository checks passed. The
+  module-path Showcase painted three CPU frames. Repeated the plugin
+  suite after updating the doctor to report the configured Wrapper task
+  and TCG policy. The same 262 passed and 17 skipped. `git diff --check`
+  passed.
+
+**Open.** Qualify independent compiler provisioning, concurrent build
+resource limits, additional hosts and guest targets, and the full
+Native Build Tools application fixture inside a VM. The counter uses a
+project-owned Native Image command.
+
 ### Native library descriptors
 
 2026-12-17, Linux x64 working tree based on `679bb627`. Temurin
@@ -979,9 +1130,9 @@ and the private worker with Reims 11.1.90 under TCG.
   Showcase painted three CPU frames and exited. Both repository checks
   and `git diff --check` passed.
 
-**Open.** Run the updated native build inside the provisioned cloud VM.
-Qualify other desktop loaders, installer formats, repository sources
-and guest-task producers separately.
+See the [managed build](#managed-linux-x64-application-build) for the
+cloud VM, repository sources and guest producers. Other desktop loaders
+and installer formats remain open.
 
 ### Linux x64 cloud image
 
@@ -1050,10 +1201,8 @@ the packaged Reims 11.1.90 libraries with TCG.
   All 43 guest plugin tests passed with no skips. The licence and Markdown
   checks passed.
 
-**Open.** Qualify the complete Native Image counter on the cloud disk,
-provision the compiler independently of local Ubuntu packages and
-check resource limits for concurrent emulated boots. Public Gradle
-execution tasks and other host and guest pairs remain open.
+The [managed application check](#managed-linux-x64-application-build)
+tracks the native counter and remaining cloud image checks.
 
 ### Linux native guest counter
 
@@ -1116,9 +1265,9 @@ GraalVM Community 25.4.4.1.1, GCC 15.2.0, Gradle 9.9.3 and Reims
   in a private Gradle home with the shared dependencies read-only.
   Those checks and `git diff --check` passed.
 
-**Open.** This fixture invokes the guest JDK's Native Image tool from
-Gradle. General project task selection and public guest orchestration
-still need separate acceptance. See the [NoCloud check](#linux-x64-cloud-image)
+This fixture invokes the guest JDK's Native Image tool from Gradle.
+See the [managed build](#managed-linux-x64-application-build) for
+project task selection, the [NoCloud check](#linux-x64-cloud-image)
 for the pinned OS and [descriptor checks](#native-library-descriptors)
 for logical library lookup.
 The private image uses local packages and a previously

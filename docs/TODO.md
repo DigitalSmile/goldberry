@@ -90,13 +90,11 @@ capabilities and [Verification](verification.md) for outstanding checks.
   Confirm the first reset and Data volume finalization under HVF.
   Qualify a display and input path, then confirm Setup Assistant and
   guided account setup. [Second-boot evidence](verification.md#macos-second-boot-under-tcg)
-  Run a project-selected Native Image task on the
-  [Linux cloud disk](verification.md#linux-x64-cloud-image).
-  Extend [local staging](verification.md#native-library-descriptors) to
-  repository artifacts and guest-produced libraries. Generalize input selection,
-  validate the guest context and prevent recursive builds before enabling
-  public execution tasks. Validate the selected launcher and retain the user's
-  settings. Windows TPM and binary inspection choices remain open.
+  Provision Linux compilers independently of local Ubuntu packages.
+  Qualify resource limits, additional target and aggregate tasks,
+  provenance reports and ZIP packaging. Windows TPM and binary inspection
+  choices remain open.
+  [Linux x64 build](verification.md#managed-linux-x64-application-build) ·
   [Plan](gradle-plugin-building-plan.md#17-implementation-roadmap-and-work-packages) ·
   [Progress](gradle-plugin-progress.md#managed-guest-builds) ·
   [Verification](verification.md#ambrosia-firmware-and-macos-restore)
@@ -124,6 +122,11 @@ integration is on hold.
 
 ## Answered
 
+- **Automatic Linux x64 application build.** Prepare or reuse a disk,
+  stage the running plugin and Maven dependencies, package the app
+  and return JUnit and smoke evidence from a single Gradle invocation.
+  [Verification](verification.md#automatic-linux-x64-guest-builds)
+
 - **[Showcase #9](https://github.com/DigitalSmile/goldberry/issues/9).**
   Keep **On this page** responsive during a highlight, align tooltips on
   scaled displays, fit long labels, refresh scaling on a Windows DPI change
@@ -131,6 +134,12 @@ integration is on hold.
   [Live cursor scaling](verification.md#live-cursor-scaling) ·
   [GNOME title bar](verification.md#gnome-title-bar-scaling) ·
   [Verification](verification.md#showcase-card-navigation)
+
+- **Managed Linux x64 application task.** Run the selected project task
+  with its own Wrapper in a disposable guest. Check launcher selection,
+  workspace boundaries and recursion prevention. Support classifier
+  artifacts and single-output guest producers alongside local files.
+  [Verification](verification.md#managed-linux-x64-application-build)
 
 - **Local runtime library lookup.** Generate a target-specific descriptor
   from local declarations and resolve entries by logical name on the JVM

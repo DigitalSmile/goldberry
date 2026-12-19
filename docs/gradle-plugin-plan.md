@@ -267,5 +267,6 @@ Share the counter fixture, checked wrapper and task contract with the
 [IDE wizard and run configurations](ide-plugin-plan.md#4-generate-a-runnable-project-and-launch-both-targets).
 Track target availability and publication in
 [Verification](verification.md#gradle-application-and-ide-plugin-acceptance).
-The [managed guest proposal](gradle-plugin-building-plan.md) covers future
-local builds for other desktops.
+The [managed guest plan](gradle-plugin-building-plan.md) covers the
+[Linux x64 build](verification.md#automatic-linux-x64-guest-builds)
+and proposed local builds for other desktops.

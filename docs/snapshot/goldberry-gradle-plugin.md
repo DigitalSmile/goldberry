@@ -360,6 +360,138 @@ The doctor reports missing local files and Wrapper inputs. Invalid paths,
 conflicting sources and missing required variants fail the check.
 Guest producers remain pending even if a matching host task exists.
 
+## Build in a Linux x64 guest
+
+On Linux x64, `goldberryBuildLinuxX64` prepares a toolchain image,
+boots a disposable Ubuntu VM and runs your project's Wrapper offline.
+It runs `test` and packages a JVM application with `installDist` by
+default. Add `-Pgoldberry.guestNative=true` to package a GraalVM
+executable with `nativeDistribution`. Both modes return a directory
+and test reports. The worker uses CPU emulation, so opt in explicitly.
+
+In the counter's Groovy or Kotlin application build, import
+`dev.goldberry.gradle.application.guest.model.EmulationPolicy` at the top
+and add this block. The counter implements `--smoke` as a headless check.
+Omit `smokeArgs` if your application has no self-check. The plugin then
+runs the test task and checks the launcher without starting the app.
+
+```kotlin
+goldberry {
+    targets { linuxX64() }
+    execution {
+        emulation.set(EmulationPolicy.ALLOW)
+        smokeArgs.add("--smoke")
+    }
+}
+```
+
+### Configure the host once
+
+Use an Ubuntu 26.04 x64 host with JDK 25, a trusted GraalVM Community
+25.4.4.1.1 installation, `build-essential`, `zlib1g-dev`, `libarchive.so.13`,
+GNU tar and `flock`. Use a current [verified worker](#verify-a-host-engine)
+with the `GBA/3` agent. The first worker release is pending. Keep these
+machine-specific settings in your private Gradle user home properties
+or pass them with `-P`. Substitute your own paths and trusted checksum.
+
+```properties
+goldberry.guestEngine.archive=/path/to/goldberry-engine-linux-x64.tar.gz
+goldberry.guestEngine.sha256=<trusted SHA-256>
+goldberry.linux.graalvmHome=/path/to/graalvm
+```
+
+The GraalVM location falls back to `goldberry.graalvmHome`,
+`GRAALVM_HOME` and the daemon's Java home, in that order. Use the
+project Wrapper with its distribution checksum pinned. The recipe
+needs a single cached installation matching the Wrapper distribution
+in the active Gradle user home.
+
+```sh
+./gradlew goldberryBuildLinuxX64
+./gradlew goldberryBuildLinuxX64 -Pgoldberry.guestNative=true
+```
+
+Use `:app:goldberryBuildLinuxX64` for an application in `:app`.
+Run `goldberryPrepareLinuxX64` on its own to provision or verify the
+disk without building the project. The worker verifies the pinned
+[Ubuntu base](../../native/guest-engine/probe/README.md#prepare-a-linux-x64-cloud-image)
+and installs the agent, compiler, GraalVM and Wrapper distribution.
+The default cache is `$GRADLE_USER_HOME/caches/goldberry/images/linux-x64`.
+Set `goldberry.linux.cache` to another private directory if needed.
+In `--offline` mode, put the pinned `ubuntu-26.04-minimal-cloudimg-amd64.img`
+there first and make the project's dependencies available locally.
+
+An existing `goldberry.linux.image` points directly to a prepared
+directory and bypasses provisioning. Alternatively, set
+`goldberry.linux.tools` to a trusted local `toolchain.tar` to replace
+host toolchain assembly. Keep the base and its disks together and
+private. Images made with older agents need fresh provisioning for
+the automatic workflow.
+
+### What the guest receives
+
+Gradle stages the running plugin, the resolved Maven artifacts for the
+application, tests, weaver and Linux libraries, and a local repository
+with generated POMs. The guest has no network or host filesystem mount.
+The plugin selects Gradle settings, project scripts, Wrapper files,
+standard source trees, local runtime inputs, version catalogue, locks
+and verification metadata. Use `execution.workspaceInputs.add("path")`
+for additional inputs. User Gradle properties and host checkout paths
+are excluded by default. A guest-only init script supplies the local
+repository. The checkout's build files stay unchanged.
+
+The repository mirrors Maven dependencies and platform constraints.
+Builds requiring additional build plugins, custom Gradle variants,
+or exact upstream POM signatures may need a custom workspace.
+Goldberry must own `nativeDistribution` for the standard native build.
+Use a custom task when Native Build Tools owns compilation.
+
+Each invocation prints its own `build/goldberry/guests/linux-x64/<job>/`
+directory. Keep `gradle.log` and the raw boot messages in `console.log`
+private. After successful shutdown use `result/distribution/`,
+`result/reports/build.txt` and any JUnit XML under `result/reports/junit/`.
+The receipt in `result/report.txt` identifies the job. A failed guest
+build never retries on the host.
+
+### Use a custom guest task
+
+Setting `execution.buildTask` replaces automatic packaging and dependency
+staging. Supply the whole workspace, including any offline repositories.
+The [managed counter](../../native/guest-engine/probe/README.md#run-the-managed-counter)
+uses this option to compile its own C libraries and run a native test.
+
+```kotlin
+goldberry {
+    execution {
+        emulation.set(EmulationPolicy.ALLOW)
+        workspaceInputs.addAll("gradlew", "gradle/wrapper", "settings.gradle", "app", "plugin.jar", "repo")
+        buildTask.set("packageCounter")
+        executable.set("counter")
+    }
+}
+```
+
+Select only trusted files and directories relative to the settings
+directory. Include the executable Wrapper, its JAR and properties with
+`distributionSha256Sum`, settings, scripts, sources and resources.
+Include `gradle.properties` explicitly if needed. Review every selected
+tree for private data. Git, Gradle state, the current build's project
+output directories and common credential filenames are excluded.
+For included builds and `buildSrc` select the scripts and source trees
+individually to avoid copying generated files. Links and special files
+fail staging. Each transferred tree is limited to 512 MiB and 16,384
+entries including the job context or receipt. Target-specific inputs
+add to the common list. Target-specific task and executable names override
+the common values.
+
+Set `buildTask` to a task name in the application project. The guest
+invokes its absolute path through the Wrapper. Have this task depend on
+compilation, native tests and your packaged smoke check. It must produce
+two nonempty directories under `goldberry-guest-result` at the settings
+root. Put the runnable application under `distribution/` and test evidence
+under `reports/`. The `executable` path is relative to `distribution/`
+and defaults to the application name. Leave `report.txt` to the agent.
+
 ## Load a local native library
 
 Suppose `native/linux-x64` contains `libcodec.so` and `libsupport.so`.
@@ -405,12 +537,20 @@ to locate the supporting library. On Linux the primary library can
 use a runpath of `$ORIGIN` for a sibling.
 
 `goldberryStageNativeLibraries` selects the current platform independently
-of the guest matrix. It copies local inputs into
+of the guest matrix. It copies the selected inputs into
 `build/goldberry/native-libraries` and writes `goldberry-native-libraries.tsv`.
 Directory inputs keep their relative paths. A single file uses its
 basename. Use distinct paths across libraries. Missing entries,
 conflicting files and links outside the source directory fail staging.
-Module and guest-task sources currently support planning only.
+
+`fromModule` resolves one classifier through the project's repositories.
+Use a ZIP or JAR to preserve a directory layout. Other artifacts keep
+their basename. A managed guest resolves modules offline from the staged
+repository. `fromGuestTask` runs only in the selected guest application.
+Declare a single output file or directory on the producer. Use a `Sync`
+task to gather multiple outputs if necessary. For both sources, `include`
+patterns select files relative to the root before `stripPrefix` removes
+a common directory. Each selected file must be under that prefix.
 
 Gradle's `run` and `test` tasks supply the staging directory automatically.
 For a separate JVM launch, set `-Dgoldberry.native.root` to its absolute

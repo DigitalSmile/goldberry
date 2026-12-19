@@ -1,7 +1,12 @@
 package dev.goldberry.gradle.application.guest;
 
+import java.nio.file.Path;
+
 import org.gradle.api.GradleException;
 import org.gradle.api.Project;
+import org.gradle.api.Task;
+import org.gradle.api.provider.Provider;
+import org.gradle.jvm.toolchain.JavaLauncher;
 
 /// Selects the native task owner when the application plugins meet.
 /// An explicitly applied GraalVM plugin keeps its binaries, launcher and test options.
@@ -24,6 +29,21 @@ public final class NativeBuildTools {
         tasks.named("nativeCompile").configure(task -> task.dependsOn("weaveModels"));
         tasks.named("nativeTestCompile").configure(task -> task.dependsOn("weaveModels", "weaveTestModels"));
         return true;
+    }
+
+    // Read the optional plugin's launcher without putting its classes on the application classpath.
+    static void checkLauncher(Task task, Path home) {
+        var options = ((Provider<?>) task.property("options")).get();
+        try {
+            var property = (Provider<?>) options.getClass().getMethod("getJavaLauncher").invoke(options);
+            if (property.getOrNull() instanceof JavaLauncher launcher
+                    && !launcher.getMetadata().getInstallationPath().getAsFile().toPath().equals(home)) {
+                throw new GradleException(task.getPath() + " selects " + launcher.getExecutablePath()
+                        + " but the managed guest requires the launcher at " + home + ".");
+            }
+        } catch (ReflectiveOperationException failure) {
+            throw new GradleException("Cannot verify the Native Build Tools launcher for " + task.getPath(), failure);
+        }
     }
 
     // The plugin JAR omits Implementation-Version. Read its own release constant

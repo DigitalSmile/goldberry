@@ -79,7 +79,9 @@ public final class GoldberryApplicationPlugin implements Plugin<Project> {
         var hostNatives = nativeClassifiers(project, "goldberryHostNatives", host.map(List::of), libraries, version);
         var extension = project.getExtensions().getByType(GoldberryWeaveExtension.class);
         var hostClassifier = host.map(HostTarget::classifier);
-        var local = StageNativeLibraries.register(project, extension.getNativeLibraries(), hostClassifier);
+        var managedGuest = GuestTasks.configure(project, extension,
+                properties.systemProperty("os.name").zip(properties.systemProperty("os.arch"), HostTarget::platform));
+        var local = StageNativeLibraries.register(project, extension.getNativeLibraries(), hostClassifier, managedGuest);
         var rootArgument = local.map(dir -> List.of("-Dgoldberry.native.root=" + dir.getAsFile().getAbsolutePath()))
                 .orElse(List.of());
         var launchArguments = host.zip(libraries, (target, selected) -> {
@@ -102,8 +104,6 @@ public final class GoldberryApplicationPlugin implements Plugin<Project> {
         configurations.named(JavaPlugin.TEST_RUNTIME_CLASSPATH_CONFIGURATION_NAME).configure(configuration ->
                 configuration.extendsFrom(hostNatives));
 
-        GuestTasks.configure(project, extension,
-                properties.systemProperty("os.name").zip(properties.systemProperty("os.arch"), HostTarget::platform));
         extension.getTargets().convention(host.map(target -> List.of(target.classifier())));
         var distributionTargets = properties.gradleProperty("goldberry.targets")
                 .map(value -> List.of(value.split(",", -1)))

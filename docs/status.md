@@ -77,8 +77,13 @@ decisions.
   now prepares a reusable Linux x64 disk from a pinned Ubuntu base and
   trusted local tools. The [local library descriptor](verification.md#native-library-descriptors)
   lets the JVM and a moved native executable resolve the same logical
-  name. Guest jobs use the private worker. Public guest execution tasks
-  remain open. The
+  name. [`goldberryBuildLinuxX64`](verification.md#automatic-linux-x64-guest-builds)
+  prepares the Ubuntu disk and stages the running plugin and Maven
+  dependencies. The offline Wrapper runs tests and assembles a JVM or
+  native distribution. Applications can supply smoke arguments or a
+  [custom task](verification.md#managed-linux-x64-application-build).
+  Each job gets separate logs and results.
+  Other targets and aggregate execution remain open. The
   [VMApple check](verification.md#macos-first-boot-under-tcg) booted
   macOS 27.3 (26C62) under software emulation on Linux x64. The guest
   reset and the restore tool finalized the Data volume on a copy of the

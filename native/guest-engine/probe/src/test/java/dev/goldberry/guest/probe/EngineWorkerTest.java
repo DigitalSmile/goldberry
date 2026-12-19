@@ -47,6 +47,7 @@ final class EngineWorkerTest {
         WorkerSessionTest.check();
         WorkspaceTest.run();
         BuildSessionTest.check();
+        LinuxSupervisorTest.check();
         System.out.println("C argv, return, exit and profile checks passed");
         if (args.length != 0) {
             var checks = checks(EngineWorker.class);

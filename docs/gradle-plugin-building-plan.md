@@ -15,7 +15,11 @@ The [NoCloud rehearsal](verification.md#linux-x64-cloud-image) uses a
 dated Ubuntu image and a separately staged compiler archive.
 The [engine release path](verification.md#guest-engine-releases) packages
 workers independently and resolves one verified host archive on request.
-The managed build API and full platform matrix remain proposals.
+The [Linux x64 task](snapshot/goldberry-gradle-plugin.md#build-in-a-linux-x64-guest)
+prepares a disk, stages the application and dependencies, and returns
+its distribution and reports. See [automatic builds](verification.md#automatic-linux-x64-guest-builds)
+and [custom tasks](verification.md#managed-linux-x64-application-build).
+The rest of the task and platform matrix is proposed.
 
 **Purpose:** build, test and package applications written with Goldberry on the developer's machine, using managed guest environments and an FFM-integrated VM runtime.
 
@@ -474,10 +478,16 @@ Freeze these semantics in API tests:
 
 ### 5.1 Public tasks
 
+The doctor, engine resolver, Linux x64 preparation and build tasks are
+available in development. The default runs `test`, assembles the JVM or
+native distribution and checks the launcher. Applications can provide
+their own task and workspace.
+
 | Task | Responsibility |
 | --- | --- |
 | goldberryDoctor | Inspect capabilities and explain selected profiles, cache state and missing inputs |
 | goldberryResolveGuestEngine | Install and verify the pinned host worker without starting a VM |
+| goldberryPrepareLinuxX64 | Provision or reuse the Ubuntu disk for a Linux x64 build |
 | goldberryPrepareImages | Prepare the environments for selected targets |
 | goldberryAssembleLinuxX64 | Compile and package the Linux x64 application |
 | goldberryTestLinuxX64 | Run selected JVM/native/packaged tests for Linux x64 |

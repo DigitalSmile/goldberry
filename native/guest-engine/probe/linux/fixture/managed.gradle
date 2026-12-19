@@ -1,0 +1,22 @@
+import dev.goldberry.gradle.application.guest.model.EmulationPolicy
+
+goldberry.execution {
+    emulation.set(EmulationPolicy.ALLOW)
+    workspaceInputs.addAll('gradlew', 'gradle/wrapper', 'settings.gradle', 'app', 'plugin.jar', 'repo')
+    buildTask.set('packageCounter')
+    executable.set('counter')
+}
+
+def tested = layout.buildDirectory.dir('guest-result')
+tasks.register('packageCounter', Sync) {
+    dependsOn 'guestNativeCheck'
+    into layout.settingsDirectory.dir('goldberry-guest-result')
+    from(tested) {
+        into 'distribution'
+        exclude 'report.txt'
+    }
+    from(tested) {
+        into 'reports'
+        include 'report.txt'
+    }
+}

@@ -3,6 +3,7 @@ package dev.goldberry.guest.probe;
 import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
+import java.io.EOFException;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -27,6 +28,19 @@ final class BuildSessionTest {
         var input = new DataInputStream(System.in);
         var output = new DataOutputStream(System.out);
         var workspace = Path.of(args[0], "guest");
+        if (args[1].equals("old-agent")) {
+            output.writeUTF("GBA/1 linux-x64 " + JOB.boot());
+            output.flush();
+            return;
+        }
+        if (args[1].equals("no-init-script")) {
+            output.writeUTF("GBA/2 linux-x64 " + JOB.boot());
+            output.flush();
+            if (input.read() != -1) {
+                throw new AssertionError("Sent a request to an incompatible agent");
+            }
+            return;
+        }
         if (args[1].equals("invalid")) {
             output.writeUTF(JOB.greeting());
             output.flush();
@@ -39,6 +53,11 @@ final class BuildSessionTest {
         }
         try {
             GuestAgent.execute(JOB, input, output, workspace);
+        } catch (IOException error) {
+            if (!args[1].equals("invalid-output") || !error.getMessage().contains(args[2])) {
+                throw error;
+            }
+            System.exit(3);
         } catch (CancellationException error) {
             if (!args[1].equals("cancel")) {
                 throw error;
@@ -60,10 +79,10 @@ final class BuildSessionTest {
                 || !install.contains("virtserialport,chardev=agent,name=dev.goldberry.provision")) {
             throw new AssertionError("Unsafe Linux installation profile");
         }
-        for (var job : LinuxJob.values()) {
+        for (var job : List.of("JVM", "NATIVE")) {
             var args = List.of(EngineWorker.linuxArguments(home, JOB.boot(), job, null));
             if (!args.contains("virtio-serial-pci") || !args.get(args.indexOf("-nic") + 1).equals("none")
-                    || !args.get(args.indexOf("-m") + 1).equals(job == LinuxJob.NATIVE ? "8192" : "4096")
+                    || !args.get(args.indexOf("-m") + 1).equals(job.equals("NATIVE") ? "8192" : "4096")
                     || !args.getLast().endsWith("goldberry.boot=" + JOB.boot())) {
                 throw new AssertionError("Unexpected Linux profile for " + job);
             }
@@ -110,13 +129,84 @@ final class BuildSessionTest {
         refuse("extra", bundle + "touch unexpected", JOB, "contents");
         refuse("wrong-report", bundle + "echo 'linux-probe linux-x64 :app:guestCheck passed' > report.txt",
                 JOB, "smoke report");
+        checkProject();
         cancel();
         System.out.println("Agent identity, workspace, Wrapper, results, failure and cancellation passed");
     }
 
-    private static Path fixture(String body) throws IOException {
+    private static void checkProject() throws Exception {
+        var project = LinuxJob.project(":demo-app:desktop:verify_2", UUID.randomUUID().toString());
+        for (var task : List.of("run", ":", "::run", ":app:", ":../:run", ":-x", ":app:test --offline",
+                ":test\n", ":a/b", ":é", ":" + "x".repeat(1024))) {
+            try {
+                LinuxJob.project(task, project.id());
+                throw new AssertionError("Accepted unsafe task " + task);
+            } catch (IOException expected) {
+                // The coordinator and agent share this parser.
+            }
+        }
+        for (var id : List.of("linux-probe", "1-2-3-4-5", project.id() + " --info")) {
+            try {
+                LinuxJob.project(project.task(), id);
+                throw new AssertionError("Accepted unsafe job ID " + id);
+            } catch (IOException expected) {
+                // Even abbreviated UUIDs are invalid.
+            }
+        }
+        var bundle = """
+                test "$#" -eq 8
+                test "$6" = "-Pgoldberry.job=%s"
+                test "$7" = "-Pgoldberry.guestContext=goldberry-guest.properties"
+                test "$8" = "%s"
+                test -s goldberry-guest.properties
+                mkdir -p goldberry-guest-result/distribution/bin goldberry-guest-result/reports
+                cd goldberry-guest-result
+                echo binary > distribution/bin/application
+                echo test > reports/native.xml
+                """.formatted(project.id(), project.task());
+        run(project, bundle, 0);
+        var automatic = LinuxJob.project(":goldberryPackageGuest", project.id());
+        refuse("no-init-script", bundle, JOB, automatic, "guest agent");
+        run(automatic, """
+                test "$8" = "--init-script"
+                test "$9" = "goldberry-guest.init.gradle"
+                test "${10}" = ":goldberryPackageGuest"
+                mkdir -p goldberry-guest-result/distribution goldberry-guest-result/reports
+                echo executable > goldberry-guest-result/distribution/demo
+                echo smoke > goldberry-guest-result/reports/smoke.txt
+                """, 0);
+        run(project, "exit 18", 18);
+        refuse("old-agent", bundle, JOB, project, "guest agent");
+        refuse("no-binary", bundle + ": > distribution/bin/application", JOB, project, "empty guest distribution");
+        refuse("no-test", bundle + ": > reports/native.xml", JOB, project, "empty guest reports");
+        refuse("extra-output", bundle + "touch unexpected", JOB, project, "contents");
+        rejectOutput(project, bundle + "echo forged > report.txt", "report.txt");
+        rejectOutput(project, bundle + "ln -s ../reports/native.xml distribution/link", "Unsupported workspace link");
+        rejectOutput(project, "mkdir actual && ln -s actual goldberry-guest-result", "Linked guest output");
+    }
+
+    private static void rejectOutput(LinuxJob job, String script, String expected) throws Exception {
+        var root = fixture(script, job);
+        try (var worker = CHECKS.start(root.toString(), "invalid-output", expected)) {
+            try {
+                JOB.exchange(worker.process(), job, root.resolve("host"), root.resolve("incoming"),
+                        new ByteArrayOutputStream());
+                throw new AssertionError("Guest exported an unsafe result");
+            } catch (EOFException failure) {
+                worker.expectExit(3);
+            }
+        }
+    }
+
+    private static Path fixture(String body, LinuxJob job) throws IOException {
         var root = Files.createTempDirectory(Path.of("."), "application with spaces ");
         var host = Files.createDirectory(root.resolve("host"));
+        if (job.project()) {
+            Files.writeString(host.resolve("goldberry-guest.properties"), "version=1\n");
+            if (job.task().equals(":goldberryPackageGuest")) {
+                Files.writeString(host.resolve("goldberry-guest.init.gradle"), "// Offline repositories\n");
+            }
+        }
         var wrapper = Files.writeString(host.resolve("gradlew"), "#!/bin/sh\nset -eu\necho \"$@\" >&2\n" + body + "\n");
         if (!wrapper.toFile().setExecutable(true, true)) {
             throw new IOException("Cannot mark the test Wrapper executable");
@@ -125,7 +215,7 @@ final class BuildSessionTest {
     }
 
     private static void run(LinuxJob job, String body, int expected) throws Exception {
-        var root = fixture(body);
+        var root = fixture(body, job);
         try (var worker = CHECKS.start(root.toString(), "normal")) {
             var log = new ByteArrayOutputStream();
             var incoming = root.resolve("incoming");
@@ -137,13 +227,22 @@ final class BuildSessionTest {
                     || !args.strip().endsWith(job.task()) || Files.exists(root.resolve("host/app"))) {
                 throw new AssertionError("Unexpected guest job result " + status + ": " + args);
             }
+            if (status == 0 && !Files.readString(incoming.resolve("report.txt"))
+                    .equals(job.id() + " linux-x64 " + job.task() + " passed\n")) {
+                throw new AssertionError("Result did not identify the selected task and job");
+            }
         }
     }
 
     private static void refuse(String mode, String script, BuildSession job, String message) throws Exception {
-        var root = fixture(script);
+        refuse(mode, script, job, LinuxJob.NATIVE, message);
+    }
+
+    private static void refuse(String mode, String script, BuildSession session, LinuxJob job, String message)
+            throws Exception {
+        var root = fixture(script, job);
         try (var worker = CHECKS.start(root.toString(), mode)) {
-            job.exchange(worker.process(), LinuxJob.NATIVE, root.resolve("host"), root.resolve("incoming"),
+            session.exchange(worker.process(), job, root.resolve("host"), root.resolve("incoming"),
                     new ByteArrayOutputStream());
             throw new AssertionError("Accepted " + mode);
         } catch (IOException failure) {
@@ -154,7 +253,7 @@ final class BuildSessionTest {
     }
 
     private static void cancel() throws Exception {
-        var root = fixture("exec sleep 600");
+        var root = fixture("exec sleep 600", LinuxJob.JVM);
         try (var worker = CHECKS.start(root.toString(), "cancel")) {
             var in = new DataInputStream(worker.process().getInputStream());
             var out = new DataOutputStream(worker.process().getOutputStream());

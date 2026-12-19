@@ -169,8 +169,8 @@ agent. It builds and runs a JVM counter using the Goldberry application
 plugin. The VM has two emulated CPUs, 4 GiB of RAM and no network device,
 writable host mount or persistent disk. Allow space for a roughly 405 MiB
 uncompressed initramfs. The fixture uses the project's Gradle Wrapper.
-The plugin can plan a guest build and resolve the host worker. These
-application jobs run through the packaged probe directly.
+These fixed jobs run through the packaged probe directly. For project
+task selection see the [managed counter](#run-the-managed-counter).
 
 Use a trusted Ubuntu x64 host with a standalone JDK 25, static BusyBox,
 GNU cpio, the Ubuntu glibc layout and the repository's cached Wrapper
@@ -206,11 +206,15 @@ invokes `:app:guestCheck` offline. Look in `console.log` for boot and
 agent errors and `gradle.log` for the combined Wrapper output. The
 30-minute guard covers boot through shutdown.
 
-The private `GBA/1` port carries a single job. The agent echoes the
+The private `GBA/3` port carries a single job. Automatic application
+builds require this agent to pass the staged repository init script
+to the Wrapper. Custom jobs can use a `GBA/2` agent. The two fixed
+probes also accept a `GBA/1` agent. The agent echoes the
 per-boot UUID and target before receiving a workspace. This correlates
 the dedicated pipe with the launched instance. It provides no protection
 against an untrusted kernel or agent. The console uses a separate UART.
-The host sends a fixed task and a directory tree. After the Wrapper starts,
+The host sends either a fixed task or `PROJECT`, a fresh job UUID and
+an absolute Gradle task path, followed by a directory tree. After the Wrapper starts,
 the agent sends bounded log chunks (16 MiB total), exit status and, on
 success, the result tree. An acknowledgement lets the guest power off.
 Cancellation during the build requests process termination before the
@@ -220,7 +224,7 @@ Each tree has a 512 MiB and 16,384-entry limit. Only stable POSIX
 directories and regular files are supported. Transfer preserves the
 owner execute bit, checks SHA-256 and rejects links, unsafe paths and
 duplicate entries. Git and Gradle state directories are excluded.
-The host checks the two JARs and the smoke report, waits for clean poweroff
+For the JVM probe the host checks the two JARs and the smoke report, waits for clean poweroff
 and atomically renames `incoming` to `result`. Discard failed jobs and
 partial files. The bundled JDK, distribution and engine are for private
 testing only.
@@ -327,6 +331,51 @@ with a fresh job directory to reuse the disk. For the Native Image
 fixture, append `--native` to both `fixture.sh` and `linux-cloud-job`.
 The compiler and headers still come from the host. Use matching trusted
 Ubuntu packages and keep the image private.
+
+## Run the managed counter
+
+For an ordinary application, follow the [Gradle guest build](../../../docs/snapshot/goldberry-gradle-plugin.md#build-in-a-linux-x64-guest).
+Gradle can prepare the image, stage the plugin and dependencies, run
+tests and assemble a JVM or Native Image distribution. The fixture
+below exercises a custom task with its own compiler command and reports.
+
+Use the [prepared Ubuntu image](#prepare-a-linux-x64-cloud-image) and
+the [worker archive](../README.md#verify-a-release-archive) built with
+the current agent. Set `image` to the directory printed by `linux-prepare`,
+`archive` to the absolute archive path and `digest` to its trusted SHA-256.
+Run from the checkout with JDK 25 and the same cached Wrapper distribution
+as the image.
+
+```sh
+./gradlew -Pgoldberry.skipNative=true :native:gradle-plugin:jar :native:weaver:jar \
+    :core:jar :tooling:bom:generatePomFileForMavenPublication
+job=$(mktemp -d "$PWD/build/guest-engine/managed.XXXXXXXX")
+native/guest-engine/probe/linux/fixture.sh "$job/project" --managed
+(cd "$job/project" && ./gradlew --offline --configuration-cache \
+    -Pgoldberry.guestEngine.archive="$archive" -Pgoldberry.guestEngine.sha256="$digest" \
+    -Pgoldberry.linux.image="$image" :app:goldberryBuildLinuxX64)
+```
+
+The host schedules only the managed build. The guest runs the project's
+`:app:packageCounter`. Its `:app:installCounter` task gathers the two C
+libraries. The JVM test, Native Image compilation, native test and packaged
+smoke check must succeed before the guest exports the distribution and
+reports. The agent creates a separate job receipt after the Wrapper exits
+successfully. Check the printed job directory for `gradle.log` and
+`result/{distribution,reports,report.txt}`. A failed boot can also leave
+a private `console.log`. The native job has a 90-minute hang guard.
+
+To check relocation in a second VM, use the kernel and ROM files from
+[the native probe](#build-a-native-linux-counter). Set `result` to the
+printed result directory.
+
+```sh
+mkdir "$job/smoke"
+cp "$kernel" "$job/smoke/vmlinuz"
+cp /usr/share/qemu/linuxboot.bin /usr/share/qemu/linuxboot_dma.bin "$job/smoke/"
+cp -R "$result/distribution" "$job/smoke/result"
+native/guest-engine/probe/linux/check-result.sh "$app" "$job/smoke"
+```
 
 ## Boot Ambrosia
 

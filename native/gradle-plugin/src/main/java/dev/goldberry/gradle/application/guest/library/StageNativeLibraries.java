@@ -3,7 +3,6 @@ package dev.goldberry.gradle.application.guest.library;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
-import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.util.Arrays;
@@ -16,11 +15,14 @@ import org.gradle.api.GradleException;
 import org.gradle.api.Project;
 import org.gradle.api.file.Directory;
 import org.gradle.api.file.DirectoryProperty;
+import org.gradle.api.file.FileCollection;
+import org.gradle.api.provider.MapProperty;
 import org.gradle.api.provider.Property;
 import org.gradle.api.provider.Provider;
 import org.gradle.api.tasks.Input;
 import org.gradle.api.tasks.InputFiles;
 import org.gradle.api.tasks.Internal;
+import org.gradle.api.tasks.Nested;
 import org.gradle.api.tasks.OutputDirectory;
 import org.gradle.api.tasks.PathSensitive;
 import org.gradle.api.tasks.PathSensitivity;
@@ -31,8 +33,8 @@ import dev.goldberry.gradle.application.archive.ArchiveFiles;
 import dev.goldberry.gradle.application.guest.dsl.GuestLibraries;
 import dev.goldberry.gradle.application.guest.model.GuestTarget;
 
-/// Stages the local runtime files for one target beside their relocatable descriptor.
-@DisableCachingByDefault(because = "The inputs are already local files.")
+/// Stages runtime files for one target beside their relocatable descriptor.
+@DisableCachingByDefault(because = "Staging only gathers the selected runtime files.")
 public abstract class StageNativeLibraries extends DefaultTask {
     static final String DESCRIPTOR = "goldberry-native-libraries.tsv";
 
@@ -41,6 +43,22 @@ public abstract class StageNativeLibraries extends DefaultTask {
 
     @Internal
     public abstract DirectoryProperty getApplicationDirectory();
+
+    @Internal
+    public abstract DirectoryProperty getWorkspace();
+
+    /// Track each resolved artifact or producer separately, including the producing task dependency.
+    @Nested
+    public abstract MapProperty<String, SourceRoot> getResolvedSources();
+
+    /// One classifier artifact or a guest producer's declared output.
+    public record SourceRoot(FileCollection files) {
+        @InputFiles
+        @PathSensitive(PathSensitivity.RELATIVE)
+        public FileCollection getFiles() {
+            return files;
+        }
+    }
 
     @OutputDirectory
     public abstract DirectoryProperty getOutputDirectory();
@@ -55,7 +73,8 @@ public abstract class StageNativeLibraries extends DefaultTask {
     }
 
     /// Returns an absent directory for projects without applicable host libraries.
-    public static Provider<Directory> register(Project project, GuestLibraries declarations, Provider<String> host) {
+    public static Provider<Directory> register(Project project, GuestLibraries declarations, Provider<String> host,
+            boolean managedGuest) {
         var directory = project.getLayout().getProjectDirectory();
         var local = host.flatMap(classifier -> declarations.plan(Arrays.stream(GuestTarget.values())
                 .filter(target -> target.classifier().equals(classifier)).findFirst()
@@ -63,47 +82,77 @@ public abstract class StageNativeLibraries extends DefaultTask {
         var output = project.getLayout().getBuildDirectory().dir("goldberry/native-libraries");
         var stage = project.getTasks().register("goldberryStageNativeLibraries", StageNativeLibraries.class, task -> {
             task.setGroup("distribution");
-            task.setDescription("Stages local runtime libraries and their descriptor for the current platform.");
+            task.setDescription("Stages runtime libraries and their descriptor for the current platform.");
             task.getApplicationDirectory().set(directory);
+            task.getWorkspace().set(project.getLayout().getSettingsDirectory());
             task.getPlan().set(local);
+            task.getResolvedSources().set(project.provider(() -> sources(project, local.get(), managedGuest)));
             task.getOutputDirectory().convention(output);
         });
         var staged = stage.flatMap(StageNativeLibraries::getOutputDirectory);
         return local.flatMap(plan -> plan.libraries().isEmpty() ? null : staged);
     }
 
-    @TaskAction
-    public void stage() throws IOException {
-        stage(getPlan().get(), getApplicationDirectory().get().getAsFile().toPath(),
-                getOutputDirectory().get().getAsFile().toPath());
+    private static Map<String, SourceRoot> sources(Project project, DeclaredNativePlan plan, boolean managedGuest) {
+        var sources = new TreeMap<String, SourceRoot>();
+        plan.libraries().forEach((name, variant) -> {
+            if (variant.source() instanceof NativeSource.Module module) {
+                var dependency = project.getDependencies().create(module.coordinate());
+                var artifact = project.getConfigurations().detachedConfiguration(dependency);
+                artifact.setTransitive(false);
+                sources.put(name, new SourceRoot(artifact));
+            } else if (variant.source() instanceof NativeSource.GuestTask guest) {
+                if (!managedGuest) {
+                    throw new GradleException("Native library '" + name + "' requires a managed guest build. "
+                            + "Cannot run " + guest.taskPath() + " on the host.");
+                }
+                var producer = project.getTasks().getByPath(guest.taskPath());
+                sources.put(name, new SourceRoot(producer.getOutputs().getFiles()));
+            }
+        });
+        return sources;
     }
 
-    static void stage(DeclaredNativePlan plan, Path project, Path output) throws IOException {
-        var files = new TreeMap<String, Path>();
-        var descriptor = new StringBuilder("goldberry-native-libraries\t1\t").append(plan.target().id()).append('\n');
-        for (var library : plan.libraries().entrySet()) {
-            var variant = library.getValue();
-            if (!(variant.source() instanceof NativeSource.Local local)) {
-                throw new IOException("Staging '" + library.getKey() + "' requires a local file or directory.");
+    @TaskAction
+    public void stage() throws IOException {
+        var resolved = new TreeMap<String, Path>();
+        for (var entry : getResolvedSources().get().entrySet()) {
+            var files = entry.getValue().files();
+            if (files.getFiles().size() != 1) {
+                throw new GradleException("Native library '" + entry.getKey()
+                        + "' requires exactly one declared output file or directory.");
             }
-            var paths = collect(project, local, output);
-            var entry = variant.entryFile();
-            if (!paths.containsKey(entry) || Files.size(paths.get(entry)) == 0) {
-                throw new IOException("Missing or empty native entry '" + entry + "' for " + library.getKey());
-            }
-            descriptor.append(library.getKey()).append('\t').append(entry);
-            for (var file : paths.entrySet()) {
-                var name = file.getKey();
-                if (name.equals(DESCRIPTOR) || files.putIfAbsent(name, file.getValue()) != null) {
-                    throw new IOException("Conflicting native runtime path: " + name);
-                }
-                if (!name.equals(entry)) {
-                    descriptor.append('\t').append(name);
-                }
-            }
-            descriptor.append('\n');
+            resolved.put(entry.getKey(), files.getSingleFile().toPath());
         }
+        stage(getPlan().get(), getApplicationDirectory().get().getAsFile().toPath(),
+                getOutputDirectory().get().getAsFile().toPath(), getWorkspace().get().getAsFile().toPath(), resolved);
+    }
+
+    static void stage(DeclaredNativePlan plan, Path project, Path output, Path workspace, Map<String, Path> resolved)
+            throws IOException {
         ArchiveFiles.publish(output, (temporary, result) -> {
+            var inputs = new NativeInputs(project, output, workspace, temporary);
+            var files = new TreeMap<String, Path>();
+            var descriptor = new StringBuilder("goldberry-native-libraries\t1\t").append(plan.target().id()).append('\n');
+            for (var library : plan.libraries().entrySet()) {
+                var variant = library.getValue();
+                var paths = inputs.collect(variant.source(), resolved.get(library.getKey()));
+                var entry = variant.entryFile();
+                if (!paths.containsKey(entry) || Files.size(paths.get(entry)) == 0) {
+                    throw new IOException("Missing or empty native entry '" + entry + "' for " + library.getKey());
+                }
+                descriptor.append(library.getKey()).append('\t').append(entry);
+                for (var file : paths.entrySet()) {
+                    var name = file.getKey();
+                    if (name.equals(DESCRIPTOR) || files.putIfAbsent(name, file.getValue()) != null) {
+                        throw new IOException("Conflicting native runtime path: " + name);
+                    }
+                    if (!name.equals(entry)) {
+                        descriptor.append('\t').append(name);
+                    }
+                }
+                descriptor.append('\n');
+            }
             for (var file : files.entrySet()) {
                 var destination = result.resolve(file.getKey());
                 Files.createDirectories(destination.getParent());
@@ -113,31 +162,5 @@ public abstract class StageNativeLibraries extends DefaultTask {
             ArchiveFiles.removeOutput(output);
             return DESCRIPTOR;
         });
-    }
-
-    private static Map<String, Path> collect(Path project, NativeSource.Local local, Path output) throws IOException {
-        var source = project.resolve(local.path());
-        var root = source.toRealPath();
-        if (!root.startsWith(project.toRealPath()) || root.startsWith(output) || output.startsWith(root)) {
-            throw new IOException("Native source outside the project or overlapping the staging directory: " + source);
-        }
-        if (Files.isRegularFile(root)) {
-            return Map.of(source.getFileName().toString(), root);
-        }
-        var files = new TreeMap<String, Path>();
-        try (var walk = Files.walk(root)) {
-            for (var file : walk.filter(path -> !Files.isDirectory(path, LinkOption.NOFOLLOW_LINKS)).toList()) {
-                var relative = root.relativize(file).toString().replace(File.separatorChar, '/');
-                NativePaths.relative("runtime path", relative);
-                var resolved = file.toRealPath();
-                if (!resolved.startsWith(root) || !Files.isRegularFile(resolved)
-                        || (Files.isSymbolicLink(file) && Files.readSymbolicLink(file).isAbsolute())) {
-                    throw new IOException("Unsafe native library file: " + file);
-                }
-                // Materialize local aliases by name so the output never links back to the source tree.
-                files.put(relative, resolved);
-            }
-        }
-        return files;
     }
 }

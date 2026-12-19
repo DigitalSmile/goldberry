@@ -52,14 +52,20 @@ public final class LinuxImage {
             checkCache(root);
             try (var channel = FileChannel.open(root.resolve(".lock"), CREATE, WRITE, NOFOLLOW_LINKS);
                     var _ = channel.lock()) {
-                var base = root.resolve(BASE);
-                if (!Files.exists(base, NOFOLLOW_LINKS)) {
-                    download(base);
-                }
-                verifyBase(base);
+                ensureBase(root.resolve(BASE), Boolean.parseBoolean(System.getenv("GOLDBERRY_OFFLINE")));
                 return provision(root, payload, userData, installer);
             }
         }
+    }
+
+    static void ensureBase(Path base, boolean offline) throws IOException {
+        if (!Files.exists(base, NOFOLLOW_LINKS)) {
+            if (offline) {
+                throw new IOException("Missing cached Ubuntu image in --offline mode: " + base);
+            }
+            download(base);
+        }
+        verifyBase(base);
     }
 
     static Path provision(Path root, Path payload, String userData, Installer installer)

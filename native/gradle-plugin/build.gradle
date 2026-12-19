@@ -45,6 +45,12 @@ def versionResource = tasks.register('pluginVersion') {
 }
 sourceSets.main.resources.srcDir(versionResource)
 
+tasks.named('processResources') {
+    from(layout.projectDirectory.file('../guest-engine/probe/linux/image.sh')) {
+        into 'dev/goldberry/gradle/application/guest'
+    }
+}
+
 // A release and its rehearsal use the same per-platform files as the Maven classifiers.
 def staticInputs = providers.gradleProperty('goldberry.staticArtifactsDir')
 def releases = layout.buildDirectory.dir('native-release')
@@ -95,9 +101,10 @@ dependencies {
 tasks.named('test') {
     useJUnitPlatform()
     testLogging { exceptionFormat = 'full' }
+    def pluginJar = tasks.named('jar', Jar).flatMap { it.archiveFile }
+    inputs.file(pluginJar).withPathSensitivity(PathSensitivity.NONE)
+    systemProperty 'goldberry.testPluginJar', pluginJar.get().asFile.absolutePath
     if (staticInputs.isPresent()) {
-        def pluginJar = tasks.named('jar', Jar).flatMap { it.archiveFile }
-        inputs.file(pluginJar).withPathSensitivity(PathSensitivity.NONE)
         inputs.dir(releases).withPathSensitivity(PathSensitivity.RELATIVE)
         systemProperty 'goldberry.releasePluginJar', pluginJar.get().asFile.absolutePath
         systemProperty 'goldberry.releaseArchives', releases.get().asFile.absolutePath

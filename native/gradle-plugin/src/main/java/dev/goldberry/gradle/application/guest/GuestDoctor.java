@@ -26,6 +26,9 @@ public abstract class GuestDoctor extends DefaultTask {
     public abstract Property<GuestPlan> getPlan();
 
     @Internal
+    public abstract Property<String> getBuildTask();
+
+    @Internal
     public abstract Property<String> getHostClassifier();
 
     @Internal
@@ -47,7 +50,8 @@ public abstract class GuestDoctor extends DefaultTask {
         var log = getLogger();
         log.lifecycle("Goldberry guest {} (classifier {}, GraalVM {})", target.id(), target.classifier(),
                 profile.graalvmVersion());
-        log.lifecycle("  Project Wrapper: {} {}", plan.wrapper(), plan.compileTask());
+        var task = getBuildTask().map(name -> GuestContext.task(plan.applicationProject(), name));
+        log.lifecycle("  Project Wrapper: {} {}", plan.wrapper(), task.getOrElse(plan.compileTask()));
         log.lifecycle("  Guest candidate: Native Build Tools {} on JDK 25.", NativeBuildTools.VERSION);
         GraalVmArchive.candidate(profile).ifPresentOrElse(
                 archive -> log.lifecycle("  Candidate archive: {} (expected SHA-256 {})",
@@ -80,12 +84,15 @@ public abstract class GuestDoctor extends DefaultTask {
                     required ? "required" : "same architecture", plan.emulation());
             if (required && plan.emulation() == EmulationPolicy.DENY) {
                 log.lifecycle("  Cross-architecture build blocked. Set execution.emulation to EmulationPolicy.ALLOW.");
+            } else if (target == GuestTarget.LINUX_X64 && getBuildTask().isPresent()
+                    && plan.emulation() == EmulationPolicy.DENY) {
+                log.lifecycle("  The Linux x64 worker uses TCG. Set execution.emulation to EmulationPolicy.ALLOW.");
             }
         }
         var project = getApplicationDirectory().get().getAsFile().toPath();
         plan.nativePlan().libraries().forEach((name, variant) ->
                 log.lifecycle("  Runtime {}: {} ({})", name, variant.entryFile(), source(variant, project)));
-        log.lifecycle("  Planning only. Guest execution is unavailable.");
+        log.lifecycle("  Planning only. No guest was started.");
     }
 
     static String source(NativeVariant variant, Path project) {

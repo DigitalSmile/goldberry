@@ -65,7 +65,16 @@ public final class LinuxImageTest {
         if (ready.equals(LinuxImage.provision(cache, tools, recipe, installer))) {
             throw new AssertionError("Reused an outdated compiler");
         }
-        Files.writeString(cache.resolve("ubuntu-26.04-minimal-cloudimg-amd64.img"), "incomplete");
+        var base = cache.resolve("ubuntu-26.04-minimal-cloudimg-amd64.img");
+        try {
+            LinuxImage.ensureBase(base, true);
+            throw new AssertionError("Fetched Ubuntu in offline mode");
+        } catch (IOException expected) {
+            if (!expected.getMessage().contains("--offline") || Files.exists(base)) {
+                throw expected;
+            }
+        }
+        Files.writeString(base, "incomplete");
         try {
             LinuxImage.verifiedDisk(ready);
             throw new AssertionError("Accepted damaged Ubuntu image");

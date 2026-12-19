@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if [[ $# != 1 && ( $# != 2 || $2 != --native ) ]]; then
-    echo "Usage: $0 <new-workspace> [--native]" >&2
+if [[ $# != 1 && ( $# != 2 || ( $2 != --native && $2 != --managed ) ) ]]; then
+    echo "Usage: $0 <new-workspace> [--native|--managed]" >&2
     exit 2
 fi
 here=$(cd "$(dirname "$0")" && pwd -P)
@@ -22,6 +22,9 @@ if [[ $# == 2 ]]; then
     metadata="$out/app/src/main/resources/META-INF/native-image/dev.goldberry/counter"
     mkdir -p "$metadata"
     cp "$here/fixture/reachability-metadata.json" "$metadata/"
+    if [[ $2 == --managed ]]; then
+        cat "$here/fixture/managed.gradle" >> "$out/app/build.gradle"
+    fi
     echo "apply from: 'native.gradle'" >> "$out/app/build.gradle"
 fi
 cp "$repo/native/gradle-plugin/build/libs/gradle-plugin-$version.jar" "$out/plugin.jar"

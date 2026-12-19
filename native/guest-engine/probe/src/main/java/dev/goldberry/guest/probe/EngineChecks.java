@@ -2,6 +2,7 @@ package dev.goldberry.guest.probe;
 
 import java.io.EOFException;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.io.UncheckedIOException;
 import java.io.Writer;
 import java.nio.charset.StandardCharsets;
@@ -78,29 +79,42 @@ record EngineChecks(List<String> launcher) {
     }
 
     void linuxJob(LinuxJob job, List<String> image) throws IOException, InterruptedException {
+        if (job.project()) {
+            // Gradle owns redaction and persistence for application builds.
+            linuxJob(job, image, System.out);
+        } else {
+            try (var log = Files.newOutputStream(Path.of("gradle.log"), StandardOpenOption.CREATE_NEW)) {
+                linuxJob(job, image, log);
+            }
+        }
+    }
+
+    private void linuxJob(LinuxJob job, List<String> image, OutputStream log) throws IOException, InterruptedException {
         var session = new BuildSession(UUID.randomUUID());
-        var timeout = Duration.ofMinutes(job == LinuxJob.NATIVE ? 90 : 30);
-        var command = new ArrayList<>(List.of("linux-engine", session.boot().toString(), job.name()));
+        var timeout = Duration.ofMinutes(job == LinuxJob.JVM ? 30 : 90);
+        var command = new ArrayList<>(List.of("linux-engine", session.boot().toString(),
+                job == LinuxJob.JVM ? "JVM" : "NATIVE"));
         command.addAll(image);
         var incoming = Path.of("incoming");
         var result = Path.of("result");
         if (Files.exists(result, LinkOption.NOFOLLOW_LINKS)) {
             throw new IOException("Use a new Linux job directory");
         }
-        try (var log = Files.newOutputStream(Path.of("gradle.log"), StandardOpenOption.CREATE_NEW);
-                var worker = start(timeout, false, command.toArray(String[]::new))) {
+        var engine = builder(command.toArray(String[]::new)).redirectError(ProcessBuilder.Redirect.INHERIT);
+        try (session; var worker = guard(session.start(engine), timeout, "linux-engine")) {
             int status = session.exchange(worker.process(), job, Path.of("workspace"), incoming, log);
             worker.expectExit(0);
             if (status != 0) {
                 throw new IOException("Guest Wrapper exited with status " + status + ". See gradle.log.");
             }
-            Files.move(incoming, result, StandardCopyOption.ATOMIC_MOVE);
-            System.out.println("Linux guest powered off. Collected the application and report in result/.");
         } catch (CancellationException cancelled) {
             System.err.println(cancelled.getMessage());
+            return;
         } catch (EOFException failure) {
             throw new IOException("Linux agent disconnected. See console.log and gradle.log.", failure);
         }
+        Files.move(incoming, result, StandardCopyOption.ATOMIC_MOVE);
+        System.out.println("Linux guest powered off. Collected the application and report in result/.");
     }
 
     void ambrosia(Ambrosia profile) throws IOException, InterruptedException {
@@ -169,14 +183,17 @@ record EngineChecks(List<String> launcher) {
         if (!traceReset) {
             builder.redirectError(ProcessBuilder.Redirect.INHERIT);
         }
-        var process = builder.start();
+        return guard(builder.start(), timeout, argv[0]);
+    }
+
+    private static Worker guard(Process process, Duration timeout, String operation) {
         CompletableFuture.delayedExecutor(timeout.toSeconds(), TimeUnit.SECONDS).execute(() -> {
             if (process.isAlive()) {
-                System.err.println(argv[0] + " exceeded the " + timeout.toSeconds() + " second hang guard.");
+                System.err.println(operation + " exceeded the " + timeout.toSeconds() + " second hang guard.");
                 process.destroyForcibly();
             }
         });
-        return new Worker(process, argv[0]);
+        return new Worker(process, operation);
     }
 
     record Worker(Process process, String operation) implements AutoCloseable {

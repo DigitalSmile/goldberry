@@ -35,6 +35,14 @@ final class EngineWorker {
             System.exit(SharedEngine.run(home, Set.of(Capability.IMAGE), LinuxImage.createDisk()));
             return;
         }
+        if (command.equals("linux-cloud-build")) {
+            if (args.length != 4) {
+                throw new IllegalArgumentException("Expected linux-cloud-build <image-dir> <absolute-task-path> <job-uuid>.");
+            }
+            var job = LinuxJob.project(args[2], args[3]);
+            packagedChecks().linuxJob(job, List.of(args[1]));
+            return;
+        }
         if (command.equals("linux-job") || command.equals("linux-cloud-job")) {
             int count = command.equals("linux-job") ? 1 : 2;
             if (args.length != count && !(args.length == count + 1 && args[count].equals("--native"))) {
@@ -49,7 +57,7 @@ final class EngineWorker {
             watchParent();
             var home = Path.of(System.getProperty("goldberry.engine.home"));
             var argv = args.length == 1 ? installArguments(home)
-                    : linuxArguments(home, UUID.fromString(args[1]), LinuxJob.valueOf(args[2]),
+                    : linuxArguments(home, UUID.fromString(args[1]), args[2],
                             args.length == 4 ? LinuxImage.verifiedDisk(Path.of(args[3])) : null);
             Files.createFile(Path.of("console.log"));
             System.exit(SharedEngine.run(home, required("pc-tcg"), argv));
@@ -155,8 +163,13 @@ final class EngineWorker {
         return argv.toArray(String[]::new);
     }
 
-    static String[] linuxArguments(Path home, UUID boot, LinuxJob job, Path disk) {
-        var argv = linux(home, job == LinuxJob.NATIVE ? "8192" : "4096", "agent");
+    static String[] linuxArguments(Path home, UUID boot, String profile, Path disk) {
+        var memory = switch (profile) {
+            case "JVM" -> "4096";
+            case "NATIVE" -> "8192";
+            default -> throw new IllegalArgumentException("Unknown Linux profile.");
+        };
+        var argv = linux(home, memory, "agent");
         if (disk == null) {
             argv.addAll(List.of("-kernel", "vmlinuz", "-initrd", "initramfs",
                     "-append", "rootfstype=ramfs console=ttyS0 quiet panic=-1 goldberry.boot=" + boot));

@@ -5,10 +5,15 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.nio.file.Path;
 import java.util.List;
 
 import org.gradle.api.GradleException;
+import org.gradle.api.provider.Property;
 import org.gradle.testfixtures.ProjectBuilder;
+import org.gradle.jvm.toolchain.JavaLanguageVersion;
+import org.gradle.jvm.toolchain.JavaLauncher;
+import org.gradle.jvm.toolchain.JavaToolchainService;
 import org.junit.jupiter.api.Test;
 
 import dev.goldberry.gradle.application.GoldberryApplicationPlugin;
@@ -46,6 +51,23 @@ class NativeBuildToolsTest {
         assertTrue(tasks.getNames().containsAll(List.of("nativeTest", "goldberryDoctor", "distZip", "run")));
         assertFalse(tasks.getNames().contains("goldberryNativeApplicationJar"));
         assertFalse(tasks.getNames().contains("nativeDistribution"));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void checksAnExplicitLauncherWithoutChangingTheSelection() throws ReflectiveOperationException {
+        var project = ProjectBuilder.builder().build();
+        project.getPlugins().apply("application");
+        project.getPlugins().apply(NativeBuildTools.ID);
+        var task = project.getTasks().getByName("nativeCompile");
+        var options = ((Property<?>) task.property("options")).get();
+        var property = (Property<JavaLauncher>) options.getClass().getMethod("getJavaLauncher").invoke(options);
+        var launcher = project.getExtensions().getByType(JavaToolchainService.class)
+                .launcherFor(spec -> spec.getLanguageVersion().set(JavaLanguageVersion.of(25))).get();
+        property.set(launcher);
+        NativeBuildTools.checkLauncher(task, launcher.getMetadata().getInstallationPath().getAsFile().toPath());
+        assertThrows(GradleException.class, () -> NativeBuildTools.checkLauncher(task, Path.of("other")));
+        assertSame(launcher, property.get());
     }
 
     @Test
