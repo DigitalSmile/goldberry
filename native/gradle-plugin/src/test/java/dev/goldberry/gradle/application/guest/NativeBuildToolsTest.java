@@ -54,6 +54,13 @@ class NativeBuildToolsTest {
     }
 
     @Test
+    void rejectsTasksWithoutNativeOptions() {
+        var task = ProjectBuilder.builder().build().getTasks().register("nativeCompile").get();
+        var error = assertThrows(GradleException.class, () -> NativeBuildTools.checkLauncher(task, Path.of("jdk")));
+        assertTrue(error.getMessage().contains("options provider on :nativeCompile"));
+    }
+
+    @Test
     @SuppressWarnings("unchecked")
     void checksAnExplicitLauncherWithoutChangingTheSelection() throws ReflectiveOperationException {
         var project = ProjectBuilder.builder().build();

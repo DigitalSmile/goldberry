@@ -9,6 +9,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.zip.GZIPOutputStream;
@@ -68,6 +69,9 @@ class GuestEngineTest {
         var engine = GuestEngine.select("linux-x64", file, ArchiveFiles.sha256(file));
         var launcher = engine.install(root, file, true);
         var library = launcher.getParent().resolveSibling("lib/app/libqemu-img.so");
+        Files.setPosixFilePermissions(library, PosixFilePermissions.fromString("rwx------"));
+        assertThrows(IOException.class, () -> engine.install(root, null, true));
+        Files.setPosixFilePermissions(library, PosixFilePermissions.fromString("rw-------"));
         Files.writeString(library, "changed");
         assertThrows(IOException.class, () -> engine.install(root, null, true));
         Files.delete(library);

@@ -28,6 +28,9 @@ decisions.
   the frame's logical pixels on scaled displays. The [cursor](verification.md#live-cursor-scaling)
   follows display scale changes without waiting for motion.
   [Verification](verification.md#scaled-pointer-input)
+- **Guest plugin inspections.** [Qodana 161](verification.md#qodana-161)
+  flagged permission checks, a boxed flag and a nullable Gradle property.
+  The plugin validates the options provider before checking the launcher.
 - **Build verification.** The [Snapshot and Qodana checks](verification.md#snapshot-and-qodana-on-657fe56a)
   on `657fe56a` caught rate-limited formatter downloads and seven
   high-severity findings. Media and Vector classifier jobs now run their

@@ -88,14 +88,14 @@ public abstract class PrepareLinuxX64 extends GuestEngineTask {
 
     private Path provision() throws IOException {
         var cache = getImageCache().get().getAsFile().toPath();
-        var offline = getOffline().get();
+        boolean offline = getOffline().get();
         // Older launchers predate the offline environment switch.
         if (offline && !Files.isRegularFile(cache.resolve(BASE), NOFOLLOW_LINKS)) {
             throw new GradleException("Missing cached Ubuntu image in --offline mode. Supply " + cache.resolve(BASE)
                     + " or set -Pgoldberry.linux.image=<prepared directory>.");
         }
         Files.createDirectories(cache, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")));
-        if (!Files.isDirectory(cache, NOFOLLOW_LINKS) || ((int) Files.getAttribute(cache, "unix:mode") & 0022) != 0
+        if (!Files.isDirectory(cache, NOFOLLOW_LINKS) || ((int) Files.getAttribute(cache, "unix:mode") & 0b000_010_010) != 0
                 || !Files.getOwner(cache).equals(Files.getOwner(getTemporaryDir().toPath()))) {
             throw new GradleException("Use an owned Linux image cache without group or other write access: " + cache);
         }

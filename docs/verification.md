@@ -168,6 +168,38 @@ rewrites class files in place. The Showcase lane also loads the libraries
 and presents 300 frames during a resize in the GraalVM native image.
 [CI diagnostics](testing.md#windows-ci-diagnostics)
 
+### Qodana 161
+
+2026-12-19, Linux x64, Temurin 25.0.5.1 and Gradle 9.9.3.
+On `f0b452f7`, [Snapshot 145](https://github.com/DigitalSmile/goldberry/actions/runs/50460466346),
+[Nightly 98](https://github.com/DigitalSmile/goldberry/actions/runs/50471746605)
+and [CodeQL 69](https://github.com/DigitalSmile/goldberry/actions/runs/50460466204)
+passed. The [Qodana job](https://github.com/DigitalSmile/goldberry/actions/runs/50460466278/job/155698634892)
+reported seven new high-severity findings. The annotation gave the gate
+failure. Checked the artifact digest and read all seven SARIF locations.
+
+- The USTAR reader and cache use binary permission masks. Extraction
+  and reuse share one owner-execute check. Linux preparation unboxes
+  the offline flag once. A missing Native Build Tools options provider
+  now fails with the task path. The profile and baseline are unchanged.
+- Reproduced the [pinned scan](testing.md#reproduce-a-hosted-run-locally)
+  on `f0b452f7` with build `263.8789`, the tracked baseline and
+  `--air-gapped`. Mounted the cached Gradle distribution and modules.
+  With Docker networking disabled, served the public `/api/versions`
+  response on container loopback for startup. The local and hosted
+  reports matched all seven high findings and both totals of 108 new
+  and 190 unchanged moderate findings.
+- Tested the isolated patch on `64e92b69` with `./gradlew --offline
+  -Pgoldberry.skipNative=true :native:gradle-plugin:test` filtered to
+  `HostedArtifactsTest`, `GuestEngineTest`, `PrepareLinuxX64Test` and
+  `NativeBuildToolsTest`, plus `:native:gradle-plugin:validatePlugins
+  checkMarkdown`. All 67 tests passed. The first compile caught use of a
+  project-only property lookup. Switched to the Gradle task API.
+- Repeated the full offline scan of the isolated patch. Build `263.8789`
+  imported 86 modules. The gate passed with zero new high or critical
+  findings, 108 new moderate findings and 190 unchanged findings.
+  Confirm on the next hosted run after pushing.
+
 ### Snapshot 141 on Windows
 
 2026-12-17, [Snapshot 141](https://github.com/DigitalSmile/goldberry/actions/runs/49987102025)

@@ -19,6 +19,7 @@ import dev.goldberry.gradle.application.archive.TarHeader;
 
 /// The retained, digest-checked USTAR is also the authority for each cached file.
 record GuestEngineArchive(GuestEngine engine) {
+    private static final int OWNER_EXECUTE = 0b001_000_000;
     static final String SNAPSHOT = ".engine.tar.gz";
 
     String check(Path root, boolean extract) throws IOException {
@@ -63,7 +64,7 @@ record GuestEngineArchive(GuestEngine engine) {
                         if (ArchiveFiles.copyAtMost(source, path, entry.size()) != entry.size()) {
                             throw new IOException("Truncated guest engine file.");
                         }
-                        var mode = (entry.mode() & 0100) != 0 ? "rwx------" : "rw-------";
+                        var mode = executable(entry) ? "rwx------" : "rw-------";
                         Files.setPosixFilePermissions(path, PosixFilePermissions.fromString(mode));
                     }
                 } else if (entry.directory() ? !Files.isDirectory(path)
@@ -79,8 +80,12 @@ record GuestEngineArchive(GuestEngine engine) {
         return verifyLayout(root);
     }
 
+    private static boolean executable(TarHeader entry) {
+        return (entry.mode() & OWNER_EXECUTE) != 0;
+    }
+
     private static boolean matches(Path file, TarHeader entry, InputStream expected) throws IOException {
-        if (Files.size(file) != entry.size() || Files.isExecutable(file) != ((entry.mode() & 0100) != 0)) {
+        if (Files.size(file) != entry.size() || Files.isExecutable(file) != executable(entry)) {
             return false;
         }
         var actual = new byte[16384];

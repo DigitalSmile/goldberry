@@ -220,6 +220,10 @@ integration is on hold.
   shared QEMU build. Check Linux x64 boot, shutdown, fresh restart and
   concurrent workers. [Verification](verification.md#managed-guest-toolchain-and-engine)
 
+- **Qodana 161.** Keep the TAR and cache permission checks, use a primitive
+  offline flag and diagnose a missing Native Build Tools options provider.
+  [Verification](verification.md#qodana-161)
+
 - **[Qodana import on PR #7](https://github.com/DigitalSmile/goldberry/pull/7).**
   Apply the Maven Central fallback to the included build and root plugin
   classpath. [Verification](verification.md#project-dependency-repository-order)

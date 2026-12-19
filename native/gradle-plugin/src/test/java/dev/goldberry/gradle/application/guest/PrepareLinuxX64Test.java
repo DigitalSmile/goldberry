@@ -80,6 +80,10 @@ class PrepareLinuxX64Test {
         assertFalse(Files.exists(cache));
         Files.createDirectory(cache, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")));
         Files.writeString(cache.resolve("ubuntu-26.04-minimal-cloudimg-amd64.img"), "cached");
+        Files.setPosixFilePermissions(cache, PosixFilePermissions.fromString("rwx-w----"));
+        var unsafe = runner.buildAndFail();
+        assertTrue(unsafe.getOutput().contains("without group or other write access"), unsafe::getOutput);
+        Files.setPosixFilePermissions(cache, PosixFilePermissions.fromString("rwx------"));
         runner.build();
         var reused = runner.build();
         assertTrue(reused.getOutput().contains("Reusing configuration cache"), reused::getOutput);

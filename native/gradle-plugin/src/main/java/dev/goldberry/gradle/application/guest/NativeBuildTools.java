@@ -33,7 +33,10 @@ public final class NativeBuildTools {
 
     // Read the optional plugin's launcher without putting its classes on the application classpath.
     static void checkLauncher(Task task, Path home) {
-        var options = ((Provider<?>) task.property("options")).get();
+        if (!task.hasProperty("options") || !(task.property("options") instanceof Provider<?> provider)) {
+            throw new GradleException("Expected a Native Build Tools options provider on " + task.getPath() + ".");
+        }
+        var options = provider.get();
         try {
             var property = (Provider<?>) options.getClass().getMethod("getJavaLauncher").invoke(options);
             if (property.getOrNull() instanceof JavaLauncher launcher

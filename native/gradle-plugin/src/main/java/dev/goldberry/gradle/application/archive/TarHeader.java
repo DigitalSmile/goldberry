@@ -36,7 +36,7 @@ public record TarHeader(String name, long mode, long size, boolean directory) {
         var mode = octal(header, 100, 8);
         var size = octal(header, 124, 12);
         if (checksum != 0 || !text(header, 257, 6).equals("ustar") || !text(header, 263, 2).equals("00")
-                || mode > 0777 || (directory ? size != 0 : header[TYPE] != '0' && header[TYPE] != 0)) {
+                || mode > 0b111_111_111 || (directory ? size != 0 : header[TYPE] != '0' && header[TYPE] != 0)) {
             throw new IOException("Expected an ordinary USTAR file or directory");
         }
         var prefix = text(header, 345, 155);
