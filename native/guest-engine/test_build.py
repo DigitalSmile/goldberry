@@ -1,4 +1,4 @@
-"""Exercise both host branches of build.sh with local tool fixtures."""
+"""Exercise the supported hosts of build.sh with local tool fixtures."""
 
 import os
 from pathlib import Path
@@ -31,6 +31,12 @@ class BuildTest(unittest.TestCase):
             fi
             echo '#define CONFIG_TCG 1' > x86_64-softmmu-config-target.h
             cp x86_64-softmmu-config-target.h aarch64-softmmu-config-target.h
+            if [ "$OS-$CPU" = Linux-x86_64 ] && [ "$FAULT" != kvm ]; then
+                echo '#define CONFIG_KVM 1' >> x86_64-softmmu-config-target.h
+            fi
+            if [ "$FAULT" = arm-kvm ]; then
+                echo '#define CONFIG_KVM 1' >> aarch64-softmmu-config-target.h
+            fi
             if [ "$OS" = Darwin ] && [ "$FAULT" != hvf ]; then
                 echo '#define CONFIG_HVF 1' >> aarch64-softmmu-config-target.h
             fi
@@ -57,22 +63,41 @@ class BuildTest(unittest.TestCase):
         return subprocess.run([self.script, self.reims, output or self.build],
                               env=env, text=True, capture_output=True)
 
-    def test_linux_uses_tcg_only(self):
+    def test_linux_x64_requires_kvm_and_tcg(self):
         result = self.invoke("Linux", "x86_64")
         self.assertEqual(0, result.returncode, result.stderr)
         options = (self.build / "config.args").read_text().split()
         self.assertIn("--disable-hvf", options)
+        self.assertIn("--enable-kvm", options)
         self.assertIn("-Doptimization=2", options)
         self.assertIn("--enable-nettle", options)
         self.assertIn("--enable-tcg", options)
         self.assertIn("--disable-download", options)
         self.assertIn("libqemu-system-x86_64.so", (self.build / "ninja.args").read_text())
 
+    def test_linux_arm64_uses_tcg_only(self):
+        result = self.invoke("Linux", "aarch64")
+        self.assertEqual(0, result.returncode, result.stderr)
+        options = (self.build / "config.args").read_text().split()
+        self.assertIn("--disable-hvf", options)
+        self.assertIn("--disable-kvm", options)
+        self.assertIn("--enable-tcg", options)
+
+    def test_linux_x64_requires_kvm_only_for_x86_64(self):
+        for fault, message in (("kvm", "Missing KVM for x86_64"), ("arm-kvm", "Unexpected KVM for aarch64")):
+            with self.subTest(fault=fault):
+                output = self.root / fault
+                result = self.invoke("Linux", "x86_64", fault, output)
+                self.assertNotEqual(0, result.returncode)
+                self.assertIn(message, result.stderr)
+                self.assertFalse((output / "ninja.args").exists())
+
     def test_apple_silicon_requires_hvf_and_tcg(self):
         result = self.invoke()
         self.assertEqual(0, result.returncode, result.stderr)
         options = (self.build / "config.args").read_text().split()
         self.assertIn("--enable-hvf", options)
+        self.assertIn("--disable-kvm", options)
         self.assertIn("--enable-nettle", options)
         self.assertIn("--enable-tcg", options)
         self.assertEqual(["-j", "2", "libqemu-img.dylib", "libqemu-system-x86_64.dylib",

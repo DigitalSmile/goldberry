@@ -21,6 +21,8 @@ its distribution and reports. See [automatic builds](verification.md#automatic-l
 and [custom tasks](verification.md#managed-linux-x64-application-build).
 The [ELF checks](verification.md#linux-x64-guest-elf-inspection) cover
 staged libraries and returned Linux x64 distributions.
+The [ARM64 recipe](verification.md#linux-arm64-guest-builds) uses a
+separate Ubuntu image and a custom application task on Linux x64.
 The rest of the task and platform matrix is proposed.
 
 **Purpose:** build, test and package applications written with Goldberry on the developer's machine, using managed guest environments and an FFM-integrated VM runtime.
@@ -167,7 +169,7 @@ This is a planning matrix. A cell becomes supported only after its acceptance te
 
 | Host | Linux x64 | Linux ARM64 | Windows x64 | macOS ARM64 |
 | --- | --- | --- | --- | --- |
-| Linux AMD64 | KVM candidate | TCG candidate | KVM candidate | Reims/TCG experimental candidate |
+| Linux AMD64 | [TCG and KVM](verification.md#linux-guest-accelerators) | [TCG](verification.md#linux-arm64-guest-builds) | KVM candidate | Reims/TCG experimental candidate |
 | Apple Silicon macOS | TCG candidate | HVF candidate | TCG candidate | Reims/Ambrosia/HVF candidate |
 | Linux ARM64, additional host package | TCG candidate | KVM candidate | TCG candidate | Reims/Ambrosia/KVM experimental candidate |
 
@@ -480,20 +482,22 @@ Freeze these semantics in API tests:
 
 ### 5.1 Public tasks
 
-The doctor, engine resolver, Linux x64 preparation and build tasks are
-available in development. The default runs `test`, assembles the JVM or
-native distribution and checks the launcher. Applications can provide
-their own task and workspace.
+The doctor, engine resolver and both Linux preparation and build tasks are
+available in development. Linux x64 defaults to running `test`, assembling
+the JVM or native distribution and checking the launcher. ARM64 requires
+the application's own task and workspace.
 
 | Task | Responsibility |
 | --- | --- |
 | goldberryDoctor | Inspect capabilities and explain selected profiles, cache state and missing inputs |
 | goldberryResolveGuestEngine | Install and verify the pinned host worker without starting a VM |
 | goldberryPrepareLinuxX64 | Provision or reuse the Ubuntu disk for a Linux x64 build |
+| goldberryPrepareLinuxArm64 | Provision or reuse a separate ARM64 disk and kernel |
 | goldberryPrepareImages | Prepare the environments for selected targets |
 | goldberryAssembleLinuxX64 | Compile and package the Linux x64 application |
 | goldberryTestLinuxX64 | Run selected JVM/native/packaged tests for Linux x64 |
 | goldberryBuildLinuxX64 | Assemble and test Linux x64 |
+| goldberryBuildLinuxArm64 | Run a custom build and inspect its ARM64 distribution |
 | goldberryRunLinuxX64 | Launch the application inside that guest |
 | goldberryAssemble | Assemble all selected targets |
 | goldberryTest | Test all selected targets |
@@ -783,6 +787,11 @@ of the local GraalVM, compiler, agent and Wrapper distribution. The
 [initramfs probe](../native/guest-engine/probe/README.md#build-a-native-linux-counter)
 still checks the toolchain independently. In both cases the agent receives
 application sources after boot. [Verification](verification.md#linux-x64-cloud-image)
+
+The [ARM64 counter](../native/guest-engine/probe/README.md#build-the-counter-for-linux-arm64)
+uses the matching Ubuntu kernel and ARM64 compiler packages. Its job
+selects the `virt` machine with TCG and communicates the boot UUID via the
+kernel command line. The host checks the agent's target before transfer.
 
 Preferred recipe:
 
@@ -1591,8 +1600,8 @@ Work packages:
 - P4-02: implement classifier archive resolution and extraction rules.
 - P4-03: implement guest task source wiring and declared-output collection.
 - P4-04: define published native variant metadata and Goldberry module integration.
-- P4-05: [ELF inspection and dependency findings for Linux x64](verification.md#linux-x64-guest-elf-inspection).
-  Qualify AArch64 with the Linux ARM64 recipe.
+- P4-05: ELF inspection and dependency findings for [Linux x64](verification.md#linux-x64-guest-elf-inspection)
+  and [Linux ARM64](verification.md#linux-arm64-guest-builds).
 - P4-06: separate runtime descriptors from provenance reports.
 - P4-07: implement ZIP packaging and tested link/mode behavior.
 
@@ -1610,8 +1619,9 @@ Acceptance:
 
 Work packages:
 
-- P5-01: qualify Linux ARM64 recipe and native fixture.
-- P5-02: qualify accelerated and emulated execution separately.
+- P5-01: [Linux ARM64 recipe and native fixture](verification.md#linux-arm64-guest-builds).
+- P5-02: qualify [accelerated and emulated execution separately](verification.md#linux-guest-accelerators).
+  Keep accelerated ARM64 hosts open until tested on matching hardware.
 - P5-03: implement Windows installer/answer-file flow.
 - P5-04: integrate firmware, drivers and TPM state.
 - P5-05: install and validate MSVC/Windows SDK/GraalVM.
@@ -1822,6 +1832,9 @@ The first sequence of reviewable changes should be:
     [Linux x64 counter verified](verification.md#linux-x64-guest-elf-inspection).
     Other platforms and reusable clean profiles remain open.
 12. Extend and qualify the remaining OS recipes.
+    [Linux ARM64 on Linux x64](verification.md#linux-arm64-guest-builds)
+    passed the custom Native Image build and clean relocation checks
+    under TCG. Windows and macOS remain open.
 
 Each change should include the minimum meaningful fixture needed to establish its contract. Keep a runnable application path throughout implementation.
 

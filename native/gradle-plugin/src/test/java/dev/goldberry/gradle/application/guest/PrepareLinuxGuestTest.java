@@ -23,18 +23,18 @@ import org.junit.jupiter.api.io.TempDir;
 
 import dev.goldberry.gradle.application.archive.ArchiveFiles;
 
-class PrepareLinuxX64Test {
+class PrepareLinuxGuestTest {
     private static final String TASK = "goldberryPrepareLinuxX64";
     private static final String KEY = "a".repeat(64);
 
     @Test
     void packagesTheRecipeAndRejectsUnexpectedWorkerOutput(@TempDir Path cache) throws IOException {
-        assertNotNull(PrepareLinuxX64.class.getResource("image.sh"));
+        assertNotNull(PrepareLinuxGuest.class.getResource("image.sh"));
         var entry = Files.createDirectory(cache.resolve(KEY));
-        assertEquals(entry, PrepareLinuxX64.entry(cache, entry.toString()));
-        assertThrows(GradleException.class, () -> PrepareLinuxX64.entry(cache, KEY));
-        assertThrows(GradleException.class, () -> PrepareLinuxX64.entry(cache, cache.resolve("../" + KEY).toString()));
-        assertThrows(GradleException.class, () -> PrepareLinuxX64.entry(cache, entry + "extra"));
+        assertEquals(entry, PrepareLinuxGuest.entry(cache, entry.toString()));
+        assertThrows(GradleException.class, () -> PrepareLinuxGuest.entry(cache, KEY));
+        assertThrows(GradleException.class, () -> PrepareLinuxGuest.entry(cache, cache.resolve("../" + KEY).toString()));
+        assertThrows(GradleException.class, () -> PrepareLinuxGuest.entry(cache, entry + "extra"));
     }
 
     @Test
@@ -57,11 +57,13 @@ class PrepareLinuxX64Test {
         Files.writeString(root.resolve("settings.gradle"), "rootProject.name = 'prepare'");
         Files.writeString(root.resolve("build.gradle"), """
                 import dev.goldberry.gradle.application.guest.model.EmulationPolicy
+                import dev.goldberry.gradle.application.guest.PrepareLinuxX64
                 plugins {
                     id 'application'
                     id 'dev.goldberry.application'
                 }
                 goldberry.execution.emulation.set(EmulationPolicy.ALLOW)
+                tasks.named('goldberryPrepareLinuxX64', PrepareLinuxX64)
                 """);
         var runner = GradleRunner.create().withProjectDir(root.toFile()).withPluginClasspath()
                 .withTestKitDir(Files.createDirectory(root.resolve("kit")).toFile());

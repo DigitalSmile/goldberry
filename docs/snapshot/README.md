@@ -452,6 +452,14 @@ records its original fragments and destinations.
     into `book/src/adr/` after ADR-0823 under **Build, testing and release**.
     Include [Linux library checks](goldberry-gradle-plugin.md#check-linux-library-dependencies)
     in step 36. Update the guide, descriptor and verification links.
+78. Once accepted, move [ADR-0825](adr/0825-linux-arm64-boots-a-pinned-kernel-and-uses-target-tools.md)
+    into `book/src/adr/` after ADR-0824 under **Build, testing and release**.
+    Include [ARM64 guest builds](goldberry-gradle-plugin.md#build-in-a-linux-arm64-guest)
+    in step 36. Update the guide and verification links.
+79. Once accepted, move [ADR-0826](adr/0826-linux-guest-builds-select-one-accelerator.md)
+    into `book/src/adr/` after ADR-0825 under **Build, testing and release**.
+    Include [KVM selection](goldberry-gradle-plugin.md#use-kvm-for-a-linux-x64-guest)
+    in step 36. Update the guide and verification links.
 
 When staging a new widget, include its guide heading, catalogue row and a
 working example. Place upgrade steps in `changelog-breaking-changes.md`.

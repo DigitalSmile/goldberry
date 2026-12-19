@@ -33,7 +33,11 @@ public final class BuildSession implements AutoCloseable {
     }
 
     public String greeting() {
-        return "GBA/3 linux-x64 " + boot;
+        return greeting(LinuxJob.X64);
+    }
+
+    public String greeting(String target) {
+        return "GBA/3 " + target + " " + boot;
     }
 
     /// Register before spawning. Shutdown cannot inspect the child until start returns.
@@ -61,13 +65,15 @@ public final class BuildSession implements AutoCloseable {
         var in = new DataInputStream(guest.getInputStream());
         var out = new DataOutputStream(guest.getOutputStream());
         var hello = in.readUTF();
-        boolean compatible = (hello.equals("GBA/2 linux-x64 " + boot)
-                && !Files.exists(workspace.resolve("goldberry-guest.init.gradle")))
-                || (!job.project() && hello.equals("GBA/1 linux-x64 " + boot));
-        if (!greeting().equals(hello) && !compatible) {
+        boolean legacy = job.target().equals(LinuxJob.X64)
+                && ((hello.equals("GBA/2 linux-x64 " + boot)
+                        && !Files.exists(workspace.resolve("goldberry-guest.init.gradle")))
+                        || (!job.project() && hello.equals("GBA/1 linux-x64 " + boot)));
+        if (!greeting(job.target()).equals(hello) && !legacy) {
             throw new IOException("Unexpected guest agent, target or boot ID. Rebuild the image with the current agent.");
         }
-        System.out.println("Linux x64 agent ready. Transferring the application workspace.");
+        var platform = job.target().equals(LinuxJob.X64) ? "Linux x64" : "Linux ARM64";
+        System.out.println(platform + " agent ready. Transferring the application workspace.");
         if (job.project()) {
             out.writeUTF("PROJECT");
             out.writeUTF(job.id());

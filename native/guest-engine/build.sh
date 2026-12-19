@@ -28,6 +28,11 @@ case "$host" in
         ;;
     *) fail "Unsupported host $host. Use Linux x64 or arm64, or a native arm64 shell on Apple Silicon." ;;
 esac
+if [[ $host == Linux-x86_64 ]]; then
+    platform+=(--enable-kvm)
+else
+    platform+=(--disable-kvm)
+fi
 
 here=$(cd "$(dirname "$0")" && pwd -P)
 reims=$(cd "$1" && pwd -P)
@@ -43,7 +48,7 @@ fi
 
 "$reims/configure" --disable-download --without-default-features \
     --target-list=x86_64-softmmu,aarch64-softmmu --enable-tcg "${platform[@]}" \
-    --enable-tools --enable-fdt=internal --enable-nettle --disable-kvm --disable-reims-vgpu \
+    --enable-tools --enable-fdt=internal --enable-nettle --disable-reims-vgpu \
     --disable-docs --disable-tests --disable-plugins --disable-modules \
     --disable-werror --disable-rust -Db_staticpic=true -Dgoldberry_shared=true \
     -Doptimization=2
@@ -54,6 +59,11 @@ grep -qx '#define CONFIG_VMAPPLE 1' aarch64-softmmu-config-devices.h || fail "Mi
 for target in x86_64 aarch64; do
     header="$target-softmmu-config-target.h"
     grep -qx '#define CONFIG_TCG 1' "$header" || fail "Missing TCG for $target."
+    if [[ $host == Linux-x86_64 && $target == x86_64 ]]; then
+        grep -qx '#define CONFIG_KVM 1' "$header" || fail "Missing KVM for $target."
+    elif grep -qx '#define CONFIG_KVM 1' "$header"; then
+        fail "Unexpected KVM for $target on $host."
+    fi
     if [[ $host == Darwin-arm64 && $target == aarch64 ]]; then
         grep -qx '#define CONFIG_HVF 1' "$header" || fail "Missing HVF for $target."
     elif grep -qx '#define CONFIG_HVF 1' "$header"; then

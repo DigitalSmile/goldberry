@@ -2,6 +2,7 @@ package dev.goldberry.gradle.application.guest.library;
 
 import static dev.goldberry.gradle.application.guest.library.ElfFileTest.executable;
 import static dev.goldberry.gradle.application.guest.library.ElfFileTest.library;
+import static dev.goldberry.gradle.application.guest.model.GuestTarget.LINUX_ARM64;
 import static dev.goldberry.gradle.application.guest.model.GuestTarget.LINUX_X64;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -97,6 +98,30 @@ class LinuxRuntimeTest {
             Files.write(file, invalid);
             assertThrows(IOException.class, () -> LinuxRuntime.inspect(root, file.getFileName(), true));
         }
+    }
+
+    @Test
+    void requiresArmMachineAndInterpreterForTheLauncherAndAllItsLibraries() throws IOException {
+        var app = Path.of("counter");
+        var loader = "/lib/ld-linux-aarch64.so.1";
+        Files.write(root.resolve(app), executable(loader, "GLIBC_2.34").putShort(18, (short) 183).array());
+        var lib = library("ld-linux-aarch64.so.1", null, null, null);
+        var codec = Files.write(root.resolve("codec.so"), lib);
+        assertThrows(IOException.class, () -> LinuxRuntime.inspect(LINUX_ARM64, root, app, true));
+        lib[18] = (byte) 183;
+        Files.write(codec, lib);
+        var report = LinuxRuntime.inspect(LINUX_ARM64, root, app, true);
+        assertTrue(report.startsWith("linux-arm64 ELF64"));
+        assertTrue(report.contains("NEEDED ld-linux-aarch64.so.1 -> system"));
+        var plan = new DeclaredNativePlan(LINUX_ARM64,
+                Map.of("codec", new NativeVariant(new NativeSource.Local("codec.so"), "codec.so")));
+        var stage = root.resolve("stage");
+        StageNativeLibraries.stage(plan, root, stage, root, Map.of(), true);
+        assertTrue(Files.readString(stage.resolve(StageNativeLibraries.DESCRIPTOR)).contains("\tlinux-arm64\n"));
+        Files.write(root.resolve(app), executable(LOADER, "GLIBC_2.34").putShort(18, (short) 183).array());
+        assertThrows(IOException.class, () -> LinuxRuntime.inspect(LINUX_ARM64, root, app, true));
+        Files.write(codec, library(null, null, null, null));
+        assertThrows(IOException.class, () -> StageNativeLibraries.stage(plan, root, stage, root, Map.of(), true));
     }
 
     @Test

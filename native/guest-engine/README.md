@@ -18,6 +18,12 @@ On Linux x64, [`goldberryBuildLinuxX64`](../../docs/snapshot/goldberry-gradle-pl
 uses a verified worker and a reusable Ubuntu disk to run the project's
 build and tests offline. It depends on `goldberryPrepareLinuxX64`, which
 can provision the image or select an existing one.
+The Linux x64 build enables KVM for the x86 engine alongside TCG.
+The [managed counter](probe/README.md#run-the-managed-counter) describes
+how to test each backend with the same x64 disk format.
+On the same host, [`goldberryBuildLinuxArm64`](probe/README.md#build-the-counter-for-linux-arm64)
+uses the AArch64 engine, a separate kernel and disk, and an application
+task with an explicit offline workspace.
 Ordinary host tasks and the installed desktop application run independently
 of the engine.
 
@@ -164,9 +170,10 @@ of four Ninja jobs.
 
 ## Build on Linux
 
-Use an x64 or arm64 shell. Both system targets use TCG. KVM, HVF and the
-Reims virtual GPU are disabled. The script checks the complete export
-list of each of the three shared objects.
+Use an x64 or arm64 shell. Both system targets support TCG. Only the
+x86 engine built on Linux x64 also includes KVM. HVF and the Reims
+virtual GPU are disabled. The script checks the target headers and the
+complete export list of each shared object.
 
 ```sh
 native/guest-engine/build.sh "$reims" "$build"

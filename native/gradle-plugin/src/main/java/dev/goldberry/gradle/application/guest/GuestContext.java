@@ -17,6 +17,7 @@ import org.gradle.api.tasks.compile.JavaCompile;
 import dev.goldberry.gradle.application.guest.library.NativeSource;
 import dev.goldberry.gradle.application.guest.model.GuestPlan;
 import dev.goldberry.gradle.application.guest.model.GuestProfile;
+import dev.goldberry.gradle.application.guest.model.GuestTarget;
 import dev.goldberry.gradle.application.progress.LogRedaction;
 import dev.goldberry.gradle.weave.GoldberryWeaveExtension;
 
@@ -31,6 +32,7 @@ final class GuestContext {
         var path = (project.equals(":") ? "" : project) + ":" + name;
         if (path.length() > 1024 || name.contains(":") || !path.matches("(?::[A-Za-z0-9_][A-Za-z0-9_.-]*+)++")
                 || name.equals("goldberryBuildLinuxX64") || name.equals("goldberryPrepareLinuxX64")
+                || name.equals("goldberryBuildLinuxArm64") || name.equals("goldberryPrepareLinuxArm64")
                 || name.equals("goldberryResolveGuestEngine")) {
             throw new GradleException("Set goldberry.execution.buildTask to a local application task name.");
         }
@@ -50,6 +52,9 @@ final class GuestContext {
         properties.setProperty("project", plan.applicationProject());
         properties.setProperty("task", task);
         if (task.endsWith(":" + GuestPackage.TASK)) {
+            if (plan.profile().target() != GuestTarget.LINUX_X64) {
+                throw new GradleException("Automatic guest packaging requires Linux x64. Set goldberry.execution.buildTask.");
+            }
             properties.setProperty("distribution", nativeImage ? "native" : "jvm");
             for (int i = 0; i < smoke.size(); i++) {
                 var argument = smoke.get(i);
@@ -93,7 +98,7 @@ final class GuestContext {
 
     static boolean configure(Project project, GoldberryWeaveExtension extension,
             Provider<GuestPlan> plan, Provider<String> buildTask, Provider<String> executable,
-            Provider<Boolean> nativeImage, String host) {
+            Provider<Boolean> nativeImage) {
         var providers = project.getProviders();
         var job = providers.gradleProperty("goldberry.job").getOrElse("");
         var file = providers.gradleProperty("goldberry.guestContext").getOrElse("");
@@ -104,8 +109,8 @@ final class GuestContext {
         if (file.isEmpty() && job.equals("linux-probe")) {
             return false;
         }
-        if (!file.equals(FILE) || !host.equals("linux-x64") || !job.matches("[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}")) {
-            throw new GradleException("Expected a Linux x64 Goldberry guest context and job ID.");
+        if (!file.equals(FILE) || !job.matches("[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}")) {
+            throw new GradleException("Expected a Linux Goldberry guest context and job ID.");
         }
         var path = project.getLayout().getSettingsDirectory().file(FILE).getAsFile().toPath();
         var context = new Properties();

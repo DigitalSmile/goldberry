@@ -961,6 +961,190 @@ dependencies, distribution source and notice review, first tagged draft,
 public release and downloads using published pins remain unverified.
 The Linux rehearsal reused built libraries. No hosted workflow ran.
 
+### Linux guest accelerators
+
+2026-12-19, working tree including `30d2dcda` and the ARM64 recipe.
+Linux x64, Intel Core i7-4790K, 31,013 MiB RAM, Ubuntu 26.04.1,
+Temurin 25.0.5.1, Gradle 9.9.3 and Reims 11.1.90.
+[Decision](snapshot/adr/0826-linux-guest-builds-select-one-accelerator.md) ·
+[Managed counter](../native/guest-engine/probe/README.md#run-the-managed-counter) ·
+[Progress](gradle-plugin-progress.md#managed-guest-builds)
+
+- **Plugin.** Used an isolated Gradle home and ran `./gradlew --offline
+  -Pgoldberry.skipNative=true :native:gradle-plugin:test --rerun
+  :native:gradle-plugin:check :native:gradle-plugin:validatePlugins
+  :native:gradle-plugin:javadoc :native:gradle-plugin:jar checkLicenses
+  checkMarkdown --continue`. Passed 286 tests. The 17 optional skips
+  cover published consumers and artifacts, release archives, MSI and
+  DMG. TestKit checked TCG policy on both targets, KVM selection under
+  `DENY`, rejection on ARM64 and a failed KVM worker exit. Repeated
+  the [offline Qodana scan](#qodana-161) with `--only-directory
+  native/gradle-plugin` including the working tree changes. It passed
+  with 19 weak warnings for unused declarations. Ran
+  `:build-logic:test --rerun checkMarkdown checkLicenses` with the
+  same offline settings. All 497 build-logic tests passed.
+- **Worker.** Ran `JOBS=4 native/guest-engine/build.sh "$reims" "$build"`
+  on the prepared source tree. The host lacked Python packaging tools
+  and Nettle headers. Extracted Ubuntu packages into the build directory
+  and relinked without that private search path. Checked the three
+  exports, dependencies and absence of RPATH and RUNPATH. Target
+  headers enabled TCG on both and KVM only on x86. Ran
+  `python3 -B -m unittest discover -s native/guest-engine -q` and repeated
+  for `native/guest-engine/probe/macos`. All 39 and 43 tests passed.
+  Ran `probe/run.sh`, `probe/package.sh` and `release/package.sh`.
+  The extracted archive passed both TCG boots, echo, shutdown, restart
+  and concurrent worker checks.
+- **TCG.** See the [Linux x64 fixture](#linux-x64-guest-elf-inspection)
+  and [ARM64 fixture](#linux-arm64-guest-builds) for build, test,
+  disk reuse and relocation results. Packaged `pc-tcg` and `arm-tcg`
+  sessions received `CANCEL` after `READY`, reported `FAILURE CANCELLED`
+  and exited 1. Fresh sessions reached `READY` and stopped with exit 0.
+  The new worker also passed `probe/linux/check-result.sh` under TCG
+  with the KVM-built x64 counter and the previous ARM64 counter.
+- **TCG, application recovery.** On both Ubuntu disks the initial
+  application jobs reached a local harness limit during host CPU
+  contention. SIGTERM cancelled the ARM64 coordinator during boot
+  and the x64 coordinator during transfer. Neither published a result.
+  Fresh `linux-arm64-cloud-build` and `linux-cloud-build` jobs on
+  those disks reached the Wrapper. Each compiled and ran a C program
+  and returned a matching receipt, report and target ELF. Both disk
+  chains passed `sha256sum -c SHA256SUMS`. Under load, ARM64 device
+  discovery took almost ten minutes and the guest logged journal
+  flush and Netplan failures. Neither prevented the offline build.
+- **KVM, Linux x64 guest.** Created a fresh cache with the pinned
+  Ubuntu Minimal image and the x64 tool archive from the ARM64
+  regression run. Both workers' agent JARs had the same SHA-256.
+  Used the [managed fixture](../native/guest-engine/probe/README.md#run-the-managed-counter)
+  with the default emulation policy `DENY`. Ran `./gradlew --offline
+  --configuration-cache :app:goldberryDoctor --targets=linux-x64
+  :app:goldberryBuildLinuxX64 -Pgoldberry.linux.accelerator=kvm`
+  with the local worker archive, digest, cache and tools. The doctor
+  reported access to `/dev/kvm`. The installer and build selected
+  `-accel kvm -cpu host`. Both kernels identified KVM. The guest
+  used two virtual CPUs and 8 GiB for the build. GCC 15.2.0 built
+  both libraries and GraalVM Community 25.4.4.1.1 built the counter.
+  All 13 tasks passed. The JVM and Native Image tests returned 41
+  and the packaged counter returned 1. The guest took 2m 2s.
+  The host invocation including provisioning took 5m 31s under load.
+- **KVM, collection and recovery.** Verified both receipts, workspace
+  removal, all three hashes in `linux-elf.txt` and the `$ORIGIN` RUNPATH
+  with `readelf -d`. Ran `probe/linux/check-result.sh "$app" "$smoke"
+  --kvm` on a moved copy in a compiler-free guest. The descriptor and
+  support library failure and recovery cases passed. Repeated the
+  hardware check with `/dev/kvm` unavailable. QEMU reported a KVM
+  initialization error and exited without a TCG boot. On another
+  `linux-kvm-cloud-build`, sent SIGTERM after the worker reported
+  Wrapper execution. The coordinator exited 143, the child exited
+  and neither `incoming` nor `result` remained. A new job on the same
+  disk compiled and ran a C program with the Wrapper. Verified the
+  x64 ELF header, job receipt, test output and `sha256sum -c SHA256SUMS`.
+- **Open.** Repeat on ARM64 hardware with the host-specific accelerator.
+  Neither the emulated ARM64 run nor Linux x64 KVM qualifies that path.
+
+### Linux ARM64 guest builds
+
+2026-12-19, Linux x64 working tree based on `64e92b69`, Ubuntu 26.04.1,
+Temurin 25.0.5.1, Gradle 9.9.3 and the packaged Reims 11.1.90 worker.
+[Decision](snapshot/adr/0825-linux-arm64-boots-a-pinned-kernel-and-uses-target-tools.md) ·
+[Recipe](../native/guest-engine/probe/README.md#build-the-counter-for-linux-arm64) ·
+[Progress](gradle-plugin-progress.md#managed-guest-builds)
+
+- Verified the Ubuntu Minimal ARM64 base and kernel from the 20261215
+  release and the GraalVM Community 25.4.4.1.1 archive against their
+  SHA-256 pins. Verified the Ubuntu release signature with `gpgv` and
+  the ARM64 package index digest. Staged 15 packages from that index.
+  Ran `probe/linux/arm64-tools.sh "$agent" "$cache" --offline` with
+  the ARM64 JDK. Repeated assembly produced an identical tar and the
+  extracted kernel matched the Ubuntu disk. A separate user-mode
+  rehearsal ran the target compiler, assembler, linker, zlib program,
+  Java and Native Image version checks.
+- Ran `probe/package.sh`, `release/package.sh` and
+  `probe/run.sh "$libs" "$libs" "$libs/virt.bin"` using the existing
+  shared libraries. Both architectures passed boot, serial echo,
+  concurrent workers, cancellation and shutdown. Agent tests rejected
+  mismatched targets and older ARM64 protocol greetings. Ran
+  `python3 -B -m unittest discover -s native/guest-engine -q` and repeated
+  for `native/guest-engine/probe/macos`. All 37 and 43 tests passed.
+  The updated `probe/linux/check-result.sh` passed with the previous
+  x64 counter in a clean VM.
+- An initial firmware boot stalled with the maximum CPU model. Cortex-A72
+  with GICv3 reached Ubuntu, but device discovery exceeded the guest's
+  90-second deadline. Direct kernel boot with a longer device timeout
+  mounted both boot partitions. Early cloud-init tried to grow the root
+  partition via an unresolved device path. Moved the resize after device
+  discovery. Stopped the two superseded installers. Neither published
+  a ready image.
+- Ran `GoldberryProbe linux-arm64-prepare "$cache" "$tools"` offline.
+  Cloud-init completed but the first readiness check failed. The worker
+  discarded the disk. Booted a minimal ARM64 kernel and BusyBox with
+  `linux-arm64-engine` and checked the six readiness bytes directly on
+  `/dev/vport0p1`. Switched the agent and installer to that character
+  device after checking the expected port name in sysfs. Repackaged the
+  worker and repeated preparation. Ubuntu 26.04.1 grew the filesystem,
+  reported glibc 2.43 and Native Image 25.0.4.1.1, compiled and ran the
+  zlib check, sent readiness and powered down. The recipe, kernel, base
+  and disk passed `sha256sum -c SHA256SUMS`.
+- Used an isolated Gradle home with the shared dependency cache read-only
+  and `./gradlew --offline --no-daemon --max-workers=2 -Pgoldberry.skipNative=true`.
+  Ran `:native:gradle-plugin:jar :native:weaver:jar :core:jar
+  :tooling:bom:generatePomFileForMavenPublication :native:gradle-plugin:validatePlugins`.
+  In the generated managed fixture, ran
+  `:app:goldberryDoctor --targets=linux-arm64` and a dry run of
+  `:app:goldberryBuildLinuxArm64` with the configuration cache. Only the
+  requested ARM64 tasks appeared. The doctor left the producer pending.
+- Ran `:native:gradle-plugin:test --rerun :native:gradle-plugin:check
+  :native:gradle-plugin:validatePlugins :native:gradle-plugin:javadoc
+  :build-logic:test --rerun checkLicenses checkMarkdown :example:run
+  -Pgoldberry.example.frames=3 -Dgoldberry.backend.videoDriver=dummy
+  -Dgoldberry.native.library=<local-linux-x64-library> --continue`.
+  The XML results counted 285 plugin and 497 build-logic tests passed.
+  The 17 skips cover published consumers and artifacts, release archives,
+  MSI and DMG. The Showcase painted three CPU frames. TestKit checked
+  the separate ARM64 cache, workspace, receipt and configuration reuse.
+  Keeping the existing x64 preparation task type exposed an up-to-date
+  skip because Gradle did not inherit `@UntrackedTask`. Restored it
+  on that type and reran the full plugin tests, checks, validation and
+  Javadoc with the same passing counts.
+- Repeated `:app:goldberryBuildLinuxX64 --offline --configuration-cache`
+  with the new worker, a fresh disk and the prior classifier fixture
+  and x64 executable. Both callback tests returned 41. The counter
+  returned 1. The receipt, moved counter in a clean VM and disk
+  checksums passed.
+- Compiled the fixture's `counter.c` and `support.c` with ARM64 cc1,
+  assembler and linker under `qemu-aarch64`. Ran `NativeCounter --test`
+  with the ARM64 GraalVM JVM under the same user-mode emulator. It
+  returned 41. Separately, ran `:app:goldberryBuildLinuxArm64 --offline
+  --configuration-cache` on the prepared disk. The host reused the
+  image. The ARM64 agent accepted the project, ran the offline Wrapper
+  and built both libraries. The JVM callback test returned 41.
+  GraalVM detected AArch64 GCC 15.2.0 and registered one FFM downcall
+  and one upcall. It built a 13,175,016-byte executable. The native
+  callback test returned 41 and the packaged application returned 1.
+  All 13 guest tasks passed. Only the prepare and build tasks ran on
+  the host. Checked both receipts, workspace cleanup, absence of host
+  C outputs and the three SHA-256 digests against `linux-elf.txt`.
+  `file` identified an AArch64 PIE with `/lib/ld-linux-aarch64.so.1`.
+  `readelf -d` confirmed the support library and `$ORIGIN` RUNPATH.
+- Used the pinned kernel, Ubuntu ARM64 BusyBox static 1.37.0-7ubuntu1
+  and the loader, libc and zlib from the same Minimal base. Ran
+  `probe/linux/check-result.sh` on a copy of the returned distribution.
+  The counter ran in a separate ARM64 VM without GraalVM or GCC.
+  Removing and restoring the descriptor and supporting library produced
+  the expected failures and recoveries. Rechecked the read-only image
+  chain and repeated the relocation check for both architectures.
+- The host reported 1 hour 4 minutes for the emulated build. The
+  guest reported an invalid duration because the RTC driver reset the
+  wall clock after Gradle started. Loaded `rtc-pl031` via the kernel
+  command line during early boot. On the next boot of the same disk,
+  the console confirmed clock initialization before the agent started.
+  Reused the compiled counter in a second copy of the fixture and
+  rebuilt both libraries. The 13 guest tasks took 4 minutes 11 seconds
+  and the host invocation completed in 7 minutes 26 seconds. Both
+  callback checks and the packaged smoke check passed again.
+
+**Open.** Hardware acceleration, other hosts and automatic cross-platform
+dependency staging need separate verification.
+
 ### Linux x64 guest ELF inspection
 
 2026-12-19, Linux x64 working tree based on `f0b452f7`, Ubuntu 26.04.1,

@@ -13,6 +13,7 @@ import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CancellationException;
@@ -65,34 +66,39 @@ record EngineChecks(List<String> launcher) {
         return session.run(engine, System.in, System.err);
     }
 
-    void installLinux(Path staging) throws IOException, InterruptedException {
-        try (var tool = startIn(staging, Duration.ofMinutes(1), false, "linux-disk")) {
+    void installLinux(Path staging, LinuxMachine machine) throws IOException, InterruptedException {
+        try (var tool = startIn(staging, Duration.ofMinutes(1), false, machine.command("disk"))) {
             tool.expectExit(0);
         }
-        try (var worker = startIn(staging, Duration.ofMinutes(15), false, "linux-install")) {
+        try (var worker = startIn(staging, Duration.ofMinutes(15), false, machine.command("install"))) {
             var reply = worker.process().getInputStream().readNBytes(6);
             worker.expectExit(0);
             if (!new String(reply, StandardCharsets.US_ASCII).equals("READY\n")) {
-                throw new IOException("Linux provisioning failed. See " + staging.resolve("console.log"));
+                throw new IOException("Linux provisioning failed. Readiness bytes [" + HexFormat.of().formatHex(reply)
+                        + "]. See " + staging.resolve("console.log"));
             }
         }
     }
 
-    void linuxJob(LinuxJob job, List<String> image) throws IOException, InterruptedException {
+    void linuxJob(LinuxJob job, LinuxMachine machine, List<String> image) throws IOException, InterruptedException {
+        if (!job.target().equals(machine.image.target())) {
+            throw new IllegalArgumentException("Linux machine does not match the job target");
+        }
         if (job.project()) {
             // Gradle owns redaction and persistence for application builds.
-            linuxJob(job, image, System.out);
+            linuxJob(job, machine, image, System.out);
         } else {
             try (var log = Files.newOutputStream(Path.of("gradle.log"), StandardOpenOption.CREATE_NEW)) {
-                linuxJob(job, image, log);
+                linuxJob(job, machine, image, log);
             }
         }
     }
 
-    private void linuxJob(LinuxJob job, List<String> image, OutputStream log) throws IOException, InterruptedException {
+    private void linuxJob(LinuxJob job, LinuxMachine machine, List<String> image, OutputStream log)
+            throws IOException, InterruptedException {
         var session = new BuildSession(UUID.randomUUID());
         var timeout = Duration.ofMinutes(job == LinuxJob.JVM ? 30 : 90);
-        var command = new ArrayList<>(List.of("linux-engine", session.boot().toString(),
+        var command = new ArrayList<>(List.of(machine.command("engine"), session.boot().toString(),
                 job == LinuxJob.JVM ? "JVM" : "NATIVE"));
         command.addAll(image);
         var incoming = Path.of("incoming");
@@ -101,7 +107,7 @@ record EngineChecks(List<String> launcher) {
             throw new IOException("Use a new Linux job directory");
         }
         var engine = builder(command.toArray(String[]::new)).redirectError(ProcessBuilder.Redirect.INHERIT);
-        try (session; var worker = guard(session.start(engine), timeout, "linux-engine")) {
+        try (session; var worker = guard(session.start(engine), timeout, command.getFirst())) {
             int status = session.exchange(worker.process(), job, Path.of("workspace"), incoming, log);
             worker.expectExit(0);
             if (status != 0) {
@@ -164,7 +170,7 @@ record EngineChecks(List<String> launcher) {
         var command = new ArrayList<>(launcher);
         command.addAll(List.of(argv));
         var builder = new ProcessBuilder(command);
-        if (argv[0].equals("linux-engine")) {
+        if (argv[0].equals(LinuxMachine.forCommand(argv[0]).command("engine"))) {
             // QEMU otherwise puts its writable snapshot in the host's /var/tmp.
             builder.environment().put("TMPDIR", Path.of("").toAbsolutePath().toString());
         }

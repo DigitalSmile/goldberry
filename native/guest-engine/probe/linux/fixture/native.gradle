@@ -16,6 +16,12 @@ goldberry.nativeLibraries {
                 }
                 entryFile.set('libcounter.so')
             }
+            if (managed) {
+                linuxArm64 {
+                    fromGuestTask(':app:installCounter')
+                    entryFile.set('libcounter.so')
+                }
+            }
         }
     }
 }
@@ -60,7 +66,7 @@ tasks.register('counterImage', Exec) {
     doFirst {
         assert guest.get() == 'true' && (managed || job.get() == 'linux-probe')
         assert System.getProperty('os.name') == 'Linux'
-        assert System.getProperty('os.arch') == 'amd64'
+        assert System.getProperty('os.arch') in ['amd64', 'aarch64']
         assert Runtime.version().feature() == 25
         commandLine "${System.getProperty('java.home')}/bin/native-image",
             '-Ob', '-march=compatibility', '--gc=serial', '--parallelism=2', '-J-Xmx3g',
@@ -85,6 +91,7 @@ tasks.register('guestNativeCheck', Exec) {
     dependsOn 'counterTest'
     commandLine new File(result, 'counter')
     doLast {
-        new File(result, 'report.txt').text = "${job.get()} linux-x64 :app:guestNativeCheck passed\n"
+        def target = System.getProperty('os.arch') == 'aarch64' ? 'linux-arm64' : 'linux-x64'
+        new File(result, 'report.txt').text = "${job.get()} $target :app:guestNativeCheck passed\n"
     }
 }

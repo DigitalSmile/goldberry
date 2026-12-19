@@ -8,28 +8,39 @@ import java.util.UUID;
 
 /// One Wrapper task and the application outputs it may return.
 public final class LinuxJob {
+    public static final String X64 = "linux-x64";
+    public static final String ARM64 = "linux-arm64";
     private static final String FIXTURE = "linux-probe";
-    public static final LinuxJob JVM = new LinuxJob(":app:guestCheck", FIXTURE, "app.jar", "goldberry-core.jar");
-    public static final LinuxJob NATIVE = new LinuxJob(":app:guestNativeCheck", FIXTURE,
+    public static final LinuxJob JVM = new LinuxJob(":app:guestCheck", FIXTURE, X64, "app.jar", "goldberry-core.jar");
+    public static final LinuxJob NATIVE = new LinuxJob(":app:guestNativeCheck", FIXTURE, X64,
             "counter", "libcounter.so", "libsupport.so", "goldberry-native-libraries.tsv");
 
     private final String task;
     private final String id;
+    private final String target;
     private final List<String> artifacts;
 
-    private LinuxJob(String task, String id, String... artifacts) {
+    private LinuxJob(String task, String id, String target, String... artifacts) {
         this.task = task;
         this.id = id;
+        this.target = target;
         this.artifacts = List.of(artifacts);
     }
 
     public static LinuxJob project(String task, String id) throws IOException {
+        return project(task, id, X64);
+    }
+
+    public static LinuxJob project(String task, String id, String target) throws IOException {
+        if (!X64.equals(target) && !ARM64.equals(target)) {
+            throw new IOException("Expected linux-x64 or linux-arm64");
+        }
         if (task.length() > 1024 || !task.matches("(?::[A-Za-z0-9_][A-Za-z0-9_.-]*+)++")) {
             throw new IOException("Expected an absolute Gradle task path");
         }
         try {
             if (UUID.fromString(id).toString().equals(id)) {
-                return new LinuxJob(task, id);
+                return new LinuxJob(task, id, target);
             }
         } catch (IllegalArgumentException invalid) {
             throw new IOException("Invalid guest job UUID", invalid);
@@ -49,6 +60,10 @@ public final class LinuxJob {
         return task;
     }
 
+    public String target() {
+        return target;
+    }
+
     public static LinuxJob forTask(String task) throws IOException {
         for (var job : List.of(JVM, NATIVE)) {
             if (job.task.equals(task)) {
@@ -59,7 +74,7 @@ public final class LinuxJob {
     }
 
     public String successReport() {
-        return id + " linux-x64 " + task + " passed\n";
+        return id + " " + target + " " + task + " passed\n";
     }
 
     void verifyResult(Path directory) throws IOException {

@@ -88,6 +88,13 @@ decisions.
   Each job gets separate logs and results. The [Linux x64 ELF checks](verification.md#linux-x64-guest-elf-inspection)
   validate staged libraries and returned distributions. The per-job
   `linux-elf.txt` lists dependencies, loader paths and version requirements.
+  [Linux ARM64](verification.md#linux-arm64-guest-builds) adds separate
+  preparation and custom build tasks on Linux x64. The worker checks
+  the guest architecture before transferring project files. The emulated
+  build produced an AArch64 executable that ran in a clean ARM64 VM.
+  [Linux guest accelerators](verification.md#linux-guest-accelerators)
+  are selected per target. Linux x64 guests can use KVM. Both Linux
+  targets default to TCG and require explicit permission for emulation.
   Other targets and aggregate execution remain open. The
   [VMApple check](verification.md#macos-first-boot-under-tcg) booted
   macOS 27.3 (26C62) under software emulation on Linux x64. The guest

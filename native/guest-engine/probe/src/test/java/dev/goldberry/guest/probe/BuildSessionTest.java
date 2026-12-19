@@ -1,5 +1,6 @@
 package dev.goldberry.guest.probe;
 
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
@@ -9,10 +10,12 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CancellationException;
 
 import dev.goldberry.guest.probe.agent.GuestAgent;
+import dev.goldberry.guest.probe.ffm.SharedEngine.Capability;
 import dev.goldberry.guest.probe.protocol.BuildSession;
 import dev.goldberry.guest.probe.protocol.LinuxJob;
 import dev.goldberry.guest.probe.workspace.Workspace;
@@ -52,7 +55,8 @@ final class BuildSessionTest {
             return;
         }
         try {
-            GuestAgent.execute(JOB, input, output, workspace);
+            var arch = args[1].equals("linux-arm64") ? "aarch64" : "amd64";
+            GuestAgent.execute(JOB, arch, input, output, workspace);
         } catch (IOException error) {
             if (!args[1].equals("invalid-output") || !error.getMessage().contains(args[2])) {
                 throw error;
@@ -72,26 +76,63 @@ final class BuildSessionTest {
         if (!Path.of("").toAbsolutePath().toString().equals(temporary)) {
             throw new AssertionError("Snapshots must use the job directory");
         }
-        var install = List.of(EngineWorker.installArguments(home));
-        if (!install.get(install.indexOf("-nic") + 1).equals("none")
+        var install = List.of(EngineWorker.installArguments(home, LinuxMachine.X64));
+        if (!install.get(install.indexOf("-nic") + 1).equals("none") || !install.contains("tcg,thread=multi")
                 || !install.contains("file=tools.tar,format=raw,if=virtio,readonly=on")
                 || !install.contains("file=seed.iso,format=raw,media=cdrom,readonly=on")
                 || !install.contains("virtserialport,chardev=agent,name=dev.goldberry.provision")) {
             throw new AssertionError("Unsafe Linux installation profile");
         }
         for (var job : List.of("JVM", "NATIVE")) {
-            var args = List.of(EngineWorker.linuxArguments(home, JOB.boot(), job, null));
+            var args = List.of(EngineWorker.linuxArguments(home, JOB.boot(), job, LinuxMachine.X64, null));
             if (!args.contains("virtio-serial-pci") || !args.get(args.indexOf("-nic") + 1).equals("none")
                     || !args.get(args.indexOf("-m") + 1).equals(job.equals("NATIVE") ? "8192" : "4096")
                     || !args.getLast().endsWith("goldberry.boot=" + JOB.boot())) {
                 throw new AssertionError("Unexpected Linux profile for " + job);
             }
-            var cloud = List.of(EngineWorker.linuxArguments(home, JOB.boot(), job, Path.of("a,b/disk.qcow2")));
-            if (!cloud.get(cloud.indexOf("-uuid") + 1).equals(JOB.boot().toString())
+            var cloud = List.of(EngineWorker.linuxArguments(home, JOB.boot(), job, LinuxMachine.X64, Path.of("a,b/disk.qcow2")));
+            if (!cloud.get(cloud.indexOf("-uuid") + 1).equals(JOB.boot().toString()) || !cloud.contains("tcg,thread=multi")
                     || !cloud.getLast().equals("file=a,,b/disk.qcow2,format=qcow2,if=virtio,snapshot=on")
                     || cloud.contains("-initrd") || cloud.contains("-kernel")) {
                 throw new AssertionError("Expected an isolated Linux disk for " + job);
             }
+        }
+        var kvm = LinuxMachine.forCommand("linux-kvm-prepare");
+        if (kvm != LinuxMachine.forCommand("linux-kvm-cloud-build") || !kvm.command("install").equals("linux-kvm-install")
+                || !kvm.command("engine").equals("linux-kvm-engine") || !kvm.image.target().equals(LinuxJob.X64)
+                || !kvm.required.equals(Set.of(Capability.X86_64))
+                || !temporary.equals(CHECKS.builder("linux-kvm-engine").environment().get("TMPDIR"))) {
+            throw new AssertionError("KVM must select the x64 engine and use the job directory");
+        }
+        for (var args : List.of(List.of(EngineWorker.installArguments(home, kvm)),
+                List.of(EngineWorker.linuxArguments(home, JOB.boot(), "NATIVE", kvm, Path.of("disk.qcow2"))))) {
+            if (!args.getFirst().equals("qemu-system-x86_64") || args.indexOf("-accel") != args.lastIndexOf("-accel")
+                    || !args.get(args.indexOf("-accel") + 1).equals("kvm") || !args.get(args.indexOf("-cpu") + 1).equals("host")
+                    || !args.contains("file:console.log") || !args.contains("stdio,id=agent,signal=off")) {
+                throw new AssertionError("KVM must run without emulation fallback and keep the agent port: " + args);
+            }
+        }
+        var armInstall = List.of(EngineWorker.installArguments(home, LinuxMachine.ARM64));
+        var arm = List.of(EngineWorker.linuxArguments(home, JOB.boot(), "NATIVE", LinuxMachine.ARM64,
+                Path.of("cache/key/disk.qcow2")));
+        for (var profile : List.of(armInstall, arm)) {
+            if (!profile.getFirst().equals("qemu-system-aarch64") || !profile.contains("virt,gic-version=3")
+                    || !profile.contains("cortex-a72")
+                    || !profile.contains("tcg,thread=multi") || !profile.get(profile.indexOf("-nic") + 1).equals("none")
+                    || !profile.contains("virtio-serial-pci") || !profile.contains("-kernel")) {
+                throw new AssertionError("Expected an offline ARM64 guest: " + profile);
+            }
+        }
+        var clean = List.of(EngineWorker.linuxArguments(home, JOB.boot(), "JVM", LinuxMachine.ARM64, null));
+        if (!clean.contains("Image") || !clean.contains("initramfs") || !clean.getLast().contains("console=ttyAMA0")
+                || clean.contains("-drive") || !arm.get(arm.indexOf("-append") + 1).contains("goldberry.boot=" + JOB.boot())
+                || !arm.get(arm.indexOf("-append") + 1).contains("modules_load=rtc-pl031")
+                || !armInstall.get(armInstall.indexOf("-append") + 1).contains("ds=nocloud")
+                || !armInstall.contains("../Image") || !armInstall.contains("file=seed.iso,format=raw,if=virtio,readonly=on")
+                || !arm.contains("cache/Image") || !arm.contains(JOB.boot().toString())
+                || !arm.contains("file=cache/key/disk.qcow2,format=qcow2,if=virtio,snapshot=on")
+                || !temporary.equals(CHECKS.builder("linux-arm64-engine").environment().get("TMPDIR"))) {
+            throw new AssertionError("Unexpected ARM64 kernel, seed or job snapshot");
         }
         try {
             LinuxJob.forTask(":app:guestNativeCheck --init-script untrusted");
@@ -165,6 +206,19 @@ final class BuildSessionTest {
                 echo test > reports/native.xml
                 """.formatted(project.id(), project.task());
         run(project, bundle, 0);
+        var arm = LinuxJob.project(project.task(), project.id(), "linux-arm64");
+        run(arm, bundle, 0);
+        refuse("wrong-target", bundle, JOB, arm, "target");
+        refuse("linux-arm64", bundle, JOB, project, "target");
+        refuse("no-init-script", bundle, JOB, arm, "target");
+        try {
+            LinuxJob.project(project.task(), project.id(), "linux-aarch64");
+            throw new AssertionError("Accepted a classifier as a Linux guest target");
+        } catch (IOException expected) {
+            // Only the canonical guest selectors belong on the wire.
+        }
+        rejectFixture("aarch64", "requires linux-x64");
+        rejectFixture("arm", "Unsupported Linux guest architecture");
         var automatic = LinuxJob.project(":goldberryPackageGuest", project.id());
         refuse("no-init-script", bundle, JOB, automatic, "guest agent");
         run(automatic, """
@@ -183,6 +237,29 @@ final class BuildSessionTest {
         rejectOutput(project, bundle + "echo forged > report.txt", "report.txt");
         rejectOutput(project, bundle + "ln -s ../reports/native.xml distribution/link", "Unsupported workspace link");
         rejectOutput(project, "mkdir actual && ln -s actual goldberry-guest-result", "Linked guest output");
+    }
+
+    private static void rejectFixture(String arch, String expected) throws Exception {
+        var bytes = new ByteArrayOutputStream();
+        new DataOutputStream(bytes).writeUTF(LinuxJob.JVM.task());
+        var input = new DataInputStream(new ByteArrayInputStream(bytes.toByteArray()));
+        var reply = new ByteArrayOutputStream();
+        try {
+            GuestAgent.execute(JOB, arch, input, new DataOutputStream(reply), Path.of("unused"));
+            throw new AssertionError("Ran an x64 fixture on " + arch);
+        } catch (IOException error) {
+            if (error.getMessage() == null || !error.getMessage().contains(expected)) {
+                throw error;
+            }
+        }
+        if (arch.equals("aarch64")) {
+            var greeting = new DataInputStream(new ByteArrayInputStream(reply.toByteArray())).readUTF();
+            if (!greeting.equals("GBA/3 linux-arm64 " + JOB.boot())) {
+                throw new AssertionError("Wrong Linux ARM64 greeting");
+            }
+        } else if (reply.size() != 0) {
+            throw new AssertionError("Unrecognized architecture announced readiness");
+        }
     }
 
     private static void rejectOutput(LinuxJob job, String script, String expected) throws Exception {
@@ -216,7 +293,7 @@ final class BuildSessionTest {
 
     private static void run(LinuxJob job, String body, int expected) throws Exception {
         var root = fixture(body, job);
-        try (var worker = CHECKS.start(root.toString(), "normal")) {
+        try (var worker = CHECKS.start(root.toString(), job.target())) {
             var log = new ByteArrayOutputStream();
             var incoming = root.resolve("incoming");
             int status = JOB.exchange(worker.process(), job, root.resolve("host"), incoming, log);
@@ -228,7 +305,7 @@ final class BuildSessionTest {
                 throw new AssertionError("Unexpected guest job result " + status + ": " + args);
             }
             if (status == 0 && !Files.readString(incoming.resolve("report.txt"))
-                    .equals(job.id() + " linux-x64 " + job.task() + " passed\n")) {
+                    .equals(job.id() + " " + job.target() + " " + job.task() + " passed\n")) {
                 throw new AssertionError("Result did not identify the selected task and job");
             }
         }

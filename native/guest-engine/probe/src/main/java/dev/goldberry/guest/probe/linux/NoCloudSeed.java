@@ -18,7 +18,7 @@ import java.lang.invoke.MethodHandle;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-/// Creates a private NoCloud CD for the offline Linux x64 probe using libarchive.
+/// Creates a private NoCloud ISO for an offline Linux guest using libarchive.
 public final class NoCloudSeed {
     private static final int MAX_USER_DATA = 1 << 20;
     static final String NETWORK = "version: 2\nethernets: {}\n";

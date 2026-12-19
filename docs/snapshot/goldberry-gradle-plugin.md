@@ -346,8 +346,28 @@ named("linux-arm64") {
 ```
 
 Use `execution` directly inside `goldberry` for a common policy. Target
-settings take precedence. The doctor reports when a plan requires emulation.
-A successful check says nothing about hardware acceleration or image readiness.
+settings take precedence. On a Linux x64 host, the default worker uses
+QEMU's Tiny Code Generator (TCG) for both Linux targets. Even an x64
+guest needs `ALLOW` with that backend.
+
+### Use KVM for a Linux x64 guest
+
+With a KVM-enabled worker and read and write access to `/dev/kvm`,
+select hardware acceleration for the x64 task. You can leave emulation
+at `DENY`. Use the same option for the doctor and the build.
+
+```sh
+./gradlew goldberryDoctor --targets=linux-x64 -Pgoldberry.linux.accelerator=kvm
+./gradlew goldberryBuildLinuxX64 -Pgoldberry.linux.accelerator=kvm
+```
+
+The doctor checks device access without booting a VM. The worker uses
+KVM for provisioning and each build. A missing device, an older worker
+or a failed KVM boot stops the operation, even if emulation is allowed.
+You can reuse the verified x64 image across backends. The job's
+`gradle.log` records the host, guest, selected backend and policy.
+Use `-Pgoldberry.linux.accelerator=tcg` to select emulation explicitly.
+The ARM64 task on this host always needs TCG.
 
 Omit `nativeLibraries` for apps without custom libraries. A library requires
 a variant for each selected guest unless `onlyOn` restricts it. Each variant
@@ -367,7 +387,8 @@ boots a disposable Ubuntu VM and runs your project's Wrapper offline.
 It runs `test` and packages a JVM application with `installDist` by
 default. Add `-Pgoldberry.guestNative=true` to package a GraalVM
 executable with `nativeDistribution`. Both modes return a directory
-and test reports. The worker uses CPU emulation, so opt in explicitly.
+and test reports. The example below opts into the default CPU emulation.
+You can also [use KVM](#use-kvm-for-a-linux-x64-guest).
 
 In the counter's Groovy or Kotlin application build, import
 `dev.goldberry.gradle.application.guest.model.EmulationPolicy` at the top
@@ -455,7 +476,7 @@ build never retries on the host.
 
 ### Check Linux library dependencies
 
-The managed Linux x64 build checks the staged application libraries
+Managed Linux builds check the staged application libraries
 before guest tests use them. After shutdown it checks the files in the
 returned distribution, including custom task outputs. Open
 `linux-elf.txt` next to `gradle.log` for the relative paths, SHA-256
@@ -471,8 +492,8 @@ subdirectory. Give each importer its own search path. The check uses
 RUNPATH when present and otherwise RPATH. Empty entries, absolute
 directories and paths outside the bundle fail the check.
 
-The Ubuntu 26.04 profile expects little-endian x86-64 ELF files and the
-glibc loader. It allows the system C and math libraries, libdl, pthread,
+The Ubuntu 26.04 profiles expect little-endian ELF64 files for the
+selected CPU and its glibc loader. They allow the system C and math libraries, libdl, pthread,
 realtime, resolver, libutil, libgcc_s, libstdc++ and zlib. Other direct
 dependencies must travel with the application. The optional Goldberry
 WebView sidecar lists extra desktop dependencies for you to verify on
@@ -522,6 +543,53 @@ two nonempty directories under `goldberry-guest-result` at the settings
 root. Put the runnable application under `distribution/` and test evidence
 under `reports/`. The `executable` path is relative to `distribution/`
 and defaults to the application name. Leave `report.txt` to the agent.
+
+## Build in a Linux ARM64 guest
+
+On Linux x64, run `goldberryBuildLinuxArm64` with a
+[custom guest task](#use-a-custom-guest-task) and an explicit offline
+workspace. For example, the [ARM64 counter](../../native/guest-engine/probe/README.md#build-the-counter-for-linux-arm64)
+uses the following settings with its `packageCounter` task. Import
+`dev.goldberry.gradle.application.guest.model.EmulationPolicy` in the
+application build.
+
+```kotlin
+goldberry {
+    targets { linuxArm64() }
+    execution {
+        emulation.set(EmulationPolicy.ALLOW)
+        workspaceInputs.addAll("gradlew", "gradle/wrapper", "settings.gradle", "app", "plugin.jar", "repo")
+        buildTask.set("packageCounter")
+        executable.set("counter")
+    }
+}
+```
+
+Use a Linux x64 worker archive with ARM64 guest support. Follow the
+[tool preparation steps](../../native/guest-engine/probe/README.md#build-the-counter-for-linux-arm64)
+to obtain a private cache containing `Image` and a trusted ARM64 compiler
+archive. In addition to the host worker path and checksum, set these
+properties in your private Gradle user home or pass them with `-P`.
+
+```properties
+goldberry.linuxArm64.cache=/path/to/ubuntu-arm64
+goldberry.linuxArm64.tools=/path/to/ubuntu-arm64/<digest>/toolchain.tar
+```
+
+Run `goldberryPrepareLinuxArm64` to prepare or reuse the disk.
+`goldberryBuildLinuxArm64` runs preparation as a dependency. You can
+point `goldberry.linuxArm64.image` at an existing prepared directory
+instead. Keep its kernel and backing image in the parent directory.
+Each invocation uses a disposable disk snapshot and a separate output
+directory under `build/goldberry/guests/linux-arm64/`.
+
+Declare library variants with `linuxArm64`. Use `linux-arm64` in the
+guest selector and `linux-aarch64` for published Goldberry classifiers.
+Include ARM64 dependencies in your offline workspace. Automatic Maven
+staging and `-Pgoldberry.guestNative=true` packaging are available
+only for Linux x64. For ARM64 your task owns compilation, tests and
+packaging. Review the [Linux library checks](#check-linux-library-dependencies)
+before distributing the result.
 
 ## Load a local native library
 

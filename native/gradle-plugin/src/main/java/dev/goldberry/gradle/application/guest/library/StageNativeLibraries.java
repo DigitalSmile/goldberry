@@ -170,7 +170,7 @@ public abstract class StageNativeLibraries extends DefaultTask {
                 Files.createDirectories(destination.getParent());
                 Files.copy(file.getValue(), destination);
             }
-            if (managedGuest && plan.target() == GuestTarget.LINUX_X64) {
+            if (managedGuest && (plan.target() == GuestTarget.LINUX_X64 || plan.target() == GuestTarget.LINUX_ARM64)) {
                 LinuxRuntime.checkLibraries(result, plan);
             }
             Files.writeString(result.resolve(DESCRIPTOR), descriptor, StandardOpenOption.CREATE_NEW);

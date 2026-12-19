@@ -12,7 +12,6 @@ import java.util.stream.Collectors;
 import dev.goldberry.guest.probe.ambrosia.Ambrosia;
 import dev.goldberry.guest.probe.ffm.SharedEngine;
 import dev.goldberry.guest.probe.ffm.SharedEngine.Capability;
-import dev.goldberry.guest.probe.linux.LinuxImage;
 import dev.goldberry.guest.probe.protocol.LinuxJob;
 
 /// Entry point for the packaged feasibility probe. Only the fixed guest
@@ -25,22 +24,25 @@ final class EngineWorker {
             throw new IllegalArgumentException("Select tcg or hvf.");
         }
         var command = args[0];
-        if (command.equals("linux-prepare") && args.length == 3) {
-            System.out.println(LinuxImage.prepare(Path.of(args[1]), Path.of(args[2]), packagedChecks()::installLinux));
+        var machine = LinuxMachine.forCommand(command);
+        var image = machine.image;
+        if (command.equals(machine.command("prepare")) && args.length == 3) {
+            var checks = packagedChecks();
+            System.out.println(image.prepare(Path.of(args[1]), Path.of(args[2]), dir -> checks.installLinux(dir, machine)));
             return;
         }
-        if (command.equals("linux-disk") && args.length == 1) {
+        if (command.equals(machine.command("disk")) && args.length == 1) {
             watchParent();
             var home = Path.of(System.getProperty("goldberry.engine.home"));
-            System.exit(SharedEngine.run(home, Set.of(Capability.IMAGE), LinuxImage.createDisk()));
+            System.exit(SharedEngine.run(home, Set.of(Capability.IMAGE), image.createDisk()));
             return;
         }
-        if (command.equals("linux-cloud-build")) {
+        if (command.equals(machine.command("cloud-build"))) {
             if (args.length != 4) {
-                throw new IllegalArgumentException("Expected linux-cloud-build <image-dir> <absolute-task-path> <job-uuid>.");
+                throw new IllegalArgumentException("Expected " + command + " <image-dir> <absolute-task-path> <job-uuid>.");
             }
-            var job = LinuxJob.project(args[2], args[3]);
-            packagedChecks().linuxJob(job, List.of(args[1]));
+            var job = LinuxJob.project(args[2], args[3], image.target());
+            packagedChecks().linuxJob(job, machine, List.of(args[1]));
             return;
         }
         if (command.equals("linux-job") || command.equals("linux-cloud-job")) {
@@ -49,18 +51,19 @@ final class EngineWorker {
                 throw new IllegalArgumentException("Expected linux-job or linux-cloud-job <image-dir>, then optional --native.");
             }
             var job = args.length == count ? LinuxJob.JVM : LinuxJob.NATIVE;
-            packagedChecks().linuxJob(job, count == 2 ? List.of(args[1]) : List.of());
+            packagedChecks().linuxJob(job, machine, count == 2 ? List.of(args[1]) : List.of());
             return;
         }
-        if (command.equals("linux-install") && args.length == 1
-                || command.equals("linux-engine") && (args.length == 3 || args.length == 4)) {
+        if (command.equals(machine.command("install")) && args.length == 1
+                || command.equals(machine.command("engine")) && (args.length == 3 || args.length == 4)) {
             watchParent();
             var home = Path.of(System.getProperty("goldberry.engine.home"));
-            var argv = args.length == 1 ? installArguments(home)
-                    : linuxArguments(home, UUID.fromString(args[1]), args[2],
-                            args.length == 4 ? LinuxImage.verifiedDisk(Path.of(args[3])) : null);
+            var argv = args.length == 1 ? installArguments(home, machine)
+                    : linuxArguments(home, UUID.fromString(args[1]), args[2], machine,
+                            args.length == 4 ? image.verifiedDisk(Path.of(args[3])) : null);
             Files.createFile(Path.of("console.log"));
-            System.exit(SharedEngine.run(home, required("pc-tcg"), argv));
+            System.err.println("Starting " + image.target() + " with -accel " + machine.accelerator + " -cpu " + machine.cpu);
+            System.exit(SharedEngine.run(home, machine.required, argv));
             return;
         }
         if (command.equals("session") && args.length == 3) {
@@ -145,35 +148,54 @@ final class EngineWorker {
         parent.onExit().thenRun(() -> Runtime.getRuntime().halt(1));
     }
 
-    private static List<String> linux(Path home, String memory, String port) {
-        return new ArrayList<>(List.of("qemu-system-x86_64", "-L", home.toString(), "-L", ".", "-machine", "pc",
-                "-accel", "tcg,thread=multi", "-cpu", "max", "-smp", "2",
+    private static List<String> linux(Path home, String memory, String port, LinuxMachine machine) {
+        var arm = machine == LinuxMachine.ARM64;
+        return new ArrayList<>(List.of(arm ? "qemu-system-aarch64" : "qemu-system-x86_64",
+                "-L", home.toString(), "-L", ".", "-machine", arm ? "virt,gic-version=3" : "pc",
+                "-accel", machine.accelerator, "-cpu", machine.cpu, "-smp", "2",
                 "-m", memory, "-no-reboot",
                 "-nodefaults", "-display", "none", "-nic", "none", "-serial", "file:console.log",
                 "-chardev", "stdio,id=agent,signal=off", "-device", "virtio-serial-pci",
                 "-device", "virtserialport,chardev=agent,name=dev.goldberry." + port));
     }
 
-    static String[] installArguments(Path home) {
-        var argv = linux(home, "4096", "provision");
-        argv.addAll(List.of("-smbios", "type=1,serial=ds=nocloud",
-                "-drive", "file=disk.qcow2,format=qcow2,if=virtio",
+    // TCG can take longer than systemd's default 90 seconds to enumerate the disks.
+    private static void armKernel(List<String> argv, Path cache, String extra) {
+        argv.addAll(List.of("-kernel", cache.resolve("Image").toString(), "-append",
+                "root=/dev/vda1 rootwait ro console=ttyAMA0 modules_load=rtc-pl031 systemd.default_device_timeout_sec=600s "
+                        + "systemd.default_timeout_start_sec=600s systemd.mask=systemd-networkd-wait-online.service " + extra));
+    }
+
+    static String[] installArguments(Path home, LinuxMachine machine) {
+        var argv = linux(home, "4096", "provision", machine);
+        if (machine == LinuxMachine.ARM64) {
+            armKernel(argv, Path.of(".."), "ds=nocloud");
+        } else {
+            argv.addAll(List.of("-smbios", "type=1,serial=ds=nocloud"));
+        }
+        argv.addAll(List.of("-drive", "file=disk.qcow2,format=qcow2,if=virtio",
                 "-drive", "file=tools.tar,format=raw,if=virtio,readonly=on",
-                "-drive", "file=seed.iso,format=raw,media=cdrom,readonly=on"));
+                "-drive", machine == LinuxMachine.ARM64 ? "file=seed.iso,format=raw,if=virtio,readonly=on"
+                        : "file=seed.iso,format=raw,media=cdrom,readonly=on"));
         return argv.toArray(String[]::new);
     }
 
-    static String[] linuxArguments(Path home, UUID boot, String profile, Path disk) {
+    static String[] linuxArguments(Path home, UUID boot, String profile, LinuxMachine machine, Path disk) {
         var memory = switch (profile) {
             case "JVM" -> "4096";
             case "NATIVE" -> "8192";
             default -> throw new IllegalArgumentException("Unknown Linux profile.");
         };
-        var argv = linux(home, memory, "agent");
+        var argv = linux(home, memory, "agent", machine);
         if (disk == null) {
-            argv.addAll(List.of("-kernel", "vmlinuz", "-initrd", "initramfs",
-                    "-append", "rootfstype=ramfs console=ttyS0 quiet panic=-1 goldberry.boot=" + boot));
+            var arm = machine == LinuxMachine.ARM64;
+            argv.addAll(List.of("-kernel", arm ? "Image" : "vmlinuz", "-initrd", "initramfs",
+                    "-append", "rootfstype=ramfs console=" + (arm ? "ttyAMA0" : "ttyS0")
+                            + " quiet panic=-1 goldberry.boot=" + boot));
         } else {
+            if (machine == LinuxMachine.ARM64) {
+                armKernel(argv, disk.getParent().getParent(), "goldberry.boot=" + boot);
+            }
             argv.addAll(List.of("-uuid", boot.toString(), "-drive",
                     "file=" + disk.toString().replace(",", ",,") + ",format=qcow2,if=virtio,snapshot=on"));
         }

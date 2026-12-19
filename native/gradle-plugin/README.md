@@ -60,11 +60,16 @@ offline. On Linux x64, [`goldberryBuildLinuxX64`](../../docs/snapshot/goldberry-
 prepares an Ubuntu disk, stages the plugin and Maven dependencies and
 uses the project's Wrapper offline. The default runs tests and packages
 the JVM application. Add `-Pgoldberry.guestNative=true` for Native Image.
+Both Linux targets use TCG and require `EmulationPolicy.ALLOW` by default.
+For x64 guests, [select KVM](../../docs/snapshot/goldberry-gradle-plugin.md#use-kvm-for-a-linux-x64-guest)
+with `-Pgoldberry.linux.accelerator=kvm` to keep emulation disabled.
 The task checks declared libraries before guest tests and inspects the
 returned files. See [Linux dependencies](../../docs/snapshot/goldberry-gradle-plugin.md#check-linux-library-dependencies)
 for the supported loader paths and the per-job `linux-elf.txt` report.
 The [managed counter](../guest-engine/probe/README.md#run-the-managed-counter)
 shows how to supply a custom guest task instead.
+On Linux x64, [`goldberryBuildLinuxArm64`](../../docs/snapshot/goldberry-gradle-plugin.md#build-in-a-linux-arm64-guest)
+uses a custom task and the ARM64 toolchain in a separate Ubuntu image.
 See [progress](../../docs/gradle-plugin-progress.md#managed-guest-builds).
 
 For a project that already uses GraalVM Native Build Tools, see

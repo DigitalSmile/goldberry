@@ -32,6 +32,9 @@ public abstract class GuestDoctor extends DefaultTask {
     public abstract Property<String> getHostClassifier();
 
     @Internal
+    abstract Property<LinuxBackend> getBackend();
+
+    @Internal
     public abstract DirectoryProperty getWorkspace();
 
     @Internal
@@ -52,6 +55,9 @@ public abstract class GuestDoctor extends DefaultTask {
                 profile.graalvmVersion());
         var task = getBuildTask().map(name -> GuestContext.task(plan.applicationProject(), name));
         log.lifecycle("  Project Wrapper: {} {}", plan.wrapper(), task.getOrElse(plan.compileTask()));
+        if (target == GuestTarget.LINUX_ARM64 && (!task.isPresent() || getBuildTask().get().equals(GuestPackage.TASK))) {
+            log.lifecycle("  Linux ARM64 requires a custom execution.buildTask and execution.workspaceInputs.");
+        }
         log.lifecycle("  Guest candidate: Native Build Tools {} on JDK 25.", NativeBuildTools.VERSION);
         GraalVmArchive.candidate(profile).ifPresentOrElse(
                 archive -> log.lifecycle("  Candidate archive: {} (expected SHA-256 {})",
@@ -76,7 +82,17 @@ public abstract class GuestDoctor extends DefaultTask {
             }
         }
         var host = GuestTarget.defaultForHost(getHostClassifier().get());
-        if (host.isEmpty()) {
+        if (getBackend().isPresent()) {
+            var backend = getBackend().get();
+            log.lifecycle("  Host: {}, planned backend: {} (policy {})", getHostClassifier().get(),
+                    backend.description, plan.emulation());
+            backend.blocker(getHostClassifier().get(), plan).ifPresent(reason -> log.lifecycle("  Blocked: {}", reason));
+            if (backend == LinuxBackend.X64_KVM) {
+                var device = Path.of("/dev/kvm");
+                log.lifecycle("  /dev/kvm: {}", Files.isReadable(device) && Files.isWritable(device)
+                        ? "accessible, boot unverified" : "missing or inaccessible");
+            }
+        } else if (host.isEmpty()) {
             log.lifecycle("  No managed runtime profile for this host.");
         } else {
             var required = target.requiresEmulationOn(host.get());
@@ -84,9 +100,6 @@ public abstract class GuestDoctor extends DefaultTask {
                     required ? "required" : "same architecture", plan.emulation());
             if (required && plan.emulation() == EmulationPolicy.DENY) {
                 log.lifecycle("  Cross-architecture build blocked. Set execution.emulation to EmulationPolicy.ALLOW.");
-            } else if (target == GuestTarget.LINUX_X64 && getBuildTask().isPresent()
-                    && plan.emulation() == EmulationPolicy.DENY) {
-                log.lifecycle("  The Linux x64 worker uses TCG. Set execution.emulation to EmulationPolicy.ALLOW.");
             }
         }
         var project = getApplicationDirectory().get().getAsFile().toPath();

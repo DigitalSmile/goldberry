@@ -1,5 +1,10 @@
 import dev.goldberry.gradle.application.guest.model.EmulationPolicy
 
+goldberry.targets {
+    linuxX64()
+    linuxArm64()
+}
+
 goldberry.execution {
     emulation.set(EmulationPolicy.ALLOW)
     workspaceInputs.addAll('gradlew', 'gradle/wrapper', 'settings.gradle', 'app', 'plugin.jar', 'repo')

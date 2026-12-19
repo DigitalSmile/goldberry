@@ -13,12 +13,12 @@ import java.util.Set;
 import java.util.TreeSet;
 
 import dev.goldberry.gradle.application.archive.ArchiveFiles;
+import dev.goldberry.gradle.application.guest.model.GuestTarget;
 
-/// Checks the managed Linux x64 layout without loading guest code or consulting the host loader.
+/// Checks a managed Linux layout without loading guest code or consulting the host loader.
 public final class LinuxRuntime {
-    private static final String LOADER = "/lib64/ld-linux-x86-64.so.2";
     private static final Path WEBVIEW = Path.of("goldberry-libs/core/libgoldberry-webview.so");
-    private static final Set<String> SYSTEM = Set.of("ld-linux-x86-64.so.2", "libc.so.6", "libm.so.6",
+    private static final Set<String> SYSTEM = Set.of("libc.so.6", "libm.so.6",
             "libdl.so.2", "libpthread.so.0", "librt.so.1", "libresolv.so.2", "libutil.so.1",
             "libgcc_s.so.1", "libstdc++.so.6", "libz.so.1");
     private static final Map<String, Version> BASELINE = Map.of("GLIBC", Version.parse("2.43"),
@@ -31,12 +31,17 @@ public final class LinuxRuntime {
         for (var variant : plan.libraries().values()) {
             entries.add(Path.of(variant.entryFile()));
         }
-        inspect(root, null, false, entries);
+        inspect(plan.target(), root, null, false, entries);
     }
 
     /// Returns the findings for a collected distribution. JVM and custom launches may use scripts.
     public static String inspect(Path root, Path launcher, boolean nativeImage) throws IOException {
-        return inspect(root, launcher, nativeImage, new HashSet<>());
+        return inspect(GuestTarget.LINUX_X64, root, launcher, nativeImage);
+    }
+
+    /// Checks a returned distribution against the requested architecture and system loader.
+    public static String inspect(GuestTarget target, Path root, Path launcher, boolean nativeImage) throws IOException {
+        return inspect(target, root, launcher, nativeImage, new HashSet<>());
     }
 
     private static Set<Path> inventory(Path root) throws IOException {
@@ -53,8 +58,15 @@ public final class LinuxRuntime {
         return files;
     }
 
-    private static String inspect(Path root, Path launcher, boolean nativeImage, Set<Path> required) throws IOException {
-        var report = new StringBuilder("linux-x64 ELF64 little-endian, Ubuntu 26.04\n"
+    private static String inspect(GuestTarget target, Path root, Path launcher, boolean nativeImage, Set<Path> required)
+            throws IOException {
+        var loader = switch (target) {
+            case LINUX_X64 -> "/lib64/ld-linux-x86-64.so.2";
+            case LINUX_ARM64 -> "/lib/ld-linux-aarch64.so.1";
+            default -> throw new IOException("Unsupported Linux target: " + target.id());
+        };
+        var loaderName = Path.of(loader).getFileName().toString();
+        var report = new StringBuilder(target.id() + " ELF64 little-endian, Ubuntu 26.04\n"
                 + "Checked numeric GLIBC, GLIBCXX and CXXABI requirements. Other versions, runtime loading "
                 + "and symbol availability remain unverified.\n");
         var libraries = new HashSet<Path>();
@@ -78,7 +90,7 @@ public final class LinuxRuntime {
                 }
                 continue;
             }
-            if (checkType(path, elf, path.equals(launcher))) {
+            if (checkType(target, loader, path, elf, path.equals(launcher))) {
                 libraries.add(path);
             }
             checkVersions(path, elf.versions());
@@ -106,7 +118,7 @@ public final class LinuxRuntime {
                 if (match.isPresent()) {
                     required.add(match.get());
                     report.append(match.get());
-                } else if (SYSTEM.contains(name)) {
+                } else if (SYSTEM.contains(name) || loaderName.equals(name)) {
                     report.append("system");
                 } else if (launcher != null && path.equals(WEBVIEW)) {
                     report.append("optional WebView system dependency (unverified)");
@@ -122,22 +134,24 @@ public final class LinuxRuntime {
         }
         required.removeAll(libraries);
         if (!required.isEmpty()) {
-            throw new IOException("Expected linux-x64 ELF shared libraries at " + required);
+            throw new IOException("Expected " + target.id() + " ELF shared libraries at " + required);
         }
         return report.toString();
     }
 
-    private static boolean checkType(Path path, ElfFile elf, boolean launcher) throws IOException {
-        if (elf.machine() != 62 || elf.type() != 2 && elf.type() != 3) {
-            throw new IOException("Expected linux-x64 ELF executable or shared object at " + path
+    private static boolean checkType(GuestTarget target, String loader, Path path, ElfFile elf, boolean launcher)
+            throws IOException {
+        int machine = target == GuestTarget.LINUX_X64 ? 62 : 183;
+        if (elf.machine() != machine || elf.type() != 2 && elf.type() != 3) {
+            throw new IOException("Expected " + target.id() + " ELF executable or shared object at " + path
                     + ", found machine " + elf.machine() + " and type " + elf.type());
         }
         boolean library = elf.type() == 3 && elf.interpreter() == null && !elf.pie();
         if (library && launcher) {
             throw new IOException("Linux launcher is a shared library: " + path);
         }
-        if (!library && !LOADER.equals(elf.interpreter())) {
-            throw new IOException("Expected Linux interpreter " + LOADER + " for " + path);
+        if (!library && !loader.equals(elf.interpreter())) {
+            throw new IOException("Expected Linux interpreter " + loader + " for " + path);
         }
         return library;
     }

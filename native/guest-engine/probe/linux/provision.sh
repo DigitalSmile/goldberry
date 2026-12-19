@@ -2,10 +2,15 @@
 # Runs once as cloud-init user data on the private Ubuntu Minimal disk.
 set -eu
 trap 'systemctl --no-block poweroff' EXIT
-test "$(uname -m)" = x86_64
+test "$(uname -m)" = @MACHINE@
 . /etc/os-release
 test "$ID:$VERSION_ID" = ubuntu:26.04
 getconf GNU_LIBC_VERSION
+if [ "$(uname -m)" = aarch64 ]; then
+    # Early cloud-init sees /dev/block/253:0 before udev has resolved the ARM disk.
+    growpart /dev/vda 1
+    resize2fs /dev/vda1
+fi
 systemctl mask --now ssh.socket ssh.service systemd-networkd-wait-online.service
 useradd -m -U -s /bin/sh build
 tar --skip-old-files -xf /dev/vdb -C /
@@ -16,11 +21,13 @@ cat > /usr/local/bin/goldberry-job <<'JOB'
 set -eu
 trap 'systemctl --no-block poweroff' EXIT
 cd /home/build
-boot=$(cat /sys/class/dmi/id/product_uuid)
-until test -c /dev/virtio-ports/dev.goldberry.agent; do sleep 1; done
+set --
+if [ "$(uname -m)" = x86_64 ]; then set -- "$(cat /sys/class/dmi/id/product_uuid)"; fi
+until test -c /dev/vport0p1; do sleep 1; done
+test "$(cat /sys/class/virtio-ports/vport0p1/name)" = dev.goldberry.agent
 runuser -u build -- env JAVA_HOME=/jdk PATH=/jdk/bin:/usr/bin:/bin LANG=C.UTF-8 \
     JAVA_TOOL_OPTIONS=-XX:TieredStopAtLevel=1 /jdk/bin/java -cp /agent.jar \
-    dev.goldberry.guest.probe.agent.GuestAgent "$boot" <>/dev/virtio-ports/dev.goldberry.agent >&0
+    dev.goldberry.guest.probe.agent.GuestAgent "$@" <>/dev/vport0p1 >&0
 JOB
 chmod 755 /usr/local/bin/goldberry-job
 cat > /etc/systemd/system/goldberry-job.service <<'UNIT'
@@ -48,4 +55,7 @@ runuser -u build -- sh -ec '
     rm check
 '
 sync
-printf 'READY\n' > /dev/virtio-ports/dev.goldberry.provision
+test -c /dev/vport0p1
+test "$(cat /sys/class/virtio-ports/vport0p1/name)" = dev.goldberry.provision
+printf 'READY\n' > /dev/vport0p1
+echo 'Linux toolchain verified and readiness sent'

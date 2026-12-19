@@ -22,11 +22,15 @@ final class LinuxSupervisorTest {
     private LinuxSupervisorTest() {}
 
     public static void main(String[] args) throws Exception {
-        if (!args[0].equals("linux-engine")) {
-            CHECKS.linuxJob(LinuxJob.project(":demo:check", UUID.randomUUID().toString()), List.of(args[0]));
+        if (!args[0].equals("linux-engine") && !args[0].equals("linux-kvm-engine")) {
+            CHECKS.linuxJob(LinuxJob.project(":demo:check", UUID.randomUUID().toString()),
+                    LinuxMachine.valueOf(args[1]), List.of(args[0]));
             return;
         }
         var phase = args[3];
+        if (phase.equals("running") != args[0].equals("linux-kvm-engine")) {
+            throw new AssertionError("Unexpected worker for " + phase);
+        }
         if (!phase.equals("booting")) {
             var out = new DataOutputStream(System.out);
             var in = new DataInputStream(System.in);
@@ -62,7 +66,8 @@ final class LinuxSupervisorTest {
     static void check() throws Exception {
         Files.createDirectory(Path.of("workspace"));
         for (var phase : List.of("booting", "running", "stopping")) {
-            var process = CHECKS.builder(phase).redirectErrorStream(true).start();
+            var machine = phase.equals("running") ? LinuxMachine.KVM : LinuxMachine.X64;
+            var process = CHECKS.builder(phase, machine.name()).redirectErrorStream(true).start();
             try (var supervisor = new EngineChecks.Worker(process, phase)) {
                 var reached = CompletableFuture.supplyAsync(() -> process.inputReader().lines().anyMatch(phase::equals),
                         Thread::startVirtualThread);

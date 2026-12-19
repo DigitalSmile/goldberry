@@ -20,16 +20,34 @@ import java.util.HexFormat;
 
 import javax.net.ssl.HttpsURLConnection;
 
-/// Owns the private Linux x64 image cache. A prepared disk depends on its
+/// Owns a private, architecture-specific Ubuntu image cache. A prepared disk depends on its
 /// read-only Ubuntu backing file. Jobs receive only a temporary snapshot.
-public final class LinuxImage {
-    private static final String RELEASE = "20261215";
-    private static final String BASE = "ubuntu-26.04-minimal-cloudimg-amd64.img";
-    private static final String SHA256 = "6276f470cea9c21de7398fddc0bc4fece670cded8b054792a797e5f80586fd2b";
-    private static final long SIZE = 403728896;
-    private static final String DISK = "disk.qcow2";
+public enum LinuxImage {
+    X64("linux-x64", "x86_64", "amd64", 403728896,
+            "6276f470cea9c21de7398fddc0bc4fece670cded8b054792a797e5f80586fd2b"),
+    ARM64("linux-arm64", "aarch64", "arm64", 388038656,
+            "a5c9c84c6b89a67016c83631a0007570cf47c8ad19c35721ec33c0b8a699a867");
 
-    private LinuxImage() {}
+    private static final String RELEASE = "20261215";
+    private static final String DISK = "disk.qcow2";
+    private static final String KERNEL_SHA256 = "3bd668ebdb4c934c86eaddb023e44502dab97ea4ed3d038386009e34bd5cbef5";
+    private final String target;
+    private final String machine;
+    private final String baseName;
+    private final long size;
+    private final String baseHash;
+
+    LinuxImage(String target, String machine, String architecture, long size, String baseHash) {
+        this.target = target;
+        this.machine = machine;
+        this.baseName = "ubuntu-26.04-minimal-cloudimg-" + architecture + ".img";
+        this.size = size;
+        this.baseHash = baseHash;
+    }
+
+    public String target() {
+        return target;
+    }
 
     /// Runs the isolated image tool and installer through the packaged launcher.
     @FunctionalInterface
@@ -39,26 +57,28 @@ public final class LinuxImage {
 
     /// Reuses verified local inputs without network access. Only a successful
     /// validation and clean shutdown may publish a directory under its key.
-    public static Path prepare(Path cache, Path payload, Installer installer) throws IOException, InterruptedException {
+    public Path prepare(Path cache, Path payload, Installer installer) throws IOException, InterruptedException {
         try (var script = LinuxImage.class.getResourceAsStream("provision.sh")) {
             if (script == null) {
-                throw new IOException("Use the Linux x64 worker with its provisioning recipe");
+                throw new IOException("Use the Linux worker with its provisioning recipe");
             }
             // A bare user-data script makes cloud-init wait for a network on this offline VM.
-            var userData = "#cloud-config\nusers: []\nssh_genkeytypes: [ed25519]\nruncmd:\n  - |\n"
-                    + new String(script.readAllBytes(), UTF_8).indent(4);
+            var userData = "#cloud-config\nusers: []\nssh_genkeytypes: [ed25519]\n"
+                    + (this == ARM64 ? "growpart: {mode: 'off'}\nresize_rootfs: false\n" : "") + "runcmd:\n  - |\n"
+                    + new String(script.readAllBytes(), UTF_8).replace("@MACHINE@", machine).indent(4);
             var root = Files.createDirectories(cache, PosixFilePermissions.asFileAttribute(
                     PosixFilePermissions.fromString("rwx------"))).toAbsolutePath();
             checkCache(root);
             try (var channel = FileChannel.open(root.resolve(".lock"), CREATE, WRITE, NOFOLLOW_LINKS);
                     var _ = channel.lock()) {
-                ensureBase(root.resolve(BASE), Boolean.parseBoolean(System.getenv("GOLDBERRY_OFFLINE")));
+                verifyKernel(root);
+                ensureBase(root.resolve(baseName), Boolean.parseBoolean(System.getenv("GOLDBERRY_OFFLINE")));
                 return provision(root, payload, userData, installer);
             }
         }
     }
 
-    static void ensureBase(Path base, boolean offline) throws IOException {
+    void ensureBase(Path base, boolean offline) throws IOException {
         if (!Files.exists(base, NOFOLLOW_LINKS)) {
             if (offline) {
                 throw new IOException("Missing cached Ubuntu image in --offline mode: " + base);
@@ -68,10 +88,11 @@ public final class LinuxImage {
         verifyBase(base);
     }
 
-    static Path provision(Path root, Path payload, String userData, Installer installer)
+    Path provision(Path root, Path payload, String userData, Installer installer)
             throws IOException, InterruptedException {
         var toolHash = digest(payload);
-        var identity = "linux-x64-v1\n" + SHA256 + "\n" + toolHash + "\n" + NoCloudSeed.NETWORK + userData;
+        var identity = target + "-v1\n" + baseHash + "\n" + toolHash + "\n"
+                + (this == ARM64 ? KERNEL_SHA256 + "\n" : "") + NoCloudSeed.NETWORK + userData;
         var key = HexFormat.of().formatHex(sha256().digest(identity.getBytes(UTF_8)));
         var ready = root.resolve(key);
         if (Files.exists(ready, NOFOLLOW_LINKS)) {
@@ -79,7 +100,7 @@ public final class LinuxImage {
             return ready;
         }
         var staging = Files.createTempDirectory(root, ".preparing-");
-        System.err.println("Preparing Linux x64. See " + staging.resolve("console.log"));
+        System.err.println("Preparing " + target + ". See " + staging.resolve("console.log"));
         var disk = staging.resolve(DISK);
         var tools = staging.resolve("tools.tar");
         var seed = staging.resolve("seed.iso");
@@ -111,13 +132,14 @@ public final class LinuxImage {
     }
 
     /// Validate both files of the backing chain before booting a disposable job.
-    public static Path verifiedDisk(Path directory) throws IOException {
+    public Path verifiedDisk(Path directory) throws IOException {
         var ready = directory.toAbsolutePath().normalize();
         if (ready.getParent() == null) {
             throw new IOException("Expected a prepared image directory");
         }
         checkCache(ready.getParent());
-        verifyBase(ready.getParent().resolve(BASE));
+        verifyKernel(ready.getParent());
+        verifyBase(ready.getParent().resolve(baseName));
         return checkDisk(ready);
     }
 
@@ -130,7 +152,7 @@ public final class LinuxImage {
         }
     }
 
-    private static Path checkDisk(Path ready) throws IOException {
+    private Path checkDisk(Path ready) throws IOException {
         var disk = ready.resolve(DISK);
         var sums = ready.resolve("SHA256SUMS");
         var key = ready.getFileName().toString();
@@ -143,12 +165,13 @@ public final class LinuxImage {
         return disk;
     }
 
-    private static String manifest(String key, Path disk) throws IOException {
-        return key + "  recipe\n" + SHA256 + "  ../" + BASE + "\n" + digest(disk) + "  " + DISK + "\n";
+    private String manifest(String key, Path disk) throws IOException {
+        return key + "  recipe\n" + baseHash + "  ../" + baseName + "\n"
+                + (this == ARM64 ? KERNEL_SHA256 + "  ../Image\n" : "") + digest(disk) + "  " + DISK + "\n";
     }
 
-    private static void download(Path base) throws IOException {
-        var uri = URI.create("https://cloud-images.ubuntu.com/minimal/releases/resolute/release-" + RELEASE + "/" + BASE);
+    private void download(Path base) throws IOException {
+        var uri = URI.create("https://cloud-images.ubuntu.com/minimal/releases/resolute/release-" + RELEASE + "/" + baseName);
         var connection = (HttpsURLConnection) uri.toURL().openConnection();
         connection.setInstanceFollowRedirects(false);
         connection.setConnectTimeout(30_000);
@@ -157,8 +180,8 @@ public final class LinuxImage {
         part.toFile().deleteOnExit();
         try {
             try (var in = connection.getInputStream(); var out = Files.newOutputStream(part)) {
-                if (connection.getResponseCode() != 200 || connection.getContentLengthLong() != SIZE
-                        || in.transferTo(out) != SIZE) {
+                if (connection.getResponseCode() != 200 || connection.getContentLengthLong() != size
+                        || in.transferTo(out) != size) {
                     throw new IOException("Unexpected Ubuntu download from " + uri);
                 }
             }
@@ -171,8 +194,14 @@ public final class LinuxImage {
         }
     }
 
-    private static void verifyBase(Path base) throws IOException {
-        if (Files.size(base) != SIZE || !SHA256.equals(digest(base))) {
+    private void verifyKernel(Path root) throws IOException {
+        if (this == ARM64 && !KERNEL_SHA256.equals(digest(root.resolve("Image")))) {
+            throw new IOException("Linux ARM64 kernel does not match the pinned SHA-256");
+        }
+    }
+
+    private void verifyBase(Path base) throws IOException {
+        if (Files.size(base) != size || !baseHash.equals(digest(base))) {
             throw new IOException("Ubuntu image does not match the pinned SHA-256: " + base);
         }
     }
@@ -196,8 +225,8 @@ public final class LinuxImage {
     }
 
     /// Fixed relative backing name keeps the cache relocatable as a unit.
-    public static String[] createDisk() throws IOException {
+    public String[] createDisk() throws IOException {
         Files.createFile(Path.of(DISK));
-        return new String[]{"qemu-img", "create", "-q", "-f", "qcow2", "-F", "qcow2", "-b", "../" + BASE, DISK, "16G"};
+        return new String[]{"qemu-img", "create", "-q", "-f", "qcow2", "-F", "qcow2", "-b", "../" + baseName, DISK, "16G"};
     }
 }

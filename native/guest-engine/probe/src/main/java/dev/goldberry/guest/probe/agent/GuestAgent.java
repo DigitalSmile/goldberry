@@ -27,8 +27,8 @@ public final class GuestAgent {
     private GuestAgent() {}
 
     public static void main(String[] args) throws IOException, InterruptedException {
-        if (!System.getProperty("os.name").equals("Linux") || !System.getProperty("os.arch").equals("amd64")) {
-            throw new IOException("Expected a Linux x64 guest");
+        if (!System.getProperty("os.name").equals("Linux")) {
+            throw new IOException("Expected a Linux guest");
         }
         var prefix = "goldberry.boot=";
         var boot = args.length == 1 ? args[0] : Arrays.stream(Files.readString(Path.of("/proc/cmdline")).strip().split(" "))
@@ -40,7 +40,7 @@ public final class GuestAgent {
         var input = new DataInputStream(new BufferedInputStream(port));
         var output = new DataOutputStream(new BufferedOutputStream(new FileOutputStream(FileDescriptor.out)));
         try {
-            execute(new BuildSession(UUID.fromString(boot)), input, output, Path.of("workspace"));
+            execute(new BuildSession(UUID.fromString(boot)), System.getProperty("os.arch"), input, output, Path.of("workspace"));
         } catch (CancellationException cancelled) {
             System.err.println(cancelled.getMessage());
         }
@@ -48,17 +48,25 @@ public final class GuestAgent {
 
     /// Run one task in a new guest workspace. No command text from
     /// the coordinator is passed to a shell.
-    public static void execute(BuildSession session, DataInputStream in, DataOutputStream out, Path root)
+    public static void execute(BuildSession session, String arch, DataInputStream in, DataOutputStream out, Path root)
             throws IOException, InterruptedException {
-        out.writeUTF(session.greeting());
+        var target = switch (arch) {
+            case "amd64" -> LinuxJob.X64;
+            case "aarch64" -> LinuxJob.ARM64;
+            default -> throw new IOException("Unsupported Linux guest architecture: " + arch);
+        };
+        out.writeUTF(session.greeting(target));
         out.flush();
         var request = in.readUTF();
         LinuxJob job;
         if (request.equals("PROJECT")) {
             var id = in.readUTF();
-            job = LinuxJob.project(in.readUTF(), id);
+            job = LinuxJob.project(in.readUTF(), id, target);
         } else {
             job = LinuxJob.forTask(request);
+            if (!target.equals(job.target())) {
+                throw new IOException("The fixed Linux fixture requires " + job.target());
+            }
         }
         Workspace.receive(root, in);
         var result = root.toRealPath().resolve(job.project() ? "goldberry-guest-result" : "app/build/guest-result");

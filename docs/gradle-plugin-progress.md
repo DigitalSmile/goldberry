@@ -10,6 +10,35 @@ covers the Linux static link, Windows cache isolation and local consumers.
 
 ## Managed guest builds
 
+### 2026-12-19 · Linux guest accelerators
+
+- [x] **P5-02, backend selection.** Report the backend for both Linux
+  tasks. Enforce the emulation policy on same-architecture builds.
+  Give Linux x64 KVM its own install, build and clean-runtime commands.
+- [x] **P5-02, Linux x64 KVM.** Provision Ubuntu, compile the counter
+  and its libraries, collect the results, verify clean relocation,
+  cancel a job and reuse the disk for a fresh build.
+- [x] **P5-02, TCG on Linux x64.** Exercise cancellation, recovery
+  and clean relocation for both Linux x64 and Linux ARM64 guests.
+- [ ] Qualify ARM64 hardware acceleration on a matching host.
+  [Guide](snapshot/goldberry-gradle-plugin.md#use-kvm-for-a-linux-x64-guest) ·
+  [Decision](snapshot/adr/0826-linux-guest-builds-select-one-accelerator.md) ·
+  [Verification](verification.md#linux-guest-accelerators)
+
+### 2026-12-19 · Linux ARM64 guest builds
+
+- [x] **P4-05, P5-01.** Add separate ARM64 preparation and custom build
+  tasks. Stage the Ubuntu ARM64 kernel and compiler packages independently
+  of the host compiler. Bind the worker greeting, receipt and ELF checks
+  to the requested target. Build the Native Image counter from source,
+  exercise both callbacks and relocate the result to a compiler-free
+  ARM64 guest under TCG.
+- [ ] Automatic dependency staging needs target-specific artifact
+  resolution for cross-builds.
+  [Guide](snapshot/goldberry-gradle-plugin.md#build-in-a-linux-arm64-guest) ·
+  [Decision](snapshot/adr/0825-linux-arm64-boots-a-pinned-kernel-and-uses-target-tools.md) ·
+  [Verification](verification.md#linux-arm64-guest-builds)
+
 ### 2026-12-19 · Linux x64 runtime inspection
 
 - [x] **P0-09 and P4-05, Linux x64.** Read ELF64 program headers in Java.

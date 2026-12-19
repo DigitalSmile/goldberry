@@ -11,6 +11,8 @@ QEMU's Tiny Code Generator (TCG) emulates the guest CPU in software.
 On Apple Silicon, [Hypervisor.framework (HVF)](https://developer.apple.com/documentation/hypervisor)
 can run an ARM guest on the host CPU with hardware virtualization.
 The [packaged check](#run-the-packaged-worker) selects just one of these.
+For Linux x64 hardware virtualization, use the [managed counter](#run-the-managed-counter)
+with KVM on an x64 host.
 
 ## Development checks
 
@@ -379,6 +381,63 @@ cp /usr/share/qemu/linuxboot.bin /usr/share/qemu/linuxboot_dma.bin "$job/smoke/"
 cp -R "$result/distribution" "$job/smoke/result"
 native/guest-engine/probe/linux/check-result.sh "$app" "$job/smoke"
 ```
+
+For a separate Linux x64 hardware run, check read and write access to
+`/dev/kvm`. Use a fresh image cache with `linux-kvm-prepare` to exercise
+installation. Add `-Pgoldberry.linux.accelerator=kvm` to the managed build
+and append `--kvm` to the relocation check. The worker selects
+`linux-kvm-cloud-build` and requests only `-accel kvm -cpu host`. Inspect
+`gradle.log` for the launch and verify the guest reports and relocated
+counter. Repeat with a fresh job to check disk reuse. Keep TCG results
+separate even when the two runs use the same verified disk.
+
+## Build the counter for Linux ARM64
+
+Use the [managed counter](#run-the-managed-counter) on Linux x64. Build
+the plugin and fixture artifacts, package the current worker and set
+`app`, `archive` and `digest` as above. The worker and the agent JAR
+must come from the same build. The host needs Bash, curl, GNU coreutils,
+tar, dpkg-deb, zstd, flock, libarchive and JDK 25. Keep the Wrapper
+distribution in the Gradle user home used to prepare the tools.
+
+Download the [Linux AArch64 GraalVM Community archive](https://github.com/graalvm/graalvm-ce-builds/releases/download/graal-25.4.4.1.1/graalvm-community-jdk-25i4-25.0.4.1.1_linux-aarch64_bin.tar.gz).
+Check its SHA-256 against
+`e5f5e2f59643cf96765c741dc00b206f86c69c8c1bf843fe26050c871e0e2dbc`
+before unpacking it. Set `armGraal` to its absolute installation path.
+The builder copies this JDK without running any ARM64 programs on the
+host. Keep the host's `JAVA_HOME` set to its own JDK 25.
+
+```sh
+probe=native/guest-engine/probe
+cache="$PWD/build/guest-engine/ubuntu-arm64"
+tools=$(JAVA_HOME="$armGraal" "$probe/linux/arm64-tools.sh" "$app/lib/app/agent.jar" "$cache")
+job=$(mktemp -d "$PWD/build/guest-engine/managed-arm64.XXXXXXXX")
+"$probe/linux/fixture.sh" "$job/project" --managed
+(cd "$job/project" && ./gradlew --configuration-cache \
+    -Pgoldberry.guestEngine.archive="$archive" -Pgoldberry.guestEngine.sha256="$digest" \
+    -Pgoldberry.linuxArm64.cache="$cache" -Pgoldberry.linuxArm64.tools="$tools" \
+    :app:goldberryBuildLinuxArm64)
+```
+
+The [tool builder](linux/arm64-tools.sh) verifies the pinned Ubuntu
+26.04 ARM64 packages and kernel before extracting them into the private
+cache. It writes the uncompressed kernel to `Image` and prints the
+content-addressed tool archive path. The worker verifies the matching
+[Ubuntu Minimal base](https://cloud-images.ubuntu.com/minimal/releases/resolute/release-20261215/)
+and prepares the disk with NoCloud. No host packages are installed.
+For offline use, keep the downloaded packages, `Image` and
+`ubuntu-26.04-minimal-cloudimg-arm64.img` in that directory. Pass
+`--offline` separately to the builder and Gradle.
+
+The guest runs `:app:packageCounter` from the project's Wrapper. Check
+the `linux-arm64` receipt and the `linux-elf.txt` report in the printed
+job directory. To run the [relocation check](linux/check-result.sh),
+copy the returned `distribution` to `$job/smoke/result` and the cached
+`Image` to `$job/smoke/Image`. Supply the target's static `busybox`,
+`ld-linux-aarch64.so.1`, `libc.so.6` and `libz.so.1` as regular files
+in `$job/smoke/runtime`. Use verified Ubuntu ARM64 files. Run
+`"$probe/linux/check-result.sh" "$app" "$job/smoke"` on the Linux x64
+host. The descriptor selects the guest architecture.
 
 ## Boot Ambrosia
 

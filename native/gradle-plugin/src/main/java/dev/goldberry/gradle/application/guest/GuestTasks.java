@@ -3,7 +3,6 @@ package dev.goldberry.gradle.application.guest;
 import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.function.Function;
-import java.util.stream.Stream;
 
 import org.gradle.api.Action;
 import org.gradle.api.GradleException;
@@ -35,7 +34,6 @@ public final class GuestTasks {
         var path = project.getPath();
         var directory = project.getLayout().getProjectDirectory();
         var root = project.getLayout().getSettingsDirectory();
-        var linux = GuestTarget.LINUX_X64;
         Function<GuestTarget, Provider<GuestPlan>> plan = target -> {
             var libraries = extension.getNativeLibraries().plan(target, directory);
             return providers.provider(() -> {
@@ -48,25 +46,13 @@ public final class GuestTasks {
                 return new GuestPlan(GuestPlan.SCHEMA_VERSION, path, profile, emulation.get(), libraries.get());
             });
         };
-        var execution = providers.provider(() -> targets.execution(linux));
-        var buildTask = execution.flatMap(GuestExecution::getBuildTask).orElse(common.getBuildTask())
-                .orElse(GuestPackage.TASK);
-        var automatic = buildTask.map(GuestPackage.TASK::equals);
-        var nativeImage = providers.gradleProperty("goldberry.guestNative").map(value -> switch (value) {
-            case "true" -> true;
-            case "false" -> false;
-            default -> throw new GradleException("Set goldberry.guestNative to true or false.");
-        }).orElse(false);
-        var smoke = common.getSmokeArgs().zip(execution.flatMap(GuestExecution::getSmokeArgs).orElse(List.of()),
-                (base, additional) -> Stream.concat(base.stream(), additional.stream()).toList());
-        var app = project.getExtensions().getByType(JavaApplication.class);
-        var executable = execution.flatMap(GuestExecution::getExecutable).orElse(common.getExecutable())
-                .orElse(providers.provider(() -> automatic.get() && !nativeImage.get()
-                        ? app.getExecutableDir() + "/" + app.getApplicationName() : app.getApplicationName()));
         if (providers.gradleProperty("goldberry.guest").isPresent()
                 || providers.gradleProperty("goldberry.guestContext").isPresent()) {
-            return GuestContext.configure(project, extension, plan.apply(linux), buildTask, executable,
-                    nativeImage, host.get());
+            var target = GuestTarget.defaultForHost(host.get()).filter(GuestTasks::linux)
+                    .orElseThrow(() -> new GradleException("Expected a Linux Goldberry guest context."));
+            var execution = execution(project, extension, target);
+            return GuestContext.configure(project, extension, plan.apply(target), execution.buildTask(),
+                    execution.executable(), execution.nativeImage());
         }
         var tasks = project.getTasks();
         tasks.register(DOCTOR, GuestMatrix.class, task -> {
@@ -95,46 +81,121 @@ public final class GuestTasks {
             task.setDescription("Installs and verifies the managed guest engine for the current host.");
             engine.execute(task);
         });
-        var linuxPlan = plan.apply(linux);
+        for (var target : GuestTarget.values()) {
+            var selected = plan.apply(target);
+            var doctor = tasks.register(DOCTOR + target.taskSuffix(), GuestDoctor.class, task -> {
+                task.setGroup("verification");
+                task.setDescription("Checks the managed guest plan for " + target.id() + ".");
+                task.getHostClassifier().set(host);
+                task.getWorkspace().set(root);
+                task.getApplicationDirectory().set(directory);
+                if (target == GuestTarget.MACOS_ARM64) {
+                    task.getMacosImage().set(providers.gradleProperty(MacosImage.PROPERTY));
+                }
+                task.getPlan().set(selected);
+            });
+            if (linux(target)) {
+                var execution = execution(project, extension, target);
+                var backend = providers.gradleProperty(PrepareLinuxGuest.properties(target) + ".accelerator")
+                        .orElse("tcg").map(value -> LinuxBackend.select(target, value));
+                doctor.configure(task -> {
+                    task.getBuildTask().set(execution.buildTask());
+                    task.getBackend().set(backend);
+                });
+                registerLinux(project, extension, target, selected, execution, engine, backend);
+            }
+        }
+        return false;
+    }
+
+    private static boolean linux(GuestTarget target) {
+        return target == GuestTarget.LINUX_X64 || target == GuestTarget.LINUX_ARM64;
+    }
+
+    private record Execution(Provider<GuestExecution> options, Provider<String> buildTask, Provider<String> executable,
+            Provider<Boolean> nativeImage) {}
+
+    private static Execution execution(Project project, GoldberryWeaveExtension extension, GuestTarget target) {
+        var providers = project.getProviders();
+        var common = extension.getExecution();
+        var targets = extension.getGuestTargets();
+        var options = providers.provider(() -> targets.execution(target));
+        var custom = options.flatMap(GuestExecution::getBuildTask).orElse(common.getBuildTask());
+        var task = target == GuestTarget.LINUX_X64 ? custom.orElse(GuestPackage.TASK) : custom;
+        var nativeImage = providers.gradleProperty("goldberry.guestNative").map(value -> switch (value) {
+            case "true" -> true;
+            case "false" -> false;
+            default -> throw new GradleException("Set goldberry.guestNative to true or false.");
+        }).orElse(false);
+        var app = project.getExtensions().getByType(JavaApplication.class);
+        var executable = options.flatMap(GuestExecution::getExecutable).orElse(common.getExecutable())
+                .orElse(providers.provider(() -> GuestPackage.TASK.equals(task.getOrNull()) && !nativeImage.get()
+                        ? app.getExecutableDir() + "/" + app.getApplicationName() : app.getApplicationName()));
+        return new Execution(options, task, executable, nativeImage);
+    }
+
+    private static void registerLinux(Project project, GoldberryWeaveExtension extension, GuestTarget target,
+            Provider<GuestPlan> plan, Execution execution, Action<GuestEngineTask> engine, Provider<LinuxBackend> backend) {
+        var tasks = project.getTasks();
+        var providers = project.getProviders();
+        var common = extension.getExecution();
+        var options = execution.options();
         var gradle = project.getGradle();
         var home = gradle.getGradleUserHomeDir();
         var layout = project.getLayout();
+        var root = layout.getSettingsDirectory();
+        var properties = PrepareLinuxGuest.properties(target);
+        var output = "goldberry/guests/" + target.id();
         var lease = gradle.getSharedServices().registerIfAbsent("goldberryLinuxGuest",
                 LinuxGuestBuild.Lease.class, spec -> spec.getMaxParallelUsages().set(1));
-        var prepare = tasks.register("goldberryPrepareLinuxX64", PrepareLinuxX64.class, task -> {
+        var type = target == GuestTarget.LINUX_X64 ? PrepareLinuxX64.class : PrepareLinuxGuest.class;
+        var prepare = tasks.register("goldberryPrepare" + target.taskSuffix(), type, task -> {
             task.setGroup("build");
-            task.setDescription("Prepares or reuses a verified Linux x64 guest image.");
+            task.setDescription("Prepares or reuses a verified " + target.id() + " guest image.");
             engine.execute(task);
-            task.getPlan().set(linuxPlan);
+            task.getPlan().set(plan);
+            task.getBackend().set(backend);
             task.getRootDirectory().set(root);
             task.getGradleUserHome().fileValue(home);
-            task.getImageCache().set(root.dir(providers.gradleProperty("goldberry.linux.cache")
-                    .orElse(home.toPath().resolve("caches/goldberry/images/linux-x64").toString())));
-            task.getGraalvmHome().set(root.dir(providers.gradleProperty("goldberry.linux.graalvmHome"))
-                    .orElse(extension.getGraalvmHome())
-                    .orElse(root.dir(providers.environmentVariable("GRAALVM_HOME").orElse(providers.systemProperty("java.home")))));
-            task.getToolsArchive().set(root.file(providers.gradleProperty("goldberry.linux.tools")));
-            task.getImage().set(root.dir(providers.gradleProperty("goldberry.linux.image")));
-            task.getPreparedImage().set(layout.getBuildDirectory().file("goldberry/guests/linux-x64.image"));
+            task.getImageCache().set(root.dir(providers.gradleProperty(properties + ".cache")
+                    .orElse(home.toPath().resolve("caches/goldberry/images/" + target.id()).toString())));
+            if (target == GuestTarget.LINUX_X64) {
+                var java = providers.environmentVariable("GRAALVM_HOME").orElse(providers.systemProperty("java.home"));
+                task.getGraalvmHome().set(root.dir(providers.gradleProperty(properties + ".graalvmHome"))
+                        .orElse(extension.getGraalvmHome()).orElse(root.dir(java)));
+            }
+            task.getToolsArchive().set(root.file(providers.gradleProperty(properties + ".tools")));
+            task.getImage().set(root.dir(providers.gradleProperty(properties + ".image")));
+            task.getPreparedImage().set(layout.getBuildDirectory().file(output + ".image"));
             task.usesService(lease);
         });
-        tasks.register("goldberryBuildLinuxX64", LinuxGuestBuild.class, task -> {
+        tasks.register("goldberryBuild" + target.taskSuffix(), LinuxGuestBuild.class, task -> {
             task.setGroup("build");
-            task.setDescription("Builds and tests the application in a prepared Linux x64 guest.");
+            task.setDescription("Builds and tests the application in a prepared " + target.id() + " guest.");
             engine.execute(task);
-            task.getPlan().set(linuxPlan);
-            task.getBuildTask().set(buildTask);
-            task.getExecutable().set(executable);
-            task.getNativeImage().set(nativeImage);
-            task.getSmokeArgs().set(smoke);
-            task.getRepository().set(GuestRepository.files(project, linuxPlan, automatic));
-            task.getApplicationDirectory().set(directory);
+            task.getPlan().set(plan);
+            task.getBackend().set(backend);
+            task.getBuildTask().set(execution.buildTask());
+            task.getExecutable().set(execution.executable());
+            task.getNativeImage().set(execution.nativeImage());
+            task.getSmokeArgs().set(common.getSmokeArgs());
+            task.getSmokeArgs().addAll(options.flatMap(GuestExecution::getSmokeArgs).orElse(List.of()));
+            task.getApplicationDirectory().set(layout.getProjectDirectory());
             task.getRootDirectory().set(root);
-            task.getJobs().set(project.getLayout().getBuildDirectory().dir("goldberry/guests/linux-x64"));
+            task.getJobs().set(layout.getBuildDirectory().dir(output));
             task.getWorkspaceInputs().set(common.getWorkspaceInputs());
-            task.getWorkspaceInputs().addAll(execution.flatMap(GuestExecution::getWorkspaceInputs).orElse(List.of()));
-            task.dependsOn(prepare);
-            task.getImage().set(root.dir(providers.fileContents(prepare.flatMap(PrepareLinuxX64::getPreparedImage))
+            task.getWorkspaceInputs().addAll(options.flatMap(GuestExecution::getWorkspaceInputs).orElse(List.of()));
+            if (target == GuestTarget.LINUX_X64) {
+                var automatic = execution.buildTask().map(GuestPackage.TASK::equals);
+                task.getRepository().set(GuestRepository.files(project, plan, automatic));
+                task.dependsOn(prepare);
+            } else {
+                task.dependsOn((Callable<Object>) () -> {
+                    task.requireCustomBuild();
+                    return prepare;
+                });
+            }
+            task.getImage().set(root.dir(providers.fileContents(prepare.flatMap(PrepareLinuxGuest::getPreparedImage))
                     .getAsText()));
             for (var child : project.getRootProject().getAllprojects()) {
                 task.getBuildDirectories().add(child.getLayout().getBuildDirectory().getAsFile());
@@ -142,23 +203,6 @@ public final class GuestTasks {
             }
             task.usesService(lease);
         });
-        for (var target : GuestTarget.values()) {
-            tasks.register(DOCTOR + target.taskSuffix(), GuestDoctor.class, task -> {
-                task.setGroup("verification");
-                task.setDescription("Checks the managed guest plan for " + target.id() + ".");
-                task.getHostClassifier().set(host);
-                task.getWorkspace().set(root);
-                task.getApplicationDirectory().set(directory);
-                if (target == linux) {
-                    task.getBuildTask().set(buildTask);
-                }
-                if (target == GuestTarget.MACOS_ARM64) {
-                    task.getMacosImage().set(providers.gradleProperty(MacosImage.PROPERTY));
-                }
-                task.getPlan().set(plan.apply(target));
-            });
-        }
-        return false;
     }
 
     private static List<GuestTarget> destinations(List<GuestTarget> declared, String classifier) {

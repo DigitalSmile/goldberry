@@ -90,10 +90,12 @@ capabilities and [Verification](verification.md) for outstanding checks.
   Confirm the first reset and Data volume finalization under HVF.
   Qualify a display and input path, then confirm Setup Assistant and
   guided account setup. [Second-boot evidence](verification.md#macos-second-boot-under-tcg)
-  Provision Linux compilers independently of local Ubuntu packages.
+  Provision the Linux x64 compiler independently of local Ubuntu packages.
+  [Qualify accelerated ARM64 hosts](verification.md#linux-guest-accelerators)
+  and target-specific dependency
+  resolution for [automatic ARM64 builds](verification.md#linux-arm64-guest-builds).
   Qualify resource limits, additional target and aggregate tasks,
-  provenance reports and ZIP packaging. Extend [Linux x64 inspection](verification.md#linux-x64-guest-elf-inspection)
-  to the remaining targets and qualify reusable clean runtime images.
+  provenance reports and ZIP packaging. Qualify reusable clean runtime images.
   Windows TPM, PE and Mach-O inspection choices remain open.
   [Linux x64 build](verification.md#managed-linux-x64-application-build) ·
   [Plan](gradle-plugin-building-plan.md#17-implementation-roadmap-and-work-packages) ·
@@ -122,6 +124,14 @@ integration is on hold.
 [ADR-0440](../book/src/adr/0440-the-accessibility-bridge-is-on-hold-and-the-semantics-tree-stays.md)
 
 ## Answered
+
+- **Linux guest backend selection.** Report TCG for emulated x64 builds
+  and keep explicit KVM requests separate through provisioning and
+  execution. [Verification](verification.md#linux-guest-accelerators)
+
+- **Linux ARM64 guest tasks.** Prepare a separate Ubuntu disk, run the
+  project's custom task with ARM64 tools, and check its receipt and ELF
+  files on the host. [Verification](verification.md#linux-arm64-guest-builds)
 
 - **Linux x64 guest ELF inspection.** Check the guest's staged libraries
   and returned distribution against the Ubuntu profile. Exercise the moved
