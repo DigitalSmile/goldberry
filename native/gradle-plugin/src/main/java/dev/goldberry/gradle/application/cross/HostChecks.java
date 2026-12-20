@@ -118,11 +118,24 @@ record HostChecks(Path work) {
             }
         } else if (host.startsWith("linux-") && target.startsWith("linux-")) {
             var arm = target.equals("linux-aarch64");
-            var driver = host.equals(target) ? "cc" : arm ? "aarch64-linux-gnu-gcc" : "x86_64-linux-gnu-gcc";
+            var driver = host.equals(target) ? "cc" : LinuxTarget.of(target).driver;
             var packages = host.equals(target) ? "build-essential" : arm ? "gcc-aarch64-linux-gnu libc6-dev-arm64-cross"
                     : "gcc-x86-64-linux-gnu libc6-dev-amd64-cross";
-            link(target, "Install the target compiler and libc headers. On Debian/Ubuntu run sudo apt install "
-                    + packages, driver, "probe.c", "-o", "probe.exe");
+            if (!host.equals(target)) {
+                for (var tool : List.of("cp", "tar", "readelf")) {
+                    try {
+                        run(tool, "--version");
+                    } catch (IOException failure) {
+                        throw new IOException("Install coreutils, tar and binutils for " + tool, failure);
+                    }
+                }
+                link(target, "Install the cross compiler, libc headers and target zlib. On Debian/Ubuntu install "
+                        + packages + " and zlib1g-dev:" + (arm ? "arm64" : "amd64") + ".",
+                        driver, "probe.c", "-o", "probe.exe", "-lz");
+            } else {
+                link(target, "Install the target compiler and libc headers. On Debian/Ubuntu run sudo apt install "
+                        + packages, driver, "probe.c", "-o", "probe.exe");
+            }
         } else if (host.equals(target) && host.equals("macos-aarch64")) {
             link(target, "Install Command Line Tools with xcode-select --install", "xcrun", "--sdk", "macosx",
                     "clang", "-arch", "arm64", "probe.c", "-o", "probe.exe");
@@ -177,22 +190,26 @@ record HostChecks(Path work) {
         };
     }
 
-    private String run(String... command) throws IOException, InterruptedException {
+    String run(String... command) throws IOException, InterruptedException {
+        return run(new ProcessBuilder(command).directory(work.toFile()), 30);
+    }
+
+    String run(ProcessBuilder builder, int timeout) throws IOException, InterruptedException {
+        var command = builder.command().get(0);
         var log = work.resolve("output.log");
-        var builder = new ProcessBuilder(command).directory(work.toFile())
-                .redirectErrorStream(true).redirectOutput(log.toFile());
-        if (command[0].endsWith(".cmd")) {
+        builder.redirectErrorStream(true).redirectOutput(log.toFile());
+        if (command.endsWith(".cmd")) {
             builder.command().addAll(0, List.of("cmd.exe", "/d", "/c"));
         }
         var process = builder.start();
         try {
-            if (!process.waitFor(30, TimeUnit.SECONDS)) {
-                throw new IOException(command[0] + " timed out");
+            if (!process.waitFor(timeout, TimeUnit.SECONDS)) {
+                throw new IOException(command + " timed out");
             }
             try (var input = Files.newInputStream(log)) {
                 var output = new String(input.readNBytes(256 * 1024), StandardCharsets.UTF_8);
                 if (process.exitValue() != 0) {
-                    throw new IOException("Exit " + process.exitValue() + " from " + command[0] + ": " + firstLine(output));
+                    throw new IOException("Exit " + process.exitValue() + " from " + command + ": " + firstLine(output));
                 }
                 return output;
             }

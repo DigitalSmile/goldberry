@@ -3,6 +3,6 @@ column id="hello" {
   text id="count" bind="counter.label" "Pressed 0 times"
   row id="buttons" {
     button id="press" class="primary" press="counter.press" "Press me"
-    button press="counter.reset" "Reset"
+    button id="reset" press="counter.reset" "Reset"
   }
 }

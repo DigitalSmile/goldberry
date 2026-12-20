@@ -189,13 +189,462 @@ also passed with the CE 25.6.5.1 discovery row in `GOLDBERRY_CE_RELEASE`.
     -Pgoldberry.targets=linux-x64
 ```
 
-**Open.** Start a new run with the change to verify the three legacy
-macOS probes and publication of the complete nine-release catalog on
-GitHub. On an unchanged run
+**First complete multi-release catalog.** On 2026-12-20, all 39 jobs in
+[run 50627462243](https://github.com/DigitalSmile/goldberry/actions/runs/50627462243)
+passed at `f5d0b96d`. All nine CE releases had all four platforms. The
+matrix reused 31 measurements from `a9dfabfc` and measured five afresh.
+macOS ARM64 on CE 25.0.0, 25.0.1 and 25.0.2 supplied both required
+Darwin markers under `PosixDirectives` without a separate Darwin file.
+Linux x64 also ran fresh probes for CE 25.1.3 and 25.6.5.1 because the
+runners switched between AWS and Azure kernels. Both ABI ZIPs retained
+their previous digests.
+
+The [published ZIP](https://github.com/DigitalSmile/goldberry/actions/runs/50627462243/job/156220146431)
+was 461,247 bytes. Its SHA-256 matched the Actions artifact digest and
+the GHCR `nightly` layer. Compared all 36 archive URLs and SHA-256 values
+with a fresh CE release listing, matched the JDK, compiler and SubstrateVM
+revisions across each release, and verified all 276 CAP checksums and
+the corresponding query file lists.
+
+In a temporary Linux x64 application using the plugin JAR and a fresh
+catalog cache, anonymous retrieval and both offline runs passed. The
+staged manifests and ABI checksums matched the selected releases.
+
+```sh
+pin=ec8fa5cd8e1f09d3df8a28d09566dd272f52fbde5e60741958ad7a988d69b6bb
+./gradlew goldberryCrossPrepare -Pgoldberry.targets=linux-x64 -Pgoldberry.crossCatalogSha256="$pin"
+./gradlew goldberryCrossPrepare --offline -Pgoldberry.targets=linux-x64 -Pgoldberry.crossCatalogSha256="$pin"
+GRAALVM_HOME="$HOME/.sdkman/candidates/java/25.2.4-graalce" ./gradlew goldberryCrossPrepare \
+    --offline -Pgoldberry.targets=linux-x64 -Pgoldberry.crossCatalogSha256="$pin"
+```
+
+**Local replay.** On 2026-12-20, anonymously pulled the pinned ZIP above
+with the plugin's GHCR reader. Restaged the exact 36 manifests and their
+ABI payloads under `<tag>-<target>/` in a temporary directory. Ran
+`Manifests.assemble` twice against the nine rows from `releases.json`.
+Both outputs matched the 461,247-byte ZIP byte for byte. The loopback
+publisher test recorded zero additional writes on the second upload.
+This replay did not use the hosted cache or write to GHCR.
+
+**Open.** The Mac cache key now includes the target file list. On the
+first run after this change expect fresh Mac measurements that include
+`lib/libnet.dylib`. On an unchanged subsequent run
 expect one cache hit per release and target, no native measurements and
 no writes to either registry tag. Change one runner image and check
 that only the measurements on that runner run again. Record
 native control and compiler direction results separately before promotion.
+
+### Signed catalogs and Linux control
+
+2026-12-20, Linux x64, working tree based on `f5d0b96d`, Gradle 9.9.3,
+GraalVM CE 25.6.5.1 and a private Gradle cache.
+[Producer](cross-compilation.md#sign-a-reviewed-catalog) ·
+[Application settings](snapshot/goldberry-gradle-plugin.md#verify-a-signed-catalog) ·
+[ADR-0829](snapshot/adr/0829-signed-catalogs-qualify-individual-build-directions.md)
+
+```sh
+./gradlew --offline -Pgoldberry.skipNative=true :native:gradle-plugin:check \
+    :native:gradle-plugin:jar :native:gradle-plugin:validatePlugins \
+    :native:gradle-plugin:javadoc :build-logic:test --continue
+```
+
+Passed 274 plugin tests including 48 cross-compilation checks and all
+501 build-logic tests. Seventeen conditional plugin tests were skipped.
+Plugin validation, Javadoc, workflow YAML parsing and `git diff --check`
+passed. Failed preparation blocked Native Image even with `--continue`.
+
+Pointed `signCrossCatalog` at the temporary 36-manifest replay directory
+using a Gradle init script. Used a temporary Ed25519 key pair and a
+fixture report for the Linux x64 control. The task and standalone
+producer generated identical ZIPs. In a separate project, used the
+plugin JAR to prepare the local signed ZIP, then repeated twice with
+an unavailable mirror. Both offline runs reused Gradle's configuration
+cache and checked the same signed selection. JAR inspection found the
+verifier and excluded the signer, probe and publisher.
+
+```sh
+./gradlew --offline -Pgoldberry.skipNative=true :native:gradle-plugin:signCrossCatalog
+./gradlew --offline --configuration-cache goldberryCrossPrepare -Pgoldberry.targets=linux-x64 \
+    -Pgoldberry.crossCatalog="$ZIP" -Pgoldberry.crossCatalogSha256="$PIN" \
+    -Pgoldberry.crossCatalogKey="$PUBLIC_KEY"
+```
+
+Tests exercise independent directions, wrong keys, missing and modified
+evidence, payload tampering, invalid times, rollback, withdrawals,
+interrupted replacement and anonymous retrieval through a loopback
+registry. Fixtures demonstrate verification behavior only. No real route
+was approved or published. Production signing, promotion to `stable`
+and automatic updates remain open.
+
+**Linux x64 control.** In a temporary snapshot consumer, used the pinned
+nightly ZIP and a private Maven repository. Repeated the command with
+the standalone Counter and a variant using external CSS and two native
+libraries. Both built successfully.
+
+```sh
+./gradlew --offline --configuration-cache -Pgoldberry.version=2026.4-SNAPSHOT \
+    -Pgoldberry.repository="$repo" -Pgoldberry.crossCatalog="$candidate" \
+    -Pgoldberry.crossCatalogSha256="$pin" -Pgoldberry.targets=linux-x64 goldberryCrossCompile
+```
+
+The task wove Counter and its commands. The variant loaded `libcodec.so`
+beside the executable. Its constructor required `libsupport.so` via
+`$ORIGIN`. From a different working directory, ran `hello --smoke`
+in a copy moved to a path with spaces. Library loading, CSS, increment
+and Reset passed. Removing the support library produced the expected
+`UnsatisfiedLinkError`. Restoring it recovered the moved copy.
+
+`readelf` identified an x86-64 ELF64 PIE with entry point `0x20000`
+and interpreter `/lib64/ld-linux-x86-64.so.2`. Its SHA-256 was
+`9b0d72d2d626e459396131ffd1f97e039da5e6316472fb1def1e9f6a228e9eb9`.
+Checked the executable, manifest, ABI and catalog digests against
+`result.json`. Repeating the command reused the configuration and
+compiled image while repeating preparation and staging. Ran the final
+entry-point guard separately against the same executable after adding
+the zero-entry rejection.
+
+### Linux ARM64 cross-build
+
+2026-12-20, Linux x64, working tree based on `f5d0b96d`, Gradle 9.9.3
+and GraalVM Community Edition 25.6.5.1+2.1 (Java 25.0.5.1).
+[Plan](cross-compilation.md#linux-arm64) ·
+[ADR-0830](snapshot/adr/0830-linux-arm64-cross-builds-use-a-private-host-jdk.md)
+· [Probe and target instructions](../native/linux-cross/README.md)
+
+**Inputs.** Used the [36-manifest nightly pin](#nightly-ce-manifests).
+The ARM64 CE archive SHA-256 was
+`d8e6edf0009bb5d70c6a670eb030d36aa804795427306434c0f7f63c01435307`.
+Its release, `java.base`, `java.prefs` and `jdk.net` matched the target
+fingerprints. The ABI ZIP SHA-256 was
+`039f091260f709fcf1e8351fdd91b51ce5dffa2e893e3deb866beabf22529bb4`.
+All eight C fingerprints matched. Cross-compiled the queries separately
+with the target headers, ran them under QEMU and compared all 1,571
+rows in order. Every value agreed with the measurements on ARM64.
+
+Extracted a private Ubuntu 24.04 cross toolchain using signed Ubuntu
+package indexes and archive checksums. Used GCC 13.2.0, binutils 2.42,
+glibc 2.39 and zlib 1.3. The C link trace stayed within the private
+sysroot. QEMU 10.2.1 reported 4 KiB pages. The target loader resolved all
+seven direct dependencies of `libgoldberry.so` and `dlopen` succeeded.
+The test machine's installed JDK and system packages were unchanged.
+
+**Behavior.** The x64 and ARM64 `java.base` JMODs differed in 11 classes.
+The five patched file methods use ARM64 values of 32768 for
+`O_NOFOLLOW` and 65536 for `O_DIRECT`. Without the file method patches,
+the ARM64 probe selected the correct linker and epoll but failed with
+`NOFOLLOW_LINKS followed a symlink`. With the patches the same test
+passed, along with a mapped atomic write, virtual-thread socket I/O and
+an FFM call to libc `qsort` with a Java callback. The cross-built
+Counter passed its CSS, increment and Reset assertions.
+The Linux x64 JVM and a native x64 build of the probe passed with
+`--x64-control`. Both used `SysVx64Linker`. The ARM64 image reported
+`LinuxAArch64Linker`. The socket test required loopback permission.
+
+**Private kit.** The archive contains the standalone probe and the final
+Gradle-built Counter, renamed from `hello` to `counter` without changing
+the executable bytes. Its original build record is in `notices/result.json`.
+The Counter used the woven snapshot modules and the Linux ARM64 classifier.
+The ELF interpreter was
+`/lib/ld-linux-aarch64.so.1`. The load segments had 64 KiB alignment.
+The Counter referenced glibc symbols through 2.34. This does not
+establish a deployment floor for the whole application.
+
+| File | SHA-256 |
+|---|---|
+| `check` | `0b84bdab1d50358221a1bcbad4fb0b6fb5c70dc901c3e57ff3ac7ce0516d9cc5` |
+| `counter` | `821ffb1165c236a175b9a39a1c4cf4c63c5892d9c140d3426f529fffd02bbab3` |
+| `Goldberry-Counter-linux-aarch64.tar.gz` | `586142bafbb578d1605482de6eeca13e2298749fce56cca87f153da73a389967` |
+
+Checked the archive members and ran both executables from an extracted
+copy in a path containing spaces. Set `sysroot` to the directory containing
+the target's `lib/ld-linux-aarch64.so.1`.
+
+```sh
+sha256sum -c SHA256SUMS
+qemu-aarch64 -cpu cortex-a53 -L "$sysroot" ./check
+qemu-aarch64 -cpu cortex-a53 -L "$sysroot" ./counter --smoke
+```
+
+**Gradle consumer.** A temporary standalone Counter used the local
+`2026.4-SNAPSHOT` plugin and modules. The first build omitted preparation
+from the task graph. Requesting both tasks explicitly produced an ARM64
+executable that passed under QEMU. The plugin now declares the preparation
+task directly. Repeat in a fresh project with `GRAALVM_HOME` pointing to
+the x64 JDK and the AArch64 cross compiler on `PATH`.
+
+```sh
+./gradlew --offline --configuration-cache -Pgoldberry.version=2026.4-SNAPSHOT \
+    -Pgoldberry.repository="$repo" -Pgoldberry.targets=linux-aarch64 \
+    -Pgoldberry.crossCatalogSha256="$pin" goldberryCrossCompile
+qemu-aarch64 -L "$sysroot" build/goldberry/cross/linux-aarch64/distribution/hello --smoke
+```
+
+The clean project ran preparation first, wove the Counter and its actions,
+and generated ARM64 metadata for the KDL, CSS and ARM64 classifier.
+With `-Ob -J-Xmx4g --parallelism=4` the resulting executable had SHA-256
+`81a0d08bbd67bc202a7ea9f44780bb148e6835f4d58020c2bc3eadca9b90d5d6`.
+The relocated executable passed `--smoke` with QEMU's Cortex-A53 CPU.
+The ELF check recorded the expected interpreter and direct dependencies
+`libz.so.1`, `libc.so.6` and `ld-linux-aarch64.so.1`.
+Rebuilt with the final plugin after adding scratch-directory overlap
+checks, matching the probe's working directory to the application's and
+forcing ARM64 compilation when Gradle would otherwise reuse the image.
+The final archive above contains this second result.
+
+**Repository checks.** Used a private Gradle user home and the existing
+Linux x64 snapshot library for the module-path launch.
+
+```sh
+./gradlew --offline -Pgoldberry.skipNative=true :native:gradle-plugin:check \
+    :native:gradle-plugin:validatePlugins :native:gradle-plugin:javadoc :build-logic:test --continue
+./gradlew --offline -Pgoldberry.skipNative=true checkMarkdown :example:run \
+    -Pgoldberry.example.frames=3 -Dgoldberry.backend.videoDriver=dummy \
+    -Dgoldberry.native.library="$WORK/host-test/libgoldberry.so"
+```
+
+Gradle's configuration cache initially tried to resolve the BOM and
+native classifiers in a preflight fixture without a repository. Cleared
+the external dependencies in that fixture. The final run passed 291
+plugin tests, including 65 cross-compilation tests, and 501 build-logic
+tests. Seventeen conditional plugin tests were skipped. Plugin validation
+and Javadoc passed. All 114 compiled classes in the plugin JAR target
+Java 17 or earlier. The three builder sources matched the checkout.
+The signer, publisher and ABI producer were absent from the JAR.
+Markdown checks passed. The module-path Showcase launch painted three
+CPU frames with the dummy driver. The native GPU and web view were not
+part of this check.
+
+**Mac regression.** All 87 Mac prototype tests passed. The repackaged
+builder produced the same 20 patch outputs byte for byte, selected the
+same 21 methods and matched all 1,625 rows on the legacy 25i6 export.
+
+**Open.** Compare with native controls on a physical Linux ARM64 machine,
+including the visible Counter window. Record kernel, CPU, glibc, page size
+and executable hashes. Other page sizes, older runtime versions and
+automatic catalog promotion remain unverified. The [reverse build](#linux-x64-cross-build)
+has separate evidence.
+
+### Linux x64 cross-build
+
+2026-12-20, working tree based on `f5d0b96d`. The physical machine
+runs Linux x64. Used QEMU 10.2.1 user-mode emulation for the Linux ARM64
+JVM with the Ubuntu 24.04 ARM64 sysroot from the
+[forward build](#linux-arm64-cross-build). Both JDKs were GraalVM CE
+25.6.5.1+2.1. [Plan](cross-compilation.md#linux-x64) ·
+[Build instructions](snapshot/goldberry-gradle-plugin.md#cross-compile-for-linux-x64)
+· [ADR-0830](snapshot/adr/0830-linux-arm64-cross-builds-use-a-private-host-jdk.md)
+
+**Target measurements.** Used the [nine-release pin](#nightly-ce-manifests).
+The target Linux x64 JDK archive had SHA-256
+`d792848db26f1602f0a5cf2cd9279d9a652d32ab450d891ce616c9ca67e359d0`,
+and the corresponding ABI ZIP had SHA-256
+`d9c76550bb2194aedbcd6bbd36af97aa9a346944b60a626a63c2072ae7a0075d`.
+The JDK, compiler and SubstrateVM source revisions agreed. Repeated
+the C annotation measurements on Linux x64. The eight normalized C
+hashes and all 1,625 rows matched the hosted measurements.
+
+**Builder checks.** Compiled the builder and substitutions with CE 25i6.
+Run the test once on each host, setting `target_jdk` to the other JDK
+and `target` to its Goldberry classifier.
+
+```sh
+javac -Xlint:all -Werror --add-modules org.graalvm.nativeimage -d "$classes" \
+    native/cross/UnixBuilder.java native/linux-cross/*.java
+java --add-modules org.graalvm.nativeimage -cp "$classes" \
+    dev.goldberry.prototype.LinuxBuilderTest "$work" "$target_jdk/jmods/java.base.jmod" "$target"
+```
+
+Both directions passed. The tests check the five Unix file methods,
+target ABI constructor, linker selection and mismatched platforms.
+The ARM64 JVM generated the reverse patches under QEMU. The ARM64
+Native Image driver needed a private Java launcher invoking
+`qemu-aarch64 -L "$sysroot"` because the kernel did not dispatch ARM64
+child processes automatically. The ARM64 JVM used the `FORK` process
+launch mechanism to start the machine's x64 GNU compiler. This exercises
+an emulated ARM64 builder and a native x64 linker. A physical ARM64
+builder needs its own ARM64-hosted `x86_64-linux-gnu-gcc`.
+
+Ran the ARM64 builder's query-only pass on the woven Counter with
+`--target=linux-amd64`, `-march=compatibility` and the Linux x64 native
+classifier. The plugin's verifier accepted all eight C query fingerprints
+and 1,625 rows. The resulting measurement files matched the freshly
+generated x64 control byte for byte. The x64 POSIX file has 622 rows
+compared with 568 for ARM64.
+
+**Counter on x64.** Used the two module patches and Linux x64
+substitutions with the ARM64 Native Image driver under QEMU. Ran
+the query comparison separately from the application build. The
+application used the pinned CAP cache with host fallback disabled,
+the previously woven Counter module and the matching Linux x64 native
+classifier. The compiler warned about slow resource scanning and
+completed with 128 downcalls and 25 upcalls. GCC 15.2.0 linked the
+x64 executable. This was a direct compiler test. Gradle's ARM64 host
+selection was exercised separately in plugin fixtures.
+
+The plugin verified an x86-64 PIE with interpreter
+`/lib64/ld-linux-x86-64.so.2`, direct dependencies `libz.so.1` and
+`libc.so.6` and glibc symbol versions through 2.34. The read-only header
+segment used 4 KiB alignment and the other load segments used 64 KiB.
+On Linux x64 with glibc 2.43 and 4 KiB pages, a copy moved to a path
+with spaces passed `--smoke` with an isolated home and temporary
+directory. The extracted archive also passed the stylesheet, increment
+and Reset checks without QEMU.
+
+| Private artifact | SHA-256 |
+|---|---|
+| `counter` | `1615d7803045e63380ce4cc4e8cc4a5124f34b47112dd63d85d7da6120f3d53d` |
+| `Goldberry-Counter-linux-x64.tar.gz` | `b5a5a27f3994441e1c3f29ef89c8996f57278412c93e92b6d15d29b0d33a608e` |
+
+```sh
+sha256sum -c Goldberry-Counter-linux-x64.tar.gz.sha256
+tar -xzf Goldberry-Counter-linux-x64.tar.gz
+cd Goldberry-Counter-linux-x64
+sha256sum -c SHA256SUMS
+./counter --smoke
+```
+
+**Plugin verification.** On the x64 host, used the existing snapshot
+library for a three-frame CPU launch. Ran with the AArch64 cross tools
+on `PATH` and a private Gradle user home.
+
+```sh
+./gradlew --offline -Pgoldberry.skipNative=true :native:gradle-plugin:check \
+    :native:gradle-plugin:jar :native:gradle-plugin:validatePlugins \
+    :native:gradle-plugin:javadoc :build-logic:test --continue
+./gradlew --offline -Pgoldberry.skipNative=true checkMarkdown :example:run \
+    -Pgoldberry.example.frames=3 -Dgoldberry.backend.videoDriver=dummy \
+    -Dgoldberry.native.library="$WORK/host-test/libgoldberry.so"
+```
+
+Passed 297 plugin tests including 71 cross-compilation tests, plus
+501 build-logic tests. Seventeen conditional tests were skipped.
+Validation, Javadoc, Markdown and the module-path launch passed.
+The project fixtures exercise direction selection, target classifier
+checks and the ARM64 host's embedded linkage restrictions. The loader
+tests reject swapped interpreters and accept the 4 KiB alignment of an
+x64 GNU ELF header segment.
+
+**Forward regression.** Installed the plugin into a temporary local
+Maven repository. From a clean Counter project on Linux x64, ran
+`goldberryCrossCompile --offline --configuration-cache` with the pinned
+catalog, `-Pgoldberry.targets=linux-aarch64` and the ARM64 sysroot.
+The staged ARM64 executable matched the recorded SHA-256
+`8bfe49fdd716f6169178141e40c0fcb39dd9a2f1bf9f0db0914bfe02f6776554`.
+Moved it to a path with spaces and ran `--smoke` with QEMU's Cortex-A53
+CPU model. The styled Counter, increment and Reset passed.
+
+**Open.** Run the full Gradle command on physical Linux ARM64 with an
+x64 sysroot. Compare the relocated output to an x64 native control on
+the same hardware, including file operations, FFM callbacks, the oldest
+supported glibc and the visible window. No automatic promotion.
+
+### Windows x64 objects
+
+2026-12-20, Linux x64, working tree based on `f5d0b96d`. Used GraalVM
+Community Edition 25.6.5.1+2.1 on JDK 25.0.5.1. This check covers
+object generation. [Plan](cross-compilation.md#windows-x64) ·
+[Instructions](../native/windows-cross/README.md) ·
+[ADR-0831](snapshot/adr/0831-the-linux-windows-build-stops-at-a-checked-coff-object.md)
+
+**Inputs.** Used the [nine-release catalog](#nightly-ce-manifests).
+The Linux x64 archive matched the [x64 control](#linux-x64-cross-build).
+The Windows x64 archive had SHA-256
+`1f534c46337f838880553c47f973a3d769b4058036288afcec930e2abddf06a1`.
+The Windows Server 2022 measurement ZIP had SHA-256
+`865b67692101f0f171ff1792eabfebc8a24466979d0a8b9e04f619ece758e0af`.
+Both builds matched the target release, three JMOD hashes, seven
+generated C fingerprints and 1,451 ordered measurement rows, including
+447 Windows rows. Accounted for CRLF and Windows header paths when
+comparing C. No fallback to Linux measurements.
+
+Used the woven `hello.jar` from the standalone Counter fixture and
+the snapshot Windows classifier. Their SHA-256 values were
+`cb527407e5b7da5e316dffa50ed93cc0f74d76d1088171fea2e050917c5d7aa9` and
+`6acd101f965ca716e2c24b600f8a24e7c9af35647494cf1fb36a3eb6eedd3e1a`.
+
+```sh
+./gradlew --offline -Pgoldberry.skipNative=true :native:gradle-plugin:check \
+    :native:gradle-plugin:validatePlugins :native:gradle-plugin:javadoc --continue
+src=native/windows-cross
+out=build/windows-cross
+bash -n "$src/build-object.sh"
+bash "$src/build-object.sh" "$linux" "$windows" "$catalog" "$out/probe"
+bash "$src/build-object.sh" "$linux" "$windows" "$catalog" "$out/counter" "$modules" "$classifier"
+```
+
+**Local checks.** Both builds ran the patched Linux JVM with
+`-Xverify:all` and checked host file operations, the default filesystem,
+environment access and FFM linker. The probe registered a downcall and
+an upcall. The Counter registered 123 downcalls and 24 upcalls. Its
+embedded resource report included both Windows DLLs, CSS and KDL.
+Passing the module directory alone had omitted foreign registrations.
+The script lists individual module JARs and checks the result.
+
+The COFF inspector requires an external `main`, Windows providers,
+JNI references present in the target libraries' symbol lists,
+valid relocations and matching unwind sections. It rejected an earlier
+probe with Linux `NativePRNG$RandomIO`. The final objects use the
+Windows seed generator. The object timestamps make hashes run-specific.
+
+GNU nm 2.46 independently found definitions for all 164 probe and 161
+Counter `Java_` references in the Windows CE static libraries. The
+remaining Windows API and C runtime imports need the target linker.
+
+| Object | Sections | Symbols | Relocations | Unwind records |
+|---|---|---|---|---|
+| `probe.obj` | 7 | 28,727 | 44,875 | 14,223 |
+| `counter.obj` | 7 | 58,674 | 93,147 | 29,198 |
+
+The private ZIP includes only the objects, checksums and handoff notes.
+Tested the ZIP and rechecked both digests after extraction.
+
+| Artifact | SHA-256 |
+|---|---|
+| `probe.obj` | `2ba360969910456c2e86683a3c5dfd7ec39fd176083f8732051f03e22bcf9f89` |
+| `counter.obj` | `21912bcebe68e295354b259c51c04f5bcb8b773c5254882ef4949f2f8fcfd6b4` |
+| `Goldberry-Counter-windows-x64-objects.zip` | `4f4e215579df88b732e96b450c891c5b65d38f4fef747c3f888f3b793972bad4` |
+
+**Tests.** Used the extracted Linux CE JDK on the path. The probe's
+portable operations passed on the Linux JVM and in a Linux native image,
+including the Unicode rename, virtual-thread socket, asynchronous
+channel and callback from `qsort`. The Windows entry point rejected
+Linux. The measurements tests rejected a changed C include and a
+POSIX directive. The builder refused a wrong archive and a pre-existing
+output directory. The COFF tests covered wrong architectures, truncated
+tables, extended relocation counts, broken unwind data, a missing IOCP
+provider and unknown JNI symbols.
+
+```sh
+plugin=native/gradle-plugin/build/classes/java/main
+javac -Xlint:all,-restricted -Werror --add-modules org.graalvm.nativeimage \
+    -cp "$plugin" -d "$out/checks" native/cross/UnixBuilder.java "$src"/*.java "$src"/probe/*.java
+java -cp "$out/checks" dev.goldberry.prototype.WindowsObjectTest
+java --enable-native-access=ALL-UNNAMED -cp "$out/checks" dev.goldberry.prototype.windows.probe.WindowsProbeTest
+for app in probe counter; do
+    dir="$out/$app"
+    java -cp "$out/checks:$plugin" dev.goldberry.gradle.application.cross.WindowsMeasurementsTest \
+        "$dir/abi.zip" "$dir/queries" "$dir/host" "$dir/graalvm-community-25.6.5.1+2.1" "$dir/checked"
+done
+```
+
+Gradle 9.9.3 on JDK 25 passed 297 plugin tests including all 71
+cross-compilation tests. Seventeen conditional tests were skipped.
+Plugin validation and Javadoc passed after removing embedded builder
+sources from Javadoc's search path. The module-path launch with the
+existing Linux x64 snapshot library passed three CPU frames. Markdown
+checks passed. Gradle and the loopback self-test needed local sockets.
+
+```sh
+./gradlew --offline -Pgoldberry.skipNative=true :example:run \
+    -Pgoldberry.example.frames=3 -Dgoldberry.backend.videoDriver=dummy \
+    -Dgoldberry.native.library="$PWD/build/linux-cross/host-test/libgoldberry.so"
+./gradlew --offline -Pgoldberry.skipNative=true checkMarkdown
+```
+
+**Open.** Build native Windows controls and run the [Windows handoff](../native/windows-cross/README.md#windows-handoff).
+MSVC, the Windows SDK, PE inspection, relocation, target runtime behavior,
+the visible Counter and compatibility with other CE releases remain
+unverified. No registry or hosted build was triggered.
 
 ### Apple Silicon counter prototype
 
@@ -656,6 +1105,105 @@ the signature and run `bash smoke-object.sh --ui` from the extracted kit.
 Exercise virtual-thread socket I/O against a native control separately.
 The local checks cover selected methods and object types. They cannot
 validate every initialized value, user override or runtime interaction.
+
+#### Apple Silicon socket and Reset checks
+
+2026-12-20, Linux x64, working tree based on `f5d0b96d`, GraalVM CE
+25.6.5.1, LLVM 21.1.8, the snapshot repository and the original 25i6 Mac
+archive and ABI export. [Kit](../native/macos-cross/README.md#link-on-linux) ·
+[Plan](cross-compilation.md#macos-arm64)
+
+```sh
+bash -n native/macos-cross/native-build.sh
+bash -n native/macos-cross/smoke-object.sh
+python3 -B -m unittest discover -s native/macos-cross -v
+python3 -B native/macos-cross/build.py --repository "$repo" --linux-control
+```
+
+All 85 tests passed. The JVM smoke test checked file behavior, the
+loopback interface and a byte exchange on a virtual thread. Both the
+Linux native control and a relocated copy tested increment and Reset.
+A deliberately miswired Reset failed with a count of two. The Linux
+native entry point runs the UI assertions only.
+
+Repeated the [object and link commands](#local-runtime-drift-inspection)
+from the extracted kit. The socket check introduced unresolved imports
+in `libnet.a`. Added the target JDK's `lib/libnet.dylib` to the measured
+inputs to identify the providers, including CFNetwork. The 1,625 rows
+matched. The preflight recorded 26 target files. The compiler reached
+`NioSocketImpl.park`, `NetworkInterface.getByInetAddress` and
+`KQueuePoller.poll`. GraalVM warned while reading the `GraalSupport`
+fields `graphEncoding`, `graphObjects` and `graphNodeTypes` for the heap
+report. The link used 437 observed symbols from six clients across five
+system libraries. All 224 imports and 11,663 signature pages passed
+local inspection.
+
+| Private artifact | SHA-256 |
+|---|---|
+| `counter.o` | `dab63ce91d12bd53c6906dd12aebf9615b1b2c0191d77b3ba686652f714ffbb1` |
+| Linux-linked `Counter` | `4355b3a7439884de9e1c0b38b7c658901ad34952d43d42b110ce8a084848307d` |
+| `Goldberry-Counter-arm64-socket.zip` | `bb7c26532281bafc7727b96868486c9e8af5d541145bda99feafd7b9762b6550` |
+| `Goldberry-Counter-macos-arm64.zip` | `016cd4c0fbb066ac345b7b28ca71d591a51e3e3fd71425547aff6880b24a89a3` |
+
+Both ZIPs passed integrity checks under `build/macos-cross/socket-check/`.
+
+**Mac launch blocked.** The tester reported that macOS could not verify
+Counter and that the warning returned after approval. The macOS version
+is unknown. On Linux, `sha256sum -c SHA256SUMS` and
+`unzip -tq Goldberry-Counter-arm64-socket.zip` passed. Rechecked the
+packaged executable digest and all 11,663 signature page hashes. The
+executable has an ad hoc signature without a Developer ID or notarization.
+The alert alone gives no runtime result. Preserve the original bytes
+and record any [Apple linker control](#apple-silicon-link-and-runtime-check)
+separately.
+
+**Open on Apple Silicon.** On macOS 14 and a current release, run
+`bash smoke-object.sh --ui` in the extracted socket kit. Verify increment
+and Reset visibly and retain the JSON reports. Follow `CHECKS.md` in
+the second kit to compare with the native Mac build and an Apple link
+of the same object. Repeat the current ABI export and preflight with
+25i6 and a second matched CE pair. See the [launch retry](#apple-silicon-launch-retry)
+for the subsequent tester result.
+
+#### Apple Silicon launch retry
+
+2026-12-20, Linux x64, working tree based on `f5d0b96d`. The first
+launcher deleted the assessed copy after each attempt. The updated
+launcher uses `ditto --qtn` to preserve quarantine information and keeps
+one executable under `link-check/run/` for both stages and subsequent
+attempts. It still verifies the file before each launch. The build
+remains ad hoc signed.
+
+```sh
+bash -n native/macos-cross/link-object.sh
+bash -n native/macos-cross/smoke-object.sh
+python3 -B -m unittest discover -s native/macos-cross
+cd build/macos-cross/socket-check/retry
+sha256sum -c SHA256SUMS
+unzip -tq Goldberry-Counter-arm64-retry.zip
+```
+
+All 87 tests passed using CE 25.6.5.1. The runner tests used stand-ins
+for the Mac tools. They checked file identity after a failed launch,
+fresh directories per process, repeated signature checks and rejection
+of changed files, symlinks and hard links. Compared all 296 ZIP members
+and file modes. Only the launcher and README contents changed. The
+[Counter digest](#apple-silicon-socket-and-reset-checks) is unchanged.
+
+| Private artifact | SHA-256 |
+|---|---|
+| `retry-counter.sh` | `c6325ce2c8d24f26325df00e53fb0f7243d4ce87006823497966f6b524a8fb22` |
+| `Goldberry-Counter-arm64-retry.zip` | `c0f228d5a1643cd5ccd5dd37ce893bc2b33e0de47b0d0c32d1c542d28afe1f36` |
+
+**Apple Silicon result.** On 2026-12-20, after the launcher update, the
+tester reported that all checks passed and the app worked. No JSON
+report, exact macOS version or individual manual observations were
+supplied. Keep the minimum and current OS comparisons, the Apple linker
+and native Mac controls and the second CE pair open.
+
+To repeat with the original extracted socket kit, place
+`retry-counter.sh` next to `smoke-object.sh` and run `bash retry-counter.sh --ui`.
+The retry ZIP includes the same script as `smoke-object.sh`.
 
 ### Hosted follow-up
 

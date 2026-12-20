@@ -6,8 +6,10 @@ import java.lang.classfile.Instruction;
 import java.lang.classfile.Opcode;
 import java.lang.classfile.instruction.ConstantInstruction;
 import java.lang.classfile.instruction.InvokeInstruction;
+import java.lang.constant.ClassDesc;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -62,19 +64,41 @@ final class DarwinBuilderTest {
         byte[] swapped = DarwinBuilder.withTargetConstants(target, host, new ArrayList<>());
         expectDrift(host, target, swapped, "Darwin branch");
         expectDrift(wrongHost(cf, host), target, merged, "Compiler branch");
-        for (boolean mac : new boolean[]{false, true}) {
+        checkBranches(merged, "jdk/internal/util/OperatingSystem", "isMacOS");
+        var arm = UnixBuilder.withTargetConstants(host, target, new ArrayList<>(),
+                ClassDesc.of("jdk.internal.util.Architecture"), "isAARCH64");
+        checkBranches(arm, "jdk/internal/util/Architecture", "isAARCH64");
+        if (args.length > 0) {
+            for (var abi : List.of("LinuxAArch64", "MacOsAArch64")) {
+                var out = Path.of(args[0]);
+                UnixBuilder.foreignAbi(out, abi);
+                var patched = cf.parse(out.resolve("com/oracle/svm/core/foreign/AbiUtils.class"));
+                var create = patched.methods().stream().filter(m -> m.methodName().equalsString("create"))
+                        .findFirst().orElseThrow().code().orElseThrow();
+                if (create.elementStream().noneMatch(e -> e instanceof InvokeInstruction call
+                        && call.name().equalsString("<init>")
+                        && call.owner().asInternalName().equals("com/oracle/svm/core/foreign/ABIs$" + abi))) {
+                    throw new AssertionError("Missing ABI constructor for " + abi);
+                }
+            }
+        }
+    }
+
+    private static void checkBranches(byte[] merged, String owner, String predicate) throws Throwable {
+        var cf = ClassFile.of();
+        for (boolean target : new boolean[]{false, true}) {
             byte[] selected = cf.transformClass(cf.parse(merged), ClassTransform.transformingMethodBodies(
                     (code, e) -> {
-                        if (e instanceof InvokeInstruction call && call.name().equalsString("isMacOS")
-                                && call.owner().asInternalName().equals("jdk/internal/util/OperatingSystem")) {
-                            code.loadConstant(mac ? 1 : 0);
+                        if (e instanceof InvokeInstruction call && call.name().equalsString(predicate)
+                                && call.owner().asInternalName().equals(owner)) {
+                            code.loadConstant(target ? 1 : 0);
                         } else {
                             code.with(e);
                         }
                     }));
             var lookup = MethodHandles.lookup().defineHiddenClass(selected, true);
             var flag = lookup.findStatic(lookup.lookupClass(), "flag", MethodType.methodType(int.class, int.class));
-            if ((int) flag.invokeExact(1) != (mac ? 8 : 1024) || (int) flag.invokeExact(0) != -1) {
+            if ((int) flag.invokeExact(1) != (target ? 8 : 1024) || (int) flag.invokeExact(0) != -1) {
                 throw new AssertionError("Incorrect file flag or exception handler");
             }
         }

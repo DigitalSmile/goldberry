@@ -1,0 +1,10 @@
+{
+  "foreign": {
+    "downcalls": [
+      { "returnType": "void", "parameterTypes": ["void*", "jlong", "jlong", "void*"] }
+    ],
+    "upcalls": [
+      { "returnType": "jint", "parameterTypes": ["void*", "void*"] }
+    ]
+  }
+}

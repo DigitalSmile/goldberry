@@ -11,7 +11,8 @@ repository, its path.
 ```
 
 Use `run --args=--smoke` to render offscreen and check that the packaged
-stylesheet paints the counter and its KDL button updates the bound label.
+stylesheet paints the counter, **Press me** increments the bound label
+and **Reset** clears the count.
 The `test` task runs the same check in JUnit. On Windows use `gradlew.bat`.
 
 ### Verify a publication

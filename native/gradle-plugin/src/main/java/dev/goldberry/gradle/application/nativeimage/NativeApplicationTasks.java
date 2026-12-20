@@ -4,8 +4,10 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Callable;
+import java.util.function.BiConsumer;
 import java.util.regex.Pattern;
 
+import org.gradle.api.Action;
 import org.gradle.api.GradleException;
 import org.gradle.api.Project;
 import org.gradle.api.file.Directory;
@@ -19,6 +21,7 @@ import org.gradle.api.tasks.bundling.Jar;
 import org.gradle.jvm.toolchain.JavaLanguageVersion;
 import org.gradle.jvm.toolchain.JavaToolchainService;
 
+import dev.goldberry.gradle.application.cross.CrossCompile;
 import dev.goldberry.gradle.application.packaging.NativeDistribution;
 import dev.goldberry.gradle.application.packaging.NativePackageTask;
 import dev.goldberry.gradle.weave.GoldberryWeaveExtension;
@@ -36,7 +39,8 @@ public final class NativeApplicationTasks {
 
     public static TaskProvider<NativeCompile> configure(Project project, JavaApplication application,
             GoldberryWeaveExtension extension,
-            TaskProvider<Jar> jar, FileCollection runtime, FileCollection hostNatives, Provider<String> host,
+            TaskProvider<Jar> jar, FileCollection runtime, FileCollection hostNatives, FileCollection distributionNatives,
+            Provider<String> host, Provider<List<String>> targets,
             Provider<List<String>> nativeAccess, Provider<List<String>> launchArguments,
             Provider<Directory> hostLibraries, Provider<Directory> applicationLibraries) {
         var tasks = project.getTasks();
@@ -110,17 +114,28 @@ public final class NativeApplicationTasks {
         var classifiers = project.files(hostNatives, runtime.filter(file -> host.get().equals(classifierTarget(file))));
         var imageClassifiers = project.files((Callable<Object>) () ->
                 linkage.get().equals("embedded") ? classifiers : List.of());
-        var generate = tasks.register("goldberryNativeResourceMetadata", NativeResourceMetadata.class, task -> {
+        Action<NativeResourceMetadata> metadata = task -> {
             task.getApplicationJar().set(imageJar);
             task.getExpandGlobs().set(separate);
-            task.getNativeClassifiers().from(imageClassifiers);
             task.getModuleName().set(application.getMainModule());
             task.getNativeResources().set(extension.getNativeResources());
+        };
+        var generate = tasks.register("goldberryNativeResourceMetadata", NativeResourceMetadata.class, task -> {
+            metadata.execute(task);
+            task.getNativeClassifiers().from(imageClassifiers);
             task.getOutputDirectory().set(layout.getBuildDirectory().dir("goldberry/generated-native-metadata"));
         });
-        var compile = tasks.register("nativeCompile", NativeCompile.class, task -> {
-            task.setGroup(GROUP);
-            task.setDescription("Builds the application executable for the current host.");
+        var crossTarget = CrossCompile.target(project, host, targets, extension);
+        var foreign = host.zip(crossTarget, (local, target) -> !local.equals(target));
+        var crossClassifiers = project.files(distributionNatives, runtime)
+                .filter(file -> crossTarget.get().equals(classifierTarget(file)));
+        var crossMetadata = tasks.register("goldberryCrossResourceMetadata", NativeResourceMetadata.class, task -> {
+            metadata.execute(task);
+            task.getNativeClassifiers().from(crossClassifiers);
+            task.getOutputDirectory().set(layout.getBuildDirectory().dir("goldberry/generated-cross-metadata"));
+        });
+        Action<NativeCompile> image = task -> {
+            var output = layout.getBuildDirectory().dir("native/" + task.getName());
             task.dependsOn(stage);
             task.getModulePath().from(imageModules);
             task.getResourceIndex().set(separate.flatMap(enabled ->
@@ -129,7 +144,7 @@ public final class NativeApplicationTasks {
             task.getTarget().set(host);
             task.getDynamicLibraries().set(linkage.flatMap(mode -> mode.equals("dynamic") ? hostLibraries : null));
             task.getStaticLibraries().set(linkage.flatMap(mode -> mode.equals("static") ? hostLibraries : null));
-            task.getLibraryOutput().set(layout.getBuildDirectory().dir("native/nativeCompile/goldberry-libs"));
+            task.getLibraryOutput().set(output.map(dir -> dir.dir("goldberry-libs")));
             task.getModuleName().set(application.getMainModule());
             task.getMainClass().set(application.getMainClass());
             task.getWindows().set(windows);
@@ -137,28 +152,41 @@ public final class NativeApplicationTasks {
             task.getCompilerArguments().set(extension.getNativeImageArgs());
             task.getGeneratedMetadata().set(generate.flatMap(NativeResourceMetadata::getOutputDirectory));
             task.getExplicitMetadata().from(task.getCompilerArguments().map(NativeCompile::metadataPaths));
-            task.getGraalvmHome().set(home);
-            task.getGraalvmFiles().from(home.map(directory -> List.of(directory.file("release"),
+            task.getGraalvmHome().convention(home);
+            task.getGraalvmFiles().from(task.getGraalvmHome().map(directory -> List.of(directory.file("release"),
                     directory.file("bin/native-image"), directory.file("bin/native-image.cmd"),
                     directory.file("bin/native-image.exe"))));
-            task.getGraalvmFiles().from(home.zip(linkage, (directory, mode) ->
+            task.getGraalvmFiles().from(task.getGraalvmHome().zip(linkage, (directory, mode) ->
                     mode.equals("static") ? List.of(directory.file("bin/javac")) : List.of()));
             task.getWorkingDirectory().set(layout.getProjectDirectory());
-            task.getExecutable().set(layout.getBuildDirectory().file(executableName.map(name ->
-                    "native/nativeCompile/" + name)));
-        });
-        var distribution = tasks.register("nativeDistribution", NativeDistribution.class, task -> {
-            task.setGroup(GROUP);
-            task.setDescription("Stages a runnable application directory for the current host.");
+            task.getExecutable().set(output.zip(executableName, Directory::file));
+        };
+        BiConsumer<NativeDistribution, TaskProvider<NativeCompile>> stageImage = (task, compiler) -> {
             task.getTarget().set(host);
-            task.getExecutable().set(compile.flatMap(NativeCompile::getExecutable));
+            task.getExecutable().set(compiler.flatMap(NativeCompile::getExecutable));
             task.getApplicationLibraries().set(applicationLibraries);
             task.getLibraries().set(linkage.flatMap(mode -> mode.equals("dynamic")
-                    ? compile.flatMap(NativeCompile::getLibraryOutput) : null));
+                    ? compiler.flatMap(NativeCompile::getLibraryOutput) : null));
             task.getNotices().set(linkage.flatMap(mode -> mode.equals("static")
                     ? hostLibraries.map(dir -> dir.dir("notices")) : null));
             task.getResources().set(separate.flatMap(enabled -> enabled
                     ? stage.flatMap(StageNativeResources::getResourceDirectory) : null));
+        };
+        CrossCompile.register(project, crossTarget, foreign, task -> {
+            image.execute(task);
+            task.getNativeClassifiers().setFrom(foreign.map(cross -> cross ? crossClassifiers : imageClassifiers));
+            task.getGeneratedMetadata().set(foreign.flatMap(cross ->
+                    (cross ? crossMetadata : generate).flatMap(NativeResourceMetadata::getOutputDirectory)));
+        }, stageImage);
+        var compile = tasks.register("nativeCompile", NativeCompile.class, task -> {
+            task.setGroup(GROUP);
+            task.setDescription("Builds the application executable for the current host.");
+            image.execute(task);
+        });
+        var distribution = tasks.register("nativeDistribution", NativeDistribution.class, task -> {
+            task.setGroup(GROUP);
+            task.setDescription("Stages a runnable application directory for the current host.");
+            stageImage.accept(task, compile);
             task.getDistribution().set(layout.getBuildDirectory().dir(host.map(target -> "native/nativeDistribution/" + target)));
         });
         extension.getPackaging().getName().convention(applicationName);

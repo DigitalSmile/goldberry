@@ -109,10 +109,28 @@ final class Manifests {
                 files.put(Catalog.abi(tool), abi);
             }
         }
+        files.put("catalog.json", json(new TreeMap<>(Map.of(
+                "schema", 2, "status", "candidate", "members", hashes(files)))));
+        return write(root.resolve(Catalog.NAME), files, pending -> {
+            var catalog = Catalog.read(pending);
+            if (expected != null) verifySelection(catalog, expected);
+        });
+    }
+
+    static Map<String, String> hashes(Map<String, byte[]> files) {
         var hashes = new TreeMap<String, String>();
         files.forEach((path, data) -> hashes.put(path, Catalog.digest(data)));
-        files.put("catalog.json", json(new TreeMap<>(Map.of("schema", 2, "status", "candidate", "members", hashes))));
-        var pending = Files.createTempFile(root, "catalog-", ".tmp");
+        return hashes;
+    }
+
+    @FunctionalInterface
+    interface Verification {
+        void verify(Path zip) throws IOException;
+    }
+
+    static Path write(Path output, Map<String, byte[]> files, Verification verification) throws IOException {
+        var directory = Files.createDirectories(output.toAbsolutePath().getParent());
+        var pending = Files.createTempFile(directory, "catalog-", ".tmp");
         try {
             try (var zip = new ZipOutputStream(Files.newOutputStream(pending))) {
                 for (var file : files.entrySet()) {
@@ -123,10 +141,8 @@ final class Manifests {
                     zip.closeEntry();
                 }
             }
-            var catalog = Catalog.read(pending);
-            if (expected != null) verifySelection(catalog, expected);
-            return Files.move(pending, root.resolve(Catalog.NAME), StandardCopyOption.REPLACE_EXISTING,
-                    StandardCopyOption.ATOMIC_MOVE);
+            verification.verify(pending);
+            return Files.move(pending, output, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
         } finally {
             Files.deleteIfExists(pending);
         }
@@ -151,7 +167,7 @@ final class Manifests {
         }
     }
 
-    private static byte[] json(Object data) {
+    static byte[] json(Object data) {
         return JsonOutput.toJson(data).getBytes(StandardCharsets.UTF_8);
     }
 }

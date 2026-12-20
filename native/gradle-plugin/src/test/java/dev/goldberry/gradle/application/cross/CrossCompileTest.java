@@ -1,0 +1,208 @@
+package dev.goldberry.gradle.application.cross;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Set;
+import java.util.concurrent.TimeUnit;
+import java.util.jar.Attributes;
+import java.util.jar.JarEntry;
+import java.util.jar.JarOutputStream;
+import java.util.jar.Manifest;
+
+import org.gradle.api.GradleException;
+import org.gradle.testfixtures.ProjectBuilder;
+import org.gradle.testkit.runner.GradleRunner;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.api.parallel.ResourceLock;
+import org.junit.jupiter.api.parallel.Resources;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+
+import dev.goldberry.gradle.GoldberryPluginVersion;
+import dev.goldberry.gradle.application.nativeimage.NativeCompile;
+import dev.goldberry.gradle.application.nativeimage.NativeResourceMetadata;
+import dev.goldberry.gradle.weave.GoldberryWeaveExtension;
+
+class CrossCompileTest {
+    @TempDir Path root;
+
+    @Test
+    void selectsOnlyTheX64ControlOrASingleLinuxCrossTarget() {
+        assertEquals("linux-x64", CrossCompile.selectTarget("linux-x64", List.of("linux-x64")));
+        assertEquals("linux-aarch64", CrossCompile.selectTarget("linux-x64", List.of("linux-aarch64")));
+        assertEquals("linux-x64", CrossCompile.selectTarget("linux-aarch64", List.of("linux-x64")));
+        assertThrows(GradleException.class, () -> CrossCompile.selectTarget("linux-aarch64", List.of("linux-aarch64")));
+        assertThrows(GradleException.class, () -> CrossCompile.selectTarget(
+                "linux-aarch64", List.of("linux-x64", "linux-aarch64")));
+        assertThrows(GradleException.class, () -> CrossCompile.selectTarget("macos-aarch64", List.of("linux-x64")));
+        assertThrows(GradleException.class, () -> CrossCompile.selectTarget("linux-x64", List.of("windows-x64")));
+        assertThrows(GradleException.class, () -> CrossCompile.selectTarget(
+                "linux-x64", List.of("linux-x64", "linux-aarch64")));
+    }
+
+    @Test
+    void reverseBuildRejectsHostLinkageAndApplicationLibraries() {
+        var project = ProjectBuilder.builder().withProjectDir(root.toFile()).build();
+        project.getPluginManager().apply("application");
+        project.getPluginManager().apply("dev.goldberry.application");
+        var extension = project.getExtensions().getByType(GoldberryWeaveExtension.class);
+        var target = CrossCompile.target(project, project.provider(() -> "linux-aarch64"),
+                project.provider(() -> List.of("linux-x64")), extension);
+        for (var linkage : List.of("dynamic", "static")) {
+            extension.getNativeLinkage().set(linkage);
+            assertThrows(GradleException.class, target::get);
+        }
+        extension.getNativeLinkage().set("embedded");
+        assertEquals("linux-x64", target.get());
+        extension.getNativeLibraries().runtime("codec", library -> {
+            library.onlyOn("linux-aarch64");
+            library.getVariants().linuxArm64(variant -> {
+                variant.from("native");
+                variant.getEntryFile().set("libcodec.so");
+            });
+        });
+        assertThrows(GradleException.class, target::get);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"amd64, linux-x64, linux-aarch64", "aarch64, linux-aarch64, linux-x64"})
+    @EnabledOnOs(OS.LINUX)
+    @ResourceLock(Resources.SYSTEM_PROPERTIES)
+    void compilerAndMetadataUseOnlyTargetClassifiersEvenWithHostOnRuntimeClasspath(
+            String architecture, String host, String target) throws IOException {
+        var project = ProjectBuilder.builder().withProjectDir(root.toFile()).build();
+        project.getPluginManager().apply("application");
+        var module = "goldberry-natives-" + GoldberryPluginVersion.current();
+        Files.createFile(root.resolve(module + ".jar"));
+        var destination = Files.createFile(root.resolve(module + "-" + target + ".jar")).toFile();
+        var local = Files.createFile(root.resolve(module + "-" + host + ".jar")).toFile();
+        var html = Files.createFile(root.resolve("goldberry-html-1-natives-" + target + ".jar")).toFile();
+        var original = System.setProperty("os.arch", architecture);
+        try {
+            project.getPluginManager().apply("dev.goldberry.application");
+            project.getExtensions().getByType(GoldberryWeaveExtension.class).getTargets().set(List.of(target));
+            project.getConfigurations().getByName("implementation").getDependencies().clear();
+            project.getRepositories().flatDir(repo -> repo.dirs(root.toFile()));
+            project.getDependencies().add("runtimeOnly", project.files(local, html));
+            var tasks = project.getTasks();
+            var image = tasks.named("goldberryCrossNativeImage", NativeCompile.class).get();
+            var metadata = tasks.named("goldberryCrossResourceMetadata", NativeResourceMetadata.class).get();
+            assertEquals(target, image.getTarget().get());
+            assertTrue(image.getCrossAbi().isPresent());
+            assertEquals(Set.of(destination, html), image.getNativeClassifiers().getFiles());
+            assertEquals(Set.of(destination, html), metadata.getNativeClassifiers().getFiles());
+            var nativeImage = tasks.named("nativeCompile", NativeCompile.class).get();
+            assertEquals(host, nativeImage.getTarget().get());
+            assertFalse(nativeImage.getCrossAbi().isPresent());
+            assertEquals(Set.of(local), nativeImage.getNativeClassifiers().getFiles());
+        } finally {
+            System.setProperty("os.arch", original);
+        }
+    }
+
+    @Test
+    void rejectsMissingEntryPointObjectsAndWrongMachineEvenWithAnElfHeader() throws IOException {
+        var image = root.resolve("app");
+        var header = elf(62);
+        assertThrows(IOException.class, () -> CrossCompile.checkImage("linux-x64", Files.write(image, header)));
+        header[24] = 1;
+        CrossCompile.checkImage("linux-x64", Files.write(image, header));
+        assertThrows(IOException.class, () -> CrossCompile.checkImage("linux-aarch64", image));
+        header[16] = 1;
+        assertThrows(IOException.class, () -> CrossCompile.checkImage("linux-x64", Files.write(image, header)));
+        header[16] = 3;
+        header[18] = (byte) 183;
+        CrossCompile.checkImage("linux-aarch64", Files.write(image, header));
+        assertThrows(IOException.class, () -> CrossCompile.checkImage("linux-x64", image));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"linux-x64, 62, 183", "linux-aarch64, 183, 62"})
+    void checksTheCorePathAndSharedLibraryArchitectureAsSeenByJdk25(String target, int machine, int wrong)
+            throws IOException {
+        var jar = root.resolve("classifier.jar");
+        var classifiers = List.of(jar.toFile());
+        var core = "dev/goldberry/natives/" + target + "/libgoldberry.so";
+        var manifest = new Manifest();
+        manifest.getMainAttributes().put(Attributes.Name.MANIFEST_VERSION, "1.0");
+        manifest.getMainAttributes().put(Attributes.Name.MULTI_RELEASE, "true");
+        for (var path : List.of(core, core.replace(target, "wrong"), core.replace("goldberry.so", "other.so"))) {
+            try (var zip = new JarOutputStream(Files.newOutputStream(jar), manifest)) {
+                zip.putNextEntry(new JarEntry(path));
+                zip.write(elf(path.equals(core) ? wrong : machine));
+            }
+            assertThrows(IOException.class, () -> CrossCompile.checkTargetLibraries(target, classifiers));
+        }
+        try (var zip = new JarOutputStream(Files.newOutputStream(jar), manifest)) {
+            zip.putNextEntry(new JarEntry(core));
+            zip.write(elf(wrong));
+            zip.putNextEntry(new JarEntry("META-INF/versions/25/" + core));
+            zip.write(elf(machine));
+        }
+        CrossCompile.checkTargetLibraries(target, classifiers);
+    }
+
+    private static byte[] elf(int machine) {
+        var header = new byte[64];
+        System.arraycopy(new byte[]{127, 'E', 'L', 'F', 2, 1}, 0, header, 0, 6);
+        header[16] = 3;
+        header[18] = (byte) machine;
+        return header;
+    }
+
+    @Test
+    @EnabledOnOs(value = OS.LINUX, architectures = {"amd64", "x86_64"})
+    @Timeout(value = 2, unit = TimeUnit.MINUTES)
+    void preflightStopsBeforeTheApplicationAndNeverSchedulesHostedBuilds() throws IOException {
+        Files.writeString(root.resolve("settings.gradle"), "rootProject.name = 'counter'");
+        Files.writeString(root.resolve("build.gradle"), """
+                plugins { id 'application'; id 'dev.goldberry.application' }
+                // Configuration-cache serialization resolves these even when preflight fails.
+                ["implementation", "goldberryWeaver", "goldberryHostNatives", "goldberryDistributionNatives"].each {
+                    configurations.getByName(it).dependencies.clear()
+                }
+                goldberry.graalvmHome = layout.projectDirectory.dir('missing')
+                if (project.hasProperty("dynamic")) goldberry.nativeLinkage = "dynamic"
+                if (project.hasProperty("codec")) goldberry.nativeLibraries {
+                    runtime("codec") {
+                        onlyOn("linux-x64")
+                        variants { linuxX64 { from("native"); entryFile = "libcodec.so" } }
+                    }
+                }
+                tasks.named("nativeCompile") { throw new GradleException("Unexpected host fallback") }
+                tasks.named("goldberryBuildTargets") { throw new GradleException("Unexpected hosted fallback") }
+                """);
+        var runner = GradleRunner.create().withPluginClasspath().withProjectDir(root.toFile());
+        for (var unsupported : List.of("-Pdynamic", "-Pcodec")) {
+            var result = runner.withArguments("goldberryCrossCompile", "--offline", "-Pgoldberry.targets=linux-aarch64",
+                    unsupported).buildAndFail();
+            assertTrue(result.getOutput().contains("requires embedded linkage"), result::getOutput);
+            assertFalse(result.getOutput().contains(":compileJava"), result::getOutput);
+        }
+        for (var target : List.of("linux-x64,windows-x64", "linux-x64", "linux-aarch64")) {
+            var result = runner.withArguments("goldberryCrossCompile", "--offline", "--configuration-cache",
+                            "-Pgoldberry.targets=" + target)
+                    .buildAndFail();
+            var message = target.contains(",") ? "No local compiler adapter" : "Install GraalVM CE 25+";
+            assertTrue(result.getOutput().contains(message), result::getOutput);
+            assertFalse(result.getOutput().contains(":compileJava"), result::getOutput);
+            assertFalse(result.getOutput().contains(":goldberryStageNativeResources"), result::getOutput);
+            assertFalse(result.getOutput().contains(":goldberryCrossNativeImage FAILED"), result::getOutput);
+        }
+        var continued = runner.withArguments("goldberryCrossCompile", "--offline", "--continue",
+                "-Pgoldberry.targets=linux-x64").buildAndFail();
+        assertTrue(continued.getOutput().contains("Install GraalVM CE 25+"), continued::getOutput);
+        assertFalse(continued.getOutput().contains(":goldberryCrossNativeImage"), continued::getOutput);
+    }
+}

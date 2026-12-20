@@ -20,13 +20,24 @@ decisions.
 
 - **Cross-compilation.** The [plan](cross-compilation.md) covers Linux
   x64, Linux ARM64, Windows x64 and macOS ARM64. The [nightly workflow](verification.md#nightly-ce-manifests)
-  published the first four CE manifests to GHCR. The application plugin
-  retrieved that ZIP anonymously and reused it offline. Release discovery
-  now covers all published CE 25+ builds. The expanded matrix passed
-  33 of 36 measurements. The fix for the CE 25.0.0–25.0.2 macOS ARM64
-  layout passed local tests and needs a new hosted run. GHCR still
-  serves the CE 25.6.5.1 catalog. Signing and
-  automatic qualification remain open. Linux x64 compiled, linked
+  published all 36 manifests for nine CE releases to GHCR, including
+  the three older macOS ARM64 releases. The application plugin retrieved
+  the ZIP anonymously and selected two CE versions offline.
+  [Pinned signed catalogs](verification.md#signed-catalogs-and-linux-control)
+  bind individual build directions to reviewed evidence. Production
+  key distribution and automatic qualification remain open.
+- **Linux cross-compilation.** The plugin selects the target JDK, FFM ABI,
+  compiler and classifier for each direction with GraalVM CE 25i6.
+  The [ARM64 probe and Counter](verification.md#linux-arm64-cross-build)
+  ran under QEMU. The [reverse build](verification.md#linux-x64-cross-build)
+  used an emulated ARM64 compiler and native x64 GCC. The x64 Counter
+  passed after relocation on Linux x64. Physical ARM64 and visible
+  Linux window checks remain open.
+- **Windows cross-compilation.** The standalone [Linux x64 builder](../native/windows-cross/README.md)
+  emitted [AMD64 COFF objects](verification.md#windows-x64-objects)
+  for the probe and Counter with the Windows JDK inputs. Linking,
+  comparison with Windows builds and target execution remain open.
+- **Apple Silicon Counter.** Linux x64 compiled, linked
   and ad hoc signed the ARM64 Counter without an Apple SDK on Linux.
   The exact executable ran on Apple Silicon. File operations, offscreen
   rendering and a click in the visible window passed.
@@ -35,8 +46,12 @@ decisions.
   [Local runtime inspection](verification.md#local-runtime-drift-inspection)
   subsequently found Linux's poller policy in that object. The builder
   now selects Darwin defaults and checks the patched bytecode, reachable
-  methods, image heap types and ARM64 instructions. The corrected build
-  still needs a Mac run. The compiler adapter remains outside Gradle.
+  methods, image heap types and ARM64 instructions. The
+  [extended smoke check](verification.md#apple-silicon-socket-and-reset-checks)
+  covers loopback I/O on a virtual thread and Reset. The tester reported
+  all checks passed and the app worked with the [updated launcher](verification.md#apple-silicon-launch-retry),
+  which keeps the same executable across attempts. The Mac
+  compiler remains outside Gradle.
   [Workflow and risks](cross-compilation.md#what-can-drift) ·
   [Counter kit](../native/macos-cross/README.md) ·
   [Verification](verification.md#linux-link-without-an-apple-sdk)

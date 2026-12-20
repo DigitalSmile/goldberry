@@ -93,4 +93,4 @@ codesign --verify --strict "$exe"
 (cd "$work" && shasum -a 256 Counter > Counter.sha256)
 mkdir link-check
 mv "$exe" "$work/dependencies.txt" "$work/Counter.sha256" link-check/
-echo 'Link check passed. Use bash smoke-object.sh to test a temporary copy.'
+echo 'Link check passed. Use bash smoke-object.sh to test a verified copy.'

@@ -80,6 +80,16 @@ class MachOTest(unittest.TestCase):
         self.assertFalse(result["linked"])
         self.assertFalse(result["executed"])
 
+    def test_executable_requires_file_and_socket_smoke_checks(self):
+        log = "128 downcalls and 25 upcalls registered for foreign access"
+        data = image().replace(b"_run_main", b"_main\0\0\0\0")
+        data += b"com.example.hello.Hello\0Goldberry counter smoke passed\0libgoldberry.dylib\0"
+        for check in ("file", "socket"):
+            with self.assertRaisesRegex(ValueError, "Missing " + check):
+                inspect_counter(data, log, "_main")
+            data += f"Goldberry {check} smoke passed\0".encode()
+        self.assertEqual("_main", inspect_counter(data, log, "_main")["entry"])
+
     def test_unsafe_deferred_selector_initialization_is_rejected(self):
         data = image() + b"java.nio.channels.spi.SelectorProvider.Holder.INSTANCE must be initialized during image generation"
         with self.assertRaisesRegex(ValueError, "selector initialization"):

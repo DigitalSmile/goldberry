@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.zip.ZipFile;
 
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -147,6 +148,7 @@ class AbiProbeTest {
         try (var zip = new ZipFile(output.toFile())) {
             var inputs = text(zip, "TARGET.sha256");
             assertTrue(inputs.contains("  " + library + "\n"));
+            assertTrue(inputs.contains("  lib/libnet.dylib\n"));
             assertEquals(List.of(library + ".symbols"), inputs.lines().filter(line -> line.endsWith(".symbols"))
                     .map(line -> line.split("  ")[1]).toList());
         }
@@ -163,6 +165,109 @@ class AbiProbeTest {
         assertThrows(IOException.class, () -> AbiProbe.export(home, "macos-aarch64", "25.1.3", work, output));
         Files.createFile(work.resolve("cache/unsafe.cap"));
         assertThrows(IOException.class, () -> AbiProbe.export(home, "linux-aarch64", "25.1.3", work, output));
+    }
+
+    @Nested
+    class LinuxArm64 {
+        private Path queries;
+        private Path cache;
+        private Path host;
+
+        @BeforeEach
+        void export() throws IOException {
+            queries = work.resolve("queries");
+            cache = work.resolve("checked");
+            host = Files.createDirectory(work.resolve("builder"));
+            var name = "AArch64LibCHelperDirectives";
+            var key = "NativeCodeInfo:" + name + ":StructInfo:CPUFeatures:";
+            Files.writeString(queries.resolve(name + ".c"), "printf(\"" + key + "a=%lX\\n\", 1);\n"
+                    + "printf(\"" + key + "b=%lX\\n\", 2);\n");
+            Files.writeString(work.resolve("cache/" + name + ".cap"), key + "a=1\r" + key + "b=2\r");
+            Files.writeString(queries.resolve("ContainerLibraryDirectives.c"), "int main() { return 0; }");
+            Files.createFile(work.resolve("cache/ContainerLibraryDirectives.cap"));
+            AbiProbe.export(home, "linux-aarch64", "25.6.5.1", work, output);
+            try (var files = Files.list(queries)) {
+                for (var path : files.toList()) {
+                    Files.writeString(path, Files.readString(path).replace("CE home", "builder"));
+                }
+            }
+        }
+
+        private void verify() throws IOException {
+            LinuxMeasurements.verify(LinuxTarget.ARM64, output, queries, host, home, cache);
+        }
+
+        @Test
+        void x64RequiresItsOwnCpuQueriesAndRejectsAnArmOnlySet() throws IOException {
+            assertThrows(IOException.class, () ->
+                    LinuxMeasurements.verify(LinuxTarget.X64, output, queries, host, home, cache));
+            assertFalse(Files.exists(cache));
+            var name = "AMD64LibCHelperDirectives";
+            var key = "NativeCodeInfo:" + name + ":StructInfo:CPUFeatures:";
+            Files.writeString(queries.resolve(name + ".c"), "printf(\"" + key + "x=%lX\\n\", 1);\n");
+            Files.writeString(work.resolve("cache/" + name + ".cap"), key + "x=1\r");
+            for (var input : CapMeasurements.JDK_FILES) {
+                Files.createDirectories(host.resolve(input).getParent());
+                Files.copy(home.resolve(input), host.resolve(input));
+            }
+            AbiProbe.export(host, "linux-x64", "25.6.5.1", work, output);
+            LinuxMeasurements.verify(LinuxTarget.X64, output, queries, host, home, cache);
+            assertTrue(Files.exists(cache.resolve(name + ".cap")));
+        }
+
+        @Test
+        void stagesOnlyVerifiedMeasurementsAndRequiresAFreshCache() throws IOException {
+            verify();
+            try (var files = Files.list(cache)) {
+                var paths = files.toList();
+                assertEquals(5, paths.size());
+                for (var file : paths) {
+                    assertEquals(-1, Files.mismatch(file, work.resolve("cache").resolve(file.getFileName())));
+                }
+            }
+            assertThrows(IOException.class, this::verify);
+        }
+
+        @Test
+        void checksTheExpressionAndTargetJdkBeforeCreatingTheCache() throws IOException {
+            var file = queries.resolve("PosixDirectives.c");
+            var code = Files.readString(file);
+            Files.writeString(file, code.replace(", 1);", ", 2);"));
+            assertTrue(assertThrows(IOException.class, this::verify).getMessage().contains("QUERIES.sha256"));
+            Files.writeString(file, code);
+            Files.writeString(home.resolve("jmods/java.base.jmod"), "changed");
+            assertTrue(assertThrows(IOException.class, this::verify).getMessage().contains("TARGET.sha256"));
+            assertFalse(Files.exists(cache));
+        }
+
+        @Test
+        void rejectsReorderedRowsEvenWithAValidChecksum() throws IOException {
+            var files = Catalog.unpack(output);
+            var cap = "AArch64LibCHelperDirectives.cap";
+            var rows = text(files.get(cap)).lines().toList();
+            var reversed = (rows.get(1) + "\r" + rows.get(0) + "\r").getBytes(StandardCharsets.UTF_8);
+            var original = files.put(cap, reversed);
+            files.put("SHA256SUMS", text(files.get("SHA256SUMS"))
+                    .replace(Catalog.digest(original), Catalog.digest(reversed)).getBytes(StandardCharsets.UTF_8));
+            Manifests.write(output, files, ignored -> {});
+            assertTrue(assertThrows(IOException.class, this::verify).getMessage().contains("Unexpected CAP row"));
+            assertFalse(Files.exists(cache));
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"../private.cap", "extra.cap", "SHA256SUMS", "QUERIES.sha256", "TARGET.sha256",
+                "ContainerLibraryDirectives.cap", "BuiltinDirectives.cap"})
+        void rejectsUnexpectedOrAlteredMeasurements(String name) throws IOException {
+            var files = Catalog.unpack(output);
+            files.put(name, new byte[]{1});
+            Manifests.write(output, files, ignored -> {});
+            assertThrows(IOException.class, this::verify);
+            assertFalse(Files.exists(cache));
+        }
+
+        private static String text(byte[] bytes) {
+            return new String(bytes, StandardCharsets.UTF_8);
+        }
     }
 
     private static String text(ZipFile zip, String name) throws IOException {

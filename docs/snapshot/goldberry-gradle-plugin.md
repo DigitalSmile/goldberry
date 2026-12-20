@@ -345,9 +345,104 @@ uses the installed JDK. Repeat with `--offline` to require local inputs.
 An offline miss names the cache entry to populate.
 
 Read `manifest.json`, `abi.zip` and the selected release tag and local JDK or archive path in
-`inputs.json` under `build/goldberry/cross/<target>/`. These are candidate
-inputs. Preparation ends before compiling or uploading an application.
-For a foreign executable use a [configured runner](#configure-hosted-builds).
+`inputs.json` under `build/goldberry/cross/<target>/`.
+Preparation ends before compiling or uploading an application.
+For a foreign executable use one of the two Linux experiments
+([target ARM64](#cross-compile-for-linux-arm64) or [target x64](#cross-compile-for-linux-x64))
+or a [configured runner](#configure-hosted-builds).
+
+### Verify a signed catalog
+
+For a signed ZIP, supply the ZIP digest and the signer's Ed25519 public
+key in X.509 DER format. Get the key from a trusted source independent
+of the download. The nightly catalog uses the candidate format and
+cannot pass this check.
+
+```sh
+./gradlew goldberryCrossPrepare --offline -Pgoldberry.targets=linux-x64 \
+    -Pgoldberry.crossCatalog=approved/goldberry-toolchains.zip \
+    -Pgoldberry.crossCatalogSha256="$SIGNED_ZIP_SHA256" \
+    -Pgoldberry.crossCatalogKey=approved/public.der
+```
+
+The plugin checks the signature, expiry and evidence for the requested
+direction and installed CE release on each invocation. A newer signed
+catalog can withdraw a combination even if the requested build then
+fails. The last accepted catalog for each public key lives under
+`GRADLE_USER_HOME/goldberry/catalogs/`. Keep this directory when clearing
+download caches. A new Gradle user home has no record of earlier
+withdrawals. Use the current approved pin when setting up a machine.
+The plugin never follows a moving tag.
+
+### Build the Linux x64 control
+
+On a Linux x64 machine with the Goldberry plugin owning the native tasks,
+build a reference executable with the installed GraalVM CE and host
+compiler. Use a candidate pin or the signed catalog settings above.
+
+```sh
+./gradlew goldberryCrossCompile -Pgoldberry.targets=linux-x64 \
+    -Pgoldberry.crossCatalogSha256="$CATALOG_SHA256"
+```
+
+The task runs preparation, weaves the application and stages its resources
+and native libraries. Move the entire `build/goldberry/cross/linux-x64/distribution/`
+directory together. The adjacent `result.json` records the catalog,
+manifest and executable digests. A `linked` result means the executable
+passed the ELF header check. Run your application tests separately.
+Select one target per invocation. For a native ARM64 control on Linux
+ARM64 use `nativeCompile`.
+The task never sends the application to a remote builder.
+
+### Cross-compile for Linux ARM64
+
+On Linux x64, use GraalVM Community Edition 25.6.5.1 (25i6), a GNU
+`aarch64-linux-gnu-gcc` on `PATH` with its ARM64 glibc sysroot and
+target zlib development files, plus `cp`, `tar` and `readelf`.
+Use embedded linkage and the ARM64 Goldberry classifier. The experimental
+route excludes application-supplied `nativeLibraries`, static linkage
+and dynamic linkage. The ARM64 JDK is downloaded as data.
+
+```sh
+./gradlew goldberryCrossCheck -Pgoldberry.targets=linux-aarch64
+./gradlew goldberryCrossCompile -Pgoldberry.targets=linux-aarch64 \
+    -Pgoldberry.crossCatalogSha256="$CATALOG_SHA256"
+```
+
+Use the same pin with `--offline` once the catalog, target JDK and project
+dependencies are cached. Leave target, CPU, compiler and ABI options to
+the plugin. It builds with a private copy of the host JDK and checks the
+generated C against the ARM64 measurements. No system JDK is modified.
+The ARM64 image rebuilds on every invocation because the external
+compiler and sysroot can change in place.
+
+Move `build/goldberry/cross/linux-aarch64/distribution/` to the ARM64
+machine. Inspect the interpreter, direct shared libraries and highest
+glibc version referenced by the executable in the adjacent `result.json`.
+The application's other libraries can impose additional requirements.
+Run your tests on the destination. The hardware and page-size range
+of this experimental route still need verification.
+
+### Cross-compile for Linux x64
+
+On Linux ARM64, select the installed Linux ARM64 GraalVM CE 25.6.5.1
+JDK with `GRAALVM_HOME`. Put `x86_64-linux-gnu-gcc` on `PATH` with
+the x64 glibc sysroot and target zlib. Install `cp`, `tar` and
+`readelf` on the host. This experimental route has the same embedded
+linkage and library restrictions as the ARM64 target.
+
+```sh
+./gradlew goldberryCrossCheck -Pgoldberry.targets=linux-x64
+./gradlew goldberryCrossCompile -Pgoldberry.targets=linux-x64 \
+    -Pgoldberry.crossCatalogSha256="$CATALOG_SHA256"
+```
+
+The host determines which compiler runs. On ARM64 this command
+uses the x64 CE archive as data. On x64 the same target selects the
+native control. Check `host` and `target` in
+`build/goldberry/cross/linux-x64/result.json` before comparing outputs.
+Move `distribution/` to an x64 Linux system and test it there. A signed
+approval for the opposite direction cannot authorize this route.
 
 ## Native builds
 

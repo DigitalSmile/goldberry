@@ -9,6 +9,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+from compatibility import INPUTS
 from linked import symbols
 import linux_link as link
 from test_linked import executable, PROVIDERS, SYSTEM
@@ -21,7 +22,7 @@ DARWIN_OPTIONS = ("-arch -platform_version -Z -ignore_auto_link -fatal_warnings 
 
 def client(records, library=SYSTEM, compatibility=1):
     """One dependency and a string table preceding the symbols, like a GraalVM object."""
-    dep = pack("<6I", 12, 80, 24, 0, 2 << 16, compatibility << 16) + library.encode().ljust(56, b"\0")
+    dep = pack("<6I", 12, 128, 24, 0, 2 << 16, compatibility << 16) + library.encode().ljust(104, b"\0")
     names = bytearray(b"\0")
     entries = bytearray()
     for name, desc in records:
@@ -57,6 +58,14 @@ class LinuxLinkTest(unittest.TestCase):
         for table in ((16, 1, 24, 32), (24, 1, 16, 32)):
             with self.subTest(table=table), self.assertRaisesRegex(ValueError, "extent"):
                 list(symbols(bytes(64), table, 0, 64))
+
+    def test_network_imports_come_from_a_measured_client(self):
+        self.assertIn("lib/libnet.dylib", link.CLIENTS)
+        self.assertLessEqual(link.CLIENTS | set(link.ARCHIVES), INPUTS)
+        framework = "/System/Library/Frameworks/CFNetwork.framework/Versions/A/CFNetwork"
+        providers = {}
+        link.observe(client([("_CFNetworkCopyProxiesForURL", 256)], framework), providers, {})
+        self.assertEqual(providers, {"_CFNetworkCopyProxiesForURL": framework})
 
     def test_stubs_preserve_install_names_and_escape_symbols(self):
         with self.assertRaisesRegex(ValueError, "No observed imports"):

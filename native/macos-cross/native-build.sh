@@ -30,10 +30,13 @@ kit=$PWD
 resources="$kit/Counter.app/Contents/Resources"
 # Listing every jar makes native-image read its META-INF/native-image entries.
 modules=$(printf '%s:' "$resources/modules/"*.jar)
+host=$(uname -sm)
+main=Hello
+if [[ $host == 'Darwin arm64' ]]; then main=DarwinCounter; fi
 args=(--shared -Ob -J-Xmx4g --parallelism=4 --enable-native-access=dev.goldberry.natives
       --module-path "${modules%:}" -cp "$resources/platform.jar"
-      --module com.example.hello/com.example.hello.Hello)
-case "$(uname -sm):${1:-}" in
+      --module com.example.hello/com.example.hello."$main")
+case "$host:${1:-}" in
     *:--probe) target=probe ;;
     'Darwin arm64:'|'Darwin arm64:--use-ci-graalvm') target=macos ;;
     'Darwin arm64:--export-abi'|'Darwin arm64:--export-abi-local') target=abi ;;

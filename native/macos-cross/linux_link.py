@@ -19,13 +19,14 @@ from linked import commands, inspect_executable, symbols
 from macho import MACOS_VERSION, PAGE_SIZE, inspect_image, require_arm64
 
 
-# Only these five clients from the measured CE distribution supply import evidence.
+# Only these clients from the measured CE distribution supply import evidence.
 # A name absent from their two-level imports stays unresolved at link time.
 CLIENTS = {"lib/svm/bin/native-image", "lib/libjava.dylib", "lib/libnio.dylib",
-           "lib/server/libjvm.dylib", "lib/libnative-image-agent.dylib"}
+           "lib/server/libjvm.dylib", "lib/libnative-image-agent.dylib", "lib/libnet.dylib"}
 LIBRARIES = ("/usr/lib/libSystem.B.dylib", "/usr/lib/libobjc.A.dylib",
              "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
-             "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation")
+             "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation",
+             "/System/Library/Frameworks/CFNetwork.framework/Versions/A/CFNetwork")
 ARCHIVES = (tuple(f"lib/static/{TARGET}/lib{name}.a" for name in JDK_LIBRARIES)
             + tuple(f"lib/svm/clibraries/{TARGET}/lib{name}.a" for name in ("jvm", "libchelper", "darwin")))
 LINK_FLAGS = ("-Z", "-ignore_auto_link", "-fatal_warnings", "-S", "-dead_strip",

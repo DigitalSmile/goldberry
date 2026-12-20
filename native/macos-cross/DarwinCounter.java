@@ -2,6 +2,10 @@ package com.example.hello;
 
 import java.io.IOException;
 import java.lang.foreign.Linker;
+import java.net.InetAddress;
+import java.net.NetworkInterface;
+import java.net.ServerSocket;
+import java.net.Socket;
 import java.nio.channels.FileChannel;
 import java.nio.channels.spi.SelectorProvider;
 import java.nio.file.FileAlreadyExistsException;
@@ -10,11 +14,12 @@ import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.StandardOpenOption;
 import java.util.List;
+import java.util.concurrent.Executors;
 
-/// Checks the file operations used to unpack Goldberry's native library
-/// before starting the offscreen counter in the cross-built executable.
+/// Exercises file operations and virtual-thread I/O before running the
+/// offscreen counter in the Mac control and the cross-built executable.
 public final class DarwinCounter {
-    public static void main(String[] args) throws IOException {
+    public static void main(String[] args) throws Exception {
         if (List.of(args).contains("--smoke")) {
             System.out.println("Counter runtime " + System.getProperty("os.name") + " "
                     + System.getProperty("os.arch"));
@@ -30,8 +35,41 @@ public final class DarwinCounter {
             }
             checkFiles();
             System.out.println("Goldberry file smoke passed");
+            checkSockets();
+            System.out.println("Goldberry socket smoke passed");
         }
         Hello.main(args);
+    }
+
+    private static void checkSockets() throws Exception {
+        var loopback = InetAddress.getLoopbackAddress();
+        var network = NetworkInterface.getByInetAddress(loopback);
+        if (network == null || !network.isLoopback()) {
+            throw new AssertionError("Expected a loopback network interface");
+        }
+        try (var threads = Executors.newVirtualThreadPerTaskExecutor();
+             var server = new ServerSocket(0, 1, loopback)) {
+            int timeout = 10_000;
+            server.setSoTimeout(timeout);
+            var response = threads.submit(() -> {
+                try (var client = new Socket()) {
+                    client.connect(server.getLocalSocketAddress(), timeout);
+                    client.setSoTimeout(timeout);
+                    client.getOutputStream().write('A');
+                    return client.getInputStream().read();
+                }
+            });
+            try (var peer = server.accept()) {
+                peer.setSoTimeout(timeout);
+                if (peer.getInputStream().read() != 'A') {
+                    throw new AssertionError("Lost virtual-thread request");
+                }
+                peer.getOutputStream().write('B');
+            }
+            if (response.get() != 'B') {
+                throw new AssertionError("Lost virtual-thread reply");
+            }
+        }
     }
 
     private static void checkFiles() throws IOException {

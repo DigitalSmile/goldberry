@@ -468,6 +468,7 @@ class PublishWorkflowsTest {
         var key = cache.lines().map(String::strip).filter(line -> line.startsWith("key:")).findFirst().orElseThrow();
         assertTrue(key.contains("matrix.target") && key.contains("steps.fingerprint.outputs.key"), key);
         assertTrue(key.contains("matrix.release.tag") && key.contains("matrix.release.assets[matrix.target].sha256"), key);
+        assertTrue(key.contains("matrix.target == 'macos-aarch64' && hashFiles('native/macos-cross/target-files.txt')"), key);
         assertFalse(key.contains("github.sha") || key.contains("github.run_"), key);
         var probes = steps.stream().filter(step -> step.contains(":crossManifest")).toList();
         assertEquals(1, probes.size());

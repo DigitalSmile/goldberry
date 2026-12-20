@@ -1,0 +1,97 @@
+package dev.goldberry.prototype;
+
+import java.io.IOException;
+import java.lang.classfile.ClassFile;
+import java.lang.classfile.ClassTransform;
+import java.lang.classfile.CodeBuilder;
+import java.lang.classfile.CodeModel;
+import java.lang.classfile.MethodModel;
+import java.lang.classfile.MethodTransform;
+import java.lang.classfile.instruction.ConstantInstruction;
+import java.lang.constant.ClassDesc;
+import java.lang.constant.MethodTypeDesc;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.function.Consumer;
+import java.util.jar.JarFile;
+
+/// Patches the private Native Image builder shared by the Unix cross-builds.
+final class UnixBuilder {
+    private static final Path BUILDER = Path.of(System.getProperty("java.home"), "lib/svm/builder");
+
+    static void foreignAbi(Path out, String abiName) throws IOException {
+        var abi = ClassDesc.of("com.oracle.svm.core.foreign.ABIs").nested(abiName);
+        replace(out, "svm-foreign", "com.oracle.svm.core.foreign.AbiUtils",
+                "create", ClassDesc.of("com.oracle.svm.core.foreign.AbiUtils"), code ->
+                        code.new_(abi).dup().invokespecial(abi, "<init>", MethodTypeDesc.ofDescriptor("()V")).areturn());
+    }
+
+    // Keep complete bodies, including exception handlers, when javac inlines target-specific integers.
+    static byte[] withTargetConstants(byte[] host, byte[] target, List<String> changed,
+                                      ClassDesc predicateOwner, String predicate) {
+        var cf = ClassFile.of();
+        var hostClass = cf.parse(host);
+        var targetClass = cf.parse(target);
+        String name = hostClass.thisClass().asInternalName();
+        if (!name.equals(targetClass.thisClass().asInternalName())) {
+            throw new IllegalArgumentException("Mismatched class for " + name);
+        }
+        return cf.transformClass(hostClass, (builder, element) -> {
+            if (!(element instanceof MethodModel method) || method.code().isEmpty()) {
+                builder.with(element);
+                return;
+            }
+            var original = method.code().orElseThrow();
+            var replacement = targetClass.methods().stream()
+                    .filter(m -> m.methodName().equalsString(method.methodName().stringValue())
+                            && m.methodTypeSymbol().equals(method.methodTypeSymbol()))
+                    .findFirst().flatMap(MethodModel::code).orElseThrow();
+            if (integers(original).equals(integers(replacement))) {
+                builder.with(method);
+                return;
+            }
+            changed.add(name + "." + method.methodName().stringValue());
+            builder.transformMethod(method, selectBody(replacement, predicateOwner, predicate));
+        });
+    }
+
+    static MethodTransform selectBody(CodeModel replacement, ClassDesc predicateOwner, String predicate) {
+        return (mb, part) -> {
+            if (part instanceof CodeModel original) {
+                mb.withCode(code -> {
+                    var hostBody = code.newLabel();
+                    code.invokestatic(predicateOwner, predicate, MethodTypeDesc.ofDescriptor("()Z")).ifeq(hostBody);
+                    replacement.forEach(code);
+                    code.labelBinding(hostBody);
+                    original.forEach(code);
+                });
+            } else {
+                mb.with(part);
+            }
+        };
+    }
+
+    private static List<Integer> integers(CodeModel body) {
+        return body.elementStream().filter(ConstantInstruction.class::isInstance)
+                .map(e -> ((ConstantInstruction) e).constantValue())
+                .filter(Integer.class::isInstance).map(Integer.class::cast).toList();
+    }
+
+    static void replace(Path out, String jar, String type, String method, ClassDesc result,
+                        Consumer<CodeBuilder> body) throws IOException {
+        String entry = type.replace('.', '/') + ".class";
+        var cf = ClassFile.of();
+        try (var file = new JarFile(BUILDER.resolve(jar + ".jar").toFile())) {
+            var model = cf.parse(file.getInputStream(file.getJarEntry(entry)).readAllBytes());
+            var target = model.methods().stream().filter(m -> m.methodName().equalsString(method)
+                    && m.methodTypeSymbol().equals(MethodTypeDesc.of(result))).findFirst().orElseThrow();
+            var rewrite = MethodTransform.dropping(CodeModel.class::isInstance)
+                    .andThen(MethodTransform.endHandler(builder -> builder.withCode(body)));
+            byte[] bytes = cf.transformClass(model, ClassTransform.transformingMethods(target::equals, rewrite));
+            Path dest = out.resolve(entry);
+            Files.createDirectories(dest.getParent());
+            Files.write(dest, bytes);
+        }
+    }
+}

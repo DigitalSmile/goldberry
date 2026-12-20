@@ -56,6 +56,13 @@ class CatalogTest {
     }
 
     @Test
+    void abiContentMustMatchItsManifestEvenWhenTheIndexMatchesTheFile() throws IOException {
+        var files = entries(STANDARD);
+        files.replaceAll((name, data) -> name.startsWith("abi/") ? new byte[]{4} : data);
+        assertThrows(IOException.class, () -> Catalog.read(write(2, files)));
+    }
+
+    @Test
     void everyReleaseRequiresFourMatchingTargetsEvenWhenAnotherSetIsComplete() throws IOException {
         var files = entries(STANDARD, INNOVATION);
         var path = Catalog.manifest("linux-aarch64", STANDARD);

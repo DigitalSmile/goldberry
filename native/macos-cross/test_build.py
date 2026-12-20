@@ -130,6 +130,13 @@ class CounterKitTest(unittest.TestCase):
         self.assertEqual([str(self.bin.parent), "--target=darwin-aarch64"],
                          result.stdout.splitlines())
 
+    def test_mac_control_builds_the_same_smoke_entry_as_the_cross_build(self):
+        self.tool("uname", 'echo "Darwin arm64"')
+        self.tool("native-image", """printf '%s\\n' "$@" """)
+        script = shutil.copy2(HERE / "native-build.sh", self.kit)
+        args = subprocess.check_output([script, "--probe"], env=self.env, text=True).splitlines()
+        self.assertEqual(args[args.index("--module") + 1], "com.example.hello/com.example.hello.DarwinCounter")
+
 
 if __name__ == "__main__":
     unittest.main()

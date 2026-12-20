@@ -5,14 +5,24 @@ capabilities and [Verification](verification.md) for outstanding checks.
 
 ## Downstream gaps
 
-- **Cross-compilation.** Verify [the three legacy macOS probes](verification.md#nightly-ce-manifests)
-  in a new hosted run. Confirm the catalog contains all 36 pairs and
-  unchanged combinations reuse cached measurements without changing
-  the registry tags. Qualify compiler directions against
-  native controls, then add signed catalog promotion, withdrawal and
-  rollback checks before enabling automatic updates.
-- **Apple Silicon counter.** Check [the corrected Linux build](verification.md#local-runtime-drift-inspection)
-  on macOS 14 and a current release. Record the OS version and **Reset**
+- **Cross-compilation.** Confirm the new Mac measurement includes
+  `lib/libnet.dylib`, then verify [a fully cached run](verification.md#nightly-ce-manifests)
+  leaves both registry tags unchanged. Qualify each foreign direction
+  against a native control. Distribute trusted keys and test promotion
+  and recovery on a [moving catalog](cross-compilation.md#proposed-moving-catalog)
+  before enabling automatic updates. [Local checks](verification.md#signed-catalogs-and-linux-control)
+- **Windows x64.** Build native controls on Windows and link the
+  [two checked objects](verification.md#windows-x64-objects) with MSVC,
+  the matching CE JDK and Windows SDK. Record PE imports, unwind data,
+  relocated probe and Counter results and visible button behavior.
+  [Plan](cross-compilation.md#windows-x64)
+- **Linux ARM64.** Run [the probe and Counter](verification.md#linux-arm64-cross-build)
+  on physical Linux ARM64. Compare to a native build and record the OS,
+  page size, glibc, CPU and visible actions. Run the [reverse build](verification.md#linux-x64-cross-build)
+  on the same ARM64 machine and compare its output with a native x64 build.
+  [Plan](cross-compilation.md#linux-arm64)
+- **Apple Silicon counter.** Complete [version coverage](verification.md#apple-silicon-launch-retry)
+  on macOS 14 and a current release. Record the OS version and visible **Reset**
   behavior. Check the JVM bundle and relocation of the separate
   shared-image bundle. Continue auditing
   provider and heap state beyond the tested operations. Run the new
@@ -119,6 +129,29 @@ integration is on hold.
 
 ## Answered
 
+- **First Windows objects.** Generated AMD64 COFF on Linux x64 for the
+  probe and Counter. Checked target measurements, JNI symbols, resources,
+  relocations and unwind data. [Verification](verification.md#windows-x64-objects)
+- **Linux ARM64 to x64 adapter.** Select the x64 JDK archives, file flag
+  encodings, SysV FFM linker, native classifier and glibc loader. Both
+  patch directions and the x64 C query comparison passed. The x64
+  executable generated with the emulated ARM64 builder ran on Linux x64.
+  [Verification](verification.md#linux-x64-cross-build)
+- **First Linux ARM64 executable.** Linux x64 generated the ARM64 probe
+  and Counter. Both passed after relocation under QEMU. The negative
+  control exposed incorrect symlink handling with x64 file flags.
+  [Verification](verification.md#linux-arm64-cross-build)
+- **Apple Silicon launch retry.** The tester confirmed that all checks
+  passed and the application worked. [Verification](verification.md#apple-silicon-launch-retry)
+- **Sign and verify pinned catalogs.** Review individual build directions,
+  authenticate all measurements and evidence and persist accepted revisions
+  and withdrawals. [Verification](verification.md#signed-catalogs-and-linux-control)
+- **Linux x64 reference build.** `goldberryCrossCompile` reuses the host
+  build pipeline after checking the selected CE release and host tools.
+  [Verification](verification.md#signed-catalogs-and-linux-control)
+- **First nine-release catalog.** All 36 combinations passed. The plugin
+  downloaded the catalog anonymously and selected two releases offline.
+  [Verification](verification.md#nightly-ce-manifests)
 - **Legacy macOS measurements.** CE 25.0.0 through 25.0.2 can supply the
   Darwin measurements in the POSIX file alone. The probe still checks the
   required markers and query sets. [Verification](verification.md#nightly-ce-manifests)

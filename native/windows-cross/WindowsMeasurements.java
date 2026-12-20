@@ -1,0 +1,34 @@
+package dev.goldberry.gradle.application.cross;
+
+import java.io.IOException;
+import java.nio.file.Path;
+import java.util.List;
+
+/// Verifies Linux-generated Windows x64 queries against a pinned Windows ABI export.
+final class WindowsMeasurements {
+    public static void main(String[] args) throws IOException {
+        if (args.length != 5) {
+            throw new IllegalArgumentException("Expected abi.zip queries host-jdk windows-jdk new-cache");
+        }
+        var queries = Path.of(args[1]);
+        var names = CapMeasurements.directives(queries, ".c");
+        if (!names.containsAll(List.of("AMD64LibCHelperDirectives", "BuiltinDirectives", "JNIHeaderDirectives",
+                "WindowsDirectives")) || names.contains("PosixDirectives") || names.contains("DarwinDirectives")) {
+            throw new IOException("Expected windows-x64 CAP queries, got " + names);
+        }
+        CapMeasurements.verify(names, Path.of(args[0]), queries, Path.of(args[2]), Path.of(args[3]), Path.of(args[4]),
+                WindowsMeasurements::windowsSource);
+    }
+
+    // The Windows exporter preserves CRLF and backslashes below the normalized JDK prefix.
+    static String windowsSource(String source) {
+        var prefix = "#include \"$JAVA_HOME/";
+        var lines = source.split("\n", -1);
+        for (int i = 0; i < lines.length; i++) {
+            if (lines[i].startsWith(prefix)) {
+                lines[i] = prefix + lines[i].substring(prefix.length()).replace('/', '\\');
+            }
+        }
+        return String.join("\r\n", lines);
+    }
+}

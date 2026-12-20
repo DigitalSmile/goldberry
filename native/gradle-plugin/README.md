@@ -17,7 +17,15 @@ catalog anonymously from GitHub Container Registry, selects the exact
 installed CE release and retrieves only the requested foreign archives.
 The [nightly producer](../../docs/cross-compilation.md#nightly-candidates)
 discovers standard and Innovation releases from CE 25 onwards.
-Application compilation remains separate.
+On Linux x64, [build the native control](../../docs/snapshot/goldberry-gradle-plugin.md#build-the-linux-x64-control)
+with `./gradlew goldberryCrossCompile -Pgoldberry.targets=linux-x64 -Pgoldberry.crossCatalogSha256="$CATALOG_SHA256"`.
+For a signed ZIP, also supply the trusted public key with
+`-Pgoldberry.crossCatalogKey=<path-to-public-key.der>`.
+Linux x64 can [target Linux ARM64](../../docs/snapshot/goldberry-gradle-plugin.md#cross-compile-for-linux-arm64)
+and Linux ARM64 can [target Linux x64](../../docs/snapshot/goldberry-gradle-plugin.md#cross-compile-for-linux-x64).
+Both experimental directions require CE 25i6, a GNU cross compiler,
+target glibc and zlib.
+Other foreign targets still require a hosted build.
 
 ## Start with the counter
 

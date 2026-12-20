@@ -1,0 +1,18 @@
+{
+    "resources": [
+        {
+            "glob": "com/example/hello/hello.css",
+            "module": "com.example.hello"
+        },
+        {
+            "glob": "com/example/hello/hello.kdl",
+            "module": "com.example.hello"
+        },
+        {
+            "glob": "dev/goldberry/natives/windows-x64/goldberry-webview.dll"
+        },
+        {
+            "glob": "dev/goldberry/natives/windows-x64/goldberry.dll"
+        }
+    ]
+}

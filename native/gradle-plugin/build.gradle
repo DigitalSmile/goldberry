@@ -45,6 +45,19 @@ def versionResource = tasks.register('pluginVersion') {
 }
 sourceSets.main.resources.srcDir(versionResource)
 
+// The selected CE JDK compiles the private builder and its image substitutions.
+tasks.named('processResources') {
+    into('dev/goldberry/gradle/application/cross') {
+        from('../cross/UnixBuilder.java', '../linux-cross/LinuxBuilder.java',
+                '../linux-cross/LinuxProviders.java', '../linux-cross/LinuxX64Providers.java')
+    }
+}
+
+// Javadoc otherwise treats the embedded GraalVM builder sources as plugin sources.
+tasks.named('javadoc', Javadoc) {
+    classpath = sourceSets.main.output.classesDirs + sourceSets.main.compileClasspath
+}
+
 // Only the CI producer needs JDK 25. Keep it and the CAP probe out of the published plugin.
 sourceSets {
     manifest {
@@ -83,6 +96,16 @@ tasks.named('compileManifestJava', JavaCompile) {
             }
         }
     }
+}
+
+tasks.register('signCrossCatalog', JavaExec) {
+    group = 'distribution'
+    description = 'Signs the reviewed routes in a local candidate and verifies the resulting catalog offline.'
+    classpath = sourceSets.manifest.runtimeClasspath
+    mainClass = 'dev.goldberry.gradle.application.cross.SignCatalog'
+    workingDir = rootProject.projectDir
+    args layout.buildDirectory.dir('toolchains').get().asFile
+    executable = ProcessHandle.current().info().command().orElseThrow()
 }
 
 // A release and its rehearsal use the same per-platform files as the Maven classifiers.

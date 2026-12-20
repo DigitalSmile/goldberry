@@ -8,10 +8,19 @@ A GraalVM update can qualify through CI without a plugin release if the
 existing compiler adapter and catalog format still work.
 
 **Today.** Linux x64 has produced a [working Apple Silicon Counter](#macos-arm64)
-with a private Native Image builder and LLVM. That is the only foreign
-native executable verified here. The plugin can [check the host and prepare
-candidate inputs](snapshot/goldberry-gradle-plugin.md#prepare-cross-compilation-inputs).
-Foreign native builds still use [configured hosted runners](snapshot/goldberry-gradle-plugin.md#configure-hosted-builds).
+with a private Native Image builder and LLVM. It has also produced a
+[Linux ARM64 Counter](#linux-arm64) that passed offscreen under QEMU.
+The [reverse build](#linux-x64) used an emulated Linux ARM64 compiler
+and ran the resulting x64 application on a physical Linux x64 host.
+The plugin can [prepare pinned inputs](snapshot/goldberry-gradle-plugin.md#prepare-cross-compilation-inputs),
+verify a [signed catalog](#sign-a-reviewed-catalog) and build the
+[Linux x64 native control](snapshot/goldberry-gradle-plugin.md#build-the-linux-x64-control).
+The two experimental Linux cross-builds target
+[ARM64](snapshot/goldberry-gradle-plugin.md#cross-compile-for-linux-arm64)
+and [x64](snapshot/goldberry-gradle-plugin.md#cross-compile-for-linux-x64).
+The separate [Windows prototype](#windows-x64) emits checked AMD64
+objects for the probe and Counter. The Windows link remains open.
+Other foreign native builds still use [configured hosted runners](snapshot/goldberry-gradle-plugin.md#configure-hosted-builds).
 
 - [Host and target matrix](#host-and-target-matrix)
 - [Nightly candidates](#nightly-candidates)
@@ -30,13 +39,13 @@ does not qualify the reverse direction.
 
 | Host | Linux x64 | Linux ARM64 | Windows x64 | macOS ARM64 |
 |---|---|---|---|---|
-| Linux x64 | Native control | First Linux port | First Windows port | Counter passed on Mac |
-| Linux ARM64 | Reverse Linux port | Native control | Later | Later |
+| Linux x64 | Native control | Counter passed under QEMU | [COFF objects only](verification.md#windows-x64-objects) | Counter passed on Mac |
+| Linux ARM64 | [Emulated builder, x64 smoke passed](verification.md#linux-x64-cross-build) | Native control | Later | Later |
 | Windows x64 | Later | Later | Native control | Later |
 | macOS ARM64 | Later | Later | Later | Native control |
 
 **Native control** means build with the target platform's own tools to
-establish expected behavior. **Port** and **Later** are planned work.
+establish expected behavior. **Later** marks planned work.
 [Packaging a JVM distribution](verification.md#single-host-build-matrix)
 already worked for all four targets from Linux x64. A JVM ZIP can carry
 a target library without compiling a native executable. A configured
@@ -82,7 +91,9 @@ CI measures every release on every platform. Standard releases use the
 exact JDK version, including `25.0.0`. Innovation releases use their full
 GraalVM version. The installed compiler must match the requested release.
 Each cache key includes the release tag, platform, upstream archive digest,
-OS version, runner image and installed JDK release metadata. Only a cache
+OS version, runner image and installed JDK release metadata. The Mac
+key also includes a hash of the [target file list](../native/macos-cross/target-files.txt).
+Changing that list invalidates only the Mac measurements. Only a cache
 miss runs the local compiler probes and Native Image C annotation processor.
 Changing one archive invalidates its own measurement. A new runner image
 invalidates every release measured on that image.
@@ -146,6 +157,53 @@ This path keeps the digest explicit until signed qualification is in place.
 
 ## One toolchain catalog
 
+### Sign a reviewed catalog
+
+The offline producer takes the complete schema 2 candidate at
+`native/gradle-plugin/build/toolchains/goldberry-toolchains.zip` and
+writes a separate schema 3 ZIP under `signed/` in the same directory.
+The producer verifies its output before replacing the previous signed
+file. If there is a previous signed ZIP, the producer verifies its
+signature and checks its revision and withdrawals before replacement.
+Seed a fresh signing directory with the last approved ZIP for that key
+when updating an existing catalog. The task never updates a registry tag.
+
+Set these environment variables to file or directory paths in a trusted
+signing environment. Keep private material outside the repository.
+
+| Variable | Input |
+|---|---|
+| `GOLDBERRY_CATALOG_POLICY` | JSON with a positive integer `revision`, ISO instants `issuedAt` and `expiresAt`, and arrays `routes` and `withdrawals` |
+| `GOLDBERRY_CATALOG_EVIDENCE` | Directory containing one reviewed `<id>.json` per active route |
+| `GOLDBERRY_CATALOG_PRIVATE_KEY` | Ed25519 PKCS#8 DER private key |
+| `GOLDBERRY_CATALOG_PUBLIC_KEY` | Corresponding X.509 DER public key |
+
+Both arrays use IDs of the form `<host>--<target>--<tag>`. For example,
+the Linux x64 control for CE 25i6 uses `linux-x64--linux-x64--graal-25.6.5.1`.
+The evidence file records `host`, `target`, `tag`, `hostOs`, `targetOs`,
+`sourceRevision` (full Git hash), `adapter` (`native-image-v1`),
+`link` (`local` or `split`), `tests` (nonempty list of check names),
+`result` (`passed`) and `executableSha256`. Bind the report to the
+exact candidate manifest bytes with `hostManifestSha256` and
+`targetManifestSha256`. The signer is responsible for reviewing the
+[target runs](#automatic-updates) and test coverage before approval.
+
+```sh
+./gradlew --offline -Pgoldberry.skipNative=true :native:gradle-plugin:signCrossCatalog
+```
+
+The signed index covers the candidate manifests, deduplicated ABI files
+and `verification/<id>.json` evidence by hash. The plugin accepts only
+an exact local direction for the installed release. It checks the
+[explicit pin and public key](snapshot/goldberry-gradle-plugin.md#verify-a-signed-catalog)
+on every build. A revision cannot change in place or move backwards.
+Carry every known withdrawal into subsequent revisions. A withdrawal-only
+update may have an empty `routes` array. The history is local to each
+Gradle user home and signer. [ADR-0829](snapshot/adr/0829-signed-catalogs-qualify-individual-build-directions.md)
+· [Verification](verification.md#signed-catalogs-and-linux-control)
+
+### Proposed moving catalog
+
 Reserve `ghcr.io/digitalsmile/goldberry-toolchains:stable` for the
 proposed signed catalog. Use the same single ZIP layer and anonymous
 registry access as the nightly candidates.
@@ -187,8 +245,10 @@ existing code by ID and cannot supply commands to execute.
 
 ## Gradle build flow
 
-Use a dedicated task so a plugin that lacks cross-compilation fails at
-task selection. The following example is **proposed**, for a Linux x64
+Today `goldberryCrossCompile` on Linux x64 supports a single Linux x64
+control or an experimental Linux ARM64 target. On Linux ARM64 it targets
+Linux x64.
+The following example is **proposed**, for a Linux x64
 developer requesting three foreign executables.
 
 ```sh
@@ -289,6 +349,7 @@ sending it any application files.
 |---|---|---|
 | Every compiler host | `java`, `javac` and `native-image` from the selected CE JDK, plus the adapter's helper tools | Install the catalog's [GraalVM CE build](https://github.com/graalvm/graalvm-ce-builds/releases) for the host and point `GRAALVM_HOME` at its JDK home. |
 | Ubuntu 24.04 x64 → Linux ARM64 | AArch64 compiler, linker and matching target sysroot | For a [GNU cross-compiler](https://packages.ubuntu.com/noble/gcc-aarch64-linux-gnu) profile, run `sudo apt install gcc-aarch64-linux-gnu libc6-dev-arm64-cross`. Check the selected sysroot against the deployment floor. |
+| Linux ARM64 → Linux x64 | GNU x86-64 compiler, linker, glibc and zlib | Put `x86_64-linux-gnu-gcc` on `PATH` and verify the x64 startup objects, loader and `-lz` link. |
 | Linux → macOS with local linking | LLVM's Darwin driver and required Mach-O options | Install [LLVM LLD](https://github.com/llvm/llvm-project/releases) for the Linux host and add the directory containing `ld64.lld` to `PATH`. The ELF driver `ld.lld` cannot perform this link. |
 | Windows x64 link runner | MSVC linker, Windows SDK and target libraries | Use [Visual Studio Build Tools](https://www.graalvm.org/jdk25/reference-manual/native-image/#prerequisites) to install the MSVC x64 tools and Windows 11 SDK on the runner. |
 | Mac performing an Apple link or ABI export | `xcrun`, Apple Clang and the selected macOS SDK | Install [Command Line Tools](https://developer.apple.com/documentation/xcode/installing-the-command-line-tools/) with `xcode-select --install` on the Mac. |
@@ -332,19 +393,24 @@ developer to install Xcode on Linux.
 | Step | Deliverable | Acceptance check |
 |---|---|---|
 | 1 | Reproduce the [Mac prototype](verification.md#macos-toolchain-drift) with the current exporter | A real Mac export matches the Linux queries. Repeat with a second matched CE pair and record target behavior. |
-| 2 | Signed catalog writer, verifier and offline resolver | One ZIP resolves multiple fixture targets. Test anonymous retrieval, deduplication, tampering, withdrawal, expiry, offline misses and interrupted updates. |
+| 2 | [Pinned signed catalog](#sign-a-reviewed-catalog) | [Local checks](verification.md#signed-catalogs-and-linux-control) cover multiple fixture targets, anonymous retrieval, deduplication, tampering, withdrawal, expiry, offline misses and interrupted updates. Moving-tag promotion remains open. |
 | 3a | [Mandatory tool check](#mandatory-tool-check-and-installation-hints) | Remove two tools, supply a wrong linker and test an offline cache miss. Verify all relevant fixes appear before application compilation. Restore the tools and rerun successfully. Check that unrelated targets require no setup. |
-| 3b | Gradle task and Linux x64 control | Build a consumer project with its own entry point, woven classes, resources and native dependency. No network during configuration and no implicit remote execution. |
+| 3b | [Gradle task and Linux x64 control](verification.md#signed-catalogs-and-linux-control) | Build a consumer project with its own entry point, woven classes, resources and native dependency. No network during configuration and no implicit remote execution. |
 | 3c | [Local runtime drift checks](#local-runtime-drift-checks) | Inject a host flag, a wrong provider and an inherited host policy. Reject each on the build machine before linking or transfer. Reject stale inspection evidence. |
-| 4 | Linux x64 → Linux ARM64, then the reverse | Both directions pass their own ELF and runtime checks on target hardware. A change to one profile leaves the other cache valid. |
-| 5 | Linux x64 → Windows x64 | Windows-linked COFF passes the native comparison. Qualify a local link independently if its inputs are available. |
+| 4 | [Linux x64 → Linux ARM64](verification.md#linux-arm64-cross-build) and [Linux ARM64 → Linux x64](verification.md#linux-x64-cross-build) | Both directions pass their own ELF and runtime checks on target hardware. A change to one profile leaves the other cache valid. |
+| 5 | [Linux x64 → Windows x64](verification.md#windows-x64-objects) | Link the checked objects on Windows and compare to native controls. Qualify a local link independently if its inputs are available. |
 | 6 | Additional Windows, macOS and Linux ARM64 hosts | Qualify one direction at a time. Track host JDK availability, path rules, tool discovery, private compiler patches and target execution for each. |
 
 ## Linux x64
 
-**Starting point.** The [host control](verification.md#single-host-build-matrix)
-produced an x86-64 ELF executable. The first foreign builder to test is
-Linux ARM64. The x64 control does not qualify that direction.
+**Experimental.** The [x64 control](verification.md#single-host-build-matrix)
+and [ARM64 builder](verification.md#linux-x64-cross-build) both target
+the `linux-x64` classifier. The reverse adapter selects the x64 JDK
+method bodies for file flags, the SysV FFM linker and the x64 loader.
+The ARM64 JVM keeps its own runtime behavior during compilation.
+The relocated Counter passed on x64 after compilation by an ARM64
+JVM under QEMU and linking by the machine's x64 GCC. A physical ARM64
+builder with an ARM64-hosted cross compiler still needs qualification.
 
 1. On a Linux x64 runner, export the CAP data and fingerprint the CE
    JMODs, runtime archives, glibc headers, startup objects, loader and
@@ -371,10 +437,19 @@ then test that baseline. Keep musl and fully static builds separate.
 
 ## Linux ARM64
 
-**Starting point.** This is the next proposed cross-build from Linux x64.
-The [stock compiler](verification.md#single-host-build-matrix) failed the
-architecture check. The experiment moves compilation to x64 and reserves
-the ARM machine for measurements and execution.
+**Experimental.** The [stock compiler](verification.md#single-host-build-matrix)
+failed the architecture check. The Linux x64 builder now uses the ARM64
+measurements from the nightly catalog, a matching CE 25i6 target JDK
+and an AArch64 GNU compiler with its glibc sysroot. The application
+and a separate probe passed [emulated checks](verification.md#linux-arm64-cross-build).
+The physical ARM64 comparison below remains open.
+
+The host and target both use epoll, but their JDKs inline different
+values for `O_NOFOLLOW` and `O_DIRECT`. The private builder selects the
+ARM64 bodies of five Unix file methods in the image and preserves the
+x64 bodies for HotSpot. The image also selects the Linux AArch64 FFM
+linker. All eight generated C files must match the measured fingerprints
+and ordered rows before analysis. [ADR-0830](snapshot/adr/0830-linux-arm64-cross-builds-use-a-private-host-jdk.md)
 
 1. On an ARM64 Linux runner, generate the target CAP export and record
    the AArch64 CE inputs, CPU baseline, glibc sysroot, page size and
@@ -399,10 +474,15 @@ architecture, loader and libc version.
 
 ## Windows x64
 
-**Starting point.** The [Linux x64 probe](verification.md#single-host-build-matrix)
-failed while loading `WinNTFileSystem`. The first milestone is a Windows
-object from a Linux builder. Keep the first link on Windows to isolate
-JDK and code generation failures from linker and SDK problems.
+**Object only.** The [stock compiler](verification.md#single-host-build-matrix)
+failed while loading `WinNTFileSystem`. The [private CE 25i6 builder](../native/windows-cross/README.md)
+now generates [AMD64 COFF objects](verification.md#windows-x64-objects)
+for a provider probe and the woven Counter. It compares seven C queries
+to the measured Windows export and checks the generated JNI references
+against the Windows JDK. The Gradle plugin still requires a hosted
+runner for Windows executables. Keep the first link on Windows to
+isolate compiler changes from linker and SDK problems.
+[ADR-0831](snapshot/adr/0831-the-linux-windows-build-stops-at-a-checked-coff-object.md)
 
 1. On a Windows x64 runner, use the [GraalVM Windows prerequisites](https://www.graalvm.org/jdk25/reference-manual/native-image/#prerequisites)
    to build a native control. Export CAP data and fingerprint the Windows
@@ -454,15 +534,18 @@ results separate.
 
 Both executables passed the same automated checks despite different
 direct library dependencies. macOS 14 is the minimum version encoded
-in the images. The reports omit the test Mac's OS version.
+in the images. The reports omit the test Mac's OS version. Both reports
+precede the [poller correction](verification.md#local-runtime-drift-inspection).
+The [new kit](verification.md#apple-silicon-socket-and-reset-checks)
+records the OS version and tests socket I/O and Reset.
 
 ### Build routes for Apple Silicon
 
 Use the [prototype scripts](../native/macos-cross/README.md#generate-the-object)
 to try either cross-build today. The existing Gradle command
 `./gradlew goldberryBuildTargets -Pgoldberry.targets=macos-aarch64`
-selects a configured hosted build from Linux. The [proposed task](#gradle-build-flow)
-keeps local cross-compilation separate.
+selects a configured hosted build from Linux. The [local task](#gradle-build-flow)
+currently rejects this direction.
 
 | Route | Where Native Image runs | Where linking and testing happen |
 |---|---|---|
@@ -518,14 +601,14 @@ support (`jvm`, `libchelper`, `darwin`). The system libraries themselves
 are provided by macOS when the app runs.
 
 For each external symbol the linker needs the name of its provider.
-The driver reads the two-level Mach-O symbol tables of five clients in
+The driver reads the two-level Mach-O symbol tables of six clients in
 that JDK, without executing them. They are `native-image`, `libnio`,
-`libjava`, `libjvm` and `libnative-image-agent`. An undefined symbol's
+`libnet`, `libjava`, `libjvm` and `libnative-image-agent`. An undefined symbol's
 library ordinal identifies a dependency in that client's load commands.
 The driver excludes weak and unattributed imports, rejects conflicting
-providers and retains 412 associations across four system libraries.
+providers and checks networking imports against the target's `libnet.dylib`.
 It writes temporary TAPI v4 text stubs describing those names for
-`libSystem`, `libobjc`, CoreFoundation and Foundation.
+`libSystem`, `libobjc`, CoreFoundation, Foundation and CFNetwork.
 
 LLVM `ld64.lld` 21.1.8 runs with `-Z` and `-ignore_auto_link` to disable
 default searches and implicit dependencies. An unknown required name
@@ -534,7 +617,7 @@ fails the link. The driver uses `-dead_strip`, `-dead_strip_dylibs` and
 map containing temporary paths. It requests chained fixups and
 `-adhoc_codesign`. The temporary stubs are discarded after the link.
 
-The [executable checks](../native/macos-cross/linked.py) matched 193
+For the original Counter, the [executable checks](../native/macos-cross/linked.py) matched 193
 imported names to their recorded providers and checked the chained
 imports. They also checked the 16 KiB-aligned heap and the hashes of
 11,606 signature blocks. This is a limited set of observed imports.
@@ -545,8 +628,10 @@ Copy the complete `linux-linked/` directory to an Apple Silicon Mac.
 Inside it, run `bash smoke-object.sh --ui`. Xcode Command Line Tools
 are needed only to verify the file. The Mac needs no installed GraalVM
 and performs no relink. Keep the original checksum and signature intact
-so the test covers the exact Linux output. The script checks a relocated
-copy and gates the interactive launch on a successful offscreen run.
+so the test covers the exact Linux output. The script rechecks one
+[relocated copy](verification.md#apple-silicon-launch-retry) across
+retries and starts the interactive run only after the offscreen checks
+pass. Each process gets fresh working, home and temporary directories.
 
 ### Alternative link on a Mac
 
@@ -741,7 +826,7 @@ runs outside Gradle. It applies the same checks during a real build.
 | Different Java classes or replaced methods | Check both branches of the covered methods, compiled substitutions and emitted instructions locally. Report other class differences for review. |
 | New LLVM release | Probe the Darwin driver options. Reject missing features, unresolved imports, incorrect layout or a broken signature. Verify on macOS. |
 
-The exporter records 25 Mac JDK inputs in `TARGET.sha256` and the C
+The exporter records 26 Mac JDK inputs in `TARGET.sha256` and the C
 fingerprints in `QUERIES.sha256`. It keeps the generated C private.
 The original 25i6 export lacks both. Its compatibility path recognizes
 the original measurements and requires the original Mac archive.

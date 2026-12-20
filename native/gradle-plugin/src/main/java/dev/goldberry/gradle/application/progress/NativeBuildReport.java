@@ -75,6 +75,7 @@ public abstract class NativeBuildReport implements BuildService<NativeBuildRepor
         });
         // These tasks have no in-action progress. Gradle supplies their terminal outcome.
         for (var name : List.of("goldberryNativeApplicationJar", "goldberryNativeResourceMetadata",
+                "goldberryCrossResourceMetadata",
                 "nativeImageMetadata", "nativeRun", "goldberryPrepareTargetBuild", "goldberryPreparePackageTargets")) {
             project.getTasks().named(name).configure(task -> {
                 task.usesService(report);
@@ -152,6 +153,7 @@ public abstract class NativeBuildReport implements BuildService<NativeBuildRepor
 
     private List<String> targets(String name, Step step) {
         return step == Step.COLLECT || step == Step.PREPARE || name.equals("goldberryResolveNativeLibraries")
+                || name.startsWith("goldberryCross")
                 ? getParameters().getTargets().get() : List.of(getParameters().getHost().get());
     }
 
@@ -160,11 +162,11 @@ public abstract class NativeBuildReport implements BuildService<NativeBuildRepor
             case "goldberryResolveNativeLibraries", "goldberryResolveHostLibraries" -> Step.RESOLVE;
             case "goldberryNativeApplicationJar" -> Step.WEAVE;
             case "goldberryStageNativeResources" -> Step.STAGE;
-            case "goldberryNativeResourceMetadata" -> Step.METADATA;
+            case "goldberryNativeResourceMetadata", "goldberryCrossResourceMetadata" -> Step.METADATA;
             case "nativeImageMetadata" -> Step.TRACE;
-            case "nativeCompile" -> Step.COMPILE;
+            case "nativeCompile", "goldberryCrossNativeImage" -> Step.COMPILE;
             case "nativeRun" -> Step.RUN;
-            case "nativeDistribution" -> Step.DISTRIBUTE;
+            case "nativeDistribution", "goldberryCrossCompile" -> Step.DISTRIBUTE;
             case "nativePackageDeb" -> Step.PACKAGE;
             case "nativePackageMsi" -> Step.MSI;
             case "nativePackageDmg" -> Step.DMG;

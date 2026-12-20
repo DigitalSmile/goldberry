@@ -70,6 +70,7 @@ final class PublishCatalog {
         var pending = Files.createTempFile("goldberry-check-", ".zip");
         try {
             registry.download(pin, pending);
+            Catalog.read(pending);
         } catch (IOException failure) {
             throw new IOException("Anonymous pull failed. Ensure ghcr.io/" + Ghcr.REPOSITORY
                     + " is public in GitHub package settings, then rerun. The nightly tag was left unchanged.", failure);

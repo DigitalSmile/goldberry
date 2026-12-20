@@ -11,8 +11,8 @@ import os
 from pathlib import Path
 import re
 import resource
-import shutil
 import signal
+import stat
 import subprocess
 import sys
 import tempfile
@@ -25,12 +25,31 @@ if (linked.is_symlink() or any(p.is_symlink() or not p.is_file() for p in (sourc
         or source.stat().st_mode & 0o111):
     sys.exit("Expected a non-executable link-check/Counter and its local checksum from link-object.sh")
 resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
+macos = subprocess.check_output(["sw_vers", "-productVersion"], text=True).strip()
+if not re.fullmatch(r"[0-9]+(?:\.[0-9]+){1,2}", macos):
+    sys.exit("Expected a macOS product version")
 
 
-def check_copy(exe):
-    digest = sha256(exe.read_bytes()).hexdigest()
+def checked_copy():
+    digest = sha256(source.read_bytes()).hexdigest()
     if manifest.read_bytes() != (digest + "  Counter\n").encode():
         sys.exit("Counter checksum mismatch")
+    # Keep the exact file macOS assessed available for approval, retries and the UI.
+    folder = linked / "run"
+    exe = folder.absolute() / "Counter"
+    try:
+        folder.mkdir(mode=0o700)
+    except FileExistsError:
+        info = folder.lstat()
+        if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
+            sys.exit("Expected a private link-check/run directory owned by this user")
+    else:
+        subprocess.run(["ditto", "--qtn", source, exe], check=True)
+    info = exe.lstat()
+    if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_uid != os.getuid()
+            or info.st_mode & 0o022 or info.st_size != source.stat().st_size
+            or sha256(exe.read_bytes()).hexdigest() != digest):
+        sys.exit("Unexpected or modified link-check/run/Counter. Stop and verify the kit.")
     if subprocess.check_output(["xcrun", "lipo", "-archs", exe]).strip() != b"arm64":
         sys.exit("Expected a thin arm64 Counter")
     subprocess.run(["codesign", "--verify", "--strict", exe], check=True)
@@ -39,7 +58,9 @@ def check_copy(exe):
     if not libraries or any(not lib.startswith(("/usr/lib/", "/System/Library/"))
                             or ".." in Path(lib).parts for lib in libraries):
         sys.exit("Expected only macOS system dependencies")
-    return digest
+    if stat.S_IMODE(info.st_mode) != 0o500:
+        exe.chmod(0o500)
+    return exe, digest
 
 
 def tail(stream):
@@ -48,10 +69,7 @@ def tail(stream):
 
 
 def run(root, ui):
-    exe = root / "Counter"
-    shutil.copyfile(source, exe)
-    digest = check_copy(exe)
-    exe.chmod(0o500)
+    exe, digest = checked_copy()
     home, tmp, cwd = root / "home", root / "tmp", root / "work"
     env = {"PATH": "/usr/bin:/bin", "HOME": str(home), "CFFIXED_USER_HOME": str(home),
            "TMPDIR": str(tmp) + "/", "TMP": str(tmp), "TEMP": str(tmp), "PWD": str(cwd)}
@@ -64,6 +82,7 @@ def run(root, ui):
     args = [exe, "-Duser.home=" + str(home), "-Djava.io.tmpdir=" + str(tmp)]
     if not ui:
         args.append("--smoke")
+    print("Verified link-check/run/Counter", digest, "UI" if ui else "smoke", flush=True)
     timed_out = False
     with tempfile.TemporaryFile(dir=root) as out, tempfile.TemporaryFile(dir=root) as err:
         proc = subprocess.Popen(args, cwd=cwd, env=env, stdin=subprocess.DEVNULL,
@@ -87,9 +106,10 @@ def run(root, ui):
             print(data.decode("utf-8", "replace").rstrip(), file=target, flush=True)
     lines = stdout.splitlines()
     checks = {} if ui else {"files": b"Goldberry file smoke passed" in lines,
+                            "sockets": b"Goldberry socket smoke passed" in lines,
                             "counter": b"Goldberry counter smoke passed" in lines}
     passed = not timed_out and proc.returncode == 0 and all(checks.values())
-    report = dict(mode="ui" if ui else "smoke", sha256=digest, passed=passed,
+    report = dict(mode="ui" if ui else "smoke", macos=macos, sha256=digest, passed=passed,
                   returncode=proc.returncode, timed_out=timed_out, checks=checks)
     if proc.returncode < 0:
         report["signal"] = signal.Signals(-proc.returncode).name

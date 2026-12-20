@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -37,6 +38,8 @@ public abstract class CrossInputs extends DefaultTask {
     @Internal public abstract DirectoryProperty getDestination();
     @Internal public abstract Property<String> getCatalog();
     @Internal public abstract Property<String> getCatalogSha256();
+    @Internal public abstract Property<String> getCatalogKey();
+    @Internal public abstract DirectoryProperty getCatalogHistory();
 
     /// Registers the checks separately from all application, packaging and remote execution tasks.
     public static void register(Project project, GoldberryWeaveExtension extension,
@@ -65,6 +68,10 @@ public abstract class CrossInputs extends DefaultTask {
                 task.getDestination().set(layout.getBuildDirectory().dir("goldberry/cross"));
                 task.getCatalog().set(location.orElse(Ghcr.CATALOG.toString()));
                 task.getCatalogSha256().set(providers.gradleProperty("goldberry.crossCatalogSha256"));
+                task.getCatalogKey().set(providers.gradleProperty("goldberry.crossCatalogKey")
+                        .map(key -> directory.toPath().resolve(key).toString()));
+                task.getCatalogHistory().fileValue(project.getGradle().getGradleUserHomeDir().toPath()
+                        .resolve("goldberry/catalogs").toFile());
             });
         }
     }
@@ -98,7 +105,12 @@ public abstract class CrossInputs extends DefaultTask {
         }
         var cache = new ToolchainCache(getCache().get().getAsFile().toPath(), getOffline().get());
         var pin = getCatalogSha256().get();
-        var catalog = Catalog.read(cache.fetch(URI.create(getCatalog().get()), Catalog.NAME, pin, Catalog.LIMIT));
+        var zip = cache.fetch(URI.create(getCatalog().get()), Catalog.NAME, pin, Catalog.LIMIT);
+        var signed = getCatalogKey().isPresent()
+                ? SignedCatalog.accept(zip, pin, SignedCatalog.publicKey(Path.of(getCatalogKey().get())),
+                        getCatalogHistory().get().getAsFile().toPath(), Instant.now())
+                : null;
+        var catalog = signed == null ? Catalog.read(zip) : signed.catalog();
         var ready = failures.isEmpty();
         Properties release = null;
         Map<String, Toolchain> tools;
@@ -112,6 +124,7 @@ public abstract class CrossInputs extends DefaultTask {
         for (var target : targets) {
             try {
                 var tool = tools.get(target);
+                if (signed != null) signed.requireLocal(host, tool);
                 if (ready) {
                     tool.match(release);
                 }

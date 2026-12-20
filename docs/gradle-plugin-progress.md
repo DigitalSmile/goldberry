@@ -21,8 +21,28 @@ for local rehearsals and CI investigations through `30d2dcda`.
   [First public upload and offline replay](verification.md#nightly-ce-manifests)
 - [x] Discover all published CE 25+ releases, verify the complete matrix
   before publication and preserve older single-release pins.
-  [Release discovery and catalog tests](verification.md#nightly-ce-manifests)
-- [ ] Qualify a compiler adapter and a signed moving catalog.
+  [All 36 manifests and offline selection verified](verification.md#nightly-ce-manifests)
+- [x] Sign a pinned catalog offline and verify approved directions, expiry,
+  revision history and withdrawals. [ADR-0829](snapshot/adr/0829-signed-catalogs-qualify-individual-build-directions.md)
+  · [Verification](verification.md#signed-catalogs-and-linux-control)
+- [x] Add the Linux x64 native control to `goldberryCrossCompile`.
+  [Usage](snapshot/goldberry-gradle-plugin.md#build-the-linux-x64-control)
+  · [Verification](verification.md#signed-catalogs-and-linux-control)
+- [x] Cross-compile the embedded Linux ARM64 Counter from x64 and run the
+  probe and offscreen application under QEMU.
+  [ADR-0830](snapshot/adr/0830-linux-arm64-cross-builds-use-a-private-host-jdk.md)
+  · [Verification](verification.md#linux-arm64-cross-build)
+- [x] Select the x64 target on a Linux ARM64 compiler host. Verify the
+  reverse patches and measurements, build with an emulated ARM64 JVM
+  and run the relocated Counter on x64. [Verification](verification.md#linux-x64-cross-build)
+- [x] Produce checked Windows x64 COFF objects from Linux x64 in the
+  [standalone prototype](../native/windows-cross/README.md).
+  [ADR-0831](snapshot/adr/0831-the-linux-windows-build-stops-at-a-checked-coff-object.md)
+  · [Verification](verification.md#windows-x64-objects)
+- [ ] Link the [Windows objects](verification.md#windows-x64-objects)
+  on a Windows runner and compare both programs to native controls.
+- [ ] Qualify both Linux directions against native controls on hardware and
+  verify [automatic promotion and recovery](cross-compilation.md#automatic-updates).
 
 ### 2026-12-17 · Local runtime libraries
 

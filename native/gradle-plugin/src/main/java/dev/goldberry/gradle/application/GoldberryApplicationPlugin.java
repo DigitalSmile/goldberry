@@ -136,7 +136,8 @@ public final class GoldberryApplicationPlugin implements Plugin<Project> {
         var hostLibraries = ResolveNativeLibraries.register(project, hostClassifier,
                 archiveModules(runtime, hostClassifier, html), version, true);
         var nativeCompile = NativeApplicationTasks.configure(project, application, extension, jar, runtime, hostNatives,
-                hostClassifier, libraries.map(NativeLibraries::nativeAccessArguments), launchArguments, hostLibraries, local);
+                distributionNatives, hostClassifier, classifiers, libraries.map(NativeLibraries::nativeAccessArguments),
+                launchArguments, hostLibraries, local);
         HostedTargetTasks.configure(project, extension, hostClassifier, classifiers, nativeCompile);
         NativeBuildReport.register(project, events, hostClassifier, classifiers);
     }

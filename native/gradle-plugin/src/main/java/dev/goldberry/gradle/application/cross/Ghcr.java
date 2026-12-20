@@ -96,7 +96,7 @@ record Ghcr(URI origin, HttpClient client) {
         if (bytes.length != layer.size() || !pin.equals(Catalog.digest(bytes))) {
             throw new IOException("GHCR catalog size or SHA-256 mismatch");
         }
-        Catalog.read(Files.write(pending, bytes));
+        Files.write(pending, bytes);
     }
 
     private record Response(int status, String location, byte[] bytes) {

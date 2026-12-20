@@ -3,15 +3,11 @@ package dev.goldberry.gradle.application.cross;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.time.Duration;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
@@ -19,9 +15,6 @@ import dev.goldberry.gradle.application.archive.ArchiveFiles;
 
 /// Exports Native Image C annotation measurements on the target runner.
 final class AbiProbe {
-    private static final Pattern QUERY = Pattern.compile("printf\\(\"(NativeCodeInfo:[^\"=\\r\\n]+)=");
-    private static final Pattern ROW = Pattern.compile("(NativeCodeInfo:[^=]+)=([0-9A-F]{1,16}|\\$(?:UN)?SIGNED\\$)");
-
     private AbiProbe() {}
 
     /// NewCAPCache clears its destination. Give each invocation a new, private directory.
@@ -82,7 +75,7 @@ final class AbiProbe {
     static void export(Path home, String target, String graal, Path dir, Path outputZip) throws IOException {
         var cache = dir.resolve("cache");
         var queries = dir.resolve("queries");
-        var names = directives(cache, ".cap");
+        var names = CapMeasurements.directives(cache, ".cap");
         var platforms = switch (target) {
             case "linux-x64", "linux-aarch64" -> List.of("PosixDirectives");
             case "macos-aarch64" -> switch (graal) {
@@ -93,7 +86,7 @@ final class AbiProbe {
             case "windows-x64" -> List.of("WindowsDirectives");
             default -> throw new IOException("Unknown CAP target " + target);
         };
-        var queryNames = directives(queries, ".c");
+        var queryNames = CapMeasurements.directives(queries, ".c");
         if (!names.containsAll(platforms) || !names.containsAll(List.of("JNIHeaderDirectives", "BuiltinDirectives"))
                 || !names.equals(queryNames)) {
             throw new IOException("Missing or mismatched CAP directives for " + target + " on CE " + graal
@@ -116,20 +109,12 @@ final class AbiProbe {
             }
             inputs.append(ArchiveFiles.sha256(home.resolve(path))).append("  ").append(path).append('\n');
         }
-        var prefixes = List.of(home, home.toRealPath());
         var archive = dir.resolve("abi.zip");
         try (var zip = new ZipOutputStream(Files.newOutputStream(archive))) {
             for (var name : names) {
                 var cap = cache.resolve(name + ".cap");
-                var query = queries.resolve(name + ".c");
-                var code = Files.readString(query);
-                for (var prefix : prefixes) {
-                    code = code.replace("#include \"" + prefix + "\\", "#include \"$JAVA_HOME/")
-                            .replace("#include \"" + prefix.toString().replace('\\', '/') + "/", "#include \"$JAVA_HOME/");
-                }
-                validate(name, code, Files.readString(cap));
                 sums.append(ArchiveFiles.checksum(cap));
-                fingerprints.append(Catalog.digest(code.getBytes(StandardCharsets.UTF_8)))
+                fingerprints.append(CapMeasurements.fingerprint(home, queries, name, Files.readString(cap)))
                         .append("  ").append(name).append(".cap\n");
                 add(zip, cap);
             }
@@ -143,53 +128,13 @@ final class AbiProbe {
 
     private static List<String> targetFiles(String target) throws IOException {
         if (!target.equals("macos-aarch64")) {
-            return List.of("release", "jmods/java.base.jmod", "jmods/java.prefs.jmod", "jmods/jdk.net.jmod");
+            return CapMeasurements.JDK_FILES;
         }
         try (var files = AbiProbe.class.getResourceAsStream("/target-files.txt")) {
             if (files == null) {
                 throw new IOException("Missing Darwin target-files.txt");
             }
             return new String(files.readAllBytes(), StandardCharsets.UTF_8).lines().toList();
-        }
-    }
-
-    private static List<String> directives(Path directory, String suffix) throws IOException {
-        try (var files = Files.newDirectoryStream(directory, "*" + suffix)) {
-            var names = new ArrayList<String>();
-            for (var file : files) {
-                var name = file.getFileName().toString();
-                var directive = name.substring(0, name.length() - suffix.length());
-                if (!directive.matches("[A-Za-z0-9_]+Directives") || !Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
-                    throw new IOException("Invalid CAP file " + name);
-                }
-                names.add(directive);
-            }
-            return names.stream().sorted().toList();
-        }
-    }
-
-    private static void validate(String name, String code, String data) throws IOException {
-        var requested = new HashMap<String, Integer>();
-        var query = QUERY.matcher(code);
-        while (query.find()) {
-            requested.merge(query.group(1), 1, Integer::sum);
-        }
-        var values = new HashMap<String, String>();
-        for (var line : data.lines().toList()) {
-            var row = ROW.matcher(line);
-            if (!row.matches() || !line.startsWith("NativeCodeInfo:" + name + ":")
-                    || !values.computeIfAbsent(row.group(1), _ -> row.group(2)).equals(row.group(2))) {
-                throw new IOException("Invalid or conflicting CAP value in " + name + ": " + line);
-            }
-            requested.merge(row.group(1), -1, Integer::sum);
-        }
-        if (values.isEmpty() && !name.equals("DarwinDirectives") && !name.equals("ContainerLibraryDirectives")) {
-            throw new IOException("Empty CAP measurements for " + name);
-        }
-        for (var entry : requested.entrySet()) {
-            if (entry.getValue() != 0) {
-                throw new IOException("CAP count mismatch for " + entry.getKey());
-            }
         }
     }
 

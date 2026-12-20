@@ -60,10 +60,14 @@ Use the Apple Silicon page size of 16 KiB for both the image layout
 and the object sections. Add the macOS 14 deployment command in checked
 header padding before recording the object digest. Keep all file offsets
 stable. Check the linked heap's address, file offset and size against
-the same page size before offering an explicit smoke run. Execute only
-a verified temporary copy with fresh directories. Check file semantics
-before Goldberry extracts its dylib and require the offscreen interaction
-to pass before opening the window.
+the same page size before offering an explicit smoke run. Keep the link
+output inert. Preserve quarantine information on one private copy and
+recheck its digest, architecture, signature and dependencies before each
+launch. Reuse that file so the user can review the same executable
+across [launch attempts](../../verification.md#apple-silicon-launch-retry).
+Give each process fresh working, home and temporary directories. Check
+file semantics before Goldberry extracts its dylib and require the
+offscreen interaction to pass before opening the window.
 
 Keep the Apple linker as a control. For the independent Linux link,
 use the target JDK as the sole source of static archives and evidence

@@ -29,7 +29,7 @@ import org.gradle.api.tasks.PathSensitive;
 import org.gradle.api.tasks.PathSensitivity;
 import org.gradle.api.tasks.TaskAction;
 
-/// Registers application and host classifier resources for the native executable.
+/// Registers application and target classifier resources for the native executable.
 @CacheableTask
 public abstract class NativeResourceMetadata extends DefaultTask {
 
@@ -50,7 +50,7 @@ public abstract class NativeResourceMetadata extends DefaultTask {
     @Input
     public abstract Property<Boolean> getExpandGlobs();
 
-    /// The host classifier jars on the image compiler's classpath.
+    /// The target classifier jars on the image compiler's classpath.
     @Classpath
     public abstract ConfigurableFileCollection getNativeClassifiers();
 

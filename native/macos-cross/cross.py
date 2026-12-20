@@ -111,6 +111,10 @@ def inspect_counter(data, log, entry="_run_main"):
     if not all(m in data for m in (b"com.example.hello.Hello", b"Goldberry counter smoke passed",
                                     b"libgoldberry.dylib")):
         raise ValueError("Counter module or resources missing from the object")
+    if entry == "_main":
+        for check in ("file", "socket"):
+            if f"Goldberry {check} smoke passed".encode() not in data:
+                raise ValueError(f"Missing {check} smoke check in the executable object")
     registrations = re.search(r"(\d+) downcalls and (\d+) upcalls registered", log)
     if not registrations or min(map(int, registrations.groups())) == 0:
         raise ValueError("Missing FFM registrations")
@@ -157,7 +161,7 @@ def run_builder(kit, work, jdk, abi, dynamic_jni=False, *, checks=None, check_on
     def run(*cmd, check=True, **kwargs):
         return subprocess.run(cmd, cwd=work, env=env, check=check, **kwargs)
 
-    run("javac", "-d", work / "tools", HERE / "DarwinBuilder.java",
+    run("javac", "-d", work / "tools", HERE.parent / "cross/UnixBuilder.java", HERE / "DarwinBuilder.java",
         HERE / "DarwinRuntimeAudit.java", HERE / "DarwinProviderAudit.java")
     base = work / "java.base.jmod"
     run("java", "-cp", work / "tools", "dev.goldberry.prototype.DarwinBuilder", overrides,
@@ -244,8 +248,6 @@ def run_builder(kit, work, jdk, abi, dynamic_jni=False, *, checks=None, check_on
     if methods.exists():
         report["target_methods"] = sorted(methods.read_text().splitlines())
     if not dynamic_jni:
-        if b"Goldberry file smoke passed" not in data:
-            raise ValueError("Missing file smoke check in the executable object")
         report["runtime_inputs"] = checks["runtime_inputs"]
         report["runtime_analysis"] = inspect_analysis(work / "reports")
         report["runtime_code"] = inspect_runtime_code(data, checks["runtime_inputs"]["open_flags"])

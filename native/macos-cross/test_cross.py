@@ -188,10 +188,11 @@ class TargetTest(unittest.TestCase):
 
     def test_builder_preserves_host_and_selects_target_constants(self):
         source = Path(__file__).resolve().parent
-        subprocess.run(["javac", "-d", self.work, source / "DarwinBuilder.java",
+        subprocess.run(["javac", "-d", self.work, source.parent / "cross/UnixBuilder.java", source / "DarwinBuilder.java",
                         source / "DarwinProviderAudit.java", source / "DarwinRuntimeAudit.java",
                         source / "DarwinBuilderTest.java"], check=True)
-        subprocess.run(["java", "-cp", self.work, "dev.goldberry.prototype.DarwinBuilderTest"], check=True)
+        abi = [self.work / "foreign"] if shutil.which("native-image") else []
+        subprocess.run(["java", "-cp", self.work, "dev.goldberry.prototype.DarwinBuilderTest", *abi], check=True)
 
     @unittest.skipUnless(shutil.which("native-image"), "Provider substitutions require GraalVM CE")
     def test_audits_compiled_provider_bodies_and_bindings(self):

@@ -13,6 +13,8 @@ import java.net.http.HttpClient;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.KeyPairGenerator;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -67,6 +69,30 @@ class PublishCatalogTest {
         assertEquals("https://github.com/DigitalSmile/goldberry", annotations.get("org.opencontainers.image.source"));
         assertEquals(4, writes.get());
         PublishCatalog.publish(registry, zip, WRITER);
+        assertEquals(4, writes.get());
+    }
+
+    @Test
+    void anonymousReaderCarriesSignedCatalogsButNightlyCannotPublishThem() throws Exception {
+        PublishCatalog.publish(registry, zip, WRITER);
+        var root = zip.getParent();
+        var route = SignCatalogTest.evidence(zip, root, "linux-x64", "linux-x64");
+        var now = Instant.parse("2026-12-20T12:00:00Z");
+        var keys = KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
+        var signed = root.resolve("signed.zip");
+        SignCatalog.write(zip, SignCatalogTest.policy(root, 1, now, List.of(route), List.of()), root, signed,
+                keys.getPrivate(), keys.getPublic(), now);
+        assertThrows(IOException.class, () -> PublishCatalog.publish(registry, signed, WRITER));
+        var bytes = Files.readAllBytes(signed);
+        var pin = Catalog.digest(bytes);
+        var descriptor = new String(objects.get("manifests/nightly"), StandardCharsets.UTF_8)
+                .replace(Catalog.digest(Files.readAllBytes(zip)), pin)
+                .replace("\"size\":" + Files.size(zip), "\"size\":" + bytes.length);
+        objects.put("manifests/sha256-" + pin, descriptor.getBytes(StandardCharsets.UTF_8));
+        objects.put("blobs/sha256:" + pin, bytes);
+        var download = root.resolve("download");
+        registry.download(pin, download);
+        assertEquals(1, SignedCatalog.read(download, keys.getPublic(), now).revision());
         assertEquals(4, writes.get());
     }
 

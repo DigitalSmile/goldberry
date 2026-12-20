@@ -427,6 +427,19 @@ records its original fragments and destinations.
     into `book/src/adr/` after ADR-0827 under **Build, testing and release**.
     Update its repository links and include [cross-compilation inputs](goldberry-gradle-plugin.md#prepare-cross-compilation-inputs)
     with the application plugin guide in step 36.
+72. Once accepted, move [ADR-0829](adr/0829-signed-catalogs-qualify-individual-build-directions.md)
+    into `book/src/adr/` after ADR-0828 under **Build, testing and release**.
+    Update its repository links. Include the [signed catalog](goldberry-gradle-plugin.md#verify-a-signed-catalog)
+    and [Linux control](goldberry-gradle-plugin.md#build-the-linux-x64-control)
+    sections after the preparation instructions in step 71.
+73. Once accepted, move [ADR-0830](adr/0830-linux-arm64-cross-builds-use-a-private-host-jdk.md)
+    into `book/src/adr/` after ADR-0829 under **Build, testing and release**.
+    Update the repository links and merge the [Linux ARM64](goldberry-gradle-plugin.md#cross-compile-for-linux-arm64)
+    and [Linux x64](goldberry-gradle-plugin.md#cross-compile-for-linux-x64)
+    targets after the Linux control in step 72.
+74. Once accepted, move [ADR-0831](adr/0831-the-linux-windows-build-stops-at-a-checked-coff-object.md)
+    into `book/src/adr/` after ADR-0830 under **Build, testing and release**.
+    Update the links to the cross-compilation plan and verification notes.
 
 When staging a new widget, include its guide heading, catalogue row and a
 working example. Place upgrade steps in `changelog-breaking-changes.md`.

@@ -72,6 +72,11 @@ public final class Hello implements Application {
             if (!pressedLabel.equals(count.resolved())) {
                 throw new AssertionError("The button did not update the count: " + count.resolved());
             }
+            session.click("reset");
+            var reset = (Text) session.byId("count").orElseThrow().widget();
+            if (!"Pressed 0 times".equals(reset.resolved())) {
+                throw new AssertionError("Reset did not clear the count: " + reset.resolved());
+            }
         }
     }
 }

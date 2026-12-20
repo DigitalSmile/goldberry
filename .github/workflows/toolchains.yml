@@ -76,7 +76,7 @@ jobs:
         id: measurements
         with:
           path: native/gradle-plugin/build/toolchains/${{ matrix.release.tag }}-${{ matrix.target }}
-          key: cap-v2-${{ matrix.release.tag }}-${{ matrix.target }}-${{ matrix.release.assets[matrix.target].sha256 }}-${{ steps.fingerprint.outputs.key }}
+          key: cap-v2-${{ matrix.release.tag }}-${{ matrix.target }}-${{ matrix.release.assets[matrix.target].sha256 }}-${{ steps.fingerprint.outputs.key }}${{ matrix.target == 'macos-aarch64' && hashFiles('native/macos-cross/target-files.txt') || '' }}
       - uses: gradle/actions/setup-gradle@v5
         if: steps.measurements.outputs.cache-hit != 'true'
       - uses: ilammy/msvc-dev-cmd@v1

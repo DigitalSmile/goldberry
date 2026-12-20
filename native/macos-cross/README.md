@@ -10,7 +10,7 @@ increment the count and **Reset** to clear it.
 Use an installed ARM64 JDK 25. The launcher reads `JAVA_HOME` or asks
 `/usr/libexec/java_home` for a matching JDK. It starts the JVM on the
 first thread. The first command checks the background pixel and clicks
-the button offscreen. The second opens the window.
+**Press me** and **Reset** offscreen. The second opens the window.
 
 ```sh
 ./Counter.app/Contents/MacOS/Counter --smoke
@@ -43,7 +43,8 @@ The script builds the woven application into a shared library with
 `native-image --shared`. It links the supplied LLVM object to the library's
 `run_main` entry point with Apple Clang. The object forwards arguments and
 the exit code on the original thread. The script checks the architecture,
-relative library path, local signature and offscreen click before keeping
+relative library path and local signature. It runs the same file, socket
+and offscreen checks as the Linux-built Mac executable before keeping
 the bundle. This bundle needs no installed JVM. Both bundles are local
 prototypes without Developer ID signing or notarization.
 
@@ -51,8 +52,10 @@ prototypes without Developer ID signing or notarization.
 
 For the shared-image bundle, Linux produces the Java modules and the
 ARM64 launcher from `launcher.ll`. The Mac builds the application image
-and links the executable. The Linux control tests the same entry point
-on x64. The macOS Goldberry dylib comes from the `macos-aarch64` classifier.
+and links the executable. The Linux x64 control runs `DarwinCounter`
+on the JVM and uses `Hello` for both native runs. The native Linux tests
+cover the launcher, relocation and offscreen buttons. The macOS Goldberry
+dylib comes from the `macos-aarch64` classifier.
 
 For the single executable, Linux x64 generated the ARM64 application
 object using the measured Apple Silicon ABI. The Mac linked and signed
@@ -180,11 +183,13 @@ python3 -B cross/linux_link.py --object-dir darwin-object \
     --mac-archive "$MAC_ARCHIVE" --lld "$LLD" --output linux-linked
 ```
 
-The script reads nine static archives and five Mach-O clients from the
+The script reads nine static archives and six Mach-O clients from the
 digest-checked Mac JDK. It uses the clients' recorded imports to write
-temporary text stubs for four system libraries. This covers the Counter
-fixture only. Unknown references fail at link time. The script uses no
-Apple SDK and never runs the Mac binaries.
+temporary text stubs for five system libraries. The socket check needs
+the CFNetwork imports recorded in `libnet.dylib`. If your `TARGET.sha256`
+omits this file, repeat the ABI export before building. This covers only
+the Counter fixture. Unknown references fail at link time. The script
+uses no Apple SDK and never runs the Mac binaries.
 
 It checks the entry, deployment target, heap, symbol providers, chained
 imports and ad hoc signature page hashes. It leaves the verified binary
@@ -197,10 +202,21 @@ bash smoke-object.sh --ui
 ```
 
 This path uses Xcode Command Line Tools for inspection and Python. It
-needs no GraalVM installation or new link on the Mac. The smoke script
-checks the existing signature with macOS before launching a copy. The
-signature is local to this experiment. It provides no publisher identity
-or notarization. If macOS rejects the copy, record the error and stop.
+needs no GraalVM installation or new link on the Mac. The script stages
+one copy in the private directory `link-check/run/` using `ditto --qtn`
+to preserve quarantine information. It verifies the digest, architecture,
+signature and dependencies on every launch. It keeps that file in place
+across retries and the interactive check. The original stays non-executable.
+
+The ad hoc signature provides no publisher identity or notarization.
+If macOS cannot verify the developer, check the ZIP digest against the
+sender's value and see [Apple's guidance on security alerts](https://support.apple.com/en-us/102445).
+If you trust the kit and approve Counter, repeat the command in the
+same extracted folder. If the alert returns, record the exact message,
+macOS version and Terminal output.
+Stop if a checksum or signature check fails or macOS reports damage or
+malware. Keep the executable and its original signature intact. The
+Apple linker control below tests a separate executable.
 
 ### Link and test on Apple Silicon
 
@@ -225,14 +241,25 @@ results from the earlier link-only kit.
 The second command verifies a relocated copy and gives it fresh working,
 home and temporary directories. It checks the filesystem, selector and
 foreign linker, then tests exclusive create, append, symlinks, transfer,
-flush and truncation. The offscreen Counter checks the background and
-clicks the button. Expect both `Goldberry file smoke passed` and
-`Goldberry counter smoke passed`. The smoke process has a 60-second
-limit. A private JSON report in `link-check/` records status and the
-executable digest. Terminal output can contain local paths.
+flush and truncation. It checks the loopback interface and exchanges
+bytes over a local socket with a virtual thread. The offscreen Counter
+checks the background and verifies that **Press me** changes the count
+to one and **Reset** restores zero. Both the native Mac control and the
+cross-built executable should print all three lines.
+
+```text
+Goldberry file smoke passed
+Goldberry socket smoke passed
+Goldberry counter smoke passed
+```
+
+The smoke script gives the executable 60 seconds. A private JSON report
+in `link-check/` records the macOS version, status and executable digest.
+Terminal output can contain local paths.
 
 For an interactive check run `bash smoke-object.sh --ui`. It repeats the
-smoke check and opens another temporary copy only after success. Test
+smoke check and starts the same executable with fresh directories only
+after success. Test
 **Press me** and **Reset**, then close the window. Check the displayed
 count yourself. The UI report records only the process outcome.
 Temporary directories keep test data separate. The process runs with

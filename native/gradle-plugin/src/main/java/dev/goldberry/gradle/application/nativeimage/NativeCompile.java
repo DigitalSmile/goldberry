@@ -33,12 +33,14 @@ import org.gradle.process.ExecOperations;
 import org.gradle.work.DisableCachingByDefault;
 
 import dev.goldberry.gradle.application.archive.ArchiveFiles;
+import dev.goldberry.gradle.application.cross.CrossCompile;
+import dev.goldberry.gradle.application.cross.LinuxCross;
 import dev.goldberry.gradle.application.progress.BuildProgress;
 import dev.goldberry.gradle.application.progress.LogRedaction;
 import dev.goldberry.gradle.application.progress.ReportingTask;
 import dev.goldberry.gradle.application.progress.ToolCancellation;
 
-/// Builds an executable with the host's embedded, adjacent or statically linked libraries.
+/// Builds an executable with the selected target's embedded, adjacent or statically linked libraries.
 @DisableCachingByDefault(because = "Native Image uses the host toolchain and linker")
 public abstract class NativeCompile extends DefaultTask implements ReportingTask {
     private static final String METADATA_DIRECTORIES = "-H:ConfigurationFileDirectories=";
@@ -100,6 +102,12 @@ public abstract class NativeCompile extends DefaultTask implements ReportingTask
     @Internal
     public abstract DirectoryProperty getGraalvmHome();
 
+    /// The prepared Linux target measurements. Absent for every native host build.
+    @Optional
+    @InputFile
+    @PathSensitive(PathSensitivity.NONE)
+    public abstract RegularFileProperty getCrossAbi();
+
     @InputFiles
     @PathSensitive(PathSensitivity.ABSOLUTE)
     public abstract ConfigurableFileCollection getGraalvmFiles();
@@ -144,7 +152,6 @@ public abstract class NativeCompile extends DefaultTask implements ReportingTask
     private void buildExecutable(BuildProgress progress) throws IOException {
         var tool = GraalVm.nativeImage(getGraalvmHome().get().getAsFile(), getWindows().get());
         progress.compiler(tool.javaVersion());
-        var compiler = tool.executable();
         var output = getExecutable().get().getAsFile().toPath();
         Files.createDirectories(output.getParent());
         Files.deleteIfExists(output);
@@ -171,7 +178,7 @@ public abstract class NativeCompile extends DefaultTask implements ReportingTask
                         + "Use embedded or dynamic linkage to package the WebView shim.");
             }
             StaticLink.configure(args, getTarget().get(), libraries, getTemporaryDir().toPath().resolve("link"),
-                    compiler.toPath().resolveSibling("javac"), getProcesses());
+                    tool.executable().toPath().resolveSibling("javac"), getProcesses());
         } else if (dynamic) {
             args.add("-Dgoldberry.dynamicLibraries=true");
             getFiles().copy(copy -> {
@@ -182,12 +189,25 @@ public abstract class NativeCompile extends DefaultTask implements ReportingTask
         args.add(METADATA_DIRECTORIES + getGeneratedMetadata().get().getAsFile().getAbsolutePath());
         var outputName = output.toString();
         args.addAll(List.of("-o", getWindows().get() ? outputName.substring(0, outputName.length() - 4) : outputName));
+        var cross = getCrossAbi().isPresent();
+        if (cross) {
+            CrossCompile.checkTargetLibraries(getTarget().get(), getNativeClassifiers());
+        }
+        var compiler = cross ? LinuxCross.configure(getGraalvmHome().get().getAsFile().toPath(), getTarget().get(),
+                getCrossAbi().get().getAsFile().toPath().getParent(),
+                getTemporaryDir().toPath().resolve(getTarget().get()), getWorkingDirectory().get().getAsFile(), args)
+                : tool.executable();
         var stdout = new NativeImageOutput(progress);
         var stderr = new NativeImageOutput(progress);
         int exit;
         try (stdout; stderr) {
             exit = getProcesses().exec(process -> {
                 process.executable(compiler);
+                if (cross) {
+                    var privateHome = compiler.toPath().getParent().getParent().toString();
+                    process.environment("JAVA_HOME", privateHome);
+                    process.environment("GRAALVM_HOME", privateHome);
+                }
                 process.workingDir(getWorkingDirectory().get().getAsFile());
                 process.args(args);
                 process.setStandardOutput(stdout);

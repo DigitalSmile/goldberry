@@ -102,6 +102,7 @@ def build(repository, version, cache, linux_control):
         shutil.copy2(HERE / "README.md", kit)
         shutil.copy2(HERE / "launcher.ll", kit)
         (kit / "cross").mkdir()
+        shutil.copy2(HERE.parent / "cross/UnixBuilder.java", kit / "cross")
         for name in ("cross.py", "compatibility.py", "macho.py", "linux_link.py", "linked.py", "image_drift.py",
                      "DarwinBuilder.java", "DarwinProviders.java",
                      "DarwinRuntimeAudit.java", "DarwinProviderAudit.java",

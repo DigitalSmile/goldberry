@@ -20,6 +20,7 @@ lib/static/darwin-aarch64/libprefs.a.symbols
 lib/svm/clibraries/darwin-aarch64/libjvm.a.symbols
 lib/libjava.dylib
 lib/libnative-image-agent.dylib
+lib/libnet.dylib
 lib/libnio.dylib
 lib/server/libjvm.dylib
 lib/svm/bin/native-image
