@@ -8,6 +8,11 @@ on:
 permissions:
   contents: read
 
+# PowerShell splits dotted Gradle properties such as -Pgoldberry.skipNative at the dot.
+defaults:
+  run:
+    shell: bash
+
 concurrency:
   group: toolchain-catalog-${{ github.ref }}
   cancel-in-progress: false

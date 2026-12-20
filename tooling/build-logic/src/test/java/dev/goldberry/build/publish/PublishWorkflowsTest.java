@@ -449,6 +449,8 @@ class PublishWorkflowsTest {
             assertTrue(version.find() && Integer.parseInt(version.group(1)) >= 25);
         }
         var measure = jobs[0];
+        assertTrue(measure.contains("\ndefaults:\n  run:\n    shell: bash\n"),
+                "PowerShell splits dotted Gradle properties on the Windows runner");
         var steps = Pattern.compile("\n +- ").splitAsStream(measure).toList();
         var cache = steps.stream().filter(step -> step.contains("uses: actions/cache@")).findFirst().orElseThrow();
         assertTrue(cache.contains("id: measurements"));

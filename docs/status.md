@@ -20,8 +20,10 @@ decisions.
 
 - **Cross-compilation.** The [plan](cross-compilation.md) covers Linux
   x64, Linux ARM64, Windows x64 and macOS ARM64. The [nightly workflow](verification.md#nightly-ce-manifests)
-  measures CE inputs for these four targets. The default branch publishes
-  candidates to GHCR with an anonymous read-back check. The application
+  measures CE inputs for these four targets. Both Linux jobs and macOS
+  passed on the first run. Windows needs a fresh run with the Bash fix.
+  The default branch publishes candidates to GHCR with an anonymous
+  read-back check. The application
   plugin checks host prerequisites and fetches a pinned ZIP. The first
   hosted publication still needs verification. Signing and
   automatic qualification remain open. Linux x64 compiled, linked

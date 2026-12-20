@@ -5,9 +5,9 @@ capabilities and [Verification](verification.md) for outstanding checks.
 
 ## Downstream gaps
 
-- **Cross-compilation.** Verify [the four native runners](verification.md#nightly-ce-manifests)
-  and reuse on an unchanged night. Verify public access after the first
-  GHCR upload and repeat the pinned pull in a clean consumer.
+- **Cross-compilation.** Verify [Windows measurement](verification.md#nightly-ce-manifests)
+  after the shell fix and cache reuse on an unchanged night. Verify public
+  access after the first GHCR upload and repeat the pinned pull in a clean consumer.
   Qualify compiler directions against
   native controls, then add signed catalog promotion, withdrawal and
   rollback checks before enabling automatic updates.

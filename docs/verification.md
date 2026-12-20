@@ -85,8 +85,27 @@ With a clean Gradle user home, use the ZIP digest from the summary in
 `goldberryCrossPrepare` and repeat offline. Confirm the next unchanged
 run leaves both registry tags untouched.
 
-**Open.** On GitHub, check the first scheduled run on Linux ARM64, Windows
-x64 and macOS ARM64. Download the final ZIP and compare the summary pin.
+**First hosted run.** On 2026-12-20, [run 50599220169](https://github.com/DigitalSmile/goldberry/actions/runs/50599220169)
+at `b85354e9` measured both Linux targets and macOS ARM64 successfully.
+The [Windows job](https://github.com/DigitalSmile/goldberry/actions/runs/50599220169/job/156130128358)
+used PowerShell, which split `-Pgoldberry.skipNative=true`. Gradle tried
+to select a task named `.skipNative=true` before running the probe.
+Catalog assembly and publication were skipped. The workflow now uses
+Bash on all runners, matching the existing Windows build.
+
+On Linux x64 with GraalVM CE 25.6.5.1, the new regression assertion failed
+against the original workflow. After the fix, YAML parsing confirmed the
+Bash default and all 501 build logic tests passed. The dry run selected
+the intended Gradle task without running the Windows probe.
+
+```sh
+./gradlew --offline -Pgoldberry.skipNative=true :build-logic:test --rerun
+./gradlew --offline -Pgoldberry.skipNative=true :native:gradle-plugin:crossManifest \
+    -Pgoldberry.targets=windows-x64 --dry-run
+```
+
+**Open.** Start a new run on the corrected revision and check the Windows
+measurement. Download the final ZIP and compare the summary pin.
 On an unchanged run expect cache hits and no native measurements. Change
 one runner image and check that only its measurement runs again. Record
 native control and compiler direction results separately before promotion.
