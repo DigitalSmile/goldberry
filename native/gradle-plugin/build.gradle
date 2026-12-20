@@ -45,9 +45,40 @@ def versionResource = tasks.register('pluginVersion') {
 }
 sourceSets.main.resources.srcDir(versionResource)
 
-tasks.named('processResources') {
-    from(layout.projectDirectory.file('../guest-engine/probe/linux/image.sh')) {
-        into 'dev/goldberry/gradle/application/guest'
+// Only the CI producer needs JDK 25. Keep it and the CAP probe out of the published plugin.
+sourceSets {
+    manifest {
+        resources.srcDir('../macos-cross')
+        resources.include('target-files.txt')
+    }
+}
+tasks.named('compileManifestJava', JavaCompile) {
+    options.release = javaVersion
+}
+[
+    crossManifest: 'Measures this GraalVM CE platform.',
+    crossCatalog: 'Assembles the four candidate toolchain manifests.',
+    publishCrossCatalog: 'Publishes the verified candidate ZIP to GitHub Container Registry.'
+].each { action, summary ->
+    tasks.register(action, JavaExec) {
+        def publish = action == 'publishCrossCatalog'
+        group = publish ? 'publishing' : 'distribution'
+        description = summary
+        classpath = sourceSets.manifest.runtimeClasspath
+        def directory = layout.buildDirectory.dir('toolchains').get()
+        if (publish) {
+            mainClass = 'dev.goldberry.gradle.application.cross.PublishCatalog'
+            args directory.file('goldberry-toolchains.zip').asFile
+        } else {
+            mainClass = 'dev.goldberry.gradle.application.cross.Manifests'
+            args action, directory.asFile, providers.gradleProperty('goldberry.targets').getOrElse('')
+        }
+        executable = ProcessHandle.current().info().command().orElseThrow()
+        if (action != 'crossCatalog' && gradle.startParameter.offline) {
+            doFirst {
+                throw new GradleException("${action} requires access to GitHub. Run without --offline.")
+            }
+        }
     }
 }
 
@@ -90,6 +121,9 @@ if (staticInputs.isPresent()) {
 }
 
 dependencies {
+    manifestImplementation sourceSets.main.output
+    manifestImplementation gradleApi()
+    testImplementation sourceSets.manifest.output
     testImplementation gradleTestKit()
     // Only the compatibility tests supply GraalVM's plugin. Consumers choose their own plugin classpath.
     testRuntimeOnly catalog.findLibrary('native-build-tools').get()
@@ -101,10 +135,9 @@ dependencies {
 tasks.named('test') {
     useJUnitPlatform()
     testLogging { exceptionFormat = 'full' }
-    def pluginJar = tasks.named('jar', Jar).flatMap { it.archiveFile }
-    inputs.file(pluginJar).withPathSensitivity(PathSensitivity.NONE)
-    systemProperty 'goldberry.testPluginJar', pluginJar.get().asFile.absolutePath
     if (staticInputs.isPresent()) {
+        def pluginJar = tasks.named('jar', Jar).flatMap { it.archiveFile }
+        inputs.file(pluginJar).withPathSensitivity(PathSensitivity.NONE)
         inputs.dir(releases).withPathSensitivity(PathSensitivity.RELATIVE)
         systemProperty 'goldberry.releasePluginJar', pluginJar.get().asFile.absolutePath
         systemProperty 'goldberry.releaseArchives', releases.get().asFile.absolutePath

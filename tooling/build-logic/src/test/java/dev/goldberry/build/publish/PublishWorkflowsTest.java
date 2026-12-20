@@ -418,32 +418,64 @@ class PublishWorkflowsTest {
     @Test
     @DisplayName("exactly one workflow publishes to Maven Central")
     void oneCentralPublisher() {
-        for (var name : new String[]{"linux.yml", "macos.yml", "windows.yml", "showcase.yml", "guest-engine-release.yml",
+        for (var name : new String[]{"linux.yml", "macos.yml", "windows.yml", "showcase.yml", "toolchains.yml",
                 "snapshot.yml", "release.yml", "nightly.yml", "benchmarks.yml", "codeql.yml", "qodana.yml"}) {
             assertFalse(Repository.workflow(name).contains("publishToMavenCentral"),
                     name + " publishes to Central; only publish.yml may");
         }
     }
 
+    @ParameterizedTest(name = "{0} measures on {1}")
+    @CsvSource({"linux-x64, ubuntu-24.04", "linux-aarch64, ubuntu-24.04-arm",
+            "macos-aarch64, macos-15", "windows-x64, windows-2022"})
+    void toolchainMeasurementsUseNativeRunners(String target, String runner) {
+        var workflow = Repository.workflow("toolchains.yml");
+        assertTrue(workflow.contains("runs-on: ${{ matrix.runner }}"));
+        var pair = Pattern.compile("(?m)target: " + target + "\\s+runner: " + Pattern.quote(runner) + "$");
+        assertTrue(pair.matcher(workflow).find(), target);
+    }
+
     @Test
-    @DisplayName("only a matching engine tag can open a separate draft after assembly")
-    void guestEngineReleaseIsIndependent() {
-        var workflow = Repository.workflow("guest-engine-release.yml");
-        var draft = workflow.substring(workflow.indexOf("\n  draft:"));
-        assertAll(
-                () -> assertTrue(Repository.workflow("release.yml").contains("tags: ['v*']")),
-                () -> assertTrue(workflow.contains("tags: ['guest-engine-*']")),
-                () -> assertTrue(workflow.contains("workflow_dispatch:")),
-                () -> assertTrue(workflow.contains("release/tag.sh \"$GITHUB_REF_NAME\"")),
-                () -> assertFalse(workflow.contains("publish.yml")),
-                () -> assertFalse(workflow.contains("gradle.properties")),
-                () -> assertEquals(1, workflow.lines().filter(line -> line.contains("contents: write")).count()),
-                () -> assertTrue(draft.contains("contents: write")),
-                () -> assertTrue(draft.contains("needs: [candidate, assemble]")),
-                () -> assertTrue(draft.contains("github.event_name == 'push' && startsWith(github.ref, 'refs/tags/guest-engine-')")),
-                () -> assertTrue(draft.contains("sha256sum --check --strict SHA256SUMS")),
-                () -> assertTrue(draft.contains("gh release create \"$TAG\" --draft --verify-tag --latest=false")),
-                () -> assertFalse(draft.contains("--clobber")));
+    void nightlyToolchainsReuseMeasurementsAndRequireAllPlatforms() {
+        var workflow = Repository.workflow("toolchains.yml");
+        assertTrue(Pattern.compile("schedule:\\s+- cron:").matcher(workflow).find());
+        var jobs = workflow.split("\n  (?:catalog|publish):\n");
+        assertEquals(3, jobs.length);
+        for (var job : jobs) {
+            assertTrue(job.contains("uses: graalvm/setup-graalvm@"));
+            assertFalse(job.contains("uses: actions/setup-java@"));
+            assertEquals(1, job.lines().filter(line -> line.strip().equals("distribution: graalvm-community")).count());
+            var version = Pattern.compile("java-version: ['\"]?(\\d+)").matcher(job);
+            assertTrue(version.find() && Integer.parseInt(version.group(1)) >= 25);
+        }
+        var measure = jobs[0];
+        var steps = Pattern.compile("\n +- ").splitAsStream(measure).toList();
+        var cache = steps.stream().filter(step -> step.contains("uses: actions/cache@")).findFirst().orElseThrow();
+        assertTrue(cache.contains("id: measurements"));
+        var key = cache.lines().map(String::strip).filter(line -> line.startsWith("key:")).findFirst().orElseThrow();
+        assertTrue(key.contains("matrix.target") && key.contains("steps.fingerprint.outputs.key"), key);
+        assertFalse(key.contains("github.sha") || key.contains("github.run_"), key);
+        var probes = steps.stream().filter(step -> step.contains(":crossManifest")).toList();
+        assertEquals(1, probes.size());
+        assertTrue(probes.getFirst().contains("if: steps.measurements.outputs.cache-hit != 'true'"));
+        assertTrue(steps.stream().anyMatch(step -> step.contains("uses: actions/upload-artifact@")
+                && step.contains("matrix.target") && !step.contains("cache-hit")));
+        var catalog = jobs[1];
+        assertTrue(catalog.contains("needs: measure"));
+        var download = catalog.indexOf("uses: actions/download-artifact@");
+        assertTrue(download >= 0 && download < catalog.indexOf(":crossCatalog"));
+        assertTrue(catalog.contains("archive: false"));
+        assertFalse(measure.contains("packages: write") || catalog.contains("packages: write"));
+        var publish = jobs[2];
+        assertTrue(publish.contains("needs: catalog"));
+        assertTrue(publish.contains("github.repository == 'DigitalSmile/goldberry'"));
+        assertTrue(publish.contains("github.ref_type == 'branch'"));
+        assertTrue(publish.contains("github.ref_name == github.event.repository.default_branch"));
+        assertTrue(publish.contains("packages: write"));
+        assertTrue(publish.contains("name: goldberry-toolchains.zip"));
+        assertTrue(publish.contains("skip-decompress: true"));
+        assertTrue(publish.contains(":publishCrossCatalog"));
+        assertFalse(workflow.contains("continue-on-error: true"));
     }
 
     @Test

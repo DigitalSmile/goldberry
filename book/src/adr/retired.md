@@ -7,6 +7,7 @@ Keep these numbers reserved when adding a record.
 
 - [Original published records (0001–0560)](https://github.com/DigitalSmile/goldberry/tree/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr)
 - [Original staged records (0561–0755)](https://github.com/DigitalSmile/goldberry/tree/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/docs/snapshot/adr)
+- [Original staged records (0813–0826)](https://github.com/DigitalSmile/goldberry/tree/e22b031ff419e77bfaed3618f2f01bf886386479/docs/snapshot/adr)
 
 ## Numbers
 
@@ -164,3 +165,7 @@ Keep these numbers reserved when adding a record.
 | 0747 | Staged |
 | 0752 | Staged |
 | 0754–0755 | Staged |
+| 0813 | Staged |
+| 0815 | Staged |
+| 0817–0820 | Staged |
+| 0822–0826 | Staged |

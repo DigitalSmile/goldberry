@@ -67,7 +67,7 @@ loads them from the application directory. The
 links the selected archives at build time. The [current tasks](snapshot/goldberry-gradle-plugin.md#native-build-commands)
 stay available. Keep JVM launches, tracing and JVM distributions on their
 existing Maven classifiers. [Proposed decision](snapshot/adr/0810-native-packaging-starts-from-a-staged-application.md)
-· [Acceptance and evidence](verification.md#native-distribution-acceptance)
+· [Acceptance](verification.md#native-distribution-acceptance)
 
 Build in the following order. Instrument each step with the
 [progress and logging contract](#build-progress-and-logs) from the start.
@@ -267,6 +267,5 @@ Share the counter fixture, checked wrapper and task contract with the
 [IDE wizard and run configurations](ide-plugin-plan.md#4-generate-a-runnable-project-and-launch-both-targets).
 Track target availability and publication in
 [Verification](verification.md#gradle-application-and-ide-plugin-acceptance).
-The [managed guest plan](gradle-plugin-building-plan.md) covers the
-[Linux x64 build](verification.md#automatic-linux-x64-guest-builds)
-and proposed local builds for other desktops.
+The [cross-compilation plan](cross-compilation.md) covers local builds
+for other desktops and the [host and target matrix](cross-compilation.md#host-and-target-matrix).

@@ -211,385 +211,21 @@ for each required destination. For Linux x64, use
 | `./gradlew distTar` | Build a TAR in `build/distributions/`. |
 | `./gradlew installDist` | Assemble an unpacked distribution under `build/install/`. |
 
-Override the build file for one invocation with
-`./gradlew distZip -Pgoldberry.targets=linux-x64,windows-x64`. The archive
+To package all four destinations on one machine, run
+
+```sh
+./gradlew distZip -Pgoldberry.targets=linux-x64,linux-aarch64,windows-x64,macos-aarch64
+```
+
+Use one classifier for a smaller ZIP. This task compiles Java on the
+host and packages prebuilt native libraries. Native Image compilation
+and tests on the destinations are separate steps. The archive
 contains the application, the selected classifiers, and Unix and Windows
 launch scripts. Install JDK 25 on the destination and run the matching
 script from `bin/`. The Unix launcher applies `-XstartOnFirstThread` when
 it runs on macOS, regardless of the platform that built the archive.
 See verification for the current status of destination launches.
 [Verification](../verification.md#gradle-application-and-ide-plugin-acceptance)
-
-## Check a managed guest plan
-
-Use `goldberryDoctor` to check the destinations and inputs for a local
-guest build. It runs offline, reads the project Wrapper declaration and
-reports the application task path, requested GraalVM release, CPU emulation
-policy and runtime libraries for each selected target. It does not create
-images, launch virtual machines, compile the app or resolve artifacts.
-You can run the check without QEMU or Python. The application and its
-distribution have no dependency on a VM worker.
-
-**Groovy and Kotlin**
-
-```kotlin
-goldberry {
-    toolchain {
-        graalvmVersion.set("25.4.4.1.1")
-    }
-    targets {
-        linuxX64()
-        linuxArm64()
-        windowsX64()
-        macosArm64()
-    }
-    nativeLibraries {
-        runtime("codec") {
-            onlyOn("linux-x64", "linux-arm64")
-            variants {
-                linuxX64 {
-                    from(layout.projectDirectory.dir("native/codec"))
-                    entryFile.set("libcodec.so")
-                }
-                linuxArm64 {
-                    fromGuestTask(":codec:installNative") {
-                        include("lib/**")
-                        stripPrefix("lib/")
-                    }
-                    entryFile.set("libcodec.so")
-                }
-            }
-        }
-    }
-}
-```
-
-```sh
-./gradlew goldberryDoctor --configuration-cache
-./gradlew goldberryDoctor --targets=linux-arm64,windows-x64
-./gradlew goldberryDoctorLinuxX64
-```
-
-Register each guest once. The filter accepts registered guest IDs
-`linux-x64`, `linux-arm64`, `windows-x64` and `macos-arm64`. Without
-registrations the doctor selects the current platform on Linux x64,
-Linux ARM64 and Apple Silicon. Other hosts require explicit targets.
-The `targets { ... }` block leaves the [distribution list](#packaging-settings)
-and host tasks unchanged. Existing `-Pgoldberry.targets` values still use
-classifier spellings such as `linux-aarch64`.
-
-### Verify a host engine
-
-`goldberryResolveGuestEngine` installs a worker for the machine running
-Gradle. It leaves application dependencies unchanged and never starts a VM.
-The task selects the package by host CPU and OS, independently of the
-guest targets. Neither `goldberryDoctor` nor a normal application build
-requests this installation.
-
-To check a local archive, supply its path and a SHA-256 from a trusted
-source. Relative paths start at the application project. The archive
-must match the plugin's engine version, ABI and host.
-
-```sh
-./gradlew goldberryResolveGuestEngine --offline \
-    -Pgoldberry.guestEngine.archive="$archive" \
-    -Pgoldberry.guestEngine.sha256="$digest"
-```
-
-Omit both properties to use the release pinned by the plugin. Without
-a published digest for the host, this fails before making a request.
-The cache lives under
-`$GRADLE_USER_HOME/caches/goldberry/guest-engines/<version>/<host>/<sha256>/`.
-The task verifies the archive and installed files on reuse. For a damaged
-entry, stop workers using that installation and move the affected digest
-directory aside before resolving it again. Offline resolution needs
-either the cached installation or the local archive and digest.
-
-### Check a prebuilt macOS image
-
-For a registered `macos-arm64` target, give the doctor the directory
-of an existing VM. Relative paths start at the settings directory.
-
-```sh
-./gradlew goldberryDoctor --targets=macos-arm64 \
-  -Pgoldberry.macos.image="$HOME/GoldberryGuest/vm"
-```
-
-The doctor checks that `disk.img`, `aux.img.trimmed`, `config.cpio` and
-`machine-identifier.bin` are nonempty regular files. It rejects symbolic
-links for those files. Keep the files from one restore together. The
-check reads file metadata only and leaves boot compatibility unverified.
-
-If the directory is absent or incomplete, the doctor warns about
-installer size, Apple personalization and licensing. Preparing a fresh
-image can require a multi-gigabyte download. Even with a local installer,
-the restore tool contacts Apple for the VM's tickets. Review the
-[terms for your macOS release](https://www.apple.com/legal/sla/) before
-installing or running a guest, including when using a prebuilt image for
-testing. The doctor never starts a restore.
-
-### Check the guest toolchain and emulation policy
-
-The default GraalVM request is `25.4.4.1.1`. The doctor shows the candidate
-Native Build Tools version, archive name and expected SHA-256 for that
-release. It reports an unpinned release if you choose another exact
-GraalVM 25 version. It never downloads or verifies the archive.
-CPU emulation defaults to `DENY`. To permit it on one
-registered target, import
-`dev.goldberry.gradle.application.guest.model.EmulationPolicy` at the top
-of the build script and add the following inside `targets`.
-
-```kotlin
-named("linux-arm64") {
-    execution { emulation.set(EmulationPolicy.ALLOW) }
-}
-```
-
-Use `execution` directly inside `goldberry` for a common policy. Target
-settings take precedence. On a Linux x64 host, the default worker uses
-QEMU's Tiny Code Generator (TCG) for both Linux targets. Even an x64
-guest needs `ALLOW` with that backend.
-
-### Use KVM for a Linux x64 guest
-
-With a KVM-enabled worker and read and write access to `/dev/kvm`,
-select hardware acceleration for the x64 task. You can leave emulation
-at `DENY`. Use the same option for the doctor and the build.
-
-```sh
-./gradlew goldberryDoctor --targets=linux-x64 -Pgoldberry.linux.accelerator=kvm
-./gradlew goldberryBuildLinuxX64 -Pgoldberry.linux.accelerator=kvm
-```
-
-The doctor checks device access without booting a VM. The worker uses
-KVM for provisioning and each build. A missing device, an older worker
-or a failed KVM boot stops the operation, even if emulation is allowed.
-You can reuse the verified x64 image across backends. The job's
-`gradle.log` records the host, guest, selected backend and policy.
-Use `-Pgoldberry.linux.accelerator=tcg` to select emulation explicitly.
-The ARM64 task on this host always needs TCG.
-
-Omit `nativeLibraries` for apps without custom libraries. A library requires
-a variant for each selected guest unless `onlyOn` restricts it. Each variant
-has one source and an `entryFile` relative to its normalized root. Use
-`from` for a local file or directory inside the project,
-`fromModule("com.acme:codec:2.4.1:linux-arm64@zip")` for a classifier artifact,
-or `fromGuestTask` for an absolute task path. Both module and guest sources
-accept include patterns and a prefix to remove after selection.
-The doctor reports missing local files and Wrapper inputs. Invalid paths,
-conflicting sources and missing required variants fail the check.
-Guest producers remain pending even if a matching host task exists.
-
-## Build in a Linux x64 guest
-
-On Linux x64, `goldberryBuildLinuxX64` prepares a toolchain image,
-boots a disposable Ubuntu VM and runs your project's Wrapper offline.
-It runs `test` and packages a JVM application with `installDist` by
-default. Add `-Pgoldberry.guestNative=true` to package a GraalVM
-executable with `nativeDistribution`. Both modes return a directory
-and test reports. The example below opts into the default CPU emulation.
-You can also [use KVM](#use-kvm-for-a-linux-x64-guest).
-
-In the counter's Groovy or Kotlin application build, import
-`dev.goldberry.gradle.application.guest.model.EmulationPolicy` at the top
-and add this block. The counter implements `--smoke` as a headless check.
-Omit `smokeArgs` if your application has no self-check. The plugin then
-runs the test task and checks the launcher without starting the app.
-
-```kotlin
-goldberry {
-    targets { linuxX64() }
-    execution {
-        emulation.set(EmulationPolicy.ALLOW)
-        smokeArgs.add("--smoke")
-    }
-}
-```
-
-### Configure the host once
-
-Use an Ubuntu 26.04 x64 host with JDK 25, a trusted GraalVM Community
-25.4.4.1.1 installation, `build-essential`, `zlib1g-dev`, `libarchive.so.13`,
-GNU tar and `flock`. Use a current [verified worker](#verify-a-host-engine)
-with the `GBA/3` agent. The first worker release is pending. Keep these
-machine-specific settings in your private Gradle user home properties
-or pass them with `-P`. Substitute your own paths and trusted checksum.
-
-```properties
-goldberry.guestEngine.archive=/path/to/goldberry-engine-linux-x64.tar.gz
-goldberry.guestEngine.sha256=<trusted SHA-256>
-goldberry.linux.graalvmHome=/path/to/graalvm
-```
-
-The GraalVM location falls back to `goldberry.graalvmHome`,
-`GRAALVM_HOME` and the daemon's Java home, in that order. Use the
-project Wrapper with its distribution checksum pinned. The recipe
-needs a single cached installation matching the Wrapper distribution
-in the active Gradle user home.
-
-```sh
-./gradlew goldberryBuildLinuxX64
-./gradlew goldberryBuildLinuxX64 -Pgoldberry.guestNative=true
-```
-
-Use `:app:goldberryBuildLinuxX64` for an application in `:app`.
-Run `goldberryPrepareLinuxX64` on its own to provision or verify the
-disk without building the project. The worker verifies the pinned
-[Ubuntu base](../../native/guest-engine/probe/README.md#prepare-a-linux-x64-cloud-image)
-and installs the agent, compiler, GraalVM and Wrapper distribution.
-The default cache is `$GRADLE_USER_HOME/caches/goldberry/images/linux-x64`.
-Set `goldberry.linux.cache` to another private directory if needed.
-In `--offline` mode, put the pinned `ubuntu-26.04-minimal-cloudimg-amd64.img`
-there first and make the project's dependencies available locally.
-
-An existing `goldberry.linux.image` points directly to a prepared
-directory and bypasses provisioning. Alternatively, set
-`goldberry.linux.tools` to a trusted local `toolchain.tar` to replace
-host toolchain assembly. Keep the base and its disks together and
-private. Images made with older agents need fresh provisioning for
-the automatic workflow.
-
-### What the guest receives
-
-Gradle stages the running plugin, the resolved Maven artifacts for the
-application, tests, weaver and Linux libraries, and a local repository
-with generated POMs. The guest has no network or host filesystem mount.
-The plugin selects Gradle settings, project scripts, Wrapper files,
-standard source trees, local runtime inputs, version catalogue, locks
-and verification metadata. Use `execution.workspaceInputs.add("path")`
-for additional inputs. User Gradle properties and host checkout paths
-are excluded by default. A guest-only init script supplies the local
-repository. The checkout's build files stay unchanged.
-
-The repository mirrors Maven dependencies and platform constraints.
-Builds requiring additional build plugins, custom Gradle variants,
-or exact upstream POM signatures may need a custom workspace.
-Goldberry must own `nativeDistribution` for the standard native build.
-Use a custom task when Native Build Tools owns compilation.
-
-Each invocation prints its own `build/goldberry/guests/linux-x64/<job>/`
-directory. Keep `gradle.log` and the raw boot messages in `console.log`
-private. After successful shutdown use `result/distribution/`,
-`result/reports/build.txt` and any JUnit XML under `result/reports/junit/`.
-The receipt in `result/report.txt` identifies the job. A failed guest
-build never retries on the host.
-
-### Check Linux library dependencies
-
-Managed Linux builds check the staged application libraries
-before guest tests use them. After shutdown it checks the files in the
-returned distribution, including custom task outputs. Open
-`linux-elf.txt` next to `gradle.log` for the relative paths, SHA-256
-digests, loader settings, version requirements and the file or system
-library selected for each direct ELF dependency. A script launcher
-needs a shebang. Automatic Native Image builds require an ELF executable.
-
-For example, if `libcodec.so` needs `libsupport.so.1`, include that exact
-filename. An internal SONAME alone cannot supply the name on disk.
-For adjacent libraries, link the importing library with
-`-Wl,-rpath,'$ORIGIN'` in a shell. Use `$ORIGIN/lib` for a `lib`
-subdirectory. Give each importer its own search path. The check uses
-RUNPATH when present and otherwise RPATH. Empty entries, absolute
-directories and paths outside the bundle fail the check.
-
-The Ubuntu 26.04 profiles expect little-endian ELF64 files for the
-selected CPU and its glibc loader. They allow the system C and math libraries, libdl, pthread,
-realtime, resolver, libutil, libgcc_s, libstdc++ and zlib. Other direct
-dependencies must travel with the application. The optional Goldberry
-WebView sidecar lists extra desktop dependencies for you to verify on
-machines using WebView. Numeric version ceilings are GLIBC 2.43,
-GLIBCXX 3.4.35 and CXXABI 1.3.17.
-
-The report covers loose ELF files. It cannot check libraries inside
-JARs, names chosen at runtime or individual symbol definitions. Move
-the distribution to a clean system and exercise the features that load
-those libraries from another working directory.
-
-### Use a custom guest task
-
-Setting `execution.buildTask` replaces automatic packaging and dependency
-staging. Supply the whole workspace, including any offline repositories.
-The [managed counter](../../native/guest-engine/probe/README.md#run-the-managed-counter)
-uses this option to compile its own C libraries and run a native test.
-
-```kotlin
-goldberry {
-    execution {
-        emulation.set(EmulationPolicy.ALLOW)
-        workspaceInputs.addAll("gradlew", "gradle/wrapper", "settings.gradle", "app", "plugin.jar", "repo")
-        buildTask.set("packageCounter")
-        executable.set("counter")
-    }
-}
-```
-
-Select only trusted files and directories relative to the settings
-directory. Include the executable Wrapper, its JAR and properties with
-`distributionSha256Sum`, settings, scripts, sources and resources.
-Include `gradle.properties` explicitly if needed. Review every selected
-tree for private data. Git, Gradle state, the current build's project
-output directories and common credential filenames are excluded.
-For included builds and `buildSrc` select the scripts and source trees
-individually to avoid copying generated files. Links and special files
-fail staging. Each transferred tree is limited to 512 MiB and 16,384
-entries including the job context or receipt. Target-specific inputs
-add to the common list. Target-specific task and executable names override
-the common values.
-
-Set `buildTask` to a task name in the application project. The guest
-invokes its absolute path through the Wrapper. Have this task depend on
-compilation, native tests and your packaged smoke check. It must produce
-two nonempty directories under `goldberry-guest-result` at the settings
-root. Put the runnable application under `distribution/` and test evidence
-under `reports/`. The `executable` path is relative to `distribution/`
-and defaults to the application name. Leave `report.txt` to the agent.
-
-## Build in a Linux ARM64 guest
-
-On Linux x64, run `goldberryBuildLinuxArm64` with a
-[custom guest task](#use-a-custom-guest-task) and an explicit offline
-workspace. For example, the [ARM64 counter](../../native/guest-engine/probe/README.md#build-the-counter-for-linux-arm64)
-uses the following settings with its `packageCounter` task. Import
-`dev.goldberry.gradle.application.guest.model.EmulationPolicy` in the
-application build.
-
-```kotlin
-goldberry {
-    targets { linuxArm64() }
-    execution {
-        emulation.set(EmulationPolicy.ALLOW)
-        workspaceInputs.addAll("gradlew", "gradle/wrapper", "settings.gradle", "app", "plugin.jar", "repo")
-        buildTask.set("packageCounter")
-        executable.set("counter")
-    }
-}
-```
-
-Use a Linux x64 worker archive with ARM64 guest support. Follow the
-[tool preparation steps](../../native/guest-engine/probe/README.md#build-the-counter-for-linux-arm64)
-to obtain a private cache containing `Image` and a trusted ARM64 compiler
-archive. In addition to the host worker path and checksum, set these
-properties in your private Gradle user home or pass them with `-P`.
-
-```properties
-goldberry.linuxArm64.cache=/path/to/ubuntu-arm64
-goldberry.linuxArm64.tools=/path/to/ubuntu-arm64/<digest>/toolchain.tar
-```
-
-Run `goldberryPrepareLinuxArm64` to prepare or reuse the disk.
-`goldberryBuildLinuxArm64` runs preparation as a dependency. You can
-point `goldberry.linuxArm64.image` at an existing prepared directory
-instead. Keep its kernel and backing image in the parent directory.
-Each invocation uses a disposable disk snapshot and a separate output
-directory under `build/goldberry/guests/linux-arm64/`.
-
-Declare library variants with `linuxArm64`. Use `linux-arm64` in the
-guest selector and `linux-aarch64` for published Goldberry classifiers.
-Include ARM64 dependencies in your offline workspace. Automatic Maven
-staging and `-Pgoldberry.guestNative=true` packaging are available
-only for Linux x64. For ARM64 your task owns compilation, tests and
-packaging. Review the [Linux library checks](#check-linux-library-dependencies)
-before distributing the result.
 
 ## Load a local native library
 
@@ -635,21 +271,22 @@ Image metadata for its foreign calls. The platform loader must be able
 to locate the supporting library. On Linux the primary library can
 use a runpath of `$ORIGIN` for a sibling.
 
+Use `onlyOn` to restrict a library to particular platforms. Otherwise
+each host needs a variant with one source and a relative `entryFile`.
 `goldberryStageNativeLibraries` selects the current platform independently
-of the guest matrix. It copies the selected inputs into
+of the distribution targets. It copies the selected inputs into
 `build/goldberry/native-libraries` and writes `goldberry-native-libraries.tsv`.
 Directory inputs keep their relative paths. A single file uses its
 basename. Use distinct paths across libraries. Missing entries,
 conflicting files and links outside the source directory fail staging.
 
-`fromModule` resolves one classifier through the project's repositories.
-Use a ZIP or JAR to preserve a directory layout. Other artifacts keep
-their basename. A managed guest resolves modules offline from the staged
-repository. `fromGuestTask` runs only in the selected guest application.
-Declare a single output file or directory on the producer. Use a `Sync`
-task to gather multiple outputs if necessary. For both sources, `include`
-patterns select files relative to the root before `stripPrefix` removes
-a common directory. Each selected file must be under that prefix.
+To use an artifact instead of a local path, replace `from` with
+`fromModule("com.acme:codec:2.4.1:linux-x64@zip")`. The plugin resolves
+the classifier through the project's repositories. Use a ZIP or JAR
+to preserve a directory layout. Other artifacts keep their basename.
+For module artifacts, `include` patterns select files relative to the
+root before `stripPrefix` removes a common directory. Each selected
+file must be under that prefix.
 
 Gradle's `run` and `test` tasks supply the staging directory automatically.
 For a separate JVM launch, set `-Dgoldberry.native.root` to its absolute
@@ -659,6 +296,52 @@ beside the executable. Move the whole directory together. A bare
 Tools owns the native tasks, copy the staged contents beside its binary.
 The helper throws `IOException` for an unknown name, incompatible descriptor
 or missing required file.
+
+## Prepare cross-compilation inputs
+
+Run `goldberryCrossCheck` to check the local tools without downloading
+anything. Select a GraalVM Community Edition JDK 25 or newer through
+`goldberry.graalvmHome` or `GRAALVM_HOME`. Otherwise the check uses
+the JDK running Gradle. An invalid selection fails without falling back.
+
+```sh
+./gradlew goldberryCrossCheck -Pgoldberry.targets=linux-aarch64,macos-aarch64
+```
+
+The check runs the host's Java tools. For a native target or the other
+Linux architecture on Linux, it links a small C program and inspects
+the executable header. Linux x64 targeting macOS ARM64 checks the
+Darwin options of `ld64.lld`. Other foreign directions currently check
+the compiler host only. No foreign executable runs.
+
+Copy the SHA-256 of `goldberry-toolchains.zip` from the summary of a
+trusted **Nightly toolchain manifests** run into `CATALOG_SHA256`.
+Use the ZIP digest shown in the summary. The registry also displays
+a separate digest for its OCI manifest. The local and target JDKs must match the selected
+CE version and JDK, compiler and SubstrateVM source revisions.
+
+```sh
+./gradlew goldberryCrossPrepare -Pgoldberry.targets=windows-x64 \
+    -Pgoldberry.crossCatalogSha256="$CATALOG_SHA256"
+```
+
+The plugin downloads the pinned catalog from
+`ghcr.io/digitalsmile/goldberry-toolchains:sha256-<digest>` using anonymous
+registry access. No Docker installation or GitHub credentials are needed.
+To use a downloaded Actions artifact or a mirror, also set
+`-Pgoldberry.crossCatalog=<path-or-https-url>`. Relative paths start at
+the project directory. The same ZIP pin applies to every source.
+
+Preparation repeats the checks and caches the verified
+catalog and requested foreign CE archives under
+`GRADLE_USER_HOME/caches/goldberry/toolchains/<sha256>/`. The host target
+uses the installed JDK. Repeat with `--offline` to require local inputs.
+An offline miss names the cache entry to populate.
+
+Read `manifest.json`, `abi.zip` and the local JDK or archive path in
+`inputs.json` under `build/goldberry/cross/<target>/`. These are candidate
+inputs. Preparation ends before compiling or uploading an application.
+For a foreign executable use a [configured runner](#configure-hosted-builds).
 
 ## Native builds
 
@@ -686,11 +369,10 @@ plugins {
 
 In that project GraalVM owns native compilation, execution and tests.
 Configure binaries and launchers through `graalvmNative`. Goldberry adds
-model weaving before native compilation and keeps the JVM and doctor tasks.
+model weaving before native compilation and keeps the JVM tasks.
 Goldberry's host linkage, installer, native distribution and hosted collection
 tasks require its own compiler. Other projects can keep that compiler.
-This setup alone does not launch a guest or stage desktop libraries for
-GraalVM.
+For GraalVM tasks, stage the desktop libraries beside the executable.
 
 ### Optional native settings
 

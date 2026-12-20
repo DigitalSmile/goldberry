@@ -39,6 +39,22 @@ class NativeImageOutputTest {
     }
 
     @Test
+    void reportsWatchdogSignalsWithoutTheStackDumpOrArguments(@TempDir Path logs) throws IOException {
+        var step = new BuildProgress(logs, "linux-aarch64", ":nativeCompile",
+                Logging.getLogger(NativeImageOutputTest.class), BuildProgress.Step.COMPILE);
+        try (step; var stdout = new NativeImageOutput(step)) {
+            stdout.write("=== Image generator watchdog detected no activity. Dumping stack traces.\n".getBytes(UTF_8));
+            stdout.write("    at private.application.Main.build(Main.java:15)\n".getBytes(UTF_8));
+            stdout.write("=== Image generator watchdog is aborting image generation. -H:SomeFlag\n".getBytes(UTF_8));
+        }
+        var events = Files.readString(step.logFile().resolveSibling("events.jsonl"));
+        assertTrue(events.contains("Native Image builder watchdog detected no activity."));
+        assertTrue(events.contains("Native Image builder watchdog is aborting image generation."));
+        assertFalse(events.contains("private.application"));
+        assertFalse(events.contains("SomeFlag") || events.contains("Dumping"));
+    }
+
+    @Test
     void recordsOnlyKnownPhasesAndKeepsSplitDiagnosticsSafe(@TempDir Path logs) throws IOException {
         var step = new BuildProgress(logs, "linux-x64", ":nativeCompile",
                 Logging.getLogger(NativeImageOutputTest.class), BuildProgress.Step.COMPILE);

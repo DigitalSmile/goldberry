@@ -52,7 +52,6 @@ goldberry_line=$(sed -n 's/^goldberryVersion=//p' gradle.properties)
 | `goldberry-media` classifiers `natives-<target>` | beside `goldberry-media` | with it |
 | `goldberry-vector` classifiers `natives-<target>` | beside `goldberry-vector` | with it |
 | `goldberry-<version>-<target>-<linkage>.zip` and `SHA256SUMS` | GitHub Release draft and the `goldberry-native-release` workflow artifact | Tag pushes attach the files. Release dispatch rehearses the workflow without attaching them. |
-| `goldberry-engine-<host>.tar.gz`, sources, manifest, checksums and plugin pins | Separate [guest engine draft](#guest-engine-releases) and `goldberry-guest-engine-release` artifact | Only the matching `guest-engine-*` tag can create the draft. |
 | `goldberry-showcase-native-{linux-x64,macos-aarch64}.tar.gz`, `goldberry-showcase-native-windows-x64.exe` — the showcase as a GraalVM native image | the tag's GitHub Release, created as a draft; also the run's artifacts | a `v*` tag (`showcase.yml`); a manual run builds them as artifacts only |
 
 The BOM constrains all published library versions. The umbrella
@@ -167,58 +166,6 @@ attaches the ZIPs and manifest only after both the publication and draft
 jobs succeed. Check the [release files](verification.md#native-distribution-acceptance)
 before making the draft public. A draft upload failure blocks the bump.
 If Central already has the deployment, rerun only the failed handoff.
-
-### Guest engine releases
-
-These instructions apply only to the [engine workflow](../.github/workflows/guest-engine-release.yml).
-Its three-part version and private ABI live in
-[`release/engine.properties`](../native/guest-engine/release/engine.properties).
-Use a new engine version for a new set of bytes. Leave `goldberryVersion`,
-the application plugin's pins, Central, the Portal and the site unchanged
-when cutting the engine. The two tag families share a release listing.
-
-1. Commit the candidate engine and version. Dispatch **Guest engine release**
-   on that revision. Dispatch produces **goldberry-guest-engine-release**
-   without creating a tag or release. The workflow checks the locked
-   Reims source tree, assembles the project and patched upstream sources,
-   builds the workers on Linux x64, Linux ARM64 and Apple Silicon and
-   runs the extracted workers with software emulation. A host identifies
-   the machine running the build. The worker contains both CPU engines.
-2. Download the workflow artifact into an empty directory. Run
-   `sha256sum --check --strict SHA256SUMS` there. Check `manifest.json`
-   against the commit, version, ABI and all three hosts. Inspect each
-   archive's `engine.properties`, launcher, libraries, notices and
-   [rehearse local installation](../native/guest-engine/README.md#verify-a-release-archive).
-   Check `sources.tar.gz` against the locked inputs. Review the firmware,
-   runtime and dependencies for missing notices and corresponding sources.
-   Check Linux system dependencies on clean hosts. The Mac job uses ad hoc
-   signing and TCG. Distribution signing, notarization and HVF validation
-   remain open before a public Mac release.
-3. With authorization for the tag and push, run these commands on the
-   tested commit. The tag must match the engine file exactly.
-
-   ```sh
-   tag=$(native/guest-engine/release/tag.sh)
-   git tag -a "$tag" -m "Goldberry Guest Engine ${tag#guest-engine-}"
-   git push origin "refs/tags/$tag"
-   ```
-
-4. A tag builds fresh artifacts. Inspect that run's draft and repeat
-   the checks against its assets. A duplicate release fails without
-   replacing assets. Inspect any partial draft and preserve published
-   releases. With approval to publish, run
-   `gh release edit "$tag" --draft=false --latest=false` and confirm
-   the toolkit release still has the Latest badge.
-   [GitHub CLI release options](https://cli.github.com/manual/gh_release_edit)
-5. In a separate plugin change, verify the published assets against the
-   reviewed tag run. Copy its `guest-engine.properties` into
-   [the plugin resource](../native/gradle-plugin/src/main/resources/dev/goldberry/gradle/guest-engine.properties).
-   Confirm ABI compatibility before changing that pin. Rebuild the plugin,
-   then run `goldberryResolveGuestEngine` from a clean consumer on each host.
-   Repeat with `--offline`. An already published plugin retains its pins.
-
-[Decision](snapshot/adr/0819-guest-engines-have-independent-release-tags.md) ·
-[Verification](verification.md#guest-engine-releases)
 
 ## One-time setup
 

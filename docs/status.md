@@ -18,6 +18,26 @@ decisions.
 
 ## Current development
 
+- **Cross-compilation.** The [plan](cross-compilation.md) covers Linux
+  x64, Linux ARM64, Windows x64 and macOS ARM64. The [nightly workflow](verification.md#nightly-ce-manifests)
+  measures CE inputs for these four targets. The default branch publishes
+  candidates to GHCR with an anonymous read-back check. The application
+  plugin checks host prerequisites and fetches a pinned ZIP. The first
+  hosted publication still needs verification. Signing and
+  automatic qualification remain open. Linux x64 compiled, linked
+  and ad hoc signed the ARM64 Counter without an Apple SDK on Linux.
+  The exact executable ran on Apple Silicon. File operations, offscreen
+  rendering and a click in the visible window passed.
+  The [Apple linker control](verification.md#apple-silicon-link-and-runtime-check)
+  passed the file and offscreen click checks with the same input object.
+  [Local runtime inspection](verification.md#local-runtime-drift-inspection)
+  subsequently found Linux's poller policy in that object. The builder
+  now selects Darwin defaults and checks the patched bytecode, reachable
+  methods, image heap types and ARM64 instructions. The corrected build
+  still needs a Mac run. The compiler adapter remains outside Gradle.
+  [Workflow and risks](cross-compilation.md#what-can-drift) ·
+  [Counter kit](../native/macos-cross/README.md) ·
+  [Verification](verification.md#linux-link-without-an-apple-sdk)
 - **Showcase navigation.** The card highlight lets clicks reach other chips
   and controls. Tooltips wrap at their final width and scroll thumbs fade
   at their current position. The Windows backend refreshes display scaling
@@ -28,25 +48,10 @@ decisions.
   the frame's logical pixels on scaled displays. The [cursor](verification.md#live-cursor-scaling)
   follows display scale changes without waiting for motion.
   [Verification](verification.md#scaled-pointer-input)
-- **Guest plugin inspections.** [Qodana 161](verification.md#qodana-161)
-  flagged permission checks, a boxed flag and a nullable Gradle property.
-  The plugin validates the options provider before checking the launcher.
-- **Build verification.** The [Snapshot and Qodana checks](verification.md#snapshot-and-qodana-on-657fe56a)
-  on `657fe56a` caught rate-limited formatter downloads and seven
-  high-severity findings. Media and Vector classifier jobs now run their
-  native suites directly. The Java build retains the full static checks.
-  Both Linux x64 classifier suites and the pinned Qodana scan passed locally.
-  [Project and plugin dependencies](verification.md#project-dependency-repository-order)
-  use Maven Central first and Google's mirror second by default.
-  [Snapshot 140 and Nightly 95](verification.md#snapshot-140-and-nightly-95)
-  led to explicit Perl installation for Windows Media, a second download
-  attempt for macOS artifacts and mirror-first resolution for Nightly PIT.
-  [Snapshot 141](verification.md#snapshot-141-on-windows) passed all four
-  Mac checks. Windows Media now rebuilds against the current headers,
-  and guest tests respect reserved Windows filenames. Hosted Windows
-  verification, Nightly PIT and the
-  [release rehearsal](verification.md#december-13-ci-and-release-rehearsal)
-  remain open.
+- **Build verification.** [Hosted CI](TODO.md#answered) confirmed the
+  Windows Media cache, the shared Mac classifiers,
+  Nightly PIT and the Qodana fixes. The [release rehearsal](verification.md#hosted-follow-up)
+  still needs to check the static archives and single application marker.
 - **Desktop performance.** Profile Text screen resizing and verify frame
   pacing across desktops. [Resize procedure](verification.md#compare-showcase-resize-traces)
 - **Gradle and IDE tooling.** Applications and libraries use
@@ -58,53 +63,14 @@ decisions.
   The [Plugin Portal rehearsal](verification.md#gradle-plugin-portal-rehearsal)
   stages the application marker with the Central JARs. Portal validation
   and first publication await a public release and publisher credentials.
-  The [guest engine workflow](releasing.md#guest-engine-releases) uses
-  separate `guest-engine-*` tags. The plugin can verify and cache a local
-  host archive. [Release checks](verification.md#guest-engine-releases)
-  and published plugin pins are pending.
-  [Managed guest planning](gradle-plugin-progress.md#managed-guest-builds)
-  checks target selection, Wrapper inputs and runtime library declarations
-  with [`goldberryDoctor`](verification.md#managed-guest-planning).
-  The [Linux x64 rehearsal](verification.md#managed-guest-toolchain-and-engine)
+  The [Linux x64 rehearsal](verification.md#native-task-ownership)
   runs native applications and tests with GraalVM Native Build Tools in
-  one project while another keeps Goldberry's compiler. A separate
-  [packaged FFM probe](verification.md#guest-worker-control) checks a
-  versioned native ABI and can start, query, stop and cancel minimal
-  x86 and AArch64 guests independently on Linux x64. The
-  [Linux job](verification.md#linux-guest-application-job) runs an offline
-  multi-project build in a disposable Linux x64 VM. Its Java agent runs
-  the project's Wrapper and returns a smoke-tested JVM counter and report.
-  The [native counter](verification.md#linux-native-guest-counter) built
-  twice with the same GraalVM and GCC image. Both executables ran with
-  their two libraries in a clean guest. A [NoCloud installer](verification.md#linux-x64-cloud-image)
-  now prepares a reusable Linux x64 disk from a pinned Ubuntu base and
-  trusted local tools. The [local library descriptor](verification.md#native-library-descriptors)
+  one project while another keeps Goldberry's compiler.
+  The [local library descriptor](verification.md#native-library-descriptors)
   lets the JVM and a moved native executable resolve the same logical
-  name. [`goldberryBuildLinuxX64`](verification.md#automatic-linux-x64-guest-builds)
-  prepares the Ubuntu disk and stages the running plugin and Maven
-  dependencies. The offline Wrapper runs tests and assembles a JVM or
-  native distribution. Applications can supply smoke arguments or a
-  [custom task](verification.md#managed-linux-x64-application-build).
-  Each job gets separate logs and results. The [Linux x64 ELF checks](verification.md#linux-x64-guest-elf-inspection)
-  validate staged libraries and returned distributions. The per-job
-  `linux-elf.txt` lists dependencies, loader paths and version requirements.
-  [Linux ARM64](verification.md#linux-arm64-guest-builds) adds separate
-  preparation and custom build tasks on Linux x64. The worker checks
-  the guest architecture before transferring project files. The emulated
-  build produced an AArch64 executable that ran in a clean ARM64 VM.
-  [Linux guest accelerators](verification.md#linux-guest-accelerators)
-  are selected per target. Linux x64 guests can use KVM. Both Linux
-  targets default to TCG and require explicit permission for emulation.
-  Other targets and aggregate execution remain open. The
-  [VMApple check](verification.md#macos-first-boot-under-tcg) booted
-  macOS 27.3 (26C62) under software emulation on Linux x64. The guest
-  reset and the restore tool finalized the Data volume on a copy of the
-  [prepared disk](verification.md#local-macos-image-preparation).
-  On a [second boot](verification.md#macos-second-boot-under-tcg)
-  WindowServer and loginwindow started. The captured display showed
-  only the boot progress bar. The doctor warns when a prebuilt image
-  is missing. The signed Apple Silicon worker, interactive setup,
-  macOS provisioning and application builds on macOS remain open.
+  name.
+  The [single-host check](verification.md#single-host-build-matrix)
+  packaged four JVM ZIPs and a combined ZIP on Linux x64.
   Qualify the remaining desktops and collect builds from live runners.
   The IDE build view, wizard,
   launch configurations and preview still need implementation.

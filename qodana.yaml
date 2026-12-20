@@ -65,6 +65,7 @@ exclude:
       - core/src/benchmark
       - core/src/jmh
       - example/src/benchmark
+      - native/gradle-plugin/src/manifest
       - optional/gpu/src/benchmark
       - optional/html/src/benchmark
       - optional/media/src/benchmark

@@ -6,6 +6,17 @@ and platform libraries, generates widget catalogues and binds models when
 building a native image. Application projects also apply Gradle's
 `application` plugin. Libraries use the same Goldberry plugin ID.
 
+## Check cross-compilation inputs
+
+With GraalVM Community Edition 25 or newer, run
+`./gradlew goldberryCrossCheck -Pgoldberry.targets=linux-aarch64` to
+check the host. [Prepare target inputs](../../docs/snapshot/goldberry-gradle-plugin.md#prepare-cross-compilation-inputs)
+with `./gradlew goldberryCrossPrepare -Pgoldberry.crossCatalogSha256="$CATALOG_SHA256"`.
+Use the ZIP digest from a trusted nightly run. The plugin pulls the
+catalog anonymously from GitHub Container Registry and retrieves the
+selected foreign CE archives without executing target code.
+Application compilation remains separate.
+
 ## Start with the counter
 
 Use JDK 25 and the [counter project](src/test/fixtures/counter/README.md).
@@ -49,38 +60,12 @@ and descriptor under `build/goldberry/native-libraries`. Use
 `GoldberryNativeLibraries.path("codec")` to find the declared entry.
 See the [local library example](../../docs/snapshot/goldberry-gradle-plugin.md#load-a-local-native-library).
 
-## Check a guest plan
-
-In a development build, register guest targets with
-`goldberry { targets { linuxX64() } }` and run
-`./gradlew goldberryDoctor --targets=linux-x64`. The
-[doctor](../../docs/snapshot/goldberry-gradle-plugin.md#check-a-managed-guest-plan)
-checks the project's Wrapper and selected runtime library declarations
-offline. On Linux x64, [`goldberryBuildLinuxX64`](../../docs/snapshot/goldberry-gradle-plugin.md#build-in-a-linux-x64-guest)
-prepares an Ubuntu disk, stages the plugin and Maven dependencies and
-uses the project's Wrapper offline. The default runs tests and packages
-the JVM application. Add `-Pgoldberry.guestNative=true` for Native Image.
-Both Linux targets use TCG and require `EmulationPolicy.ALLOW` by default.
-For x64 guests, [select KVM](../../docs/snapshot/goldberry-gradle-plugin.md#use-kvm-for-a-linux-x64-guest)
-with `-Pgoldberry.linux.accelerator=kvm` to keep emulation disabled.
-The task checks declared libraries before guest tests and inspects the
-returned files. See [Linux dependencies](../../docs/snapshot/goldberry-gradle-plugin.md#check-linux-library-dependencies)
-for the supported loader paths and the per-job `linux-elf.txt` report.
-The [managed counter](../guest-engine/probe/README.md#run-the-managed-counter)
-shows how to supply a custom guest task instead.
-On Linux x64, [`goldberryBuildLinuxArm64`](../../docs/snapshot/goldberry-gradle-plugin.md#build-in-a-linux-arm64-guest)
-uses a custom task and the ARM64 toolchain in a separate Ubuntu image.
-See [progress](../../docs/gradle-plugin-progress.md#managed-guest-builds).
+## Native task ownership
 
 For a project that already uses GraalVM Native Build Tools, see
 [native task ownership](../../docs/snapshot/goldberry-gradle-plugin.md#choose-the-native-task-owner).
 The [compatibility fixture](src/test/fixtures/native-tools/) exercises
 both compilers in separate projects with one Wrapper.
-To [verify a host worker](../../docs/snapshot/goldberry-gradle-plugin.md#verify-a-host-engine)
-run `goldberryResolveGuestEngine`. Until the first release pins are
-available, use a [local archive and trusted checksum](../guest-engine/README.md#verify-a-release-archive).
-This task installs files only. Ordinary plugin use needs no QEMU, Python
-or worker. The application has no guest engine dependency.
 
 - [Application plugin guide](../../docs/snapshot/goldberry-gradle-plugin.md)
 - [Source](src/main/java/dev/goldberry/gradle/application/)

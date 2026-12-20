@@ -1,0 +1,121 @@
+name: Nightly toolchain manifests
+
+on:
+  schedule:
+    - cron: '17 2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: toolchain-catalog-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  measure:
+    name: Measure ${{ matrix.target }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: linux-x64
+            runner: ubuntu-24.04
+          - target: linux-aarch64
+            runner: ubuntu-24.04-arm
+          - target: macos-aarch64
+            runner: macos-15
+          - target: windows-x64
+            runner: windows-2022
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: graalvm/setup-graalvm@v1
+        with:
+          distribution: graalvm-community
+          version: '25i-latest'
+          java-version: '25'
+          github-token: ${{ github.token }}
+      - name: Identify OS image and installed CE release
+        id: fingerprint
+        run: java native/gradle-plugin/src/manifest/java/dev/goldberry/gradle/application/cross/Fingerprint.java
+      - uses: actions/cache@v6.1.0
+        id: measurements
+        with:
+          path: native/gradle-plugin/build/toolchains/${{ matrix.target }}
+          key: cap-v1-${{ matrix.target }}-${{ steps.fingerprint.outputs.key }}
+      - uses: gradle/actions/setup-gradle@v5
+        if: steps.measurements.outputs.cache-hit != 'true'
+      - uses: ilammy/msvc-dev-cmd@v1
+        if: runner.os == 'Windows' && steps.measurements.outputs.cache-hit != 'true'
+        with:
+          arch: x64
+      - name: Measure ABI and pin the upstream CE archive
+        if: steps.measurements.outputs.cache-hit != 'true'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: ./gradlew :native:gradle-plugin:crossManifest -Pgoldberry.skipNative=true -Pgoldberry.targets=${{ matrix.target }} --no-daemon
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: ${{ matrix.target }}
+          path: native/gradle-plugin/build/toolchains/${{ matrix.target }}/
+          if-no-files-found: error
+          retention-days: 2
+
+  catalog:
+    needs: measure
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          path: native/gradle-plugin/build/toolchains
+      - uses: graalvm/setup-graalvm@v1
+        with:
+          distribution: graalvm-community
+          version: '25i-latest'
+          java-version: '25'
+          github-token: ${{ github.token }}
+      - uses: gradle/actions/setup-gradle@v5
+      - name: Verify all four manifests and assemble the candidate
+        run: ./gradlew :native:gradle-plugin:crossCatalog -Pgoldberry.skipNative=true --no-daemon
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          archive: false
+          path: native/gradle-plugin/build/toolchains/goldberry-toolchains.zip
+          if-no-files-found: error
+
+  publish:
+    needs: catalog
+    if: github.repository == 'DigitalSmile/goldberry' && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: goldberry-toolchains.zip
+          path: native/gradle-plugin/build/toolchains
+          skip-decompress: true
+      - uses: graalvm/setup-graalvm@v1
+        with:
+          distribution: graalvm-community
+          version: '25i-latest'
+          java-version: '25'
+          github-token: ${{ github.token }}
+      - uses: gradle/actions/setup-gradle@v5
+      - name: Publish to GHCR and verify anonymous retrieval
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: ./gradlew :native:gradle-plugin:publishCrossCatalog -Pgoldberry.skipNative=true --no-daemon

@@ -127,7 +127,7 @@ class GoldberryNativeLibrariesTest {
     }
 
     @Test
-    void matchesGuestIdsAcrossPublishedHosts() throws IOException {
+    void matchesDescriptorIdsAcrossPublishedHosts() throws IOException {
         assertEquals("linux-x64", target("Linux", "amd64"));
         assertEquals("linux-arm64", target("Linux", "aarch64"));
         assertEquals("macos-arm64", target("Mac OS X", "arm64"));

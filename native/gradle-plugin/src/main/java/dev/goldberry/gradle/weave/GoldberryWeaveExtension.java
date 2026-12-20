@@ -6,10 +6,7 @@ import org.gradle.api.provider.ListProperty;
 import org.gradle.api.provider.Property;
 import org.gradle.api.tasks.Nested;
 
-import dev.goldberry.gradle.application.guest.GuestExecution;
-import dev.goldberry.gradle.application.guest.GuestTargets;
-import dev.goldberry.gradle.application.guest.GuestToolchain;
-import dev.goldberry.gradle.application.guest.dsl.GuestLibraries;
+import dev.goldberry.gradle.application.library.dsl.RuntimeLibraries;
 import dev.goldberry.gradle.application.nativeimage.NativeResourceOptions;
 import dev.goldberry.gradle.application.packaging.NativePackagingOptions;
 
@@ -36,39 +33,12 @@ public abstract class GoldberryWeaveExtension {
     /// Defaults to the host target. `-Pgoldberry.targets` overrides this list.
     public abstract ListProperty<String> getTargets();
 
-    /// Managed guest destinations for `goldberryDoctor`.
+    /// Application runtime libraries for local builds.
     @Nested
-    public abstract GuestTargets getGuestTargets();
+    public abstract RuntimeLibraries getNativeLibraries();
 
-    /// Registers guest targets independently of the distribution classifier list.
-    public void targets(Action<? super GuestTargets> configure) {
-        configure.execute(getGuestTargets());
-    }
-
-    /// Managed guest toolchain request.
-    @Nested
-    public abstract GuestToolchain getToolchain();
-
-    /// Configures the toolchain requested in the guest.
-    public void toolchain(Action<? super GuestToolchain> configure) {
-        configure.execute(getToolchain());
-    }
-
-    /// Common guest execution constraints.
-    @Nested
-    public abstract GuestExecution getExecution();
-
-    /// Configures common execution constraints for managed guests.
-    public void execution(Action<? super GuestExecution> configure) {
-        configure.execute(getExecution());
-    }
-
-    /// Application runtime libraries for guest planning.
-    @Nested
-    public abstract GuestLibraries getNativeLibraries();
-
-    /// Declares runtime library sources by guest target.
-    public void nativeLibraries(Action<? super GuestLibraries> configure) {
+    /// Declares runtime library sources by target.
+    public void nativeLibraries(Action<? super RuntimeLibraries> configure) {
         configure.execute(getNativeLibraries());
     }
 

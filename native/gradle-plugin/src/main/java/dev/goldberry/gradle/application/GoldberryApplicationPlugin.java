@@ -29,11 +29,11 @@ import org.gradle.jvm.toolchain.JavaLanguageVersion;
 
 import dev.goldberry.gradle.GoldberryPluginVersion;
 import dev.goldberry.gradle.application.archive.ResolveNativeLibraries;
-import dev.goldberry.gradle.application.guest.GuestTasks;
-import dev.goldberry.gradle.application.guest.NativeBuildTools;
-import dev.goldberry.gradle.application.guest.library.StageNativeLibraries;
+import dev.goldberry.gradle.application.cross.CrossInputs;
 import dev.goldberry.gradle.application.hosted.HostedTargetTasks;
+import dev.goldberry.gradle.application.library.StageNativeLibraries;
 import dev.goldberry.gradle.application.nativeimage.NativeApplicationTasks;
+import dev.goldberry.gradle.application.nativeimage.NativeBuildTools;
 import dev.goldberry.gradle.application.progress.NativeBuildReport;
 import dev.goldberry.gradle.weave.GoldberryWeaveExtension;
 import dev.goldberry.gradle.weave.WeavingTasks;
@@ -79,9 +79,7 @@ public final class GoldberryApplicationPlugin implements Plugin<Project> {
         var hostNatives = nativeClassifiers(project, "goldberryHostNatives", host.map(List::of), libraries, version);
         var extension = project.getExtensions().getByType(GoldberryWeaveExtension.class);
         var hostClassifier = host.map(HostTarget::classifier);
-        var managedGuest = GuestTasks.configure(project, extension,
-                properties.systemProperty("os.name").zip(properties.systemProperty("os.arch"), HostTarget::platform));
-        var local = StageNativeLibraries.register(project, extension.getNativeLibraries(), hostClassifier, managedGuest);
+        var local = StageNativeLibraries.register(project, extension.getNativeLibraries(), host);
         var rootArgument = local.map(dir -> List.of("-Dgoldberry.native.root=" + dir.getAsFile().getAbsolutePath()))
                 .orElse(List.of());
         var launchArguments = host.zip(libraries, (target, selected) -> {
@@ -117,11 +115,12 @@ public final class GoldberryApplicationPlugin implements Plugin<Project> {
         var application = project.getExtensions().getByType(JavaApplication.class);
         PortableStartScripts.configure(project, application, distributionClasspath,
                 libraries.map(NativeLibraries::nativeAccessArguments));
+        var classifiers = distributionTargets.map(targets -> targets.stream().map(HostTarget::classifier).toList());
+        CrossInputs.register(project, extension, hostClassifier, classifiers);
         if (NativeBuildTools.ownsNativeTasks(project)) {
             // Host packaging and collection consume Goldberry's typed compiler outputs.
             return;
         }
-        var classifiers = distributionTargets.map(targets -> targets.stream().map(HostTarget::classifier).toList());
         var target = classifiers.map(selected -> {
             if (selected.size() != 1) {
                 throw new GradleException("Select one native archive target with -Pgoldberry.targets=<target>.");

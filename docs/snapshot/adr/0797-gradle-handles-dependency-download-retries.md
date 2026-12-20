@@ -46,7 +46,7 @@ Nightly's PIT invocation opts into the reverse order with
 `-Pgoldberry.mirrorFirst=true`. This selects the mirror before resolving
 the tool's parent POMs and allows fallback to Central. Keep the option
 local to that invocation. It leaves plugin and included-build resolution
-unchanged. [Rate-limit reproduction](../../verification.md#snapshot-140-and-nightly-95)
+unchanged. [Rate-limit reproduction](https://github.com/DigitalSmile/goldberry/blob/30d2dcda385f8f119d1071e19d00bc693f9c0dc6/docs/verification.md#snapshot-140-and-nightly-95)
 
 Keep the Gradle Plugin Portal last in the two plugin resolution paths.
 It redirects requests for many libraries to Central, so putting it first

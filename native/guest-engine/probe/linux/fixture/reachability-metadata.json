@@ -1,6 +1,0 @@
-{
-  "foreign": {
-    "downcalls": [{ "returnType": "jint", "parameterTypes": ["jint", "void*"] }],
-    "upcalls": [{ "returnType": "jint", "parameterTypes": ["jint"] }]
-  }
-}

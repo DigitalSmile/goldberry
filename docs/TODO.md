@@ -5,6 +5,21 @@ capabilities and [Verification](verification.md) for outstanding checks.
 
 ## Downstream gaps
 
+- **Cross-compilation.** Verify [the four native runners](verification.md#nightly-ce-manifests)
+  and reuse on an unchanged night. Verify public access after the first
+  GHCR upload and repeat the pinned pull in a clean consumer.
+  Qualify compiler directions against
+  native controls, then add signed catalog promotion, withdrawal and
+  rollback checks before enabling automatic updates.
+- **Apple Silicon counter.** Check [the corrected Linux build](verification.md#local-runtime-drift-inspection)
+  on macOS 14 and a current release. Record the OS version and **Reset**
+  behavior. Check the JVM bundle and relocation of the separate
+  shared-image bundle. Continue auditing
+  provider and heap state beyond the tested operations. Run the new
+  [ABI export and preflight](verification.md#macos-toolchain-drift)
+  on a second matching CE JDK 25 pair. Compare virtual thread I/O,
+  network interface selection and native library loading with a Mac build.
+  [Verification](verification.md#apple-silicon-link-and-runtime-check)
 - **Gradle and IDE plugins.** Verify portable JVM distributions and host
   executables across the runner matrix. Verify collection from live hosted
   builders. Verify the application marker in clean snapshot and release
@@ -77,30 +92,9 @@ capabilities and [Verification](verification.md) for outstanding checks.
 
 ## Build, artifacts and release
 
-- **Hosted CI verification.** Confirm [Windows Media and the guest tests](verification.md#snapshot-141-on-windows)
-  on Snapshot, including a Windows source cache hit. Verify the four Mac
-  artifacts in a static archive rehearsal and [PIT resolution on Nightly](verification.md#snapshot-140-and-nightly-95).
-- **Guest engine distribution.** Rehearse the [independent engine workflow](releasing.md#guest-engine-releases)
-  on all three hosts. Check clean Linux installations, Mac distribution
-  signing and notarization, source and notice coverage and public download
-  with reviewed plugin pins. [Verification](verification.md#guest-engine-releases)
-- **Managed guest builds.** Run the [packaged probe](../native/guest-engine/probe/README.md#run-the-packaged-worker)
-  on an HVF-capable Apple Silicon Mac. Verify the signed launcher and
-  [boot a prepared macOS VM](../native/guest-engine/probe/README.md#boot-a-prepared-vm).
-  Confirm the first reset and Data volume finalization under HVF.
-  Qualify a display and input path, then confirm Setup Assistant and
-  guided account setup. [Second-boot evidence](verification.md#macos-second-boot-under-tcg)
-  Provision the Linux x64 compiler independently of local Ubuntu packages.
-  [Qualify accelerated ARM64 hosts](verification.md#linux-guest-accelerators)
-  and target-specific dependency
-  resolution for [automatic ARM64 builds](verification.md#linux-arm64-guest-builds).
-  Qualify resource limits, additional target and aggregate tasks,
-  provenance reports and ZIP packaging. Qualify reusable clean runtime images.
-  Windows TPM, PE and Mach-O inspection choices remain open.
-  [Linux x64 build](verification.md#managed-linux-x64-application-build) ·
-  [Plan](gradle-plugin-building-plan.md#17-implementation-roadmap-and-work-packages) ·
-  [Progress](gradle-plugin-progress.md#managed-guest-builds) ·
-  [Verification](verification.md#ambrosia-firmware-and-macos-restore)
+- **Release rehearsal.** Verify the four Mac classifiers, all five macOS
+  static inputs and seven release archives in the nonpublishing workflow.
+  [Artifact checks](verification.md#apple-silicon-runner-capacity)
 - **Native distributions.** Qualify the hosted ZIP matrix and a published
   tag. Verify static linking on Linux AArch64 and macOS AArch64 and qualify
   Windows archives with MSVC. Cover the Showcase and a live WebView page,
@@ -114,8 +108,8 @@ capabilities and [Verification](verification.md) for outstanding checks.
   [Plan](gradle-plugin-plan.md#native-distributions) ·
   [Progress and logs](gradle-plugin-plan.md#build-progress-and-logs) ·
   [Verification](verification.md#native-distribution-acceptance)
-- **Source documentation.** Review the Media specification citations
-  reported by the [guide-link check](verification.md#static-analysis).
+- **Source documentation.** Review the Media specification citations reported by the
+  [guide-link check](verification.md#static-analysis).
 
 ## On hold
 
@@ -125,209 +119,180 @@ integration is on hold.
 
 ## Answered
 
-- **Linux guest backend selection.** Report TCG for emulated x64 builds
-  and keep explicit KVM requests separate through provisioning and
-  execution. [Verification](verification.md#linux-guest-accelerators)
+- **Prepare cross-compilation inputs.** Java and Gradle now collect CE
+  candidate manifests, check installed host tools and retrieve pinned
+  archives for selected targets. The nightly workflow and plugin share
+  the anonymous GHCR reader. [Verification](verification.md#nightly-ce-manifests)
+- **Check for host behavior locally.** The Counter build now rejects
+  incorrect append and truncate flags, Linux poller defaults and known
+  host provider implementations before handing off the object.
+  [Verification](verification.md#local-runtime-drift-inspection)
+- **Detect macOS toolchain drift before compiling.** Compared four Linux
+  compilers against one Mac export. Added source and generated C checks,
+  target file verification and a Darwin linker capability probe.
+  [Verification](verification.md#macos-toolchain-drift)
+- **Linux build and Apple Silicon execution.** Two LLVM links of the same
+  object produced identical signed executables. The Linux output passed
+  the Mac file and offscreen checks with its original signature. The user
+  confirmed the visible counter responded to a click.
+  [Verification](verification.md#linux-link-without-an-apple-sdk)
+- **Single-executable Mac link and runtime.** The Linux-generated object
+  linked on Apple Silicon with a 16 KiB-aligned heap. A relocated copy
+  passed the Darwin provider, file and offscreen counter checks. The
+  executable requires neither a separate Counter library nor a JVM.
+  [Verification](verification.md#apple-silicon-link-and-runtime-check)
+- **Measured Darwin executable object.** Linux x64 used the Apple Silicon
+  export and the pinned target JDK to produce `counter.o` with `_main`.
+  Inspection confirmed the corrected Darwin file flags and matched the
+  static JNI references to the target manifests.
+  [Verification](verification.md#measured-apple-silicon-executable-object)
+- **Offline Mac builds.** The counter build and Darwin ABI export select
+  a local GraalVM and report missing or incompatible compilers offline.
+  [Verification](verification.md#apple-silicon-counter-prototype)
+- **Darwin object generation on Linux.** An isolated GraalVM 25i6 builder
+  emitted the woven counter as an ARM64 Mach-O object using provisional
+  layout data. Inspection found the public entry, code, heap and relocations.
+  [Verification](verification.md#apple-silicon-counter-prototype)
+- **Apple Silicon native counter.** The user confirmed that the updated
+  kit worked on macOS after the GraalVM CE 25.0.2 `linkToNative` failure.
+  [Verification](verification.md#apple-silicon-counter-prototype)
 
-- **Linux ARM64 guest tasks.** Prepare a separate Ubuntu disk, run the
-  project's custom task with ARM64 tools, and check its receipt and ELF
-  files on the host. [Verification](verification.md#linux-arm64-guest-builds)
+- **Single-host matrix.** Linux x64 assembled the JVM counter for all
+  four targets.
+  [Verification](verification.md#single-host-build-matrix)
 
-- **Linux x64 guest ELF inspection.** Check the guest's staged libraries
-  and returned distribution against the Ubuntu profile. Exercise the moved
-  counter in a compiler-free VM.
-  [Verification](verification.md#linux-x64-guest-elf-inspection)
-
-- **Automatic Linux x64 application build.** Prepare or reuse a disk,
-  stage the running plugin and Maven dependencies, package the app
-  and return JUnit and smoke evidence from a single Gradle invocation.
-  [Verification](verification.md#automatic-linux-x64-guest-builds)
+- **Hosted CI verification.** [Snapshot 145](https://github.com/DigitalSmile/goldberry/actions/runs/50460466346)
+  on `f0b452f7` passed [Windows Media with a warm source cache](https://github.com/DigitalSmile/goldberry/actions/runs/50460466346/job/155698635674),
+  the Media classifier jobs, shared Mac checks and snapshot publication.
+  [Nightly 98](https://github.com/DigitalSmile/goldberry/actions/runs/50471746605/job/155734203595)
+  ran PIT successfully on the same revision.
 
 - **[Showcase #9](https://github.com/DigitalSmile/goldberry/issues/9).**
   Keep **On this page** responsive during a highlight, align tooltips on
   scaled displays, fit long labels, refresh scaling on a Windows DPI change
   and keep the scroll thumb in place as it fades.
-  [Live cursor scaling](verification.md#live-cursor-scaling) ·
-  [GNOME title bar](verification.md#gnome-title-bar-scaling) ·
-  [Verification](verification.md#showcase-card-navigation)
-
-- **Managed Linux x64 application task.** Run the selected project task
-  with its own Wrapper in a disposable guest. Check launcher selection,
-  workspace boundaries and recursion prevention. Support classifier
-  artifacts and single-output guest producers alongside local files.
-  [Verification](verification.md#managed-linux-x64-application-build)
+  [Live cursor scaling](https://github.com/DigitalSmile/goldberry/blob/30d2dcda385f8f119d1071e19d00bc693f9c0dc6/docs/verification.md#live-cursor-scaling) ·
+  [GNOME title bar](https://github.com/DigitalSmile/goldberry/blob/30d2dcda385f8f119d1071e19d00bc693f9c0dc6/docs/verification.md#gnome-title-bar-scaling) ·
+  [Verification](https://github.com/DigitalSmile/goldberry/blob/30d2dcda385f8f119d1071e19d00bc693f9c0dc6/docs/verification.md#showcase-card-navigation)
 
 - **Local runtime library lookup.** Generate a target-specific descriptor
   from local declarations and resolve entries by logical name on the JVM
   and in the relocated native counter.
-  [Verification](verification.md#native-library-descriptors)
-
-- **Linux x64 cloud provisioning.** Acquire and verify a pinned Ubuntu
-  Minimal disk. Install the local toolchain and agent through NoCloud,
-  validate the compiler in the guest and publish a reusable overlay.
-  [Verification](verification.md#linux-x64-cloud-image)
-
-- **Independent engine release path.** Separate engine tags, package the
-  worker and sources, check the handoff and resolve verified host archives
-  in the Gradle user cache. [Verification](verification.md#guest-engine-releases)
-
-- **Local Linux toolchain.** Cache the offline compiler image separately
-  from application sources. Compile the counter and its FFM pair in
-  a guest, run the native test and smoke-test the moved application in
-  a compiler-free VM. Verify reuse after editing Java.
-  [Verification](verification.md#linux-native-guest-counter)
-
-- **Linux guest agent and workspace.** Run the project's Wrapper inside
-  an offline Linux x64 guest, exercise a Goldberry JVM counter and return
-  its application directory and smoke report.
-  [Verification](verification.md#linux-guest-application-job)
+  [Verification](https://github.com/DigitalSmile/goldberry/blob/30d2dcda385f8f119d1071e19d00bc693f9c0dc6/docs/verification.md#native-library-descriptors)
 
 - **Snapshot on one Mac.** The shared job passed and uploaded all four
   Apple Silicon artifacts in Snapshot 140, attempt 3.
-  [Verification](verification.md#snapshot-140-and-nightly-95)
+  [Verification](https://github.com/DigitalSmile/goldberry/blob/30d2dcda385f8f119d1071e19d00bc693f9c0dc6/docs/verification.md#snapshot-140-and-nightly-95)
 
 - **Snapshot artifact handoff.** All three optional libraries passed on
   the shared Mac. Windows libvpx passed the Perl configure step.
-  [Snapshot 141](verification.md#snapshot-141-on-windows)
-
-- **Private worker control.** Check the native ABI and capabilities,
-  exercise controlled boot and shutdown, cancel one guest and verify its
-  peer still responds. [Verification](verification.md#guest-worker-control)
-
-- **macOS restore warning.** Locate the key-removal warning in the
-  first-boot log and check the next boot independently. The log reports
-  error code zero and separately records successful D-key revocation.
-  The underlying cause and secure erasure remain unverified.
-  [Investigation](verification.md#macos-second-boot-under-tcg)
-
-- **macOS first boot under TCG.** Boot a separate copy with the packaged
-  shared engine on Linux x64. Check the guest reset, restore finalization
-  and APFS Data volume. [Verification](verification.md#macos-first-boot-under-tcg)
-
-- **Prebuilt macOS images.** Check local files on demand and warn when
-  creating a fresh image would contact Apple. Prepared a 64 GiB macOS
-  27.3 disk and verified its APFS system version independently of first
-  boot. [Verification](verification.md#local-macos-image-preparation)
-
-- **VMApple firmware.** Enable the AES device, boot pinned Ambrosia
-  through the packaged JDK 25 worker on Linux x64 and verify the
-  [restore tool and first-boot fixtures](verification.md#ambrosia-firmware-and-macos-restore).
-
-- **Packaged worker on Linux.** Relocate a JDK 25 app image and run x86
-  and AArch64 guests through the bundled launcher, including concurrent
-  restart checks. [Verification](verification.md#packaged-guest-worker)
+  [Snapshot 141](https://github.com/DigitalSmile/goldberry/blob/30d2dcda385f8f119d1071e19d00bc693f9c0dc6/docs/verification.md#snapshot-141-on-windows)
 
 - **Snapshot runner demand.** Share one Mac across the desktop and
   optional classifiers during publication. Keep independent checks for
-  standalone module builds. [Verification](verification.md#apple-silicon-runner-capacity)
+  standalone module builds. [Verification](https://github.com/DigitalSmile/goldberry/blob/30d2dcda385f8f119d1071e19d00bc693f9c0dc6/docs/verification.md#apple-silicon-runner-capacity)
 
 - **[Mouse clicks on scaled displays (#5)](https://github.com/DigitalSmile/goldberry/issues/5).**
   Reconcile the SDL window coordinates before converting them for hit testing.
-  [Verification](verification.md#scaled-pointer-input)
+  [Verification](https://github.com/DigitalSmile/goldberry/blob/30d2dcda385f8f119d1071e19d00bc693f9c0dc6/docs/verification.md#scaled-pointer-input)
 
-- **Guest compiler and shared engine inputs.** Select a single native
-  task owner per project, pin the candidate toolchain and reproduce the
-  shared QEMU build. Check Linux x64 boot, shutdown, fresh restart and
-  concurrent workers. [Verification](verification.md#managed-guest-toolchain-and-engine)
+- **Native task ownership.** The two-project fixture exercised one
+  native compiler plugin per application on Linux x64.
+  [Verification](verification.md#native-task-ownership)
 
-- **Qodana 161.** Keep the TAR and cache permission checks, use a primitive
-  offline flag and diagnose a missing Native Build Tools options provider.
-  [Verification](verification.md#qodana-161)
+- **Qodana 161.** Diagnose a missing Native Build Tools options provider.
+  [Qodana 162](https://github.com/DigitalSmile/goldberry/actions/runs/50482691358/job/155767991455)
+  passed on `30d2dcda`.
 
 - **[Qodana import on PR #7](https://github.com/DigitalSmile/goldberry/pull/7).**
   Apply the Maven Central fallback to the included build and root plugin
-  classpath. [Verification](verification.md#project-dependency-repository-order)
+  classpath. [Verification](https://github.com/DigitalSmile/goldberry/blob/30d2dcda385f8f119d1071e19d00bc693f9c0dc6/docs/verification.md#project-dependency-repository-order)
 
 - **[Missing MSVC diagnostic (#6)](https://github.com/DigitalSmile/goldberry/issues/6).**
   Keep compiler lookup in Java so Gradle can report a missing `cl` even
-  when no other compiler is installed. [Verification](verification.md#missing-msvc-diagnostic)
+  when no other compiler is installed. [Verification](https://github.com/DigitalSmile/goldberry/blob/30d2dcda385f8f119d1071e19d00bc693f9c0dc6/docs/verification.md#missing-msvc-diagnostic)
 
 - **Snapshot and Qodana on `657fe56a`.** Keep formatter downloads out
   of native classifier tests, isolate version-sensitive Gradle console
   options, report installer artifacts through their owner and check
-  checksum separators. [Verification](verification.md#snapshot-and-qodana-on-657fe56a)
-
-- **Guest target filtering.** `--targets` selects dependencies of
-  `goldberryDoctor` during task graph construction. Both Gradle DSLs reuse
-  the configuration cache and leave guest producer tasks on the guest side.
-  [Verification](verification.md#managed-guest-planning)
+  checksum separators. [Verification](https://github.com/DigitalSmile/goldberry/blob/30d2dcda385f8f119d1071e19d00bc693f9c0dc6/docs/verification.md#snapshot-and-qodana-on-657fe56a)
 
 - **Single Gradle plugin.** Use `dev.goldberry.application` for both
   applications and libraries. Check that the standalone weaving marker
   and descriptor are absent from new publications.
-  [Verification](verification.md#single-gradle-plugin-marker)
+  [Verification](https://github.com/DigitalSmile/goldberry/blob/30d2dcda385f8f119d1071e19d00bc693f9c0dc6/docs/verification.md#single-gradle-plugin-marker)
 
 - **Plugin Portal preparation.** Give the application plugin one
   listing, reuse the Central JARs and verify the local handoff in
   Groovy and Kotlin. Show the integrated plugin in the guide.
   [Decision](snapshot/adr/0812-the-plugin-portal-reuses-the-central-release.md) ·
-  [Verification](verification.md#gradle-plugin-portal-rehearsal)
+  [Verification](https://github.com/DigitalSmile/goldberry/blob/30d2dcda385f8f119d1071e19d00bc693f9c0dc6/docs/verification.md#gradle-plugin-portal-rehearsal)
 
 - **Native build console.** Share terminal formatting between live runs
   and replay. Show elapsed times, transfer progress and output sizes.
   Record installer exits and distinguish hosted smoke checks from local
   skips. [Guide](snapshot/goldberry-gradle-plugin.md#read-and-replay-native-build-logs) ·
-  [Verification](verification.md#native-build-console-and-tool-events)
+  [Verification](https://github.com/DigitalSmile/goldberry/blob/30d2dcda385f8f119d1071e19d00bc693f9c0dc6/docs/verification.md#native-build-console-and-tool-events)
 
 - **Classifier dependency downloads.** Separate HTML, Media and Vector
   Gradle cache keys and keep the macOS Media runner through the classifier
   and codec checks. Use the same Central-first order in local and CI builds.
-  [Classifier checks](verification.md#snapshot-and-nightly-on-43553e93) ·
-  [Repository checks](verification.md#project-dependency-repository-order)
+  [Classifier checks](https://github.com/DigitalSmile/goldberry/blob/30d2dcda385f8f119d1071e19d00bc693f9c0dc6/docs/verification.md#snapshot-and-nightly-on-43553e93) ·
+  [Repository checks](https://github.com/DigitalSmile/goldberry/blob/30d2dcda385f8f119d1071e19d00bc693f9c0dc6/docs/verification.md#project-dependency-repository-order)
 
 - **Snapshot and Qodana on `930b5bcb`.** Check the installer staging
   directory by filesystem identity, preserve Markdown hard breaks without
   trailing whitespace and close each progress step in its completion handler.
-  [Verification](verification.md#snapshot-and-qodana-on-930b5bcb)
+  [Verification](https://github.com/DigitalSmile/goldberry/blob/30d2dcda385f8f119d1071e19d00bc693f9c0dc6/docs/verification.md#snapshot-and-qodana-on-930b5bcb)
 
 - **Native build reports.** Record cache outcomes, compiler diagnostics
   and nested signing and hosted jobs under one ID per application build.
   Replay saved target events without running the compiler again.
   [Guide](snapshot/goldberry-gradle-plugin.md#read-and-replay-native-build-logs) ·
-  [Verification](verification.md#native-distribution-acceptance)
+  [Verification](https://github.com/DigitalSmile/goldberry/blob/30d2dcda385f8f119d1071e19d00bc693f9c0dc6/docs/verification.md#native-distribution-acceptance)
 
 - **Windows and macOS installer tasks.** Select the host's MSI, DMG or
   DEB. Preserve the staged application through signing, verification and
   collection. Resolve private libraries and data inside an app bundle.
   [Guide](snapshot/goldberry-gradle-plugin.md#configure-native-installers) ·
-  [Verification](verification.md#native-distribution-acceptance)
+  [Verification](https://github.com/DigitalSmile/goldberry/blob/30d2dcda385f8f119d1071e19d00bc693f9c0dc6/docs/verification.md#native-distribution-acceptance)
 
 - **Native staging and Debian packages.** Assemble a runnable directory
   and build, optionally sign and verify DEBs. Collect multi-file Linux
   builds separately from single executables.
   [Guide](snapshot/goldberry-gradle-plugin.md#build-a-debian-package) ·
-  [Verification](verification.md#native-distribution-acceptance)
+  [Verification](https://github.com/DigitalSmile/goldberry/blob/30d2dcda385f8f119d1071e19d00bc693f9c0dc6/docs/verification.md#native-distribution-acceptance)
 
 - **Snapshot Media clock.** Check every virtual speaker step and a read
   during a refill. Preserve a pending seek target across older audio and
   video notifications.
-  [Verification](verification.md#snapshot-media-clock)
+  [Verification](https://github.com/DigitalSmile/goldberry/blob/30d2dcda385f8f119d1071e19d00bc693f9c0dc6/docs/verification.md#snapshot-media-clock)
 - **Snapshot, Release and Nightly failures on `1b645898`.** Isolate the
   archive cache from TestKit's daemon, link Linux static archives with
   `librt` and retain benchmark model owners through their final read.
-  [Verification](verification.md#december-13-ci-and-release-rehearsal)
+  [Verification](https://github.com/DigitalSmile/goldberry/blob/30d2dcda385f8f119d1071e19d00bc693f9c0dc6/docs/verification.md#december-13-ci-and-release-rehearsal)
 - **Application resource placement.** Embedded, external and hybrid modes
   share the same loaders. A changed external stylesheet updates the
   relocated counter without a new executable.
   [Guide](snapshot/goldberry-gradle-plugin.md#choose-where-application-resources-live) ·
-  [Verification](verification.md#native-distribution-acceptance)
+  [Verification](https://github.com/DigitalSmile/goldberry/blob/30d2dcda385f8f119d1071e19d00bc693f9c0dc6/docs/verification.md#native-distribution-acceptance)
 - **Static host linking.** The application plugin links verified archives
   and preserves Media and Vector layouts. Relocated Linux x64 executables
   passed without a writable temporary directory.
   [Guide](snapshot/goldberry-gradle-plugin.md#link-goldberry-into-the-executable) ·
-  [Verification](verification.md#native-distribution-acceptance)
+  [Verification](https://github.com/DigitalSmile/goldberry/blob/30d2dcda385f8f119d1071e19d00bc693f9c0dc6/docs/verification.md#native-distribution-acceptance)
 - **Native archive production and dynamic host builds.** Release jobs
   build and attach ZIPs with checksums in the plugin. Dynamic executables
   load private libraries after relocation.
   [Runbook](releasing.md#native-release-archives) ·
-  [Verification](verification.md#native-distribution-acceptance)
+  [Verification](https://github.com/DigitalSmile/goldberry/blob/30d2dcda385f8f119d1071e19d00bc693f9c0dc6/docs/verification.md#native-distribution-acceptance)
 - **Pinned native archive downloads.** Numbered builds can resolve one
   GitHub Release asset and reuse verified ZIPs offline.
   [Task](snapshot/goldberry-gradle-plugin.md#resolve-a-release-archive) ·
-  [Fixture checks](verification.md#native-distribution-acceptance)
+  [Fixture checks](https://github.com/DigitalSmile/goldberry/blob/30d2dcda385f8f119d1071e19d00bc693f9c0dc6/docs/verification.md#native-distribution-acceptance)
 - **Local native archive rehearsal.** The application plugin verifies and
   stages a selected archive with per-attempt logs.
   [Task](snapshot/goldberry-gradle-plugin.md#verify-a-local-native-archive) ·
-  [Verification](verification.md#native-distribution-acceptance)
+  [Verification](https://github.com/DigitalSmile/goldberry/blob/30d2dcda385f8f119d1071e19d00bc693f9c0dc6/docs/verification.md#native-distribution-acceptance)
 
 [Git history](https://github.com/DigitalSmile/goldberry/commits/master/docs/TODO.md) keeps the record of resolved work.

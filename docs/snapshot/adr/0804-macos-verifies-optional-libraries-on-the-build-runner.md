@@ -30,7 +30,7 @@ Download by the ID returned by the upload. GitHub can list an artifact
 before serving its bytes. On a failed download, move any partial output
 aside and try the same ID once after a short delay. Keep digest checking
 and the final download mandatory. Run the classifier tests only once.
-[Observed failure](../../verification.md#snapshot-140-and-nightly-95)
+[Observed failure](https://github.com/DigitalSmile/goldberry/blob/30d2dcda385f8f119d1071e19d00bc693f9c0dc6/docs/verification.md#snapshot-140-and-nightly-95)
 
 ## Alternatives considered
 

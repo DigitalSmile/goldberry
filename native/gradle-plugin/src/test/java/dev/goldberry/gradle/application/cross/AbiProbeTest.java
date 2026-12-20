@@ -1,0 +1,103 @@
+package dev.goldberry.gradle.application.cross;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.zip.ZipFile;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import dev.goldberry.gradle.application.archive.ArchiveFiles;
+
+class AbiProbeTest {
+    @TempDir Path work;
+    private Path home;
+    private Path output;
+
+    @BeforeEach
+    void prepare() throws IOException {
+        home = work.resolve("CE home");
+        output = work.resolve("out/abi.zip");
+        Files.createDirectories(home.resolve("jmods"));
+        Files.writeString(home.resolve("release"), "CE");
+        for (var name : List.of("java.base", "java.prefs", "jdk.net")) {
+            Files.writeString(home.resolve("jmods/" + name + ".jmod"), name);
+        }
+        Files.createDirectory(work.resolve("queries"));
+        Files.createDirectory(work.resolve("cache"));
+        for (var name : List.of("BuiltinDirectives", "JNIHeaderDirectives", "PosixDirectives")) {
+            var key = "NativeCodeInfo:" + name + ":ConstantInfo:EXAMPLE:PropertyInfo:value=";
+            Files.writeString(work.resolve("queries/" + name + ".c"),
+                    "#include \"" + home.toString().replace('\\', '/') + "/include/jni.h\"\n"
+                            + ("printf(\"" + key + "%lX\\n\", 1);\n").repeat(2));
+            Files.writeString(work.resolve("cache/" + name + ".cap"), (key + "1\r").repeat(2));
+        }
+    }
+
+    @Test
+    void exportsOnlyMeasurementsAndChecksumsAndIgnoresTheInstallationPath() throws IOException {
+        Files.writeString(work.resolve("cache/private.log"), "private");
+        Files.writeString(work.resolve("queries/ContainerLibraryDirectives.c"), "int main() { return 0; }");
+        Files.createFile(work.resolve("cache/ContainerLibraryDirectives.cap"));
+        AbiProbe.export(home, "linux-x64", work, output);
+        var digest = ArchiveFiles.sha256(output);
+        try (var zip = new ZipFile(output.toFile())) {
+            assertEquals(List.of("BuiltinDirectives.cap", "ContainerLibraryDirectives.cap", "JNIHeaderDirectives.cap",
+                    "PosixDirectives.cap", "SHA256SUMS", "QUERIES.sha256", "TARGET.sha256"),
+                    zip.stream().map(entry -> entry.getName()).toList());
+            assertTrue(text(zip, "SHA256SUMS").contains(ArchiveFiles.checksum(work.resolve("cache/PosixDirectives.cap"))));
+            assertTrue(text(zip, "TARGET.sha256").contains(ArchiveFiles.sha256(home.resolve("jmods/java.base.jmod"))
+                    + "  jmods/java.base.jmod\n"));
+            var c = Files.readString(work.resolve("queries/BuiltinDirectives.c"))
+                    .replace(home.toString().replace('\\', '/'), "$JAVA_HOME");
+            assertTrue(text(zip, "QUERIES.sha256").contains(
+                    Catalog.digest(c.getBytes(StandardCharsets.UTF_8)) + "  BuiltinDirectives.cap\n"));
+        }
+        home = Files.move(home, work.resolve("relocated"));
+        try (var files = Files.newDirectoryStream(work.resolve("queries"))) {
+            for (var query : files) {
+                Files.writeString(query, Files.readString(query).replace("CE home", "relocated"));
+            }
+        }
+        AbiProbe.export(home, "linux-x64", work, output);
+        assertEquals(digest, ArchiveFiles.sha256(output));
+    }
+
+    @Test
+    void missingOrConflictingMeasurementsCannotReplaceAPreviousExport() throws IOException {
+        AbiProbe.export(home, "linux-x64", work, output);
+        var original = ArchiveFiles.sha256(output);
+        var file = work.resolve("cache/PosixDirectives.cap");
+        var row = Files.readString(file).lines().findFirst().orElseThrow() + "\r";
+        for (var invalid : List.of(row, row.repeat(3), row + row.replace("=1", "=A"), row + "unmeasured\r")) {
+            Files.writeString(file, invalid);
+            assertThrows(IOException.class, () -> AbiProbe.export(home, "linux-x64", work, output));
+            assertEquals(original, ArchiveFiles.sha256(output));
+        }
+    }
+
+    @Test
+    void requiresTheActualPlatformAndMatchingQuerySet() throws IOException {
+        assertThrows(IOException.class, () -> AbiProbe.export(home, "windows-x64", work, output));
+        Files.createFile(work.resolve("queries/DarwinDirectives.c"));
+        assertThrows(IOException.class, () -> AbiProbe.export(home, "linux-aarch64", work, output));
+        Files.createFile(work.resolve("cache/DarwinDirectives.cap"));
+        assertThrows(IOException.class, () -> AbiProbe.export(home, "macos-aarch64", work, output));
+        Files.createFile(work.resolve("cache/unsafe.cap"));
+        assertThrows(IOException.class, () -> AbiProbe.export(home, "linux-aarch64", work, output));
+    }
+
+    private static String text(ZipFile zip, String name) throws IOException {
+        try (var input = zip.getInputStream(zip.getEntry(name))) {
+            return new String(input.readAllBytes(), StandardCharsets.UTF_8);
+        }
+    }
+}

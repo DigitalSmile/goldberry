@@ -29,6 +29,11 @@ final class NativeImageOutput extends RedactedOutput {
         if (error == null && (line.startsWith("Error:") || line.contains("error:") || line.contains("undefined reference"))) {
             error = line;
         }
+        if (line.startsWith("=== Image generator watchdog detected no activity.")) {
+            progress.checkpoint("Native Image builder watchdog detected no activity.");
+        } else if (line.startsWith("=== Image generator watchdog is aborting image generation.")) {
+            progress.checkpoint("Native Image builder watchdog is aborting image generation.");
+        }
         for (var phase = 0; phase < PHASES.size(); phase++) {
             var label = PHASES.get(phase);
             if (line.startsWith(label + "...")) {

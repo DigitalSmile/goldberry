@@ -6,7 +6,7 @@ import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 
-/// Reads the USTAR subset shared by hosted executables and guest engines.
+/// Reads the USTAR subset used by hosted executables.
 /// Callers validate the name against their layout before using it as a path.
 public record TarHeader(String name, long mode, long size, boolean directory) {
     private static final int BLOCK = 512;

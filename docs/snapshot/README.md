@@ -387,17 +387,12 @@ records its original fragments and destinations.
     the [module README](../../native/gradle-plugin/README.md) and the
     [setup instructions](goldberry-gradle-plugin.md#set-up-the-counter-project)
     promoted in step 36. Keep snapshot instructions separate.
-66. Once accepted, move [ADR-0813](adr/0813-guest-plans-keep-host-tasks-independent.md)
-    into `book/src/adr/` after ADR-0785 under **Build, testing and release**.
-    Adjust its working-note links. Include
-    [guest planning](goldberry-gradle-plugin.md#check-a-managed-guest-plan)
-    in step 36. Update the plugin README link to the promoted guide.
-67. Append to item 8 of [ADR-0338](../../book/src/adr/0338-a-red-run-says-why-in-public.md)
+66. Append to item 8 of [ADR-0338](../../book/src/adr/0338-a-red-run-says-why-in-public.md)
     when merging the native build notes from step 6. `WindowsToolchain`
     uses the same `ToolLookup` as the MSVC check to name the first available
     alternative. This keeps `Optional<Path>` in Java, where Gradle's implicit
     import of the `Optional` task annotation cannot mask the diagnostic.
-68. Once accepted, move [ADR-0814](adr/0814-pointer-positions-use-the-frame-coordinate-system.md)
+67. Once accepted, move [ADR-0814](adr/0814-pointer-positions-use-the-frame-coordinate-system.md)
     to `book/src/adr/` under **Windows and desktop integration** and update
     its link to ADR-0211. Add the following to
     [Logical pixels](../../book/src/layout/index.md#logical-pixels).
@@ -414,52 +409,24 @@ records its original fragments and destinations.
     **Styling**. Long labels wrap at the panel width. An identifier too wide
     for a line breaks between grapheme clusters. A visible tooltip follows
     its owner when the display scale changes.
-69. Once accepted, move [ADR-0815](adr/0815-each-shared-engine-runs-in-a-fresh-worker.md)
-    and [ADR-0816](adr/0816-one-plugin-owns-the-native-tasks-in-each-project.md)
-    into `book/src/adr/` after ADR-0813 under **Build, testing and release**.
-    Adjust their repository and verification links. Include the archive
-    diagnostics and [native task ownership](goldberry-gradle-plugin.md#choose-the-native-task-owner)
+68. Once accepted, move [ADR-0816](adr/0816-one-plugin-owns-the-native-tasks-in-each-project.md)
+    into `book/src/adr/` after ADR-0812 under **Build, testing and release**.
+    Adjust its repository and verification links. Include
+    [native task ownership](goldberry-gradle-plugin.md#choose-the-native-task-owner)
     with the application plugin guide in step 36.
-70. Once accepted, move [ADR-0817](adr/0817-worker-control-stays-outside-the-engine.md)
+69. Once accepted, move [ADR-0821](adr/0821-native-library-names-resolve-from-a-movable-directory.md)
     into `book/src/adr/` after ADR-0816 under **Build, testing and release**.
-    Update the links between ADR-0815 and ADR-0817 and adjust links to
-    the native probe and verification notes.
-71. Once accepted, move [ADR-0818](adr/0818-a-guest-build-uses-a-private-agent-channel.md)
-    into `book/src/adr/` after ADR-0817 under **Build, testing and release**.
-    Adjust the probe and verification links. Include the guest planning
-    prerequisites in the plugin guide in step 36.
-72. Once accepted, move [ADR-0819](adr/0819-guest-engines-have-independent-release-tags.md)
-    into `book/src/adr/` after ADR-0818 under **Build, testing and release**.
-    Adjust its runbook and verification links. Merge
-    [host engine installation](goldberry-gradle-plugin.md#verify-a-host-engine)
-    with the plugin guide in step 36 after checking the published pins.
-73. Once accepted, move [ADR-0820](adr/0820-linux-builds-boot-snapshots-of-a-verified-toolchain-disk.md)
-    into `book/src/adr/` after ADR-0819 under **Build, testing and release**.
-    Adjust its probe and verification links.
-74. Once accepted, move [ADR-0821](adr/0821-native-library-names-resolve-from-a-movable-directory.md)
-    into `book/src/adr/` after ADR-0820 under **Build, testing and release**.
     Include [local library lookup](goldberry-gradle-plugin.md#load-a-local-native-library)
     with the plugin guide in step 36. Update the example and verification links.
-75. Once accepted, move [ADR-0822](adr/0822-a-managed-build-runs-one-project-task-in-a-disposable-guest.md)
+70. Once accepted, move [ADR-0827](adr/0827-the-macos-counter-separates-the-launcher-and-application-image.md)
     into `book/src/adr/` after ADR-0821 under **Build, testing and release**.
-    Include [Linux x64 guest builds](goldberry-gradle-plugin.md#build-in-a-linux-x64-guest)
-    with the plugin guide in step 36. Adjust the probe and verification links.
-76. Once accepted, move [ADR-0823](adr/0823-automatic-guest-builds-use-a-job-local-maven-repository.md)
-    into `book/src/adr/` after ADR-0822 under **Build, testing and release**.
-    Include the default guest workflow in step 36. Update the guide
-    and verification links.
-77. Once accepted, move [ADR-0824](adr/0824-linux-guest-builds-check-the-staged-and-returned-elf-files.md)
-    into `book/src/adr/` after ADR-0823 under **Build, testing and release**.
-    Include [Linux library checks](goldberry-gradle-plugin.md#check-linux-library-dependencies)
-    in step 36. Update the guide, descriptor and verification links.
-78. Once accepted, move [ADR-0825](adr/0825-linux-arm64-boots-a-pinned-kernel-and-uses-target-tools.md)
-    into `book/src/adr/` after ADR-0824 under **Build, testing and release**.
-    Include [ARM64 guest builds](goldberry-gradle-plugin.md#build-in-a-linux-arm64-guest)
-    in step 36. Update the guide and verification links.
-79. Once accepted, move [ADR-0826](adr/0826-linux-guest-builds-select-one-accelerator.md)
-    into `book/src/adr/` after ADR-0825 under **Build, testing and release**.
-    Include [KVM selection](goldberry-gradle-plugin.md#use-kvm-for-a-linux-x64-guest)
-    in step 36. Update the guide and verification links.
+    Update the [counter verification](../verification.md#apple-silicon-counter-prototype)
+    link. Keep the experimental procedure in the repository.
+
+71. Once accepted, move [ADR-0828](adr/0828-nightly-ce-measurements-are-candidates.md)
+    into `book/src/adr/` after ADR-0827 under **Build, testing and release**.
+    Update its repository links and include [cross-compilation inputs](goldberry-gradle-plugin.md#prepare-cross-compilation-inputs)
+    with the application plugin guide in step 36.
 
 When staging a new widget, include its guide heading, catalogue row and a
 working example. Place upgrade steps in `changelog-breaking-changes.md`.

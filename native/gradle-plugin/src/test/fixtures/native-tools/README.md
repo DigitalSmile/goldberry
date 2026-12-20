@@ -21,8 +21,8 @@ printf 'pluginJar=%s\ngoldberry.repository=%s\n' "$jar" "$repository" > "$work/g
 ./gradlew -p "$work" wrapper --gradle-version 9.1.0 \
     --gradle-distribution-sha256-sum a17ddd85a26b6a7f5ddb71ff8b05fc5104c0202c6e64782429790c933686c806
 cd "$work"
-./gradlew --configuration-cache :app:goldberryDoctor :app:nativeRun :app:nativeTest
-./gradlew --configuration-cache :app:goldberryDoctor :app:nativeRun :app:nativeTest
+./gradlew --configuration-cache :app:nativeRun :app:nativeTest
+./gradlew --configuration-cache :app:nativeRun :app:nativeTest
 ```
 
 For an offline run, supply a local Maven mirror with `-PtoolsRepository=<path>`
@@ -33,4 +33,4 @@ Expect `app/build/native/nativeCompile/qualified`, the message
 `Native application on JDK 25` and a passing test in both JUnit runs.
 Confirm the second build reuses the configuration and all four weaving
 stamps exist under `app/build/tmp`. This project deliberately has no GUI,
-native desktop libraries, remote builder or guest OS.
+native desktop libraries or remote builder.

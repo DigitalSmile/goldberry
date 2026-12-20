@@ -93,10 +93,9 @@ The full Java build runs formatting, static analysis, Javadoc and benchmark
 compilation. The classifier jobs run the suites that consume the artifacts.
 Keep the task lists in sync when adding a suite. The root build checks
 Maven Central first and Google's mirror second for project dependencies.
-To reproduce Nightly's [PIT dependency order](verification.md#snapshot-140-and-nightly-95),
+To reproduce Nightly's [PIT dependency order](verification.md#project-dependency-repository-order),
 run `./gradlew pitest -Pgoldberry.mirrorFirst=true --no-daemon --continue`
 after building the host library. This invocation tries Google's mirror first.
-[Repository checks](verification.md#project-dependency-repository-order) ·
 [Classifier checks](verification.md#apple-silicon-runner-capacity)
 
 When a build includes the native, Camera and Showcase test tasks, Gradle runs

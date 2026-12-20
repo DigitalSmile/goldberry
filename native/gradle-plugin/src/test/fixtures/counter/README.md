@@ -14,33 +14,6 @@ Use `run --args=--smoke` to render offscreen and check that the packaged
 stylesheet paints the counter and its KDL button updates the bound label.
 The `test` task runs the same check in JUnit. On Windows use `gradlew.bat`.
 
-### Build in an Ubuntu guest
-
-On Linux x64, [configure the worker and toolchain](../../../../../../docs/snapshot/goldberry-gradle-plugin.md#configure-the-host-once).
-Import `dev.goldberry.gradle.application.guest.model.EmulationPolicy`
-at the top of the build script. Add this block to the counter.
-
-```kotlin
-goldberry {
-    execution {
-        emulation.set(EmulationPolicy.ALLOW)
-        smokeArgs.add("--smoke")
-    }
-}
-```
-
-With the repository and version configured, run either command.
-
-```sh
-./gradlew goldberryBuildLinuxX64
-./gradlew goldberryBuildLinuxX64 -Pgoldberry.guestNative=true
-```
-
-Each command runs the JUnit test and packaged smoke check in the
-guest. Look for `smoke=passed` in `result/reports/build.txt` under
-the printed job directory. Run `result/distribution/bin/hello --smoke`
-for the JVM build or `result/distribution/hello --smoke` for Native Image.
-
 ### Verify a publication
 
 To verify a publication, run `run --args=--smoke test` for both build scripts

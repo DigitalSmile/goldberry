@@ -546,7 +546,7 @@ Required native checks:
 
 Avoid claiming unchanged binary size or startup. Measure the stdlib, callbacks, metadata, coroutine machinery, and generated DSL code that is actually reachable.
 
-The application Gradle-plugin plan remains responsible for guest/toolchain preparation and target packaging. This plan adds Kotlin source/toolchain/cache inputs to that workflow. It does not require the VM work to finish before Kotlin can be tested with existing target runners. [P02]
+The application Gradle-plugin plan covers toolchain preparation and target packaging. This plan adds Kotlin source, toolchain and cache inputs to that workflow. Existing target runners can test Kotlin independently. [P02]
 
 ## 12. Relationship to KDL/CSS compilation and native performance
 
@@ -758,4 +758,4 @@ Sources were reviewed on 14 December 2026. Repository links below use the inspec
 ### Existing project plans consulted
 
 - **P01:** [Goldberry Performance Experimental Plan](https://chatgpt.com/library?file_id=libfile_fde3_f-c8dd86154dcc8191bcf8e67fbc42406a_981bd2f5bb108191b1ef725c49eda966&account_id=personal), current saved version 1. Consulted the shared view/factory metadata, runtime wiring, and measurement sections. Its compiler/native experiments remain proposals independent of this Kotlin plan.
-- **P02:** [Goldberry Application Gradle Plugin Implementation Plan](https://chatgpt.com/library?file_id=libfile_fde3_f-d1dc7f706f188191a58c29c2d953b76f_981bd2f5bb108191b1ef725c49eda966&account_id=personal), current saved version 0. Consulted the toolchain separation and complete workspace staging requirements. Its guest environments remain a separate workstream; its Native Build Tools integration proposal must not be mistaken for the newer development plugin implementation in G14–G16.
+- **P02:** [Goldberry Application Gradle Plugin Implementation Plan](https://chatgpt.com/library?file_id=libfile_fde3_f-d1dc7f706f188191a58c29c2d953b76f_981bd2f5bb108191b1ef725c49eda966&account_id=personal), current saved version 0. Consulted the toolchain separation and complete workspace staging requirements. See G14–G16 for the newer Native Build Tools implementation.

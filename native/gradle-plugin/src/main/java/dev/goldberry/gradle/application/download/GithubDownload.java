@@ -42,9 +42,15 @@ public final class GithubDownload {
     /// Samples a running download and reports its final size before returning.
     public static void download(HttpClient client, URI uri, String name, Path destination, long limit, Progress progress)
             throws IOException, InterruptedException {
+        download(client, uri, name, destination, limit, progress, DOWNLOAD_TIMEOUT);
+    }
+
+    /// Allows large toolchain downloads a longer deadline while retaining cancellation and byte limits.
+    public static void download(HttpClient client, URI uri, String name, Path destination, long limit, Progress progress,
+            Duration timeout) throws IOException, InterruptedException {
         HttpRequest fileRequest;
         try {
-            fileRequest = HttpRequest.newBuilder(uri).timeout(DOWNLOAD_TIMEOUT).GET().build();
+            fileRequest = HttpRequest.newBuilder(uri).timeout(timeout).GET().build();
         } catch (IllegalArgumentException invalid) {
             throw new IOException("Invalid download location for GitHub artifact " + name + ".");
         }
@@ -60,7 +66,7 @@ public final class GithubDownload {
             return download;
         });
         // Keep logging on the task thread so cancellation cannot leave callbacks writing to a closed step.
-        var deadline = System.nanoTime() + DOWNLOAD_TIMEOUT.toNanos();
+        var deadline = System.nanoTime() + timeout.toNanos();
         try {
             long remaining;
             while ((remaining = deadline - System.nanoTime()) > 0) {

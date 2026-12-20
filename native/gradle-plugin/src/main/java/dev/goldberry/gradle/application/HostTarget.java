@@ -8,7 +8,7 @@ import java.util.stream.Collectors;
 import org.gradle.api.GradleException;
 
 /// A published Goldberry native target.
-enum HostTarget {
+public enum HostTarget {
     LINUX_X64("linux-x64"),
     LINUX_AARCH64("linux-aarch64"),
     MACOS_AARCH64("macos-aarch64"),
@@ -20,7 +20,8 @@ enum HostTarget {
         this.classifier = classifier;
     }
 
-    String classifier() {
+    /// Platform ID shared by dependency classifiers and application target selectors.
+    public String classifier() {
         return classifier;
     }
 
@@ -28,7 +29,8 @@ enum HostTarget {
         return this == MACOS_AARCH64 ? List.of("-XstartOnFirstThread") : List.of();
     }
 
-    static List<HostTarget> parseTargets(List<String> classifiers) {
+    /// Validates and deduplicates the selected classifiers, retaining their order.
+    public static List<HostTarget> parseTargets(List<String> classifiers) {
         if (classifiers.isEmpty()) {
             throw invalidTarget("empty list");
         }
@@ -41,7 +43,8 @@ enum HostTarget {
                 .toList();
     }
 
-    static String platform(String osName, String osArch) {
+    /// Normalizes OS and CPU names without requiring a published classifier.
+    public static String platform(String osName, String osArch) {
         var os = osName.toLowerCase(Locale.ROOT);
         if (os.startsWith("mac") || os.equals("darwin")) {
             os = "macos";
