@@ -1,0 +1,340 @@
+"""Create an experimental Apple Silicon Native Image object on Linux x64."""
+
+import argparse
+from hashlib import sha256
+import json
+import os
+from pathlib import Path
+import platform
+import re
+import shutil
+import subprocess
+import sys
+import tarfile
+import tempfile
+from zipfile import BadZipFile, ZipFile
+
+from compatibility import INPUTS, compare_queries, identity, pair, target_manifest
+from image_drift import inspect_analysis, inspect_runtime_code
+from macho import PAGE_SIZE, inspect_image, macos_object, require_arm64
+
+HERE = Path(__file__).resolve().parent
+ARCHIVE = "graalvm-community-jdk-25i6-25.0.5.1_macos-aarch64_bin.tar.gz"
+URL = "https://github.com/graalvm/graalvm-ce-builds/releases/download/graal-25.6.5.1/" + ARCHIVE
+DIGEST = "19ef5175f18fe2a957a5ec4cc3dd263a164e88ae621cf80ee1c715ede72469f0"
+TARGET = "darwin-aarch64"
+# JNI archives passed to the Apple linker by link-object.sh.
+JDK_LIBRARIES = ("java", "nio", "net", "extnet", "zip", "prefs")
+# Supply only missing classes. Replacing the host's default filesystem would
+# also redirect the compiler's own file access to macOS.
+CLASSES = {
+    "java.base": (
+        "sun/util/locale/provider/HostLocaleProviderAdapterImpl", "apple/security/AppleProvider",
+        "apple/security/KeychainStore", "sun/nio/fs/Bsd", "sun/nio/fs/MacOSX",
+        "sun/nio/fs/UTIFileTypeDetector", "sun/nio/fs/PollingWatchService",
+        "sun/nio/ch/BsdAsynchronousChannelProvider", "sun/nio/ch/KQueue",
+    ),
+    "java.prefs": ("java/util/prefs/MacOSXPreferences",),
+    "jdk.net": ("jdk/net/MacOSXSocketOptions",),
+}
+
+
+def checksum(path):
+    digest = sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def stage_target(archive, work, jdk, expected=None):
+    """Read only measured target files. Legacy exports require the original verified tarball."""
+    archive_digest = checksum(archive)
+    if expected is None and archive_digest != DIGEST:
+        raise ValueError("Unrecognized Mac archive SHA-256. Export its ABI with the current native-build.sh.")
+    libs = jdk / "lib/static" / TARGET
+    svm = jdk / "lib/svm/clibraries" / TARGET
+    if any(not path.resolve().is_relative_to(jdk.resolve()) for path in (libs, svm)):
+        raise ValueError("Target library directories must stay inside the private JDK")
+    (svm / "glibc").mkdir(parents=True)
+    libs.mkdir(parents=True)
+    found = {}
+    with tarfile.open(archive, "r|gz") as tar:
+        for entry in tar:
+            name = entry.name.partition("/Contents/Home/")[2]
+            if name not in INPUTS:
+                continue
+            if not entry.isfile() or name in found or entry.size > 128 * 1024 * 1024:
+                raise ValueError(f"Invalid or duplicate Mac input: {name}")
+            with tar.extractfile(entry) as source:
+                data = source.read()
+            found[name] = sha256(data).hexdigest()
+            if expected is not None and expected.get(name) != found[name]:
+                raise ValueError(f"Mac input differs from ABI export: {name}")
+            if name == "release":
+                mac_release = identity(data.decode(), "Darwin", "aarch64")
+            elif name.startswith("jmods/"):
+                (work / Path(name).name).write_bytes(data)
+            elif name.endswith((".a", ".a.symbols")):
+                with (jdk / name).open("xb") as output:
+                    output.write(data)
+    if found.keys() != INPUTS:
+        raise ValueError(f"Missing target inputs: {sorted(INPUTS - found.keys())}")
+    differences = {}
+    for module, prefixes in CLASSES.items():
+        with ZipFile(work / (module + ".jmod")) as target, ZipFile(jdk / "jmods" / (module + ".jmod")) as host:
+            # A byte difference is a review lead, not proof that a method is reachable.
+            common = set(target.namelist()) & set(host.namelist())
+            differences[module] = sorted(name[8:-6] for name in common
+                                         if name.startswith("classes/") and name.endswith(".class")
+                                         and target.read(name) != host.read(name))
+            for name in set(target.namelist()) - common:
+                path = name.removeprefix("classes/")
+                if path.startswith(prefixes) and path.endswith(".class"):
+                    dest = work / module / path
+                    dest.parent.mkdir(parents=True, exist_ok=True)
+                    dest.write_bytes(target.read(name))
+    return mac_release, found, archive_digest, differences
+
+
+def import_abi(archive, queries, cache):
+    result = compare_queries(archive, queries, cache)
+    if not result["match"]:
+        raise ValueError("ABI keys or C sources differ. Run --check-only to inspect the queries.")
+    return result
+
+
+def inspect_counter(data, log, entry="_run_main"):
+    report = inspect_image(data, entry)
+    if b"SelectorProvider.Holder.INSTANCE must be initialized during image generation" in data:
+        raise ValueError("The image retains the host selector initialization failure")
+    if not all(m in data for m in (b"com.example.hello.Hello", b"Goldberry counter smoke passed",
+                                    b"libgoldberry.dylib")):
+        raise ValueError("Counter module or resources missing from the object")
+    registrations = re.search(r"(\d+) downcalls and (\d+) upcalls registered", log)
+    if not registrations or min(map(int, registrations.groups())) == 0:
+        raise ValueError("Missing FFM registrations")
+    # Class-name matches are clues for the runtime audit. They cannot establish
+    # which path will execute or rule out inlined host constants.
+    markers = ("LinuxFileSystemProvider", "LinuxNativeDispatcher", "EPollSelectorProvider",
+               "EPollPoller", "SysVx64Linker", "LinuxSocketOptions", "MacOSXFileSystemProvider",
+               "KQueueSelectorProvider", "KQueuePoller", "MacOsAArch64Linker")
+    report.update(downcalls=int(registrations[1]), upcalls=int(registrations[2]),
+                  linked=False, executed=False, bytes=len(data), sha256=sha256(data).hexdigest(),
+                  class_names_present=[name for name in markers if name.encode() in data])
+    return report
+
+
+def check_static_jni(imports, jdk):
+    """Match Mach-O JNI references to the pinned Darwin library manifests."""
+    required = {name[1:] for name in imports if name.startswith(("_Java_", "_JNI_OnLoad_"))}
+    if not any(name.startswith("Java_") for name in required):
+        raise ValueError("No static JNI method references")
+    counts = {}
+    for directory, names in ((jdk / "lib/static" / TARGET, JDK_LIBRARIES),
+                             (jdk / "lib/svm/clibraries" / TARGET, ("jvm",))):
+        for name in names:
+            manifest = directory / f"lib{name}.a.symbols"
+            symbols = set(manifest.read_text().splitlines())
+            matches = required & symbols
+            if matches:
+                counts[manifest.name.removesuffix(".symbols")] = len(matches)
+                required -= matches
+    if required:
+        raise ValueError("Missing Darwin JNI definitions: " + ", ".join(sorted(required)))
+    return counts
+
+
+def run_builder(kit, work, jdk, abi, dynamic_jni=False, *, checks=None, check_only=False):
+    resources = kit / "Counter.app/Contents/Resources"
+    modules = os.pathsep.join(map(str, sorted((resources / "modules").glob("*.jar"))))
+    with ZipFile(resources / "platform.jar") as jar:
+        require_arm64(jar.read("dev/goldberry/natives/macos-aarch64/libgoldberry.dylib"), 6)
+    env = dict(os.environ, JAVA_HOME=str(jdk), GRAALVM_HOME=str(jdk), PATH=f"{jdk}/bin:{os.environ['PATH']}")
+    overrides = work / "overrides"
+    subs = work / "substitutions"
+
+    def run(*cmd, check=True, **kwargs):
+        return subprocess.run(cmd, cwd=work, env=env, check=check, **kwargs)
+
+    run("javac", "-d", work / "tools", HERE / "DarwinBuilder.java",
+        HERE / "DarwinRuntimeAudit.java", HERE / "DarwinProviderAudit.java")
+    base = work / "java.base.jmod"
+    run("java", "-cp", work / "tools", "dev.goldberry.prototype.DarwinBuilder", overrides,
+        *([] if dynamic_jni and not base.exists() else [base]))
+    run("javac", "--patch-module", f"java.base={HERE}/host", "-d", overrides / "java.base",
+        *sorted((HERE / "host").glob("*.java")))
+    run("javac", "--add-modules", "org.graalvm.nativeimage", "-d", subs, HERE / "DarwinProviders.java")
+    if not dynamic_jni:
+        if checks is None:
+            raise ValueError("Missing compiler and target checks")
+        # Read the actual overrides after javac has finished writing the host adapters.
+        # Run independently of the patched JVM, with the original host classes visible.
+        audit = run("java", "-cp", work / "tools", "dev.goldberry.prototype.DarwinRuntimeAudit",
+                    base, overrides, subs, stderr=subprocess.PIPE, text=True, check=False)
+        if audit.returncode:
+            reason = "Runtime input audit failed: " + audit.stderr.strip()
+            if not check_only:
+                raise ValueError(reason)
+            checks["blockers"].append(reason)
+            return checks
+        else:
+            flags = (overrides / "target-flags.txt").read_text().splitlines()
+            checks["runtime_inputs"] = {
+                "open_flags": {name: int(value) for name, value in (line.split("=") for line in flags)},
+                "methods": sorted((overrides / "audited-methods.txt").read_text().splitlines()),
+                "providers": sorted((overrides / "audited-providers.txt").read_text().splitlines()),
+            }
+    patches = {m: work / m for m in CLASSES}
+    patches["java.base"] = f"{work}/java.base:{overrides}/java.base"
+    for name in ("objectfile", "foreign"):
+        patches["org.graalvm.nativeimage." + name] = overrides / name
+    command = [
+        "native-image", *[f"-J--patch-module={m}={path}" for m, path in patches.items()],
+        "-J-Dsvm.targetArch=aarch64", "-J-Dsvm.targetName=Mac OS X", "--target=" + TARGET,
+        "-march=compatibility", "--future-defaults=run-time-initialize-file-system-providers",
+        # Unbound handles normally use the host JVM. Never ask x64 HotSpot to
+        # make an ARM64 stub. Retain the module's reachability metadata.
+        "--exclude-config", ".*goldberry-natives-.*[.]jar", ".*native-image[.]properties",
+        "--initialize-at-run-time=dev.goldberry.natives,dev.goldberry.prototype.DarwinProviders,"
+        "sun.nio.ch.KQueue,sun.nio.ch.SocketOptionRegistry$LazyInitialization,"
+        "sun.nio.fs.MacOSXNativeDispatcher,sun.nio.fs.BsdNativeDispatcher",
+        "-H:+UnlockExperimentalVMOptions", f"-H:PageSize={PAGE_SIZE}",
+    ]
+    image = "libcounter" if dynamic_jni else "counter"
+    main_class = "Hello" if dynamic_jni else "DarwinCounter"
+    args = ["-H:-UnlockExperimentalVMOptions", *(["--shared"] if dynamic_jni else []),
+            "-Ob", "-J-Xmx4g", "--parallelism=4",
+            "--enable-native-access=dev.goldberry.natives", "--module-path", modules,
+            "-cp", f"{resources}/platform.jar:{subs}", "-o", work / image,
+            "--module", "com.example.hello/com.example.hello." + main_class]
+    queries = work / "queries"
+    queries.mkdir()
+    with (work / "queries.log").open("w") as log:
+        run(*command, "-H:+ExitAfterQueryCodeGeneration", f"-H:QueryCodeDir={queries}",
+            *args, stdout=log, stderr=subprocess.STDOUT)
+    cache = work / "cache"
+    if checks is not None:
+        checks["target_methods"] = sorted((overrides / "target-methods.txt").read_text().splitlines())
+    if check_only:
+        checks["abi"] = compare_queries(abi, queries, cache)
+        if not checks["abi"]["match"]:
+            checks["blockers"].append("ABI keys or C sources differ. Check the target and regenerate its export.")
+        return checks
+    comparison = import_abi(abi, queries, cache)
+    temp = work / "temporary"
+    temp.mkdir()
+    if dynamic_jni:
+        command.append("-H:JNILibraryLinkage=java:dynamic?,nio:dynamic?,net:dynamic?,zip:dynamic?,extnet:dynamic?,prefs:dynamic?")
+    else:
+        command.extend(["-H:+PrintHeapHistogram", "-H:+PrintAnalysisCallTree", "-H:PrintAnalysisCallTreeType=CSV"])
+    with (work / "image.log").open("w") as log:
+        run(*command, "-H:+UseCAPCache", f"-H:CAPCacheDir={cache}", "-H:-QueryIfNotInCAPCache",
+            "-H:+ExitAfterRelocatableImageWrite", f"-H:TempDirectory={temp}", *args,
+            stdout=log, stderr=subprocess.STDOUT)
+    obj, = temp.glob(f"*/{image}.o")
+    if not dynamic_jni:
+        obj.write_bytes(macos_object(obj.read_bytes()))
+    data = obj.read_bytes()
+    report = inspect_counter(data, (work / "image.log").read_text(),
+                             "_run_main" if dynamic_jni else "_main")
+    report.update(abi_sha256=checksum(abi), jni="dynamic" if dynamic_jni else "static",
+                  status="diagnostic only" if dynamic_jni else "unlinked, runtime checks pending")
+    methods = overrides / "target-methods.txt"
+    if methods.exists():
+        report["target_methods"] = sorted(methods.read_text().splitlines())
+    if not dynamic_jni:
+        if b"Goldberry file smoke passed" not in data:
+            raise ValueError("Missing file smoke check in the executable object")
+        report["runtime_inputs"] = checks["runtime_inputs"]
+        report["runtime_analysis"] = inspect_analysis(work / "reports")
+        report["runtime_code"] = inspect_runtime_code(data, checks["runtime_inputs"]["open_flags"])
+        report.update(mac_archive_sha256=checks["mac_archive_sha256"], target_files=checks["target_files"],
+                      host=checks["host"], target=checks["target"], query_sha256=comparison["query_sha256"],
+                      measurements_sha256=comparison["measurements_sha256"],
+                      has_mac_query_fingerprints=comparison["has_mac_query_fingerprints"],
+                      differing_shared_classes=checks["differing_shared_classes"])
+        report.update(minimum_macos="14.0", page_size=PAGE_SIZE)
+        report["jni_references"] = check_static_jni(report["imports"], jdk)
+    out = work / "object"
+    out.mkdir()
+    obj.rename(out / obj.name)
+    if dynamic_jni:
+        for name in ("graal_isolate.h", "libcounter.h"):
+            shutil.copy2(work / name, out)
+    else:
+        shutil.copy2(HERE / "link-object.sh", out)
+        shutil.copy2(HERE / "smoke-object.sh", out)
+    imports = report.pop("imports")
+    report["undefined_symbols"] = len(imports)
+    (out / "undefined-symbols.txt").write_text("".join(name + "\n" for name in imports))
+    (out / "inspection.json").write_text(json.dumps(report, indent=2) + "\n")
+    return out
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--kit", type=Path, default=HERE.parent, help="Extracted counter kit")
+    parser.add_argument("--abi", type=Path, required=True, help="Trusted ABI export from Apple Silicon")
+    inputs = parser.add_mutually_exclusive_group(required=True)
+    inputs.add_argument("--mac-archive", type=Path, help=ARCHIVE)
+    inputs.add_argument("--download", action="store_true", help="Fetch the pinned Mac JDK for its classes and libraries")
+    parser.add_argument("--output", type=Path, default=Path("darwin-object"))
+    parser.add_argument("--check-only", action="store_true",
+                        help="Check runtime bytecode, compiler sources and C queries. No machine code is generated.")
+    args = parser.parse_args()
+    if platform.system() != "Linux" or platform.machine() != "x86_64":
+        parser.error("Use a Linux x64 host")
+    home = Path(os.getenv("GRAALVM_HOME") or os.environ.get("JAVA_HOME", "")).resolve()
+    if not (home / "bin/native-image").is_file():
+        parser.error("Set GRAALVM_HOME to GraalVM Community JDK 25 for Linux x64")
+    host = identity((home / "release").read_text(), "Linux", "x86_64")
+    if not args.abi.is_file():
+        parser.error("Missing ABI archive. Run bash native-build.sh --export-abi on Apple Silicon.")
+    output = args.output.absolute()
+    if output.resolve().is_relative_to(home):
+        parser.error("Choose an output directory outside the host JDK")
+    if not args.check_only and (output.exists() or output.is_symlink()):
+        parser.error("Output already exists. Choose a new --output directory.")
+    expected = target_manifest(args.abi)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=output.parent, prefix=".darwin-") as tmp:
+        work = Path(tmp)
+        archive = args.mac_archive
+        if args.download:
+            archive = work / ARCHIVE
+            subprocess.run(["curl", "-fL", "--proto", "=https", "--proto-redir", "=https",
+                            "-o", archive, URL], check=True)
+            if checksum(archive) != DIGEST:
+                parser.error("Downloaded Mac archive SHA-256 mismatch")
+        print("Preparing a private GraalVM builder", file=sys.stderr, flush=True)
+        jdk = work / "jdk"
+        shutil.copytree(home, jdk, symlinks=True)
+        target, files, digest, differences = stage_target(archive, work, jdk, expected)
+        checks = pair(host, target)
+        checks.update(target_files=files, mac_archive_sha256=digest, abi_sha256=checksum(args.abi),
+                      differing_shared_classes=differences)
+        if checks["blockers"] and not args.check_only:
+            parser.error(f"{checks['blockers'][0]}. Select the matching CE pair or diagnose with --check-only.")
+        try:
+            result = run_builder(args.kit.resolve(), work, jdk, args.abi, checks=checks, check_only=args.check_only)
+        except subprocess.CalledProcessError:
+            for log in ("image.log", "queries.log"):
+                if (work / log).is_file():
+                    print((work / log).read_text(), file=sys.stderr)
+                    break
+            raise
+        if args.check_only:
+            checks["status"] = "incompatible" if checks["blockers"] else "ready-for-object-build"
+            print(json.dumps(checks, indent=2, sort_keys=True))
+            return 1 if checks["blockers"] else 0
+        result.rename(output)
+        print((output / "inspection.json").read_text())
+        print(f"Experimental unlinked object in {output}")
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except (OSError, ValueError, BadZipFile, tarfile.TarError, subprocess.CalledProcessError) as error:
+        sys.exit(str(error))

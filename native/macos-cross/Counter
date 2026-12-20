@@ -1,0 +1,9 @@
+#!/bin/sh
+# Finder does not inherit an interactive shell's Java settings.
+set -eu
+app=$(CDPATH='' cd "$(dirname "$0")/../Resources" && pwd)
+jdk=${JAVA_HOME:-$(/usr/libexec/java_home -F -a arm64 -v 25)}
+exec "$jdk/bin/java" -XstartOnFirstThread -Xdock:name=Counter \
+    --enable-native-access=dev.goldberry.natives \
+    --module-path "$app/modules" -cp "$app/platform.jar" \
+    --module com.example.hello/com.example.hello.Hello "$@"

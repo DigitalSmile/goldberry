@@ -1,0 +1,105 @@
+package dev.goldberry.prototype;
+
+import java.lang.classfile.ClassFile;
+import java.lang.classfile.ClassTransform;
+import java.lang.classfile.Instruction;
+import java.lang.classfile.Opcode;
+import java.lang.classfile.instruction.ConstantInstruction;
+import java.lang.classfile.instruction.InvokeInstruction;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
+import java.util.ArrayList;
+import java.util.List;
+
+/// Exercises both branches with a synthetic target, including a handler
+/// and an overload whose body must stay unchanged.
+final class DarwinBuilderTest {
+    static int flag(int mode) {
+        try {
+            return 1024 / mode;
+        } catch (ArithmeticException e) {
+            return -1;
+        }
+    }
+
+    static int flag() {
+        return 7;
+    }
+
+    public static void main(String[] args) throws Throwable {
+        var cf = ClassFile.of();
+        byte[] host = DarwinBuilderTest.class.getResourceAsStream("DarwinBuilderTest.class").readAllBytes();
+        byte[] target = cf.transformClass(cf.parse(host), ClassTransform.transformingMethodBodies(
+                m -> m.methodName().equalsString("flag"), (code, e) -> {
+                    if (e instanceof ConstantInstruction c && Integer.valueOf(1024).equals(c.constantValue())) {
+                        code.bipush(8);
+                    } else {
+                        code.with(e);
+                    }
+                }));
+        var changed = new ArrayList<String>();
+        byte[] merged = DarwinBuilder.withTargetConstants(host, target, changed);
+        if (!changed.equals(List.of("dev/goldberry/prototype/DarwinBuilderTest.flag"))) {
+            throw new AssertionError(changed);
+        }
+        var audited = new ArrayList<String>();
+        DarwinRuntimeAudit.verify(cf.parse(host), cf.parse(target), null, cf.parse(merged), audited);
+        if (!audited.equals(List.of("dev/goldberry/prototype/DarwinBuilderTest.flag(I)I"))) {
+            throw new AssertionError(audited);
+        }
+        expectDrift(host, target, host, "Missing target dispatch");
+        // Same integer sequence and dispatch, different behavior. A comparison
+        // of just the replacement list or the constants would miss this.
+        byte[] wrong = cf.transformClass(cf.parse(merged), ClassTransform.transformingMethodBodies(
+                m -> m.methodName().equalsString("flag"), (code, e) -> {
+                    if (e instanceof Instruction op && op.opcode() == Opcode.IDIV) {
+                        code.irem();
+                    } else {
+                        code.with(e);
+                    }
+                }));
+        expectDrift(host, target, wrong, "Darwin branch");
+        byte[] swapped = DarwinBuilder.withTargetConstants(target, host, new ArrayList<>());
+        expectDrift(host, target, swapped, "Darwin branch");
+        expectDrift(wrongHost(cf, host), target, merged, "Compiler branch");
+        for (boolean mac : new boolean[]{false, true}) {
+            byte[] selected = cf.transformClass(cf.parse(merged), ClassTransform.transformingMethodBodies(
+                    (code, e) -> {
+                        if (e instanceof InvokeInstruction call && call.name().equalsString("isMacOS")
+                                && call.owner().asInternalName().equals("jdk/internal/util/OperatingSystem")) {
+                            code.loadConstant(mac ? 1 : 0);
+                        } else {
+                            code.with(e);
+                        }
+                    }));
+            var lookup = MethodHandles.lookup().defineHiddenClass(selected, true);
+            var flag = lookup.findStatic(lookup.lookupClass(), "flag", MethodType.methodType(int.class, int.class));
+            if ((int) flag.invokeExact(1) != (mac ? 8 : 1024) || (int) flag.invokeExact(0) != -1) {
+                throw new AssertionError("Incorrect file flag or exception handler");
+            }
+        }
+    }
+
+    private static byte[] wrongHost(ClassFile cf, byte[] host) {
+        return cf.transformClass(cf.parse(host), ClassTransform.transformingMethodBodies(
+                m -> m.methodName().equalsString("flag"), (code, e) -> {
+                    if (e instanceof ConstantInstruction c && Integer.valueOf(1024).equals(c.constantValue())) {
+                        code.sipush(512);
+                    } else {
+                        code.with(e);
+                    }
+                }));
+    }
+
+    private static void expectDrift(byte[] host, byte[] mac, byte[] merged, String expected) {
+        var cf = ClassFile.of();
+        try {
+            DarwinRuntimeAudit.verify(cf.parse(host), cf.parse(mac), null, cf.parse(merged), new ArrayList<>());
+            throw new AssertionError("Accepted " + expected);
+        } catch (IllegalStateException e) {
+            if (!e.getMessage().contains(expected)) {
+                throw e;
+            }
+        }
+    }
+}

@@ -1,0 +1,11 @@
+#hello {
+    background: #123456;
+    padding: 25px;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+}
+#hello > text { color: #eceff4; }
+#hello > #count { color: #8fceda; font-size: 18px; }
+#buttons { gap: 10px; }
+#buttons button { min-width: 98px; padding: 9px 14px; }
