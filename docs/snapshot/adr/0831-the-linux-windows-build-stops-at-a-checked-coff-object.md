@@ -28,6 +28,13 @@ Windows machine with the target JDK, MSVC and SDK. Keep the application
 plugin's existing target selection until a Windows control and a
 relocated application both pass.
 
+Package the two objects, the checker and the same application inputs in
+a private ZIP. The recipient supplies the Windows JDK and development
+tools. Verify the ZIP digest separately and check the objects again
+before linking. Keep native control builds independent of the Linux
+patches and measurement cache. Inspect and run the resulting programs
+from a fresh directory.
+
 ## Alternatives considered
 
 Running a Windows linker on Linux would couple the first compiler test
@@ -43,4 +50,5 @@ JDK and GraalVM details. Recheck them before changing versions.
 The experiment covers the probe and Counter only.
 
 [Plan](../../cross-compilation.md#windows-x64) ·
-[Verification](../../verification.md#windows-x64-objects)
+[Objects](../../verification.md#windows-x64-objects) ·
+[Windows checks](../../verification.md#windows-link-and-control-kit)

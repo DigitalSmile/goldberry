@@ -48,25 +48,41 @@ They contain the compiler, local paths and application data.
 
 ## Windows handoff
 
-On a Windows x64 runner with the matching CE 25i6 JDK, Visual Studio
-x64 tools and Windows SDK, first build the native reference. In a
-Developer Command Prompt with JDK tools on the path, run the following
-from this directory.
+Keep the two build directories together. From Linux, prepare a private
+test ZIP using the same module directory and Windows classifier as the
+Counter build. This also runs the PE tests and checks both input objects.
 
-```bat
-javac -d classes probe\WindowsProbe.java
-native-image -Ob --enable-native-access=ALL-UNNAMED -H:+UnlockExperimentalVMOptions -H:ConfigurationFileDirectories=probe -H:-UnlockExperimentalVMOptions -cp classes -o control dev.goldberry.prototype.windows.probe.WindowsProbe
-control.exe
+```sh
+bash native/windows-cross/pack-check.sh build/windows-cross "$modules" "$classifier" \
+    build/windows-cross/Goldberry-Windows-x64-check
 ```
 
-Record the compiler, SDK and library versions and the native link command.
-Use the same JDK static libraries, SVM support libraries, runtime and
-system imports when linking the Linux-generated object. Inspect the PE
-machine, subsystem, imports and exception tables. Move the programs to
-a clean Windows machine and compare `probe.exe` and `counter.exe --smoke`
-with their native controls. Check the visible Counter buttons separately.
+The ZIP contains application code, its dependencies, the object files,
+a checker JAR and reachability metadata. Keep its SHA-256 separately.
+It contains no JDK or Microsoft build tools.
+
+On Windows x64 use an **x64 Native Tools Command Prompt for VS 2022**
+with the Windows SDK installed. Set `JAVA_HOME` and `PATH` to the exact
+Windows CE 25i6 JDK above. Verify the ZIP digest before extracting into
+an empty directory. In that directory run
+
+```bat
+java -jar check.jar
+```
+
+The [checker](WindowsCheck.java) validates the JDK release and objects,
+builds a native control for each program, and invokes the x64 MSVC
+linker on each Linux object. It inspects the four PE files and runs
+the programs from a new directory with spaces and a non-ASCII name.
 The probe checks Windows separators, a Unicode rename, WEPoll, asynchronous
 I/O, a virtual-thread socket and a Win64 FFM callback through `qsort`.
+The two Counter runs check the stylesheet, increment and Reset offscreen.
 
-[Verification and open checks](../../docs/verification.md#windows-x64-objects) ·
+Keep the `windows-check-*` directory and console output for diagnosis.
+It includes build and link logs, executable digests, import lists, unwind
+counts and smoke logs. A missing success message or nonzero exit fails
+the check. Compare on a clean Windows machine without developer tools
+and check the visible Counter buttons separately.
+
+[Verification and open checks](../../docs/verification.md#windows-link-and-control-kit) ·
 [Plan](../../docs/cross-compilation.md#windows-x64)

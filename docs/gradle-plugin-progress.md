@@ -39,7 +39,9 @@ for local rehearsals and CI investigations through `30d2dcda`.
   [standalone prototype](../native/windows-cross/README.md).
   [ADR-0831](snapshot/adr/0831-the-linux-windows-build-stops-at-a-checked-coff-object.md)
   · [Verification](verification.md#windows-x64-objects)
-- [ ] Link the [Windows objects](verification.md#windows-x64-objects)
+- [x] Prepare the [Windows check kit](verification.md#windows-link-and-control-kit)
+  and run the two Windows JVM checks under Wine.
+- [ ] Link the [Windows objects](verification.md#windows-link-and-control-kit)
   on a Windows runner and compare both programs to native controls.
 - [ ] Qualify both Linux directions against native controls on hardware and
   verify [automatic promotion and recovery](cross-compilation.md#automatic-updates).

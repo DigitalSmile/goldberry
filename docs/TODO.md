@@ -11,10 +11,10 @@ capabilities and [Verification](verification.md) for outstanding checks.
   against a native control. Distribute trusted keys and test promotion
   and recovery on a [moving catalog](cross-compilation.md#proposed-moving-catalog)
   before enabling automatic updates. [Local checks](verification.md#signed-catalogs-and-linux-control)
-- **Windows x64.** Build native controls on Windows and link the
-  [two checked objects](verification.md#windows-x64-objects) with MSVC,
-  the matching CE JDK and Windows SDK. Record PE imports, unwind data,
-  relocated probe and Counter results and visible button behavior.
+- **Windows x64.** Run the [Windows check kit](verification.md#windows-link-and-control-kit)
+  with MSVC, the matching CE JDK and Windows SDK. Compare both linked
+  programs to native controls, check visible buttons and investigate
+  the missing Windows SunMSCAPI provider before qualification.
   [Plan](cross-compilation.md#windows-x64)
 - **Linux ARM64.** Run [the probe and Counter](verification.md#linux-arm64-cross-build)
   on physical Linux ARM64. Compare to a native build and record the OS,
@@ -129,6 +129,9 @@ integration is on hold.
 
 ## Answered
 
+- **Windows link preparation.** Package the control inputs with both
+  objects and verify the PE inspector. Both JVM checks passed under Wine,
+  including the Windows DLLs. [Verification](verification.md#windows-link-and-control-kit)
 - **First Windows objects.** Generated AMD64 COFF on Linux x64 for the
   probe and Counter. Checked target measurements, JNI symbols, resources,
   relocations and unwind data. [Verification](verification.md#windows-x64-objects)

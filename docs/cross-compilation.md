@@ -484,6 +484,12 @@ runner for Windows executables. Keep the first link on Windows to
 isolate compiler changes from linker and SDK problems.
 [ADR-0831](snapshot/adr/0831-the-linux-windows-build-stops-at-a-checked-coff-object.md)
 
+The [Windows handoff](../native/windows-cross/README.md#windows-handoff)
+packages the controls and both objects. The Windows JVM ran both
+programs under Wine. The [reference comparison](verification.md#windows-link-and-control-kit)
+found Windows security provider differences. MSVC linking and target
+execution still need a Windows runner.
+
 1. On a Windows x64 runner, use the [GraalVM Windows prerequisites](https://www.graalvm.org/jdk25/reference-manual/native-image/#prerequisites)
    to build a native control. Export CAP data and fingerprint the Windows
    JDK, MSVC toolset, Windows SDK, runtime and import libraries. Record

@@ -35,8 +35,10 @@ decisions.
   Linux window checks remain open.
 - **Windows cross-compilation.** The standalone [Linux x64 builder](../native/windows-cross/README.md)
   emitted [AMD64 COFF objects](verification.md#windows-x64-objects)
-  for the probe and Counter with the Windows JDK inputs. Linking,
-  comparison with Windows builds and target execution remain open.
+  for the probe and Counter with the Windows JDK inputs. Both JVM
+  programs passed under Wine. The [Windows check kit](verification.md#windows-link-and-control-kit)
+  includes the MSVC link and native control checks. Actual Windows
+  linking and execution remain open.
 - **Apple Silicon Counter.** Linux x64 compiled, linked
   and ad hoc signed the ARM64 Counter without an Apple SDK on Linux.
   The exact executable ran on Apple Silicon. File operations, offscreen

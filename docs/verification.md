@@ -646,6 +646,75 @@ MSVC, the Windows SDK, PE inspection, relocation, target runtime behavior,
 the visible Counter and compatibility with other CE releases remain
 unverified. No registry or hosted build was triggered.
 
+### Windows link and control kit
+
+2026-12-20, working tree based on `0722e38c`, Linux x64 and GraalVM
+Community 25.6.5.1+2.1. Used the [two checked objects](#windows-x64-objects)
+and the same application modules and Windows classifier.
+[Instructions](../native/windows-cross/README.md#windows-handoff) ·
+[Plan](cross-compilation.md#windows-x64) ·
+[ADR-0831](snapshot/adr/0831-the-linux-windows-build-stops-at-a-checked-coff-object.md)
+
+```sh
+out=build/windows-cross
+bash -n native/windows-cross/pack-check.sh
+bash native/windows-cross/pack-check.sh "$out" "$out/modules" "$classifier" "$out/Goldberry-Windows-x64-check"
+./gradlew --offline -Pgoldberry.skipNative=true checkMarkdown
+```
+
+The private ZIP had SHA-256
+`41d665d16391faef59eba963d54795866ed9189f673107878314a7c1877ccde0`.
+The packaging checks compiled with warnings as errors, verified the
+Windows release and object hashes, checked both command lines and
+passed `WindowsImageTest`. Tested the ZIP, extracted it to a path with
+a space and a Cyrillic character and rechecked both objects. A changed
+object checksum and a launch on the Linux JVM were rejected. The PE
+inspector accepted the Windows JDK's 34 console executables and rejected
+its four GUI executables. For `java.exe` it found entry RVA `0x14d0`,
+nine direct imports, no delay imports and 27 runtime functions.
+
+**Windows JVM checks.** Used Ubuntu Wine 10.0 in a private prefix.
+Verified the original Windows CE ZIP and ran these commands from the
+extracted test kit with its Windows `java.exe`. Both passed, including
+the Win64 FFM callback, WEPoll, asynchronous channels, Unicode rename,
+loopback socket and the Windows Goldberry DLL's offscreen Counter.
+Wine reported unsupported processor affinity queries.
+
+```bat
+java --enable-native-access=ALL-UNNAMED -cp check.jar dev.goldberry.prototype.windows.probe.WindowsProbe
+java --enable-native-access=dev.goldberry.natives -cp windows-x64.jar --module-path modules --module com.example.hello/com.example.hello.Hello --smoke
+```
+
+**Reference objects.** The Windows Native Image driver stopped at
+Visual Studio discovery. For a compiler comparison only, invoked the
+unmodified Windows JDK's `NativeImageGeneratorRunner` directly under
+Wine. Adapted the Linux driver's verbose dry-run arguments to the
+Windows module paths and library directories. The seven normalized
+Windows C queries matched the nightly hashes and both Linux-generated
+sets byte for byte. Used the verified cache with host fallback disabled
+and stopped after the relocatable object write. The Counter registered
+123 downcalls and 24 upcalls, matching the Linux build.
+
+| Windows builder under Wine | Relocations | Unwind records | SHA-256 |
+|---|---|---|---|
+| Probe | 44,658 | 14,045 | `e6bf13e99e04bc23a6b6e41dfba06de317cb9c75fab242180ed02387215fa444` |
+| Counter | 93,378 | 29,269 | `dc7ec5e29c0450d809c81b19792dbf3344d9cf0cff0f060e432e6a29e00678d2` |
+
+Compared undefined symbols with `nm -u`. Both Windows-built objects
+reference `WSAGetLastError` and the SunMSCAPI provider, which is absent
+from the Linux JDK. The Windows provider contributes three additional
+JNI calls to the probe and fourteen to the Counter. Only the Linux
+objects reference three WEPoll layout queries at run time. The matching
+C measurements alone do not establish runtime parity.
+
+**Open.** An exploratory Linux LLD 21.1.8 link against MinGW-w64 13
+failed on MSVC runtime symbols including `__GSHandlerCheck` and
+`__security_check_cookie`. No replacement stubs were used. Run
+`java -jar check.jar` on Windows with Visual Studio 2022 x64 tools and
+the Windows SDK. Check all four executable reports, relocation, visible
+interaction and the provider differences. No linked Windows application,
+native Windows control run or qualification is claimed here.
+
 ### Apple Silicon counter prototype
 
 2026-12-19, Linux x64, working tree based on `e22b031f`, GraalVM CE
