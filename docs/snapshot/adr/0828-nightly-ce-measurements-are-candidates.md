@@ -19,6 +19,10 @@ archive digest, runner image, OS version and installed CE release metadata. A ca
 measures the native C queries. Reuse an exact hit across repository
 commits. Increment the cache format version when the probe contract changes.
 
+Choose the required directive files from the verified compiler release.
+Keep platform-specific evidence mandatory even when a release groups it
+under a shared directive. Export only the files that the compiler produced.
+
 Combine complete sets of four results in one candidate ZIP. Use the
 upstream tag as the manifest filename and select by the exact GraalVM
 version in the host release file. Matching the Java feature version alone

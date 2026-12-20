@@ -1,6 +1,8 @@
 package dev.goldberry.gradle.application.cross;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -14,6 +16,8 @@ import java.util.zip.ZipFile;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import dev.goldberry.gradle.application.archive.ArchiveFiles;
 
@@ -47,7 +51,7 @@ class AbiProbeTest {
         Files.writeString(work.resolve("cache/private.log"), "private");
         Files.writeString(work.resolve("queries/ContainerLibraryDirectives.c"), "int main() { return 0; }");
         Files.createFile(work.resolve("cache/ContainerLibraryDirectives.cap"));
-        AbiProbe.export(home, "linux-x64", work, output);
+        AbiProbe.export(home, "linux-x64", "25.1.3", work, output);
         var digest = ArchiveFiles.sha256(output);
         try (var zip = new ZipFile(output.toFile())) {
             assertEquals(List.of("BuiltinDirectives.cap", "ContainerLibraryDirectives.cap", "JNIHeaderDirectives.cap",
@@ -67,27 +71,24 @@ class AbiProbeTest {
                 Files.writeString(query, Files.readString(query).replace("CE home", "relocated"));
             }
         }
-        AbiProbe.export(home, "linux-x64", work, output);
+        AbiProbe.export(home, "linux-x64", "25.1.3", work, output);
         assertEquals(digest, ArchiveFiles.sha256(output));
     }
 
     @Test
     void missingOrConflictingMeasurementsCannotReplaceAPreviousExport() throws IOException {
-        AbiProbe.export(home, "linux-x64", work, output);
+        AbiProbe.export(home, "linux-x64", "25.1.3", work, output);
         var original = ArchiveFiles.sha256(output);
         var file = work.resolve("cache/PosixDirectives.cap");
         var row = Files.readString(file).lines().findFirst().orElseThrow() + "\r";
         for (var invalid : List.of(row, row.repeat(3), row + row.replace("=1", "=A"), row + "unmeasured\r")) {
             Files.writeString(file, invalid);
-            assertThrows(IOException.class, () -> AbiProbe.export(home, "linux-x64", work, output));
+            assertThrows(IOException.class, () -> AbiProbe.export(home, "linux-x64", "25.1.3", work, output));
             assertEquals(original, ArchiveFiles.sha256(output));
         }
     }
 
-    @Test
-    void darwinFingerprintsAvailableSymbolListsAndAlwaysRequiresTheirLibraries() throws IOException {
-        Files.createFile(work.resolve("queries/DarwinDirectives.c"));
-        Files.createFile(work.resolve("cache/DarwinDirectives.cap"));
+    private void prepareDarwinInputs() throws IOException {
         var keys = List.of("ConstantInfo:MAP_JIT:PropertyInfo:value", "StructInfo:struct___darwin_mcontext64:size");
         var code = new StringBuilder();
         var values = new StringBuilder();
@@ -107,7 +108,42 @@ class AbiProbeTest {
                 }
             }
         }
-        AbiProbe.export(home, "macos-aarch64", work, output);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"25.0.0", "25.0.1", "25.0.2"})
+    void legacyDarwinUsesPosixMeasurementsWithoutInventingASeparateDirective(String version) throws IOException {
+        prepareDarwinInputs();
+        AbiProbe.export(home, "macos-aarch64", version, work, output);
+        try (var zip = new ZipFile(output.toFile())) {
+            assertTrue(text(zip, "PosixDirectives.cap").contains("MAP_JIT"));
+            assertNull(zip.getEntry("DarwinDirectives.cap"));
+            assertFalse(text(zip, "QUERIES.sha256").contains("DarwinDirectives"));
+        }
+        Files.createFile(work.resolve("queries/DarwinDirectives.c"));
+        assertThrows(IOException.class, () -> AbiProbe.export(home, "macos-aarch64", version, work, output));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"MAP_JIT", "struct___darwin_mcontext64"})
+    void legacyDarwinRequiresBothPlatformMeasurements(String marker) throws IOException {
+        prepareDarwinInputs();
+        for (var file : List.of(work.resolve("queries/PosixDirectives.c"), work.resolve("cache/PosixDirectives.cap"))) {
+            Files.writeString(file, Files.readString(file).replace(marker, "OTHER"));
+        }
+        var failure = assertThrows(IOException.class,
+                () -> AbiProbe.export(home, "macos-aarch64", "25.0.2", work, output));
+        assertTrue(failure.getMessage().contains("Missing Darwin POSIX measurements"));
+    }
+
+    @Test
+    void darwinFingerprintsAvailableSymbolListsAndAlwaysRequiresTheirLibraries() throws IOException {
+        prepareDarwinInputs();
+        assertThrows(IOException.class, () -> AbiProbe.export(home, "macos-aarch64", "25.1.3", work, output));
+        Files.createFile(work.resolve("queries/DarwinDirectives.c"));
+        Files.createFile(work.resolve("cache/DarwinDirectives.cap"));
+        var library = "lib/static/darwin-aarch64/libjava.a";
+        AbiProbe.export(home, "macos-aarch64", "25.1.3", work, output);
         try (var zip = new ZipFile(output.toFile())) {
             var inputs = text(zip, "TARGET.sha256");
             assertTrue(inputs.contains("  " + library + "\n"));
@@ -115,18 +151,18 @@ class AbiProbeTest {
                     .map(line -> line.split("  ")[1]).toList());
         }
         Files.delete(home.resolve(library));
-        assertThrows(IOException.class, () -> AbiProbe.export(home, "macos-aarch64", work, output));
+        assertThrows(IOException.class, () -> AbiProbe.export(home, "macos-aarch64", "25.1.3", work, output));
     }
 
     @Test
     void requiresTheActualPlatformAndMatchingQuerySet() throws IOException {
-        assertThrows(IOException.class, () -> AbiProbe.export(home, "windows-x64", work, output));
+        assertThrows(IOException.class, () -> AbiProbe.export(home, "windows-x64", "25.1.3", work, output));
         Files.createFile(work.resolve("queries/DarwinDirectives.c"));
-        assertThrows(IOException.class, () -> AbiProbe.export(home, "linux-aarch64", work, output));
+        assertThrows(IOException.class, () -> AbiProbe.export(home, "linux-aarch64", "25.1.3", work, output));
         Files.createFile(work.resolve("cache/DarwinDirectives.cap"));
-        assertThrows(IOException.class, () -> AbiProbe.export(home, "macos-aarch64", work, output));
+        assertThrows(IOException.class, () -> AbiProbe.export(home, "macos-aarch64", "25.1.3", work, output));
         Files.createFile(work.resolve("cache/unsafe.cap"));
-        assertThrows(IOException.class, () -> AbiProbe.export(home, "linux-aarch64", work, output));
+        assertThrows(IOException.class, () -> AbiProbe.export(home, "linux-aarch64", "25.1.3", work, output));
     }
 
     private static String text(ZipFile zip, String name) throws IOException {

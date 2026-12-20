@@ -149,7 +149,49 @@ All 501 build logic tests and 256 plugin tests passed. The same 17
 platform and publication tests skipped. The plugin JAR excludes discovery,
 measurement and publishing classes.
 
-**Open.** Verify the expanded matrix on GitHub. On an unchanged run
+**First expanded run.** On 2026-12-20, [run 50602039211](https://github.com/DigitalSmile/goldberry/actions/runs/50602039211)
+at `a9dfabfc` scheduled all 36 combinations. All Linux and Windows jobs
+passed, as did all six macOS Innovation jobs. macOS ARM64 failed at
+`AbiProbe.export` on [25.0.0](https://github.com/DigitalSmile/goldberry/actions/runs/50602039211/job/156139436890),
+[25.0.1](https://github.com/DigitalSmile/goldberry/actions/runs/50602039211/job/156139436863)
+and [25.0.2](https://github.com/DigitalSmile/goldberry/actions/runs/50602039211/job/156139436846).
+All three listed `PosixDirectives` and lacked the separate `DarwinDirectives`
+that the probe required. The [25.0.2 sources](https://github.com/oracle/graal/tree/jdk-25.0.2/substratevm/src/com.oracle.svm.core.posix/src/com/oracle/svm/core/posix/headers/darwin)
+lack the [separate class present in 25.1.3](https://github.com/oracle/graal/blob/graal-25.1.3/substratevm/src/com.oracle.svm.core.posix/src/com/oracle/svm/core/posix/headers/darwin/DarwinDirectives.java).
+All three older releases declare `MAP_JIT` and `__darwin_mcontext64` under
+`PosixDirectives`. The failed jobs uploaded no measurements to inspect.
+
+Checked the 33 Actions ZIPs against their SHA-256 values, run revision,
+discovered archive URLs and digests. All 255 CAP checksums passed.
+The local assembler rejected the incomplete set. In a separate temporary
+directory the 24 Innovation artifacts formed a valid schema 2 catalog.
+The plugin selected the matching four targets for each of the four
+installed Innovation versions. A Linux x64 consumer ran
+`goldberryCrossPrepare --offline` using the local ZIP and CE 25.6.5.1.
+GitHub skipped assembly and publication. The GHCR `nightly` tag still
+matched the first public ZIP above. Repeating both online and offline
+commands against that pin passed with a fresh toolchain cache.
+
+**Legacy Darwin layout.** On Linux x64, GraalVM CE 25.6.5.1, the new
+fixture cases reproduced the failure for all three older versions.
+After the change, all nine probe tests passed. The fixtures cover both
+required Darwin markers, mismatched query files, the absence of a
+synthetic Darwin file in the export, and rejection of a missing separate
+directive on CE 25.1.3. The full run passed 261 plugin tests and 501
+build logic tests with 17 conditional skips. The Linux x64 producer
+also passed with the CE 25.6.5.1 discovery row in `GOLDBERRY_CE_RELEASE`.
+
+```sh
+./gradlew --offline -Pgoldberry.skipNative=true :native:gradle-plugin:test --tests '*AbiProbeTest'
+./gradlew --offline -Pgoldberry.skipNative=true :native:gradle-plugin:check \
+    :native:gradle-plugin:validatePlugins :build-logic:test --rerun --continue
+./gradlew --offline -Pgoldberry.skipNative=true :native:gradle-plugin:crossManifest \
+    -Pgoldberry.targets=linux-x64
+```
+
+**Open.** Start a new run with the change to verify the three legacy
+macOS probes and publication of the complete nine-release catalog on
+GitHub. On an unchanged run
 expect one cache hit per release and target, no native measurements and
 no writes to either registry tag. Change one runner image and check
 that only the measurements on that runner run again. Record

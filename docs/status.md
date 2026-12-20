@@ -22,8 +22,10 @@ decisions.
   x64, Linux ARM64, Windows x64 and macOS ARM64. The [nightly workflow](verification.md#nightly-ce-manifests)
   published the first four CE manifests to GHCR. The application plugin
   retrieved that ZIP anonymously and reused it offline. Release discovery
-  now covers all published CE 25+ builds. The expanded matrix still needs
-  its first hosted run. Signing and
+  now covers all published CE 25+ builds. The expanded matrix passed
+  33 of 36 measurements. The fix for the CE 25.0.0–25.0.2 macOS ARM64
+  layout passed local tests and needs a new hosted run. GHCR still
+  serves the CE 25.6.5.1 catalog. Signing and
   automatic qualification remain open. Linux x64 compiled, linked
   and ad hoc signed the ARM64 Counter without an Apple SDK on Linux.
   The exact executable ran on Apple Silicon. File operations, offscreen

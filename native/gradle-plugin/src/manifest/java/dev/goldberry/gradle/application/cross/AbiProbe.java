@@ -27,7 +27,7 @@ final class AbiProbe {
     /// NewCAPCache clears its destination. Give each invocation a new, private directory.
     static void measure(Path home, String target, Path work, Path outputZip) throws IOException, InterruptedException {
         home = home.toAbsolutePath();
-        HostChecks.release(home, target);
+        var release = HostChecks.release(home, target);
         var dir = Files.createTempDirectory(Files.createDirectories(work), "cap-");
         try {
             Files.writeString(dir.resolve("Probe.java"), "class Probe { public static void main(String[] args) {} }");
@@ -45,7 +45,7 @@ final class AbiProbe {
             if (!log.contains("Exiting image generation because of -H:+ExitAfterCAPCache")) {
                 throw new IOException("Native Image did not confirm CAP cache generation\n" + log);
             }
-            export(home, target, dir, outputZip);
+            export(home, target, release.getProperty("GRAALVM_VERSION"), dir, outputZip);
         } finally {
             ArchiveFiles.removeOutput(dir);
         }
@@ -79,19 +79,25 @@ final class AbiProbe {
         }
     }
 
-    static void export(Path home, String target, Path dir, Path outputZip) throws IOException {
+    static void export(Path home, String target, String graal, Path dir, Path outputZip) throws IOException {
         var cache = dir.resolve("cache");
         var queries = dir.resolve("queries");
         var names = directives(cache, ".cap");
         var platforms = switch (target) {
             case "linux-x64", "linux-aarch64" -> List.of("PosixDirectives");
-            case "macos-aarch64" -> List.of("DarwinDirectives", "PosixDirectives");
+            case "macos-aarch64" -> switch (graal) {
+                // These CE releases declare the Darwin measurements under PosixDirectives alone.
+                case "25.0.0", "25.0.1", "25.0.2" -> List.of("PosixDirectives");
+                default -> List.of("DarwinDirectives", "PosixDirectives");
+            };
             case "windows-x64" -> List.of("WindowsDirectives");
             default -> throw new IOException("Unknown CAP target " + target);
         };
+        var queryNames = directives(queries, ".c");
         if (!names.containsAll(platforms) || !names.containsAll(List.of("JNIHeaderDirectives", "BuiltinDirectives"))
-                || !names.equals(directives(queries, ".c"))) {
-            throw new IOException("Missing or mismatched CAP directives for " + target + ": " + names);
+                || !names.equals(queryNames)) {
+            throw new IOException("Missing or mismatched CAP directives for " + target + " on CE " + graal
+                    + ". Measurements " + names + ", queries " + queryNames);
         }
         if (target.equals("macos-aarch64")) {
             var posix = Files.readString(cache.resolve("PosixDirectives.cap"));

@@ -87,6 +87,11 @@ miss runs the local compiler probes and Native Image C annotation processor.
 Changing one archive invalidates its own measurement. A new runner image
 invalidates every release measured on that image.
 
+On macOS ARM64, CE 25.0.0 through 25.0.2 put Darwin measurements in
+`PosixDirectives`. Later releases also require `DarwinDirectives`.
+Both layouts require `MAP_JIT`, the Darwin machine context layout and a
+matching measurement for every generated query.
+
 Before publishing, CI compares the complete catalog with the release
 list captured at the start of the run. A missing release, incomplete set
 of targets or stale archive prevents replacement of the previous nightly

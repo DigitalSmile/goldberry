@@ -5,9 +5,10 @@ capabilities and [Verification](verification.md) for outstanding checks.
 
 ## Downstream gaps
 
-- **Cross-compilation.** Verify [all CE releases](verification.md#nightly-ce-manifests)
-  on the four native runners and check that unchanged combinations reuse
-  cached measurements without changing the registry tags. Qualify compiler directions against
+- **Cross-compilation.** Verify [the three legacy macOS probes](verification.md#nightly-ce-manifests)
+  in a new hosted run. Confirm the catalog contains all 36 pairs and
+  unchanged combinations reuse cached measurements without changing
+  the registry tags. Qualify compiler directions against
   native controls, then add signed catalog promotion, withdrawal and
   rollback checks before enabling automatic updates.
 - **Apple Silicon counter.** Check [the corrected Linux build](verification.md#local-runtime-drift-inspection)
@@ -118,6 +119,9 @@ integration is on hold.
 
 ## Answered
 
+- **Legacy macOS measurements.** CE 25.0.0 through 25.0.2 can supply the
+  Darwin measurements in the POSIX file alone. The probe still checks the
+  required markers and query sets. [Verification](verification.md#nightly-ce-manifests)
 - **Multiple CE releases.** Discover every published CE 25+ release,
   keep its measurements separate and select the host's exact release
   from one ZIP. [Verification](verification.md#nightly-ce-manifests)
