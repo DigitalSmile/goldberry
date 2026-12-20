@@ -12,18 +12,25 @@ import groovy.json.JsonSlurper;
 /// A measured CE distribution. The archive stays opaque until a compiler adapter is available.
 record Toolchain(String target, String graal, String java, String source, URI archive,
                  String sha256, String abiSha256) {
-    private static final String DOWNLOAD = "https://github.com/graalvm/graalvm-ce-builds/releases/download/";
+    static final String DOWNLOAD = "https://github.com/graalvm/graalvm-ce-builds/releases/download/";
+
+    String tag() {
+        return archive.toString().substring(DOWNLOAD.length(), archive.toString().lastIndexOf('/'));
+    }
 
     static Toolchain parse(String target, byte[] bytes) throws IOException {
         var data = json(bytes);
         var graal = field(data, "graal");
         var java = field(data, "java");
         var url = field(data, "url");
+        var suffix = "_" + target + "_bin" + (target.startsWith("windows") ? ".zip" : ".tar.gz");
+        // The first feature release reports Java 25 but its CE tag and archive use 25.0.0.
+        var standard = (graal.equals(java) || graal.equals(java + ".0.0"))
+                && url.equals(DOWNLOAD + "jdk-" + graal + "/graalvm-community-jdk-" + graal + suffix);
         var prefix = DOWNLOAD + "graal-" + graal + "/graalvm-community-jdk-";
-        var suffix = java + "_" + target + "_bin" + (target.startsWith("windows") ? ".zip" : ".tar.gz");
         if (!target.equals(data.get("target")) || !"GraalVM Community".equals(data.get("distribution"))
                 || !version(graal) || !version(java)
-                || !url.matches(Pattern.quote(prefix) + "(?:[0-9]+i[0-9]+-)?" + Pattern.quote(suffix))) {
+                || !(standard || url.matches(Pattern.quote(prefix) + "(?:[0-9]+i[0-9]+-)?" + Pattern.quote(java + suffix)))) {
             throw new IOException("Expected an upstream GraalVM CE 25+ archive for " + target);
         }
         return new Toolchain(target, graal, java, field(data, "source"), URI.create(url),
@@ -57,7 +64,7 @@ record Toolchain(String target, String graal, String java, String source, URI ar
         return value;
     }
 
-    private static boolean version(String value) {
+    static boolean version(String value) {
         return value.matches("[0-9]{2,4}(?:\\.[0-9]+)*") && Integer.parseInt(value.split("\\.")[0]) >= 25;
     }
 

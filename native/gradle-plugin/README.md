@@ -12,9 +12,11 @@ With GraalVM Community Edition 25 or newer, run
 `./gradlew goldberryCrossCheck -Pgoldberry.targets=linux-aarch64` to
 check the host. [Prepare target inputs](../../docs/snapshot/goldberry-gradle-plugin.md#prepare-cross-compilation-inputs)
 with `./gradlew goldberryCrossPrepare -Pgoldberry.crossCatalogSha256="$CATALOG_SHA256"`.
-Use the ZIP digest from a trusted nightly run. The plugin pulls the
-catalog anonymously from GitHub Container Registry and retrieves the
-selected foreign CE archives without executing target code.
+Use the ZIP digest from a trusted nightly run. The plugin pulls one
+catalog anonymously from GitHub Container Registry, selects the exact
+installed CE release and retrieves only the requested foreign archives.
+The [nightly producer](../../docs/cross-compilation.md#nightly-candidates)
+discovers standard and Innovation releases from CE 25 onwards.
 Application compilation remains separate.
 
 ## Start with the counter

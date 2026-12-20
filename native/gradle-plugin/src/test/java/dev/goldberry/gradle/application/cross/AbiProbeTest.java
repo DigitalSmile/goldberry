@@ -85,6 +85,40 @@ class AbiProbeTest {
     }
 
     @Test
+    void darwinFingerprintsAvailableSymbolListsAndAlwaysRequiresTheirLibraries() throws IOException {
+        Files.createFile(work.resolve("queries/DarwinDirectives.c"));
+        Files.createFile(work.resolve("cache/DarwinDirectives.cap"));
+        var keys = List.of("ConstantInfo:MAP_JIT:PropertyInfo:value", "StructInfo:struct___darwin_mcontext64:size");
+        var code = new StringBuilder();
+        var values = new StringBuilder();
+        for (var key : keys) {
+            var name = "NativeCodeInfo:PosixDirectives:" + key + "=";
+            code.append("printf(\"").append(name).append("%lX\\n\", 1);\n");
+            values.append(name).append("1\n");
+        }
+        Files.writeString(work.resolve("queries/PosixDirectives.c"), code);
+        Files.writeString(work.resolve("cache/PosixDirectives.cap"), values);
+        var library = "lib/static/darwin-aarch64/libjava.a";
+        try (var files = AbiProbe.class.getResourceAsStream("/target-files.txt")) {
+            for (var file : new String(files.readAllBytes(), StandardCharsets.UTF_8).lines().toList()) {
+                if (!file.endsWith(".symbols") || file.equals(library + ".symbols")) {
+                    Files.createDirectories(home.resolve(file).getParent());
+                    Files.writeString(home.resolve(file), file);
+                }
+            }
+        }
+        AbiProbe.export(home, "macos-aarch64", work, output);
+        try (var zip = new ZipFile(output.toFile())) {
+            var inputs = text(zip, "TARGET.sha256");
+            assertTrue(inputs.contains("  " + library + "\n"));
+            assertEquals(List.of(library + ".symbols"), inputs.lines().filter(line -> line.endsWith(".symbols"))
+                    .map(line -> line.split("  ")[1]).toList());
+        }
+        Files.delete(home.resolve(library));
+        assertThrows(IOException.class, () -> AbiProbe.export(home, "macos-aarch64", work, output));
+    }
+
+    @Test
     void requiresTheActualPlatformAndMatchingQuerySet() throws IOException {
         assertThrows(IOException.class, () -> AbiProbe.export(home, "windows-x64", work, output));
         Files.createFile(work.resolve("queries/DarwinDirectives.c"));

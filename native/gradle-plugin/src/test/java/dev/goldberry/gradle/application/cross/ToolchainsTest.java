@@ -47,40 +47,26 @@ class ToolchainsTest {
         assertNotEquals(key, Fingerprint.key("os", "1", new byte[]{0}));
     }
 
-    @Test
-    void onlyReleasedCeArchivesWithUpstreamSha256AreCandidates() throws Exception {
-        var release = """
-                {"tag_name":"graal-25.6.5.1","draft":false,"prerelease":false,
-                 "assets":[{"name":"graalvm-community-jdk-25i6-25.0.5.1_windows-x64_bin.zip","digest":"sha256:%s"}]}
-                """.formatted(PIN);
-        assertEquals("sha256:" + PIN, Manifests.archive("windows-x64", "25.6.5.1",
-                release.getBytes(StandardCharsets.UTF_8)).get("digest"));
-        for (var invalid : List.of(release.replace(PIN, ""), release.replace("false", "true"),
-                release.replace("windows", "linux"), release.replace("graal-25", "graal-26"))) {
-            assertThrows(IOException.class, () -> Manifests.archive("windows-x64", "25.6.5.1",
-                    invalid.getBytes(StandardCharsets.UTF_8)));
-        }
-    }
-
     static Path assemble(Path root) throws IOException {
         for (var platform : HostTarget.values()) {
             var target = platform.classifier();
-            var dir = Files.createDirectory(root.resolve(target));
+            var dir = Files.createDirectory(root.resolve("graal-25.6.5.1-" + target));
             Files.writeString(dir.resolve("manifest.json"), manifest(target));
             Files.write(dir.resolve("abi.zip"), ABI);
         }
-        return Manifests.assemble(root);
+        return Manifests.assemble(root, null);
     }
 
     @Test
     void catalogRoundTripDeduplicatesMeasurementsAndRejectsStaleInputs() throws Exception {
         var zip = assemble(root);
         var saved = Files.readAllBytes(zip);
-        assertArrayEquals(saved, Files.readAllBytes(Manifests.assemble(root)));
+        assertArrayEquals(saved, Files.readAllBytes(Manifests.assemble(root, null)));
         var catalog = Catalog.read(zip);
-        assertEquals(4, catalog.tools().size());
+        var tools = catalog.releases().get("25.6.5.1");
+        assertEquals(4, tools.size());
         assertEquals(5, catalog.payload().size());
-        var windows = catalog.tools().get("windows-x64");
+        var windows = tools.get("windows-x64");
         var host = new Properties();
         host.setProperty("JAVA_VERSION", "25.0.5.1");
         host.setProperty("GRAALVM_VERSION", "25.6.5.1");
@@ -88,8 +74,8 @@ class ToolchainsTest {
         windows.match(host);
         host.setProperty("SOURCE", SOURCE.replace("456", "123"));
         assertThrows(IOException.class, () -> windows.match(host));
-        Files.write(root.resolve("windows-x64/abi.zip"), new byte[]{4});
-        assertThrows(IOException.class, () -> Manifests.assemble(root));
+        Files.write(root.resolve("graal-25.6.5.1-windows-x64/abi.zip"), new byte[]{4});
+        assertThrows(IOException.class, () -> Manifests.assemble(root, null));
         assertArrayEquals(saved, Files.readAllBytes(zip));
     }
 

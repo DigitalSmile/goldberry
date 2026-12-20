@@ -1,16 +1,11 @@
 package dev.goldberry.gradle.application.cross;
 
 import java.io.IOException;
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse.BodyHandlers;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
-import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
@@ -19,6 +14,7 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
 import groovy.json.JsonOutput;
+import groovy.json.JsonSlurper;
 
 import dev.goldberry.gradle.application.HostTarget;
 import dev.goldberry.gradle.application.archive.ArchiveFiles;
@@ -32,8 +28,18 @@ final class Manifests {
         var platform = HostTarget.platform(System.getProperty("os.name"), System.getProperty("os.arch"));
         var home = Path.of(System.getProperty("java.home"));
         var release = HostChecks.release(home, platform);
+        if (args[0].equals("crossReleases")) {
+            var matrix = JsonOutput.toJson(CeReleases.discover());
+            Files.writeString(root.resolve("releases.json"), matrix);
+            if (System.getenv("GITHUB_OUTPUT") != null) {
+                Files.writeString(Path.of(System.getenv("GITHUB_OUTPUT")), "releases=" + matrix + "\n",
+                        StandardOpenOption.APPEND);
+            }
+            return;
+        }
         if (args[0].equals("crossCatalog")) {
-            var zip = assemble(root);
+            var expected = System.getenv("GOLDBERRY_CE_RELEASES");
+            var zip = assemble(root, expected == null ? null : (List<?>) new JsonSlurper().parseText(expected));
             var summary = ArchiveFiles.checksum(zip);
             System.out.print(summary);
             if (System.getenv("GITHUB_STEP_SUMMARY") != null) {
@@ -49,9 +55,15 @@ final class Manifests {
         if (!failures.isEmpty()) {
             throw new IOException(String.join("\n", failures));
         }
-        var directory = Files.createDirectories(root.resolve(platform));
         var graal = release.getProperty("GRAALVM_VERSION");
-        var asset = archive(platform, graal, metadata(graal));
+        var selected = System.getenv("GOLDBERRY_CE_RELEASE");
+        var candidates = selected == null ? CeReleases.discover() : List.of(Toolchain.json(selected.getBytes(StandardCharsets.UTF_8)));
+        var row = candidates.stream().filter(item -> ("graal-" + graal).equals(item.get("tag"))
+                || ("jdk-" + graal).equals(item.get("tag"))).findFirst()
+                .orElseThrow(() -> new IOException("Installed GraalVM CE " + graal + " does not match the release selection"));
+        var tag = Toolchain.field(row, "tag");
+        var asset = asset(row, platform);
+        var directory = Files.createDirectories(root.resolve(tag + "-" + platform));
         var abi = directory.resolve("abi.zip");
         AbiProbe.measure(home, platform, root, abi);
         var data = new TreeMap<String, String>();
@@ -64,62 +76,42 @@ final class Manifests {
         data.put("os", System.getProperty("os.name") + " " + System.getProperty("os.version"));
         data.put("runner", System.getenv().getOrDefault("ImageVersion", "local"));
         data.put("revision", System.getenv().getOrDefault("GITHUB_SHA", "local"));
-        data.put("url", Toolchain.field(asset, "browser_download_url"));
-        data.put("sha256", Toolchain.field(asset, "digest").substring("sha256:".length()));
+        data.put("url", Toolchain.field(asset, "url"));
+        data.put("sha256", Toolchain.field(asset, "sha256"));
         data.put("abiSha256", ArchiveFiles.sha256(abi));
         var bytes = json(data);
         Toolchain.parse(platform, bytes).match(release);
         Files.write(directory.resolve("manifest.json"), bytes);
     }
 
-    private static byte[] metadata(String graal) throws IOException, InterruptedException {
-        var url = URI.create("https://api.github.com/repos/graalvm/graalvm-ce-builds/releases/tags/graal-" + graal);
-        var request = HttpRequest.newBuilder(url).timeout(Duration.ofSeconds(45));
-        if (System.getenv("GITHUB_TOKEN") != null) {
-            request.header("Authorization", "Bearer " + System.getenv("GITHUB_TOKEN"));
+    private static Map<?, ?> asset(Map<?, ?> row, String target) throws IOException {
+        if (row.get("assets") instanceof Map<?, ?> assets && assets.get(target) instanceof Map<?, ?> asset) {
+            return asset;
         }
-        try (var client = HttpClient.newHttpClient()) {
-            var result = client.send(request.build(), BodyHandlers.ofByteArray());
-            if (result.statusCode() != 200) {
-                throw new IOException(url + " returned HTTP " + result.statusCode());
-            }
-            return result.body();
-        }
+        throw new IOException("Missing selected CE archive for " + target);
     }
 
-    static Map<?, ?> archive(String target, String graal, byte[] metadata) throws IOException {
-        var release = Toolchain.json(metadata);
-        var suffix = "_" + target + "_bin" + (target.startsWith("windows") ? ".zip" : ".tar.gz");
-        if (("graal-" + graal).equals(release.get("tag_name"))
-                && Boolean.FALSE.equals(release.get("prerelease")) && Boolean.FALSE.equals(release.get("draft"))
-                && release.get("assets") instanceof List<?> assets) {
-            for (var entry : assets) {
-                if (entry instanceof Map<?, ?> asset && Toolchain.field(asset, "name").endsWith(suffix)
-                        && Toolchain.field(asset, "digest").matches("sha256:[0-9a-f]{64}")) {
-                    return asset;
-                }
-            }
-        }
-        throw new IOException("No released GraalVM CE " + graal + " archive with SHA-256 for " + target);
-    }
-
-    static Path assemble(Path root) throws IOException {
+    static Path assemble(Path root, List<?> expected) throws IOException {
         var files = new TreeMap<String, byte[]>();
-        for (var platform : HostTarget.values()) {
-            var target = platform.classifier();
-            var dir = root.resolve(target);
-            var bytes = Files.readAllBytes(dir.resolve("manifest.json"));
-            var tool = Toolchain.parse(target, bytes);
-            var abi = Files.readAllBytes(dir.resolve("abi.zip"));
-            if (!Catalog.digest(abi).equals(tool.abiSha256())) {
-                throw new IOException("ABI digest mismatch for " + target);
+        try (var inputs = Files.newDirectoryStream(root, "{jdk,graal}-*")) {
+            for (var dir : inputs) {
+                var bytes = Files.readAllBytes(dir.resolve("manifest.json"));
+                var target = Toolchain.field(Toolchain.json(bytes), "target");
+                var tool = Toolchain.parse(target, bytes);
+                if (!dir.getFileName().toString().equals(tool.tag() + "-" + target)) {
+                    throw new IOException("Mismatched measurement directory " + dir);
+                }
+                var abi = Files.readAllBytes(dir.resolve("abi.zip"));
+                if (!Catalog.digest(abi).equals(tool.abiSha256())) {
+                    throw new IOException("ABI digest mismatch for " + dir);
+                }
+                files.put(Catalog.manifest(target, tool.tag()), bytes);
+                files.put(Catalog.abi(tool), abi);
             }
-            files.put(Catalog.manifest(target), bytes);
-            files.put(Catalog.abi(tool), abi);
         }
         var hashes = new TreeMap<String, String>();
         files.forEach((path, data) -> hashes.put(path, Catalog.digest(data)));
-        files.put("catalog.json", json(new TreeMap<>(Map.of("schema", 1, "status", "candidate", "members", hashes))));
+        files.put("catalog.json", json(new TreeMap<>(Map.of("schema", 2, "status", "candidate", "members", hashes))));
         var pending = Files.createTempFile(root, "catalog-", ".tmp");
         try {
             try (var zip = new ZipOutputStream(Files.newOutputStream(pending))) {
@@ -131,11 +123,31 @@ final class Manifests {
                     zip.closeEntry();
                 }
             }
-            Catalog.read(pending);
+            var catalog = Catalog.read(pending);
+            if (expected != null) verifySelection(catalog, expected);
             return Files.move(pending, root.resolve(Catalog.NAME), StandardCopyOption.REPLACE_EXISTING,
                     StandardCopyOption.ATOMIC_MOVE);
         } finally {
             Files.deleteIfExists(pending);
+        }
+    }
+
+    private static void verifySelection(Catalog catalog, List<?> expected) throws IOException {
+        if (catalog.releases().size() != expected.size()) {
+            throw new IOException("Incomplete CE release matrix");
+        }
+        for (var entry : expected) {
+            if (!(entry instanceof Map<?, ?> row)) throw new IOException("Invalid CE matrix entry");
+            var tag = Toolchain.field(row, "tag");
+            var tools = catalog.releases().get(tag.substring(tag.indexOf('-') + 1));
+            if (tools == null) throw new IOException("Missing CE release " + tag);
+            for (var tool : tools.values()) {
+                var expectedAsset = asset(row, tool.target());
+                if (!tool.tag().equals(tag) || !tool.sha256().equals(expectedAsset.get("sha256"))
+                        || !tool.archive().toString().equals(expectedAsset.get("url"))) {
+                    throw new IOException("Stale CE measurement for " + tag + " " + tool.target());
+                }
+            }
         }
     }
 

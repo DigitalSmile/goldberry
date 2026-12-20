@@ -5,10 +5,9 @@ capabilities and [Verification](verification.md) for outstanding checks.
 
 ## Downstream gaps
 
-- **Cross-compilation.** Verify [Windows measurement](verification.md#nightly-ce-manifests)
-  after the shell fix and cache reuse on an unchanged night. Verify public
-  access after the first GHCR upload and repeat the pinned pull in a clean consumer.
-  Qualify compiler directions against
+- **Cross-compilation.** Verify [all CE releases](verification.md#nightly-ce-manifests)
+  on the four native runners and check that unchanged combinations reuse
+  cached measurements without changing the registry tags. Qualify compiler directions against
   native controls, then add signed catalog promotion, withdrawal and
   rollback checks before enabling automatic updates.
 - **Apple Silicon counter.** Check [the corrected Linux build](verification.md#local-runtime-drift-inspection)
@@ -119,6 +118,12 @@ integration is on hold.
 
 ## Answered
 
+- **Multiple CE releases.** Discover every published CE 25+ release,
+  keep its measurements separate and select the host's exact release
+  from one ZIP. [Verification](verification.md#nightly-ce-manifests)
+- **Windows measurement and first public catalog.** Windows ran under Bash,
+  the other three targets reused measurements, and the plugin retrieved
+  the catalog anonymously and offline. [Verification](verification.md#nightly-ce-manifests)
 - **Prepare cross-compilation inputs.** Java and Gradle now collect CE
   candidate manifests, check installed host tools and retrieve pinned
   archives for selected targets. The nightly workflow and plugin share

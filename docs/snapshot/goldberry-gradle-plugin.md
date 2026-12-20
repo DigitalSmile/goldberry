@@ -317,8 +317,14 @@ the compiler host only. No foreign executable runs.
 Copy the SHA-256 of `goldberry-toolchains.zip` from the summary of a
 trusted **Nightly toolchain manifests** run into `CATALOG_SHA256`.
 Use the ZIP digest shown in the summary. The registry also displays
-a separate digest for its OCI manifest. The local and target JDKs must match the selected
-CE version and JDK, compiler and SubstrateVM source revisions.
+a separate digest for its OCI manifest.
+
+The catalog covers multiple CE releases. The plugin selects the installed
+host's exact GraalVM version and checks the Java version and JDK, compiler
+and SubstrateVM revisions for each target. If a release is missing, the
+error lists the available versions. Set `GRAALVM_HOME` to another matching
+installation or pin a catalog containing your release. Older single-release
+catalog pins remain valid with the corresponding host compiler.
 
 ```sh
 ./gradlew goldberryCrossPrepare -Pgoldberry.targets=windows-x64 \
@@ -338,7 +344,7 @@ catalog and requested foreign CE archives under
 uses the installed JDK. Repeat with `--offline` to require local inputs.
 An offline miss names the cache entry to populate.
 
-Read `manifest.json`, `abi.zip` and the local JDK or archive path in
+Read `manifest.json`, `abi.zip` and the selected release tag and local JDK or archive path in
 `inputs.json` under `build/goldberry/cross/<target>/`. These are candidate
 inputs. Preparation ends before compiling or uploading an application.
 For a foreign executable use a [configured runner](#configure-hosted-builds).

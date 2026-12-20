@@ -56,8 +56,9 @@ tasks.named('compileManifestJava', JavaCompile) {
     options.release = javaVersion
 }
 [
+    crossReleases: 'Lists published GraalVM CE 25+ releases and their desktop archive digests.',
     crossManifest: 'Measures this GraalVM CE platform.',
-    crossCatalog: 'Assembles the four candidate toolchain manifests.',
+    crossCatalog: 'Assembles the candidate manifests for every measured release and platform.',
     publishCrossCatalog: 'Publishes the verified candidate ZIP to GitHub Container Registry.'
 ].each { action, summary ->
     tasks.register(action, JavaExec) {
@@ -74,7 +75,9 @@ tasks.named('compileManifestJava', JavaCompile) {
             args action, directory.asFile, providers.gradleProperty('goldberry.targets').getOrElse('')
         }
         executable = ProcessHandle.current().info().command().orElseThrow()
-        if (action != 'crossCatalog' && gradle.startParameter.offline) {
+        def needsGitHub = action != 'crossCatalog' &&
+                !(action == 'crossManifest' && providers.environmentVariable('GOLDBERRY_CE_RELEASE').present)
+        if (needsGitHub && gradle.startParameter.offline) {
             doFirst {
                 throw new GradleException("${action} requires access to GitHub. Run without --offline.")
             }

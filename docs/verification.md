@@ -76,15 +76,6 @@ found the registry reader and excluded the publisher.
 `./gradlew --offline -Pgoldberry.skipNative=true :native:gradle-plugin:publishCrossCatalog`
 refused publication as expected.
 
-An anonymous request through the Java reader returned HTTP 403 at the
-GHCR token endpoint for `digitalsmile/goldberry-toolchains`. The public
-`graalvm/jdk-community` control returned HTTP 200. No live upload was
-attempted. After the first default-branch run, verify [package visibility
-and read-back](cross-compilation.md#publish-and-retrieve-a-candidate).
-With a clean Gradle user home, use the ZIP digest from the summary in
-`goldberryCrossPrepare` and repeat offline. Confirm the next unchanged
-run leaves both registry tags untouched.
-
 **First hosted run.** On 2026-12-20, [run 50599220169](https://github.com/DigitalSmile/goldberry/actions/runs/50599220169)
 at `b85354e9` measured both Linux targets and macOS ARM64 successfully.
 The [Windows job](https://github.com/DigitalSmile/goldberry/actions/runs/50599220169/job/156130128358)
@@ -104,10 +95,64 @@ the intended Gradle task without running the Windows probe.
     -Pgoldberry.targets=windows-x64 --dry-run
 ```
 
-**Open.** Start a new run on the corrected revision and check the Windows
-measurement. Download the final ZIP and compare the summary pin.
-On an unchanged run expect cache hits and no native measurements. Change
-one runner image and check that only its measurement runs again. Record
+**First public catalog.** All six jobs in [run 50599761610](https://github.com/DigitalSmile/goldberry/actions/runs/50599761610)
+passed on 2026-12-20 at `cd528260`. Windows Server 2022 ran the probe
+under Bash. Both Linux runners and macOS reused their measurements from
+`b85354e9`. The [publisher](https://github.com/DigitalSmile/goldberry/actions/runs/50599761610/job/156132588669)
+verified anonymous retrieval. The GHCR `nightly` tag and the Actions
+artifact matched the same 52,254-byte ZIP. The plugin verified all four
+CE 25.6.5.1 manifests. A separate Java check verified the checksums of
+all 31 CAP files.
+
+In a temporary Linux x64 consumer with an empty toolchain cache, both
+commands passed with the application plugin JAR and GraalVM CE 25.6.5.1.
+
+```sh
+pin=ffa55c48f549359028e9d3d7e16ff6595dbd47a41d8b59499f174480555b25b9
+./gradlew goldberryCrossPrepare -Pgoldberry.targets=linux-x64 -Pgoldberry.crossCatalogSha256="$pin"
+./gradlew goldberryCrossPrepare -Pgoldberry.targets=linux-x64 -Pgoldberry.crossCatalogSha256="$pin" --offline
+```
+
+**All CE releases.** On Linux x64, ran the following against the public
+GraalVM Community release API with Gradle 9.9.3 and CE 25.6.5.1.
+
+```sh
+./gradlew :native:gradle-plugin:crossReleases -Pgoldberry.skipNative=true --no-daemon
+```
+
+Discovery returned nine published releases, including `jdk-25.0.0`,
+`jdk-25.0.1`, `jdk-25.0.2` and six Innovation releases. All 36 platform
+archives had SHA-256 digests. The release JSON written to the GitHub
+step output matched `build/toolchains/releases.json` in the plugin project.
+
+For each installed compiler, supplied its discovery row as
+`GOLDBERRY_CE_RELEASE` and set `JAVA_HOME` and `GRAALVM_HOME` to the same
+installation. These checks used the release row without new API queries.
+
+```sh
+./gradlew --no-daemon --offline -Pgoldberry.skipNative=true \
+    :native:gradle-plugin:crossManifest -Pgoldberry.targets=linux-x64
+./gradlew --offline -Pgoldberry.skipNative=true :native:gradle-plugin:check \
+    :native:gradle-plugin:validatePlugins :native:gradle-plugin:jar \
+    :native:gradle-plugin:javadoc :build-logic:test --continue
+```
+
+CE 25.0.0, 25.2.4, 25.3.4.1, 25.4.4.1.1 and 25.6.5.1 produced separate
+Linux x64 measurements. The initial release reported Java `25` and
+`GraalVM CE 25+37.1`. Its tag remained `jdk-25.0.0`. Assembly with
+the five native measurements and 31 fixture entries passed all 36
+archive checks. The reader selected each installed compiler. A temporary
+Gradle consumer selected `jdk-25.0.0` offline from this test ZIP and
+retrieved the previous schema 1 pin from public GHCR for CE 25.6.5.1.
+The test ZIP remained local. Plugin validation and Javadoc passed.
+All 501 build logic tests and 256 plugin tests passed. The same 17
+platform and publication tests skipped. The plugin JAR excludes discovery,
+measurement and publishing classes.
+
+**Open.** Verify the expanded matrix on GitHub. On an unchanged run
+expect one cache hit per release and target, no native measurements and
+no writes to either registry tag. Change one runner image and check
+that only the measurements on that runner run again. Record
 native control and compiler direction results separately before promotion.
 
 ### Apple Silicon counter prototype
@@ -703,7 +748,7 @@ behavior and rendering tests and Showcase examples.
 
 | Lane | Workflow | Checks |
 |---|---|---|
-| Toolchain candidates | [Nightly toolchain manifests](../.github/workflows/toolchains.yml) | Probe changed desktops, assemble four manifests and verify an anonymous GHCR pull before updating the nightly tag |
+| Toolchain candidates | [Nightly toolchain manifests](../.github/workflows/toolchains.yml) | Discover CE 25+ releases, measure changed release and target pairs, check the complete catalog and verify an anonymous GHCR pull before updating the nightly tag |
 | Java-only | [Linux](../.github/workflows/linux.yml) | Build, licences and Markdown, then woven tests and aggregate coverage |
 | Per-platform | [Linux](../.github/workflows/linux.yml), [macOS](../.github/workflows/macos.yml), [Windows](../.github/workflows/windows.yml) | Native build and verification, ABI probes, widget and raster tests. Linux verifies Wayland through Weston and GPU on lavapipe. macOS runs Metal GPU and DMG tests. Windows runs the live tray suite and builds an MSI with WiX. |
 | Native optional libraries | [Media](../.github/workflows/media.yml), [Vector](../.github/workflows/vector.yml) and [HTML](../.github/workflows/html.yml) | Build and test classifiers on all four targets. Publishing shares the desktop Mac for the [artifact checks](#apple-silicon-runner-capacity). Standalone jobs retain their own Mac. Media and Vector also run sanitizer lanes. |

@@ -13,12 +13,18 @@ comparing application behavior with a native control on that target.
 ## Decision
 
 Use Java and Gradle to run a GraalVM Community Edition 25 or newer probe
-on each published desktop platform. Key each platform independently by
-runner image, OS version and installed CE release metadata. A cache miss
+on each published desktop platform. Discover standard and Innovation
+releases once per run. Key each release and platform independently by
+archive digest, runner image, OS version and installed CE release metadata. A cache miss
 measures the native C queries. Reuse an exact hit across repository
 commits. Increment the cache format version when the probe contract changes.
 
-Combine the four results in one candidate ZIP. Keep the generated C, SDKs,
+Combine complete sets of four results in one candidate ZIP. Use the
+upstream tag as the manifest filename and select by the exact GraalVM
+version in the host release file. Matching the Java feature version alone
+can select a different compiler. Verify completeness against the same
+discovery result before publishing. Support existing single-release pins.
+Keep the generated C, SDKs,
 compiler binaries and project files outside the ZIP. The application
 plugin checks the selected host tools on every invocation and requires
 an explicit SHA-256 pin for the entire ZIP. It downloads only requested

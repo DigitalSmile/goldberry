@@ -439,36 +439,50 @@ class PublishWorkflowsTest {
     void nightlyToolchainsReuseMeasurementsAndRequireAllPlatforms() {
         var workflow = Repository.workflow("toolchains.yml");
         assertTrue(Pattern.compile("schedule:\\s+- cron:").matcher(workflow).find());
-        var jobs = workflow.split("\n  (?:catalog|publish):\n");
-        assertEquals(3, jobs.length);
+        var jobs = workflow.split("\n  (?:measure|catalog|publish):\n");
+        assertEquals(4, jobs.length);
         for (var job : jobs) {
             assertTrue(job.contains("uses: graalvm/setup-graalvm@"));
             assertFalse(job.contains("uses: actions/setup-java@"));
             assertEquals(1, job.lines().filter(line -> line.strip().equals("distribution: graalvm-community")).count());
-            var version = Pattern.compile("java-version: ['\"]?(\\d+)").matcher(job);
+        }
+        var discover = jobs[0];
+        assertTrue(discover.contains("\ndefaults:\n  run:\n    shell: bash\n"),
+                "PowerShell splits dotted Gradle properties on the Windows runner");
+        assertTrue(discover.contains(":crossReleases"));
+        assertTrue(discover.contains("steps.discover.outputs.releases"));
+        var measure = jobs[1];
+        assertTrue(measure.contains("needs: discover"));
+        assertTrue(measure.contains("fromJSON(needs.discover.outputs.releases)"));
+        assertTrue(measure.contains("version: ${{ matrix.release.version }}"));
+        assertTrue(measure.contains("java-version: ${{ matrix.release.java }}"));
+        assertTrue(measure.contains("toJSON(matrix.release)"));
+        assertFalse(measure.contains("25i-latest"));
+        for (var bootstrap : new String[]{discover, jobs[2], jobs[3]}) {
+            var version = Pattern.compile("java-version: ['\"]?(\\d+)").matcher(bootstrap);
             assertTrue(version.find() && Integer.parseInt(version.group(1)) >= 25);
         }
-        var measure = jobs[0];
-        assertTrue(measure.contains("\ndefaults:\n  run:\n    shell: bash\n"),
-                "PowerShell splits dotted Gradle properties on the Windows runner");
         var steps = Pattern.compile("\n +- ").splitAsStream(measure).toList();
         var cache = steps.stream().filter(step -> step.contains("uses: actions/cache@")).findFirst().orElseThrow();
         assertTrue(cache.contains("id: measurements"));
         var key = cache.lines().map(String::strip).filter(line -> line.startsWith("key:")).findFirst().orElseThrow();
         assertTrue(key.contains("matrix.target") && key.contains("steps.fingerprint.outputs.key"), key);
+        assertTrue(key.contains("matrix.release.tag") && key.contains("matrix.release.assets[matrix.target].sha256"), key);
         assertFalse(key.contains("github.sha") || key.contains("github.run_"), key);
         var probes = steps.stream().filter(step -> step.contains(":crossManifest")).toList();
         assertEquals(1, probes.size());
         assertTrue(probes.getFirst().contains("if: steps.measurements.outputs.cache-hit != 'true'"));
         assertTrue(steps.stream().anyMatch(step -> step.contains("uses: actions/upload-artifact@")
                 && step.contains("matrix.target") && !step.contains("cache-hit")));
-        var catalog = jobs[1];
-        assertTrue(catalog.contains("needs: measure"));
+        assertTrue(measure.contains("name: ${{ matrix.release.tag }}-${{ matrix.target }}"));
+        var catalog = jobs[2];
+        assertTrue(catalog.contains("needs: [discover, measure]"));
+        assertTrue(catalog.contains("GOLDBERRY_CE_RELEASES: ${{ needs.discover.outputs.releases }}"));
         var download = catalog.indexOf("uses: actions/download-artifact@");
         assertTrue(download >= 0 && download < catalog.indexOf(":crossCatalog"));
         assertTrue(catalog.contains("archive: false"));
-        assertFalse(measure.contains("packages: write") || catalog.contains("packages: write"));
-        var publish = jobs[2];
+        assertFalse(discover.contains("packages: write") || measure.contains("packages: write") || catalog.contains("packages: write"));
+        var publish = jobs[3];
         assertTrue(publish.contains("needs: catalog"));
         assertTrue(publish.contains("github.repository == 'DigitalSmile/goldberry'"));
         assertTrue(publish.contains("github.ref_type == 'branch'"));

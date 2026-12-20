@@ -71,13 +71,26 @@ The Linux result establishes a reference for comparison.
 ## Nightly candidates
 
 [Nightly toolchain manifests](../.github/workflows/toolchains.yml) runs
-at 02:17 UTC. Each of the four native runners installs the latest GraalVM
-Community 25 Innovation release. A Java fingerprint combines OS version,
-hosted image version and the exact JDK release file. Only a cache miss
-runs the local compiler probes and Native Image C annotation processor.
-An evicted cache or a bumped probe format also needs a fresh measurement.
-The job uploads a platform manifest and ABI ZIP on both paths. A final
-job checks all four results and produces `goldberry-toolchains.zip`.
+at 02:17 UTC. The `crossReleases` task reads the paginated
+[GraalVM CE releases](https://github.com/graalvm/graalvm-ce-builds/releases)
+and writes `native/gradle-plugin/build/toolchains/releases.json`. It
+selects published numeric `jdk-*` and `graal-*` tags from 25 onwards.
+Drafts and prereleases are excluded. Each release needs exactly one CE
+archive with a GitHub SHA-256 for each of the four Goldberry platforms.
+
+CI measures every release on every platform. Standard releases use the
+exact JDK version, including `25.0.0`. Innovation releases use their full
+GraalVM version. The installed compiler must match the requested release.
+Each cache key includes the release tag, platform, upstream archive digest,
+OS version, runner image and installed JDK release metadata. Only a cache
+miss runs the local compiler probes and Native Image C annotation processor.
+Changing one archive invalidates its own measurement. A new runner image
+invalidates every release measured on that image.
+
+Before publishing, CI compares the complete catalog with the release
+list captured at the start of the run. A missing release, incomplete set
+of targets or stale archive prevents replacement of the previous nightly
+catalog. [Verification](verification.md#nightly-ce-manifests)
 
 To measure one machine, run Gradle with GraalVM CE 25 or newer and the
 local build tools on the path. The producer uses GitHub's CE release
@@ -86,15 +99,22 @@ the job. The archive is separate from the measurements. For example,
 on Linux x64 run
 
 ```sh
+./gradlew :native:gradle-plugin:crossReleases -Pgoldberry.skipNative=true
 ./gradlew :native:gradle-plugin:crossManifest -Pgoldberry.skipNative=true -Pgoldberry.targets=linux-x64
 ```
 
-Collect the four `<target>/manifest.json` and `<target>/abi.zip` pairs
-in `native/gradle-plugin/build/toolchains/` and run
+Collect `manifest.json` and `abi.zip` under
+`native/gradle-plugin/build/toolchains/<tag>-<target>/`, for example
+`jdk-25.0.2-linux-x64/` or `graal-25.6.5.1-linux-x64/`. A local
+catalog can cover a subset of releases. Collect all four platforms for
+each included release, then run
 `./gradlew :native:gradle-plugin:crossCatalog -Pgoldberry.skipNative=true`.
-The ZIP contains a schema 1 candidate index, per-target manifests
-and deduplicated measurements. Java and Gradle perform all preparation
-and checks. The historical Mac experiment is separate.
+The schema 2 ZIP contains `manifests/<target>/<tag>.json` and one ABI
+payload per distinct measurement digest. The plugin also reads previously
+pinned schema 1 ZIPs. Some earlier releases omit symbol lists for static
+libraries. The Mac probe fingerprints the lists supplied by the JDK and
+always requires the libraries. Java and Gradle perform all preparation and checks.
+The historical Mac experiment is separate.
 
 ### Publish and retrieve a candidate
 

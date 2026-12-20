@@ -104,6 +104,10 @@ final class AbiProbe {
         var fingerprints = new StringBuilder();
         var inputs = new StringBuilder();
         for (var path : targetFiles(target)) {
+            // CE added symbol lists incrementally. The corresponding static libraries remain required.
+            if (path.endsWith(".a.symbols") && Files.notExists(home.resolve(path))) {
+                continue;
+            }
             inputs.append(ArchiveFiles.sha256(home.resolve(path))).append("  ").append(path).append('\n');
         }
         var prefixes = List.of(home, home.toRealPath());

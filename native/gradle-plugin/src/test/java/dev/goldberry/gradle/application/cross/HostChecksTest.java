@@ -27,6 +27,15 @@ class HostChecksTest {
             """;
 
     @Test
+    void recognizesTheInitialCeBannerWithoutMatchingPatchOrInnovationReleases() {
+        assertTrue(HostChecks.reportsCe("GraalVM CE 25+37.1", "25.0.0"));
+        assertTrue(HostChecks.reportsCe("GraalVM CE 25.6.5.1+2.1", "25.6.5.1"));
+        assertFalse(HostChecks.reportsCe("GraalVM CE 25+37.1", "25.0.1"));
+        assertFalse(HostChecks.reportsCe("GraalVM CE 25.1.3+1.1", "25.0.0"));
+        assertFalse(HostChecks.reportsCe("Oracle GraalVM 25+37.1", "25.0.0"));
+    }
+
+    @Test
     void requiresHostCommunityEditionAndRejectsMissingEvidence(@TempDir Path home) throws IOException {
         var release = home.resolve("release");
         Files.writeString(release, RELEASE.replace("25.", "26."));

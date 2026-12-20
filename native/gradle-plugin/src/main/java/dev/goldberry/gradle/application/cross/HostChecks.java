@@ -91,15 +91,21 @@ record HostChecks(Path work) {
             try {
                 var output = run(tool.toString(), "--version");
                 var expected = (name.equals("java") ? "openjdk" : name) + " " + release.getProperty("JAVA_VERSION");
-                var ce = "GraalVM CE " + release.getProperty("GRAALVM_VERSION");
+                var graal = release.getProperty("GRAALVM_VERSION");
                 if (output.lines().noneMatch(line -> line.equals(expected) || line.startsWith(expected + " "))
-                        || !name.equals("javac") && !output.contains(ce + "+")) {
-                    throw new IOException("Expected " + expected + " from " + ce + ", got " + firstLine(output));
+                        || !name.equals("javac") && !reportsCe(output, graal)) {
+                    throw new IOException("Expected " + expected + " from GraalVM CE " + graal + ", got " + firstLine(output));
                 }
             } catch (IOException failure) {
                 failures.add(host + " " + tool + ": " + failure.getMessage() + ". " + INSTALL_CE);
             }
         }
+    }
+
+    static boolean reportsCe(String output, String graal) {
+        // The first 25.0.0 release prints "GraalVM CE 25+37.1".
+        return output.contains("GraalVM CE " + graal + "+") || graal.matches("[0-9]+\\.0\\.0")
+                && output.contains("GraalVM CE " + graal.substring(0, graal.indexOf('.')) + "+");
     }
 
     private void checkLink(String host, String target) throws IOException, InterruptedException {

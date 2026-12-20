@@ -8,6 +8,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Properties;
 
 import groovy.json.JsonOutput;
 import org.gradle.api.DefaultTask;
@@ -99,13 +100,18 @@ public abstract class CrossInputs extends DefaultTask {
         var pin = getCatalogSha256().get();
         var catalog = Catalog.read(cache.fetch(URI.create(getCatalog().get()), Catalog.NAME, pin, Catalog.LIMIT));
         var ready = failures.isEmpty();
-        var release = ready ? HostChecks.release(home, host) : null;
-        if (ready) {
-            catalog.tools().get(host).match(release);
+        Properties release = null;
+        Map<String, Toolchain> tools;
+        if (!ready && catalog.releases().size() == 1) {
+            // A single pinned release allows offline cache diagnostics even without an installed JDK.
+            tools = catalog.releases().values().iterator().next();
+        } else {
+            release = HostChecks.release(home, host);
+            tools = catalog.select(host, release);
         }
         for (var target : targets) {
             try {
-                var tool = catalog.tools().get(target);
+                var tool = tools.get(target);
                 if (ready) {
                     tool.match(release);
                 }
@@ -114,11 +120,11 @@ public abstract class CrossInputs extends DefaultTask {
                     continue;
                 }
                 var dir = Files.createDirectories(getDestination().dir(target).get().getAsFile().toPath());
-                Files.write(dir.resolve("manifest.json"), catalog.payload().get(Catalog.manifest(target)));
+                Files.write(dir.resolve("manifest.json"), catalog.manifest(tool));
                 Files.write(dir.resolve("abi.zip"), catalog.payload().get(Catalog.abi(tool)));
                 Files.writeString(dir.resolve("inputs.json"), JsonOutput.toJson(Map.of(
                         "status", "prepared", "host", host, "target", target, "catalogSha256", pin,
-                        "jdk", jdk.toString(), "abiSha256", tool.abiSha256())));
+                        "release", tool.tag(), "jdk", jdk.toString(), "abiSha256", tool.abiSha256())));
                 getLogger().lifecycle("Prepared {} inputs at {}", target, dir);
             } catch (IOException problem) {
                 failures.add(host + " → " + target + ": " + problem.getMessage());

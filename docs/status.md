@@ -20,12 +20,10 @@ decisions.
 
 - **Cross-compilation.** The [plan](cross-compilation.md) covers Linux
   x64, Linux ARM64, Windows x64 and macOS ARM64. The [nightly workflow](verification.md#nightly-ce-manifests)
-  measures CE inputs for these four targets. Both Linux jobs and macOS
-  passed on the first run. Windows needs a fresh run with the Bash fix.
-  The default branch publishes candidates to GHCR with an anonymous
-  read-back check. The application
-  plugin checks host prerequisites and fetches a pinned ZIP. The first
-  hosted publication still needs verification. Signing and
+  published the first four CE manifests to GHCR. The application plugin
+  retrieved that ZIP anonymously and reused it offline. Release discovery
+  now covers all published CE 25+ builds. The expanded matrix still needs
+  its first hosted run. Signing and
   automatic qualification remain open. Linux x64 compiled, linked
   and ad hoc signed the ARM64 Counter without an Apple SDK on Linux.
   The exact executable ran on Apple Silicon. File operations, offscreen

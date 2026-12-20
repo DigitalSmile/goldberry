@@ -18,8 +18,11 @@ for local rehearsals and CI investigations through `30d2dcda`.
   [Verification](verification.md#nightly-ce-manifests)
 - [x] Publish a single ZIP to GHCR and verify its anonymous retrieval
   before moving `nightly`. The plugin fetches candidates by ZIP hash.
-  [Local registry checks](verification.md#nightly-ce-manifests)
-- [ ] Verify the first public upload. Qualify a compiler adapter and a signed moving catalog.
+  [First public upload and offline replay](verification.md#nightly-ce-manifests)
+- [x] Discover all published CE 25+ releases, verify the complete matrix
+  before publication and preserve older single-release pins.
+  [Release discovery and catalog tests](verification.md#nightly-ce-manifests)
+- [ ] Qualify a compiler adapter and a signed moving catalog.
 
 ### 2026-12-17 · Local runtime libraries
 

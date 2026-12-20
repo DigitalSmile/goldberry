@@ -18,11 +18,36 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  discover:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      releases: ${{ steps.discover.outputs.releases }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: graalvm/setup-graalvm@v1
+        with:
+          distribution: graalvm-community
+          version: '25i-latest'
+          java-version: '25'
+          github-token: ${{ github.token }}
+      - uses: gradle/actions/setup-gradle@v5
+      - name: Discover all published GraalVM CE 25+ releases
+        id: discover
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: ./gradlew :native:gradle-plugin:crossReleases -Pgoldberry.skipNative=true --no-daemon
+
   measure:
-    name: Measure ${{ matrix.target }}
+    needs: discover
+    name: Measure ${{ matrix.release.tag }} on ${{ matrix.target }}
     strategy:
       fail-fast: false
       matrix:
+        release: ${{ fromJSON(needs.discover.outputs.releases) }}
+        target: [linux-x64, linux-aarch64, macos-aarch64, windows-x64]
         include:
           - target: linux-x64
             runner: ubuntu-24.04
@@ -41,8 +66,8 @@ jobs:
       - uses: graalvm/setup-graalvm@v1
         with:
           distribution: graalvm-community
-          version: '25i-latest'
-          java-version: '25'
+          version: ${{ matrix.release.version }}
+          java-version: ${{ matrix.release.java }}
           github-token: ${{ github.token }}
       - name: Identify OS image and installed CE release
         id: fingerprint
@@ -50,8 +75,8 @@ jobs:
       - uses: actions/cache@v6.1.0
         id: measurements
         with:
-          path: native/gradle-plugin/build/toolchains/${{ matrix.target }}
-          key: cap-v1-${{ matrix.target }}-${{ steps.fingerprint.outputs.key }}
+          path: native/gradle-plugin/build/toolchains/${{ matrix.release.tag }}-${{ matrix.target }}
+          key: cap-v2-${{ matrix.release.tag }}-${{ matrix.target }}-${{ matrix.release.assets[matrix.target].sha256 }}-${{ steps.fingerprint.outputs.key }}
       - uses: gradle/actions/setup-gradle@v5
         if: steps.measurements.outputs.cache-hit != 'true'
       - uses: ilammy/msvc-dev-cmd@v1
@@ -61,17 +86,17 @@ jobs:
       - name: Measure ABI and pin the upstream CE archive
         if: steps.measurements.outputs.cache-hit != 'true'
         env:
-          GITHUB_TOKEN: ${{ github.token }}
+          GOLDBERRY_CE_RELEASE: ${{ toJSON(matrix.release) }}
         run: ./gradlew :native:gradle-plugin:crossManifest -Pgoldberry.skipNative=true -Pgoldberry.targets=${{ matrix.target }} --no-daemon
       - uses: actions/upload-artifact@v7.0.2
         with:
-          name: ${{ matrix.target }}
-          path: native/gradle-plugin/build/toolchains/${{ matrix.target }}/
+          name: ${{ matrix.release.tag }}-${{ matrix.target }}
+          path: native/gradle-plugin/build/toolchains/${{ matrix.release.tag }}-${{ matrix.target }}/
           if-no-files-found: error
           retention-days: 2
 
   catalog:
-    needs: measure
+    needs: [discover, measure]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -88,7 +113,9 @@ jobs:
           java-version: '25'
           github-token: ${{ github.token }}
       - uses: gradle/actions/setup-gradle@v5
-      - name: Verify all four manifests and assemble the candidate
+      - name: Verify all discovered releases and assemble the candidate
+        env:
+          GOLDBERRY_CE_RELEASES: ${{ needs.discover.outputs.releases }}
         run: ./gradlew :native:gradle-plugin:crossCatalog -Pgoldberry.skipNative=true --no-daemon
       - uses: actions/upload-artifact@v7.0.2
         with:
