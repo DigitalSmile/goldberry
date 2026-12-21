@@ -2,11 +2,8 @@ package dev.goldberry.prototype;
 
 import java.io.IOException;
 import java.lang.classfile.ClassFile;
-import java.lang.classfile.ClassTransform;
 import java.lang.classfile.MethodModel;
-import java.lang.classfile.instruction.InvokeInstruction;
 import java.lang.constant.ClassDesc;
-import java.lang.constant.MethodTypeDesc;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -21,13 +18,11 @@ final class DarwinBuilder {
 
     public static void main(String[] args) throws IOException {
         Path out = Path.of(args[0]);
-        generalizeProvider(out.resolve("java.base"));
+        UnixBuilder.generalizeProvider(out.resolve("java.base"), "sun/nio/fs/LinuxFileSystemProvider");
         if (args.length > 1) {
             selectTargetMethods(out.resolve("java.base"), Path.of(args[1]));
         }
-        var format = ClassDesc.of("com.oracle.objectfile.ObjectFile$Format");
-        UnixBuilder.replace(out.resolve("objectfile"), "objectfile", "com.oracle.objectfile.ObjectFile",
-                "getNativeFormat", format, code -> code.getstatic(format, "MACH_O", format).areturn());
+        UnixBuilder.objectFormat(out.resolve("objectfile"), "MACH_O");
         UnixBuilder.foreignAbi(out.resolve("foreign"), "MacOsAArch64");
     }
 
@@ -98,30 +93,5 @@ final class DarwinBuilder {
 
     static byte[] withTargetConstants(byte[] host, byte[] mac, List<String> changed) {
         return UnixBuilder.withTargetConstants(host, mac, changed, OS, "isMacOS");
-    }
-
-    // The Linux JDK inlines its concrete provider into three method descriptors.
-    // Use the common Unix superclass so the image can return a Mac provider.
-    private static void generalizeProvider(Path out) throws IOException {
-        var cf = ClassFile.of();
-        var provider = ClassDesc.of("sun.nio.fs.UnixFileSystemProvider");
-        for (String name : new String[]{"java/nio/file/FileSystems$DefaultFileSystemHolder",
-                "sun/nio/ch/UnixDomainSockets", "sun/nio/fs/DefaultFileTypeDetector"}) {
-            String entry = name + ".class";
-            var model = cf.parse(Object.class.getResourceAsStream("/" + entry).readAllBytes());
-            var bytes = cf.transformClass(model, ClassTransform.transformingMethodBodies((code, e) -> {
-                if (e instanceof InvokeInstruction call && call.owner().asInternalName().equals("sun/nio/fs/DefaultFileSystemProvider")
-                        && call.name().equalsString("instance")) {
-                    code.invokestatic(call.owner().asSymbol(), "instance", MethodTypeDesc.of(provider));
-                } else if (e instanceof InvokeInstruction call && call.owner().asInternalName().equals("sun/nio/fs/LinuxFileSystemProvider")
-                        && call.name().equalsString("getFileTypeDetector")) {
-                    code.invokevirtual(provider, "getFileTypeDetector", call.typeSymbol());
-                } else {
-                    code.with(e);
-                }
-            }));
-            Files.createDirectories(out.resolve(entry).getParent());
-            Files.write(out.resolve(entry), bytes);
-        }
     }
 }

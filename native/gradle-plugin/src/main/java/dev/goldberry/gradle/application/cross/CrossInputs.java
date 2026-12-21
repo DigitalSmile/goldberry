@@ -42,6 +42,7 @@ public abstract class CrossInputs extends DefaultTask {
     @Internal public abstract Property<String> getCatalogSha256();
     @Internal public abstract Property<String> getCatalogKey();
     @Internal public abstract DirectoryProperty getCatalogHistory();
+    @Internal public abstract DirectoryProperty getLinuxArm64Sysroot();
     @Internal public abstract RegularFileProperty getWindowsCrt();
     @Internal public abstract RegularFileProperty getWindowsSdk();
 
@@ -66,6 +67,8 @@ public abstract class CrossInputs extends DefaultTask {
                 task.getHost().set(host);
                 task.getTargets().set(targets);
                 task.getHome().set(home);
+                task.getLinuxArm64Sysroot().set(layout.getProjectDirectory().dir(
+                        providers.gradleProperty("goldberry.linuxArm64Sysroot")));
                 task.getWindowsCrt().set(layout.getProjectDirectory().file(providers.gradleProperty("goldberry.windowsCrt")));
                 task.getWindowsSdk().set(layout.getProjectDirectory().file(providers.gradleProperty("goldberry.windowsSdk")));
                 task.getOffline().set(project.getGradle().getStartParameter().isOffline());
@@ -88,7 +91,8 @@ public abstract class CrossInputs extends DefaultTask {
         var home = getHome().get().getAsFile().toPath();
         var host = getHost().get();
         var targets = getTargets().get();
-        var failures = new ArrayList<>(HostChecks.check(home, host, targets, getPrepare().get()));
+        var failures = new ArrayList<>(HostChecks.check(home, host, targets, getPrepare().get(),
+                getLinuxArm64Sysroot().getAsFile().map(File::toPath).getOrNull()));
         // Preparing a Windows JDK alone remains possible without Microsoft's development files.
         if (!getPrepare().get() && host.equals("linux-x64") && targets.contains(CrossCompile.WINDOWS)) {
             try {

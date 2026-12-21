@@ -25,6 +25,11 @@ record HostChecks(Path work) {
             "-dead_strip_dylibs", "-fixup_chains", "-adhoc_codesign");
 
     static List<String> check(Path home, String host, List<String> targets, boolean prepare) throws InterruptedException {
+        return check(home, host, targets, prepare, null);
+    }
+
+    static List<String> check(Path home, String host, List<String> targets, boolean prepare, Path linuxArm64Sysroot)
+            throws InterruptedException {
         var failures = new ArrayList<String>();
         try {
             var work = Files.createTempDirectory("goldberry-cross-");
@@ -34,7 +39,12 @@ record HostChecks(Path work) {
                 for (var target : targets) {
                     if (prepare && host.equals("linux-x64") && target.equals(CrossCompile.WINDOWS)) continue;
                     try {
-                        checks.checkLink(host, target);
+                        if (host.equals(CrossCompile.MAC) && target.equals(LinuxTarget.ARM64.id)) {
+                            // Preparing the foreign JDK is independent of the experimental Mac linker.
+                            if (!prepare) MacLinuxLink.check(checks, linuxArm64Sysroot);
+                        } else {
+                            checks.checkLink(host, target);
+                        }
                     } catch (IOException failure) {
                         failures.add(host + " → " + target + " link: " + failure.getMessage());
                     }
@@ -228,7 +238,7 @@ record HostChecks(Path work) {
             try (var input = Files.newInputStream(log)) {
                 var output = new String(input.readNBytes(256 * 1024), StandardCharsets.UTF_8);
                 if (process.exitValue() != 0) {
-                    throw new IOException("Exit " + process.exitValue() + " from " + command + ": " + firstLine(output)
+                    throw new IOException("Exit " + process.exitValue() + " from " + command + ": " + diagnostic(output)
                             + (timeout > 30 ? ". See " + log : ""));
                 }
                 return output;
@@ -239,6 +249,12 @@ record HostChecks(Path work) {
                 process.destroyForcibly();
             }
         }
+    }
+
+    // Include and link traces can precede the compiler's actual diagnostic.
+    static String diagnostic(String output) {
+        return output.lines().filter(line -> line.contains(": error:") || line.contains(": fatal error:"))
+                .findFirst().map(LogRedaction::line).orElseGet(() -> firstLine(output));
     }
 
     private static String firstLine(String output) {

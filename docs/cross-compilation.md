@@ -15,9 +15,11 @@ The plugin can [prepare pinned inputs](snapshot/goldberry-gradle-plugin.md#prepa
 verify a [signed catalog](#sign-a-reviewed-catalog), follow
 [signed updates](#moving-catalog) with a trusted key and build the
 [Linux x64 native control](snapshot/goldberry-gradle-plugin.md#build-the-linux-x64-control).
-The two experimental Linux cross-builds target
+The experimental Linux builds target
 [ARM64](snapshot/goldberry-gradle-plugin.md#cross-compile-for-linux-arm64)
 and [x64](snapshot/goldberry-gradle-plugin.md#cross-compile-for-linux-x64).
+An [Apple Silicon host](snapshot/goldberry-gradle-plugin.md#cross-compile-for-linux-arm64-on-apple-silicon)
+can also build Linux ARM64 applications.
 The [Gradle application builds](verification.md#gradle-windows-and-macos-cross-builds)
 also cover [Windows x64](snapshot/goldberry-gradle-plugin.md#cross-compile-for-windows-x64)
 and [macOS ARM64](snapshot/goldberry-gradle-plugin.md#cross-compile-for-macos-arm64)
@@ -46,7 +48,7 @@ does not qualify the reverse direction.
 | Linux x64 | Native control | Counter passed under QEMU | [Windows run confirmed, both linkers tested under Wine](verification.md#windows-link-without-docker) | Counter passed on Mac |
 | Linux ARM64 | [Emulated builder, x64 smoke passed](verification.md#linux-x64-cross-build) | Native control | Later | Later |
 | Windows x64 | Later | Later | Native control | Later |
-| macOS ARM64 | Later | Later | Later | Native control |
+| macOS ARM64 | Later | [Counter passed under QEMU](verification.md#apple-silicon-to-linux-arm64) | Later | Native control |
 
 **Native control** means build with the target platform's own tools to
 establish expected behavior. **Later** marks planned work.
@@ -77,10 +79,13 @@ compiler and use the destination JDK as data.
 | Windows x64 | Linux x64 | Linux JDK providers and ELF output while the builder still uses Windows paths, processes and DLLs. Test drive letters, spaces and command length. |
 | macOS ARM64 | Linux ARM64 | Replace Darwin providers, Mach-O output and Apple calling conventions with Linux equivalents on the same CPU. Check that no Mac SDK paths reach the ELF link. |
 
-On the [M1 Pro](verification.md#apple-silicon-gradle-control), Apple Clang
-can emit AArch64 ELF objects. First link a C probe against a Linux ARM64
-sysroot with glibc and zlib. Check the interpreter and dependencies before
-adding the Mac host to the Linux ARM64 compiler adapter.
+On an M1 Pro, the [C link check](verification.md#mac-to-linux-arm64-link-check)
+and [Native Image builds](verification.md#apple-silicon-to-linux-arm64)
+passed with Apple Clang, LLVM LLD and an Ubuntu 24.04 ARM64 sysroot.
+The private Mac builder retains the host filesystem and kqueue while
+the image selects Linux file flags, epoll, the Linux AArch64 FFM ABI
+and ELF. Compare with a native Linux ARM64 control before qualification.
+[Setup](../native/linux-cross/README.md#build-for-linux-arm64-on-apple-silicon)
 
 For a later Windows → macOS build, for example, repeat the Mach-O link
 and Apple Silicon smoke tests using the actual Windows-built object.
@@ -296,7 +301,8 @@ existing code by ID and cannot supply commands to execute.
 
 On Linux x64, `goldberryCrossCompile` builds any combination of the
 Linux x64 control and the Linux ARM64, Windows x64 and macOS ARM64
-experiments. On Linux ARM64 it targets Linux x64.
+experiments. On Linux ARM64 it targets Linux x64. On macOS ARM64 it
+targets Linux ARM64.
 [Instructions](snapshot/goldberry-gradle-plugin.md#build-several-targets-together) ·
 [Verification](verification.md#multi-target-cross-compilation) ·
 [ADR-0834](snapshot/adr/0834-cross-compilation-shares-inputs-and-isolates-targets.md)
@@ -410,6 +416,7 @@ sending it any application files.
 | Every compiler host | `java`, `javac` and `native-image` from the selected CE JDK, plus the adapter's helper tools | Install the catalog's [GraalVM CE build](https://github.com/graalvm/graalvm-ce-builds/releases) for the host and point `GRAALVM_HOME` at its JDK home. |
 | Ubuntu 24.04 x64 → Linux ARM64 | AArch64 compiler, linker and matching target sysroot | For a [GNU cross-compiler](https://packages.ubuntu.com/noble/gcc-aarch64-linux-gnu) profile, run `sudo apt install gcc-aarch64-linux-gnu libc6-dev-arm64-cross`. Check the selected sysroot against the deployment floor. |
 | Linux ARM64 → Linux x64 | GNU x86-64 compiler, linker, glibc and zlib | Put `x86_64-linux-gnu-gcc` on `PATH` and verify the x64 startup objects, loader and `-lz` link. |
+| macOS ARM64 → Linux ARM64 | Apple Clang, LLVM LLD, ELF reader and target sysroot | Put `ld.lld` and `llvm-readelf` on `PATH` and [select the Linux sysroot](snapshot/goldberry-gradle-plugin.md#cross-compile-for-linux-arm64-on-apple-silicon). |
 | Linux → macOS with local linking | LLVM's Darwin driver and required Mach-O options | Install [LLVM LLD](https://github.com/llvm/llvm-project/releases) for the Linux host and add the directory containing `ld64.lld` to `PATH`. The ELF driver `ld.lld` cannot perform this link. |
 | Windows x64 link runner | MSVC linker, Windows SDK and target libraries | Use [Visual Studio Build Tools](https://www.graalvm.org/jdk25/reference-manual/native-image/#prerequisites) to install the MSVC x64 tools and Windows 11 SDK on the runner. |
 | Mac performing an Apple link or ABI export | `xcrun`, Apple Clang and the selected macOS SDK | Install [Command Line Tools](https://developer.apple.com/documentation/xcode/installing-the-command-line-tools/) with `xcode-select --install` on the Mac. |
@@ -504,7 +511,11 @@ and an AArch64 GNU compiler with its glibc sysroot. The application
 and a separate probe passed [emulated checks](verification.md#linux-arm64-cross-build).
 The physical ARM64 comparison below remains open.
 
-The host and target both use epoll, but their JDKs inline different
+The [Mac builder](verification.md#apple-silicon-to-linux-arm64) uses the
+same measured target JDK with Clang and LLVM LLD. It switches from
+kqueue to epoll for the application.
+
+The two Linux platforms both use epoll, but their JDKs inline different
 values for `O_NOFOLLOW` and `O_DIRECT`. The private builder selects the
 ARM64 bodies of five Unix file methods in the image and preserves the
 x64 bodies for HotSpot. The image also selects the Linux AArch64 FFM

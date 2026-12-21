@@ -8,6 +8,7 @@ import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.function.BiConsumer;
 import java.util.jar.JarFile;
@@ -112,8 +113,14 @@ public abstract class CrossCompile extends NativeDistribution {
                 if (!selected.get().contains(platform)) {
                     throw new GradleException("Include " + target + " in -Pgoldberry.targets to build this target.");
                 }
+                if (platform == HostTarget.LINUX_AARCH64 && MAC.equals(prepare.get().getHost().get())) {
+                    return List.of(tasks.named("goldberryCrossCheck"), prepare);
+                }
                 return prepare;
             });
+            if (platform == HostTarget.LINUX_AARCH64) {
+                task.getLinuxArm64Sysroot().set(prepare.flatMap(CrossInputs::getLinuxArm64Sysroot));
+            }
             if (platform == HostTarget.WINDOWS_X64) {
                 var check = tasks.named("goldberryCrossCheck", CrossInputs.class);
                 task.dependsOn(check);
@@ -149,14 +156,15 @@ public abstract class CrossCompile extends NativeDistribution {
 
     static List<HostTarget> selectTargets(String host, List<String> targets) {
         var supported = switch (host) {
-            case X64 -> List.of(X64, ARM, WINDOWS, MAC);
-            case ARM -> List.of(X64);
-            default -> List.<String>of();
+            case X64 -> Set.of(X64, ARM, WINDOWS, MAC);
+            case ARM -> Set.of(X64);
+            case MAC -> Set.of(ARM);
+            default -> Set.<String>of();
         };
         if (targets.isEmpty() || !supported.containsAll(targets)) {
             throw new GradleException("No local compiler adapter for " + host + " → " + targets
                     + ". Linux x64 supports linux-x64, linux-aarch64, windows-x64 and macos-aarch64."
-                    + " On Linux ARM64 select linux-x64."
+                    + " On Linux ARM64 select linux-x64. On macOS ARM64 select linux-aarch64."
                     + " Use goldberryCrossPrepare for other inputs.");
         }
         return HostTarget.parseTargets(targets);
@@ -202,13 +210,14 @@ public abstract class CrossCompile extends NativeDistribution {
         var executable = getExecutable().get().getAsFile().toPath();
         var target = getTarget().get();
         checkImage(target, executable);
+        var prepared = Toolchain.json(Files.readAllBytes(getPreparedInputs().get().getAsFile().toPath()));
         var result = new LinkedHashMap<String, Object>();
         if (getForeign().get() && target.startsWith("linux-")) {
-            result.putAll(LinuxElf.inspect(target, executable, getTemporaryDir().toPath()));
+            var reader = MAC.equals(prepared.get("host")) ? "llvm-readelf" : "readelf";
+            result.putAll(LinuxElf.inspect(target, executable, getTemporaryDir().toPath(), reader));
         }
         super.stageDistribution();
         var linked = getDistribution().get().getAsFile().toPath().resolve(executable.getFileName());
-        var prepared = Toolchain.json(Files.readAllBytes(getPreparedInputs().get().getAsFile().toPath()));
         for (var name : List.of("host", "target", "release", "catalogSha256", "abiSha256")) {
             result.put(name, Toolchain.field(prepared, name));
         }

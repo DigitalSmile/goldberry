@@ -2,7 +2,7 @@ package dev.goldberry.gradle.application.cross;
 
 import java.io.IOException;
 import java.nio.file.Path;
-import java.util.List;
+import java.util.Set;
 
 /// Verifies Linux-generated Windows x64 queries against a pinned Windows ABI export.
 final class WindowsMeasurements {
@@ -15,8 +15,9 @@ final class WindowsMeasurements {
 
     static void verify(Path abi, Path queries, Path host, Path target, Path cache) throws IOException {
         var names = CapMeasurements.directives(queries, ".c");
-        if (!names.containsAll(List.of("AMD64LibCHelperDirectives", "BuiltinDirectives", "JNIHeaderDirectives",
-                "WindowsDirectives")) || names.contains("PosixDirectives") || names.contains("DarwinDirectives")) {
+        var present = Set.copyOf(names);
+        if (!present.containsAll(Set.of("AMD64LibCHelperDirectives", "BuiltinDirectives", "JNIHeaderDirectives",
+                "WindowsDirectives")) || present.contains("PosixDirectives") || present.contains("DarwinDirectives")) {
             throw new IOException("Expected windows-x64 CAP queries, got " + names);
         }
         CapMeasurements.verify(names, abi, queries, host, target, cache, WindowsMeasurements::windowsSource);

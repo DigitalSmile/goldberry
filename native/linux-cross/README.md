@@ -1,6 +1,6 @@
 # Linux cross-builds
 
-Use GraalVM Community Edition 25.6.5.1 (25i6) on the host, a GNU cross
+Use GraalVM Community Edition 25.6.5.1 (25i6) on the host, a cross
 compiler with a matching glibc sysroot and target zlib. The build uses a
 task-private host JDK. The target JDK supplies data. Select one direction.
 
@@ -8,6 +8,7 @@ task-private host JDK. The target JDK supplies data. Select one direction.
 |---|---|---|---|
 | Linux x64 | [`linux-aarch64`](../../docs/snapshot/goldberry-gradle-plugin.md#cross-compile-for-linux-arm64) | `aarch64-linux-gnu-gcc` | `/lib/ld-linux-aarch64.so.1` |
 | Linux ARM64 | [`linux-x64`](../../docs/snapshot/goldberry-gradle-plugin.md#cross-compile-for-linux-x64) | `x86_64-linux-gnu-gcc` | `/lib64/ld-linux-x86-64.so.2` |
+| macOS ARM64 | [`linux-aarch64`](#build-for-linux-arm64-on-apple-silicon) | Apple Clang and LLVM LLD | `/lib/ld-linux-aarch64.so.1` |
 
 For example, on Linux x64 run
 
@@ -22,6 +23,58 @@ supply the trusted public key. Keep the whole
 `build/goldberry/cross/linux-aarch64/distribution/` directory together.
 Read `result.json` beside it for the executable digest and direct ELF
 requirements. Run the Counter with `--smoke` on the target.
+
+## Build for Linux ARM64 on Apple Silicon
+
+An Apple Silicon Mac can check the C link independently of Native Image.
+Use GraalVM CE 25, Apple Command Line Tools and LLVM's `ld.lld` and
+`llvm-readelf` on `PATH`. The [sysroot helper](prepare-arm64-sysroot.sh)
+requires Bash, `curl`, `shasum`, `bsdtar` and `zstd`. From the toolkit
+checkout choose a new directory with an existing parent and run
+
+```sh
+export SYSROOT="$PWD/build/ubuntu-arm64"
+mkdir -p build
+native/linux-cross/prepare-arm64-sysroot.sh "$SYSROOT"
+```
+
+The helper verifies seven pinned Ubuntu 24.04 ARM64 packages before
+extracting their payloads. It creates the relative `lib` link used by
+glibc's linker script. No package scripts run. To use cached packages,
+pass their directory as a second argument. Test the offline path with
+`native/linux-cross/test-arm64-sysroot.sh "$DEB_DIRECTORY"`.
+
+In a project using the application plugin run
+
+```sh
+./gradlew goldberryCrossCheck -Pgoldberry.targets=linux-aarch64 \
+    -Pgoldberry.linuxArm64Sysroot="$SYSROOT"
+./gradlew goldberryCrossCompile -Pgoldberry.targets=linux-aarch64 \
+    -Pgoldberry.linuxArm64Sysroot="$SYSROOT" \
+    -Pgoldberry.crossCatalogSha256="$CATALOG_SHA256"
+```
+
+The check compiles a small program that calls `puts(zlibVersion())`.
+It checks included headers, linker inputs, the ARM64 ELF executable,
+loader, 64 KiB segment alignment and dynamic dependencies. The probe is
+never executed. `goldberryCrossPrepare` can still stage the foreign JDK
+without a sysroot. Compilation repeats the check, patches only a private
+Mac builder and checks the generated C against the Linux ABI. Use
+embedded linkage. The resulting ELF needs Linux ARM64 for execution.
+[C link](../../docs/verification.md#mac-to-linux-arm64-link-check) ·
+[Java and Counter runs](../../docs/verification.md#apple-silicon-to-linux-arm64)
+
+To test the private builder on a Mac, set `JMODS` to the extracted
+Linux ARM64 CE 25i6 `jmods` directory. Include `java.base`, `jdk.net`
+and `jdk.sctp`. Run these commands from the toolkit checkout with
+the matching Mac JDK on `PATH`.
+
+```sh
+work=$(mktemp -d)
+javac --release 25 -d "$work/tools" native/cross/UnixBuilder.java \
+    native/linux-cross/MacLinuxBuilder.java native/linux-cross/MacLinuxBuilderTest.java
+java -cp "$work/tools" dev.goldberry.prototype.MacLinuxBuilderTest "$work/patch" "$JMODS"
+```
 
 ## Verify on x64
 

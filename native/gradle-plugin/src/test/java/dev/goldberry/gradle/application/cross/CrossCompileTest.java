@@ -47,7 +47,12 @@ class CrossCompileTest {
         for (var target : List.of("linux-aarch64", "windows-x64", "macos-aarch64")) {
             assertThrows(GradleException.class, () -> CrossCompile.selectTargets("linux-aarch64", List.of("linux-x64", target)));
         }
-        assertThrows(GradleException.class, () -> CrossCompile.selectTargets("macos-aarch64", List.of("linux-x64")));
+        assertEquals(List.of(HostTarget.LINUX_AARCH64),
+                CrossCompile.selectTargets("macos-aarch64", List.of("linux-aarch64")));
+        for (var target : List.of("linux-x64", "windows-x64", "macos-aarch64")) {
+            assertThrows(GradleException.class, () -> CrossCompile.selectTargets("macos-aarch64",
+                    List.of("linux-aarch64", target)));
+        }
         assertThrows(GradleException.class, () -> CrossCompile.selectTargets("linux-x64", List.of()));
         assertThrows(GradleException.class, () -> CrossCompile.selectTargets("linux-x64", List.of("linux-x64", "other")));
     }

@@ -75,10 +75,13 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # Meson build directories depend on the tool version installed on this runner.
       - uses: actions/cache@v6.1.0
         with:
-          path: optional/vector/.deps/${{ matrix.target }}
-          key: vector-deps-${{ matrix.target }}-${{ hashFiles('gradle/libs.versions.toml', 'optional/vector/src/main/cmake/**') }}
+          path: |
+            optional/vector/.deps/${{ matrix.target }}/*-src
+            optional/vector/.deps/${{ matrix.target }}/*/src/*-stamp/*-git*.txt
+          key: vector-sources-${{ matrix.target }}-${{ hashFiles('gradle/libs.versions.toml', 'optional/vector/src/main/cmake/**') }}
 
       # AlmaLinux 8's cmake is older than the 3.28 the superbuild requires, so
       # cmake, ninja and meson come from pip; git from dnf, with media.yml's
@@ -243,12 +246,13 @@ jobs:
           check-latest: true
       - uses: gradle/actions/setup-gradle@v5
 
-      # Its own cache: this archive is instrumented, and the release build must
-      # never be linked from it.
+      # The sanitizer build has its own source tree and regenerates all archives.
       - uses: actions/cache@v6.1.0
         with:
-          path: optional/vector/.deps/linux-x64-asan
-          key: vector-deps-linux-x64-asan-${{ hashFiles('gradle/libs.versions.toml', 'optional/vector/src/main/cmake/**') }}
+          path: |
+            optional/vector/.deps/linux-x64-asan/*-src
+            optional/vector/.deps/linux-x64-asan/*/src/*-stamp/*-git*.txt
+          key: vector-sources-linux-x64-asan-${{ hashFiles('gradle/libs.versions.toml', 'optional/vector/src/main/cmake/**') }}
 
       - name: Install the tools
         run: sudo apt-get update && sudo apt-get install -y ninja-build meson

@@ -79,21 +79,14 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # Keep CMake's clone records with the sources. Regenerate Meson's
+      # build directory and libvpx's header dependencies with this runner's tools.
       - uses: actions/cache@v6.1.0
-        if: runner.os == 'Linux'
-        with:
-          path: optional/media/.deps/${{ matrix.target }}
-          key: media-deps-${{ matrix.target }}-${{ hashFiles('gradle/libs.versions.toml', 'optional/media/src/main/cmake/**') }}
-
-      # MSYS2 can replace headers between runs. Keep CMake's clone records
-      # with the sources so libvpx regenerates its header dependencies.
-      - uses: actions/cache@v6.1.0
-        if: runner.os == 'Windows'
         with:
           path: |
-            optional/media/.deps/windows-x64/*-src
-            optional/media/.deps/windows-x64/*/src/*-stamp/*-git*.txt
-          key: media-sources-windows-x64-${{ hashFiles('gradle/libs.versions.toml', 'optional/media/src/main/cmake/**') }}
+            optional/media/.deps/${{ matrix.target }}/*-src
+            optional/media/.deps/${{ matrix.target }}/*/src/*-stamp/*-git*.txt
+          key: media-sources-${{ matrix.target }}-${{ hashFiles('gradle/libs.versions.toml', 'optional/media/src/main/cmake/**') }}
 
       # AlmaLinux 8's cmake is older than the 3.28 the superbuild requires, so
       # cmake, ninja and meson come from pip; nasm, make and git from dnf.
@@ -270,12 +263,13 @@ jobs:
           check-latest: true
       - uses: gradle/actions/setup-gradle@v5
 
-      # Its own cache: these archives are instrumented, and the release build's
-      # must never be linked from them or they from it.
+      # The sanitizer build has its own source tree and regenerates all archives.
       - uses: actions/cache@v6.1.0
         with:
-          path: optional/media/.deps/linux-x64-asan
-          key: media-deps-linux-x64-asan-${{ hashFiles('gradle/libs.versions.toml', 'optional/media/src/main/cmake/**') }}
+          path: |
+            optional/media/.deps/linux-x64-asan/*-src
+            optional/media/.deps/linux-x64-asan/*/src/*-stamp/*-git*.txt
+          key: media-sources-linux-x64-asan-${{ hashFiles('gradle/libs.versions.toml', 'optional/media/src/main/cmake/**') }}
 
       # The runner has CMake and GCC with its libasan; the rest of the
       # superbuild's tools come from apt.

@@ -61,6 +61,15 @@ class HostChecksTest {
     }
 
     @Test
+    void reportsTheCompilerErrorAfterTracingWithoutLeakingCredentials() {
+        var trace = ". /target/usr/include/stdio.h\n";
+        var missing = "probe.c:2:10: fatal error: 'zlib.h' file not found";
+        assertEquals(missing, HostChecks.diagnostic(trace + missing + "\n1 error generated."));
+        assertEquals("[redacted]", HostChecks.diagnostic(trace + "ld.lld: error: token=example"));
+        assertEquals("missing tool", HostChecks.diagnostic("missing tool\nusage"));
+    }
+
+    @Test
     void darwinRequiresActualFlagsEvenWhenTheVersionMatches() throws IOException {
         var options = """
                   -arch <arch>

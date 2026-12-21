@@ -202,6 +202,18 @@ See the [verification matrix](verification.md#ci-matrix). Start with the
 failed test's check annotation, then read the job log and artifacts for the
 matching lane.
 
+### Media and Vector caches
+
+Cache the upstream `*-src` directories with CMake's
+`*/src/*-stamp/*-git*.txt` clone records. Regenerate the remaining
+build tree on each runner. A new Meson can reject saved configuration
+data, and a toolchain update can move headers used by compiled objects.
+Keep separate keys for each module, target and sanitizer tree. Check
+that a warm build reuses the clones, verifies their commits and runs
+configuration with the installed tools.
+[Meson upgrade replay](verification.md#snapshot-and-qodana-on-fb7fa602) ·
+[Native tools](../book/src/adr/0040-find-the-native-tools-by-absolute-path.md)
+
 ### Windows CI diagnostics
 
 The Windows build samples Gradle test-worker stacks every two minutes. Look

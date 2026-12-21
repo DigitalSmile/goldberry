@@ -22,8 +22,9 @@ capabilities and [Verification](verification.md) for outstanding checks.
   page size, glibc, CPU and visible actions. Run the [reverse build](verification.md#linux-x64-cross-build)
   on the same ARM64 machine and compare its output with a native x64 build.
   [Plan](cross-compilation.md#linux-arm64)
-- **Apple Silicon host.** Link a Linux ARM64 probe with glibc and zlib,
-  then adapt the Linux builder for a Darwin host. [Mac preflight](verification.md#apple-silicon-gradle-control)
+- **Apple Silicon host.** Compare the [Mac-built Linux executables](verification.md#apple-silicon-to-linux-arm64)
+  with a native Linux ARM64 build on hardware. Check the visible window,
+  page sizes, network interface selection and application-specific dependencies.
 - **Apple Silicon counter.** Compare the [multi-target Mac Counter](verification.md#multi-target-cross-compilation)
   with the [local control](verification.md#apple-silicon-gradle-control).
   Complete [version coverage](verification.md#apple-silicon-launch-retry)
@@ -134,6 +135,14 @@ integration is on hold.
 
 ## Answered
 
+- **Snapshot and Qodana on `fb7fa602`.** Keep generated Meson state out of
+  Media and Vector caches. Retain and release the catalog lock and check
+  directive and report membership with typed sets.
+  [Local evidence and hosted follow-up](verification.md#snapshot-and-qodana-on-fb7fa602)
+- **Apple Silicon to Linux ARM64.** The plugin built a modular application
+  and Counter on the Mac. Both [ran in a Linux ARM64 guest](verification.md#apple-silicon-to-linux-arm64).
+- **Mac to Linux ARM64 linker.** The [C probe](verification.md#mac-to-linux-arm64-link-check)
+  linked with glibc and zlib. Gradle checks the sysroot inputs and the resulting ELF.
 - **Local Mac measurement.** The CE 25i6 [Gradle export](verification.md#apple-silicon-gradle-control)
   verified all 26 JDK inputs, including `lib/libnet.dylib`. Hosted refresh remains open.
 - **Multi-target cross-compilation.** Select several local compiler

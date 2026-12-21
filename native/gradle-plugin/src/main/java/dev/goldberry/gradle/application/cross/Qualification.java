@@ -1,6 +1,7 @@
 package dev.goldberry.gradle.application.cross;
 
 import java.io.IOException;
+import java.util.HashSet;
 import java.util.List;
 
 /// The evidence required to advance or consume the stable catalog.
@@ -13,8 +14,12 @@ final class Qualification {
 
     static boolean passed(byte[] report) throws IOException {
         var data = Toolchain.json(report);
-        return "passed".equals(data.get("result")) && data.get("tests") instanceof List<?> tests
-                && tests.containsAll(TESTS);
+        if (!"passed".equals(data.get("result")) || !(data.get("tests") instanceof List<?> tests)) return false;
+        var missing = new HashSet<>(TESTS);
+        for (var test : tests) {
+            if (test instanceof String name) missing.remove(name);
+        }
+        return missing.isEmpty();
     }
 
     static void require(SignedCatalog signed) throws IOException {

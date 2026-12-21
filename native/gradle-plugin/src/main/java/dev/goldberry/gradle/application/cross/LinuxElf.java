@@ -16,7 +16,11 @@ final class LinuxElf {
     private LinuxElf() {}
 
     static Map<String, Object> inspect(String target, Path image, Path work) throws IOException {
-        var process = new ProcessBuilder("readelf", "-W", "-l", "-d", "-V", image.toString());
+        return inspect(target, image, work, "readelf");
+    }
+
+    static Map<String, Object> inspect(String target, Path image, Path work, String reader) throws IOException {
+        var process = new ProcessBuilder(reader, "-W", "-l", "-d", "-V", image.toString());
         process.environment().put("LC_ALL", "C");
         try {
             return requirements(LinuxTarget.of(target), new HostChecks(Files.createDirectories(work)).run(process, 30));

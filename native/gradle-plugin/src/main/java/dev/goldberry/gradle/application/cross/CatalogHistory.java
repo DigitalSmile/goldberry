@@ -3,6 +3,7 @@ package dev.goldberry.gradle.application.cross;
 import java.io.IOException;
 import java.net.URI;
 import java.nio.channels.FileChannel;
+import java.nio.channels.FileLock;
 import java.nio.channels.OverlappingFileLockException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -33,6 +34,7 @@ final class CatalogHistory implements AutoCloseable {
     private final Path current;
     private final Path stamp;
     private final FileChannel channel;
+    private final FileLock lock;
 
     CatalogHistory(Path history, PublicKey trusted) throws IOException {
         this.trusted = trusted;
@@ -41,7 +43,7 @@ final class CatalogHistory implements AutoCloseable {
         stamp = directory.resolve("stable.sha256");
         channel = FileChannel.open(directory.resolve("update.lock"), StandardOpenOption.CREATE, StandardOpenOption.WRITE);
         try {
-            channel.lock();
+            lock = channel.lock();
         } catch (IOException | OverlappingFileLockException busy) {
             channel.close();
             throw new IOException("Cannot lock the signed catalog history. Retry after other builds finish.", busy);
@@ -50,7 +52,9 @@ final class CatalogHistory implements AutoCloseable {
 
     @Override
     public void close() throws IOException {
-        channel.close();
+        try (channel) {
+            if (lock.isValid()) lock.release();
+        }
     }
 
     SignedCatalog pinned(ToolchainCache cache, URI source, String pin, Clock clock)

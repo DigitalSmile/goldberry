@@ -2,7 +2,9 @@ package dev.goldberry.gradle.application.cross;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -10,6 +12,7 @@ import java.nio.file.Path;
 import java.security.KeyPairGenerator;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.zip.ZipFile;
@@ -22,6 +25,17 @@ class SignCatalogTest {
     private static final String HOST = "linux-x64";
 
     @TempDir Path root;
+
+    @Test
+    void onlyNamedTestsSatisfyQualificationRegardlessOfOrderOrDuplicates() throws IOException {
+        var tests = new ArrayList<Object>(Qualification.TESTS);
+        var first = tests.remove(0);
+        tests.add(tests.get(0));
+        tests.add(List.of(first));
+        assertFalse(Qualification.passed(Manifests.json(Map.of("result", "passed", "tests", tests))));
+        tests.set(tests.size() - 1, first);
+        assertTrue(Qualification.passed(Manifests.json(Map.of("result", "passed", "tests", tests))));
+    }
 
     @Test
     void signsSelectedRoutesReproduciblyWithoutModifyingTheCandidate() throws Exception {

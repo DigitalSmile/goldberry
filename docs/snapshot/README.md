@@ -454,6 +454,10 @@ records its original fragments and destinations.
     Update its repository links and merge [multi-target builds](goldberry-gradle-plugin.md#build-several-targets-together)
     after signed updates in step 76. Update the preparation and Linux
     control paragraphs in the same chapter.
+78. Once accepted, move [ADR-0835](adr/0835-the-mac-to-linux-link-check-is-independent-of-native-image.md)
+    into `book/src/adr/` after ADR-0834 under **Build, testing and release**.
+    Update its repository links and insert the [Apple Silicon to Linux ARM64 build](goldberry-gradle-plugin.md#cross-compile-for-linux-arm64-on-apple-silicon)
+    before the Linux ARM64 build instructions in step 73.
 
 When staging a new widget, include its guide heading, catalogue row and a
 working example. Place upgrade steps in `changelog-breaking-changes.md`.

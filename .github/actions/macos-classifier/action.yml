@@ -11,8 +11,10 @@ runs:
     - uses: actions/cache@v6.1.0
       if: inputs.module != 'html'
       with:
-        path: optional/${{ inputs.module }}/.deps/macos-aarch64
-        key: ${{ inputs.module }}-deps-macos-aarch64-${{ hashFiles('gradle/libs.versions.toml', format('optional/{0}/src/main/cmake/**', inputs.module)) }}
+        path: |
+          optional/${{ inputs.module }}/.deps/macos-aarch64/*-src
+          optional/${{ inputs.module }}/.deps/macos-aarch64/*/src/*-stamp/*-git*.txt
+        key: ${{ inputs.module }}-sources-macos-aarch64-${{ hashFiles('gradle/libs.versions.toml', format('optional/{0}/src/main/cmake/**', inputs.module)) }}
 
     - name: Build the library
       shell: bash

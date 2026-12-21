@@ -127,6 +127,9 @@ class SignedCatalogTest {
         };
         var directory = root.resolve("history");
         try (var history = new CatalogHistory(directory, keys.getPublic())) {
+            // A concurrent build must not replace the catalog until this history is closed.
+            var busy = assertThrows(IOException.class, () -> new CatalogHistory(directory, keys.getPublic()).close());
+            assertTrue(busy.getMessage().contains("Cannot lock"));
             assertThrows(IOException.class, () -> history.stable(now, true, false, source));
             var snapshot = history.stable(now, false, false, source);
             assertEquals(ArchiveFiles.sha256(zip), snapshot.pin());

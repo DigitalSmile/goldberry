@@ -424,7 +424,8 @@ and [Apple Silicon tools](#cross-compile-for-macos-arm64), then run
 Add `linux-x64` to include a local control. Omit the Windows properties
 when Windows is absent. The command-line list overrides `goldberry.targets`
 in the build script. Repeated IDs select one build. On a Linux ARM64
-host the only cross target is Linux x64.
+host the only cross target is Linux x64. On Apple Silicon the only
+cross target is Linux ARM64.
 
 The plugin checks the selected tools and prepares one catalog snapshot.
 All targets share the woven application and its resources. Each compiler
@@ -471,6 +472,32 @@ passed the target format checks. Run your application tests separately.
 For a native ARM64 control on Linux
 ARM64 use `nativeCompile`.
 The task never sends the application to a remote builder.
+
+### Cross-compile for Linux ARM64 on Apple Silicon
+
+On macOS ARM64, select the Mac GraalVM CE 25.6.5.1 JDK with
+`GRAALVM_HOME`. Use embedded linkage and the Linux ARM64 classifier.
+Application-supplied `nativeLibraries` are unsupported on this route.
+Install Apple Command Line Tools, put LLVM's `ld.lld` and `llvm-readelf`
+on `PATH` and select a Linux ARM64 sysroot containing glibc, GCC startup
+objects and the zlib headers and shared library. Use a directory local
+to the build machine. Relative paths resolve from the application project.
+
+```sh
+./gradlew goldberryCrossCheck -Pgoldberry.targets=linux-aarch64 \
+    -Pgoldberry.linuxArm64Sysroot="$SYSROOT"
+./gradlew goldberryCrossCompile -Pgoldberry.targets=linux-aarch64 \
+    -Pgoldberry.linuxArm64Sysroot="$SYSROOT" \
+    -Pgoldberry.crossCatalogSha256="$CATALOG_SHA256"
+```
+
+The check inspects the linked ELF without running it. It rejects headers
+and library inputs from the Mac SDK. Preparing the target JDK with
+`goldberryCrossPrepare` does not require this sysroot. The full build
+repeats the check, uses the Linux JDK as data and compiles with a
+private copy of the Mac JDK. Transfer the entire
+`build/goldberry/cross/linux-aarch64/distribution/` to Linux ARM64
+for testing. The adjacent `result.json` describes the linked file.
 
 ### Cross-compile for Linux ARM64
 

@@ -1,5 +1,6 @@
 package dev.goldberry.gradle.application.nativeimage;
 
+import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.util.ArrayList;
@@ -109,6 +110,10 @@ public abstract class NativeCompile extends DefaultTask implements ReportingTask
     @PathSensitive(PathSensitivity.NONE)
     public abstract RegularFileProperty getCrossAbi();
 
+    /// The Linux ARM64 C toolchain checked on each Mac cross-build.
+    @Internal
+    public abstract DirectoryProperty getLinuxArm64Sysroot();
+
     @Optional @InputFile @PathSensitive(PathSensitivity.NONE)
     public abstract RegularFileProperty getWindowsCrt();
 
@@ -213,7 +218,8 @@ public abstract class NativeCompile extends DefaultTask implements ReportingTask
         args.addAll(List.of("-o", getWindows().get() ? outputName.substring(0, outputName.length() - 4) : outputName));
         var compiler = cross ? LinuxCross.configure(getGraalvmHome().get().getAsFile().toPath(), getTarget().get(),
                 getCrossAbi().get().getAsFile().toPath().getParent(),
-                getTemporaryDir().toPath().resolve(getTarget().get()), getWorkingDirectory().get().getAsFile(), args)
+                getTemporaryDir().toPath().resolve(getTarget().get()), getWorkingDirectory().get().getAsFile(), args,
+                getLinuxArm64Sysroot().getAsFile().map(File::toPath).getOrNull())
                 : tool.executable();
         var stdout = new NativeImageOutput(progress);
         var stderr = new NativeImageOutput(progress);
@@ -222,6 +228,7 @@ public abstract class NativeCompile extends DefaultTask implements ReportingTask
             exit = getProcesses().exec(process -> {
                 process.executable(compiler);
                 if (cross) {
+                    LinuxCross.prepareEnvironment(process.getEnvironment());
                     var privateHome = compiler.toPath().getParent().getParent().toString();
                     process.environment("JAVA_HOME", privateHome);
                     process.environment("GRAALVM_HOME", privateHome);

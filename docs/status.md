@@ -23,9 +23,10 @@ decisions.
   preparation and weaving. Each gets separate metadata, compiler files,
   logs and a staged distribution. [Verification](verification.md#multi-target-cross-compilation)
 - **Apple Silicon host.** The [JVM and native Mac builds of Counter](verification.md#apple-silicon-gradle-control)
-  passed offscreen after relocation on macOS 26.7.3. The first planned local
-  cross-build from this host targets [Linux ARM64](cross-compilation.md#adding-another-host).
-  The compiler adapter currently accepts Linux hosts only.
+  passed offscreen after relocation on macOS 26.7.3. The plugin now
+  [cross-compiles Linux ARM64 applications](verification.md#apple-silicon-to-linux-arm64)
+  with the Mac CE 25i6 compiler. A modular main, runtime probe and
+  Counter passed under QEMU. Physical Linux ARM64 checks remain open.
 - **Cross-compilation.** The [plan](cross-compilation.md) covers Linux
   x64, Linux ARM64, Windows x64 and macOS ARM64. The [nightly workflow](verification.md#nightly-ce-manifests)
   published all 36 manifests for nine CE releases to GHCR, including
@@ -80,9 +81,10 @@ decisions.
   the frame's logical pixels on scaled displays. The [cursor](verification.md#live-cursor-scaling)
   follows display scale changes without waiting for motion.
   [Verification](verification.md#scaled-pointer-input)
-- **Build verification.** [Hosted CI](TODO.md#answered) confirmed the
-  Windows Media cache, the shared Mac classifiers,
-  Nightly PIT and the Qodana fixes. The [release rehearsal](verification.md#hosted-follow-up)
+- **Build verification.** The [Snapshot and Qodana fixes](verification.md#snapshot-and-qodana-on-fb7fa602)
+  passed local checks. Media and Vector reuse source checkouts across
+  Meson upgrades. Hosted confirmation remains open.
+  The [release rehearsal](verification.md#hosted-follow-up)
   still needs to check the static archives and single application marker.
 - **Desktop performance.** Profile Text screen resizing and verify frame
   pacing across desktops. [Resize procedure](verification.md#compare-showcase-resize-traces)

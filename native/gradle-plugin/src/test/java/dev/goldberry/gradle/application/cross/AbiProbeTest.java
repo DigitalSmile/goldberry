@@ -198,6 +198,17 @@ class AbiProbeTest {
         }
 
         @Test
+        void rejectsMixedPlatformQueriesBeforeReadingTheAbi() throws IOException {
+            Files.createFile(queries.resolve("AMD64LibCHelperDirectives.c"));
+            Files.createFile(queries.resolve("WindowsDirectives.c"));
+            assertTrue(assertThrows(IOException.class, this::verify).getMessage().contains("linux-aarch64 CAP queries"));
+            var windows = assertThrows(IOException.class, () ->
+                    WindowsMeasurements.verify(output, queries, host, home, cache));
+            assertTrue(windows.getMessage().contains("windows-x64 CAP queries"));
+            assertFalse(Files.exists(cache));
+        }
+
+        @Test
         void x64RequiresItsOwnCpuQueriesAndRejectsAnArmOnlySet() throws IOException {
             assertThrows(IOException.class, () ->
                     LinuxMeasurements.verify(LinuxTarget.X64, output, queries, host, home, cache));

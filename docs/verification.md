@@ -18,6 +18,178 @@ notes. Keep reusable procedures here.
 
 ## Open verification
 
+### Snapshot and Qodana on fb7fa602
+
+2026-12-21, local `master` based on `5667ab56`, macOS ARM64, GraalVM CE
+25i6 and Gradle 9.9.3. Reviewed the failed jobs and public annotations
+on [Snapshot](https://github.com/DigitalSmile/goldberry/actions/runs/50765423558)
+and [Qodana](https://github.com/DigitalSmile/goldberry/actions/runs/50765423325).
+
+**Native caches.** Both Linux architectures restored dav1d and ThorVG
+build directories from Meson 1.12.1. Meson 1.13.0 refused them at setup.
+Reproduced both errors with the repository CMake projects, Ninja, dav1d
+1.5.5 and ThorVG 1.1.4. Replayed the [source cache](testing.md#media-and-vector-caches)
+in fresh build directories with Git transports disabled. CMake reused
+both clones, checked their pinned commits, reapplied the ThorVG patches
+and built and installed both static libraries with Meson 1.13.0.
+The three cache regression cases failed on the old workflows and passed
+after the fix. Ruby parsed both workflow files and the shared Mac action.
+
+**Inspections.** The report contained 105 new findings including five
+High ones. Reproduced the ignored lock, slow list lookups and suspicious
+collection call in an isolated IntelliJ IDEA 2026.3.2 project. The same
+inspection pass also flagged removal of host paths in the new Mac code.
+After the fixes a fresh index reported no findings for those inspections
+or resource ownership. The Qodana baseline and thresholds are unchanged.
+
+```sh
+./gradlew --offline -Pgoldberry.skipNative=true :native:gradle-plugin:check \
+    :native:gradle-plugin:validatePlugins :native:gradle-plugin:jar \
+    :native:gradle-plugin:javadoc :build-logic:test --rerun-tasks --continue
+```
+
+Passed 301 plugin tests, including 95 cross-compilation checks, and
+503 build-logic tests. Thirty-eight conditional plugin checks skipped.
+Plugin validation and Javadoc passed. Repeated the [module-path launch](#mac-to-linux-arm64-link-check)
+and [minimal Java cross-build](#apple-silicon-to-linux-arm64) with the
+revised plugin. The Showcase painted three CPU frames. The Linux guest
+printed `Hello from Goldberry on Linux aarch64` and exited zero.
+The executable matched its build report, SHA-256
+`25c068005ae50fdc7159d26dc6c9350608714f88225ec30fd0e35abd0445c680`.
+The Markdown and staged whitespace checks passed.
+
+**Open.** Confirm both manylinux architectures and the full Qodana scan
+on a fresh hosted run. This Mac has no Docker runtime for those images.
+
+### Apple Silicon to Linux ARM64
+
+2026-12-21, working tree based on `5667ab56`. Apple M1 Pro, macOS
+26.7.3 (25G342), SDK 26.5, Gradle 9.9.3, GraalVM Community Edition
+25.6.5.1+2.1 on both platforms and the [private C toolchain](#mac-to-linux-arm64-link-check).
+[Plan](cross-compilation.md#adding-another-host) ·
+[Guide](snapshot/goldberry-gradle-plugin.md#cross-compile-for-linux-arm64-on-apple-silicon) ·
+[ADR-0835](snapshot/adr/0835-the-mac-to-linux-link-check-is-independent-of-native-image.md)
+
+Verified the [Linux ARM64 JDK and ABI digests](#linux-arm64-cross-build).
+All eight generated C query fingerprints and 1,571 ordered rows matched.
+The first analysis exposed the Mac SCTP stubs and a cached Mac network
+interface. The adapter now stages the target SCTP implementation and
+uses Linux's default interface policy. The Mac driver also needed the
+glibc subdirectory containing the Linux replacement `libjvm.a`.
+The [builder test](../native/linux-cross/README.md#build-for-linux-arm64-on-apple-silicon)
+passed against the target modules. The patched host JVM still reported
+Mac OS X on AArch64 under `-Xverify:all`.
+
+Used the plugin JAR in separate projects with Sonatype 2026.4-SNAPSHOT
+dependencies, a modular main asserting the OS and CPU, and the
+[Counter fixture](../native/gradle-plugin/src/test/fixtures/counter/README.md).
+Both used `-Ob -J-Xmx5g --parallelism=6`. With the pinned candidate ZIP
+and cached target archive, ran
+
+```sh
+./gradlew --offline --configuration-cache goldberryCrossCompile \
+    -Pgoldberry.targets=linux-aarch64 -Pgoldberry.linuxArm64Sysroot="$SYSROOT" \
+    -Pgoldberry.crossCatalog="$ZIP" \
+    -Pgoldberry.crossCatalogSha256=ec8fa5cd8e1f09d3df8a28d09566dd272f52fbde5e60741958ad7a988d69b6bb
+```
+
+The dry run reused the configuration cache. Both Gradle results named
+`macos-aarch64` as host and `linux-aarch64` as target. The ELF checks
+found 64 KiB load alignment, `/lib/ld-linux-aarch64.so.1`, glibc through
+2.34, `libc.so.6`, `libz.so.1` and the loader. Each local test ZIP contains
+the staged distribution and `result.json`. Verified CRCs, executable bits
+and hashes against the build reports.
+
+Booted a diskless QEMU 8.2.1 TCG guest with two Cortex-A53 CPUs, a
+Linux 6.17.0-14-generic kernel from Ubuntu 24.04.4 ARM64, 4 KiB pages,
+glibc 2.39 and guest loopback only. Copied each executable into an
+initramfs with its runtime libraries, including libstdc++ for Counter.
+All three exited zero.
+
+| Program | Executable SHA-256 | Result |
+|---|---|---|
+| Gradle main | `38d87382f96e09aabb81e00ac30da73fe456bce5cac42da1dc23bf5b9c243664` | Printed `Hello from Goldberry on Linux aarch64` |
+| [Runtime probe](../native/linux-cross/probe/ArmProbe.java) built separately | `6835ce7970949922574265a6649b647cafd9573af41d5031760f4ca4ee4ad2f2` | Linux AArch64 FFM, epoll, symlink refusal, mapped atomic write, virtual-thread socket and qsort callback passed |
+| Gradle Counter | `63138c772599322e39637ddc1c51313e178c7c5c193d1ecbd8fe32f2fe91f101` | `hello --smoke` passed the CSS, increment and Reset checks |
+
+```sh
+./gradlew --offline -Pgoldberry.skipNative=true :native:gradle-plugin:check \
+    :native:gradle-plugin:validatePlugins :native:gradle-plugin:jar \
+    :native:gradle-plugin:javadoc :build-logic:test --continue
+python3 -B -m unittest discover -s native/macos-cross
+```
+
+Passed 299 plugin tests including 93 cross-compilation tests, 501
+build-logic tests, all 90 Mac builder tests, validation and Javadoc.
+Thirty-eight conditional plugin checks skipped, including four Linux-only
+cross checks. The TestKit case stopped before preparation or compilation
+when the Mac lacked a usable sysroot. Repeated the [Markdown and
+module-path checks](#mac-to-linux-arm64-link-check) with the updated
+builder. Both passed, with three CPU frames. `git diff --check` passed.
+
+**Open.** Compare on physical Linux ARM64 with a native build, including
+visible interaction, page sizes and network selection. The emulated runs
+do not qualify a signed catalog route.
+
+### Mac to Linux ARM64 link check
+
+2026-12-21, working tree based on `5667ab56`, Apple M1 Pro, macOS
+26.7.3, Apple Clang 21.0.0, LLVM 21.1.8, GraalVM CE 25.6.5.1+2.1
+and Gradle 9.9.3. [Plan](cross-compilation.md#adding-another-host) ·
+[ADR-0835](snapshot/adr/0835-the-mac-to-linux-link-check-is-independent-of-native-image.md) ·
+[Setup](../native/linux-cross/README.md#build-for-linux-arm64-on-apple-silicon)
+
+Used a private `ld.lld` and `llvm-readelf` from the conda-forge macOS
+ARM64 packages, checked against their archive digests. The Ubuntu
+24.04 ARM64 package index matched the SHA-256 in `noble/InRelease`.
+Verified all seven package digests and extracted their payloads without
+running package scripts. Both online and offline assembly worked.
+
+```sh
+native/linux-cross/prepare-arm64-sysroot.sh "$SYSROOT"
+native/linux-cross/test-arm64-sysroot.sh "$DEB_DIRECTORY"
+./gradlew --offline -Pgoldberry.skipNative=true :native:gradle-plugin:check \
+    :native:gradle-plugin:jar :native:gradle-plugin:validatePlugins \
+    :native:gradle-plugin:javadoc :build-logic:test --continue
+```
+
+The helper rejected a corrupt package and preserved an existing directory.
+The plugin passed 296 tests, including 90 cross-compilation tests.
+Thirty-eight conditional tests skipped, including four Linux-only cross
+checks. All 501 build-logic tests, plugin validation and Javadoc passed.
+In a standalone application using the new plugin JAR, ran
+
+```sh
+./gradlew --offline --configuration-cache goldberryCrossCheck \
+    -Pgoldberry.targets=linux-aarch64 -Pgoldberry.linuxArm64Sysroot="$SYSROOT"
+```
+
+The probe linked against glibc 2.39 and zlib 1.3 with GCC 13 startup
+objects. A separate copy linked with the same options had SHA-256
+`e47318c1134b22e4c3c763f602e3aed723341a58cc9d940e3a795acb098c5977`.
+`llvm-readelf -W -h -l -d -V probe` showed AArch64, entry `0x10740`,
+four 64 KiB-aligned load segments, `/lib/ld-linux-aarch64.so.1`,
+`libc.so.6`, `libz.so.1`, glibc through 2.34 and no embedded search path.
+
+With configuration-cache reuse, hiding `zlib.h` in a copy whose path
+contained a space failed the check. Restoring the header passed. Omitting
+the sysroot failed for Linux ARM64 and passed for the Mac target.
+`goldberryCrossCompile -Pgoldberry.targets=linux-aarch64 --dry-run`
+still rejected the Mac host as expected.
+
+From the toolkit checkout, the Markdown check, `git diff --check` and
+the three-frame module-path launch passed. SDL's dummy driver used
+the CPU renderer.
+
+```sh
+./gradlew --offline -Pgoldberry.skipNative=true checkMarkdown :example:run \
+    -Pgoldberry.example.frames=3 -Dgoldberry.backend.videoDriver=dummy \
+    -Dgoldberry.native.library="$PWD/native/libgoldberry/build/native/macos-aarch64/install/lib/libgoldberry.dylib"
+```
+
+**Follow-up.** The same C probe printed `1.3` and exited zero under
+the [Linux ARM64 guest](#apple-silicon-to-linux-arm64).
+
 ### Apple Silicon Gradle control
 
 2026-12-21, `fb7fa602`, Apple M1 Pro, macOS 26.7.3 (25G342), Apple

@@ -8,6 +8,7 @@ import java.lang.classfile.CodeModel;
 import java.lang.classfile.MethodModel;
 import java.lang.classfile.MethodTransform;
 import java.lang.classfile.instruction.ConstantInstruction;
+import java.lang.classfile.instruction.InvokeInstruction;
 import java.lang.constant.ClassDesc;
 import java.lang.constant.MethodTypeDesc;
 import java.nio.file.Files;
@@ -19,6 +20,40 @@ import java.util.jar.JarFile;
 /// Patches the private Native Image builder shared by the Unix cross-builds.
 final class UnixBuilder {
     private static final Path BUILDER = Path.of(System.getProperty("java.home"), "lib/svm/builder");
+
+    static void objectFormat(Path out, String name) throws IOException {
+        var format = ClassDesc.of("com.oracle.objectfile.ObjectFile$Format");
+        replace(out, "objectfile", "com.oracle.objectfile.ObjectFile", "getNativeFormat", format,
+                code -> code.getstatic(format, name, format).areturn());
+    }
+
+    // javac uses the host's concrete file system provider in three callers. Both implementations
+    // must fit the same descriptors so the image can substitute its own factory.
+    static void generalizeProvider(Path out, String hostProvider) throws IOException {
+        var cf = ClassFile.of();
+        var provider = ClassDesc.of("sun.nio.fs.UnixFileSystemProvider");
+        var rewrite = ClassTransform.transformingMethodBodies((code, element) -> {
+            if (element instanceof InvokeInstruction call && call.name().equalsString("instance")
+                    && call.owner().asInternalName().equals("sun/nio/fs/DefaultFileSystemProvider")) {
+                code.invokestatic(call.owner().asSymbol(), "instance", MethodTypeDesc.of(provider));
+            } else if (element instanceof InvokeInstruction call && call.name().equalsString("getFileTypeDetector")
+                    && call.owner().asInternalName().equals(hostProvider)) {
+                code.invokevirtual(provider, "getFileTypeDetector", call.typeSymbol());
+            } else {
+                code.with(element);
+            }
+        });
+        for (var name : List.of("java/nio/file/FileSystems$DefaultFileSystemHolder",
+                "sun/nio/ch/UnixDomainSockets", "sun/nio/fs/DefaultFileTypeDetector")) {
+            var entry = name + ".class";
+            try (var input = Object.class.getResourceAsStream("/" + entry)) {
+                if (input == null) throw new IOException("Missing host class " + name);
+                var file = out.resolve(entry);
+                Files.createDirectories(file.getParent());
+                Files.write(file, cf.transformClass(cf.parse(input.readAllBytes()), rewrite));
+            }
+        }
+    }
 
     static void foreignAbi(Path out, String abiName) throws IOException {
         var abi = ClassDesc.of("com.oracle.svm.core.foreign.ABIs").nested(abiName);
