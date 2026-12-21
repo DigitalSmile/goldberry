@@ -5,7 +5,7 @@ capabilities and [Verification](verification.md) for outstanding checks.
 
 ## Downstream gaps
 
-- **Cross-compilation.** Confirm the new Mac measurement includes
+- **Cross-compilation.** Confirm the new hosted Mac measurement includes
   `lib/libnet.dylib`, then verify [a fully cached run](verification.md#nightly-ce-manifests)
   leaves both registry tags unchanged. Qualify each foreign direction
   against a native control. Collect complete reports on real runners,
@@ -22,7 +22,11 @@ capabilities and [Verification](verification.md) for outstanding checks.
   page size, glibc, CPU and visible actions. Run the [reverse build](verification.md#linux-x64-cross-build)
   on the same ARM64 machine and compare its output with a native x64 build.
   [Plan](cross-compilation.md#linux-arm64)
-- **Apple Silicon counter.** Complete [version coverage](verification.md#apple-silicon-launch-retry)
+- **Apple Silicon host.** Link a Linux ARM64 probe with glibc and zlib,
+  then adapt the Linux builder for a Darwin host. [Mac preflight](verification.md#apple-silicon-gradle-control)
+- **Apple Silicon counter.** Compare the [multi-target Mac Counter](verification.md#multi-target-cross-compilation)
+  with the [local control](verification.md#apple-silicon-gradle-control).
+  Complete [version coverage](verification.md#apple-silicon-launch-retry)
   on macOS 14 and a current release. Record the OS version and visible **Reset**
   behavior. Check the JVM bundle and relocation of the separate
   shared-image bundle. Continue auditing
@@ -130,6 +134,8 @@ integration is on hold.
 
 ## Answered
 
+- **Local Mac measurement.** The CE 25i6 [Gradle export](verification.md#apple-silicon-gradle-control)
+  verified all 26 JDK inputs, including `lib/libnet.dylib`. Hosted refresh remains open.
 - **Multi-target cross-compilation.** Select several local compiler
   targets with `goldberry.targets` and keep their outputs separate.
   [Verification](verification.md#multi-target-cross-compilation)

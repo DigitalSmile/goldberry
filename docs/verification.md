@@ -18,6 +18,96 @@ notes. Keep reusable procedures here.
 
 ## Open verification
 
+### Apple Silicon Gradle control
+
+2026-12-21, `fb7fa602`, Apple M1 Pro, macOS 26.7.3 (25G342), Apple
+Clang 21.0.0, SDK 26.5 and Gradle 9.9.3. [Host plan](cross-compilation.md#adding-another-host)
+
+With Corretto 25.0.5.1 and a private Gradle cache, ran
+
+```sh
+./gradlew -Pgoldberry.skipNative=true :native:gradle-plugin:test \
+    --tests 'dev.goldberry.gradle.application.cross.*'
+```
+
+Passed 84 tests. Four Linux-only checks skipped. The first offline run
+lacked `native-gradle-plugin:1.1.21`. The online run resolved it.
+Staged 2026.4-SNAPSHOT in a temporary Maven repository with the
+`macos-aarch64` classifier built from the installed desktop and WebView
+libraries. In a separate [Counter](../native/gradle-plugin/src/test/fixtures/counter/README.md)
+project, ran
+
+```sh
+./gradlew --offline -Pgoldberry.version=2026.4-SNAPSHOT -Pgoldberry.repository="$repo" \
+    run --args=--smoke test
+./gradlew --offline -Pgoldberry.version=2026.4-SNAPSHOT -Pgoldberry.repository="$repo" \
+    distZip -Pgoldberry.targets=macos-aarch64
+./gradlew --offline -Pgoldberry.version=2026.4-SNAPSHOT -Pgoldberry.repository="$repo" \
+    goldberryCrossCompile -Pgoldberry.targets=linux-aarch64 --dry-run
+```
+
+The JVM smoke check and JUnit test passed. The Mac-built ZIP passed
+CRC inspection. Its launcher includes `-XstartOnFirstThread` and passed
+`hello/bin/hello --smoke` after extraction into a path containing a space
+and Cyrillic letters. This exercised the stylesheet, increment and Reset
+offscreen. The [Linux-built JVM ZIP](#single-host-build-matrix) still needs a Mac run.
+
+The dry run rejected `macos-aarch64 → linux-aarch64` during task selection
+as expected. Apple Clang produced an AArch64 ELF object with
+`xcrun clang --target=aarch64-linux-gnu -c target.c -o target.o` for an
+empty main. A C probe including `stdio.h` lacked Linux headers and
+`-fuse-ld=lld` found no linker. The Mac ARM64 probe compiled, linked,
+passed `codesign --verify --strict` and ran.
+
+**Mac ABI.** Verified the [CE 25i6 archive](cross-compilation.md#counter-reference-inputs)
+against its pinned digest. Set `JAVA_HOME` and `GRAALVM_HOME` to the
+extracted `Contents/Home` and supplied the four matching archive URLs
+and digests from the [nightly catalog](#nightly-ce-manifests) as
+`GOLDBERRY_CE_RELEASE`. From the toolkit checkout, ran
+
+```sh
+./gradlew --offline -Pgoldberry.skipNative=true :native:gradle-plugin:crossManifest \
+    -Pgoldberry.targets=macos-aarch64
+```
+
+The 14,097-byte ABI ZIP has SHA-256
+`605e6859ce9eabbfae3f6e8290e30ab0e636d3232e2bb975bc3647bbf70b6f76`.
+Verified all 26 `TARGET.sha256` rows against the extracted JDK. Compared
+with the hosted macOS 15.8.3 measurement, the only change was the new
+`lib/libnet.dylib` entry. Its digest matched the plugin's compatibility
+pin. All eight CAP files and query fingerprints matched byte for byte.
+The new measurement remains local.
+
+**Native reference.** In the Counter project with CE 25i6, set
+`nativeImageArgs` to `['-Ob', '-J-Xmx5g', '--parallelism=6']` and used
+the downloaded nightly ZIP and its digest for input preparation.
+
+```sh
+./gradlew --offline -Pgoldberry.version=2026.4-SNAPSHOT -Pgoldberry.repository="$repo" \
+    nativeRun --args=--smoke nativeDistribution
+./gradlew --offline -Pgoldberry.version=2026.4-SNAPSHOT -Pgoldberry.repository="$repo" \
+    goldberryCrossCheck goldberryCrossPrepare -Pgoldberry.targets=macos-aarch64 \
+    -Pgoldberry.crossCatalog="$zip" -Pgoldberry.crossCatalogSha256="$pin"
+```
+
+Both passed. Preparation selected the hosted CE 25i6 ABI. The Mac-built
+ARM64 executable had SHA-256
+`3ca5af7ca80d4ef6b740582deb57f92738f0aead5e501183044dfbcb09f6bffe`.
+The staged and relocated copies matched. The relocated copy passed
+`codesign --verify --strict` and `hello --smoke` from outside its directory.
+`otool -L` listed libSystem, Foundation, libz, CoreFoundation and libobjc.
+`xcrun vtool -show-build` reported a minimum of macOS 26.0 for both
+embedded libraries and the executable. For a macOS 14 control, rebuild
+all three with `MACOSX_DEPLOYMENT_TARGET=14.0` as in the Mac workflow.
+
+The repository checks `./gradlew --offline -Pgoldberry.skipNative=true checkMarkdown`
+and `git diff --check` passed.
+
+**Open.** The [Linux-built Mac Counter](#multi-target-cross-compilation)
+was unavailable on this host. Verify its executable hash and signature, relocate
+the distribution and run `hello --smoke`. Check **Press me** and **Reset**
+in a visible window against the Mac control. Repeat on macOS 14.
+
 ### Multi-target cross-compilation
 
 2026-12-21, Linux x64, working tree based on `813e5417`, Gradle 9.9.3,
@@ -419,6 +509,15 @@ ABI payloads under `<tag>-<target>/` in a temporary directory. Ran
 Both outputs matched the 461,247-byte ZIP byte for byte. The loopback
 publisher test recorded zero additional writes on the second upload.
 This replay did not use the hosted cache or write to GHCR.
+
+**Apple Silicon readback, 2026-12-21.** At `fb7fa602`, used the plugin's
+anonymous GHCR reader to resolve `nightly`, fetch the corresponding
+digest tag and validate all 36 manifests. The 461,248-byte ZIP had SHA-256
+`341657d48879be96922a0c2f47f27c4b3606aee64837f469ab1e61cece0f6c24`.
+All nine Mac ABI archives still omitted `lib/libnet.dylib` from
+`TARGET.sha256`. Six came from `a9dfabfc` and three from `f5d0b96d`.
+The CE 25i6 archive contained 25 fingerprints. Compare with the
+[Mac control](#apple-silicon-gradle-control).
 
 **Open.** The Mac cache key now includes the target file list. On the
 first run after this change expect fresh Mac measurements that include

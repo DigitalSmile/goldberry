@@ -77,6 +77,11 @@ compiler and use the destination JDK as data.
 | Windows x64 | Linux x64 | Linux JDK providers and ELF output while the builder still uses Windows paths, processes and DLLs. Test drive letters, spaces and command length. |
 | macOS ARM64 | Linux ARM64 | Replace Darwin providers, Mach-O output and Apple calling conventions with Linux equivalents on the same CPU. Check that no Mac SDK paths reach the ELF link. |
 
+On the [M1 Pro](verification.md#apple-silicon-gradle-control), Apple Clang
+can emit AArch64 ELF objects. First link a C probe against a Linux ARM64
+sysroot with glibc and zlib. Check the interpreter and dependencies before
+adding the Mac host to the Linux ARM64 compiler adapter.
+
 For a later Windows → macOS build, for example, repeat the Mach-O link
 and Apple Silicon smoke tests using the actual Windows-built object.
 The Linux result establishes a reference for comparison.
@@ -614,17 +619,17 @@ records the OS version and tests socket I/O and Reset.
 
 ### Build routes for Apple Silicon
 
-Use the [prototype scripts](../native/macos-cross/README.md#generate-the-object)
-to try either cross-build today. The existing Gradle command
+From Linux x64, use [`goldberryCrossCompile`](snapshot/goldberry-gradle-plugin.md#cross-compile-for-macos-arm64)
+for the local LLVM link or the [prototype scripts](../native/macos-cross/README.md#generate-the-object)
+to compare both linkers. The Gradle command
 `./gradlew goldberryBuildTargets -Pgoldberry.targets=macos-aarch64`
-selects a configured hosted build from Linux. The [local task](#gradle-build-flow)
-currently rejects this direction.
+selects a configured hosted build from Linux.
 
 | Route | Where Native Image runs | Where linking and testing happen |
 |---|---|---|
 | Local native build on Apple Silicon | Developer's Mac with `nativeCompile` | Same Mac |
 | Hosted build from Linux | Configured Mac runner checks out the requested commit and compiles the app | Same runner |
-| Proposed cross-build with LLVM | Private Linux builder uses the matching Mac JDK as data | Linux links and ad hoc signs. A Mac verifies and tests a copy. |
+| Local cross-build with LLVM | Private Linux x64 builder uses the matching Mac JDK as data | Linux links and ad hoc signs. A Mac verifies and tests a copy. |
 | Alternative split build | Same Linux builder | An explicitly selected Mac receives the object, links with Apple Clang and tests it. |
 
 The cross-build can reduce work on the Mac by moving analysis, code

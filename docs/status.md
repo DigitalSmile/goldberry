@@ -22,6 +22,10 @@ decisions.
   can build all four desktop executables. Targets share catalog
   preparation and weaving. Each gets separate metadata, compiler files,
   logs and a staged distribution. [Verification](verification.md#multi-target-cross-compilation)
+- **Apple Silicon host.** The [JVM and native Mac builds of Counter](verification.md#apple-silicon-gradle-control)
+  passed offscreen after relocation on macOS 26.7.3. The first planned local
+  cross-build from this host targets [Linux ARM64](cross-compilation.md#adding-another-host).
+  The compiler adapter currently accepts Linux hosts only.
 - **Cross-compilation.** The [plan](cross-compilation.md) covers Linux
   x64, Linux ARM64, Windows x64 and macOS ARM64. The [nightly workflow](verification.md#nightly-ce-manifests)
   published all 36 manifests for nine CE releases to GHCR, including
