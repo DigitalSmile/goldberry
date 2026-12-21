@@ -24,7 +24,6 @@ import org.gradle.api.tasks.InputFile;
 import org.gradle.api.tasks.OutputFile;
 import org.gradle.api.tasks.PathSensitive;
 import org.gradle.api.tasks.PathSensitivity;
-import org.gradle.api.tasks.TaskAction;
 import org.gradle.api.tasks.TaskProvider;
 import org.gradle.work.DisableCachingByDefault;
 
@@ -54,8 +53,8 @@ public abstract class CrossCompile extends NativeDistribution {
     @OutputFile
     public abstract RegularFileProperty getResult();
 
-    /// Validates the complete requested direction without resolving any application dependencies.
-    public static Provider<String> target(Project project, Provider<String> host, Provider<List<String>> targets,
+    /// Validates every requested direction without resolving application dependencies.
+    public static Provider<List<HostTarget>> targets(Project project, Provider<String> host, Provider<List<String>> targets,
             GoldberryWeaveExtension extension) {
         var libraries = extension.getNativeLibraries();
         var directory = project.getLayout().getProjectDirectory();
@@ -65,31 +64,62 @@ public abstract class CrossCompile extends NativeDistribution {
                 MAC, libraries.plan(HostTarget.MACOS_AARCH64, directory));
         var linkage = extension.getNativeLinkage();
         return host.zip(targets, (local, selected) -> {
-            var target = selectTarget(local, selected);
-            if (!local.equals(target) && (!"embedded".equals(linkage.get())
-                    || !plans.get(local).get().libraries().isEmpty() || !plans.get(target).get().libraries().isEmpty())) {
-                throw new GradleException(local + " → " + target + " cross-compilation requires embedded linkage and no "
-                        + "application nativeLibraries.");
+            var destinations = selectTargets(local, selected);
+            for (var platform : destinations) {
+                var target = platform.classifier();
+                if (!local.equals(target) && (!"embedded".equals(linkage.get())
+                        || !plans.get(local).get().libraries().isEmpty() || !plans.get(target).get().libraries().isEmpty())) {
+                    throw new GradleException(local + " → " + target + " cross-compilation requires embedded linkage and no "
+                            + "application nativeLibraries.");
+                }
             }
-            return target;
+            return destinations;
         });
     }
 
-    /// Keeps the checked compiler and its output independent of ordinary host builds.
-    public static void register(Project project, Provider<String> target, Provider<Boolean> foreign,
-            Action<NativeCompile> image,
-            BiConsumer<NativeDistribution, TaskProvider<NativeCompile>> stageImage) {
+    /// Resolve the target list when Gradle constructs the task graph, after the application DSL.
+    public static void register(Project project, Provider<List<HostTarget>> selected) {
         var tasks = project.getTasks();
         var check = tasks.named("goldberryCrossCheck", CrossInputs.class);
         var prepare = tasks.named("goldberryCrossPrepare", CrossInputs.class);
         prepare.configure(task -> task.mustRunAfter(check));
+        for (var name : List.of("compileJava", "processResources", "goldberryNativeApplicationJar",
+                "goldberryStageNativeResources", "goldberryStageNativeLibraries", "goldberryResolveHostLibraries")) {
+            tasks.named(name).configure(task -> task.mustRunAfter(prepare, check));
+        }
+        for (var name : List.of("goldberryCrossResourceMetadata", "goldberryCrossNativeImage", "goldberryCrossCompile")) {
+            tasks.register(name, task -> {
+                if (name.equals("goldberryCrossCompile")) {
+                    task.setGroup("distribution");
+                    task.setDescription("Builds the selected executables with verified GraalVM CE inputs.");
+                }
+                task.dependsOn((Callable<?>) () -> selected.get().stream().map(id -> name + id.taskSuffix()).toList());
+            });
+        }
+    }
+
+    /// Each target owns a private compiler, executable and distribution.
+    public static void registerTarget(Project project, HostTarget platform, Provider<List<HostTarget>> selected,
+            Provider<Boolean> foreign, Action<NativeCompile> image,
+            BiConsumer<NativeDistribution, TaskProvider<NativeCompile>> stageImage) {
+        var tasks = project.getTasks();
+        var prepare = tasks.named("goldberryCrossPrepare", CrossInputs.class);
+        var target = platform.classifier();
         var root = prepare.flatMap(task -> task.getDestination().dir(target));
         var manifest = root.map(dir -> dir.file("manifest.json"));
-        var compile = tasks.register("goldberryCrossNativeImage", NativeCompile.class, task -> {
-            task.dependsOn(prepare);
-            task.dependsOn((Callable<?>) () -> WINDOWS.equals(target.get()) ? check : List.of());
-            task.getWindowsCrt().set(target.flatMap(id -> WINDOWS.equals(id) ? check.flatMap(CrossInputs::getWindowsCrt) : null));
-            task.getWindowsSdk().set(target.flatMap(id -> WINDOWS.equals(id) ? check.flatMap(CrossInputs::getWindowsSdk) : null));
+        var compile = tasks.register("goldberryCrossNativeImage" + platform.taskSuffix(), NativeCompile.class, task -> {
+            task.dependsOn((Callable<?>) () -> {
+                if (!selected.get().contains(platform)) {
+                    throw new GradleException("Include " + target + " in -Pgoldberry.targets to build this target.");
+                }
+                return prepare;
+            });
+            if (platform == HostTarget.WINDOWS_X64) {
+                var check = tasks.named("goldberryCrossCheck", CrossInputs.class);
+                task.dependsOn(check);
+                task.getWindowsCrt().set(check.flatMap(CrossInputs::getWindowsCrt));
+                task.getWindowsSdk().set(check.flatMap(CrossInputs::getWindowsSdk));
+            }
             image.execute(task);
             task.getTarget().set(target);
             task.getTarget().disallowChanges();
@@ -103,13 +133,7 @@ public abstract class CrossCompile extends NativeDistribution {
             task.getInputs().property("adapter", SignedCatalog.ADAPTER);
             task.getInputs().file(manifest).withPathSensitivity(PathSensitivity.NONE);
         });
-        for (var name : List.of("compileJava", "processResources", "goldberryNativeApplicationJar",
-                "goldberryStageNativeResources", "goldberryStageNativeLibraries", "goldberryResolveHostLibraries")) {
-            tasks.named(name).configure(task -> task.mustRunAfter(prepare, check));
-        }
-        tasks.register("goldberryCrossCompile", CrossCompile.class, task -> {
-            task.setGroup("distribution");
-            task.setDescription("Builds one local or cross-compiled executable with verified GraalVM CE inputs.");
+        tasks.register("goldberryCrossCompile" + platform.taskSuffix(), CrossCompile.class, task -> {
             stageImage.accept(task, compile);
             task.getTarget().set(target);
             task.getTarget().disallowChanges();
@@ -123,19 +147,19 @@ public abstract class CrossCompile extends NativeDistribution {
         });
     }
 
-    static String selectTarget(String host, List<String> targets) {
+    static List<HostTarget> selectTargets(String host, List<String> targets) {
         var supported = switch (host) {
             case X64 -> List.of(X64, ARM, WINDOWS, MAC);
             case ARM -> List.of(X64);
             default -> List.<String>of();
         };
-        if (targets.size() != 1 || !supported.contains(targets.get(0))) {
+        if (targets.isEmpty() || !supported.containsAll(targets)) {
             throw new GradleException("No local compiler adapter for " + host + " → " + targets
-                    + ". On Linux x64 select one of linux-x64, linux-aarch64, windows-x64 or macos-aarch64."
+                    + ". Linux x64 supports linux-x64, linux-aarch64, windows-x64 and macos-aarch64."
                     + " On Linux ARM64 select linux-x64."
                     + " Use goldberryCrossPrepare for other inputs.");
         }
-        return targets.get(0);
+        return HostTarget.parseTargets(targets);
     }
 
     /// Checks the JDK 25 view of the embedded classifier jars before launching the foreign builder.
@@ -172,8 +196,7 @@ public abstract class CrossCompile extends NativeDistribution {
     }
 
     @Override
-    @TaskAction
-    public void stage() throws IOException {
+    protected void stageDistribution() throws IOException {
         var output = getResult().get().getAsFile().toPath();
         Files.deleteIfExists(output);
         var executable = getExecutable().get().getAsFile().toPath();
@@ -183,7 +206,7 @@ public abstract class CrossCompile extends NativeDistribution {
         if (getForeign().get() && target.startsWith("linux-")) {
             result.putAll(LinuxElf.inspect(target, executable, getTemporaryDir().toPath()));
         }
-        super.stage();
+        super.stageDistribution();
         var linked = getDistribution().get().getAsFile().toPath().resolve(executable.getFileName());
         var prepared = Toolchain.json(Files.readAllBytes(getPreparedInputs().get().getAsFile().toPath()));
         for (var name : List.of("host", "target", "release", "catalogSha256", "abiSha256")) {

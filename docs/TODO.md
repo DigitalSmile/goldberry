@@ -130,6 +130,9 @@ integration is on hold.
 
 ## Answered
 
+- **Multi-target cross-compilation.** Select several local compiler
+  targets with `goldberry.targets` and keep their outputs separate.
+  [Verification](verification.md#multi-target-cross-compilation)
 - **Signed updates.** Added automatic report selection, verified
   promotion and a daily consumer refresh with offline replay.
   [Verification](verification.md#signed-catalog-updates)

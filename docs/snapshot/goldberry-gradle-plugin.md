@@ -349,8 +349,8 @@ An offline miss names the cache entry to populate.
 Read `manifest.json`, `abi.zip` and the selected release tag and local JDK or archive path in
 `inputs.json` under `build/goldberry/cross/<target>/`.
 Preparation ends before compiling or uploading an application.
-For a foreign executable select one experimental target per invocation
-of `goldberryCrossCompile` or use a [configured runner](#configure-hosted-builds).
+For foreign executables, select [one or more destinations](#build-several-targets-together)
+with `goldberryCrossCompile` or use a [configured runner](#configure-hosted-builds).
 
 ### Verify a signed catalog
 
@@ -406,6 +406,52 @@ a warning. A missing tag, rejected credentials, bad signature, changed
 payload or rollback stops the build. A newer explicit pin supersedes
 the cached decision. Refresh online before following `stable` again.
 
+### Build several targets together
+
+On Linux x64, `goldberryCrossCompile` accepts any combination of the four
+desktop targets. For example, to build all three foreign executables
+with the same GraalVM CE 25i6 installation, set up the
+[Linux ARM64 compiler](#cross-compile-for-linux-arm64), [Windows import libraries](#cross-compile-for-windows-x64)
+and [Apple Silicon tools](#cross-compile-for-macos-arm64), then run
+
+```sh
+./gradlew goldberryCrossCompile --continue \
+    -Pgoldberry.targets=linux-aarch64,windows-x64,macos-aarch64 \
+    -Pgoldberry.crossCatalogSha256="$CATALOG_SHA256" \
+    -Pgoldberry.windowsCrt="$CRT" -Pgoldberry.windowsSdk="$SDK"
+```
+
+Add `linux-x64` to include a local control. Omit the Windows properties
+when Windows is absent. The command-line list overrides `goldberry.targets`
+in the build script. Repeated IDs select one build. On a Linux ARM64
+host the only cross target is Linux x64.
+
+The plugin checks the selected tools and prepares one catalog snapshot.
+All targets share the woven application and its resources. Each compiler
+gets its own native libraries, reachability metadata and working directory.
+Use embedded linkage without application-supplied `nativeLibraries`
+whenever the list includes a foreign target.
+
+The task names `goldberryCrossResourceMetadata`, `goldberryCrossNativeImage`
+and `goldberryCrossCompile` now group the selected tasks. If a build script
+reads a typed task output, append the target suffix `LinuxX64`,
+`LinuxAarch64`, `WindowsX64` or `MacosAarch64`. For example, the
+Windows distribution task is `goldberryCrossCompileWindowsX64`.
+Include that target in `goldberry.targets` even when invoking it directly.
+
+Gradle can run multiple Native Image processes at once. Use
+`--max-workers=1` to run them serially on a memory-constrained builder.
+With `--continue`, Gradle can finish independent targets after a compiler
+or linker failure. The build still fails and a failed shared prerequisite
+blocks every task that needs it.
+
+For each successful target, move its entire
+`build/goldberry/cross/<target>/distribution/` directory to the destination.
+The adjacent `result.json` identifies the selected catalog, platform
+manifest, ABI and executable by SHA-256. Check the current build's
+target logs for failures. Other targets' files can remain from earlier
+builds. A successful link still needs a run on the destination.
+
 ### Build the Linux x64 control
 
 On a Linux x64 machine with the Goldberry plugin owning the native tasks,
@@ -422,7 +468,7 @@ and native libraries. Move the entire `build/goldberry/cross/linux-x64/distribut
 directory together. The adjacent `result.json` records the catalog,
 manifest and executable digests. A `linked` result means the executable
 passed the target format checks. Run your application tests separately.
-Select one target per invocation. For a native ARM64 control on Linux
+For a native ARM64 control on Linux
 ARM64 use `nativeCompile`.
 The task never sends the application to a remote builder.
 

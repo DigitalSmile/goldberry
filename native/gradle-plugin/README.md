@@ -32,9 +32,24 @@ target glibc and zlib.
 Linux x64 can also build [Windows x64](../../docs/snapshot/goldberry-gradle-plugin.md#cross-compile-for-windows-x64)
 with `lld-link` and local Microsoft CRT and SDK archives, or
 [macOS ARM64](../../docs/snapshot/goldberry-gradle-plugin.md#cross-compile-for-macos-arm64)
-with Python 3.10+ and `ld64.lld`. Select a single target per invocation.
-These CE 25i6 experiments use embedded linkage and stage the executable
-under `build/goldberry/cross/<target>/distribution/`. Test it on the target.
+with Python 3.10+ and `ld64.lld`. These CE 25i6 experiments use
+embedded linkage.
+
+### Build several targets on Linux x64
+
+After [setting up each target](../../docs/snapshot/goldberry-gradle-plugin.md#build-several-targets-together),
+pass a comma-separated list. The plugin prepares one catalog and weaves
+the application once.
+
+```sh
+./gradlew goldberryCrossCompile --continue \
+    -Pgoldberry.targets=linux-x64,linux-aarch64,windows-x64,macos-aarch64 \
+    -Pgoldberry.crossCatalogSha256="$CATALOG_SHA256" \
+    -Pgoldberry.windowsCrt="$CRT" -Pgoldberry.windowsSdk="$SDK"
+```
+
+Each successful target has its own `build/goldberry/cross/<target>/distribution/`
+and adjacent `result.json`. Test each distribution on its destination.
 
 ## Start with the counter
 

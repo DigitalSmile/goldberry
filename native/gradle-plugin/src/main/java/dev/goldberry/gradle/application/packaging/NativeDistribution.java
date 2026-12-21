@@ -60,23 +60,29 @@ public abstract class NativeDistribution extends DefaultTask implements Reportin
     public void stage() throws IOException {
         var target = getTarget().get();
         try (var progress = start(target, BuildProgress.Step.DISTRIBUTE)) {
-            var output = getDistribution().get().getAsFile().toPath();
-            ArchiveFiles.removeOutput(output);
-            var executable = getExecutable().get().getAsFile().toPath();
-            if (!Files.isRegularFile(executable, LinkOption.NOFOLLOW_LINKS) || Files.size(executable) == 0
-                    || (!target.equals("windows-x64") && !Files.isExecutable(executable))) {
-                throw new IOException("Expected a runnable host executable at " + executable);
-            }
-            ArchiveFiles.publish(output, (temporary, result) -> {
-                Files.copy(executable, result.resolve(executable.getFileName()));
-                copy(getLibraries(), result.resolve("goldberry-libs"));
-                copy(getResources(), result.resolve("resources"));
-                copy(getNotices(), result.resolve("notices"));
-                copy(getApplicationLibraries(), result);
-                return executable.getFileName().toString();
-            });
+            stageDistribution();
             progress.success();
         }
+    }
+
+    /// Copies the executable and selected runtime files before reporting a successful distribution.
+    protected void stageDistribution() throws IOException {
+        var target = getTarget().get();
+        var output = getDistribution().get().getAsFile().toPath();
+        ArchiveFiles.removeOutput(output);
+        var executable = getExecutable().get().getAsFile().toPath();
+        if (!Files.isRegularFile(executable, LinkOption.NOFOLLOW_LINKS) || Files.size(executable) == 0
+                || (!target.equals("windows-x64") && !Files.isExecutable(executable))) {
+            throw new IOException("Expected a runnable host executable at " + executable);
+        }
+        ArchiveFiles.publish(output, (temporary, result) -> {
+            Files.copy(executable, result.resolve(executable.getFileName()));
+            copy(getLibraries(), result.resolve("goldberry-libs"));
+            copy(getResources(), result.resolve("resources"));
+            copy(getNotices(), result.resolve("notices"));
+            copy(getApplicationLibraries(), result);
+            return executable.getFileName().toString();
+        });
     }
 
     private static void copy(DirectoryProperty source, Path destination) throws IOException {

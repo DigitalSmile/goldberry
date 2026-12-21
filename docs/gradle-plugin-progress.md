@@ -9,6 +9,13 @@ for local rehearsals and CI investigations through `30d2dcda`.
 
 ## Application tooling
 
+### 2026-12-21 · Multi-target cross-compilation
+
+- [x] Select all requested cross tasks after the DSL is configured,
+  share preparation and weaving, and isolate target metadata, compilers,
+  outputs and progress. [ADR-0834](snapshot/adr/0834-cross-compilation-shares-inputs-and-isolates-targets.md) ·
+  [Verification](verification.md#multi-target-cross-compilation)
+
 ### 2026-12-21 · Signed catalog updates
 
 - [x] Merge passing reports, protect withdrawals and promote verified

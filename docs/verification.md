@@ -18,6 +18,69 @@ notes. Keep reusable procedures here.
 
 ## Open verification
 
+### Multi-target cross-compilation
+
+2026-12-21, Linux x64, working tree based on `813e5417`, Gradle 9.9.3,
+GraalVM CE 25.6.5.1+2.1 and LLD 21.1.8.
+[Plan](cross-compilation.md#gradle-build-flow) ·
+[ADR-0834](snapshot/adr/0834-cross-compilation-shares-inputs-and-isolates-targets.md) ·
+[Guide](snapshot/goldberry-gradle-plugin.md#build-several-targets-together)
+
+Used a separate [Counter](../native/gradle-plugin/src/test/fixtures/counter/README.md)
+with the plugin JAR on its buildscript classpath, 2026.4-SNAPSHOT
+dependencies from a local Maven repository, the [ARM64 cross compiler](#linux-arm64-cross-build),
+both LLVM linker drivers and the [Windows import archives](#gradle-windows-and-macos-cross-builds).
+The four compilers used `-Ob -J-Xmx5g --parallelism=6` each.
+
+```sh
+./gradlew --offline --configuration-cache --max-workers=4 goldberryCrossCompile --continue \
+    -Pgoldberry.targets=linux-x64,linux-aarch64,windows-x64,macos-aarch64 \
+    -Pgoldberry.crossCatalogSha256=ec8fa5cd8e1f09d3df8a28d09566dd272f52fbde5e60741958ad7a988d69b6bb \
+    -Pgoldberry.windowsCrt="$CRT" -Pgoldberry.windowsSdk="$SDK"
+```
+
+The task graph ran one tool check, preparation and application weave.
+All four `inputs.json` files contained the same catalog digest. Compared
+each ABI archive with its recorded SHA-256. Each target's generated
+metadata included the KDL, CSS and only its own core and WebView libraries.
+A dry run of the same task graph reused the configuration cache.
+
+All four builds linked and staged. Verified the executable formats,
+manifest and executable hashes, and the target assignment of every
+metadata, compile and distribution event. The four test ZIPs contain
+only the corresponding `distribution/` and `result.json`. ZIP integrity
+checks passed.
+
+| Target | Executable SHA-256 | Check |
+|---|---|---|
+| Linux x64 | `71027b71dc521bc39b03aafdf01680e903cf902962bf803cd5ff05253abdb3f0` | Native `hello --smoke` passed |
+| Linux ARM64 | `f649f72aca4ba7613c594d25e4ef3a977d2e716fe9cfec42eb6fd1e8e6340d49` | `qemu-aarch64 -cpu cortex-a53 -L "$sysroot" hello --smoke` passed |
+| Windows x64 | `324102facfad3126c89451fd0823eb16b3ee457055eb8d1583f4451aae7471aa` | `hello.exe --smoke` passed under Wine |
+| macOS ARM64 | `4fb90e3473c7e8373684dfcc524342da06cd5fcca2340b600852a33e6ff8954c` | Mach-O inspection and all 11,606 ad hoc signature pages passed |
+
+The Mac heap report repeated the three `GraalSupport` warnings from the
+[single-target build](#gradle-windows-and-macos-cross-builds). Run these
+new files on Apple Silicon, physical Linux ARM64 and Windows before
+using them as target qualification evidence.
+
+```sh
+./gradlew --offline -Pgoldberry.skipNative=true :native:gradle-plugin:check \
+    :native:gradle-plugin:jar :native:gradle-plugin:validatePlugins \
+    :native:gradle-plugin:javadoc :build-logic:test checkMarkdown --continue
+./gradlew --offline -Pgoldberry.skipNative=true :example:run \
+    -Pgoldberry.example.frames=3 -Dgoldberry.backend.videoDriver=dummy \
+    -Dgoldberry.native.library="$PWD/build/linux-cross/host-test/libgoldberry.so"
+```
+
+Passed 318 plugin tests, including 91 cross-compilation checks, and
+501 build-logic tests. Seventeen conditional plugin tests skipped.
+Plugin validation, Javadoc, Markdown and `git diff --check` passed.
+TestKit covered late DSL selection, duplicate IDs, command-line override,
+configuration-cache reuse and shared prerequisites. With `--continue`
+an invalid Mac image failed the build and left the Windows distribution
+and its verified result available. The module-path launch painted three
+CPU frames with SDL's dummy driver.
+
 ### Signed catalog updates
 
 2026-12-21, Linux x64, working tree based on `cd13b535`, JDK 25,

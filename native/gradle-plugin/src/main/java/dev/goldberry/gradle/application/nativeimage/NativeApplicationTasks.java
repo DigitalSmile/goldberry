@@ -21,6 +21,7 @@ import org.gradle.api.tasks.bundling.Jar;
 import org.gradle.jvm.toolchain.JavaLanguageVersion;
 import org.gradle.jvm.toolchain.JavaToolchainService;
 
+import dev.goldberry.gradle.application.HostTarget;
 import dev.goldberry.gradle.application.cross.CrossCompile;
 import dev.goldberry.gradle.application.packaging.NativeDistribution;
 import dev.goldberry.gradle.application.packaging.NativePackageTask;
@@ -125,15 +126,6 @@ public final class NativeApplicationTasks {
             task.getNativeClassifiers().from(imageClassifiers);
             task.getOutputDirectory().set(layout.getBuildDirectory().dir("goldberry/generated-native-metadata"));
         });
-        var crossTarget = CrossCompile.target(project, host, targets, extension);
-        var foreign = host.zip(crossTarget, (local, target) -> !local.equals(target));
-        var crossClassifiers = project.files(distributionNatives, runtime)
-                .filter(file -> crossTarget.get().equals(classifierTarget(file)));
-        var crossMetadata = tasks.register("goldberryCrossResourceMetadata", NativeResourceMetadata.class, task -> {
-            metadata.execute(task);
-            task.getNativeClassifiers().from(crossClassifiers);
-            task.getOutputDirectory().set(layout.getBuildDirectory().dir("goldberry/generated-cross-metadata"));
-        });
         Action<NativeCompile> image = task -> {
             var output = layout.getBuildDirectory().dir("native/" + task.getName());
             task.dependsOn(stage);
@@ -172,14 +164,30 @@ public final class NativeApplicationTasks {
             task.getResources().set(separate.flatMap(enabled -> enabled
                     ? stage.flatMap(StageNativeResources::getResourceDirectory) : null));
         };
-        CrossCompile.register(project, crossTarget, foreign, task -> {
-            image.execute(task);
-            var name = executableName.zip(crossTarget, (base, target) -> target.equals("windows-x64") ? base + ".exe" : base);
-            task.getExecutable().set(layout.getBuildDirectory().dir("native/" + task.getName()).zip(name, Directory::file));
-            task.getNativeClassifiers().setFrom(foreign.map(cross -> cross ? crossClassifiers : imageClassifiers));
-            task.getGeneratedMetadata().set(foreign.flatMap(cross ->
-                    (cross ? crossMetadata : generate).flatMap(NativeResourceMetadata::getOutputDirectory)));
-        }, stageImage);
+        var selected = CrossCompile.targets(project, host, targets, extension);
+        CrossCompile.register(project, selected);
+        for (var platform : HostTarget.values()) {
+            var target = platform.classifier();
+            var foreign = host.map(local -> !local.equals(target));
+            var crossClassifiers = project.files(distributionNatives, runtime)
+                    .filter(file -> target.equals(classifierTarget(file)));
+            var libraries = foreign.map(cross -> cross ? crossClassifiers : imageClassifiers);
+            var crossMetadata = tasks.register("goldberryCrossResourceMetadata" + platform.taskSuffix(),
+                    NativeResourceMetadata.class, task -> {
+                        metadata.execute(task);
+                        task.getNativeClassifiers().from(libraries);
+                        task.getOutputDirectory().set(layout.getBuildDirectory().dir("goldberry/generated-cross-metadata/" + target));
+                    });
+            CrossCompile.registerTarget(project, platform, selected, foreign, task -> {
+                image.execute(task);
+                if (platform == HostTarget.WINDOWS_X64) {
+                    task.getExecutable().set(layout.getBuildDirectory().dir("native/" + task.getName())
+                            .zip(executableName, (dir, name) -> dir.file(name + ".exe")));
+                }
+                task.getNativeClassifiers().setFrom(libraries);
+                task.getGeneratedMetadata().set(crossMetadata.flatMap(NativeResourceMetadata::getOutputDirectory));
+            }, stageImage);
+        }
         var compile = tasks.register("nativeCompile", NativeCompile.class, task -> {
             task.setGroup(GROUP);
             task.setDescription("Builds the application executable for the current host.");

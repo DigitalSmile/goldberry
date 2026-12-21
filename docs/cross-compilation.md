@@ -1,9 +1,8 @@
 # Cross-compiling Goldberry applications
 
 **Plan.** A developer selects one or more targets. The Gradle plugin
-would download one signed catalog, choose a tested GraalVM Community
-Edition (CE) toolchain for each host and target, and fetch only the
-missing tools for those builds.
+resolves one catalog, matches the installed GraalVM Community Edition
+(CE) release and fetches missing JDK archives for the requested targets.
 A GraalVM update can qualify through CI without a plugin release if the
 existing compiler adapter and catalog format still work.
 
@@ -290,18 +289,27 @@ existing code by ID and cannot supply commands to execute.
 
 ## Gradle build flow
 
-Today `goldberryCrossCompile` on Linux x64 supports a single Linux x64
-control or one experimental Linux ARM64, Windows x64 or macOS ARM64
-target. On Linux ARM64 it targets Linux x64.
-[Gradle checks](verification.md#gradle-windows-and-macos-cross-builds) ·
-[ADR-0832](snapshot/adr/0832-gradle-links-windows-and-macos-executables-on-linux.md)
-The following example is **proposed**, for a Linux x64
-developer requesting three foreign executables.
+On Linux x64, `goldberryCrossCompile` builds any combination of the
+Linux x64 control and the Linux ARM64, Windows x64 and macOS ARM64
+experiments. On Linux ARM64 it targets Linux x64.
+[Instructions](snapshot/goldberry-gradle-plugin.md#build-several-targets-together) ·
+[Verification](verification.md#multi-target-cross-compilation) ·
+[ADR-0834](snapshot/adr/0834-cross-compilation-shares-inputs-and-isolates-targets.md)
+
+For three foreign executables, set the catalog pin and Microsoft
+archive paths and run the following on Linux x64.
 
 ```sh
-./gradlew goldberryCrossCompile \
-    -Pgoldberry.targets=linux-aarch64,windows-x64,macos-aarch64
+./gradlew goldberryCrossCompile --continue \
+    -Pgoldberry.targets=linux-aarch64,windows-x64,macos-aarch64 \
+    -Pgoldberry.crossCatalogSha256="$CATALOG_SHA256" \
+    -Pgoldberry.windowsCrt="$CRT" -Pgoldberry.windowsSdk="$SDK"
 ```
+
+The current tasks share preparation and weaving. Gradle schedules
+separate metadata, compiler and distribution tasks for each selected
+target. The remaining design below includes automatic compiler selection
+and support for application-native dependencies on foreign targets.
 
 1. **Resolve one snapshot at task execution.** Check for updates at most
    once every 24 hours by default. Resolve the moving tag to a digest

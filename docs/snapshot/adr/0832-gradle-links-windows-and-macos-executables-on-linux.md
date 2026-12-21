@@ -1,6 +1,7 @@
 # ADR-0832: Gradle links Windows and macOS executables on Linux
 
-- **Status:** Proposed
+- **Status:** Proposed. [ADR-0834](0834-cross-compilation-shares-inputs-and-isolates-targets.md)
+  extends target selection to several destinations per build.
 - **Date:** 2026-12-21
 - **Relates to:** [Signed catalogs](0829-signed-catalogs-qualify-individual-build-directions.md),
   [private builders](0830-linux-arm64-cross-builds-use-a-private-host-jdk.md)

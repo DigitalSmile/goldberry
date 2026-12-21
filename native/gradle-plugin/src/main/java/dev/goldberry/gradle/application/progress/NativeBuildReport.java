@@ -3,6 +3,7 @@ package dev.goldberry.gradle.application.progress;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.time.Clock;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -29,6 +30,7 @@ import org.gradle.tooling.events.task.TaskFinishEvent;
 import org.gradle.tooling.events.task.TaskSkippedResult;
 import org.gradle.tooling.events.task.TaskSuccessResult;
 
+import dev.goldberry.gradle.application.HostTarget;
 import dev.goldberry.gradle.application.progress.BuildProgress.Step;
 
 /// One application build's reports. The service is recreated on configuration-cache reuse.
@@ -42,6 +44,7 @@ public abstract class NativeBuildReport implements BuildService<NativeBuildRepor
     }
 
     private record TaskTarget(String task, String target) {}
+    record TaskStep(Step step, List<String> targets) {}
 
     private static final Logger LOGGER = Logging.getLogger(NativeBuildReport.class);
     private final UUID build = UUID.randomUUID();
@@ -74,9 +77,10 @@ public abstract class NativeBuildReport implements BuildService<NativeBuildRepor
             task.getBuildReport().set(report);
         });
         // These tasks have no in-action progress. Gradle supplies their terminal outcome.
-        for (var name : List.of("goldberryNativeApplicationJar", "goldberryNativeResourceMetadata",
-                "goldberryCrossResourceMetadata",
-                "nativeImageMetadata", "nativeRun", "goldberryPrepareTargetBuild", "goldberryPreparePackageTargets")) {
+        var names = new ArrayList<>(List.of("goldberryNativeApplicationJar", "goldberryNativeResourceMetadata",
+                "nativeImageMetadata", "nativeRun", "goldberryPrepareTargetBuild", "goldberryPreparePackageTargets"));
+        for (var target : HostTarget.values()) names.add("goldberryCrossResourceMetadata" + target.taskSuffix());
+        for (var name : names) {
             project.getTasks().named(name).configure(task -> {
                 task.usesService(report);
                 task.doFirst(current -> report.get().begin(current.getPath(), current.getName()));
@@ -102,11 +106,11 @@ public abstract class NativeBuildReport implements BuildService<NativeBuildRepor
     }
 
     private synchronized void begin(String path, String name) {
-        var step = step(name);
+        var task = taskStep(name);
         try {
-            for (var target : targets(name, step)) {
+            for (var target : task.targets()) {
                 var key = new TaskTarget(path, target);
-                running.put(key, open(key, LOGGER, step));
+                running.put(key, open(key, LOGGER, task.step()));
             }
         } catch (IOException error) {
             throw new UncheckedIOException(error);
@@ -123,20 +127,19 @@ public abstract class NativeBuildReport implements BuildService<NativeBuildRepor
         if (split < 0 || !path.substring(0, Math.max(1, split)).equals(getParameters().getProjectPath().get())) {
             return;
         }
-        var name = path.substring(split + 1);
-        var step = step(name);
-        if (step == null) {
+        var operation = taskStep(path.substring(split + 1));
+        if (operation == null) {
             return;
         }
         var result = task.getResult();
         try {
-            for (var target : targets(name, step)) {
+            for (var target : operation.targets()) {
                 var key = new TaskTarget(path, target);
                 if (!reported.add(key)) {
                     continue;
                 }
                 // Cache hits, skips and validation failures never reach a task action.
-                try (var progress = running.containsKey(key) ? running.remove(key) : open(key, LOGGER, step)) {
+                try (var progress = running.containsKey(key) ? running.remove(key) : open(key, LOGGER, operation.step())) {
                     var status = "failed";
                     if (result instanceof TaskSuccessResult success) {
                         status = success.isFromCache() ? "cached" : success.isUpToDate() ? "up-to-date" : "success";
@@ -151,22 +154,31 @@ public abstract class NativeBuildReport implements BuildService<NativeBuildRepor
         }
     }
 
-    private List<String> targets(String name, Step step) {
-        return step == Step.COLLECT || step == Step.PREPARE || name.equals("goldberryResolveNativeLibraries")
-                || name.startsWith("goldberryCross")
-                ? getParameters().getTargets().get() : List.of(getParameters().getHost().get());
-    }
-
-    private static Step step(String name) {
-        return switch (name) {
+    TaskStep taskStep(String name) {
+        // Gradle can finish a task without running its action. The suffix still identifies its one target.
+        if (name.startsWith("goldberryCross")) {
+            for (var target : HostTarget.values()) {
+                var suffix = target.taskSuffix();
+                if (!name.endsWith(suffix)) continue;
+                var targets = List.of(target.classifier());
+                return switch (name.substring(0, name.length() - suffix.length())) {
+                    case "goldberryCrossResourceMetadata" -> new TaskStep(Step.METADATA, targets);
+                    case "goldberryCrossNativeImage" -> new TaskStep(Step.COMPILE, targets);
+                    case "goldberryCrossCompile" -> new TaskStep(Step.DISTRIBUTE, targets);
+                    default -> null;
+                };
+            }
+            return null;
+        }
+        var step = switch (name) {
             case "goldberryResolveNativeLibraries", "goldberryResolveHostLibraries" -> Step.RESOLVE;
             case "goldberryNativeApplicationJar" -> Step.WEAVE;
             case "goldberryStageNativeResources" -> Step.STAGE;
-            case "goldberryNativeResourceMetadata", "goldberryCrossResourceMetadata" -> Step.METADATA;
+            case "goldberryNativeResourceMetadata" -> Step.METADATA;
             case "nativeImageMetadata" -> Step.TRACE;
-            case "nativeCompile", "goldberryCrossNativeImage" -> Step.COMPILE;
+            case "nativeCompile" -> Step.COMPILE;
             case "nativeRun" -> Step.RUN;
-            case "nativeDistribution", "goldberryCrossCompile" -> Step.DISTRIBUTE;
+            case "nativeDistribution" -> Step.DISTRIBUTE;
             case "nativePackageDeb" -> Step.PACKAGE;
             case "nativePackageMsi" -> Step.MSI;
             case "nativePackageDmg" -> Step.DMG;
@@ -175,6 +187,9 @@ public abstract class NativeBuildReport implements BuildService<NativeBuildRepor
             case "goldberryBuildTargets", "goldberryPackageTargets" -> Step.COLLECT;
             default -> null;
         };
+        if (step == null) return null;
+        var multiple = step == Step.COLLECT || step == Step.PREPARE || name.equals("goldberryResolveNativeLibraries");
+        return new TaskStep(step, multiple ? getParameters().getTargets().get() : List.of(getParameters().getHost().get()));
     }
 
     @Override

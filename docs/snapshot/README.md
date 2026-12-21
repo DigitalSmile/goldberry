@@ -449,6 +449,11 @@ records its original fragments and destinations.
     into `book/src/adr/` after ADR-0832 under **Build, testing and release**.
     Update its repository links and merge [signed updates](goldberry-gradle-plugin.md#follow-signed-catalog-updates)
     immediately after the signed catalog instructions in step 72.
+77. Once accepted, move [ADR-0834](adr/0834-cross-compilation-shares-inputs-and-isolates-targets.md)
+    into `book/src/adr/` after ADR-0833 under **Build, testing and release**.
+    Update its repository links and merge [multi-target builds](goldberry-gradle-plugin.md#build-several-targets-together)
+    after signed updates in step 76. Update the preparation and Linux
+    control paragraphs in the same chapter.
 
 When staging a new widget, include its guide heading, catalogue row and a
 working example. Place upgrade steps in `changelog-breaking-changes.md`.

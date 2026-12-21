@@ -25,6 +25,13 @@ public enum HostTarget {
         return classifier;
     }
 
+    /// Classifier in upper camel case for target-specific Gradle tasks.
+    public String taskSuffix() {
+        return Arrays.stream(classifier.split("-"))
+                .map(part -> Character.toUpperCase(part.charAt(0)) + part.substring(1))
+                .collect(Collectors.joining());
+    }
+
     List<String> platformArguments() {
         return this == MACOS_AARCH64 ? List.of("-XstartOnFirstThread") : List.of();
     }
