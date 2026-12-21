@@ -18,7 +18,10 @@ verify a [signed catalog](#sign-a-reviewed-catalog) and build the
 The two experimental Linux cross-builds target
 [ARM64](snapshot/goldberry-gradle-plugin.md#cross-compile-for-linux-arm64)
 and [x64](snapshot/goldberry-gradle-plugin.md#cross-compile-for-linux-x64).
-The standalone [Windows build without Docker](../native/windows-cross/README.md#build-on-linux-without-docker)
+The [Gradle application builds](verification.md#gradle-windows-and-macos-cross-builds)
+also cover [Windows x64](snapshot/goldberry-gradle-plugin.md#cross-compile-for-windows-x64)
+and [macOS ARM64](snapshot/goldberry-gradle-plugin.md#cross-compile-for-macos-arm64)
+from Linux x64. The standalone [Windows build without Docker](../native/windows-cross/README.md#build-on-linux-without-docker)
 uses Linux LLD. The probe and Counter passed under Wine. A user
 [confirmed a Windows run](verification.md#windows-link-without-docker).
 Other foreign native builds still use [configured hosted runners](snapshot/goldberry-gradle-plugin.md#configure-hosted-builds).
@@ -247,8 +250,10 @@ existing code by ID and cannot supply commands to execute.
 ## Gradle build flow
 
 Today `goldberryCrossCompile` on Linux x64 supports a single Linux x64
-control or an experimental Linux ARM64 target. On Linux ARM64 it targets
-Linux x64.
+control or one experimental Linux ARM64, Windows x64 or macOS ARM64
+target. On Linux ARM64 it targets Linux x64.
+[Gradle checks](verification.md#gradle-windows-and-macos-cross-builds) ·
+[ADR-0832](snapshot/adr/0832-gradle-links-windows-and-macos-executables-on-linux.md)
 The following example is **proposed**, for a Linux x64
 developer requesting three foreign executables.
 
@@ -486,8 +491,8 @@ failed while loading `WinNTFileSystem`. The [private CE 25i6 builder](../native/
 now generates [AMD64 COFF objects](verification.md#windows-x64-objects)
 for a provider probe and the woven Counter. It compares seven C queries
 to the measured Windows export and checks the generated JNI references
-against the Windows JDK. The Gradle plugin still requires a hosted
-runner for Windows executables. The standalone [Docker check](../native/windows-cross/README.md#local-docker-check)
+against the Windows JDK. The [Gradle task](snapshot/goldberry-gradle-plugin.md#cross-compile-for-windows-x64)
+uses the application's woven JAR and Linux LLD. The standalone [Docker check](../native/windows-cross/README.md#local-docker-check)
 uses a private Linux image containing MSVC, the Windows SDK and Wine.
 [ADR-0831](snapshot/adr/0831-the-linux-windows-build-stops-at-a-checked-coff-object.md)
 
@@ -531,6 +536,10 @@ changed SDK or C runtime can also introduce imports absent on an older
 Windows installation.
 
 ## macOS ARM64
+
+The [Gradle task](snapshot/goldberry-gradle-plugin.md#cross-compile-for-macos-arm64)
+uses the app's entry point and target metadata with the same runtime
+and link checks. [Verification](verification.md#gradle-windows-and-macos-cross-builds)
 
 Linux x64 can compile, link and ad hoc sign the [Goldberry counter](../native/macos-cross/README.md)
 for Apple Silicon using GraalVM Community Edition (CE) and LLVM, without

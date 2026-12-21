@@ -18,6 +18,88 @@ notes. Keep reusable procedures here.
 
 ## Open verification
 
+### Gradle Windows and macOS cross-builds
+
+2026-12-21, Linux x64, working tree based on `91a568bb`, Gradle 9.9.3,
+GraalVM CE 25.6.5.1+2.1 and Ubuntu LLD 21.1.8. [Plan](cross-compilation.md#gradle-build-flow) ·
+[ADR-0832](snapshot/adr/0832-gradle-links-windows-and-macos-executables-on-linux.md)
+
+Used the freshly built plugin JAR on the buildscript classpath of
+separate [Counter](../native/gradle-plugin/src/test/fixtures/counter/README.md)
+projects with local 2026.4-SNAPSHOT dependencies, the [cached catalog](#nightly-ce-manifests),
+the two [Microsoft archives](snapshot/goldberry-gradle-plugin.md#cross-compile-for-windows-x64)
+and `-Ob -J-Xmx5g --parallelism=6`. Used the same Linux host CE JDK
+for Gradle and Native Image. No hosted runner or Docker was involved.
+
+```sh
+pin=ec8fa5cd8e1f09d3df8a28d09566dd272f52fbde5e60741958ad7a988d69b6bb
+./gradlew --offline --configuration-cache goldberryCrossCompile \
+    -Pgoldberry.targets=windows-x64 -Pgoldberry.crossCatalogSha256="$pin" \
+    -Pgoldberry.windowsCrt="$CRT" -Pgoldberry.windowsSdk="$SDK"
+./gradlew --offline --configuration-cache goldberryCrossCompile \
+    -Pgoldberry.targets=macos-aarch64 -Pgoldberry.crossCatalogSha256="$pin"
+```
+
+Both builds wove the Counter and its actions, generated target-specific
+metadata, checked the C queries and linked a single executable. Each
+stored its configuration cache. Rebuilt Windows with
+`--no-configuration-cache` after making its separate tool check an
+explicit prerequisite. Checked the final formats and SHA-256 values
+against `build/goldberry/cross/<target>/result.json`.
+
+| Target | Staged file | SHA-256 |
+|---|---|---|
+| Windows x64 | `hello.exe` | `4b9362278419894ed2f600c1630808a77608e1c498c1598abb84e16410bb9179` |
+| macOS ARM64 | `hello` | `d8c9c831ec7acbc0f3b59584fa32c6969727d125aadd342eb4eb06769dd43eeb` |
+
+**Windows.** The COFF and PE checks passed. The executable had 29,962
+runtime functions and no delay imports. Running `hello.exe --smoke`
+under Wine passed, including after extracting the ZIP into a different
+directory with a space in its name. An invalid CRT path failed the preflight.
+
+**macOS.** The first public CE 25i6 measurement lacks `lib/libnet.dylib`.
+Only for that exact ABI digest the plugin checks the file against its
+pinned digest from the matching macOS JDK. New measurements must supply
+all 26 fingerprints. The provider, analysis and ARM64 instruction checks
+passed. Native Image emitted the same three `GraalSupport` heap-report
+warnings as the [socket build](#apple-silicon-socket-and-reset-checks).
+The linker inspection verified 11,606 signature pages, ARM64, the macOS
+14 deployment target and four system library dependencies.
+
+**Repository checks.** Used JDK 25 with a private Gradle user home.
+
+```sh
+./gradlew --offline -Pgoldberry.skipNative=true :native:gradle-plugin:check \
+    :native:gradle-plugin:jar :native:gradle-plugin:validatePlugins \
+    :native:gradle-plugin:javadoc :build-logic:test --continue
+python3 -B -m unittest discover -s native/macos-cross -v
+bash -n native/windows-cross/build-object.sh
+./gradlew --offline -Pgoldberry.skipNative=true :example:run \
+    -Pgoldberry.example.frames=3 -Dgoldberry.backend.videoDriver=dummy \
+    -Dgoldberry.native.library="$PWD/build/linux-cross/host-test/libgoldberry.so"
+./gradlew --offline -Pgoldberry.skipNative=true checkMarkdown
+```
+
+Passed 306 plugin tests including all 80 cross-compilation tests, 501
+build-logic tests and 90 Mac builder tests. Seventeen conditional plugin
+tests skipped. Plugin validation, Javadoc and Markdown checks passed.
+The standalone Windows
+COFF, PE and [measurement checks](#windows-x64-objects) passed for the
+existing probe and Counter inputs. The plugin JAR contains 119 classes
+targeting Java 17 or earlier and 25 builder files matching the checkout.
+It contains no JDKs, Microsoft libraries or catalog producers. The
+module-path launch painted three CPU frames. Rebuilt with
+`-Pgoldberry.targets=linux-aarch64` using the same pin and the
+[ARM64 toolchain](#linux-arm64-cross-build). The resulting Counter passed
+`--smoke` under `qemu-aarch64 -cpu cortex-a53 -L "$sysroot"`.
+
+**Target report, 2026-12-21.** The user confirmed both Gradle
+distributions worked. The report did not include executable hashes,
+OS builds or individual test results.
+
+**Open.** Compare hash-identified runs of `--smoke`, visible increment
+and Reset with native builds and record OS and runtime versions.
+
 ### Nightly CE manifests
 
 2026-12-20, Linux x64, working tree based on `e22b031f`, Gradle 9.9.3
@@ -891,10 +973,10 @@ No signing, publication or catalog qualification was performed.
 
 ### Windows link without Docker
 
-**Windows result, 2026-12-21.** The user confirmed that the binary
-worked on Windows. The report did not identify the executable digest,
-linker, Windows version or individual UI checks. Keep this result
-separate from the Linux and Wine runs below.
+**Windows result, 2026-12-21.** The user confirmed that `probe.exe`
+worked on Windows 11. The executable digest, linker and exact OS build
+are unrecorded. This result covers the standalone probe. The
+[Gradle Counter](#gradle-windows-and-macos-cross-builds) needs its own run.
 
 **Linux replay, 2026-12-21.** Rebuilt the probe and Counter from the
 working tree based on `c623632e` using the

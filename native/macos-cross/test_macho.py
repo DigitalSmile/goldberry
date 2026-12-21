@@ -3,7 +3,7 @@ from struct import pack, pack_into, unpack_from
 import tempfile
 import unittest
 
-from cross import inspect_counter
+from cross import inspect_application
 from emit import DARWIN, emit
 from macho import PAGE_SIZE, inspect_image, macos_object
 
@@ -70,11 +70,11 @@ class MachOTest(unittest.TestCase):
         log = "128 downcalls and 25 upcalls registered for foreign access"
         data = image() + b"com.example.hello.Hello\0Goldberry counter smoke passed\0libgoldberry.dylib\0"
         with self.assertRaisesRegex(ValueError, "Counter"):
-            inspect_counter(image(), log)
+            inspect_application(image(), log, "_run_main", counter=True)
         for bad in ("", log.replace("25", "0"), log.replace("128", "0")):
             with self.assertRaisesRegex(ValueError, "FFM"):
-                inspect_counter(data, bad)
-        result = inspect_counter(data + b"LinuxFileSystemProvider", log)
+                inspect_application(data, bad, "_run_main", counter=True)
+        result = inspect_application(data + b"LinuxFileSystemProvider", log, "_run_main", counter=True)
         self.assertEqual((128, 25), (result["downcalls"], result["upcalls"]))
         self.assertEqual(["LinuxFileSystemProvider"], result["class_names_present"])
         self.assertFalse(result["linked"])
@@ -86,14 +86,22 @@ class MachOTest(unittest.TestCase):
         data += b"com.example.hello.Hello\0Goldberry counter smoke passed\0libgoldberry.dylib\0"
         for check in ("file", "socket"):
             with self.assertRaisesRegex(ValueError, "Missing " + check):
-                inspect_counter(data, log, "_main")
+                inspect_application(data, log, "_main", counter=True)
             data += f"Goldberry {check} smoke passed\0".encode()
-        self.assertEqual("_main", inspect_counter(data, log, "_main")["entry"])
+        self.assertEqual("_main", inspect_application(data, log, "_main", counter=True)["entry"])
+
+    def test_gradle_executable_has_no_fixture_markers_but_still_requires_native_resources(self):
+        log = "1 downcalls and 2 upcalls registered for foreign access"
+        data = image().replace(b"_run_main", b"_main\0\0\0\0")
+        with self.assertRaisesRegex(ValueError, "libgoldberry.dylib"):
+            inspect_application(data, log, "_main")
+        report = inspect_application(data + b"libgoldberry.dylib", log, "_main")
+        self.assertEqual("_main", report["entry"])
 
     def test_unsafe_deferred_selector_initialization_is_rejected(self):
         data = image() + b"java.nio.channels.spi.SelectorProvider.Holder.INSTANCE must be initialized during image generation"
         with self.assertRaisesRegex(ValueError, "selector initialization"):
-            inspect_counter(data, "")
+            inspect_application(data, "", "_run_main", counter=True)
 
     def test_image(self):
         self.assertEqual({"architecture": "arm64", "filetype": "MH_OBJECT", "entry": "_run_main",

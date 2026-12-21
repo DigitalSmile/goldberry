@@ -1,6 +1,7 @@
 # ADR-0831: The Linux to Windows compiler hands checked COFF objects to a separate linker
 
-- **Status:** Proposed
+- **Status:** Proposed. [ADR-0832](0832-gradle-links-windows-and-macos-executables-on-linux.md)
+  updates the Gradle integration.
 - **Date:** 2026-12-20
 - **Relates to:** [Nightly measurements](0828-nightly-ce-measurements-are-candidates.md)
   and [private Linux builders](0830-linux-arm64-cross-builds-use-a-private-host-jdk.md)
@@ -38,8 +39,8 @@ test alone can pass with runtime binding and miss an unwoven JAR.
 Link separately using the target JDK, MSVC runtime and Windows SDK.
 Linux LLD can consume the import libraries directly. Keep filename
 aliases in a private directory because Linux library lookup is
-case-sensitive. Keep the plugin's existing target selection until
-Windows controls and relocated applications pass on target systems.
+case-sensitive. Require Windows controls and relocated applications
+to pass on target systems before qualifying the route.
 
 Package the two objects, the checker and the same application inputs in
 a private ZIP. The recipient supplies the Windows JDK and development

@@ -33,6 +33,7 @@ import org.gradle.process.ExecOperations;
 import org.gradle.work.DisableCachingByDefault;
 
 import dev.goldberry.gradle.application.archive.ArchiveFiles;
+import dev.goldberry.gradle.application.cross.CrossBuilder;
 import dev.goldberry.gradle.application.cross.CrossCompile;
 import dev.goldberry.gradle.application.cross.LinuxCross;
 import dev.goldberry.gradle.application.progress.BuildProgress;
@@ -102,11 +103,17 @@ public abstract class NativeCompile extends DefaultTask implements ReportingTask
     @Internal
     public abstract DirectoryProperty getGraalvmHome();
 
-    /// The prepared Linux target measurements. Absent for every native host build.
+    /// The prepared target measurements. Absent for every native host build.
     @Optional
     @InputFile
     @PathSensitive(PathSensitivity.NONE)
     public abstract RegularFileProperty getCrossAbi();
+
+    @Optional @InputFile @PathSensitive(PathSensitivity.NONE)
+    public abstract RegularFileProperty getWindowsCrt();
+
+    @Optional @InputFile @PathSensitive(PathSensitivity.NONE)
+    public abstract RegularFileProperty getWindowsSdk();
 
     @InputFiles
     @PathSensitive(PathSensitivity.ABSOLUTE)
@@ -187,12 +194,23 @@ public abstract class NativeCompile extends DefaultTask implements ReportingTask
             });
         }
         args.add(METADATA_DIRECTORIES + getGeneratedMetadata().get().getAsFile().getAbsolutePath());
-        var outputName = output.toString();
-        args.addAll(List.of("-o", getWindows().get() ? outputName.substring(0, outputName.length() - 4) : outputName));
         var cross = getCrossAbi().isPresent();
         if (cross) {
             CrossCompile.checkTargetLibraries(getTarget().get(), getNativeClassifiers());
+            if (!getTarget().get().startsWith("linux-")) {
+                try {
+                    CrossBuilder.link(this, args, output);
+                    progress.exitCode(0);
+                    return;
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    progress.cancelled();
+                    throw new BuildCancelledException("Cross-compilation cancelled.");
+                }
+            }
         }
+        var outputName = output.toString();
+        args.addAll(List.of("-o", getWindows().get() ? outputName.substring(0, outputName.length() - 4) : outputName));
         var compiler = cross ? LinuxCross.configure(getGraalvmHome().get().getAsFile().toPath(), getTarget().get(),
                 getCrossAbi().get().getAsFile().toPath().getParent(),
                 getTemporaryDir().toPath().resolve(getTarget().get()), getWorkingDirectory().get().getAsFile(), args)

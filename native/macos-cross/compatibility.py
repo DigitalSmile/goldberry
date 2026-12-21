@@ -38,7 +38,7 @@ def pair(host, target):
             "blockers": ["Different source revisions: " + ", ".join(mismatches)] if mismatches else []}
 
 
-def target_manifest(archive):
+def target_manifest(archive, *, supplemental=None):
     """Read the Mac's local input measurements. Trust in the export comes from its supplier."""
     with ZipFile(archive) as source:
         if sum(f.file_size for f in source.infolist()) > 1024 * 1024:
@@ -58,6 +58,11 @@ def target_manifest(archive):
             if name in result or not re.fullmatch("[0-9a-f]{64}", digest) or name not in INPUTS:
                 raise ValueError(f"Invalid target fingerprint for {name}")
             result[name] = digest
+        if supplemental:
+            for name, digest in supplemental.items():
+                if name in result:
+                    raise ValueError(f"Duplicate target fingerprint for {name}")
+                result[name] = digest
         if result.keys() != INPUTS:
             raise ValueError(f"Missing target inputs: {sorted(INPUTS - result.keys())}")
         if "QUERIES.sha256" not in source.namelist():

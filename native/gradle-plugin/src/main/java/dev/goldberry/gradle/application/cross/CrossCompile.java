@@ -7,6 +7,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.Callable;
 import java.util.function.BiConsumer;
 import java.util.jar.JarFile;
 
@@ -32,11 +34,13 @@ import dev.goldberry.gradle.application.nativeimage.NativeCompile;
 import dev.goldberry.gradle.application.packaging.NativeDistribution;
 import dev.goldberry.gradle.weave.GoldberryWeaveExtension;
 
-/// Stages a Linux executable and records the linked bytes without running the application.
+/// Stages a target executable and records the linked bytes without running the application.
 @DisableCachingByDefault(because = "Verify the executable on every build")
 public abstract class CrossCompile extends NativeDistribution {
     private static final String X64 = "linux-x64";
     private static final String ARM = "linux-aarch64";
+    static final String WINDOWS = "windows-x64";
+    static final String MAC = "macos-aarch64";
 
     @Input
     public abstract Property<Boolean> getForeign();
@@ -55,13 +59,15 @@ public abstract class CrossCompile extends NativeDistribution {
             GoldberryWeaveExtension extension) {
         var libraries = extension.getNativeLibraries();
         var directory = project.getLayout().getProjectDirectory();
-        var x64 = libraries.plan(HostTarget.LINUX_X64, directory);
-        var arm = libraries.plan(HostTarget.LINUX_AARCH64, directory);
+        var plans = Map.of(X64, libraries.plan(HostTarget.LINUX_X64, directory),
+                ARM, libraries.plan(HostTarget.LINUX_AARCH64, directory),
+                WINDOWS, libraries.plan(HostTarget.WINDOWS_X64, directory),
+                MAC, libraries.plan(HostTarget.MACOS_AARCH64, directory));
         var linkage = extension.getNativeLinkage();
         return host.zip(targets, (local, selected) -> {
             var target = selectTarget(local, selected);
             if (!local.equals(target) && (!"embedded".equals(linkage.get())
-                    || !x64.get().libraries().isEmpty() || !arm.get().libraries().isEmpty())) {
+                    || !plans.get(local).get().libraries().isEmpty() || !plans.get(target).get().libraries().isEmpty())) {
                 throw new GradleException(local + " → " + target + " cross-compilation requires embedded linkage and no "
                         + "application nativeLibraries.");
             }
@@ -74,11 +80,16 @@ public abstract class CrossCompile extends NativeDistribution {
             Action<NativeCompile> image,
             BiConsumer<NativeDistribution, TaskProvider<NativeCompile>> stageImage) {
         var tasks = project.getTasks();
+        var check = tasks.named("goldberryCrossCheck", CrossInputs.class);
         var prepare = tasks.named("goldberryCrossPrepare", CrossInputs.class);
+        prepare.configure(task -> task.mustRunAfter(check));
         var root = prepare.flatMap(task -> task.getDestination().dir(target));
         var manifest = root.map(dir -> dir.file("manifest.json"));
         var compile = tasks.register("goldberryCrossNativeImage", NativeCompile.class, task -> {
             task.dependsOn(prepare);
+            task.dependsOn((Callable<?>) () -> WINDOWS.equals(target.get()) ? check : List.of());
+            task.getWindowsCrt().set(target.flatMap(id -> WINDOWS.equals(id) ? check.flatMap(CrossInputs::getWindowsCrt) : null));
+            task.getWindowsSdk().set(target.flatMap(id -> WINDOWS.equals(id) ? check.flatMap(CrossInputs::getWindowsSdk) : null));
             image.execute(task);
             task.getTarget().set(target);
             task.getTarget().disallowChanges();
@@ -94,11 +105,11 @@ public abstract class CrossCompile extends NativeDistribution {
         });
         for (var name : List.of("compileJava", "processResources", "goldberryNativeApplicationJar",
                 "goldberryStageNativeResources", "goldberryStageNativeLibraries", "goldberryResolveHostLibraries")) {
-            tasks.named(name).configure(task -> task.mustRunAfter(prepare));
+            tasks.named(name).configure(task -> task.mustRunAfter(prepare, check));
         }
         tasks.register("goldberryCrossCompile", CrossCompile.class, task -> {
             task.setGroup("distribution");
-            task.setDescription("Builds a Linux x64 or ARM64 executable with verified GraalVM CE inputs.");
+            task.setDescription("Builds one local or cross-compiled executable with verified GraalVM CE inputs.");
             stageImage.accept(task, compile);
             task.getTarget().set(target);
             task.getTarget().disallowChanges();
@@ -114,13 +125,13 @@ public abstract class CrossCompile extends NativeDistribution {
 
     static String selectTarget(String host, List<String> targets) {
         var supported = switch (host) {
-            case X64 -> List.of(X64, ARM);
+            case X64 -> List.of(X64, ARM, WINDOWS, MAC);
             case ARM -> List.of(X64);
             default -> List.<String>of();
         };
         if (targets.size() != 1 || !supported.contains(targets.get(0))) {
             throw new GradleException("No local compiler adapter for " + host + " → " + targets
-                    + ". On Linux x64 select one of linux-x64 or linux-aarch64."
+                    + ". On Linux x64 select one of linux-x64, linux-aarch64, windows-x64 or macos-aarch64."
                     + " On Linux ARM64 select linux-x64."
                     + " Use goldberryCrossPrepare for other inputs.");
         }
@@ -130,7 +141,11 @@ public abstract class CrossCompile extends NativeDistribution {
     /// Checks the JDK 25 view of the embedded classifier jars before launching the foreign builder.
     public static void checkTargetLibraries(String target, Iterable<File> classifiers) throws IOException {
         var directory = "/natives/" + target + "/";
-        var library = "dev/goldberry" + directory + "libgoldberry.so";
+        var library = "dev/goldberry" + directory + switch (target) {
+            case WINDOWS -> "goldberry.dll";
+            case MAC -> "libgoldberry.dylib";
+            default -> "libgoldberry.so";
+        };
         boolean core = false;
         for (var file : classifiers) {
             try (var jar = new JarFile(file, true, JarFile.OPEN_READ, Runtime.Version.parse("25"))) {
@@ -138,13 +153,12 @@ public abstract class CrossCompile extends NativeDistribution {
                 while (entries.hasNext()) {
                     var entry = entries.next();
                     var name = entry.getName();
-                    if (!name.startsWith("dev/goldberry/") || !name.endsWith(".so")) {
+                    if (!name.startsWith("dev/goldberry/") || !(name.endsWith(".so")
+                            || name.endsWith(".dll") || name.endsWith(".dylib"))) {
                         continue;
                     }
                     try (var input = jar.getInputStream(entry)) {
-                        var header = input.readNBytes(64);
-                        if (!name.contains(directory) || !HostChecks.matches(target, header)
-                                || header[16] != 3) {
+                        if (!name.contains(directory) || !HostChecks.matches(target, input.readNBytes(4096), true)) {
                             throw new IOException("Expected a " + target + " shared library in " + file + " at " + name);
                         }
                     }
@@ -166,7 +180,9 @@ public abstract class CrossCompile extends NativeDistribution {
         var target = getTarget().get();
         checkImage(target, executable);
         var result = new LinkedHashMap<String, Object>();
-        if (getForeign().get()) result.putAll(LinuxElf.inspect(target, executable, getTemporaryDir().toPath()));
+        if (getForeign().get() && target.startsWith("linux-")) {
+            result.putAll(LinuxElf.inspect(target, executable, getTemporaryDir().toPath()));
+        }
         super.stage();
         var linked = getDistribution().get().getAsFile().toPath().resolve(executable.getFileName());
         var prepared = Toolchain.json(Files.readAllBytes(getPreparedInputs().get().getAsFile().toPath()));
@@ -180,7 +196,12 @@ public abstract class CrossCompile extends NativeDistribution {
         result.put("graal", tool.graal());
         result.put("adapter", SignedCatalog.ADAPTER);
         result.put("link", "local");
-        result.put("format", ARM.equals(target) ? "ELF64 AArch64" : "ELF64 x86-64");
+        result.put("format", switch (target) {
+            case WINDOWS -> "PE32+ AMD64";
+            case MAC -> "Mach-O arm64";
+            case ARM -> "ELF64 AArch64";
+            default -> "ELF64 x86-64";
+        });
         result.put("status", "linked");
         result.put("executable", linked.getFileName().toString());
         result.put("executableSha256", ArchiveFiles.sha256(linked));
@@ -190,10 +211,11 @@ public abstract class CrossCompile extends NativeDistribution {
 
     static void checkImage(String target, Path executable) throws IOException {
         try (var input = Files.newInputStream(executable)) {
-            var header = input.readNBytes(64);
+            var header = input.readNBytes(4096);
             // A shared object can carry the same ELF type as a position-independent executable.
-            if (!HostChecks.matches(target, header) || ByteBuffer.wrap(header).getLong(24) == 0) {
-                throw new IOException("Expected a " + target + " ELF executable at " + executable);
+            if (!HostChecks.matches(target, header)
+                    || target.startsWith("linux-") && ByteBuffer.wrap(header).getLong(24) == 0) {
+                throw new IOException("Expected a " + target + " executable at " + executable);
             }
         }
     }

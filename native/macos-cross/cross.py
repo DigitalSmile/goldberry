@@ -97,6 +97,16 @@ def stage_target(archive, work, jdk, expected=None):
     return mac_release, found, archive_digest, differences
 
 
+def stage_compiler(home, host, work, archive, abi, expected):
+    jdk = work / "jdk"
+    shutil.copytree(home, jdk, symlinks=True)
+    target, files, digest, differences = stage_target(archive, work, jdk, expected)
+    checks = pair(host, target)
+    checks.update(target_files=files, mac_archive_sha256=digest, abi_sha256=checksum(abi),
+                  differing_shared_classes=differences)
+    return jdk, checks
+
+
 def import_abi(archive, queries, cache):
     result = compare_queries(archive, queries, cache)
     if not result["match"]:
@@ -104,14 +114,15 @@ def import_abi(archive, queries, cache):
     return result
 
 
-def inspect_counter(data, log, entry="_run_main"):
+def inspect_application(data, log, entry, *, counter=False):
     report = inspect_image(data, entry)
     if b"SelectorProvider.Holder.INSTANCE must be initialized during image generation" in data:
         raise ValueError("The image retains the host selector initialization failure")
-    if not all(m in data for m in (b"com.example.hello.Hello", b"Goldberry counter smoke passed",
-                                    b"libgoldberry.dylib")):
+    if counter and not all(m in data for m in (b"com.example.hello.Hello", b"Goldberry counter smoke passed")):
         raise ValueError("Counter module or resources missing from the object")
-    if entry == "_main":
+    if b"libgoldberry.dylib" not in data:
+        raise ValueError("Missing embedded libgoldberry.dylib")
+    if counter and entry == "_main":
         for check in ("file", "socket"):
             if f"Goldberry {check} smoke passed".encode() not in data:
                 raise ValueError(f"Missing {check} smoke check in the executable object")
@@ -149,17 +160,13 @@ def check_static_jni(imports, jdk):
     return counts
 
 
-def run_builder(kit, work, jdk, abi, dynamic_jni=False, *, checks=None, check_only=False):
-    resources = kit / "Counter.app/Contents/Resources"
-    modules = os.pathsep.join(map(str, sorted((resources / "modules").glob("*.jar"))))
-    with ZipFile(resources / "platform.jar") as jar:
-        require_arm64(jar.read("dev/goldberry/natives/macos-aarch64/libgoldberry.dylib"), 6)
+def run_builder(kit, work, jdk, abi, dynamic_jni=False, *, checks=None, check_only=False, application=None):
     env = dict(os.environ, JAVA_HOME=str(jdk), GRAALVM_HOME=str(jdk), PATH=f"{jdk}/bin:{os.environ['PATH']}")
     overrides = work / "overrides"
     subs = work / "substitutions"
 
-    def run(*cmd, check=True, **kwargs):
-        return subprocess.run(cmd, cwd=work, env=env, check=check, **kwargs)
+    def run(*cmd, check=True, cwd=work, **kwargs):
+        return subprocess.run(cmd, cwd=cwd, env=env, check=check, **kwargs)
 
     run("javac", "-d", work / "tools", HERE.parent / "cross/UnixBuilder.java", HERE / "DarwinBuilder.java",
         HERE / "DarwinRuntimeAudit.java", HERE / "DarwinProviderAudit.java")
@@ -197,26 +204,34 @@ def run_builder(kit, work, jdk, abi, dynamic_jni=False, *, checks=None, check_on
         "native-image", *[f"-J--patch-module={m}={path}" for m, path in patches.items()],
         "-J-Dsvm.targetArch=aarch64", "-J-Dsvm.targetName=Mac OS X", "--target=" + TARGET,
         "-march=compatibility", "--future-defaults=run-time-initialize-file-system-providers",
-        # Unbound handles normally use the host JVM. Never ask x64 HotSpot to
-        # make an ARM64 stub. Retain the module's reachability metadata.
-        "--exclude-config", ".*goldberry-natives-.*[.]jar", ".*native-image[.]properties",
-        "--initialize-at-run-time=dev.goldberry.natives,dev.goldberry.prototype.DarwinProviders,"
+        "--initialize-at-run-time=dev.goldberry.prototype.DarwinProviders,"
         "sun.nio.ch.KQueue,sun.nio.ch.SocketOptionRegistry$LazyInitialization,"
         "sun.nio.fs.MacOSXNativeDispatcher,sun.nio.fs.BsdNativeDispatcher",
         "-H:+UnlockExperimentalVMOptions", f"-H:PageSize={PAGE_SIZE}",
     ]
-    image = "libcounter" if dynamic_jni else "counter"
-    main_class = "Hello" if dynamic_jni else "DarwinCounter"
-    args = ["-H:-UnlockExperimentalVMOptions", *(["--shared"] if dynamic_jni else []),
-            "-Ob", "-J-Xmx4g", "--parallelism=4",
-            "--enable-native-access=dev.goldberry.natives", "--module-path", modules,
-            "-cp", f"{resources}/platform.jar:{subs}", "-o", work / image,
-            "--module", "com.example.hello/com.example.hello." + main_class]
+    if application is None:
+        resources = kit / "Counter.app/Contents/Resources"
+        modules = os.pathsep.join(map(str, sorted((resources / "modules").glob("*.jar"))))
+        with ZipFile(resources / "platform.jar") as jar:
+            require_arm64(jar.read("dev/goldberry/natives/macos-aarch64/libgoldberry.dylib"), 6)
+        image = "libcounter" if dynamic_jni else "counter"
+        main_class = "Hello" if dynamic_jni else "DarwinCounter"
+        # Unbound handles must use the target JVM. Retain the module's reachability metadata.
+        args = [*(["--shared"] if dynamic_jni else []), "-J-Xmx4g", "--parallelism=4",
+                "--exclude-config", ".*goldberry-natives-.*[.]jar", ".*native-image[.]properties",
+                "--initialize-at-run-time=dev.goldberry.natives",
+                "--enable-native-access=dev.goldberry.natives", "--module-path", modules,
+                "-cp", f"{resources}/platform.jar", "--module", "com.example.hello/com.example.hello." + main_class]
+    else:
+        image = "application"
+        args = list(application)
+    args[args.index("-cp") + 1] += os.pathsep + str(subs)
+    args = ["-H:-UnlockExperimentalVMOptions", "-Ob", *args, "-o", work / image]
     queries = work / "queries"
     queries.mkdir()
     with (work / "queries.log").open("w") as log:
         run(*command, "-H:+ExitAfterQueryCodeGeneration", f"-H:QueryCodeDir={queries}",
-            *args, stdout=log, stderr=subprocess.STDOUT)
+            *args, cwd=kit if application is not None else work, stdout=log, stderr=subprocess.STDOUT)
     cache = work / "cache"
     if checks is not None:
         checks["target_methods"] = sorted((overrides / "target-methods.txt").read_text().splitlines())
@@ -235,13 +250,13 @@ def run_builder(kit, work, jdk, abi, dynamic_jni=False, *, checks=None, check_on
     with (work / "image.log").open("w") as log:
         run(*command, "-H:+UseCAPCache", f"-H:CAPCacheDir={cache}", "-H:-QueryIfNotInCAPCache",
             "-H:+ExitAfterRelocatableImageWrite", f"-H:TempDirectory={temp}", *args,
-            stdout=log, stderr=subprocess.STDOUT)
+            cwd=kit if application is not None else work, stdout=log, stderr=subprocess.STDOUT)
     obj, = temp.glob(f"*/{image}.o")
     if not dynamic_jni:
         obj.write_bytes(macos_object(obj.read_bytes()))
     data = obj.read_bytes()
-    report = inspect_counter(data, (work / "image.log").read_text(),
-                             "_run_main" if dynamic_jni else "_main")
+    report = inspect_application(data, (work / "image.log").read_text(),
+                                 "_run_main" if dynamic_jni else "_main", counter=application is None)
     report.update(abi_sha256=checksum(abi), jni="dynamic" if dynamic_jni else "static",
                   status="diagnostic only" if dynamic_jni else "unlinked, runtime checks pending")
     methods = overrides / "target-methods.txt"
@@ -264,7 +279,7 @@ def run_builder(kit, work, jdk, abi, dynamic_jni=False, *, checks=None, check_on
     if dynamic_jni:
         for name in ("graal_isolate.h", "libcounter.h"):
             shutil.copy2(work / name, out)
-    else:
+    elif application is None:
         shutil.copy2(HERE / "link-object.sh", out)
         shutil.copy2(HERE / "smoke-object.sh", out)
     imports = report.pop("imports")
@@ -310,12 +325,7 @@ def main():
             if checksum(archive) != DIGEST:
                 parser.error("Downloaded Mac archive SHA-256 mismatch")
         print("Preparing a private GraalVM builder", file=sys.stderr, flush=True)
-        jdk = work / "jdk"
-        shutil.copytree(home, jdk, symlinks=True)
-        target, files, digest, differences = stage_target(archive, work, jdk, expected)
-        checks = pair(host, target)
-        checks.update(target_files=files, mac_archive_sha256=digest, abi_sha256=checksum(args.abi),
-                      differing_shared_classes=differences)
+        jdk, checks = stage_compiler(home, host, work, archive, args.abi, expected)
         if checks["blockers"] and not args.check_only:
             parser.error(f"{checks['blockers'][0]}. Select the matching CE pair or diagnose with --check-only.")
         try:

@@ -311,8 +311,9 @@ the JDK running Gradle. An invalid selection fails without falling back.
 The check runs the host's Java tools. For a native target or the other
 Linux architecture on Linux, it links a small C program and inspects
 the executable header. Linux x64 targeting macOS ARM64 checks the
-Darwin options of `ld64.lld`. Other foreign directions currently check
-the compiler host only. No foreign executable runs.
+Darwin options of `ld64.lld` and the Python version. For Windows x64
+from Linux x64 it checks `cp`, `lld-link` and the two Microsoft archives
+described below. No foreign executable runs.
 
 Copy the SHA-256 of `goldberry-toolchains.zip` from the summary of a
 trusted **Nightly toolchain manifests** run into `CATALOG_SHA256`.
@@ -338,18 +339,18 @@ To use a downloaded Actions artifact or a mirror, also set
 `-Pgoldberry.crossCatalog=<path-or-https-url>`. Relative paths start at
 the project directory. The same ZIP pin applies to every source.
 
-Preparation repeats the checks and caches the verified
+Preparation checks the host and caches the verified
 catalog and requested foreign CE archives under
 `GRADLE_USER_HOME/caches/goldberry/toolchains/<sha256>/`. The host target
-uses the installed JDK. Repeat with `--offline` to require local inputs.
+uses the installed JDK. Preparing just the Windows JDK on Linux works
+without the Microsoft archives or LLD. Repeat with `--offline` to require local inputs.
 An offline miss names the cache entry to populate.
 
 Read `manifest.json`, `abi.zip` and the selected release tag and local JDK or archive path in
 `inputs.json` under `build/goldberry/cross/<target>/`.
 Preparation ends before compiling or uploading an application.
-For a foreign executable use one of the two Linux experiments
-([target ARM64](#cross-compile-for-linux-arm64) or [target x64](#cross-compile-for-linux-x64))
-or a [configured runner](#configure-hosted-builds).
+For a foreign executable select one experimental target per invocation
+of `goldberryCrossCompile` or use a [configured runner](#configure-hosted-builds).
 
 ### Verify a signed catalog
 
@@ -389,7 +390,7 @@ The task runs preparation, weaves the application and stages its resources
 and native libraries. Move the entire `build/goldberry/cross/linux-x64/distribution/`
 directory together. The adjacent `result.json` records the catalog,
 manifest and executable digests. A `linked` result means the executable
-passed the ELF header check. Run your application tests separately.
+passed the target format checks. Run your application tests separately.
 Select one target per invocation. For a native ARM64 control on Linux
 ARM64 use `nativeCompile`.
 The task never sends the application to a remote builder.
@@ -443,6 +444,57 @@ native control. Check `host` and `target` in
 `build/goldberry/cross/linux-x64/result.json` before comparing outputs.
 Move `distribution/` to an x64 Linux system and test it there. A signed
 approval for the opposite direction cannot authorize this route.
+
+### Cross-compile for Windows x64
+
+On Linux x64, select an installed GraalVM CE 25.6.5.1 (25i6) with
+`GRAALVM_HOME`. Use embedded linkage without application-supplied
+`nativeLibraries`. Put `cp` and LLVM's `lld-link` on `PATH` and use a
+case-sensitive build directory. LLVM 21.1.8 was tested.
+
+Set `CRT` and `SDK` to the downloaded [Visual Studio 2022 x64 CRT VSIX](https://download.visualstudio.microsoft.com/download/pr/67cf767c-5e71-47c2-a54a-cd5631e28942/9135b03c0df53c7a0aa9bef7230a1c2ff4263a0ee7baa7e419d034f484f6bb56/Microsoft.VC.14.44.17.14.CRT.x64.Store.base.vsix)
+and [Windows SDK x64 NuGet package 10.0.26100.9457](https://api.nuget.org/v3-flatcontainer/microsoft.windows.sdk.cpp.x64/10.0.26100.9457/microsoft.windows.sdk.cpp.x64.10.0.26100.9457.nupkg).
+The plugin checks their SHA-256 digests and extracts import libraries
+into its private build directory. Keep these archives local.
+
+```sh
+./gradlew goldberryCrossCompile -Pgoldberry.targets=windows-x64 \
+    -Pgoldberry.windowsCrt="$CRT" -Pgoldberry.windowsSdk="$SDK" \
+    -Pgoldberry.crossCatalogSha256="$CATALOG_SHA256"
+```
+
+To check just the tools and libraries, replace `goldberryCrossCompile`
+with `goldberryCrossCheck`. The build uses the Windows JDK as data, checks
+the COFF object, links on Linux and inspects the PE executable. Applications
+requiring additional native imports can fail these checks. Move
+`build/goldberry/cross/windows-x64/distribution/` to a Windows x64
+machine with the x64 Visual C++ runtime. Run the application's `.exe`
+there. The executable has no Authenticode signature.
+
+### Cross-compile for macOS ARM64
+
+Use the same Linux x64 host, GraalVM CE 25i6 and embedded linkage
+restrictions. Put Python 3.10 or newer (`python3`) and LLVM's
+`ld64.lld` on `PATH`. This route uses the matching Apple Silicon JDK
+and its measured ABI. No Apple SDK is required on Linux.
+
+```sh
+./gradlew goldberryCrossCheck -Pgoldberry.targets=macos-aarch64
+./gradlew goldberryCrossCompile -Pgoldberry.targets=macos-aarch64 \
+    -Pgoldberry.crossCatalogSha256="$CATALOG_SHA256"
+```
+
+The plugin checks the target providers and ARM64 code, links the
+Mach-O executable and verifies its ad hoc signature. Move
+`build/goldberry/cross/macos-aarch64/distribution/` to an Apple Silicon
+Mac with macOS 14 or newer. Preserve the executable permission.
+The output is a command-line executable. App bundling, Developer ID
+signing and notarization are separate steps.
+
+Both builds use a private copy of the host JDK. The adjacent
+`result.json` records the executable name, SHA-256 and `linked` status.
+Use `--offline` after caching the inputs. Test the staged files on
+their target platform before distributing them.
 
 ## Native builds
 

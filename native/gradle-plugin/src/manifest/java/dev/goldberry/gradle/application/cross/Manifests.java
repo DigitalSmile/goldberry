@@ -51,7 +51,7 @@ final class Manifests {
         if (!args[2].isEmpty() && !args[2].equals(platform)) {
             throw new IOException("Expected " + args[2] + " runner, found " + platform);
         }
-        var failures = HostChecks.check(home, platform, List.of(platform));
+        var failures = HostChecks.check(home, platform, List.of(platform), false);
         if (!failures.isEmpty()) {
             throw new IOException(String.join("\n", failures));
         }

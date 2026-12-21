@@ -33,11 +33,12 @@ decisions.
   used an emulated ARM64 compiler and native x64 GCC. The x64 Counter
   passed after relocation on Linux x64. Physical ARM64 and visible
   Linux window checks remain open.
-- **Windows cross-compilation.** The standalone [Linux x64 builder](../native/windows-cross/README.md)
-  can [link on Linux without Docker](../native/windows-cross/README.md#build-on-linux-without-docker).
-  The probe and Counter passed under Wine with both MSVC and LLD.
-  A user [confirmed the binary works on Windows](verification.md#windows-link-without-docker).
-  The precise build and Windows version are unrecorded.
+- **Windows cross-compilation.** The [Gradle Windows target](snapshot/goldberry-gradle-plugin.md#cross-compile-for-windows-x64)
+  uses Linux LLD and local Microsoft import libraries. The
+  [Gradle Counter](verification.md#gradle-windows-and-macos-cross-builds) passed under Wine
+  and the user confirmed the Windows distribution worked.
+  The user [confirmed the standalone probe on Windows 11](verification.md#windows-link-without-docker).
+  The probe digest and linker remain unknown.
 - **Apple Silicon Counter.** Linux x64 compiled, linked
   and ad hoc signed the ARM64 Counter without an Apple SDK on Linux.
   The exact executable ran on Apple Silicon. File operations, offscreen
@@ -51,8 +52,10 @@ decisions.
   [extended smoke check](verification.md#apple-silicon-socket-and-reset-checks)
   covers loopback I/O on a virtual thread and Reset. The tester reported
   all checks passed and the app worked with the [updated launcher](verification.md#apple-silicon-launch-retry),
-  which keeps the same executable across attempts. The Mac
-  compiler remains outside Gradle.
+  which keeps the same executable across attempts. The
+  [Gradle Mac target](snapshot/goldberry-gradle-plugin.md#cross-compile-for-macos-arm64)
+  uses the application's entry point. The user confirmed that the
+  [Gradle distribution](verification.md#gradle-windows-and-macos-cross-builds) worked.
   [Workflow and risks](cross-compilation.md#what-can-drift) ·
   [Counter kit](../native/macos-cross/README.md) ·
   [Verification](verification.md#linux-link-without-an-apple-sdk)

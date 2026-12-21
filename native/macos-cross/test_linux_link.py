@@ -105,7 +105,8 @@ class LinuxLinkTest(unittest.TestCase):
         tool.write_text("#!/bin/sh\n"
                         f"if [ \"$1\" = --version ]; then echo '{release}'; exit; fi\n"
                         f"if [ \"$1\" = --help ]; then printf '  %s  description\\n' {options}; exit; fi\n"
-                        "printf '%s\\n' \"$@\" > ../options\ntest -f ../input || exit 1\ncp ../input Counter\n")
+                        "printf '%s\\n' \"$@\" > ../options\ntest -f ../input || exit 1\n"
+                        "while [ \"$1\" != -o ]; do shift; done\ncp ../input \"$2\"\n")
         tool.chmod(0o700)
         return tool
 
@@ -151,3 +152,17 @@ class LinuxLinkTest(unittest.TestCase):
         self.assertFalse(json.loads((check / "inspection.json").read_text())["executed"])
         self.assertTrue((self.output / "smoke-object.sh").is_file())
         self.assertFalse(list(self.root.glob(".lld-*")))
+
+    def test_gradle_emits_a_checked_executable_without_the_counter_kit(self):
+        source = self.root / "input"
+        source.write_bytes(executable())
+        report = {"sha256": "object", "abi_sha256": "abi", "heap_bytes": PAGE_SIZE, "mac_archive_sha256": "tar",
+                  "runtime_code": {"default_read_pollers": 1}}
+        with (patch.object(link, "stage_object", return_value=report),
+              patch.object(link, "stage_inputs", return_value=([], [], PROVIDERS))):
+            link.link(None, source, self.linker(), self.output, application=True)
+        binary = self.output / "application"
+        self.assertTrue(binary.stat().st_mode & 0o111)
+        inspection = json.loads((self.output / "inspection.json").read_text())
+        self.assertEqual(inspection["sha256"], sha256(binary.read_bytes()).hexdigest())
+        self.assertFalse((self.output / "smoke-object.sh").exists())

@@ -121,9 +121,9 @@ def stage_inputs(archive, work, expected=None):
     return [work / Path(name).name for name in ARCHIVES], write_stubs(work, providers, versions), providers
 
 
-def stage_object(source, work):
+def stage_object(source, work, name="counter.o"):
     report = json.loads((source / "inspection.json").read_text())
-    data = (source / "counter.o").read_bytes()
+    data = (source / name).read_bytes()
     if "target_files" in report:
         files = report["target_files"]
         if (not isinstance(files, dict) or not CLIENTS.union(ARCHIVES) <= files.keys()
@@ -135,10 +135,10 @@ def stage_object(source, work):
                     jni="static", minimum_macos="14.0", page_size=PAGE_SIZE,
                     entry="_main", architecture="arm64", filetype="MH_OBJECT")
     if any(report.get(k) != v for k, v in expected.items()):
-        raise ValueError("Expected the unchanged executable-mode Counter object")
+        raise ValueError("Expected the unchanged executable-mode application object")
     image = inspect_image(data, "_main")
     if image["heap_bytes"] != report.get("heap_bytes") or image["heap_bytes"] % PAGE_SIZE:
-        raise ValueError("Counter heap size mismatch")
+        raise ValueError("Application heap size mismatch")
     inputs = report.get("runtime_inputs")
     if inputs is None and report.get("mac_archive_sha256") == DIGEST:
         # The original 25i6 object report predates the bytecode audit.
@@ -158,9 +158,9 @@ def stage_object(source, work):
         raise ValueError("Expected the macOS 14 object deployment command")
     exports = sorted(name for name, kind, *_ in symbols(data, table, 0, len(data)) if kind == 0xF)
     if b"_main" not in exports or any(not re.fullmatch(rb"_[A-Za-z0-9_]+", s) for s in exports):
-        raise ValueError("Unexpected Counter export list")
+        raise ValueError("Unexpected application export list")
     (work / "exports.txt").write_bytes(b"\n".join(exports) + b"\n")
-    (work / "counter.o").write_bytes(data)
+    (work / name).write_bytes(data)
     return report
 
 
@@ -178,7 +178,7 @@ def check_linker(tool, env):
     return release
 
 
-def link(source, archive, lld, output):
+def link(source, archive, lld, output, *, application=False):
     if output.exists() or output.is_symlink():
         raise ValueError(f"Choose a new output directory. Preserving {output}")
     tool = shutil.which(str(lld))
@@ -191,14 +191,16 @@ def link(source, archive, lld, output):
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=output.parent, prefix=".lld-") as temp:
         work = Path(temp).absolute()
-        image = stage_object(source, work)
+        obj = "application.o" if application else "counter.o"
+        executable = "application" if application else "Counter"
+        image = stage_object(source, work, obj)
         archives, stubs, providers = stage_inputs(archive, work, image.get("target_files"))
         # Disable default searches and implicit libraries. Strip the debug map
         # so paths to temporary archive members do not affect the UUID or signature.
         subprocess.run([tool, "-arch", "arm64", "-platform_version", "macos", "14.0", "14.0",
                         *LINK_FLAGS, "-exported_symbols_list", "exports.txt",
-                        "-o", "Counter", "counter.o", *archives, *stubs], cwd=work, env=env, check=True)
-        binary = work / "Counter"
+                        "-o", executable, obj, *archives, *stubs], cwd=work, env=env, check=True)
+        binary = work / executable
         binary.chmod(0o600)
         result = inspect_executable(binary.read_bytes(), image["heap_bytes"], providers)
         result.update(linker=release, linker_sha256=checksum(Path(tool)), object_sha256=image["sha256"],
@@ -207,6 +209,12 @@ def link(source, archive, lld, output):
                       runtime_code=image["runtime_code"])
         if image.get("mac_archive_sha256") != result["mac_archive_sha256"]:
             result["object_mac_archive_sha256"] = image["mac_archive_sha256"]
+        if application:
+            output.mkdir()
+            (output / "inspection.json").write_text(json.dumps(result, indent=2, sort_keys=True) + "\n")
+            binary.chmod(0o755)
+            binary.rename(output / executable)
+            return result
         kit = work / "kit"
         check = kit / "link-check"
         check.mkdir(parents=True)

@@ -50,6 +50,16 @@ tasks.named('processResources') {
     into('dev/goldberry/gradle/application/cross') {
         from('../cross/UnixBuilder.java', '../linux-cross/LinuxBuilder.java',
                 '../linux-cross/LinuxProviders.java', '../linux-cross/LinuxX64Providers.java')
+        from('../windows-cross') {
+            include 'WindowsBuilder.java', 'WindowsBuilderTest.java', 'WindowsProviders.java',
+                    'WindowsFeature.java', 'WindowsObject.java', 'WindowsImage.java'
+        }
+        from('../macos-cross') {
+            into 'darwin'
+            include 'cross.py', 'compatibility.py', 'linux_link.py', 'linked.py', 'image_drift.py',
+                    'macho.py', 'gradle_build.py', 'DarwinBuilder.java', 'DarwinProviders.java',
+                    'DarwinRuntimeAudit.java', 'DarwinProviderAudit.java', 'host/*.java', 'target-files.txt'
+        }
     }
 }
 

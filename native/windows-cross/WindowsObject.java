@@ -25,11 +25,11 @@ record WindowsObject(int sections, int textBytes, int symbols, int undefined, in
         for (var lib : List.of("java", "net", "extnet", "nio", "zip", "prefs", "sunmscapi")) {
             exports.addAll(Files.readAllLines(libraries.resolve("static/windows-amd64/" + lib + ".lib.symbols")));
         }
-        verifyProviders(names, exports, object.getFileName().toString().equals("probe.obj"));
+        verifyProviders(names, exports, object.getFileName().toString());
         System.out.println(result);
     }
 
-    static void verifyProviders(Set<String> names, Set<String> exports, boolean probe) throws IOException {
+    static void verifyProviders(Set<String> names, Set<String> exports, String object) throws IOException {
         for (var name : names) {
             if (name.startsWith("Java_")) require(exports.contains(name), "Unknown Windows JNI symbol " + name);
             require(!name.startsWith("LinuxFileSystem") && !name.startsWith("UnixFileSystem")
@@ -45,9 +45,9 @@ record WindowsObject(int sections, int textBytes, int symbols, int undefined, in
                 "Java_sun_security_mscapi_PRNG_generateSeed", "Java_sun_security_mscapi_PRNG_releaseContext")) {
             require(names.contains(symbol), "Missing Windows symbol " + symbol);
         }
-        if (probe) {
+        if (object.equals("probe.obj")) {
             require(names.stream().anyMatch(name -> name.startsWith("Iocp_")), "Missing IOCP");
-        } else {
+        } else if (object.equals("counter.obj")) {
             require(names.stream().anyMatch(name -> name.startsWith("Counter_bindings_"))
                     && names.stream().anyMatch(name -> name.startsWith("Counter$Commands_actions_")),
                     "Missing woven Counter bindings or actions");

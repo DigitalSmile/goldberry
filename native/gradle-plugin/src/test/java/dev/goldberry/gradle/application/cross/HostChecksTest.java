@@ -50,9 +50,9 @@ class HostChecksTest {
     }
 
     @Test
-    void missingHostToolsAreGroupedWithoutRequiringForeignLinkers(@TempDir Path home) throws Exception {
+    void preparingWindowsInputsDoesNotRequireTheLinker(@TempDir Path home) throws Exception {
         Files.writeString(home.resolve("release"), RELEASE);
-        var failures = HostChecks.check(home, "linux-x64", List.of("windows-x64"));
+        var failures = HostChecks.check(home, "linux-x64", List.of("windows-x64"), true);
         assertEquals(3, failures.size());
         assertTrue(failures.get(0).contains(home.resolve("bin/java").toString()));
         assertTrue(failures.get(1).contains(home.resolve("bin/javac").toString()));
@@ -96,10 +96,18 @@ class HostChecksTest {
         var mach = ByteBuffer.allocate(64).order(ByteOrder.LITTLE_ENDIAN);
         mach.putInt(0xfeedfacf).putInt(0x0100000c).putInt(12, 2);
         assertTrue(HostChecks.matches("macos-aarch64", mach.array()));
+        assertFalse(HostChecks.matches("macos-aarch64", mach.array(), true));
+        mach.putInt(12, 6);
+        assertTrue(HostChecks.matches("macos-aarch64", mach.array(), true));
+        assertFalse(HostChecks.matches("macos-aarch64", mach.array()));
         var pe = ByteBuffer.allocate(128).order(ByteOrder.LITTLE_ENDIAN);
         pe.putShort((short) 0x5a4d).putInt(60, 64).putInt(64, 0x4550).putShort(68, (short) 0x8664)
                 .putShort(88, (short) 0x20b);
         assertTrue(HostChecks.matches("windows-x64", pe.array()));
+        assertFalse(HostChecks.matches("windows-x64", pe.array(), true));
+        pe.putShort(86, (short) 0x2000);
+        assertTrue(HostChecks.matches("windows-x64", pe.array(), true));
+        assertFalse(HostChecks.matches("windows-x64", pe.array()));
         pe.putInt(60, Integer.MAX_VALUE);
         assertFalse(HostChecks.matches("windows-x64", pe.array()));
         assertFalse(HostChecks.matches("windows-x64", new byte[1]));

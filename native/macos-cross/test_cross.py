@@ -6,9 +6,11 @@ import subprocess
 import tarfile
 import tempfile
 import unittest
+from unittest.mock import patch
 from zipfile import ZipFile
 
 import cross
+import gradle_build
 from compatibility import INPUTS, compare_queries, identity, pair, query_manifest, target_manifest
 
 
@@ -128,6 +130,20 @@ class AbiImportTest(unittest.TestCase):
             z.writestr("TARGET.sha256", "".join(f"{'a' * 64}  {name}\n" for name in INPUTS))
         with self.assertRaisesRegex(ValueError, "Missing C query"):
             target_manifest(archive)
+
+    def test_gradle_only_supplements_the_exact_pre_libnet_export(self):
+        archive = self.archive(self.files)
+        with ZipFile(archive, "a") as z:
+            z.writestr("TARGET.sha256", "".join(f"{'a' * 64}  {name}\n" for name in INPUTS - {"lib/libnet.dylib"}))
+            z.writestr("QUERIES.sha256", "")
+        with self.assertRaisesRegex(ValueError, "libnet"):
+            gradle_build.measured_inputs(archive)
+        with patch.object(gradle_build, "FIRST_ABI", cross.checksum(archive)):
+            self.assertEqual(gradle_build.LIBNET, gradle_build.measured_inputs(archive)["lib/libnet.dylib"])
+            with ZipFile(archive, "a") as z:
+                z.comment = b"changed"
+            with self.assertRaisesRegex(ValueError, "libnet"):
+                gradle_build.measured_inputs(archive)
 
     def test_query_report_names_missing_and_extra_rows_and_never_stages_a_partial_cache(self):
         archive = self.archive({**self.files, "BuiltinDirectives.cap": self.row.replace(b"JNIEnv", b"Other")})

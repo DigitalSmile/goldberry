@@ -4,8 +4,8 @@
 [build them on Linux without Docker](#build-on-linux-without-docker).
 This standalone experiment builds a [provider probe](probe/WindowsProbe.java)
 and the [Counter](../gradle-plugin/src/test/fixtures/counter/README.md).
-The Gradle plugin still uses a configured hosted runner for Windows
-native builds.
+For an application project, use the [Gradle Windows target](../../docs/snapshot/goldberry-gradle-plugin.md#cross-compile-for-windows-x64)
+on Linux x64. The plugin shares the builder and object checks below.
 
 ## Run on Windows
 

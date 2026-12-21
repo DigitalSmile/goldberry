@@ -38,7 +38,7 @@ class CrossCompileTest {
     @TempDir Path root;
 
     @Test
-    void selectsOnlyTheX64ControlOrASingleLinuxCrossTarget() {
+    void selectsOneSupportedDirectionFromTheActualHost() {
         assertEquals("linux-x64", CrossCompile.selectTarget("linux-x64", List.of("linux-x64")));
         assertEquals("linux-aarch64", CrossCompile.selectTarget("linux-x64", List.of("linux-aarch64")));
         assertEquals("linux-x64", CrossCompile.selectTarget("linux-aarch64", List.of("linux-x64")));
@@ -46,9 +46,32 @@ class CrossCompileTest {
         assertThrows(GradleException.class, () -> CrossCompile.selectTarget(
                 "linux-aarch64", List.of("linux-x64", "linux-aarch64")));
         assertThrows(GradleException.class, () -> CrossCompile.selectTarget("macos-aarch64", List.of("linux-x64")));
-        assertThrows(GradleException.class, () -> CrossCompile.selectTarget("linux-x64", List.of("windows-x64")));
+        for (var target : List.of("windows-x64", "macos-aarch64")) {
+            assertEquals(target, CrossCompile.selectTarget("linux-x64", List.of(target)));
+            assertThrows(GradleException.class, () -> CrossCompile.selectTarget("linux-aarch64", List.of(target)));
+        }
         assertThrows(GradleException.class, () -> CrossCompile.selectTarget(
                 "linux-x64", List.of("linux-x64", "linux-aarch64")));
+    }
+
+    @Test
+    void onlyChecksApplicationLibrariesForTheHostAndSelectedTarget() {
+        var project = ProjectBuilder.builder().withProjectDir(root.toFile()).build();
+        project.getPluginManager().apply("application");
+        project.getPluginManager().apply("dev.goldberry.application");
+        var extension = project.getExtensions().getByType(GoldberryWeaveExtension.class);
+        extension.getNativeLibraries().runtime("codec", library -> {
+            library.onlyOn("windows-x64");
+            library.getVariants().windowsX64(variant -> {
+                variant.from("native");
+                variant.getEntryFile().set("codec.dll");
+            });
+        });
+        var host = project.provider(() -> "linux-x64");
+        var windows = CrossCompile.target(project, host, project.provider(() -> List.of("windows-x64")), extension);
+        assertThrows(GradleException.class, windows::get);
+        var mac = CrossCompile.target(project, host, project.provider(() -> List.of("macos-aarch64")), extension);
+        assertEquals("macos-aarch64", mac.get());
     }
 
     @Test
@@ -76,7 +99,8 @@ class CrossCompileTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"amd64, linux-x64, linux-aarch64", "aarch64, linux-aarch64, linux-x64"})
+    @CsvSource({"amd64, linux-x64, linux-aarch64", "aarch64, linux-aarch64, linux-x64",
+            "amd64, linux-x64, windows-x64", "amd64, linux-x64, macos-aarch64"})
     @EnabledOnOs(OS.LINUX)
     @ResourceLock(Resources.SYSTEM_PROPERTIES)
     void compilerAndMetadataUseOnlyTargetClassifiersEvenWithHostOnRuntimeClasspath(
@@ -100,6 +124,12 @@ class CrossCompileTest {
             var metadata = tasks.named("goldberryCrossResourceMetadata", NativeResourceMetadata.class).get();
             assertEquals(target, image.getTarget().get());
             assertTrue(image.getCrossAbi().isPresent());
+            assertFalse(image.getWindows().get());
+            var file = image.getExecutable().get().getAsFile();
+            assertEquals(target.equals("windows-x64"), file.getName().endsWith(".exe"));
+            var stage = tasks.named("goldberryCrossCompile", CrossCompile.class).get();
+            assertEquals(file, stage.getExecutable().get().getAsFile());
+            assertTrue(stage.getDistribution().get().getAsFile().toPath().endsWith(Path.of(target, "distribution")));
             assertEquals(Set.of(destination, html), image.getNativeClassifiers().getFiles());
             assertEquals(Set.of(destination, html), metadata.getNativeClassifiers().getFiles());
             var nativeImage = tasks.named("nativeCompile", NativeCompile.class).get();
@@ -190,12 +220,16 @@ class CrossCompileTest {
             assertTrue(result.getOutput().contains("requires embedded linkage"), result::getOutput);
             assertFalse(result.getOutput().contains(":compileJava"), result::getOutput);
         }
-        for (var target : List.of("linux-x64,windows-x64", "linux-x64", "linux-aarch64")) {
+        for (var target : List.of("linux-x64,windows-x64", "linux-x64", "linux-aarch64", "windows-x64", "macos-aarch64")) {
             var result = runner.withArguments("goldberryCrossCompile", "--offline", "--configuration-cache",
                             "-Pgoldberry.targets=" + target)
                     .buildAndFail();
             var message = target.contains(",") ? "No local compiler adapter" : "Install GraalVM CE 25+";
             assertTrue(result.getOutput().contains(message), result::getOutput);
+            if (target.equals("windows-x64")) {
+                assertTrue(result.getOutput().contains("-Pgoldberry.windowsCrt"), result::getOutput);
+                assertTrue(result.getOutput().contains("-Pgoldberry.windowsSdk"), result::getOutput);
+            }
             assertFalse(result.getOutput().contains(":compileJava"), result::getOutput);
             assertFalse(result.getOutput().contains(":goldberryStageNativeResources"), result::getOutput);
             assertFalse(result.getOutput().contains(":goldberryCrossNativeImage FAILED"), result::getOutput);

@@ -12,7 +12,8 @@ capabilities and [Verification](verification.md) for outstanding checks.
   and recovery on a [moving catalog](cross-compilation.md#proposed-moving-catalog)
   before enabling automatic updates. [Local checks](verification.md#signed-catalogs-and-linux-control)
 - **Windows x64.** Qualify [each linker](verification.md#windows-link-without-docker)
-  on clean Windows x64 systems. Record binary hashes, OS and runtime versions, DLL loading,
+  on clean Windows x64 systems, including the [Gradle Counter](verification.md#gradle-windows-and-macos-cross-builds).
+  Record binary hashes, OS and runtime versions, DLL loading,
   the Windows random source, foreign call state and visible button behavior.
   [Plan](cross-compilation.md#windows-x64)
 - **Linux ARM64.** Run [the probe and Counter](verification.md#linux-arm64-cross-build)
@@ -128,6 +129,9 @@ integration is on hold.
 
 ## Answered
 
+- **Windows and macOS Gradle targets.** Integrated both local linkers with
+  the woven application and target metadata. The user confirmed both
+  distributions worked. [Verification](verification.md#gradle-windows-and-macos-cross-builds)
 - **Windows build without Docker.** Documented the [direct Linux workflow](../native/windows-cross/README.md#build-on-linux-without-docker)
   and recorded the [Windows confirmation and Linux replay](verification.md#windows-link-without-docker).
 - **Local Windows link.** Used an offline Docker image with MSVC, Wine

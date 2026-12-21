@@ -30,8 +30,8 @@ class LinuxCrossTest {
         var scratch = Files.createDirectory(root.resolve("work"));
         var home = Files.createDirectory(scratch.resolve("host"));
         var marker = Files.createFile(home.resolve("release"));
-        assertThrows(IOException.class, () -> LinuxCross.resetWorkspace(home, scratch));
-        assertThrows(IOException.class, () -> LinuxCross.resetWorkspace(root, scratch));
+        assertThrows(IOException.class, () -> CrossBuilder.resetWorkspace(home, scratch));
+        assertThrows(IOException.class, () -> CrossBuilder.resetWorkspace(root, scratch));
         assertTrue(Files.exists(marker));
     }
 
@@ -97,7 +97,8 @@ class LinuxCrossTest {
     void refusesConflictingCompilerFlagsBeforeTheBuild(@TempDir Path work) {
         for (var flag : List.of("--target=linux-amd64", "-march=native", "-J-Dsvm.targetArch=amd64",
                 "-H:CAPCacheDir=/tmp", "-J--patch-module=java.base=other", "-H:CLibraryPath=other",
-                "-H:CCompilerPath=cc", "-H:PageSize=4096", "@more")) {
+                "-H:CCompilerPath=cc", "-H:PageSize=4096", "@more", "--shared", "-H:TempDirectory=other",
+                "-H:QueryCodeDir=other", "-J-Djava.security.properties=other", "-H:Path=other", "-H:Name=host")) {
             var args = new ArrayList<>(List.of("-cp", "platform.jar", flag));
             assertThrows(IOException.class, () -> LinuxCross.options(LinuxTarget.ARM64, args, work, work.resolve("gcc")), flag);
         }

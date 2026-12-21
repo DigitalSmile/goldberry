@@ -47,17 +47,18 @@ final class WindowsObjectTest {
         names.remove("Java_sun_security_mscapi_PRNG_generateSeed");
         rejectProviders(names, jni, "PRNG_generateSeed");
         names.add("Java_sun_security_mscapi_PRNG_generateSeed");
+        WindowsObject.verifyProviders(names, jni, "application.obj");
         try {
-            WindowsObject.verifyProviders(names, jni, false);
+            WindowsObject.verifyProviders(names, jni, "counter.obj");
             throw new AssertionError("Accepted an unwoven Counter object");
         } catch (IOException problem) {
             if (!problem.getMessage().contains("woven Counter")) throw problem;
         }
         names.addAll(Set.of("Counter_bindings_test", "Counter$Commands_actions_test"));
-        WindowsObject.verifyProviders(names, jni, false);
+        WindowsObject.verifyProviders(names, jni, "counter.obj");
         rejectProviders(names, jni, "Missing IOCP");
         names.add("Iocp_open");
-        WindowsObject.verifyProviders(names, jni, true);
+        WindowsObject.verifyProviders(names, jni, "probe.obj");
         rejectProviders(names, Set.of(), "Unknown Windows JNI");
         names.add("NativePRNG$RandomIO_init");
         rejectProviders(names, jni, "Linux provider");
@@ -65,7 +66,7 @@ final class WindowsObjectTest {
 
     private static void rejectProviders(Set<String> names, Set<String> exports, String reason) throws IOException {
         try {
-            WindowsObject.verifyProviders(names, exports, true);
+            WindowsObject.verifyProviders(names, exports, "probe.obj");
             throw new AssertionError("Accepted invalid providers");
         } catch (IOException problem) {
             if (!problem.getMessage().contains(reason)) throw problem;

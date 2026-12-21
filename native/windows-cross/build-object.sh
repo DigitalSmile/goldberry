@@ -43,7 +43,7 @@ export JAVA_HOME="$PWD/host" GRAALVM_HOME="$PWD/host" PATH="$PWD/host/bin:$PATH"
 # The Linux driver always scans this directory, even for object-only Windows builds.
 mkdir -p host/lib/svm/clibraries/windows-amd64/glibc
 javac -Xlint:all -Werror -cp "$plugin" -d tools "$src/../cross/UnixBuilder.java" \
-    "$src/WindowsBuilder.java" "$src/WindowsBuilderTest.java" "$src/WindowsMeasurements.java" "$src/WindowsObject.java" \
+    "$src/WindowsBuilder.java" "$src/WindowsBuilderTest.java" "$src/WindowsObject.java" \
     "$src/CounterJar.java"
 if [[ $# == 6 ]]; then
     java -cp tools dev.goldberry.prototype.CounterJar "$modules/hello.jar"

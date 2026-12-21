@@ -1,5 +1,8 @@
 # Goldberry Counter on Apple Silicon
 
+For an application project on Linux x64, use the [Gradle Apple Silicon target](../../docs/snapshot/goldberry-gradle-plugin.md#cross-compile-for-macos-arm64).
+The plugin shares this kit's compiler and Linux linker checks.
+
 This prototype targets macOS 14 or newer on an ARM64 Mac. Extract the ZIP
 and open a terminal in the extracted folder. The counter uses Goldberry's
 Nord Dark theme, a KDL layout, CSS and a Java model. Press **Press me** to

@@ -25,9 +25,12 @@ Linux x64 can [target Linux ARM64](../../docs/snapshot/goldberry-gradle-plugin.m
 and Linux ARM64 can [target Linux x64](../../docs/snapshot/goldberry-gradle-plugin.md#cross-compile-for-linux-x64).
 Both experimental directions require CE 25i6, a GNU cross compiler,
 target glibc and zlib.
-Other foreign targets still require a hosted build through the plugin.
-The standalone [Windows x64 experiment](../windows-cross/README.md#build-on-linux-without-docker)
-uses Linux LLD and the Microsoft import libraries without Docker.
+Linux x64 can also build [Windows x64](../../docs/snapshot/goldberry-gradle-plugin.md#cross-compile-for-windows-x64)
+with `lld-link` and local Microsoft CRT and SDK archives, or
+[macOS ARM64](../../docs/snapshot/goldberry-gradle-plugin.md#cross-compile-for-macos-arm64)
+with Python 3.10+ and `ld64.lld`. Select a single target per invocation.
+These CE 25i6 experiments use embedded linkage and stage the executable
+under `build/goldberry/cross/<target>/distribution/`. Test it on the target.
 
 ## Start with the counter
 

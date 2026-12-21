@@ -174,6 +174,8 @@ public final class NativeApplicationTasks {
         };
         CrossCompile.register(project, crossTarget, foreign, task -> {
             image.execute(task);
+            var name = executableName.zip(crossTarget, (base, target) -> target.equals("windows-x64") ? base + ".exe" : base);
+            task.getExecutable().set(layout.getBuildDirectory().dir("native/" + task.getName()).zip(name, Directory::file));
             task.getNativeClassifiers().setFrom(foreign.map(cross -> cross ? crossClassifiers : imageClassifiers));
             task.getGeneratedMetadata().set(foreign.flatMap(cross ->
                     (cross ? crossMetadata : generate).flatMap(NativeResourceMetadata::getOutputDirectory)));

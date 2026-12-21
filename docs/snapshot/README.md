@@ -440,6 +440,11 @@ records its original fragments and destinations.
 74. Once accepted, move [ADR-0831](adr/0831-the-linux-windows-build-stops-at-a-checked-coff-object.md)
     into `book/src/adr/` after ADR-0830 under **Build, testing and release**.
     Update the links to the cross-compilation plan and verification notes.
+75. Once accepted, move [ADR-0832](adr/0832-gradle-links-windows-and-macos-executables-on-linux.md)
+    into `book/src/adr/` after ADR-0831 under **Build, testing and release**.
+    Update its repository links. Merge the [Windows x64](goldberry-gradle-plugin.md#cross-compile-for-windows-x64)
+    and [macOS ARM64](goldberry-gradle-plugin.md#cross-compile-for-macos-arm64)
+    instructions after the Linux targets in step 73.
 
 When staging a new widget, include its guide heading, catalogue row and a
 working example. Place upgrade steps in `changelog-breaking-changes.md`.

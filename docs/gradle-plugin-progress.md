@@ -9,6 +9,16 @@ for local rehearsals and CI investigations through `30d2dcda`.
 
 ## Application tooling
 
+### 2026-12-21 · Windows and macOS Gradle targets
+
+- [x] Use the application's woven JAR, metadata and target libraries to
+  build a Windows x64 PE or macOS ARM64 Mach-O executable on Linux x64.
+  [ADR-0832](snapshot/adr/0832-gradle-links-windows-and-macos-executables-on-linux.md) ·
+  [Verification](verification.md#gradle-windows-and-macos-cross-builds)
+- [x] The user confirmed both [Gradle distributions](verification.md#gradle-windows-and-macos-cross-builds) worked.
+- [ ] Compare hash-identified runs with native builds and record the OS
+  versions and individual checks. [Checks](verification.md#gradle-windows-and-macos-cross-builds)
+
 ### 2026-12-21 · Windows build without Docker
 
 - [x] Rebuild the standalone probe and woven Counter, link with Linux

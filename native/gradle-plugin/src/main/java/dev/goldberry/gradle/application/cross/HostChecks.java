@@ -24,7 +24,7 @@ record HostChecks(Path work) {
             "-exported_symbols_list", "-Z", "-ignore_auto_link", "-fatal_warnings", "-S", "-dead_strip",
             "-dead_strip_dylibs", "-fixup_chains", "-adhoc_codesign");
 
-    static List<String> check(Path home, String host, List<String> targets) throws InterruptedException {
+    static List<String> check(Path home, String host, List<String> targets, boolean prepare) throws InterruptedException {
         var failures = new ArrayList<String>();
         try {
             var work = Files.createTempDirectory("goldberry-cross-");
@@ -32,6 +32,7 @@ record HostChecks(Path work) {
                 var checks = new HostChecks(work);
                 checks.checkJdk(home.toAbsolutePath(), host, failures);
                 for (var target : targets) {
+                    if (prepare && host.equals("linux-x64") && target.equals(CrossCompile.WINDOWS)) continue;
                     try {
                         checks.checkLink(host, target);
                     } catch (IOException failure) {
@@ -109,7 +110,19 @@ record HostChecks(Path work) {
     }
 
     private void checkLink(String host, String target) throws IOException, InterruptedException {
-        if (host.equals("linux-x64") && target.equals("macos-aarch64")) {
+        if (host.equals("linux-x64") && target.equals(CrossCompile.WINDOWS)) {
+            try {
+                run("cp", "--version");
+                if (!run("lld-link", "--version").contains("LLD ")) throw new IOException("Expected LLVM LLD");
+            } catch (IOException failure) {
+                throw new IOException(failure.getMessage() + ". Put cp and LLVM lld-link on PATH.", failure);
+            }
+        } else if (host.equals("linux-x64") && target.equals(CrossCompile.MAC)) {
+            try {
+                run("python3", "-I", "-c", "import sys; sys.exit(sys.version_info < (3, 10))");
+            } catch (IOException failure) {
+                throw new IOException("Put Python 3.10 or newer on PATH as python3.", failure);
+            }
             try {
                 verifyDarwin(run("ld64.lld", "--version"), run("ld64.lld", "--help"));
             } catch (IOException failure) {
@@ -171,19 +184,25 @@ record HostChecks(Path work) {
     }
 
     static boolean matches(String target, byte[] header) {
+        return matches(target, header, false);
+    }
+
+    static boolean matches(String target, byte[] header, boolean library) {
         if (header.length < 64) {
             return false;
         }
         var bytes = ByteBuffer.wrap(header).order(ByteOrder.LITTLE_ENDIAN);
         return switch (target) {
             case "linux-x64", "linux-aarch64" -> bytes.getInt(0) == 0x464c457f && bytes.get(4) == 2 && bytes.get(5) == 1
-                    && (bytes.getShort(16) == 2 || bytes.getShort(16) == 3)
+                    && (!library && bytes.getShort(16) == 2 || bytes.getShort(16) == 3)
                     && bytes.getShort(18) == (target.equals("linux-x64") ? 62 : 183);
-            case "macos-aarch64" -> bytes.getInt(0) == 0xfeedfacf && bytes.getInt(4) == 0x0100000c && bytes.getInt(12) == 2;
+            case "macos-aarch64" -> bytes.getInt(0) == 0xfeedfacf && bytes.getInt(4) == 0x0100000c
+                    && bytes.getInt(12) == (library ? 6 : 2);
             case "windows-x64" -> {
                 var pe = bytes.getInt(60);
                 yield bytes.getShort(0) == 0x5a4d && pe >= 64 && pe <= header.length - 26
                         && bytes.getInt(pe) == 0x4550 && bytes.getShort(pe + 4) == (short) 0x8664
+                        && ((bytes.getShort(pe + 22) & 0x2000) != 0) == library
                         && bytes.getShort(pe + 24) == 0x20b;
             }
             default -> false;
@@ -209,7 +228,8 @@ record HostChecks(Path work) {
             try (var input = Files.newInputStream(log)) {
                 var output = new String(input.readNBytes(256 * 1024), StandardCharsets.UTF_8);
                 if (process.exitValue() != 0) {
-                    throw new IOException("Exit " + process.exitValue() + " from " + command + ": " + firstLine(output));
+                    throw new IOException("Exit " + process.exitValue() + " from " + command + ": " + firstLine(output)
+                            + (timeout > 30 ? ". See " + log : ""));
                 }
                 return output;
             }

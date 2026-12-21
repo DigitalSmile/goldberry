@@ -10,14 +10,16 @@ final class WindowsMeasurements {
         if (args.length != 5) {
             throw new IllegalArgumentException("Expected abi.zip queries host-jdk windows-jdk new-cache");
         }
-        var queries = Path.of(args[1]);
+        verify(Path.of(args[0]), Path.of(args[1]), Path.of(args[2]), Path.of(args[3]), Path.of(args[4]));
+    }
+
+    static void verify(Path abi, Path queries, Path host, Path target, Path cache) throws IOException {
         var names = CapMeasurements.directives(queries, ".c");
         if (!names.containsAll(List.of("AMD64LibCHelperDirectives", "BuiltinDirectives", "JNIHeaderDirectives",
                 "WindowsDirectives")) || names.contains("PosixDirectives") || names.contains("DarwinDirectives")) {
             throw new IOException("Expected windows-x64 CAP queries, got " + names);
         }
-        CapMeasurements.verify(names, Path.of(args[0]), queries, Path.of(args[2]), Path.of(args[3]), Path.of(args[4]),
-                WindowsMeasurements::windowsSource);
+        CapMeasurements.verify(names, abi, queries, host, target, cache, WindowsMeasurements::windowsSource);
     }
 
     // The Windows exporter preserves CRLF and backslashes below the normalized JDK prefix.
