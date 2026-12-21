@@ -8,9 +8,10 @@ capabilities and [Verification](verification.md) for outstanding checks.
 - **Cross-compilation.** Confirm the new Mac measurement includes
   `lib/libnet.dylib`, then verify [a fully cached run](verification.md#nightly-ce-manifests)
   leaves both registry tags unchanged. Qualify each foreign direction
-  against a native control. Distribute trusted keys and test promotion
-  and recovery on a [moving catalog](cross-compilation.md#proposed-moving-catalog)
-  before enabling automatic updates. [Local checks](verification.md#signed-catalogs-and-linux-control)
+  against a native control. Collect complete reports on real runners,
+  distribute the production public key independently and rehearse live
+  promotion and recovery with one [publisher](cross-compilation.md#moving-catalog).
+  [Local checks](verification.md#signed-catalog-updates)
 - **Windows x64.** Qualify [each linker](verification.md#windows-link-without-docker)
   on clean Windows x64 systems, including the [Gradle Counter](verification.md#gradle-windows-and-macos-cross-builds).
   Record binary hashes, OS and runtime versions, DLL loading,
@@ -129,6 +130,9 @@ integration is on hold.
 
 ## Answered
 
+- **Signed updates.** Added automatic report selection, verified
+  promotion and a daily consumer refresh with offline replay.
+  [Verification](verification.md#signed-catalog-updates)
 - **Windows and macOS Gradle targets.** Integrated both local linkers with
   the woven application and target metadata. The user confirmed both
   distributions worked. [Verification](verification.md#gradle-windows-and-macos-cross-builds)

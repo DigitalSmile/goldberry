@@ -9,6 +9,15 @@ for local rehearsals and CI investigations through `30d2dcda`.
 
 ## Application tooling
 
+### 2026-12-21 · Signed catalog updates
+
+- [x] Merge passing reports, protect withdrawals and promote verified
+  ZIPs on a loopback registry. Refresh one snapshot per signer and
+  replay the selected digest offline. [Verification](verification.md#signed-catalog-updates)
+- [ ] Collect the [complete evidence](cross-compilation.md#moving-catalog)
+  from real target jobs, distribute a production verification key and
+  run an authorized live promotion and recovery.
+
 ### 2026-12-21 · Windows and macOS Gradle targets
 
 - [x] Use the application's woven JAR, metadata and target libraries to

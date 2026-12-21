@@ -1,12 +1,8 @@
 package dev.goldberry.gradle.application.cross;
 
 import java.io.IOException;
-import java.nio.channels.FileChannel;
-import java.nio.channels.OverlappingFileLockException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
-import java.nio.file.StandardOpenOption;
 import java.security.GeneralSecurityException;
 import java.security.KeyFactory;
 import java.security.PublicKey;
@@ -24,11 +20,10 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 import dev.goldberry.gradle.application.HostTarget;
-import dev.goldberry.gradle.application.archive.ArchiveFiles;
 
 /// A signed decision about individual host, target and CE combinations.
 record SignedCatalog(Catalog catalog, int revision, String indexDigest, Instant issuedAt, Instant expiresAt,
-                     Map<String, String> links, Set<String> withdrawals) {
+                     Map<String, String> links, Set<String> withdrawals, Map<String, byte[]> evidence) {
     static final String ADAPTER = "native-image-v1";
     private static final Set<String> PLATFORMS = Arrays.stream(HostTarget.values())
             .map(HostTarget::classifier).collect(Collectors.toUnmodifiableSet());
@@ -44,39 +39,18 @@ record SignedCatalog(Catalog catalog, int revision, String indexDigest, Instant 
 
     static SignedCatalog read(Path zip, PublicKey trusted, Instant now) throws IOException {
         var signed = authenticate(zip, trusted);
-        if (now.isBefore(signed.issuedAt) || !now.isBefore(signed.expiresAt)) {
+        if (!signed.validAt(now)) {
             throw new IOException("Signed catalog is not yet valid or has expired");
         }
         return signed;
     }
 
-    /// Preserve the last signed decision outside the evictable download cache, even on a route miss.
-    static SignedCatalog accept(Path zip, String pin, PublicKey trusted, Path history, Instant now) throws IOException {
-        var directory = Files.createDirectories(history.resolve(Catalog.digest(trusted.getEncoded())));
-        var current = directory.resolve(Catalog.NAME);
-        try (var channel = FileChannel.open(directory.resolve("update.lock"), StandardOpenOption.CREATE, StandardOpenOption.WRITE);
-             var lock = channel.lock()) {
-            if (!lock.isValid()) throw new IOException("Cannot lock catalog history");
-            var first = Files.notExists(current);
-            if (!first && ArchiveFiles.sha256(current).equals(pin)) return read(current, trusted, now);
-            var pending = Files.createTempFile(directory, "catalog-", ".part");
-            try {
-                Files.copy(zip, pending, StandardCopyOption.REPLACE_EXISTING);
-                if (!ArchiveFiles.sha256(pending).equals(pin)) throw new IOException("Signed catalog SHA-256 mismatch");
-                var next = read(pending, trusted, now);
-                next.checkPrevious(current, trusted);
-                Files.move(pending, current, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-                return next;
-            } finally {
-                Files.deleteIfExists(pending);
-            }
-        } catch (OverlappingFileLockException busy) {
-            throw new IOException("Another build in this JVM is updating the signed catalog. Retry the build.", busy);
-        }
+    boolean validAt(Instant now) {
+        return !now.isBefore(issuedAt) && now.isBefore(expiresAt);
     }
 
     // An expired snapshot still sets the minimum revision and preserves past withdrawals.
-    private static SignedCatalog authenticate(Path zip, PublicKey trusted) throws IOException {
+    static SignedCatalog authenticate(Path zip, PublicKey trusted) throws IOException {
         var files = Catalog.unpack(zip);
         var bytes = Catalog.require(files, "catalog.json");
         var signature = Catalog.require(files, "catalog.sig");
@@ -105,14 +79,15 @@ record SignedCatalog(Catalog catalog, int revision, String indexDigest, Instant 
             throw new IOException("Expected a catalog decision with no withdrawn route active");
         }
         var links = new HashMap<String, String>();
+        var reports = new HashMap<String, byte[]>();
         for (var id : routes) {
             var name = "verification/" + id + ".json";
-            var evidence = Toolchain.json(Catalog.require(files, name));
-            files.remove(name);
-            links.put(id, verify(id, evidence, files));
+            var report = Catalog.require(files, name);
+            reports.put(id, files.remove(name));
+            links.put(id, verify(id, Toolchain.json(report), files));
         }
         return new SignedCatalog(Catalog.measurements(3, files), revision, Catalog.digest(bytes), issued, expires,
-                Map.copyOf(links), Set.copyOf(withdrawn));
+                Map.copyOf(links), Set.copyOf(withdrawn), Map.copyOf(reports));
     }
 
     private static Instant timestamp(Map<?, ?> index, String name) throws IOException {
@@ -170,8 +145,8 @@ record SignedCatalog(Catalog catalog, int revision, String indexDigest, Instant 
         if (!"local".equals(links.get(id))) throw new IOException("No qualified local build for " + id);
     }
 
-    void checkPrevious(Path current, PublicKey trusted) throws IOException {
-        if (Files.notExists(current)) return;
+    SignedCatalog checkPrevious(Path current, PublicKey trusted) throws IOException {
+        if (Files.notExists(current)) return null;
         var previous = authenticate(current, trusted);
         if (revision < previous.revision || (revision == previous.revision && !indexDigest.equals(previous.indexDigest))) {
             throw new IOException("Refusing catalog rollback or conflicting revision " + revision);
@@ -179,5 +154,6 @@ record SignedCatalog(Catalog catalog, int revision, String indexDigest, Instant 
         if (!withdrawals.containsAll(previous.withdrawals)) {
             throw new IOException("A signed catalog cannot discard a previous withdrawal");
         }
+        return previous;
     }
 }

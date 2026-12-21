@@ -82,17 +82,24 @@ tasks.named('compileManifestJava', JavaCompile) {
     crossReleases: 'Lists published GraalVM CE 25+ releases and their desktop archive digests.',
     crossManifest: 'Measures this GraalVM CE platform.',
     crossCatalog: 'Assembles the candidate manifests for every measured release and platform.',
-    publishCrossCatalog: 'Publishes the verified candidate ZIP to GitHub Container Registry.'
+    publishCrossCatalog: 'Publishes the verified candidate ZIP to GitHub Container Registry.',
+    promoteCrossCatalog: 'Verifies and promotes the signed toolchain catalog to the stable tag.'
 ].each { action, summary ->
     tasks.register(action, JavaExec) {
-        def publish = action == 'publishCrossCatalog'
+        def promote = action == 'promoteCrossCatalog'
+        def publish = action == 'publishCrossCatalog' || promote
         group = publish ? 'publishing' : 'distribution'
         description = summary
         classpath = sourceSets.manifest.runtimeClasspath
         def directory = layout.buildDirectory.dir('toolchains').get()
         if (publish) {
             mainClass = 'dev.goldberry.gradle.application.cross.PublishCatalog'
-            args directory.file('goldberry-toolchains.zip').asFile
+            if (promote) {
+                workingDir = rootProject.projectDir
+                args directory.file('signed/goldberry-toolchains.zip').asFile, 'stable'
+            } else {
+                args directory.file('goldberry-toolchains.zip').asFile
+            }
         } else {
             mainClass = 'dev.goldberry.gradle.application.cross.Manifests'
             args action, directory.asFile, providers.gradleProperty('goldberry.targets').getOrElse('')

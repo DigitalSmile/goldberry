@@ -445,6 +445,10 @@ records its original fragments and destinations.
     Update its repository links. Merge the [Windows x64](goldberry-gradle-plugin.md#cross-compile-for-windows-x64)
     and [macOS ARM64](goldberry-gradle-plugin.md#cross-compile-for-macos-arm64)
     instructions after the Linux targets in step 73.
+76. Once accepted, move [ADR-0833](adr/0833-stable-catalogs-require-qualified-routes.md)
+    into `book/src/adr/` after ADR-0832 under **Build, testing and release**.
+    Update its repository links and merge [signed updates](goldberry-gradle-plugin.md#follow-signed-catalog-updates)
+    immediately after the signed catalog instructions in step 72.
 
 When staging a new widget, include its guide heading, catalogue row and a
 working example. Place upgrade steps in `changelog-breaking-changes.md`.

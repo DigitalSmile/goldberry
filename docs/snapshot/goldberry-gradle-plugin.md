@@ -354,7 +354,7 @@ of `goldberryCrossCompile` or use a [configured runner](#configure-hosted-builds
 
 ### Verify a signed catalog
 
-For a signed ZIP, supply the ZIP digest and the signer's Ed25519 public
+To pin a signed ZIP, supply the ZIP digest and the signer's Ed25519 public
 key in X.509 DER format. Get the key from a trusted source independent
 of the download. The nightly catalog uses the candidate format and
 cannot pass this check.
@@ -373,7 +373,38 @@ fails. The last accepted catalog for each public key lives under
 `GRADLE_USER_HOME/goldberry/catalogs/`. Keep this directory when clearing
 download caches. A new Gradle user home has no record of earlier
 withdrawals. Use the current approved pin when setting up a machine.
-The plugin never follows a moving tag.
+
+### Follow signed catalog updates
+
+Once the publisher has made a signed `stable` catalog available, you can
+opt in by supplying just the trusted public key. Verify the key through
+an independent channel and keep the DER file in a reviewed location.
+For a project-wide choice, set `goldberry.crossCatalogKey=approved/public.der`
+in `gradle.properties`. Relative paths start at the project directory.
+
+```sh
+./gradlew goldberryCrossPrepare -Pgoldberry.targets=linux-x64 \
+    -Pgoldberry.crossCatalogKey=approved/public.der
+```
+
+Use the same setting with `goldberryCrossCompile`. Omit both
+`goldberry.crossCatalogSha256` and `goldberry.crossCatalog` to follow
+`ghcr.io/digitalsmile/goldberry-toolchains:stable`. Custom sources
+require a digest. A digest always selects a fixed ZIP.
+
+The plugin checks for updates at task execution, once every 24 hours
+or sooner if the catalog expires. Use `--refresh-dependencies` to
+check immediately. All requested targets use the same verified ZIP.
+The log shows its revision and SHA-256. Copy that digest into
+`goldberry.crossCatalogSha256` and keep the public key setting to repeat
+an approved build while the revision is current and valid.
+
+With `--offline`, a moving selection requires a previously verified,
+unexpired `stable` download for this key and cached target archives.
+A temporary connection or service failure can reuse that download with
+a warning. A missing tag, rejected credentials, bad signature, changed
+payload or rollback stops the build. A newer explicit pin supersedes
+the cached decision. Refresh online before following `stable` again.
 
 ### Build the Linux x64 control
 

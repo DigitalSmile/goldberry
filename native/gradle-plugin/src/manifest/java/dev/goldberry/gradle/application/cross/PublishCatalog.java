@@ -9,18 +9,30 @@ import java.net.http.HttpResponse.BodyHandlers;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.PublicKey;
+import java.time.Clock;
 import java.time.Duration;
 import java.util.Base64;
+import java.util.Objects;
 
 import dev.goldberry.gradle.application.HostTarget;
 
-/// Publishes one candidate to GHCR. Only a successful public download can advance the nightly tag.
+/// Publishes measured candidates to nightly and separately promotes signed decisions to stable.
 final class PublishCatalog {
     private static final byte[] EMPTY = "{}".getBytes(StandardCharsets.UTF_8);
 
     private PublishCatalog() {}
 
     public static void main(String[] args) throws IOException, InterruptedException {
+        if (args.length != 1 && (args.length != 2 || !Ghcr.STABLE.equals(args[1]))) {
+            throw new IOException("Expected a catalog ZIP and optional stable destination.");
+        }
+        PublicKey trusted = null;
+        if (args.length == 2) {
+            var key = System.getenv("GOLDBERRY_CATALOG_PUBLIC_KEY");
+            if (key == null || key.isBlank()) throw new IOException("Set GOLDBERRY_CATALOG_PUBLIC_KEY for promotion.");
+            trusted = SignedCatalog.publicKey(Path.of(key));
+        }
         var platform = HostTarget.platform(System.getProperty("os.name"), System.getProperty("os.arch"));
         HostChecks.release(Path.of(System.getProperty("java.home")), platform);
         var actor = System.getenv("GITHUB_ACTOR");
@@ -31,17 +43,74 @@ final class PublishCatalog {
         var registry = new Ghcr();
         try (var _ = registry.client()) {
             var credentials = (actor + ":" + token).getBytes(StandardCharsets.UTF_8);
-            publish(registry, Path.of(args[0]), registry.token("Basic " + Base64.getEncoder().encodeToString(credentials)));
+            var authorization = registry.token("Basic " + Base64.getEncoder().encodeToString(credentials));
+            if (trusted == null) publish(registry, Path.of(args[0]), authorization);
+            else promote(registry, Path.of(args[0]), authorization, trusted, Clock.systemUTC());
         }
     }
 
     static void publish(Ghcr registry, Path zip, String authorization) throws IOException, InterruptedException {
-        if (Files.size(zip) > Catalog.LIMIT) {
-            throw new IOException("Catalog exceeds the plugin's download limit.");
+        publish(registry, zip, authorization, null, Clock.systemUTC());
+    }
+
+    static void promote(Ghcr registry, Path zip, String authorization, PublicKey trusted, Clock clock)
+            throws IOException, InterruptedException {
+        publish(registry, zip, authorization, Objects.requireNonNull(trusted), clock);
+    }
+
+    private static void publish(Ghcr registry, Path zip, String authorization, PublicKey trusted, Clock clock)
+            throws IOException, InterruptedException {
+        var destination = trusted == null ? "nightly" : Ghcr.STABLE;
+        byte[] bytes;
+        try (var input = Files.newInputStream(zip)) {
+            bytes = input.readNBytes(Catalog.LIMIT + 1);
         }
-        Catalog.read(zip);
-        var bytes = Files.readAllBytes(zip);
+        if (bytes.length > Catalog.LIMIT) throw new IOException("Catalog exceeds the plugin's download limit.");
         var pin = Catalog.digest(bytes);
+        var pending = Files.createTempFile("goldberry-check-", ".zip");
+        try {
+            // Verify the exact upload even if the source ZIP is replaced while publishing.
+            Files.write(pending, bytes);
+            String previous = null;
+            if (trusted == null) {
+                Catalog.read(pending);
+            } else {
+                var next = SignedCatalog.read(pending, trusted, clock.instant());
+                previous = registry.pin(destination, authorization);
+                SignedCatalog prior = null;
+                if (previous != null && !pin.equals(previous)) {
+                    registry.download(previous, pending);
+                    prior = next.checkPrevious(pending, trusted);
+                }
+                Qualification.require(next, prior);
+            }
+
+            var manifest = uploadCatalog(registry, authorization, bytes, pin);
+            try {
+                registry.download(pin, pending);
+            } catch (IOException failure) {
+                throw new IOException("Anonymous pull failed. Ensure ghcr.io/" + Ghcr.REPOSITORY
+                        + " is public in GitHub package settings, then rerun. The " + destination
+                        + " tag was left unchanged.", failure);
+            }
+            var current = registry.pin(destination, authorization);
+            if (trusted == null) {
+                Catalog.read(pending);
+            } else {
+                SignedCatalog.read(pending, trusted, clock.instant());
+                if (!Objects.equals(previous, current)) throw new IOException("Stable catalog changed during promotion");
+            }
+            if (!pin.equals(current)) {
+                put(registry, authorization, registry.endpoint("manifests/" + destination), Ghcr.MANIFEST, manifest);
+            }
+            System.out.println("Verified ghcr.io/" + Ghcr.REPOSITORY + ":sha256-" + pin);
+        } finally {
+            Files.deleteIfExists(pending);
+        }
+    }
+
+    private static byte[] uploadCatalog(Ghcr registry, String authorization, byte[] bytes, String pin)
+            throws IOException, InterruptedException {
         var tag = "sha256-" + pin;
         var manifest = """
                 {
@@ -67,20 +136,7 @@ final class PublishCatalog {
             throw new IOException("Refusing to overwrite conflicting GHCR tag " + tag);
         }
 
-        var pending = Files.createTempFile("goldberry-check-", ".zip");
-        try {
-            registry.download(pin, pending);
-            Catalog.read(pending);
-        } catch (IOException failure) {
-            throw new IOException("Anonymous pull failed. Ensure ghcr.io/" + Ghcr.REPOSITORY
-                    + " is public in GitHub package settings, then rerun. The nightly tag was left unchanged.", failure);
-        } finally {
-            Files.deleteIfExists(pending);
-        }
-        if (!pin.equals(registry.pin("nightly", authorization))) {
-            put(registry, authorization, registry.endpoint("manifests/nightly"), Ghcr.MANIFEST, manifest);
-        }
-        System.out.println("Verified ghcr.io/" + Ghcr.REPOSITORY + ":" + tag);
+        return manifest;
     }
 
     private static void upload(Ghcr registry, String authorization, byte[] bytes)

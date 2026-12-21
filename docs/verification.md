@@ -18,6 +18,55 @@ notes. Keep reusable procedures here.
 
 ## Open verification
 
+### Signed catalog updates
+
+2026-12-21, Linux x64, working tree based on `cd13b535`, JDK 25,
+Gradle 9.9.3 and a private Gradle user home. [Plan](cross-compilation.md#moving-catalog) ·
+[ADR-0833](snapshot/adr/0833-stable-catalogs-require-qualified-routes.md) ·
+[Plugin settings](snapshot/goldberry-gradle-plugin.md#follow-signed-catalog-updates)
+
+```sh
+./gradlew --offline -Pgoldberry.skipNative=true :native:gradle-plugin:check \
+    :native:gradle-plugin:validatePlugins :native:gradle-plugin:javadoc \
+    :native:gradle-plugin:jar :build-logic:test --continue
+./gradlew --offline -Pgoldberry.skipNative=true checkMarkdown
+./gradlew --offline -Pgoldberry.skipNative=true :native:gradle-plugin:promoteCrossCatalog
+```
+
+The last command failed as expected before any publication. The plugin
+suite passed 315 tests including 89 cross-compilation checks. Seventeen
+conditional tests skipped. All 501 build-logic tests, plugin validation,
+Javadoc, Markdown and `git diff --check` passed. JAR inspection found
+the verifier and refresh code, with no signing keys or publisher. The signer
+tests covered incomplete, failed and stale reports, automatic merging
+and explicit withdrawals. The loopback registry verified anonymous
+readback, identical publication, an intervening tag change, expiry,
+rollback rejection and recovery with a higher revision. The consumer
+tests covered a day between refreshes, earlier expiry, forced refresh,
+offline misses and a new explicit pin. HTTP 503 allowed an unexpired
+cached decision. HTTP 403, 404 and corrupt bytes stopped the refresh.
+
+**Offline consumer.** Used the [nine-release candidate](#nightly-ce-manifests),
+temporary Ed25519 keys and synthetic complete reports for three CE 25i6
+directions. Ran the automatic signer with `"routes": "qualified"` and
+seeded the private history through the same refresh code using a local
+copy of the signed ZIP. Loaded the plugin JAR in the Counter project
+with the real Linux x64 CE JDK and cached Windows and macOS archives.
+
+```sh
+./gradlew --offline --configuration-cache goldberryCrossPrepare \
+    -Pgoldberry.targets=linux-x64,windows-x64,macos-aarch64 \
+    -Pgoldberry.crossCatalogKey="$PUBLIC_KEY"
+```
+
+All three targets recorded the same signed ZIP digest. Repeated with
+configuration-cache reuse, then passed the same digest explicitly with
+`-Pgoldberry.crossCatalogSha256="$PIN"`. Both replays passed.
+
+**Open.** The test reports approve no production builds. Collect actual
+target evidence, provision an independent production key and verify
+an authorized promotion and recovery on GHCR. No live tag was changed.
+
 ### Gradle Windows and macOS cross-builds
 
 2026-12-21, Linux x64, working tree based on `91a568bb`, Gradle 9.9.3,
@@ -355,8 +404,8 @@ Tests exercise independent directions, wrong keys, missing and modified
 evidence, payload tampering, invalid times, rollback, withdrawals,
 interrupted replacement and anonymous retrieval through a loopback
 registry. Fixtures demonstrate verification behavior only. No real route
-was approved or published. Production signing, promotion to `stable`
-and automatic updates remain open.
+was approved or published. See the [signed update rehearsal](#signed-catalog-updates)
+for the consumer and promotion checks.
 
 **Linux x64 control.** In a temporary snapshot consumer, used the pinned
 nightly ZIP and a private Maven repository. Repeated the command with

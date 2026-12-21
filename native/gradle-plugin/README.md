@@ -21,6 +21,10 @@ On Linux x64, [build the native control](../../docs/snapshot/goldberry-gradle-pl
 with `./gradlew goldberryCrossCompile -Pgoldberry.targets=linux-x64 -Pgoldberry.crossCatalogSha256="$CATALOG_SHA256"`.
 For a signed ZIP, also supply the trusted public key with
 `-Pgoldberry.crossCatalogKey=<path-to-public-key.der>`.
+With a trusted key and a published signed `stable` catalog, omit the pin
+to [follow signed updates](../../docs/snapshot/goldberry-gradle-plugin.md#follow-signed-catalog-updates).
+The plugin checks daily and revalidates offline selections. The nightly
+candidate always needs an explicit digest.
 Linux x64 can [target Linux ARM64](../../docs/snapshot/goldberry-gradle-plugin.md#cross-compile-for-linux-arm64)
 and Linux ARM64 can [target Linux x64](../../docs/snapshot/goldberry-gradle-plugin.md#cross-compile-for-linux-x64).
 Both experimental directions require CE 25i6, a GNU cross compiler,

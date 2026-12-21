@@ -5,7 +5,7 @@ import java.io.IOException;
 import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.Instant;
+import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -34,6 +34,7 @@ public abstract class CrossInputs extends DefaultTask {
     @Input public abstract ListProperty<String> getTargets();
     @Input public abstract Property<Boolean> getPrepare();
     @Input public abstract Property<Boolean> getOffline();
+    @Internal public abstract Property<Boolean> getRefresh();
     @Internal public abstract DirectoryProperty getHome();
     @Internal public abstract DirectoryProperty getCache();
     @Internal public abstract DirectoryProperty getDestination();
@@ -68,6 +69,7 @@ public abstract class CrossInputs extends DefaultTask {
                 task.getWindowsCrt().set(layout.getProjectDirectory().file(providers.gradleProperty("goldberry.windowsCrt")));
                 task.getWindowsSdk().set(layout.getProjectDirectory().file(providers.gradleProperty("goldberry.windowsSdk")));
                 task.getOffline().set(project.getGradle().getStartParameter().isOffline());
+                task.getRefresh().set(project.getGradle().getStartParameter().isRefreshDependencies());
                 task.getCache().fileValue(project.getGradle().getGradleUserHomeDir().toPath()
                         .resolve("caches/goldberry/toolchains").toFile());
                 task.getDestination().set(layout.getBuildDirectory().dir("goldberry/cross"));
@@ -115,18 +117,35 @@ public abstract class CrossInputs extends DefaultTask {
 
     private void prepare(Path home, String host, List<String> targets, List<String> failures)
             throws IOException, InterruptedException {
-        if (!getCatalogSha256().isPresent()) {
-            throw new IOException("Set -Pgoldberry.crossCatalogSha256=<ZIP digest> from the "
-                    + "Nightly toolchain manifests run summary to select a trusted candidate.");
-        }
         var cache = new ToolchainCache(getCache().get().getAsFile().toPath(), getOffline().get());
-        var pin = getCatalogSha256().get();
-        var zip = cache.fetch(URI.create(getCatalog().get()), Catalog.NAME, pin, Catalog.LIMIT);
-        var signed = getCatalogKey().isPresent()
-                ? SignedCatalog.accept(zip, pin, SignedCatalog.publicKey(Path.of(getCatalogKey().get())),
-                        getCatalogHistory().get().getAsFile().toPath(), Instant.now())
-                : null;
-        var catalog = signed == null ? Catalog.read(zip) : signed.catalog();
+        var source = URI.create(getCatalog().get());
+        var pin = getCatalogSha256().getOrNull();
+        SignedCatalog signed = null;
+        Catalog catalog;
+        if (getCatalogKey().isPresent()) {
+            var trusted = SignedCatalog.publicKey(Path.of(getCatalogKey().get()));
+            try (var history = new CatalogHistory(getCatalogHistory().get().getAsFile().toPath(), trusted)) {
+                if (pin == null) {
+                    if (!source.equals(Ghcr.CATALOG)) {
+                        throw new IOException("Set -Pgoldberry.crossCatalogSha256 for a custom catalog source.");
+                    }
+                    var snapshot = history.stable(Clock.systemUTC(), cache.offline(), getRefresh().getOrElse(false),
+                            pending -> new Ghcr().downloadStable(pending));
+                    pin = snapshot.pin();
+                    signed = snapshot.signed();
+                    getLogger().lifecycle("Using signed catalog revision {} (SHA-256 {})", signed.revision(), pin);
+                } else {
+                    signed = history.pinned(cache, source, pin, Clock.systemUTC());
+                }
+            }
+            catalog = signed.catalog();
+        } else {
+            if (pin == null) {
+                throw new IOException("Set -Pgoldberry.crossCatalogSha256=<ZIP digest> for a trusted candidate "
+                        + "or -Pgoldberry.crossCatalogKey=<public key> for signed updates.");
+            }
+            catalog = Catalog.read(cache.fetch(source, Catalog.NAME, pin, Catalog.LIMIT));
+        }
         var ready = failures.isEmpty();
         Properties release = null;
         Map<String, Toolchain> tools;

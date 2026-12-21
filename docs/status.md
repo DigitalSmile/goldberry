@@ -24,8 +24,11 @@ decisions.
   the three older macOS ARM64 releases. The application plugin retrieved
   the ZIP anonymously and selected two CE versions offline.
   [Pinned signed catalogs](verification.md#signed-catalogs-and-linux-control)
-  bind individual build directions to reviewed evidence. Production
-  key distribution and automatic qualification remain open.
+  bind individual build directions to reviewed evidence. The
+  [stable catalog rehearsal](verification.md#signed-catalog-updates)
+  covered report selection, promotion, automatic refresh and recovery.
+  Production key distribution, live qualification jobs and the first
+  signed publication remain open.
 - **Linux cross-compilation.** The plugin selects the target JDK, FFM ABI,
   compiler and classifier for each direction with GraalVM CE 25i6.
   The [ARM64 probe and Counter](verification.md#linux-arm64-cross-build)

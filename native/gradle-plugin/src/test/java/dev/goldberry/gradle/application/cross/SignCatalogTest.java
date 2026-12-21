@@ -45,6 +45,65 @@ class SignCatalogTest {
     }
 
     @Test
+    void automaticallyMergesOnlyCompletePassingReportsAndHonorsWithdrawals() throws Exception {
+        var candidate = ToolchainsTest.assemble(root);
+        var control = qualifiedEvidence(candidate, root, HOST, HOST);
+        var arm = qualifiedEvidence(candidate, root, HOST, "linux-aarch64");
+        var windows = qualifiedEvidence(candidate, root, HOST, "windows-x64");
+        var partial = root.resolve(windows + ".json");
+        Files.writeString(partial, Files.readString(partial).replace("reset", "other"));
+        var keys = KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
+        var output = root.resolve("approved.zip");
+        var policy = policy(root, 1, NOW, "qualified", List.of());
+        SignCatalog.write(candidate, policy, root, output, keys.getPrivate(), keys.getPublic(), NOW);
+        var first = SignedCatalog.read(output, keys.getPublic(), NOW);
+        assertEquals(Map.of(control, "local", arm, "local"), first.links());
+
+        Files.delete(root.resolve(control + ".json"));
+        var failed = root.resolve(arm + ".json");
+        Files.writeString(failed, Files.readString(failed).replace("passed", "failed"));
+        qualifiedEvidence(candidate, root, HOST, "windows-x64");
+        policy(root, 2, NOW, "qualified", List.of());
+        SignCatalog.write(candidate, policy, root, output, keys.getPrivate(), keys.getPublic(), NOW);
+        var merged = SignedCatalog.read(output, keys.getPublic(), NOW);
+        assertEquals(Map.of(control, "local", arm, "local", windows, "local"), merged.links());
+        assertArrayEquals(first.evidence().get(arm), merged.evidence().get(arm));
+
+        policy(root, 3, NOW, "qualified", List.of(arm, windows));
+        SignCatalog.write(candidate, policy, root, output, keys.getPrivate(), keys.getPublic(), NOW);
+        assertEquals(Map.of(control, "local"), SignedCatalog.read(output, keys.getPublic(), NOW).links());
+        policy(root, 4, NOW, "qualified", List.of());
+        assertThrows(IOException.class, () -> SignCatalog.write(candidate, policy, root, output,
+                keys.getPrivate(), keys.getPublic(), NOW));
+    }
+
+    @Test
+    void automaticSigningNeverReusesApprovalAcrossAManifestChangeOrLosesLocalLinking() throws Exception {
+        var candidate = ToolchainsTest.assemble(root);
+        var route = qualifiedEvidence(candidate, root, HOST, "linux-aarch64");
+        var report = root.resolve(route + ".json");
+        var output = root.resolve("approved.zip");
+        var keys = KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
+        var policy = policy(root, 1, NOW, "qualified", List.of());
+        SignCatalog.write(candidate, policy, root, output, keys.getPrivate(), keys.getPublic(), NOW);
+        var first = Files.readAllBytes(output);
+        policy(root, 2, NOW, "qualified", List.of());
+        Files.writeString(report, Files.readString(report).replace("local", "split"));
+        assertThrows(IOException.class, () -> SignCatalog.write(candidate, policy, root, output,
+                keys.getPrivate(), keys.getPublic(), NOW));
+        Files.delete(report);
+        var manifest = root.resolve("graal-25.6.5.1-linux-aarch64/manifest.json");
+        Files.writeString(manifest, Files.readString(manifest).replace("a".repeat(64), "c".repeat(64)));
+        Manifests.assemble(root, null);
+        assertThrows(IOException.class, () -> SignCatalog.write(candidate, policy, root, output,
+                keys.getPrivate(), keys.getPublic(), NOW));
+        assertArrayEquals(first, Files.readAllBytes(output));
+        qualifiedEvidence(candidate, root, HOST, "linux-aarch64");
+        SignCatalog.write(candidate, policy, root, output, keys.getPrivate(), keys.getPublic(), NOW);
+        assertEquals(2, SignedCatalog.read(output, keys.getPublic(), NOW).revision());
+    }
+
+    @Test
     void aNewPolicyMustRespectThePreviouslySignedOutputEvenAfterExpiry() throws Exception {
         var candidate = ToolchainsTest.assemble(root);
         var control = evidence(candidate, root, HOST, HOST);
@@ -93,7 +152,7 @@ class SignCatalogTest {
         }
     }
 
-    static Path policy(Path dir, int revision, Instant now, List<String> routes, List<String> withdrawals)
+    static Path policy(Path dir, int revision, Instant now, Object routes, List<String> withdrawals)
             throws IOException {
         return Files.write(Files.createDirectories(dir).resolve("policy.json"), Manifests.json(Map.of(
                 "revision", revision, "issuedAt", now.toString(), "expiresAt", now.plus(1, ChronoUnit.DAYS).toString(),
@@ -101,6 +160,15 @@ class SignCatalogTest {
     }
 
     static String evidence(Path candidate, Path directory, String host, String target) throws IOException {
+        return evidence(candidate, directory, host, target, List.of("native-control", "counter"));
+    }
+
+    static String qualifiedEvidence(Path candidate, Path directory, String host, String target) throws IOException {
+        return evidence(candidate, directory, host, target, Qualification.TESTS);
+    }
+
+    private static String evidence(Path candidate, Path directory, String host, String target, List<String> tests)
+            throws IOException {
         var catalog = Catalog.read(candidate);
         var tools = catalog.releases().get("25.6.5.1");
         var tag = tools.get(target).tag();
@@ -112,7 +180,7 @@ class SignCatalogTest {
                 Map.entry("adapter", "native-image-v1"), Map.entry("link", "local"),
                 Map.entry("hostOs", "fixture host"), Map.entry("targetOs", "fixture target"),
                 Map.entry("sourceRevision", "d".repeat(40)), Map.entry("executableSha256", "b".repeat(64)),
-                Map.entry("tests", List.of("native-control", "counter")), Map.entry("result", "passed"))));
+                Map.entry("tests", tests), Map.entry("result", "passed"))));
         return id;
     }
 }

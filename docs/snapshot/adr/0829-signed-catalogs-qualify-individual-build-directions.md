@@ -40,7 +40,9 @@ Explicit candidate pins remain useful for experiments. They carry no
 approval. Signed builds need a policy owner to distribute the key and
 current pin. A fresh Gradle user home or a new key starts a separate
 history. Offline clients can only know about withdrawals they have
-received. Production key distribution and automatic updates remain open.
+received. [ADR-0833](0833-stable-catalogs-require-qualified-routes.md)
+extends this decision to automatic updates. Production key distribution
+remains open.
 
 [Catalog format](../../cross-compilation.md#sign-a-reviewed-catalog) ·
 [Verification](../../verification.md#signed-catalogs-and-linux-control)

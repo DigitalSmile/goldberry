@@ -13,7 +13,8 @@ with a private Native Image builder and LLVM. It has also produced a
 The [reverse build](#linux-x64) used an emulated Linux ARM64 compiler
 and ran the resulting x64 application on a physical Linux x64 host.
 The plugin can [prepare pinned inputs](snapshot/goldberry-gradle-plugin.md#prepare-cross-compilation-inputs),
-verify a [signed catalog](#sign-a-reviewed-catalog) and build the
+verify a [signed catalog](#sign-a-reviewed-catalog), follow
+[signed updates](#moving-catalog) with a trusted key and build the
 [Linux x64 native control](snapshot/goldberry-gradle-plugin.md#build-the-linux-x64-control).
 The two experimental Linux cross-builds target
 [ARM64](snapshot/goldberry-gradle-plugin.md#cross-compile-for-linux-arm64)
@@ -177,12 +178,12 @@ signing environment. Keep private material outside the repository.
 
 | Variable | Input |
 |---|---|
-| `GOLDBERRY_CATALOG_POLICY` | JSON with a positive integer `revision`, ISO instants `issuedAt` and `expiresAt`, and arrays `routes` and `withdrawals` |
+| `GOLDBERRY_CATALOG_POLICY` | JSON with a positive integer `revision`, ISO instants `issuedAt` and `expiresAt`, an array of `withdrawals` and either an array of `routes` or `"routes": "qualified"` |
 | `GOLDBERRY_CATALOG_EVIDENCE` | Directory containing one reviewed `<id>.json` per active route |
 | `GOLDBERRY_CATALOG_PRIVATE_KEY` | Ed25519 PKCS#8 DER private key |
 | `GOLDBERRY_CATALOG_PUBLIC_KEY` | Corresponding X.509 DER public key |
 
-Both arrays use IDs of the form `<host>--<target>--<tag>`. For example,
+Both route lists use IDs of the form `<host>--<target>--<tag>`. For example,
 the Linux x64 control for CE 25i6 uses `linux-x64--linux-x64--graal-25.6.5.1`.
 The evidence file records `host`, `target`, `tag`, `hostOs`, `targetOs`,
 `sourceRevision` (full Git hash), `adapter` (`native-image-v1`),
@@ -199,18 +200,58 @@ exact candidate manifest bytes with `hostManifestSha256` and
 The signed index covers the candidate manifests, deduplicated ABI files
 and `verification/<id>.json` evidence by hash. The plugin accepts only
 an exact local direction for the installed release. It checks the
-[explicit pin and public key](snapshot/goldberry-gradle-plugin.md#verify-a-signed-catalog)
-on every build. A revision cannot change in place or move backwards.
+[trusted public key](snapshot/goldberry-gradle-plugin.md#verify-a-signed-catalog)
+on every signed build. A revision cannot change in place or move backwards.
 Carry every known withdrawal into subsequent revisions. A withdrawal-only
 update may have an empty `routes` array. The history is local to each
 Gradle user home and signer. [ADR-0829](snapshot/adr/0829-signed-catalogs-qualify-individual-build-directions.md)
 · [Verification](verification.md#signed-catalogs-and-linux-control)
 
-### Proposed moving catalog
+### Moving catalog
 
-Reserve `ghcr.io/digitalsmile/goldberry-toolchains:stable` for the
-proposed signed catalog. Use the same single ZIP layer and anonymous
-registry access as the nightly candidates.
+The publisher and [plugin](snapshot/goldberry-gradle-plugin.md#follow-signed-catalog-updates)
+support `ghcr.io/digitalsmile/goldberry-toolchains:stable`. Production
+key distribution and the first live promotion are still open.
+[ADR-0833](snapshot/adr/0833-stable-catalogs-require-qualified-routes.md) ·
+[Local rehearsal](verification.md#signed-catalog-updates)
+
+Set `"routes": "qualified"` to merge trusted reports at signing time.
+Use a dedicated evidence directory under the control of the qualification
+job. Only files named `<host>--<target>--<tag>.json` are considered.
+The report must bind the exact two manifests, have `"result": "passed"`
+and include all these test names in `tests`.
+
+```json
+["minimal-main", "counter", "native-library", "native-control",
+ "binary-inspection", "relocation", "minimum-os", "current-os",
+ "file-operations", "non-ascii-paths", "network", "ffm", "offscreen",
+ "visible-click", "reset"]
+```
+
+The signer consumes results from the [target runs](#automatic-updates).
+It preserves earlier approvals when a report is missing, incomplete or
+failed. Changed manifest bytes require fresh passing evidence for every
+affected route or explicit withdrawal. Otherwise the previous signed
+ZIP stays in place. Carry forward all withdrawals, even during recovery.
+
+After offline signing, transfer only `signed/goldberry-toolchains.zip`
+to the corresponding directory under `native/gradle-plugin/build/toolchains/`
+on a separate publisher. Supply `GOLDBERRY_CATALOG_PUBLIC_KEY` independently.
+Run a single publisher with GraalVM CE, `GITHUB_ACTOR` and a
+`GITHUB_TOKEN` with `packages:write` when authorized to publish.
+
+```sh
+./gradlew -Pgoldberry.skipNative=true :native:gradle-plugin:promoteCrossCatalog
+```
+
+The publisher checks the previous signed decision, including expired
+history, and requires complete evidence even for manually listed routes.
+It uploads by digest, fetches the ZIP anonymously and checks it again
+before advancing `stable`. A concurrent tag change detected during
+readback stops promotion. Serialize writers because the final registry
+write is unconditional. The nightly workflow cannot advance `stable`.
+Recovery uses a higher signed revision with the last good eligible
+reports. Never move the tag back to an older revision.
 
 One snapshot covers all qualified hosts, targets and supported GraalVM
 releases. It also lists withdrawn combinations so an older entry cannot
@@ -219,9 +260,9 @@ patches, SDKs, sysroots, application code or signing keys.
 
 | ZIP member | Purpose |
 |---|---|
-| `catalog.json` | Schema, increasing revision, issue and expiry times, defaults per host and target, withdrawals and SHA-256 for every payload member |
-| `catalog.sig` | Signature over the exact bytes of `catalog.json`. The plugin carries the trusted verification keys. |
-| `manifests/<target>/<id>.json` | One qualified combination, with host requirements, target inputs and references to measurements and test evidence |
+| `catalog.json` | Schema, increasing revision, issue and expiry times, active routes, withdrawals and SHA-256 for every payload member |
+| `catalog.sig` | Signature over the exact bytes of `catalog.json`. The project supplies the trusted verification key. |
+| `manifests/<target>/<tag>.json` | Platform measurements and CE archive identity. The signed route list determines eligibility. |
 | `abi/<sha256>.zip` | Target application binary interface (ABI) measurements, including constants and structure layouts, generated C fingerprints and input checksums. Identical payloads share one copy. |
 | `verification/<id>.json` | Source revision, actual host and target OS versions, link route, test scope, executable digest and results |
 
@@ -399,7 +440,7 @@ developer to install Xcode on Linux.
 | Step | Deliverable | Acceptance check |
 |---|---|---|
 | 1 | Reproduce the [Mac prototype](verification.md#macos-toolchain-drift) with the current exporter | A real Mac export matches the Linux queries. Repeat with a second matched CE pair and record target behavior. |
-| 2 | [Pinned signed catalog](#sign-a-reviewed-catalog) | [Local checks](verification.md#signed-catalogs-and-linux-control) cover multiple fixture targets, anonymous retrieval, deduplication, tampering, withdrawal, expiry, offline misses and interrupted updates. Moving-tag promotion remains open. |
+| 2 | [Signed catalogs](#sign-a-reviewed-catalog) | [Pinned checks](verification.md#signed-catalogs-and-linux-control) and [moving-tag rehearsal](verification.md#signed-catalog-updates) cover promotion, withdrawal, expiry, offline misses and recovery. Live promotion remains open. |
 | 3a | [Mandatory tool check](#mandatory-tool-check-and-installation-hints) | Remove two tools, supply a wrong linker and test an offline cache miss. Verify all relevant fixes appear before application compilation. Restore the tools and rerun successfully. Check that unrelated targets require no setup. |
 | 3b | [Gradle task and Linux x64 control](verification.md#signed-catalogs-and-linux-control) | Build a consumer project with its own entry point, woven classes, resources and native dependency. No network during configuration and no implicit remote execution. |
 | 3c | [Local runtime drift checks](#local-runtime-drift-checks) | Inject a host flag, a wrong provider and an inherited host policy. Reject each on the build machine before linking or transfer. Reject stale inspection evidence. |

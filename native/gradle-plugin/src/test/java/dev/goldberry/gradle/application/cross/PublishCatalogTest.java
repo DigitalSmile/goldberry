@@ -13,8 +13,12 @@ import java.net.http.HttpClient;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.GeneralSecurityException;
+import java.security.KeyPair;
 import java.security.KeyPairGenerator;
+import java.time.Clock;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -33,11 +37,14 @@ class PublishCatalogTest {
     private static final String WRITER = "Bearer writer";
     private static final String BASIC = "Basic YWN0b3I6dG9rZW4=";
     private static final String BASE = "/v2/" + Ghcr.REPOSITORY + "/";
+    private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-12-20T12:00:00Z"), ZoneOffset.UTC);
     private final Map<String, byte[]> objects = new ConcurrentHashMap<>();
     private final AtomicInteger writes = new AtomicInteger();
     private volatile String location = BASE + "blobs/uploads/1?state=a%2Fb";
     private volatile boolean privatePackage;
     private volatile boolean corruptBlob;
+    private volatile boolean moveStableOnDownload;
+    private volatile int stableFailure;
     private volatile String redirect;
     private HttpServer server;
     private Ghcr registry;
@@ -73,27 +80,117 @@ class PublishCatalogTest {
     }
 
     @Test
-    void anonymousReaderCarriesSignedCatalogsButNightlyCannotPublishThem() throws Exception {
+    void onlyPromotesSignedDecisionsAndLeavesNightlyUntouched() throws Exception {
         PublishCatalog.publish(registry, zip, WRITER);
+        var nightly = objects.get("manifests/nightly");
         var root = zip.getParent();
-        var route = SignCatalogTest.evidence(zip, root, "linux-x64", "linux-x64");
-        var now = Instant.parse("2026-12-20T12:00:00Z");
         var keys = KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
-        var signed = root.resolve("signed.zip");
-        SignCatalog.write(zip, SignCatalogTest.policy(root, 1, now, List.of(route), List.of()), root, signed,
-                keys.getPrivate(), keys.getPublic(), now);
+        var route = SignCatalogTest.qualifiedEvidence(zip, root, "linux-x64", "linux-x64");
+        var signed = signed(keys, CLOCK, 1, List.of(route), List.of());
         assertThrows(IOException.class, () -> PublishCatalog.publish(registry, signed, WRITER));
-        var bytes = Files.readAllBytes(signed);
-        var pin = Catalog.digest(bytes);
-        var descriptor = new String(objects.get("manifests/nightly"), StandardCharsets.UTF_8)
-                .replace(Catalog.digest(Files.readAllBytes(zip)), pin)
-                .replace("\"size\":" + Files.size(zip), "\"size\":" + bytes.length);
-        objects.put("manifests/sha256-" + pin, descriptor.getBytes(StandardCharsets.UTF_8));
-        objects.put("blobs/sha256:" + pin, bytes);
-        var download = root.resolve("download");
-        registry.download(pin, download);
-        assertEquals(1, SignedCatalog.read(download, keys.getPublic(), now).revision());
+        assertThrows(IOException.class, () -> PublishCatalog.promote(registry, zip, WRITER, keys.getPublic(), CLOCK));
         assertEquals(4, writes.get());
+        PublishCatalog.promote(registry, signed, WRITER, keys.getPublic(), CLOCK);
+        var download = root.resolve("download");
+        assertEquals(Catalog.digest(Files.readAllBytes(signed)), registry.downloadStable(download));
+        assertEquals(1, SignedCatalog.read(download, keys.getPublic(), CLOCK.instant()).revision());
+        assertArrayEquals(nightly, objects.get("manifests/nightly"));
+        assertEquals(8, writes.get());
+        PublishCatalog.promote(registry, signed, WRITER, keys.getPublic(), CLOCK);
+        assertEquals(8, writes.get());
+    }
+
+    @Test
+    void refreshCanReuseVerifiedBytesOnServiceFailureButRejectsBadResponses() throws Exception {
+        var root = zip.getParent();
+        var keys = KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
+        var route = SignCatalogTest.qualifiedEvidence(zip, root, "linux-x64", "windows-x64");
+        var signed = signed(keys, CLOCK, 1, List.of(route), List.of());
+        PublishCatalog.promote(registry, signed, WRITER, keys.getPublic(), CLOCK);
+        try (var history = new CatalogHistory(root.resolve("history"), keys.getPublic())) {
+            var snapshot = history.stable(CLOCK, false, false, registry::downloadStable);
+            assertEquals(Catalog.digest(Files.readAllBytes(signed)), snapshot.pin());
+            stableFailure = 503;
+            assertEquals(snapshot.pin(), history.stable(CLOCK, false, true, registry::downloadStable).pin());
+            for (var status : List.of(403, 404)) {
+                stableFailure = status;
+                assertThrows(IOException.class, () -> history.stable(CLOCK, false, true, registry::downloadStable));
+            }
+            stableFailure = 0;
+            corruptBlob = true;
+            assertThrows(IOException.class, () -> history.stable(CLOCK, false, true, registry::downloadStable));
+            assertEquals(snapshot.pin(), history.stable(CLOCK, true, false, registry::downloadStable).pin());
+        }
+    }
+
+    @Test
+    void requiresStableEvidenceAndAValidSignatureBeforeUploading() throws Exception {
+        var generator = KeyPairGenerator.getInstance("Ed25519");
+        var keys = generator.generateKeyPair();
+        var route = SignCatalogTest.evidence(zip, zip.getParent(), "linux-x64", "linux-x64");
+        var weak = signed(keys, CLOCK, 1, List.of(route), List.of());
+        var failure = assertThrows(IOException.class,
+                () -> PublishCatalog.promote(registry, weak, WRITER, keys.getPublic(), CLOCK));
+        assertTrue(failure.getMessage().contains("Incomplete stable qualification"));
+        SignCatalogTest.qualifiedEvidence(zip, zip.getParent(), "linux-x64", "linux-x64");
+        var signed = signed(keys, CLOCK, 1, List.of(route), List.of());
+        var other = generator.generateKeyPair().getPublic();
+        assertThrows(IOException.class, () -> PublishCatalog.promote(registry, signed, WRITER, other, CLOCK));
+        var expired = Clock.fixed(CLOCK.instant().plusSeconds(86400), ZoneOffset.UTC);
+        assertThrows(IOException.class, () -> PublishCatalog.promote(registry, signed, WRITER, keys.getPublic(), expired));
+        assertEquals(0, writes.get());
+    }
+
+    @Test
+    void higherRevisionCanRecoverAfterExpiryWhileKeepingWithdrawalsAndOtherRoutes() throws Exception {
+        var keys = KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
+        var control = SignCatalogTest.qualifiedEvidence(zip, zip.getParent(), "linux-x64", "linux-x64");
+        var arm = SignCatalogTest.qualifiedEvidence(zip, zip.getParent(), "linux-x64", "linux-aarch64");
+        var first = signed(keys, CLOCK, 2, List.of(control, arm), List.of());
+        PublishCatalog.promote(registry, first, WRITER, keys.getPublic(), CLOCK);
+        var missing = signed(keys, CLOCK, 3, List.of(control), List.of());
+        assertThrows(IOException.class, () -> PublishCatalog.promote(registry, missing, WRITER, keys.getPublic(), CLOCK));
+        assertEquals(4, writes.get());
+        var withdrawn = signed(keys, CLOCK, 3, List.of(control), List.of(arm));
+        PublishCatalog.promote(registry, withdrawn, WRITER, keys.getPublic(), CLOCK);
+        var later = Clock.fixed(CLOCK.instant().plusSeconds(86400), ZoneOffset.UTC);
+        var rollback = signed(keys, later, 2, List.of(control), List.of(arm));
+        var restored = signed(keys, later, 4, List.of(control, arm), List.of());
+        for (var invalid : List.of(rollback, restored)) {
+            assertThrows(IOException.class, () -> PublishCatalog.promote(registry, invalid, WRITER, keys.getPublic(), later));
+        }
+        assertEquals(8, writes.get());
+        var recovery = signed(keys, later, 4, List.of(control), List.of(arm));
+        PublishCatalog.promote(registry, recovery, WRITER, keys.getPublic(), later);
+        assertEquals(Catalog.digest(Files.readAllBytes(recovery)), registry.pin("stable", WRITER));
+        assertFalse(objects.containsKey("manifests/nightly"));
+    }
+
+    @Test
+    void failedReadbackAndConcurrentPromotionCannotOverwriteStable() throws Exception {
+        PublishCatalog.publish(registry, zip, WRITER);
+        var keys = KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
+        var route = SignCatalogTest.qualifiedEvidence(zip, zip.getParent(), "linux-x64", "linux-x64");
+        var signed = signed(keys, CLOCK, 1, List.of(route), List.of());
+        corruptBlob = true;
+        assertThrows(IOException.class, () -> PublishCatalog.promote(registry, signed, WRITER, keys.getPublic(), CLOCK));
+        assertFalse(objects.containsKey("manifests/stable"));
+        corruptBlob = false;
+        moveStableOnDownload = true;
+        var failure = assertThrows(IOException.class,
+                () -> PublishCatalog.promote(registry, signed, WRITER, keys.getPublic(), CLOCK));
+        assertTrue(failure.getMessage().contains("changed during promotion"));
+        assertArrayEquals(objects.get("manifests/nightly"), objects.get("manifests/stable"));
+        assertEquals(7, writes.get());
+    }
+
+    private Path signed(KeyPair keys, Clock clock, int revision, List<String> routes, List<String> withdrawals)
+            throws IOException, GeneralSecurityException {
+        var root = zip.getParent();
+        var policy = SignCatalogTest.policy(root, revision, clock.instant(), routes, withdrawals);
+        var output = Files.createTempDirectory(root, "signed-").resolve(Catalog.NAME);
+        SignCatalog.write(zip, policy, root, output, keys.getPrivate(), keys.getPublic(), clock.instant());
+        return output;
     }
 
     @Test
@@ -182,12 +279,19 @@ class PublishCatalogTest {
             }
             var key = path.substring(BASE.length());
             if (exchange.getRequestMethod().equals("GET") && (WRITER.equals(auth) || "Bearer reader".equals(auth))) {
+                if (key.equals("manifests/stable") && stableFailure != 0) {
+                    respond(exchange, stableFailure, null);
+                    return;
+                }
                 if (redirect != null && key.startsWith("blobs/")) {
                     exchange.getResponseHeaders().add("Location", redirect);
                     respond(exchange, 307, null);
                     return;
                 }
                 var body = objects.get(key);
+                if (moveStableOnDownload && key.startsWith("blobs/")) {
+                    objects.put("manifests/stable", objects.get("manifests/nightly"));
+                }
                 if (corruptBlob && key.startsWith("blobs/") && body != null) {
                     body = new byte[body.length];
                 }

@@ -7,10 +7,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
+import java.time.Clock;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.gradle.api.GradleException;
 import org.gradle.testfixtures.ProjectBuilder;
@@ -108,6 +112,87 @@ class SignedCatalogTest {
     }
 
     @Test
+    void movingTagChecksOncePerDayAndHonorsOfflineAndForcedRefresh() throws Exception {
+        var now = Clock.fixed(NOW, ZoneOffset.UTC);
+        SignCatalogTest.qualifiedEvidence(candidate, root, HOST, HOST);
+        var policy = SignCatalogTest.policy(root, 1, NOW, "qualified", List.of());
+        Files.writeString(policy, Files.readString(policy).replace(NOW.plusSeconds(86400).toString(),
+                NOW.plusSeconds(172800).toString()));
+        var zip = root.resolve("stable.zip");
+        SignCatalog.write(candidate, policy, root, zip, keys.getPrivate(), keys.getPublic(), NOW);
+        var requests = new AtomicInteger();
+        CatalogHistory.Source source = pending -> {
+            requests.incrementAndGet();
+            return publish(zip, pending);
+        };
+        var directory = root.resolve("history");
+        try (var history = new CatalogHistory(directory, keys.getPublic())) {
+            assertThrows(IOException.class, () -> history.stable(now, true, false, source));
+            var snapshot = history.stable(now, false, false, source);
+            assertEquals(ArchiveFiles.sha256(zip), snapshot.pin());
+            var cache = new ToolchainCache(root.resolve("empty"), true);
+            assertEquals(1, history.pinned(cache, Ghcr.CATALOG, snapshot.pin(), now).revision());
+        }
+        try (var history = new CatalogHistory(directory, keys.getPublic())) {
+            var day = Clock.fixed(NOW.plusSeconds(86400), ZoneOffset.UTC);
+            history.stable(Clock.fixed(NOW.plusSeconds(86399), ZoneOffset.UTC), false, false, source);
+            history.stable(day, true, true, source);
+            assertEquals(1, requests.get());
+            history.stable(day, false, false, source);
+            assertEquals(2, requests.get());
+            history.stable(day, false, true, source);
+            assertEquals(3, requests.get());
+        }
+    }
+
+    @Test
+    void fallbackRequiresATransientFailureAndAStillValidStableSnapshot() throws Exception {
+        var now = Clock.fixed(NOW, ZoneOffset.UTC);
+        SignCatalogTest.qualifiedEvidence(candidate, root, HOST, HOST);
+        var first = sign(1, NOW.minusSeconds(86000), List.of(control), List.of());
+        var second = sign(2, NOW, List.of(control), List.of());
+        CatalogHistory.Source unavailable = pending -> { throw new Ghcr.Unavailable("service down"); };
+        try (var history = new CatalogHistory(root.resolve("history"), keys.getPublic())) {
+            assertThrows(Ghcr.Unavailable.class, () -> history.stable(now, false, false, unavailable));
+            history.stable(now, false, false, pending -> publish(first, pending));
+            assertEquals(1, history.stable(now, false, true, unavailable).signed().revision());
+            assertThrows(IOException.class, () -> history.stable(now, false, true,
+                    pending -> { throw new IOException("invalid registry manifest"); }));
+            assertThrows(IOException.class, () -> history.stable(now, false, true, pending -> publish(candidate, pending)));
+            assertThrows(IOException.class, () -> history.stable(now, false, true, pending -> "0".repeat(64)));
+            var expired = Clock.fixed(NOW.plusSeconds(400), ZoneOffset.UTC);
+            assertThrows(IOException.class, () -> history.stable(expired, true, false, unavailable));
+            assertThrows(Ghcr.Unavailable.class, () -> history.stable(expired, false, false, unavailable));
+            assertEquals(2, history.stable(expired, false, false, pending -> publish(second, pending)).signed().revision());
+        }
+    }
+
+    @Test
+    void stableRejectsRollbackAndCannotMistakeALaterExplicitPinForPromotion() throws Exception {
+        var now = Clock.fixed(NOW, ZoneOffset.UTC);
+        SignCatalogTest.qualifiedEvidence(candidate, root, HOST, HOST);
+        var first = sign(1, NOW, List.of(control), List.of());
+        var recall = sign(2, NOW, List.of(), List.of(control));
+        var partial = sign(3, NOW, List.of(arm), List.of(control));
+        try (var history = new CatalogHistory(root.resolve("history"), keys.getPublic())) {
+            history.stable(now, false, false, pending -> publish(first, pending));
+            history.pinned(new ToolchainCache(root.resolve("cache"), true), recall.toUri(), ArchiveFiles.sha256(recall), now);
+            assertThrows(IOException.class, () -> history.stable(now, true, false, pending -> publish(first, pending)));
+            assertThrows(IOException.class, () -> history.stable(now, false, false, pending -> publish(first, pending)));
+            var signed = history.stable(now, false, false, pending -> publish(recall, pending)).signed();
+            var tool = signed.catalog().releases().get("25.6.5.1").get(HOST);
+            assertThrows(IOException.class, () -> signed.requireLocal(HOST, tool));
+            assertThrows(IOException.class, () -> history.stable(now, false, true, pending -> publish(partial, pending)));
+            assertEquals(2, history.stable(now, true, false, pending -> publish(first, pending)).signed().revision());
+        }
+    }
+
+    private static String publish(Path zip, Path pending) throws IOException {
+        Files.copy(zip, pending, StandardCopyOption.REPLACE_EXISTING);
+        return ArchiveFiles.sha256(zip);
+    }
+
+    @Test
     void prepareNeverFallsBackToCandidateWhenATrustedKeyWasSupplied() throws Exception {
         var key = Files.write(root.resolve("key.der"), keys.getPublic().getEncoded());
         assertEquals(keys.getPublic(), SignedCatalog.publicKey(key));
@@ -122,6 +207,8 @@ class SignedCatalogTest {
         task.getTargets().set(List.of(HOST));
         task.getCatalogKey().set(key.toString());
         task.getCatalog().set(candidate.toUri().toString());
+        var missingPin = assertThrows(GradleException.class, task::check);
+        assertTrue(missingPin.getMessage().contains("crossCatalogSha256 for a custom catalog source"));
         task.getCatalogSha256().set(ArchiveFiles.sha256(candidate));
         var failure = assertThrows(GradleException.class, task::check);
         assertTrue(failure.getMessage().contains("Missing catalog.sig"), failure.getMessage());
@@ -134,7 +221,10 @@ class SignedCatalogTest {
         return zip;
     }
 
-    private SignedCatalog accept(Path zip, Instant now) throws IOException {
-        return SignedCatalog.accept(zip, ArchiveFiles.sha256(zip), keys.getPublic(), root.resolve("history"), now);
+    private SignedCatalog accept(Path zip, Instant now) throws IOException, InterruptedException {
+        try (var history = new CatalogHistory(root.resolve("history"), keys.getPublic())) {
+            return history.pinned(new ToolchainCache(root.resolve("downloads"), true),
+                    zip.toUri(), ArchiveFiles.sha256(zip), Clock.fixed(now, ZoneOffset.UTC));
+        }
     }
 }

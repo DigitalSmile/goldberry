@@ -1,10 +1,13 @@
 package dev.goldberry.gradle.application.cross;
 
 import java.io.IOException;
+import java.net.SocketException;
 import java.net.URI;
+import java.net.UnknownHostException;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.net.http.HttpTimeoutException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -15,6 +18,7 @@ import java.util.Map;
 record Ghcr(URI origin, HttpClient client) {
     static final String REPOSITORY = "digitalsmile/goldberry-toolchains";
     static final URI CATALOG = URI.create("oci://ghcr.io/" + REPOSITORY);
+    static final String STABLE = "stable";
     static final String MANIFEST = "application/vnd.oci.image.manifest.v1+json";
     static final String ARTIFACT = "application/vnd.goldberry.toolchains.v1+zip";
     private static final int MAX_JSON = 64 * 1024;
@@ -86,6 +90,20 @@ record Ghcr(URI origin, HttpClient client) {
         if (layer == null || !pin.equals(layer.pin())) {
             throw new IOException("Missing or mismatched public GHCR catalog " + REPOSITORY + ":" + tag);
         }
+        download(layer, bearer, pending);
+    }
+
+    /// Resolve the moving tag once, then address the ZIP by the digest in that manifest.
+    String downloadStable(Path pending) throws IOException, InterruptedException {
+        var bearer = token(null);
+        var layer = layer(STABLE, bearer);
+        if (layer == null) throw new IOException("No signed catalog at " + REPOSITORY + ":" + STABLE);
+        download(layer, bearer, pending);
+        return layer.pin();
+    }
+
+    private void download(Layer layer, String bearer, Path pending) throws IOException, InterruptedException {
+        var pin = layer.pin();
         var uri = endpoint("blobs/sha256:" + pin);
         var response = get(uri, bearer, "application/octet-stream", layer.size());
         if (response.status() == 307 || response.status() == 302) {
@@ -97,6 +115,13 @@ record Ghcr(URI origin, HttpClient client) {
             throw new IOException("GHCR catalog size or SHA-256 mismatch");
         }
         Files.write(pending, bytes);
+    }
+
+    /// Only transient transport and service failures allow a cached signed snapshot.
+    static final class Unavailable extends IOException {
+        Unavailable(String message) {
+            super(message);
+        }
     }
 
     private record Response(int status, String location, byte[] bytes) {
@@ -113,6 +138,9 @@ record Ghcr(URI origin, HttpClient client) {
         }
 
         byte[] require(String operation) throws IOException {
+            if (status == 408 || status == 429 || status == 500 || status == 502 || status == 503 || status == 504) {
+                throw new Unavailable("GHCR " + operation + " returned HTTP " + status);
+            }
             if (status != 200) {
                 throw new IOException("GHCR " + operation + " returned HTTP " + status);
             }
@@ -125,13 +153,17 @@ record Ghcr(URI origin, HttpClient client) {
         if (authorization != null) {
             request.header("Authorization", authorization);
         }
-        var response = client.send(request.build(), HttpResponse.BodyHandlers.ofInputStream());
-        try (var input = response.body()) {
-            var bytes = response.statusCode() == 200 ? input.readNBytes(limit + 1) : null;
-            if (bytes != null && bytes.length > limit) {
-                throw new IOException("Oversized GHCR response");
+        try {
+            var response = client.send(request.build(), HttpResponse.BodyHandlers.ofInputStream());
+            try (var input = response.body()) {
+                var bytes = response.statusCode() == 200 ? input.readNBytes(limit + 1) : null;
+                if (bytes != null && bytes.length > limit) {
+                    throw new IOException("Oversized GHCR response");
+                }
+                return new Response(response.statusCode(), response.headers().firstValue("Location").orElse(""), bytes);
             }
-            return new Response(response.statusCode(), response.headers().firstValue("Location").orElse(""), bytes);
+        } catch (SocketException | UnknownHostException | HttpTimeoutException failure) {
+            throw new Unavailable("Cannot reach GHCR (" + failure.getClass().getSimpleName() + ")");
         }
     }
 }
