@@ -26,8 +26,10 @@ cp "$modules"/*.jar modules/
 cp "$classifier" windows-x64.jar
 unzip -tq windows-x64.jar dev/goldberry/natives/windows-x64/{goldberry,goldberry-webview}.dll
 tools="$builds/probe/host/bin"
-"$tools/javac" -Xlint:all,-restricted -Werror -d classes "$src"/Windows{Check,Image,Object}.java "$src/probe/WindowsProbe.java"
-"$tools/javac" -Xlint:all -Werror -cp classes -d tests "$src"/Windows{Check,Image}Test.java
+"$tools/javac" -Xlint:all,-restricted -Werror -d classes "$src"/Windows{Check,Image,Object}.java \
+    "$src/CounterJar.java" "$src/probe/WindowsProbe.java"
+"$tools/javac" -Xlint:all -Werror -cp classes -d tests "$src"/Windows{Check,Image,Object}Test.java
+"$tools/java" -cp classes:tests dev.goldberry.prototype.WindowsObjectTest
 "$tools/java" -cp classes:tests dev.goldberry.prototype.WindowsImageTest
 "$tools/java" -cp classes:tests dev.goldberry.prototype.WindowsCheckTest "$target"
 "$tools/jar" --create --file check.jar --main-class dev.goldberry.prototype.WindowsCheck -C classes .

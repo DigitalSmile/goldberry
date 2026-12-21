@@ -35,9 +35,25 @@ final class WindowsObjectTest {
 
     private static void checkProviders() throws IOException {
         var jni = Set.of("Java_java_io_WinNTFileSystem_initIDs", "Java_java_lang_ProcessEnvironment_environmentBlock",
-                "Java_sun_security_provider_NativeSeedGenerator_nativeGenerateSeed");
+                "Java_sun_security_provider_NativeSeedGenerator_nativeGenerateSeed",
+                "Java_sun_security_mscapi_PRNG_getContext", "Java_sun_security_mscapi_PRNG_generateSeed",
+                "Java_sun_security_mscapi_PRNG_releaseContext");
         var names = new HashSet<>(jni);
         names.addAll(Set.of("WindowsFileSystemProvider_open", "Windowsx64Linker_arrangeDowncall", "WEPollPoller_poll"));
+        rejectProviders(names, jni, "WSAGetLastError");
+        names.add("WSAGetLastError");
+        rejectProviders(names, jni, "JNI_OnLoad_sunmscapi");
+        names.add("JNI_OnLoad_sunmscapi");
+        names.remove("Java_sun_security_mscapi_PRNG_generateSeed");
+        rejectProviders(names, jni, "PRNG_generateSeed");
+        names.add("Java_sun_security_mscapi_PRNG_generateSeed");
+        try {
+            WindowsObject.verifyProviders(names, jni, false);
+            throw new AssertionError("Accepted an unwoven Counter object");
+        } catch (IOException problem) {
+            if (!problem.getMessage().contains("woven Counter")) throw problem;
+        }
+        names.addAll(Set.of("Counter_bindings_test", "Counter$Commands_actions_test"));
         WindowsObject.verifyProviders(names, jni, false);
         rejectProviders(names, jni, "Missing IOCP");
         names.add("Iocp_open");

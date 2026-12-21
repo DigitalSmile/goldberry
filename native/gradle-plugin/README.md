@@ -25,7 +25,9 @@ Linux x64 can [target Linux ARM64](../../docs/snapshot/goldberry-gradle-plugin.m
 and Linux ARM64 can [target Linux x64](../../docs/snapshot/goldberry-gradle-plugin.md#cross-compile-for-linux-x64).
 Both experimental directions require CE 25i6, a GNU cross compiler,
 target glibc and zlib.
-Other foreign targets still require a hosted build.
+Other foreign targets still require a hosted build through the plugin.
+The standalone [Windows x64 experiment](../windows-cross/README.md#build-on-linux-without-docker)
+uses Linux LLD and the Microsoft import libraries without Docker.
 
 ## Start with the counter
 

@@ -21,7 +21,9 @@ import java.nio.channels.AsynchronousServerSocketChannel;
 import java.nio.channels.Selector;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
+import java.security.SecureRandom;
 import java.util.Arrays;
+import java.util.List;
 import java.util.concurrent.Executors;
 
 /// Exercises Windows JDK providers and the Win64 calling convention on the target.
@@ -43,6 +45,16 @@ public final class WindowsProbe {
         var linker = Linker.nativeLinker();
         check(linker, "Windowsx64Linker");
         if (linker.canonicalLayouts().get("long").byteSize() != 4) throw new AssertionError("Expected 32-bit C long");
+        Linker.Option.captureCallState("GetLastError", "WSAGetLastError", "errno");
+        var capture = Linker.Option.captureStateLayout().memberLayouts();
+        var names = capture.stream().map(field -> field.name().orElseThrow()).toList();
+        if (!names.equals(List.of("GetLastError", "WSAGetLastError", "errno"))) {
+            throw new AssertionError("Unexpected call state " + capture);
+        }
+        var strong = SecureRandom.getInstanceStrong();
+        check(strong.getProvider(), "SunMSCAPI");
+        if (!strong.getAlgorithm().equals("Windows-PRNG")) throw new AssertionError(strong.getAlgorithm());
+        strong.nextBytes(new byte[16]);
         check(FileSystems.getDefault().provider(), "WindowsFileSystemProvider");
         try (var selector = Selector.open()) {
             check(selector.provider(), "WEPollSelectorProvider");

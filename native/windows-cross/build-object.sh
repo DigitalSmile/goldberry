@@ -37,17 +37,30 @@ mkdir host queries temp
 tar -xzf "$linux" --strip-components=1 -C host
 target=graalvm-community-25.6.5.1+2.1
 unzip -q "$windows" "$target/release" "$target/jmods/java.base.jmod" "$target/jmods/java.prefs.jmod" \
-    "$target/jmods/jdk.net.jmod" "$target/lib/static/windows-amd64/*" "$target/lib/svm/clibraries/windows-amd64/*"
+    "$target/jmods/jdk.net.jmod" "$target/jmods/jdk.crypto.mscapi.jmod" "$target/conf/security/java.security" \
+    "$target/lib/static/windows-amd64/*" "$target/lib/svm/clibraries/windows-amd64/*"
 export JAVA_HOME="$PWD/host" GRAALVM_HOME="$PWD/host" PATH="$PWD/host/bin:$PATH"
 # The Linux driver always scans this directory, even for object-only Windows builds.
 mkdir -p host/lib/svm/clibraries/windows-amd64/glibc
 javac -Xlint:all -Werror -cp "$plugin" -d tools "$src/../cross/UnixBuilder.java" \
-    "$src/WindowsBuilder.java" "$src/WindowsBuilderTest.java" "$src/WindowsMeasurements.java" "$src/WindowsObject.java"
+    "$src/WindowsBuilder.java" "$src/WindowsBuilderTest.java" "$src/WindowsMeasurements.java" "$src/WindowsObject.java" \
+    "$src/CounterJar.java"
+if [[ $# == 6 ]]; then
+    java -cp tools dev.goldberry.prototype.CounterJar "$modules/hello.jar"
+fi
 javac -Xlint:all -Werror --add-modules org.graalvm.nativeimage -d subs \
     "$src/WindowsProviders.java" "$src/WindowsFeature.java"
+jmod extract --dir patch/mscapi "$target/jmods/jdk.crypto.mscapi.jmod"
 java -cp tools dev.goldberry.prototype.WindowsBuilder patch "$target"
+provider=host/lib/svm/builder/jdk.crypto.mscapi.jar
+jar --create --file "$provider" -C patch/mscapi/classes .
+# Bring the Windows service ordering into the builder without selecting a Windows RNG for Linux.
+grep '^security\.provider\.[0-9]*=' "$target/conf/security/java.security" > patch/providers.properties
+provider_args=(--add-modules=jdk.crypto.mscapi "-Djava.security.properties=$PWD/patch/providers.properties"
+    --add-exports=java.base/{jdk.internal.util,sun.security.util,sun.security.internal.spec,sun.security.rsa}=jdk.crypto.mscapi)
 java -Xverify:all --patch-module=java.base=patch/java.base --patch-module=java.prefs=patch/java.prefs \
-    --patch-module=jdk.net=patch/jdk.net -cp tools dev.goldberry.prototype.WindowsBuilderTest
+    --patch-module=jdk.net=patch/jdk.net --module-path "$provider" "${provider_args[@]}" \
+    -cp tools dev.goldberry.prototype.WindowsBuilderTest
 
 if [[ $# == 4 ]]; then
     name=probe
@@ -65,6 +78,7 @@ else
 fi
 
 image=(native-image --target=windows-amd64 -march=compatibility -Ob -J-Xmx5g --parallelism=6
+    "${provider_args[@]/#/-J}" -J-Dgoldberry.windows.security="$PWD/$target/conf/security/java.security"
     --future-defaults=run-time-initialize-file-system-providers
     --initialize-at-run-time=sun.nio.ch.WEPoll,sun.nio.ch.PipeImpl,sun.nio.ch.UnixDomainSockets
     -J--add-opens=java.base/jdk.internal.module=ALL-UNNAMED --features=dev.goldberry.prototype.windows.WindowsFeature

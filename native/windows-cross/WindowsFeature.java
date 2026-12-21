@@ -1,7 +1,13 @@
 package dev.goldberry.prototype.windows;
 
 import java.io.File;
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.lang.module.ModuleReference;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.Security;
+import java.util.Properties;
 
 import org.graalvm.nativeimage.hosted.Feature;
 import org.graalvm.nativeimage.hosted.RuntimeSystemProperties;
@@ -44,6 +50,20 @@ public final class WindowsFeature implements Feature {
             access.registerFieldValueTransformer(File.class.getField("pathSeparator"), (_, _) -> ";");
             access.registerFieldValueTransformer(File.class.getField("pathSeparatorChar"), (_, _) -> ';');
             access.registerFieldValueTransformer(System.class.getDeclaredField("lineSeparator"), (_, _) -> "\r\n");
+            var target = new Properties();
+            try (var input = Files.newInputStream(Path.of(System.getProperty("goldberry.windows.security")))) {
+                target.load(input);
+            }
+            for (var field : new String[]{"props", "initialSecurityProperties"}) {
+                access.registerFieldValueTransformer(Security.class.getDeclaredField(field), (_, original) -> {
+                    var copy = (Properties) ((Properties) original).clone();
+                    var key = "securerandom.strongAlgorithms";
+                    copy.setProperty(key, target.getProperty(key));
+                    return copy;
+                });
+            }
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
         } catch (NoSuchFieldException e) {
             throw new IllegalStateException(e);
         }

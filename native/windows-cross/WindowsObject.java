@@ -22,7 +22,7 @@ record WindowsObject(int sections, int textBytes, int symbols, int undefined, in
         require(result.unwindRecords > 0, "Missing Windows unwind data");
         var libraries = Path.of(args[1], "lib");
         var exports = new HashSet<>(Files.readAllLines(libraries.resolve("svm/clibraries/windows-amd64/jvm.lib.symbols")));
-        for (var lib : List.of("java", "net", "extnet", "nio", "zip", "prefs")) {
+        for (var lib : List.of("java", "net", "extnet", "nio", "zip", "prefs", "sunmscapi")) {
             exports.addAll(Files.readAllLines(libraries.resolve("static/windows-amd64/" + lib + ".lib.symbols")));
         }
         verifyProviders(names, exports, object.getFileName().toString().equals("probe.obj"));
@@ -41,7 +41,17 @@ record WindowsObject(int sections, int textBytes, int symbols, int undefined, in
                 "Java_sun_security_provider_NativeSeedGenerator_nativeGenerateSeed")) {
             require(names.stream().anyMatch(name -> name.startsWith(prefix)), "Missing Windows symbol " + prefix);
         }
-        if (probe) require(names.stream().anyMatch(name -> name.startsWith("Iocp_")), "Missing IOCP");
+        for (var symbol : List.of("WSAGetLastError", "JNI_OnLoad_sunmscapi", "Java_sun_security_mscapi_PRNG_getContext",
+                "Java_sun_security_mscapi_PRNG_generateSeed", "Java_sun_security_mscapi_PRNG_releaseContext")) {
+            require(names.contains(symbol), "Missing Windows symbol " + symbol);
+        }
+        if (probe) {
+            require(names.stream().anyMatch(name -> name.startsWith("Iocp_")), "Missing IOCP");
+        } else {
+            require(names.stream().anyMatch(name -> name.startsWith("Counter_bindings_"))
+                    && names.stream().anyMatch(name -> name.startsWith("Counter$Commands_actions_")),
+                    "Missing woven Counter bindings or actions");
+        }
     }
 
     static WindowsObject inspect(byte[] bytes) throws IOException {

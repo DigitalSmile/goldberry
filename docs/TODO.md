@@ -11,10 +11,9 @@ capabilities and [Verification](verification.md) for outstanding checks.
   against a native control. Distribute trusted keys and test promotion
   and recovery on a [moving catalog](cross-compilation.md#proposed-moving-catalog)
   before enabling automatic updates. [Local checks](verification.md#signed-catalogs-and-linux-control)
-- **Windows x64.** Run the [Windows check kit](verification.md#windows-link-and-control-kit)
-  with MSVC, the matching CE JDK and Windows SDK. Compare both linked
-  programs to native controls, check visible buttons and investigate
-  the missing Windows SunMSCAPI provider before qualification.
+- **Windows x64.** Qualify [each linker](verification.md#windows-link-without-docker)
+  on clean Windows x64 systems. Record binary hashes, OS and runtime versions, DLL loading,
+  the Windows random source, foreign call state and visible button behavior.
   [Plan](cross-compilation.md#windows-x64)
 - **Linux ARM64.** Run [the probe and Counter](verification.md#linux-arm64-cross-build)
   on physical Linux ARM64. Compare to a native build and record the OS,
@@ -129,6 +128,14 @@ integration is on hold.
 
 ## Answered
 
+- **Windows build without Docker.** Documented the [direct Linux workflow](../native/windows-cross/README.md#build-on-linux-without-docker)
+  and recorded the [Windows confirmation and Linux replay](verification.md#windows-link-without-docker).
+- **Local Windows link.** Used an offline Docker image with MSVC, Wine
+  and the Windows SDK. Rebuilt Counter with the woven application JAR.
+  The native probes and offscreen checks passed in the isolated runtime.
+  [Verification](verification.md#windows-msvc-link-under-wine)
+- **Windows provider symbols.** Stage the target SunMSCAPI provider and
+  restore Winsock error capture. [Verification](verification.md#windows-provider-and-call-state)
 - **Windows link preparation.** Package the control inputs with both
   objects and verify the PE inspector. Both JVM checks passed under Wine,
   including the Windows DLLs. [Verification](verification.md#windows-link-and-control-kit)

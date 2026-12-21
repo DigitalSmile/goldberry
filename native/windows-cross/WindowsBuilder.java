@@ -6,10 +6,13 @@ import java.lang.classfile.ClassHierarchyResolver;
 import java.lang.classfile.ClassModel;
 import java.lang.classfile.ClassTransform;
 import java.lang.classfile.MethodModel;
+import java.lang.classfile.attribute.ModuleTargetAttribute;
 import java.lang.classfile.attribute.NestMembersAttribute;
 import java.lang.classfile.instruction.InvokeInstruction;
 import java.lang.classfile.instruction.NewObjectInstruction;
 import java.lang.constant.ClassDesc;
+import java.lang.constant.ConstantDescs;
+import java.lang.constant.MethodTypeDesc;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -60,10 +63,55 @@ final class WindowsBuilder {
         hostAllocation(out, "sun/nio/ch/FileChannelImpl", "sun/nio/ch/FileDispatcherImpl", "sun.nio.ch.UnixFileDispatcherImpl");
         hostAllocation(out, "sun/security/provider/SeedGenerator", "sun/security/provider/NativeSeedGenerator",
                 "sun.security.provider.SeedGenerator$URLSeedGenerator");
+        prepareProvider(out.resolve("mscapi/classes"));
+        captureWindowsErrors(out);
         var format = ClassDesc.of("com.oracle.objectfile.ObjectFile$Format");
         UnixBuilder.replace(out.resolve("objectfile"), "objectfile", "com.oracle.objectfile.ObjectFile",
                 "getNativeFormat", format, code -> code.getstatic(format, "PECOFF", format).areturn());
         UnixBuilder.foreignAbi(out.resolve("foreign"), "Win64");
+    }
+
+    // HotSpot needs the service descriptor and provider metadata. Only Windows can load the JNI library.
+    private static void prepareProvider(Path classes) throws IOException {
+        var descriptor = classes.resolve("module-info.class");
+        var module = CF.parse(descriptor);
+        var platform = module.elementStream().filter(ModuleTargetAttribute.class::isInstance)
+                .map(ModuleTargetAttribute.class::cast).findFirst().orElseThrow();
+        if (!platform.targetPlatform().equalsString("windows-amd64")) {
+            throw new IOException("Expected the Windows x64 SunMSCAPI module");
+        }
+        Files.write(descriptor, CF.transformClass(module, ClassTransform.dropping(ModuleTargetAttribute.class::isInstance)));
+        var path = classes.resolve("sun/security/mscapi/SunMSCAPI.class");
+        var provider = CF.parse(path);
+        Files.write(path, CF.transformClass(provider, ClassTransform.transformingMethodBodies(
+                method -> method.methodName().equalsString("<clinit>"), (code, element) -> {
+                    if (element instanceof InvokeInstruction call && call.owner().equals(provider.thisClass())
+                            && call.name().equalsString("loadLibrary")) {
+                        code.invokestatic(OS, "isWindows", MethodTypeDesc.of(ConstantDescs.CD_boolean))
+                                .ifThen(branch -> branch.with(call));
+                    } else {
+                        code.with(element);
+                    }
+                })));
+    }
+
+    // Native Image folds both the OS test and the JDK's capture masks in the builder JVM.
+    private static void captureWindowsErrors(Path out) throws IOException {
+        UnixBuilder.replace(out.resolve("foreign"), "svm-foreign", "com.oracle.svm.core.foreign.ForeignFunctionsRuntime",
+                "isWindows", ConstantDescs.CD_boolean, code -> code.iconst_1().ireturn());
+        var name = "jdk/internal/foreign/abi/CapturableState";
+        try (var input = Object.class.getResourceAsStream("/" + name + ".class")) {
+            var state = CF.parse(input.readAllBytes());
+            write(out.resolve("java.base"), name, CF.transformClass(state, ClassTransform.transformingMethodBodies(
+                    method -> method.methodName().equalsString("<clinit>"), (code, element) -> {
+                        if (element instanceof InvokeInstruction call && call.owner().asSymbol().equals(OS)
+                                && call.name().equalsString("isWindows")) {
+                            code.iconst_1();
+                        } else {
+                            code.with(element);
+                        }
+                    })));
+        }
     }
 
     private static void write(Path out, String name, byte[] bytes) throws IOException {

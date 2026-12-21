@@ -31,7 +31,7 @@ final class WindowsCheck {
         var moved = Files.createDirectory(work.resolve("relocated З"));
         System.out.println("Reports in " + work);
         for (var name : List.of("probe", "counter")) {
-            run(control(jdk, name, work), work.resolve(name + "-control-build.log"), 1800, Path.of("."));
+            run(control(jdk, name), work.resolve(name + "-control-build.log"), 1800, work);
             run(link(linker, jdk, name, work), work.resolve(name + "-link.log"), 120, Path.of("."));
             for (var label : List.of(name + "-control", name)) {
                 var exe = Files.move(work.resolve(label + ".exe"), moved.resolve(label + ".exe"));
@@ -54,6 +54,7 @@ final class WindowsCheck {
 
     static void verify(Path jdk) throws Exception {
         if (!sha256(jdk.resolve("release")).equals(RELEASE)) throw new IOException("Expected Windows x64 CE 25i6");
+        CounterJar.check(Path.of("modules/hello.jar"));
         for (var name : List.of("probe", "counter")) {
             var object = Path.of(name + ".obj");
             if (!Files.readString(Path.of(name + ".obj.sha256")).strip().equals(sha256(object) + "  " + object)) {
@@ -70,27 +71,30 @@ final class WindowsCheck {
         for (var lib : List.of("jvm", "libchelper")) {
             command.add(jdk.resolve("lib/svm/clibraries/windows-amd64/" + lib + ".lib").toString());
         }
-        for (var lib : List.of("java", "net", "nio", "extnet", "zip", "prefs")) {
+        for (var lib : List.of("java", "net", "nio", "extnet", "zip", "prefs", "sunmscapi")) {
             command.add(jdk.resolve("lib/static/windows-amd64/" + lib + ".lib").toString());
         }
         command.addAll(List.of("msvcrt.lib", "kernel32.lib", "advapi32.lib", "ws2_32.lib", "secur32.lib",
-                "iphlpapi.lib", "userenv.lib", "mswsock.lib", "version.lib"));
+                "iphlpapi.lib", "userenv.lib", "mswsock.lib", "version.lib", "ncrypt.lib", "crypt32.lib"));
         if (name.equals("probe")) command.add("winhttp.lib");
         return command;
     }
 
-    static List<String> control(Path jdk, String name, Path work) throws IOException {
+    // Wine reports writable bind mounts as read-only to the driver's explicit output path check.
+    static List<String> control(Path jdk, String name) throws IOException {
+        var kit = Path.of("").toAbsolutePath();
         var args = new ArrayList<>(List.of(jdk.resolve("lib/svm/bin/native-image.exe").toString(),
-                "-Ob", "-march=compatibility", "--verbose", "-o", work.resolve(name + "-control").toString(),
-                "-H:+UnlockExperimentalVMOptions", "-H:ConfigurationFileDirectories=" + name, "-H:-UnlockExperimentalVMOptions"));
+                "-Ob", "-march=compatibility", "--verbose", "-o", name + "-control",
+                "-H:+UnlockExperimentalVMOptions", "-H:ConfigurationFileDirectories=" + kit.resolve(name),
+                "-H:-UnlockExperimentalVMOptions"));
         if (name.equals("probe")) {
-            args.addAll(List.of("--enable-native-access=ALL-UNNAMED", "-cp", "check.jar",
+            args.addAll(List.of("--enable-native-access=ALL-UNNAMED", "-cp", kit.resolve("check.jar").toString(),
                     "dev.goldberry.prototype.windows.probe.WindowsProbe"));
         } else {
-            try (var jars = Files.list(Path.of("modules"))) {
+            try (var jars = Files.list(kit.resolve("modules"))) {
                 var modules = jars.filter(p -> p.toString().endsWith(".jar")).sorted().map(Path::toString)
                         .collect(Collectors.joining(File.pathSeparator));
-                args.addAll(List.of("--enable-native-access=dev.goldberry.natives", "-cp", "windows-x64.jar",
+                args.addAll(List.of("--enable-native-access=dev.goldberry.natives", "-cp", kit.resolve("windows-x64.jar").toString(),
                         "--module-path", modules, "--module", "com.example.hello/com.example.hello.Hello"));
             }
         }

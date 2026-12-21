@@ -34,11 +34,10 @@ decisions.
   passed after relocation on Linux x64. Physical ARM64 and visible
   Linux window checks remain open.
 - **Windows cross-compilation.** The standalone [Linux x64 builder](../native/windows-cross/README.md)
-  emitted [AMD64 COFF objects](verification.md#windows-x64-objects)
-  for the probe and Counter with the Windows JDK inputs. Both JVM
-  programs passed under Wine. The [Windows check kit](verification.md#windows-link-and-control-kit)
-  includes the MSVC link and native control checks. Actual Windows
-  linking and execution remain open.
+  can [link on Linux without Docker](../native/windows-cross/README.md#build-on-linux-without-docker).
+  The probe and Counter passed under Wine with both MSVC and LLD.
+  A user [confirmed the binary works on Windows](verification.md#windows-link-without-docker).
+  The precise build and Windows version are unrecorded.
 - **Apple Silicon Counter.** Linux x64 compiled, linked
   and ad hoc signed the ARM64 Counter without an Apple SDK on Linux.
   The exact executable ran on Apple Silicon. File operations, offscreen

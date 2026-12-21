@@ -9,6 +9,13 @@ for local rehearsals and CI investigations through `30d2dcda`.
 
 ## Application tooling
 
+### 2026-12-21 · Windows build without Docker
+
+- [x] Rebuild the standalone probe and woven Counter, link with Linux
+  LLD and smoke-test directly under Wine. Record the separate Windows
+  confirmation. [Instructions](../native/windows-cross/README.md#build-on-linux-without-docker)
+  · [Verification](verification.md#windows-link-without-docker)
+
 ### 2026-12-20 · Cross-compilation inputs
 
 - [x] Replace the virtual machine backend with host checks and explicit
@@ -41,6 +48,10 @@ for local rehearsals and CI investigations through `30d2dcda`.
   · [Verification](verification.md#windows-x64-objects)
 - [x] Prepare the [Windows check kit](verification.md#windows-link-and-control-kit)
   and run the two Windows JVM checks under Wine.
+- [x] Include [SunMSCAPI and Win64 error capture](verification.md#windows-provider-and-call-state)
+  in both objects. Reject objects missing the provider or Winsock symbols.
+- [x] [Link and smoke-test Windows executables under Wine](verification.md#windows-msvc-link-under-wine)
+  with MSVC and LLD. Reject an unwoven Counter before image analysis.
 - [ ] Link the [Windows objects](verification.md#windows-link-and-control-kit)
   on a Windows runner and compare both programs to native controls.
 - [ ] Qualify both Linux directions against native controls on hardware and

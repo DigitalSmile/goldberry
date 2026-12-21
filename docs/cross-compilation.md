@@ -18,8 +18,9 @@ verify a [signed catalog](#sign-a-reviewed-catalog) and build the
 The two experimental Linux cross-builds target
 [ARM64](snapshot/goldberry-gradle-plugin.md#cross-compile-for-linux-arm64)
 and [x64](snapshot/goldberry-gradle-plugin.md#cross-compile-for-linux-x64).
-The separate [Windows prototype](#windows-x64) emits checked AMD64
-objects for the probe and Counter. The Windows link remains open.
+The standalone [Windows build without Docker](../native/windows-cross/README.md#build-on-linux-without-docker)
+uses Linux LLD. The probe and Counter passed under Wine. A user
+[confirmed a Windows run](verification.md#windows-link-without-docker).
 Other foreign native builds still use [configured hosted runners](snapshot/goldberry-gradle-plugin.md#configure-hosted-builds).
 
 - [Host and target matrix](#host-and-target-matrix)
@@ -39,7 +40,7 @@ does not qualify the reverse direction.
 
 | Host | Linux x64 | Linux ARM64 | Windows x64 | macOS ARM64 |
 |---|---|---|---|---|
-| Linux x64 | Native control | Counter passed under QEMU | [COFF objects only](verification.md#windows-x64-objects) | Counter passed on Mac |
+| Linux x64 | Native control | Counter passed under QEMU | [Windows run confirmed, both linkers tested under Wine](verification.md#windows-link-without-docker) | Counter passed on Mac |
 | Linux ARM64 | [Emulated builder, x64 smoke passed](verification.md#linux-x64-cross-build) | Native control | Later | Later |
 | Windows x64 | Later | Later | Native control | Later |
 | macOS ARM64 | Later | Later | Later | Native control |
@@ -398,7 +399,7 @@ developer to install Xcode on Linux.
 | 3b | [Gradle task and Linux x64 control](verification.md#signed-catalogs-and-linux-control) | Build a consumer project with its own entry point, woven classes, resources and native dependency. No network during configuration and no implicit remote execution. |
 | 3c | [Local runtime drift checks](#local-runtime-drift-checks) | Inject a host flag, a wrong provider and an inherited host policy. Reject each on the build machine before linking or transfer. Reject stale inspection evidence. |
 | 4 | [Linux x64 → Linux ARM64](verification.md#linux-arm64-cross-build) and [Linux ARM64 → Linux x64](verification.md#linux-x64-cross-build) | Both directions pass their own ELF and runtime checks on target hardware. A change to one profile leaves the other cache valid. |
-| 5 | [Linux x64 → Windows x64](verification.md#windows-x64-objects) | Link the checked objects on Windows and compare to native controls. Qualify a local link independently if its inputs are available. |
+| 5 | [Linux x64 → Windows x64](verification.md#windows-link-without-docker) | Repeat the MSVC comparison on Windows. Qualify both linkers independently on clean target systems. |
 | 6 | Additional Windows, macOS and Linux ARM64 hosts | Qualify one direction at a time. Track host JDK availability, path rules, tool discovery, private compiler patches and target execution for each. |
 
 ## Linux x64
@@ -474,21 +475,30 @@ architecture, loader and libc version.
 
 ## Windows x64
 
-**Object only.** The [stock compiler](verification.md#single-host-build-matrix)
+**Experimental.** Follow [Build on Linux without Docker](../native/windows-cross/README.md#build-on-linux-without-docker)
+to produce `probe.exe` and `counter.exe` with Linux `lld-link`, the
+Windows CE static libraries and the Microsoft CRT and SDK import
+libraries. Use [Run on Windows](../native/windows-cross/README.md#run-on-windows)
+to check the executables. Wine is optional for local testing.
+
+The [stock compiler](verification.md#single-host-build-matrix)
 failed while loading `WinNTFileSystem`. The [private CE 25i6 builder](../native/windows-cross/README.md)
 now generates [AMD64 COFF objects](verification.md#windows-x64-objects)
 for a provider probe and the woven Counter. It compares seven C queries
 to the measured Windows export and checks the generated JNI references
 against the Windows JDK. The Gradle plugin still requires a hosted
-runner for Windows executables. Keep the first link on Windows to
-isolate compiler changes from linker and SDK problems.
+runner for Windows executables. The standalone [Docker check](../native/windows-cross/README.md#local-docker-check)
+uses a private Linux image containing MSVC, the Windows SDK and Wine.
 [ADR-0831](snapshot/adr/0831-the-linux-windows-build-stops-at-a-checked-coff-object.md)
 
 The [Windows handoff](../native/windows-cross/README.md#windows-handoff)
-packages the controls and both objects. The Windows JVM ran both
+packages the control inputs and both objects. The Windows JVM ran both
 programs under Wine. The [reference comparison](verification.md#windows-link-and-control-kit)
-found Windows security provider differences. MSVC linking and target
-execution still need a Windows runner.
+exposed missing Windows security and Winsock symbols. The
+[updated builder](verification.md#windows-provider-and-call-state) checks
+for SunMSCAPI and Windows error capture before handing off either object.
+The [MSVC link and offscreen checks](verification.md#windows-msvc-link-under-wine)
+passed under Wine. Repeat the following on Windows before qualification.
 
 1. On a Windows x64 runner, use the [GraalVM Windows prerequisites](https://www.graalvm.org/jdk25/reference-manual/native-image/#prerequisites)
    to build a native control. Export CAP data and fingerprint the Windows
@@ -509,11 +519,10 @@ execution still need a Windows runner.
    file sharing, rename and delete behavior, sockets, callbacks and the
    common UI checks. Compare results with the MSVC control.
 
-**Local link milestone.** Try [LLVM's COFF driver](https://lld.llvm.org/windows_support.html)
-on the same object only when the required runtime and import libraries
-are available from approved inputs. Record their provenance and review
-distribution terms. Keep SDK and MSVC files out of the catalog. Test
-both executables on Windows before advertising a fully local Linux build.
+**Local link milestone.** [LLVM's COFF driver](https://lld.llvm.org/windows_support.html)
+also linked the objects on Linux using the Microsoft runtime and SDK
+libraries. Both programs passed under Wine. Keep SDK and MSVC files out
+of the catalog. Test both linker outputs on Windows before promotion.
 Authenticode signing and MSI packaging remain separate release steps.
 
 **Drift to watch.** The host and target can both be x64 while disagreeing

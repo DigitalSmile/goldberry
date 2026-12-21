@@ -1,4 +1,4 @@
-# ADR-0831: The Linux to Windows build stops at a checked COFF object
+# ADR-0831: The Linux to Windows compiler hands checked COFF objects to a separate linker
 
 - **Status:** Proposed
 - **Date:** 2026-12-20
@@ -21,12 +21,25 @@ C queries. Preserve Linux execution in shared filesystem and process
 methods. Select Windows methods, Win64 FFM and the COFF writer for the
 image. Keep temporary module patch paths out of the runtime module layer.
 
+Use the pinned Windows `jdk.crypto.mscapi` service descriptor and
+implementation. Check the target platform before removing its constraint
+from the builder's private copy so Linux can resolve it. The builder
+discovers services without loading the Windows DLL. Keep Linux's strong
+random setting in the builder and take the image's setting and provider
+order from the Windows JDK. Native Image also computes foreign call error
+masks during compilation, so select the Windows layout and error capture
+code together. A Win64 linker selection alone leaves out Winsock errors.
+
 Check the object structure, symbols, relocations and unwind records.
 Check foreign registrations and embedded Counter resources before
-copying the object to the output directory. Leave the first link to a
-Windows machine with the target JDK, MSVC and SDK. Keep the application
-plugin's existing target selection until a Windows control and a
-relocated application both pass.
+copying the object to the output directory. Check for woven models in
+both the application JAR and generated Counter object. A JVM smoke
+test alone can pass with runtime binding and miss an unwoven JAR.
+Link separately using the target JDK, MSVC runtime and Windows SDK.
+Linux LLD can consume the import libraries directly. Keep filename
+aliases in a private directory because Linux library lookup is
+case-sensitive. Keep the plugin's existing target selection until
+Windows controls and relocated applications pass on target systems.
 
 Package the two objects, the checker and the same application inputs in
 a private ZIP. The recipient supplies the Windows JDK and development
@@ -35,10 +48,16 @@ before linking. Keep native control builds independent of the Linux
 patches and measurement cache. Inspect and run the resulting programs
 from a fresh directory.
 
+Allow a local, private Wine container with no network for MSVC and
+the Windows reference builds. Mount the JDK read-only and keep the
+compiler, SDK and application out of published images. Run the resulting
+executables separately without the toolchain. Require actual Windows
+execution before marking the direction qualified.
+
 ## Alternatives considered
 
-Running a Windows linker on Linux would couple the first compiler test
-to SDK provisioning and library distribution rights. Reporting a
+Requiring a Windows linker for the object stage would couple the first
+compiler test to SDK provisioning and library distribution rights. Reporting a
 successful executable build after the object pass would hide missing
 link inputs and runtime checks.
 
@@ -51,4 +70,7 @@ The experiment covers the probe and Counter only.
 
 [Plan](../../cross-compilation.md#windows-x64) ·
 [Objects](../../verification.md#windows-x64-objects) ·
-[Windows checks](../../verification.md#windows-link-and-control-kit)
+[Windows checks](../../verification.md#windows-link-and-control-kit) ·
+[Provider comparison](../../verification.md#windows-provider-and-call-state) ·
+[MSVC and Wine](../../verification.md#windows-msvc-link-under-wine) ·
+[Linux LLD](../../verification.md#windows-link-without-docker)

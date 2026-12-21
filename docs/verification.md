@@ -557,8 +557,10 @@ generated C fingerprints and 1,451 ordered measurement rows, including
 447 Windows rows. Accounted for CRLF and Windows header paths when
 comparing C. No fallback to Linux measurements.
 
-Used the woven `hello.jar` from the standalone Counter fixture and
-the snapshot Windows classifier. Their SHA-256 values were
+Used the ordinary `hello.jar` from the standalone Counter fixture and
+the snapshot Windows classifier. A [later link and smoke test](#windows-msvc-link-under-wine)
+exposed missing weaving. These earlier object and kit hashes are historical.
+Their input SHA-256 values were
 `cb527407e5b7da5e316dffa50ed93cc0f74d76d1088171fea2e050917c5d7aa9` and
 `6acd101f965ca716e2c24b600f8a24e7c9af35647494cf1fb36a3eb6eedd3e1a`.
 
@@ -641,10 +643,9 @@ checks passed. Gradle and the loopback self-test needed local sockets.
 ./gradlew --offline -Pgoldberry.skipNative=true checkMarkdown
 ```
 
-**Open.** Build native Windows controls and run the [Windows handoff](../native/windows-cross/README.md#windows-handoff).
-MSVC, the Windows SDK, PE inspection, relocation, target runtime behavior,
-the visible Counter and compatibility with other CE releases remain
-unverified. No registry or hosted build was triggered.
+**Follow-up.** The [MSVC link under Wine](#windows-msvc-link-under-wine)
+uses a corrected Counter JAR. Native Windows desktops and other CE
+releases remain open.
 
 ### Windows link and control kit
 
@@ -707,13 +708,230 @@ JNI calls to the probe and fourteen to the Counter. Only the Linux
 objects reference three WEPoll layout queries at run time. The matching
 C measurements alone do not establish runtime parity.
 
-**Open.** An exploratory Linux LLD 21.1.8 link against MinGW-w64 13
+**Follow-up.** An exploratory Linux LLD 21.1.8 link against MinGW-w64 13
 failed on MSVC runtime symbols including `__GSHandlerCheck` and
-`__security_check_cookie`. No replacement stubs were used. Run
-`java -jar check.jar` on Windows with Visual Studio 2022 x64 tools and
-the Windows SDK. Check all four executable reports, relocation, visible
-interaction and the provider differences. No linked Windows application,
-native Windows control run or qualification is claimed here.
+`__security_check_cookie`. The [Microsoft runtime libraries](#windows-msvc-link-under-wine)
+resolved those symbols. No replacement stubs were used.
+
+### Windows provider and call state
+
+2026-12-20, local Linux x64 working tree based on `c623632e`. Used the
+[pinned CE 25i6 inputs](#windows-x64-objects), original Counter
+modules and Windows classifier. The initial [Windows comparison](#windows-link-and-control-kit)
+found missing SunMSCAPI and Winsock symbols. [Builder instructions](../native/windows-cross/README.md)
+· [Decision](snapshot/adr/0831-the-linux-windows-build-stops-at-a-checked-coff-object.md)
+· [Plan](cross-compilation.md#windows-x64)
+
+The pinned Windows archive supplies `jdk.crypto.mscapi.jmod`,
+`conf/security/java.security`, `sunmscapi.lib` and its symbol list.
+The module SHA-256 was
+`3f9166de23b0740580a4aada98750d19164b1ed1dda692ca6fbffa55c27991c5`.
+The temporary module retained its Java service declaration. Both private
+builders discovered SunMSCAPI before SunPKCS11, passed `-Xverify:all`
+and used a host provider for strong random bytes. The installed JDK
+and its security configuration were unchanged.
+
+```sh
+out=build/windows-cross
+stage="$out/provider-v2"
+src=native/windows-cross
+mkdir -p "$stage"
+bash "$src/build-object.sh" "$linux" "$windows" "$catalog" "$stage/probe"
+bash "$src/build-object.sh" "$linux" "$windows" "$catalog" "$stage/counter" "$modules" "$classifier"
+bash "$src/pack-check.sh" "$stage" "$modules" "$classifier" "$out/Goldberry-Windows-x64-provider-check"
+./gradlew --offline -Pgoldberry.skipNative=true checkMarkdown
+```
+
+Both C query comparisons passed and the staged CAP files were byte
+identical to the earlier caches. The measurements tests rejected edited
+queries and POSIX directives. The object tests covered missing
+`WSAGetLastError`, `JNI_OnLoad_sunmscapi` and a missing PRNG call.
+The inspector rejected both previous Linux-built objects. The updated
+probe requested strong random bytes with `Windows-PRNG` and verified
+the `GetLastError`, `WSAGetLastError`, `errno` layout on the Windows
+JVM under Wine 10.0. The two Windows link commands now include
+`sunmscapi.lib`, `ncrypt.lib` and `crypt32.lib`.
+
+Rebuilt the updated probe using the Windows CE builder under Wine with
+the same [direct Java invocation](#windows-link-and-control-kit) and
+cache as before. Reused the reference Counter object because its inputs
+were unchanged. Compared sorted `nm -u` names for each pair. Both Linux
+objects reference every external symbol in the corresponding Windows
+object. Each has exactly three extra JNI calls for the WEPoll event
+size and data and events offsets. The Linux builder defers those queries
+until application startup. GNU nm found definitions for all 167 probe
+and 175 Counter `Java_` references in the CE static libraries, including
+the SunMSCAPI library. Both objects contained the Windows strong RNG
+setting and neither contained the Linux setting.
+
+| Program | Windows reference symbols | Cross-build symbols | Cross-build relocations | Cross-build unwind records |
+|---|---|---|---|---|
+| Probe | 258 | 261 | 45,061 | 14,281 |
+| Counter | 266 | 269 | 93,598 | 29,336 |
+
+The packaging tests checked COFF, PE fixtures and link arguments.
+Verified the ZIP and object hashes after extraction to a new path with
+spaces and Cyrillic text. Both JVM checks from the previous section
+passed from this directory on Windows CE 25i6 under Wine. This kit used
+the unwoven JAR and has since been [replaced](#windows-msvc-link-under-wine).
+
+| Artifact | SHA-256 |
+|---|---|
+| Windows reference probe object under Wine | `d9f8271cfa49571a0a4c30d9bccb819ecae233892ee8e38781af8a3cd671b240` |
+| Linux-built `probe.obj` | `fb82d29880c386e6f4597c54f6c8b5e00f14706e930e90a934ef58db7e51e11a` |
+| Linux-built `counter.obj` | `bece87f7a38d9357bb4ddea0306fcd55ae4abc2258b8a9f89392af22ff56a4df` |
+| `Goldberry-Windows-x64-provider-check.zip` | `173f038a9a0f25ef755cab6664c1e0c5c8dfe30b7ee4e1c66338bb50fcd6704b` |
+
+### Windows MSVC link under Wine
+
+2026-12-20, local Linux x64 tree based on `c623632e`. Used the
+[pinned CE 25i6 pair](#windows-x64-objects) and the [provider fixes](#windows-provider-and-call-state).
+[Docker command](../native/windows-cross/README.md#local-docker-check) ·
+[Plan](cross-compilation.md#windows-x64) ·
+[ADR-0831](snapshot/adr/0831-the-linux-windows-build-stops-at-a-checked-coff-object.md)
+
+**Local tools.** Docker Engine 29.10.2, Wine 10.0, Visual Studio 2022
+17.14, x64 `cl.exe` 19.44.35230 and `link.exe` 14.44.35230.0.
+Used Windows SDK 10.0.26100.0 from the Microsoft.Windows.SDK.CPP and
+Microsoft.Windows.SDK.CPP.x64 NuGet packages 10.0.26100.9457. Their
+sizes and SHA-512 digests matched NuGet's catalog. The VS channel's
+manifest length and digest differed from the served manifest. Checked
+the six downloaded VSIX hashes against the manifest and Microsoft URLs
+and independently verified their Microsoft signatures, certificate chains,
+timestamps and 568 signed parts. Revocation was not checked.
+
+The two private images run as an unprivileged user with networking
+disabled, dropped capabilities, a read-only root and temporary Wine
+state. The compiler image mounts the Windows JDK read-only. The
+runtime image has Wine and VC++ runtime DLLs without MSVC, SDK or JDK.
+Wine warned about the missing 32-bit setup executable on first launch.
+All tested executables are 64-bit.
+
+**Counter correction.** The first linked Counter failed on
+`counter.label` despite passing on the JVM. The fixture's ordinary
+`build/libs/hello.jar` lacked generated bindings. Replaced it with
+`build/goldberry/native-application/hello.jar` from
+`goldberryNativeApplicationJar`, SHA-256
+`0d85eff06d96e0369a4ede6b7e486ad1ea52166acfd1a48cf7669517d513b784`.
+Kept the same Windows classifier. The input check reads both models'
+interfaces with the Java 25 class-file API. The COFF inspector also
+requires the generated binding and action symbols. Replayed the
+unwoven JAR and its object as negative controls.
+
+**Reproduction.** Follow the [object and kit instructions](../native/windows-cross/README.md).
+Use the woven JAR in `modules` and the Windows classifier separately.
+Run the private container command from the same page on a fresh extraction.
+The checker starts each reference build in its own output directory.
+Wine's Windows NIO provider reported a writable Linux bind mount as
+read-only to the explicit output path check. A simple output name in
+the selected working directory passed.
+
+**Checks.** Used fresh directories for the final object and kit.
+The `probe` directory below refers to the [previously checked probe](#windows-provider-and-call-state).
+The Windows CE archive and application classifier kept their earlier
+hashes. The new kit replaces the earlier Windows check ZIPs.
+
+```sh
+out=build/windows-cross
+src=native/windows-cross
+stage="$out/verified-msvc"
+mkdir -p "$stage"
+ln -s ../provider-v2/probe "$stage/probe"
+bash "$src/build-object.sh" "$linux" "$windows" "$catalog" "$stage/counter" "$modules" "$classifier"
+bash "$src/pack-check.sh" "$stage" "$modules" "$classifier" "$out/Goldberry-Windows-x64-Docker-check"
+./gradlew --offline -Pgoldberry.skipNative=true checkMarkdown
+```
+
+The COFF, PE and handoff tests passed with JDK 25. Extracted the kit
+and ran `java -jar check.jar` in `goldberry-msvc-local:14.44` with
+networking disabled. The unmodified Windows CE builder compiled two
+controls with MSVC. The same Microsoft linker linked the Linux-built
+objects. All four programs passed from a directory with spaces and
+Cyrillic text. The probe exercised the Windows random provider, Win64
+FFM callback, Unicode rename, WEPoll and asynchronous loopback socket.
+The offscreen Counter checked the CSS background, increment and Reset.
+
+The four files were unsigned AMD64 PE32+ console applications, with
+4 KiB file and section alignment and no delay imports. Compared the
+sorted DLL and function names and ordinals with GNU `objdump -p`.
+The complete sets matched within each pair. Both Counter executables
+contained the exact bytes of both Goldberry DLLs in the Windows
+classifier. The PE inspector checked these runtime function counts.
+
+| Program | DLLs | Imports | Cross-build | Windows control |
+|---|---|---|---|---|
+| Probe | 23 | 375 | 14,906 | 14,637 |
+| Counter | 21 | 365 | 29,962 | 29,605 |
+
+**Runtime-only replay.** Ran the programs in `goldberry-windows-runtime-local:10`
+with only Wine and the x64 VC++ runtime. Tested the final application
+ZIP after extraction and digest verification. Both commands passed.
+
+```bat
+probe.exe
+counter.exe --smoke
+```
+
+On Linux, LLD 21.1.8 also linked the same COFF objects with the target
+CE static libraries and Microsoft import libraries. Used the checker’s
+link arguments with a case-matched library directory and excluded both
+spellings of `LIBCMT`. The resulting executables passed PE inspection
+and both runtime-only smoke checks. The application ZIP uses MSVC.
+
+| Private artifact | SHA-256 |
+|---|---|
+| `counter.obj` | `b594003d2afeb3f43219bc2e75ad34c460e4e4f61fc14e867a4d476a4283e41d` |
+| `Goldberry-Windows-x64-Docker-check.zip` | `58a4569095a110e04efe6a7f174bec49bb92f97a60a42816354d7c7d84b00e52` |
+| `probe.exe` | `1d0e0e231cdfa1953571a2fd9a58af972dfcd708fd2848dc782ed67840c81824` |
+| `counter.exe` | `e5417910db3ce2aa02f9ea2686744fb36bdffb4a5b386c86bc2037254e72bce2` |
+| `Goldberry-Counter-windows-x64.zip` | `1c736c3aa6ef367df35abe7fb93dc22156eea7fdd12ef59b3d069f6f49c200da` |
+
+**Follow-up.** See the [Windows confirmation and direct Linux build](#windows-link-without-docker).
+No signing, publication or catalog qualification was performed.
+
+### Windows link without Docker
+
+**Windows result, 2026-12-21.** The user confirmed that the binary
+worked on Windows. The report did not identify the executable digest,
+linker, Windows version or individual UI checks. Keep this result
+separate from the Linux and Wine runs below.
+
+**Linux replay, 2026-12-21.** Rebuilt the probe and Counter from the
+working tree based on `c623632e` using the
+[standalone instructions](../native/windows-cross/README.md#build-on-linux-without-docker).
+Used Gradle 9.9.3 offline with JDK 25, the local 2026.4-SNAPSHOT Maven
+repository, the [nine-release catalog](#nightly-ce-manifests) and the
+same CE 25i6 archives. No Docker daemon or Windows compiler participated.
+
+1. Ran `:native:gradle-plugin:classes`. In a fresh fixture,
+   `goldberryCrossPrepare -Pgoldberry.targets=linux-x64` with the pinned
+   digest found the cached catalog. Ran `installDist goldberryNativeApplicationJar`
+   with `-Pgoldberry.targets=windows-x64`. The new woven JAR contained
+   the same entries and bytes as the previous woven fixture. The input
+   check rejected the ordinary JAR.
+2. Ran `build-object.sh` for each program. Both COFF checks passed.
+   Extracted just the documented import libraries from the verified
+   Microsoft CRT VSIX and Windows SDK NuGet package. Replaying the link
+   on the previous objects reproduced both earlier LLD images byte for
+   byte. Fresh object builds can differ.
+3. Ran Linux `lld-link` 21.1.8 and `WindowsImage` on each fresh build.
+   Both files were AMD64 PE32+ console executables without delay imports.
+   Direct Wine 10.0 runs of `probe.exe` and `counter.exe --smoke` passed.
+   The probe exercised SunMSCAPI, Unicode files, loopback and Win64 FFM.
+   The Counter checked its stylesheet, increment and Reset offscreen.
+4. Ran `pack-check.sh` on the new inputs to exercise the COFF, PE and
+   Windows handoff tests. Replayed `WindowsMeasurementsTest` for each
+   program. The caches matched and altered queries were rejected.
+   `./gradlew --offline -Pgoldberry.skipNative=true checkMarkdown` passed.
+
+| Fresh Linux LLD output | Runtime functions | SHA-256 |
+|---|---|---|
+| `probe.exe` | 14,906 | `63a23ebaf4105300a13abb169c183853e41e04590a6ed6c9ac0886072f370209` |
+| `counter.exe` | 29,962 | `982d72d68d0c8e3df2771229a835bfdf97d1c664a54fdbd868c7e3a910efea12` |
+
+**Open.** Record the exact build, OS and runtime versions for each
+linker on clean Windows systems. Confirm visible increment and Reset,
+DLL discovery and the oldest supported OS before qualification.
 
 ### Apple Silicon counter prototype
 
