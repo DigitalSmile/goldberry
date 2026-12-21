@@ -4,7 +4,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.Set;
 
-/// Verifies Linux-generated Windows x64 queries against a pinned Windows ABI export.
+/// Verifies the host compiler's Windows x64 queries against a pinned Windows ABI export.
 final class WindowsMeasurements {
     public static void main(String[] args) throws IOException {
         if (args.length != 5) {

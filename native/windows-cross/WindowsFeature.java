@@ -14,7 +14,7 @@ import org.graalvm.nativeimage.hosted.RuntimeSystemProperties;
 
 /// Native Image copies these properties and cached fields from the build JVM.
 public final class WindowsFeature implements Feature {
-    // A patched module reader captures a list of Linux paths. Preserve its original module reference in the image.
+    // A patched module reader captures a list of host paths. Preserve its original module reference in the image.
     @Override
     public void duringSetup(DuringSetupAccess access) {
         access.registerObjectReplacer(object -> {

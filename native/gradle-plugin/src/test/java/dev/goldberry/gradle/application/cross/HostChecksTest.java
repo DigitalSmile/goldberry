@@ -14,6 +14,8 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 class HostChecksTest {
     private static final String RELEASE = """
@@ -49,10 +51,12 @@ class HostChecksTest {
         }
     }
 
-    @Test
-    void preparingWindowsInputsDoesNotRequireTheLinker(@TempDir Path home) throws Exception {
-        Files.writeString(home.resolve("release"), RELEASE);
-        var failures = HostChecks.check(home, "linux-x64", List.of("windows-x64"), true);
+    @ParameterizedTest
+    @CsvSource({"linux-x64, Linux, x86_64", "macos-aarch64, Mac OS X, aarch64"})
+    void preparingWindowsInputsDoesNotRequireTheLinker(String host, String os, String arch,
+            @TempDir Path home) throws Exception {
+        Files.writeString(home.resolve("release"), RELEASE.replace("Linux", os).replace("x86_64", arch));
+        var failures = HostChecks.check(home, host, List.of("windows-x64"), true);
         assertEquals(3, failures.size());
         assertTrue(failures.get(0).contains(home.resolve("bin/java").toString()));
         assertTrue(failures.get(1).contains(home.resolve("bin/javac").toString()));
@@ -66,6 +70,10 @@ class HostChecksTest {
         var missing = "probe.c:2:10: fatal error: 'zlib.h' file not found";
         assertEquals(missing, HostChecks.diagnostic(trace + missing + "\n1 error generated."));
         assertEquals("[redacted]", HostChecks.diagnostic(trace + "ld.lld: error: token=example"));
+        var cause = "> java.lang.IllegalArgumentException: Unsupported PECoff machine type: aarch64";
+        assertEquals(cause, HostChecks.diagnostic("==========\nThe build process encountered an unexpected error:\n\n"
+                + cause + "\nSee error report"));
+        assertEquals("[redacted]", HostChecks.diagnostic("==========\nError: token=example"));
         assertEquals("missing tool", HostChecks.diagnostic("missing tool\nusage"));
     }
 

@@ -6,7 +6,7 @@ import com.oracle.svm.core.annotate.Alias;
 import com.oracle.svm.core.annotate.Substitute;
 import com.oracle.svm.core.annotate.TargetClass;
 
-/// The builder runs on Linux. Fold the Windows predicates only in the image.
+/// The Unix builder retains its own OS and CPU. These predicates fold only in the Windows image.
 @TargetClass(className = "jdk.internal.util.OperatingSystem")
 final class WindowsOS {
     @Alias private static WindowsOS WINDOWS;
@@ -14,6 +14,16 @@ final class WindowsOS {
     @Substitute static WindowsOS current() { return WINDOWS; }
     @Substitute static boolean isWindows() { return true; }
     @Substitute static boolean isLinux() { return false; }
+    @Substitute static boolean isMacOS() { return false; }
+}
+
+@TargetClass(className = "jdk.internal.util.Architecture")
+final class WindowsArchitecture {
+    @Alias private static WindowsArchitecture X64;
+
+    @Substitute static WindowsArchitecture current() { return X64; }
+    @Substitute static boolean isX64() { return true; }
+    @Substitute static boolean isAARCH64() { return false; }
 }
 
 @TargetClass(className = "jdk.internal.foreign.CABI")

@@ -1,7 +1,9 @@
 package dev.goldberry.gradle.application.cross;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -10,8 +12,15 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 
+import org.gradle.testkit.runner.GradleRunner;
+import org.gradle.testkit.runner.TaskOutcome;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.api.condition.DisabledOnOs;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
 class WindowsCrossTest {
@@ -23,6 +32,8 @@ class WindowsCrossTest {
         assertEquals("sample/sample.Main", image.get(image.indexOf("--module") + 1));
         assertEquals("libraries.jar" + File.pathSeparator + work.resolve("substitutions"), image.get(image.indexOf("-cp") + 1));
         assertTrue(image.contains("--target=windows-amd64"));
+        assertTrue(image.contains("-J-Dsvm.targetArch=amd64"));
+        assertTrue(image.contains("--initialize-at-run-time=java.net.DefaultInterface"));
         assertTrue(image.contains("-J--add-modules=jdk.crypto.mscapi"));
         assertTrue(image.contains("-J--patch-module=org.graalvm.nativeimage.objectfile=" + work.resolve("patch/objectfile")));
         assertTrue(image.contains("--features=dev.goldberry.prototype.windows.WindowsFeature"));
@@ -33,10 +44,54 @@ class WindowsCrossTest {
     }
 
     @Test
+    @EnabledOnOs(value = OS.MAC, architectures = {"arm64", "aarch64"})
+    @Timeout(value = 2, unit = TimeUnit.MINUTES)
+    void missingMicrosoftArchivesStopTheMacBuildBeforePreparationAndWeaving(@TempDir Path root) throws IOException {
+        Files.writeString(root.resolve("settings.gradle"), "rootProject.name = 'windows-probe'");
+        Files.writeString(root.resolve("build.gradle"), """
+                plugins { id 'application'; id 'dev.goldberry.application' }
+                ["implementation", "goldberryWeaver", "goldberryHostNatives", "goldberryDistributionNatives"].each {
+                    configurations.getByName(it).dependencies.clear()
+                }
+                goldberry.graalvmHome = layout.projectDirectory.dir('missing-jdk')
+                """);
+        var failure = GradleRunner.create().withProjectDir(root.toFile()).withPluginClasspath()
+                .withArguments("--offline", "--configuration-cache", "goldberryCrossCompile",
+                        "-Pgoldberry.targets=windows-x64").buildAndFail();
+        assertEquals(TaskOutcome.FAILED, failure.task(":goldberryCrossCheck").getOutcome());
+        assertTrue(failure.getOutput().contains("-Pgoldberry.windowsCrt"), failure::getOutput);
+        assertTrue(failure.getOutput().contains("-Pgoldberry.windowsSdk"), failure::getOutput);
+        assertFalse(failure.getOutput().contains("Sysroot"), failure::getOutput);
+        assertNull(failure.task(":goldberryCrossPrepare"));
+        assertNull(failure.task(":compileJava"));
+    }
+
+    @Test
     void rejectsUnpinnedMicrosoftInputsBeforeExtraction(@TempDir Path root) throws IOException {
         var archive = Files.writeString(root.resolve("wrong.vsix"), "not a CRT archive");
         var problem = assertThrows(IOException.class, () -> WindowsCross.checkLibraries(archive, root.resolve("sdk")));
         assertTrue(problem.getMessage().contains("CRT.x64.Store"));
+    }
+
+    @Test
+    void acceptsOnlyTheSameImportUnderTheAlternateCase(@TempDir Path root) throws IOException {
+        var library = Files.writeString(root.resolve("msvcrt.lib"), "CRT");
+        var alias = root.resolve("MSVCRT.lib");
+        // On Linux the first call creates a hard link. APFS may resolve the alias immediately.
+        WindowsCross.importAlias(library, alias);
+        WindowsCross.importAlias(library, alias);
+        assertTrue(Files.isSameFile(library, alias));
+        var conflict = Files.writeString(root.resolve("other.lib"), "other");
+        assertThrows(IOException.class, () -> WindowsCross.importAlias(library, conflict));
+        assertEquals("other", Files.readString(conflict));
+    }
+
+    @Test
+    @DisabledOnOs(OS.WINDOWS)
+    void rejectsSymbolicLinksEvenWhenTheyResolveToTheImport(@TempDir Path root) throws IOException {
+        var library = Files.createFile(root.resolve("msvcrt.lib"));
+        var alias = Files.createSymbolicLink(root.resolve("link.lib"), library.getFileName());
+        assertThrows(IOException.class, () -> WindowsCross.importAlias(library, alias));
     }
 
     @Test

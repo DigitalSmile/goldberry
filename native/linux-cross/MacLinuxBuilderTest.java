@@ -15,18 +15,15 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.zip.ZipFile;
 
-/// Run on Apple Silicon with an empty patch directory and the pinned Linux ARM64 JMODs.
+/// Run on Apple Silicon with an empty patch directory, the pinned Linux JMODs and the target ID.
 /// Examine the generated classes as data, without loading Linux native code into the host.
 final class MacLinuxBuilderTest {
     public static void main(String[] args) throws IOException {
         var out = Path.of(args[0]);
         var jmods = Path.of(args[1]);
-        try {
-            MacLinuxBuilder.main(new String[]{args[0], Path.of(System.getProperty("java.home"), "jmods").toString()});
-            throw new AssertionError("The host java.base was accepted as a Linux target");
-        } catch (IOException failure) {
-            if (!failure.getMessage().contains("Expected linux-aarch64 java.base")) throw failure;
-        }
+        boolean arm = args[2].equals("linux-aarch64");
+        reject(args[0], Path.of(System.getProperty("java.home"), "jmods").toString(), args[2]);
+        reject(args[0], args[1], arm ? "linux-x64" : "linux-aarch64");
         MacLinuxBuilder.main(args);
         var base = out.resolve("java.base");
         var format = body(out, "objectfile/com/oracle/objectfile/ObjectFile", "getNativeFormat");
@@ -35,14 +32,16 @@ final class MacLinuxBuilderTest {
             throw new AssertionError("Expected ELF writer");
         }
         requireCall(body(out, "foreign/com/oracle/svm/core/foreign/AbiUtils", "create"),
-                "com/oracle/svm/core/foreign/ABIs$LinuxAArch64", "<init>");
+                "com/oracle/svm/core/foreign/ABIs$" + (arm ? "LinuxAArch64" : "SysV"), "<init>");
 
         // Linux's truncate, append, no-follow and direct flags precede Darwin's original flags.
         var open = dispatched(base, "sun/nio/fs/UnixChannelFactory", "open");
         var flags = open.elementStream().filter(ConstantInstruction.class::isInstance)
                 .map(e -> ((ConstantInstruction) e).constantValue())
-                .filter(v -> v instanceof Integer n && List.of(512, 1024, 32768, 65536, 8, 256).contains(n)).toList();
-        if (!flags.equals(List.of(512, 1024, 32768, 65536, 1024, 8, 512, 256))) throw new AssertionError(flags);
+                .filter(v -> v instanceof Integer n && List.of(512, 1024, 32768, 65536, 131072, 16384, 8, 256).contains(n))
+                .toList();
+        var expected = List.of(512, 1024, arm ? 32768 : 131072, arm ? 65536 : 16384, 1024, 8, 512, 256);
+        if (!flags.equals(expected)) throw new AssertionError(flags);
         dispatched(base, "sun/nio/ch/SocketOptionRegistry$LazyInitialization", "options");
         var pollers = "sun/nio/ch/DefaultPollerProvider";
         requireCall(dispatched(base, pollers, "defaultPollerMode"),
@@ -79,6 +78,16 @@ final class MacLinuxBuilderTest {
         for (var name : List.of("module-info", "sun/nio/fs/UnixConstants", "sun/nio/cs/Big5",
                 "jdk/internal/util/OperatingSystem", "sun/nio/fs/DefaultFileSystemProvider")) {
             if (Files.exists(base.resolve(name + ".class"))) throw new AssertionError("Unexpected host patch " + name);
+        }
+    }
+
+    private static void reject(String out, String jmods, String target) throws IOException {
+        try {
+            MacLinuxBuilder.main(new String[]{out, jmods, target});
+            throw new AssertionError("Accepted mismatched JMODs for " + target);
+        } catch (IOException failure) {
+            var platform = target.equals("linux-aarch64") ? "linux-aarch64" : "linux-amd64";
+            if (!failure.getMessage().equals("Expected " + platform + " java.base")) throw failure;
         }
     }
 

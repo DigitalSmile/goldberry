@@ -23,17 +23,25 @@ final class MacLinuxBuilder {
     private static final String POLLERS = "sun/nio/ch/DefaultPollerProvider";
 
     public static void main(String[] args) throws IOException {
-        if (args.length != 2) throw new IllegalArgumentException("Expected patch directory and Linux jmods directory");
+        if (args.length != 3) {
+            throw new IllegalArgumentException("Expected patch directory, Linux jmods directory and target");
+        }
         var out = Path.of(args[0]);
         var jmods = Path.of(args[1]);
+        boolean arm = switch (args[2]) {
+            case "linux-aarch64" -> true;
+            case "linux-x64" -> false;
+            default -> throw new IllegalArgumentException("Unsupported Linux target " + args[2]);
+        };
+        var platform = arm ? "linux-aarch64" : "linux-amd64";
         checkModule(host("module-info"), "java.base", "macos-aarch64");
-        patchModule(out, jmods, "java.base", "sun/nio/fs/Linux", "sun/nio/ch/EPoll", "sun/nio/ch/EventFD",
+        patchModule(out, jmods, platform, "java.base", "sun/nio/fs/Linux", "sun/nio/ch/EPoll", "sun/nio/ch/EventFD",
                 "sun/nio/ch/LinuxAsynchronous", "jdk/internal/platform/Cgroup", "jdk/internal/platform/cgroup");
-        patchModule(out, jmods, "jdk.net", "jdk/net/LinuxSocketOptions");
+        patchModule(out, jmods, platform, "jdk.net", "jdk/net/LinuxSocketOptions");
         // The Darwin SCTP stubs lack the native methods registered by the Linux JNI feature.
-        patchModule(out, jmods, "jdk.sctp", "sun/nio/ch/sctp/");
+        patchModule(out, jmods, platform, "jdk.sctp", "sun/nio/ch/sctp/");
         UnixBuilder.objectFormat(out.resolve("objectfile"), "ELF");
-        UnixBuilder.foreignAbi(out.resolve("foreign"), "LinuxAArch64");
+        UnixBuilder.foreignAbi(out.resolve("foreign"), arm ? "LinuxAArch64" : "SysV");
     }
 
     private static void checkModule(byte[] descriptor, String name, String platform) throws IOException {
@@ -46,11 +54,12 @@ final class MacLinuxBuilder {
         }
     }
 
-    private static void patchModule(Path out, Path jmods, String module, String... prefixes) throws IOException {
+    private static void patchModule(Path out, Path jmods, String platform, String module, String... prefixes)
+            throws IOException {
         var dest = out.resolve(module);
         try (var linux = new ZipFile(jmods.resolve(module + ".jmod").toFile());
              var mac = new ZipFile(Path.of(System.getProperty("java.home"), "jmods", module + ".jmod").toFile())) {
-            checkModule(read(linux, "module-info"), module, "linux-aarch64");
+            checkModule(read(linux, "module-info"), module, platform);
             for (var entry : linux.stream().toList()) {
                 var path = entry.getName();
                 if (!path.startsWith("classes/") || !path.endsWith(".class")) continue;

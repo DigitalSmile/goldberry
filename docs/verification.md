@@ -18,6 +18,213 @@ notes. Keep reusable procedures here.
 
 ## Open verification
 
+### Apple Silicon to Windows x64
+
+2026-12-21, working tree based on `5b626854`. Apple M1 Pro, macOS
+26.7.3 (25G342), case-insensitive APFS, Gradle 9.9.3, Apple Clang
+21.0.0, LLD 21.1.8 and GraalVM CE 25.6.5.1+2.1.
+[Plan](cross-compilation.md#windows-x64) ·
+[Setup](../native/windows-cross/README.md#build-on-apple-silicon) ·
+[ADR-0836](snapshot/adr/0836-the-windows-object-writer-uses-the-target-cpu.md)
+
+**Inputs and preflight.** Verified the Windows JDK ZIP and ABI against
+the [pinned catalog](#windows-x64-objects). The [CRT and SDK](snapshot/goldberry-gradle-plugin.md#cross-compile-for-windows-x64)
+matched the plugin's digest pins. Apple Clang produced an AMD64 COFF
+probe for `x86_64-pc-windows-msvc`. LLD linked a PE32+ console image
+with the CRT and Kernel32 imports. Substituting the ELF driver failed.
+The two spellings of each CRT library resolved to the same file.
+Preparation passed with no Microsoft archives. The check failed with
+a corrupted copy of the CRT and passed after restoring the same file.
+Both runs reused the configuration cache, including a relative path
+with a space. A second three-target dry run reused the task graph.
+
+**Builder.** The first analysis found the Mac's `en0` interface in
+the image heap. The Mac JDK also caches a Darwin library loader policy.
+The updated builder keeps both initializers on the host branch only.
+The next object write read the JVM's saved AArch64 architecture despite
+the AMD64 compiler target. The private COFF writer now selects x86-64.
+An early consumer replay reused a cached configuration with an older
+buildscript JAR. Used `--no-configuration-cache` for the standalone
+builds and checked the extracted builder sources.
+
+The [builder checks](../native/windows-cross/WindowsBuilderTest.java)
+passed under `-Xverify:all` on the Mac and in a diskless Linux x64
+QEMU guest with the matching CE 25i6 JVM and `-Xint`. The guest built
+the patches and checked the JVM only. The checks rejected mixed Mac
+and Windows modules, an unpatched COFF writer and the older Mac network
+policy. The standalone object, PE, Windows handoff and portable probe
+tests passed.
+
+```sh
+src=native/windows-cross
+plugin=native/gradle-plugin/build/classes/java/main
+javac -Xlint:all,-restricted -Werror --add-modules org.graalvm.nativeimage \
+    -cp "$plugin" -d "$out/checks" native/cross/UnixBuilder.java "$src"/*.java "$src"/probe/*.java
+java -cp "$out/checks" dev.goldberry.prototype.WindowsObjectTest
+java -cp "$out/checks" dev.goldberry.prototype.WindowsImageTest
+java --enable-native-access=ALL-UNNAMED -cp "$out/checks" dev.goldberry.prototype.windows.probe.WindowsProbeTest
+```
+
+**Gradle.** Used separate modular consumers with the plugin JAR and
+2026.4-SNAPSHOT dependencies. The Windows probe used its own foreign
+metadata. The minimal main checks the OS and CPU. Its object omitted
+both polling and process-environment code. The [object checker](../native/windows-cross/WindowsObject.java)
+now distinguishes an unused subsystem from a missing provider.
+
+```sh
+pin=ec8fa5cd8e1f09d3df8a28d09566dd272f52fbde5e60741958ad7a988d69b6bb
+./gradlew --offline --no-configuration-cache goldberryCrossCompile \
+    -Pgoldberry.targets=windows-x64 -Pgoldberry.crossCatalogSha256="$pin" \
+    -Pgoldberry.crossCatalog="$ZIP" -Pgoldberry.windowsCrt="$CRT" -Pgoldberry.windowsSdk="$SDK"
+./gradlew --offline --configuration-cache --max-workers=1 goldberryCrossCompile \
+    goldberryCrossCompileWindowsX64 -Pgoldberry.targets=windows-x64,linux-x64,linux-aarch64 \
+    -Pgoldberry.linuxX64Sysroot="$X64_SYSROOT" -Pgoldberry.linuxArm64Sysroot="$ARM64_SYSROOT" \
+    -Pgoldberry.crossCatalog="$ZIP" -Pgoldberry.crossCatalogSha256="$pin" \
+    -Pgoldberry.windowsCrt="$CRT" -Pgoldberry.windowsSdk="$SDK"
+```
+
+The three-target [Counter](../native/gradle-plugin/src/test/fixtures/counter/README.md)
+build prepared one catalog and wove the application once. Each target
+had separate metadata, compiler files, executable and `result.json`.
+The Windows object had 59,166 symbols and 93,916 relocations. Rechecked
+all three Windows objects against the Windows JDK symbol lists, including
+IOCP in the probe and woven bindings and actions in Counter. All three
+matched seven C queries and 1,451 ABI rows. The measurement tests rejected
+a changed C include and a POSIX directive. PE inspection found no delay
+imports. Each ZIP contained only the distribution and its verified report.
+
+| Windows x64 program | PE runtime functions | Executable SHA-256 |
+|---|---:|---|
+| Main | 17,246 | `7b02ba89f07e54235b4da13d323f10ca1c97369344041e799fe0159e57d151a8` |
+| Probe | 18,279 | `371e0f0f11d6eced224180a624ca5d7f2ef02ca318e917f03b6407dee695f025` |
+| Counter | 30,032 | `d092683650b48f31b0ffd95b2e99abaefc7741a8f6c216842f7663e2f2c1c610` |
+
+**Runtime, 2026-12-21 to 2026-12-22.** Copied the verified executables into a directory with a
+space in its name. Used Wine 10.0 and the Windows CE x64 runtime DLLs
+in a diskless QEMU 8.2.1 guest with Linux 6.8.0-31, glibc 2.39, two
+Haswell virtual CPUs and loopback only. The initial Wine setup lacked
+the guest's `zlib1.dll` dependency. After supplying it, the C probe
+and main exited zero. The main reported `Windows 10 amd64`. Counter
+passed CSS, increment and Reset with `--smoke`.
+
+The Windows probe initially failed to create `файл.txt`. The guest set
+`LANG=C.UTF-8` but lacked the locale files. Supplied the matching
+Ubuntu 24.04 `libc-bin` locale data and verified the active UTF-8
+codeset. Replayed the same PE hashes in one fresh Wine prefix with
+the local `bash build/mac-windows/runtime/suite.sh` harness. An
+independent Win32 control passed `CreateFileW`, `MoveFileW` and
+`DeleteFileW` with `файл.txt` and `新 name.txt`. The Java probe passed
+Win64 FFM, error capture layout, SunMSCAPI, Unicode rename, WEPoll,
+asynchronous loopback I/O on a virtual thread and the qsort callback.
+The main, Win32 control, Java probe, Counter and C link probe all
+exited zero. Wine warned about the missing 32-bit setup executable
+in the x64-only prefix. No JDK or SDK was installed in the guest.
+
+**Repository checks.** Used a private Gradle cache and JDK 25.
+
+```sh
+./gradlew --offline -Pgoldberry.skipNative=true :native:gradle-plugin:check \
+    :native:gradle-plugin:validatePlugins :native:gradle-plugin:jar \
+    :native:gradle-plugin:javadoc :build-logic:test --rerun-tasks --continue --max-workers=4
+./gradlew --offline -Pgoldberry.skipNative=true checkMarkdown :example:run \
+    -Pgoldberry.example.frames=3 -Dgoldberry.backend.videoDriver=dummy \
+    -Dgoldberry.native.library="$PWD/native/libgoldberry/build/native/macos-aarch64/install/lib/libgoldberry.dylib"
+```
+
+Passed 310 plugin tests including 104 cross-compilation checks and 503
+build-logic tests. Thirty-eight conditional plugin checks skipped,
+including four Linux-only cross checks. An intermediate run compiled
+the diagnostics test after the main classes were already built. The
+new assertion failed against the old classes and passed after recompilation.
+Validation, Javadoc, Markdown and `git diff --check` passed.
+The Showcase painted three CPU frames.
+
+**Open.** Compare on clean Windows x64 hardware with a native control.
+Record the runtime version, executable hashes and visible button
+behavior before qualifying this direction for a signed catalog.
+
+### Apple Silicon to Linux x64
+
+2026-12-21, working tree based on `5b626854`. Apple M1 Pro, macOS
+26.7.3 (25G342), Apple Clang 21.0.0, LLVM 21.1.8, Gradle 9.9.3 and
+GraalVM CE 25.6.5.1+2.1. [Host plan](cross-compilation.md#adding-another-host) ·
+[Guide](snapshot/goldberry-gradle-plugin.md#cross-compile-for-linux-x64-on-apple-silicon) ·
+[ADR-0835](snapshot/adr/0835-the-mac-to-linux-link-check-is-independent-of-native-image.md)
+
+**Inputs.** The Ubuntu 24.04 amd64 package index matched the SHA-256
+in `noble/InRelease` over HTTPS. The [seven packages](../native/linux-cross/sysroot-x64.sha256)
+matched the index. Online and offline assembly produced identical
+files and symlinks. Tested both architectures, including a corrupt
+package, an unsupported architecture and an existing output directory.
+
+```sh
+native/linux-cross/prepare-sysroot.sh x64 "$X64_SYSROOT" "$X64_DEBS"
+native/linux-cross/test-sysroot.sh x64 "$X64_DEBS"
+native/linux-cross/test-arm64-sysroot.sh "$ARM64_DEBS"
+```
+
+With the [pinned Linux x64 JDK and ABI](#linux-x64-cross-build),
+the [builder test](../native/linux-cross/README.md#check-the-private-mac-builder)
+passed for both targets. It rejected the Mac and opposite CPU's
+`java.base`. The patched HotSpot JVM retained the Mac filesystem,
+kqueue and Mac AArch64 FFM linker under `-Xverify:all`. The x64 builds
+matched eight C query fingerprints and 1,625 measured rows. The ARM64
+build matched eight fingerprints and 1,571 rows.
+
+**Gradle consumer.** Used the plugin JAR with 2026.4-SNAPSHOT dependencies,
+embedded linkage, `-Ob -J-Xmx5g --parallelism=6` and the cached candidate
+ZIP. Built a modular main and the [Linux probe](../native/linux-cross/probe/ArmProbe.java)
+for `linux-x64` alone. Built the [Counter](../native/gradle-plugin/src/test/fixtures/counter/README.md)
+for both targets with one preparation and one weave.
+
+```sh
+./gradlew --offline --configuration-cache --max-workers=1 goldberryCrossCompile \
+    -Pgoldberry.targets=linux-x64,linux-aarch64 \
+    -Pgoldberry.linuxX64Sysroot="$X64_SYSROOT" \
+    -Pgoldberry.linuxArm64Sysroot="$ARM64_SYSROOT" \
+    -Pgoldberry.crossCatalog="$ZIP" \
+    -Pgoldberry.crossCatalogSha256=ec8fa5cd8e1f09d3df8a28d09566dd272f52fbde5e60741958ad7a988d69b6bb
+```
+
+`goldberryCrossPrepare` passed for both JDKs without sysroots. An
+ARM64 sysroot for x64 stopped the build at `goldberryCrossCheck`.
+With a relative x64 path containing a space, hiding `zlib.h` failed
+only the x64 probe. Restoring it passed. Both runs reused Gradle's
+configuration cache. A separate x64 C probe printed `1.3` in the guest.
+
+**Runtime.** The x64 ELF reports recorded `/lib64/ld-linux-x86-64.so.2`,
+`libz.so.1`, `libm.so.6`, `libc.so.6` and glibc through 2.34.
+Verified the staged hashes against `result.json` and the x64 test
+ZIPs against the staged files. Copied each executable into a diskless
+QEMU 8.2.1 TCG guest with loopback only. The x64 guest used Linux
+6.8.0-31-generic, glibc 2.39, 4 KiB pages and two virtual CPUs.
+Repeated the [ARM64 guest check](#apple-silicon-to-linux-arm64).
+
+| Program | Executable SHA-256 | Result |
+|---|---|---|
+| x64 main | `a40547396d8583391eff2d6c93295e36997713b394876d0b442c38a151ca36c7` | Printed `Hello from Goldberry on Linux amd64` |
+| x64 probe | `288f87eeb5ccdd6d14ab68c985143936b49f398abeac1ceb4cc644031529e646` | `--x64-control` passed SysV FFM, epoll, symlink refusal, mapped atomic, virtual socket and qsort callback |
+| x64 Counter | `b7bbbafd61a6653116aca12c6fd66a8f9757c54fc69430698850f5ee2bd5d319` | `--smoke` passed CSS, increment and Reset |
+| ARM64 Counter | `d332cd71a700e77a9f5879795831781684327eaeae4407c1c8a4c1d20adc02ec` | `--smoke` passed CSS, increment and Reset |
+
+```sh
+./gradlew --offline -Pgoldberry.skipNative=true :native:gradle-plugin:check \
+    :native:gradle-plugin:validatePlugins :native:gradle-plugin:jar \
+    :native:gradle-plugin:javadoc :build-logic:test --rerun-tasks --continue --max-workers=4
+```
+
+Passed 304 plugin tests including 98 cross-compilation checks and 503
+build-logic tests. Thirty-eight conditional plugin checks skipped,
+including four Linux-only cross checks. Plugin validation and Javadoc passed.
+The [Markdown and module-path command](#mac-to-linux-arm64-link-check)
+passed with three CPU frames on SDL's dummy driver. `git diff --check`
+and shell syntax checks passed.
+
+**Open.** Compare the same binaries with native controls on physical
+Linux x64 and ARM64, including visible increment and Reset, network
+interface selection, CPU and page size. Emulation does not qualify
+either direction for signed publication.
+
 ### Snapshot and Qodana on fb7fa602
 
 2026-12-21, local `master` based on `5667ab56`, macOS ARM64, GraalVM CE

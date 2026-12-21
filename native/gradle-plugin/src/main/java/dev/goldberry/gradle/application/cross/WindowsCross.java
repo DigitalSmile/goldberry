@@ -18,7 +18,7 @@ import org.gradle.api.logging.Logging;
 
 import dev.goldberry.gradle.application.archive.ArchiveFiles;
 
-/// Builds checked AMD64 COFF on a private Linux JDK and links a Windows console executable with LLD.
+/// Builds checked AMD64 COFF on a private host JDK and links a Windows console executable with LLD.
 final class WindowsCross {
     private static final String PREFIX = "graalvm-community-25.6.5.1+2.1/";
     private static final String STATIC = "lib/static/windows-amd64/";
@@ -31,6 +31,9 @@ final class WindowsCross {
     private WindowsCross() {}
 
     static void checkLibraries(Path crt, Path sdk) throws IOException {
+        if (crt == null || sdk == null) {
+            throw new IOException("Set -Pgoldberry.windowsCrt=<CRT VSIX> and -Pgoldberry.windowsSdk=<SDK NuGet package>.");
+        }
         if (!Files.isRegularFile(crt)
                 || !ArchiveFiles.sha256(crt).equals("9135b03c0df53c7a0aa9bef7230a1c2ff4263a0ee7baa7e419d034f484f6bb56")) {
             throw new IOException("Expected Microsoft.VC.14.44.17.14.CRT.x64.Store.base.vsix at " + crt);
@@ -96,20 +99,28 @@ final class WindowsCross {
         }
     }
 
-    private static void extractImports(Path crt, Path sdk, Path libs) throws IOException {
+    static void extractImports(Path crt, Path sdk, Path libs) throws IOException {
         try (var zip = new ZipFile(crt.toFile())) {
             for (var name : List.of("msvcrt.lib", "msvcprt.lib", "vcruntime.lib", "oldnames.lib")) {
                 extract(zip, "Contents/VC/Tools/MSVC/14.44.35207/lib/x64/" + name, libs.resolve(name));
             }
         }
-        // LLD honors both case spellings in default library directives on a case-sensitive filesystem.
-        Files.createLink(libs.resolve("MSVCRT.lib"), libs.resolve("msvcrt.lib"));
-        Files.createLink(libs.resolve("OLDNAMES.lib"), libs.resolve("oldnames.lib"));
+        importAlias(libs.resolve("msvcrt.lib"), libs.resolve("MSVCRT.lib"));
+        importAlias(libs.resolve("oldnames.lib"), libs.resolve("OLDNAMES.lib"));
         try (var zip = new ZipFile(sdk.toFile())) {
             extract(zip, "c/ucrt/x64/ucrt.lib", libs.resolve("ucrt.lib"));
             for (var name : IMPORTS) extract(zip, "c/um/x64/" + name, libs.resolve(name.toLowerCase(Locale.ROOT)));
             extract(zip, "c/um/x64/User32.Lib", libs.resolve("user32.lib"));
             extract(zip, "c/um/x64/Uuid.Lib", libs.resolve("uuid.lib"));
+        }
+    }
+
+    /// MSVC default libraries use both spellings. A case-insensitive volume already provides the alias.
+    static void importAlias(Path library, Path alias) throws IOException {
+        if (Files.notExists(alias, LinkOption.NOFOLLOW_LINKS)) {
+            Files.createLink(alias, library);
+        } else if (!Files.isRegularFile(alias, LinkOption.NOFOLLOW_LINKS) || !Files.isSameFile(alias, library)) {
+            throw new IOException("Conflicting Windows import library " + alias);
         }
     }
 
@@ -128,7 +139,7 @@ final class WindowsCross {
         if (!provider.getParent().toRealPath().startsWith(jdk.toRealPath()) || Files.exists(provider, LinkOption.NOFOLLOW_LINKS)
                 || !jdk.resolve("lib/svm/clibraries").toRealPath().startsWith(jdk.toRealPath())
                 || Files.isSymbolicLink(jdk.resolve(SUPPORT))) {
-            throw new IOException("Expected a private unmodified Linux Native Image builder");
+            throw new IOException("Expected a private unmodified Native Image builder");
         }
         // The Linux driver scans this directory even when stopping at a Windows object.
         Files.createDirectories(jdk.resolve(SUPPORT + "glibc"));
@@ -161,7 +172,7 @@ final class WindowsCross {
         }
         var verify = new ArrayList<>(List.of(bin.resolve("java").toString(), "-Xverify:all", "--module-path", provider.toString()));
         verify.addAll(flags);
-        verify.addAll(List.of("-cp", "builder", "dev.goldberry.prototype.WindowsBuilderTest"));
+        verify.addAll(List.of("-cp", "builder", "dev.goldberry.prototype.WindowsBuilderTest", "patch/objectfile"));
         commands.run(verify.toArray(String[]::new));
         return flags;
     }
@@ -169,9 +180,11 @@ final class WindowsCross {
     static List<String> options(Path work, List<String> args, List<String> provider) {
         var target = work.resolve("target");
         var image = new ArrayList<>(List.of(work.resolve("host/bin/native-image").toString(),
-                "--target=windows-amd64", "-march=compatibility",
+                "--target=windows-amd64", "-J-Dsvm.targetArch=amd64", "-march=compatibility",
                 "-J-Dgoldberry.windows.security=" + target.resolve("conf/security/java.security"),
                 "--future-defaults=run-time-initialize-file-system-providers",
+                // The Mac implementation caches a local network interface during class initialization.
+                "--initialize-at-run-time=java.net.DefaultInterface",
                 "--initialize-at-run-time=sun.nio.ch.WEPoll,sun.nio.ch.PipeImpl,sun.nio.ch.UnixDomainSockets",
                 "-J--add-opens=java.base/jdk.internal.module=ALL-UNNAMED",
                 "--features=dev.goldberry.prototype.windows.WindowsFeature",

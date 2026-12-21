@@ -9,6 +9,26 @@ for local rehearsals and CI investigations through `30d2dcda`.
 
 ## Application tooling
 
+### 2026-12-21 · Apple Silicon to Windows x64
+
+- [x] Check the Mac COFF link, build the Windows probe and a minimal main,
+  then build Counter for Windows x64 and both Linux targets together.
+  [ADR-0836](snapshot/adr/0836-the-windows-object-writer-uses-the-target-cpu.md) ·
+  [Verification](verification.md#apple-silicon-to-windows-x64)
+- [x] Run the Mac-built Windows main, probe and Counter under Wine with
+  a [Unicode file control](verification.md#apple-silicon-to-windows-x64).
+- [ ] Compare the [Mac-built Windows binaries](verification.md#apple-silicon-to-windows-x64)
+  with native controls on Windows x64.
+
+### 2026-12-21 · Apple Silicon to Linux
+
+- [x] Select the target sysroot, JDK modules, file flags and foreign linker
+  on the Mac. Build [Linux ARM64](verification.md#apple-silicon-to-linux-arm64)
+  and [Linux x64](verification.md#apple-silicon-to-linux-x64) Counters together
+  and run each in its own guest. [ADR-0835](snapshot/adr/0835-the-mac-to-linux-link-check-is-independent-of-native-image.md)
+- [ ] Compare the same executables with native controls on each Linux desktop.
+  [Open checks](verification.md#apple-silicon-to-linux-x64)
+
 ### 2026-12-21 · Multi-target cross-compilation
 
 - [x] Select all requested cross tasks after the DSL is configured,

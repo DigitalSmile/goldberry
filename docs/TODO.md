@@ -13,7 +13,9 @@ capabilities and [Verification](verification.md) for outstanding checks.
   promotion and recovery with one [publisher](cross-compilation.md#moving-catalog).
   [Local checks](verification.md#signed-catalog-updates)
 - **Windows x64.** Qualify [each linker](verification.md#windows-link-without-docker)
-  on clean Windows x64 systems, including the [Gradle Counter](verification.md#gradle-windows-and-macos-cross-builds).
+  on clean Windows x64 systems. Compare the [Linux-built](verification.md#gradle-windows-and-macos-cross-builds)
+  and [Mac-built](verification.md#apple-silicon-to-windows-x64) Gradle Counters
+  with a native build.
   Record binary hashes, OS and runtime versions, DLL loading,
   the Windows random source, foreign call state and visible button behavior.
   [Plan](cross-compilation.md#windows-x64)
@@ -22,8 +24,9 @@ capabilities and [Verification](verification.md) for outstanding checks.
   page size, glibc, CPU and visible actions. Run the [reverse build](verification.md#linux-x64-cross-build)
   on the same ARM64 machine and compare its output with a native x64 build.
   [Plan](cross-compilation.md#linux-arm64)
-- **Apple Silicon host.** Compare the [Mac-built Linux executables](verification.md#apple-silicon-to-linux-arm64)
-  with a native Linux ARM64 build on hardware. Check the visible window,
+- **Apple Silicon host.** Compare the Mac-built [Linux ARM64](verification.md#apple-silicon-to-linux-arm64)
+  and [Linux x64](verification.md#apple-silicon-to-linux-x64) executables
+  with native controls on each target machine. Check the visible window,
   page sizes, network interface selection and application-specific dependencies.
 - **Apple Silicon counter.** Compare the [multi-target Mac Counter](verification.md#multi-target-cross-compilation)
   with the [local control](verification.md#apple-silicon-gradle-control).
@@ -135,6 +138,11 @@ integration is on hold.
 
 ## Answered
 
+- **Apple Silicon to Windows x64.** Added a Mac COFF link check and
+  selected Windows providers. The main, probe and Counter
+  [passed under Wine](verification.md#apple-silicon-to-windows-x64).
+- **Apple Silicon to Linux x64.** The plugin built the x64 main and runtime
+  probe and both Linux Counters. All four [passed under QEMU](verification.md#apple-silicon-to-linux-x64).
 - **Snapshot and Qodana on `fb7fa602`.** Keep generated Meson state out of
   Media and Vector caches. Retain and release the catalog lock and check
   directive and report membership with typed sets.

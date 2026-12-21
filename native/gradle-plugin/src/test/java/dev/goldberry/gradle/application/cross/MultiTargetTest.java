@@ -21,11 +21,21 @@ import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
-@EnabledOnOs(value = OS.LINUX, architectures = {"amd64", "x86_64"})
 @Timeout(value = 2, unit = TimeUnit.MINUTES)
 class MultiTargetTest {
     @Test
+    @EnabledOnOs(value = OS.LINUX, architectures = {"amd64", "x86_64"})
     void sharesPreparationAndSchedulesOnlyTheSelectedTargets(@TempDir Path root) throws IOException {
+        verifyTasks(root, "macos-aarch64", List.of("LinuxAarch64", "MacosAarch64"));
+    }
+
+    @Test
+    @EnabledOnOs(value = OS.MAC, architectures = {"arm64", "aarch64"})
+    void sharesPreparationAcrossLinuxAndWindowsOnAppleSilicon(@TempDir Path root) throws IOException {
+        verifyTasks(root, "windows-x64", List.of("LinuxAarch64", "WindowsX64"));
+    }
+
+    private static void verifyTasks(Path root, String target, List<String> configured) throws IOException {
         Files.writeString(root.resolve("settings.gradle"), "rootProject.name = 'counter'");
         Files.writeString(root.resolve("build.gradle"), """
                 plugins { id 'application'; id 'dev.goldberry.application' }
@@ -33,11 +43,10 @@ class MultiTargetTest {
                     configurations.getByName(it).dependencies.clear()
                 }
                 tasks.named("goldberryCrossCompile").get()
-                goldberry { targets = ["macos-aarch64", "linux-aarch64", "macos-aarch64"] }
-                """);
+                goldberry { targets = ["%1$s", "linux-aarch64", "%1$s"] }
+                """.formatted(target));
         var runner = GradleRunner.create().withProjectDir(root.toFile()).withPluginClasspath()
                 .withArguments("--offline", "--configuration-cache", "--dry-run", "goldberryCrossCompile");
-        var configured = List.of("LinuxAarch64", "MacosAarch64");
         assertTargets(runner.build().getOutput(), configured);
         var replay = runner.build().getOutput();
         assertTrue(replay.contains("Reusing configuration cache"), replay);
@@ -49,6 +58,7 @@ class MultiTargetTest {
     }
 
     @Test
+    @EnabledOnOs(value = OS.LINUX, architectures = {"amd64", "x86_64"})
     void failedImageCheckDoesNotRemoveAnotherTargetsDistribution(@TempDir Path root) throws IOException {
         Files.writeString(root.resolve("settings.gradle"), "rootProject.name = 'counter'");
         Files.writeString(root.resolve("build.gradle"), """

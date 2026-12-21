@@ -60,7 +60,7 @@ provider_args=(--add-modules=jdk.crypto.mscapi "-Djava.security.properties=$PWD/
     --add-exports=java.base/{jdk.internal.util,sun.security.util,sun.security.internal.spec,sun.security.rsa}=jdk.crypto.mscapi)
 java -Xverify:all --patch-module=java.base=patch/java.base --patch-module=java.prefs=patch/java.prefs \
     --patch-module=jdk.net=patch/jdk.net --module-path "$provider" "${provider_args[@]}" \
-    -cp tools dev.goldberry.prototype.WindowsBuilderTest
+    -cp tools dev.goldberry.prototype.WindowsBuilderTest patch/objectfile
 
 if [[ $# == 4 ]]; then
     name=probe

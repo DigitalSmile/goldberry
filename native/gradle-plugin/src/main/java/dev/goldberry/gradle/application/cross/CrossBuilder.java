@@ -5,10 +5,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 
+import dev.goldberry.gradle.application.HostTarget;
 import dev.goldberry.gradle.application.archive.ArchiveFiles;
 import dev.goldberry.gradle.application.nativeimage.NativeCompile;
 
-/// Rechecks the target archive and ABI before preparing a private CE 25i6 builder on Linux.
+/// Rechecks the target archive and ABI before preparing a private CE 25i6 builder on the host.
 public record CrossBuilder(Toolchain tool, Path archive, Path abi) {
 
     /// Compiles and links an application that needs a separate platform linker.
@@ -24,7 +25,10 @@ public record CrossBuilder(Toolchain tool, Path archive, Path abi) {
             default -> throw new IOException("No local linker for " + target);
         };
         options(args);
-        var inputs = prepare(home, target, prepared, work, "linux-x64", pin);
+        // A prepared Windows archive can be shared. Its approval still belongs to one host and target.
+        var host = HostTarget.platform(System.getProperty("os.name"), System.getProperty("os.arch"));
+        CrossCompile.selectTargets(host, List.of(target));
+        var inputs = prepare(home, target, prepared, work, host, pin);
         if (target.equals(CrossCompile.WINDOWS)) {
             WindowsCross.build(home, inputs.archive(), inputs.abi(), work, project, args, output,
                     task.getWindowsCrt().get().getAsFile().toPath(), task.getWindowsSdk().get().getAsFile().toPath());

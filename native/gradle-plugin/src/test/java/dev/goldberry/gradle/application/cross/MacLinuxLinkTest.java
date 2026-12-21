@@ -23,12 +23,16 @@ import org.junit.jupiter.api.condition.DisabledOnOs;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 class MacLinuxLinkTest {
-    @Test
+    @ParameterizedTest
+    @CsvSource({"linux-aarch64, goldberry.linuxArm64Sysroot", "linux-x64, goldberry.linuxX64Sysroot"})
     @EnabledOnOs(value = OS.MAC, architectures = {"arm64", "aarch64"})
     @Timeout(value = 2, unit = TimeUnit.MINUTES)
-    void missingSysrootStopsTheBuildBeforePreparationAndWeaving(@TempDir Path project) throws IOException {
+    void missingSysrootStopsTheBuildBeforePreparationAndWeaving(String target, String property,
+            @TempDir Path project) throws IOException {
         Files.writeString(project.resolve("settings.gradle"), "rootProject.name = 'linux-probe'");
         Files.writeString(project.resolve("build.gradle"), """
                 plugins { id 'application'; id 'dev.goldberry.application' }
@@ -39,11 +43,12 @@ class MacLinuxLinkTest {
                 """);
         var runner = GradleRunner.create().withProjectDir(project.toFile()).withPluginClasspath()
                 .withArguments("--offline", "--configuration-cache", "goldberryCrossCompile",
-                        "-Pgoldberry.targets=linux-aarch64", "-Pgoldberry.linuxArm64Sysroot=missing-sysroot");
+                        "-Pgoldberry.targets=" + target, "-P" + property + "=missing-sysroot");
         var failure = runner.buildAndFail();
         assertEquals(TaskOutcome.FAILED, failure.task(":goldberryCrossCheck").getOutcome());
         assertTrue(failure.getOutput().contains("Invalid sysroot"), failure::getOutput);
         assertTrue(failure.getOutput().contains("missing-sysroot"), failure::getOutput);
+        assertTrue(failure.getOutput().contains("-P" + property + "=<directory>"), failure::getOutput);
         assertFalse(failure.getOutput().contains(":goldberryCrossPrepare"), failure::getOutput);
         assertFalse(failure.getOutput().contains(":compileJava"), failure::getOutput);
     }
@@ -51,23 +56,26 @@ class MacLinuxLinkTest {
     @Test
     void preparingTheTargetJdkAloneDoesNotRequireTheLinuxSysroot(@TempDir Path home) throws Exception {
         // The missing JDK is common to both checks. Only the explicit preflight needs a sysroot.
-        var targets = List.of("linux-aarch64");
+        var targets = List.of("linux-aarch64", "linux-x64");
         var prepare = HostChecks.check(home, "macos-aarch64", targets, true);
         var check = HostChecks.check(home, "macos-aarch64", targets, false);
-        assertEquals(prepare.size() + 1, check.size());
-        assertTrue(check.get(check.size() - 1).contains("-Pgoldberry.linuxArm64Sysroot"));
+        assertEquals(prepare.size() + 2, check.size());
+        assertTrue(check.get(prepare.size()).contains("-Pgoldberry.linuxArm64Sysroot"));
+        assertTrue(check.get(prepare.size() + 1).contains("-Pgoldberry.linuxX64Sysroot"));
     }
 
-    @Test
-    void selectsLinuxToolsAndKeepsDarwinPathsOutOfTheBuilder(@TempDir Path work) throws IOException {
+    @ParameterizedTest
+    @CsvSource({"ARM64, aarch64, aarch64-linux-gnu", "X64, amd64, x86_64-linux-gnu"})
+    void selectsLinuxToolsAndKeepsDarwinPathsOutOfTheBuilder(LinuxTarget profile, String arch, String triple,
+            @TempDir Path work) throws IOException {
         var compiler = work.resolve("Apple tools/clang");
-        var sysroot = work.resolve("Ubuntu ARM64");
+        var sysroot = work.resolve("Ubuntu " + arch);
         var args = new ArrayList<>(List.of("-cp", "linux.jar", "-o", "hello"));
-        MacLinuxLink.options(args, work, compiler, sysroot);
-        for (var option : List.of("--target=linux-aarch64", "-J-Dsvm.targetName=Linux",
-                "--native-compiler-path=" + compiler, "--native-compiler-options=--target=aarch64-linux-gnu",
+        new MacLinuxLink(profile).options(args, work, compiler, sysroot);
+        for (var option : List.of("--target=linux-" + arch, "-J-Dsvm.targetArch=" + arch, "-J-Dsvm.targetName=Linux",
+                "--native-compiler-path=" + compiler, "--native-compiler-options=--target=" + triple,
                 "--native-compiler-options=--sysroot=" + sysroot, "-H:NativeLinkerOption=-fuse-ld=lld",
-                "-H:CLibraryPath=" + work.resolve("host/lib/svm/clibraries/linux-aarch64/glibc"),
+                "-H:CLibraryPath=" + work.resolve("host/lib/svm/clibraries/linux-" + arch + "/glibc"),
                 "-J--patch-module=org.graalvm.nativeimage.objectfile=" + work.resolve("patch/objectfile"),
                 "-J--patch-module=jdk.sctp=" + work.resolve("patch/jdk.sctp"))) {
             assertTrue(args.contains(option), option);
@@ -89,7 +97,8 @@ class MacLinuxLinkTest {
         for (var option : List.of("--native-compiler-options=--sysroot=/", "-H:CCompilerOption=-arch",
                 "-H:NativeLinkerOption=-fuse-ld=ld", "--target=darwin-aarch64", "-J--patch-module=java.base=other")) {
             var args = new ArrayList<>(List.of("-cp", "linux.jar", option));
-            assertThrows(IOException.class, () -> MacLinuxLink.options(args, work, work.resolve("clang"), work));
+            var link = new MacLinuxLink(LinuxTarget.X64);
+            assertThrows(IOException.class, () -> link.options(args, work, work.resolve("clang"), work));
         }
     }
 

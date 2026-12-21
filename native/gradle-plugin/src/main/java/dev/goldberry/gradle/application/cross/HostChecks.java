@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Properties;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Function;
 import java.util.regex.Pattern;
 
 import dev.goldberry.gradle.application.HostTarget;
@@ -25,11 +26,11 @@ record HostChecks(Path work) {
             "-dead_strip_dylibs", "-fixup_chains", "-adhoc_codesign");
 
     static List<String> check(Path home, String host, List<String> targets, boolean prepare) throws InterruptedException {
-        return check(home, host, targets, prepare, null);
+        return check(home, host, targets, prepare, profile -> null, null, null);
     }
 
-    static List<String> check(Path home, String host, List<String> targets, boolean prepare, Path linuxArm64Sysroot)
-            throws InterruptedException {
+    static List<String> check(Path home, String host, List<String> targets, boolean prepare,
+            Function<LinuxTarget, Path> sysroot, Path windowsCrt, Path windowsSdk) throws InterruptedException {
         var failures = new ArrayList<String>();
         try {
             var work = Files.createTempDirectory("goldberry-cross-");
@@ -37,11 +38,18 @@ record HostChecks(Path work) {
                 var checks = new HostChecks(work);
                 checks.checkJdk(home.toAbsolutePath(), host, failures);
                 for (var target : targets) {
-                    if (prepare && host.equals("linux-x64") && target.equals(CrossCompile.WINDOWS)) continue;
                     try {
-                        if (host.equals(CrossCompile.MAC) && target.equals(LinuxTarget.ARM64.id)) {
+                        if (target.equals(CrossCompile.WINDOWS) && (host.equals("linux-x64") || host.equals(CrossCompile.MAC))) {
+                            // The JDK can be prepared independently of Microsoft's development archives.
+                            if (prepare) continue;
+                            var probe = new HostChecks(Files.createDirectories(work.resolve(CrossCompile.WINDOWS)));
+                            probe.checkWindows(host, windowsCrt, windowsSdk, failures);
+                        } else if (host.equals(CrossCompile.MAC) && target.startsWith("linux-")) {
                             // Preparing the foreign JDK is independent of the experimental Mac linker.
-                            if (!prepare) MacLinuxLink.check(checks, linuxArm64Sysroot);
+                            if (prepare) continue;
+                            var profile = LinuxTarget.of(target);
+                            var probe = new HostChecks(Files.createDirectories(work.resolve(profile.id)));
+                            new MacLinuxLink(profile).check(probe, sysroot.apply(profile));
                         } else {
                             checks.checkLink(host, target);
                         }
@@ -119,15 +127,51 @@ record HostChecks(Path work) {
                 && output.contains("GraalVM CE " + graal.substring(0, graal.indexOf('.')) + "+");
     }
 
+    private void checkWindows(String host, Path crt, Path sdk, List<String> failures) throws IOException, InterruptedException {
+        var prefix = host + " → " + CrossCompile.WINDOWS + ": ";
+        var before = failures.size();
+        // BSD cp supports the archive copy used for the private JDK but has no --version.
+        var source = Files.writeString(work.resolve("probe.c"), """
+                __declspec(dllimport) void ExitProcess(unsigned int);
+                int main(void) { ExitProcess(0); return 0; }
+                """);
+        try {
+            run("cp", "-a", "probe.c", "copy.c");
+            if (Files.mismatch(source, work.resolve("copy.c")) != -1) throw new IOException("Copied file differs");
+        } catch (IOException failure) {
+            failures.add(prefix + failure.getMessage() + ". Put cp with archive mode (-a) on PATH.");
+        }
+        try {
+            if (!run("lld-link", "--version").contains("LLD ")) throw new IOException("Expected LLVM LLD");
+        } catch (IOException failure) {
+            failures.add(prefix + failure.getMessage() + ". Put LLVM's lld-link on PATH.");
+        }
+        try {
+            WindowsCross.checkLibraries(crt, sdk);
+        } catch (IOException failure) {
+            failures.add(prefix + "Windows x64 import libraries: " + failure.getMessage());
+        }
+        if (!host.equals(CrossCompile.MAC)) return;
+        try {
+            var clang = run("xcrun", "--find", "clang").strip();
+            run(clang, "--target=x86_64-pc-windows-msvc", "-nostdinc", "-c", "probe.c", "-o", "probe.obj");
+        } catch (IOException failure) {
+            throw new IOException(failure.getMessage() + ". Install Apple Command Line Tools with xcode-select --install.", failure);
+        }
+        if (failures.size() != before) return;
+        // Check the actual COFF driver and its CRT search paths without launching a foreign program.
+        WindowsCross.extractImports(crt, sdk, Files.createDirectory(work.resolve("imports")));
+        try {
+            run("lld-link", "/machine:x64", "/subsystem:console", "/incremental:no", "/filealign:4096", "/timestamp:0",
+                    "/libpath:imports", "/out:probe.exe", "probe.obj", "msvcrt.lib", "kernel32.lib");
+            CrossCompile.checkImage(CrossCompile.WINDOWS, work.resolve("probe.exe"));
+        } catch (IOException failure) {
+            throw new IOException(failure.getMessage() + ". Use LLVM's COFF driver lld-link on PATH.", failure);
+        }
+    }
+
     private void checkLink(String host, String target) throws IOException, InterruptedException {
-        if (host.equals("linux-x64") && target.equals(CrossCompile.WINDOWS)) {
-            try {
-                run("cp", "--version");
-                if (!run("lld-link", "--version").contains("LLD ")) throw new IOException("Expected LLVM LLD");
-            } catch (IOException failure) {
-                throw new IOException(failure.getMessage() + ". Put cp and LLVM lld-link on PATH.", failure);
-            }
-        } else if (host.equals("linux-x64") && target.equals(CrossCompile.MAC)) {
+        if (host.equals("linux-x64") && target.equals(CrossCompile.MAC)) {
             try {
                 run("python3", "-I", "-c", "import sys; sys.exit(sys.version_info < (3, 10))");
             } catch (IOException failure) {
@@ -251,9 +295,10 @@ record HostChecks(Path work) {
         }
     }
 
-    // Include and link traces can precede the compiler's actual diagnostic.
+    // Clang's traces and Native Image's banner can precede the compiler's actual diagnostic.
     static String diagnostic(String output) {
-        return output.lines().filter(line -> line.contains(": error:") || line.contains(": fatal error:"))
+        return output.lines().filter(line -> line.contains(": error:") || line.contains(": fatal error:")
+                        || line.startsWith("Error: ") || line.startsWith("> "))
                 .findFirst().map(LogRedaction::line).orElseGet(() -> firstLine(output));
     }
 

@@ -1,6 +1,7 @@
 package dev.goldberry.prototype;
 
 import java.io.IOException;
+import java.lang.classfile.Attributes;
 import java.lang.classfile.ClassFile;
 import java.lang.classfile.ClassHierarchyResolver;
 import java.lang.classfile.ClassModel;
@@ -21,19 +22,47 @@ import java.util.stream.Stream;
 import java.util.zip.ZipFile;
 
 /// Selects the Win64 FFM calling convention, Windows JDK providers and AMD64 COFF writer.
-final class WindowsBuilder {
-    // Computing stack maps for FileSystems requires a provider missing from the Linux class path.
+record WindowsBuilder(String hostPredicate) {
+    // Computing stack maps for FileSystems requires a provider missing from the host class path.
     private static final ClassFile CF = ClassFile.of(ClassFile.ClassHierarchyResolverOption.of(
             ClassHierarchyResolver.of(List.of(), Map.of(ClassDesc.of("sun.nio.fs.WindowsFileSystemProvider"),
                     ClassDesc.of("sun.nio.fs.AbstractFileSystemProvider"))).orElse(ClassHierarchyResolver.defaultResolver())));
     private static final ClassDesc OS = ClassDesc.of("jdk.internal.util.OperatingSystem");
 
     public static void main(String[] args) throws IOException {
-        var out = Path.of(args[0]);
-        var target = Path.of(args[1]);
+        if (args.length != 2) throw new IllegalArgumentException("Expected patch directory and Windows x64 JDK");
+        // Read the running JDK's descriptor even if the driver overrides the target platform properties.
+        try (var input = Object.class.getResourceAsStream("/module-info.class")) {
+            var platform = platform(CF.parse(input.readAllBytes()), "java.base");
+            var predicate = switch (platform) {
+                case "linux-amd64" -> "isLinux";
+                case "macos-aarch64" -> "isMacOS";
+                default -> throw new IOException("Unsupported Windows builder host " + platform);
+            };
+            new WindowsBuilder(predicate).patch(Path.of(args[0]), Path.of(args[1]));
+        }
+    }
+
+    private static String platform(ClassModel descriptor, String module) throws IOException {
+        if (descriptor.findAttribute(Attributes.module())
+                .filter(m -> m.moduleName().name().equalsString(module)).isEmpty()) {
+            throw new IOException("Expected module " + module);
+        }
+        return descriptor.findAttribute(Attributes.moduleTarget())
+                .orElseThrow(() -> new IOException("Missing platform for " + module)).targetPlatform().stringValue();
+    }
+
+    private void patch(Path out, Path target) throws IOException {
         for (var module : List.of("java.base", "java.prefs", "jdk.net")) {
             try (var jmod = new ZipFile(target.resolve("jmods/" + module + ".jmod").toFile());
                  var host = new ZipFile(Path.of(System.getProperty("java.home"), "jmods", module + ".jmod").toFile())) {
+                var descriptor = jmod.getEntry("classes/module-info.class");
+                if (descriptor == null) throw new IOException("Missing module descriptor for " + module);
+                try (var input = jmod.getInputStream(descriptor)) {
+                    if (!platform(CF.parse(input.readAllBytes()), module).equals("windows-amd64")) {
+                        throw new IOException("Expected windows-amd64 " + module);
+                    }
+                }
                 for (var file : jmod.stream().toList()) {
                     String path = file.getName();
                     if (!path.startsWith("classes/") || !path.endsWith(".class")) continue;
@@ -45,6 +74,7 @@ final class WindowsBuilder {
                         switch (name) {
                             case "sun/nio/fs/DefaultFileSystemProvider", "java/nio/file/FileSystems$DefaultFileSystemHolder",
                                  "java/io/DefaultFileSystem", "sun/net/www/protocol/file/Handler",
+                                 "java/net/DefaultInterface", "jdk/internal/loader/ClassLoaderHelper",
                                  "java/lang/ProcessImpl", "java/lang/ProcessEnvironment" ->
                                     windows = merge(CF.parse(host.getInputStream(original).readAllBytes()), CF.parse(windows));
                             default -> {
@@ -65,9 +95,12 @@ final class WindowsBuilder {
                 "sun.security.provider.SeedGenerator$URLSeedGenerator");
         prepareProvider(out.resolve("mscapi/classes"));
         captureWindowsErrors(out);
-        var format = ClassDesc.of("com.oracle.objectfile.ObjectFile$Format");
-        UnixBuilder.replace(out.resolve("objectfile"), "objectfile", "com.oracle.objectfile.ObjectFile",
-                "getNativeFormat", format, code -> code.getstatic(format, "PECOFF", format).areturn());
+        UnixBuilder.objectFormat(out.resolve("objectfile"), "PECOFF");
+        // The COFF writer reads HotSpot's saved os.arch even when Native Image targets AMD64.
+        // Select the machine in the private writer so the JVM keeps its real architecture.
+        var machine = ClassDesc.of("com.oracle.objectfile.pecoff.PECoffMachine");
+        UnixBuilder.replace(out.resolve("objectfile"), "objectfile", "com.oracle.objectfile.pecoff.PECoffMachine",
+                "getSystemNativeValue", machine, code -> code.getstatic(machine, "X86_64", machine).areturn());
         UnixBuilder.foreignAbi(out.resolve("foreign"), "Win64");
     }
 
@@ -75,9 +108,7 @@ final class WindowsBuilder {
     private static void prepareProvider(Path classes) throws IOException {
         var descriptor = classes.resolve("module-info.class");
         var module = CF.parse(descriptor);
-        var platform = module.elementStream().filter(ModuleTargetAttribute.class::isInstance)
-                .map(ModuleTargetAttribute.class::cast).findFirst().orElseThrow();
-        if (!platform.targetPlatform().equalsString("windows-amd64")) {
+        if (!platform(module, "jdk.crypto.mscapi").equals("windows-amd64")) {
             throw new IOException("Expected the Windows x64 SunMSCAPI module");
         }
         Files.write(descriptor, CF.transformClass(module, ClassTransform.dropping(ModuleTargetAttribute.class::isInstance)));
@@ -121,14 +152,14 @@ final class WindowsBuilder {
     }
 
     // Windows owns the class shape. Keep the host members needed by HotSpot alongside it.
-    private static byte[] merge(ClassModel host, ClassModel windows) {
+    private byte[] merge(ClassModel host, ClassModel windows) {
         ClassTransform bodies = (builder, element) -> {
             if (element instanceof NestMembersAttribute) return;
             if (element instanceof MethodModel method && method.code().isPresent()
                     && !method.methodName().equalsString("<init>")) {
-                var linux = matching(host, method);
-                if (linux != null) {
-                    builder.transformMethod(method, UnixBuilder.selectBody(linux.code().orElseThrow(), OS, "isLinux"));
+                var original = matching(host, method);
+                if (original != null) {
+                    builder.transformMethod(method, UnixBuilder.selectBody(original.code().orElseThrow(), OS, hostPredicate));
                     return;
                 }
             }
@@ -140,7 +171,17 @@ final class WindowsBuilder {
                         && f.fieldTypeSymbol().equals(field.fieldTypeSymbol()))) builder.with(field);
             }
             for (var method : host.methods()) {
-                if (matching(windows, method) == null) builder.with(method);
+                if (matching(windows, method) != null) continue;
+                // Mac-only initializers cache a network interface and the Darwin loader policy.
+                // Windows supplies neither initializer. Keep them exclusively on the host branch.
+                if (method.methodName().equalsString("<clinit>")) {
+                    builder.withMethodBody("<clinit>", method.methodTypeSymbol(), ClassFile.ACC_STATIC, code -> {
+                        code.invokestatic(OS, hostPredicate, MethodTypeDesc.of(ConstantDescs.CD_boolean))
+                                .ifThen(branch -> method.code().orElseThrow().forEach(branch)).return_();
+                    });
+                } else {
+                    builder.with(method);
+                }
             }
             var members = Stream.of(host, windows).flatMap(ClassModel::elementStream)
                     .filter(NestMembersAttribute.class::isInstance).map(NestMembersAttribute.class::cast)
@@ -154,14 +195,14 @@ final class WindowsBuilder {
                 && m.methodTypeSymbol().equals(method.methodTypeSymbol())).findFirst().orElse(null);
     }
 
-    // The Windows constructors call target JNI. Linux still needs file channels and its own seed source.
-    private static void hostAllocation(Path out, String owner, String type, String replacement) throws IOException {
+    // The Windows constructors call target JNI. HotSpot needs Unix file channels and its own seed source.
+    private void hostAllocation(Path out, String owner, String type, String replacement) throws IOException {
         ClassModel model;
         try (var stream = Object.class.getResourceAsStream("/" + owner + ".class")) {
             model = CF.parse(stream.readAllBytes());
         }
         var unix = ClassDesc.of(replacement);
-        var linux = CF.transformClass(model, ClassTransform.transformingMethodBodies((code, e) -> {
+        var host = CF.transformClass(model, ClassTransform.transformingMethodBodies((code, e) -> {
             if (e instanceof NewObjectInstruction n && n.className().asInternalName().equals(type)) {
                 code.new_(unix);
             } else if (e instanceof InvokeInstruction i && i.owner().asInternalName().equals(type)
@@ -171,9 +212,9 @@ final class WindowsBuilder {
                 code.with(e);
             }
         }));
-        var init = CF.parse(linux).methods().stream()
+        var init = CF.parse(host).methods().stream()
                 .filter(m -> m.methodName().equalsString("<clinit>")).findFirst().orElseThrow();
         write(out.resolve("java.base"), owner, CF.transformClass(model, ClassTransform.transformingMethods(
-                m -> m.methodName().equalsString("<clinit>"), UnixBuilder.selectBody(init.code().orElseThrow(), OS, "isLinux"))));
+                m -> m.methodName().equalsString("<clinit>"), UnixBuilder.selectBody(init.code().orElseThrow(), OS, hostPredicate))));
     }
 }

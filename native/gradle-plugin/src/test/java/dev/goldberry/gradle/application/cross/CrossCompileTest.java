@@ -47,14 +47,31 @@ class CrossCompileTest {
         for (var target : List.of("linux-aarch64", "windows-x64", "macos-aarch64")) {
             assertThrows(GradleException.class, () -> CrossCompile.selectTargets("linux-aarch64", List.of("linux-x64", target)));
         }
-        assertEquals(List.of(HostTarget.LINUX_AARCH64),
-                CrossCompile.selectTargets("macos-aarch64", List.of("linux-aarch64")));
-        for (var target : List.of("linux-x64", "windows-x64", "macos-aarch64")) {
-            assertThrows(GradleException.class, () -> CrossCompile.selectTargets("macos-aarch64",
-                    List.of("linux-aarch64", target)));
-        }
+        assertEquals(List.of(HostTarget.LINUX_X64, HostTarget.LINUX_AARCH64, HostTarget.WINDOWS_X64),
+                CrossCompile.selectTargets("macos-aarch64",
+                        List.of("linux-x64", "linux-aarch64", "windows-x64", "linux-x64")));
+        assertThrows(GradleException.class, () -> CrossCompile.selectTargets("macos-aarch64",
+                List.of("windows-x64", "macos-aarch64")));
         assertThrows(GradleException.class, () -> CrossCompile.selectTargets("linux-x64", List.of()));
         assertThrows(GradleException.class, () -> CrossCompile.selectTargets("linux-x64", List.of("linux-x64", "other")));
+    }
+
+    @Test
+    void eachLinuxCompilerUsesOnlyItsOwnSysroot() {
+        var project = ProjectBuilder.builder().withProjectDir(root.toFile()).build();
+        project.getPluginManager().apply("application");
+        project.getPluginManager().apply("dev.goldberry.application");
+        var tasks = project.getTasks();
+        var check = tasks.named("goldberryCrossCheck", CrossInputs.class).get();
+        var arm = tasks.named("goldberryCrossNativeImageLinuxAarch64", NativeCompile.class).get();
+        var x64 = tasks.named("goldberryCrossNativeImageLinuxX64", NativeCompile.class).get();
+        var armRoot = project.getLayout().getProjectDirectory().dir("arm");
+        var x64Root = project.getLayout().getProjectDirectory().dir("x64");
+        check.getLinuxArm64Sysroot().set(armRoot);
+        assertFalse(x64.getLinuxSysroot().isPresent());
+        check.getLinuxX64Sysroot().set(x64Root);
+        assertEquals(armRoot, arm.getLinuxSysroot().get());
+        assertEquals(x64Root, x64.getLinuxSysroot().get());
     }
 
     @Test
@@ -106,8 +123,23 @@ class CrossCompileTest {
             "amd64, linux-x64, windows-x64", "amd64, linux-x64, macos-aarch64"})
     @EnabledOnOs(OS.LINUX)
     @ResourceLock(Resources.SYSTEM_PROPERTIES)
-    void compilerAndMetadataUseOnlyTargetClassifiersEvenWithHostOnRuntimeClasspath(
+    void linuxCompilerAndMetadataUseOnlyTargetClassifiers(
             String architecture, String host, String target) throws IOException {
+        var original = System.setProperty("os.arch", architecture);
+        try {
+            checkTargetClassifiers(host, target);
+        } finally {
+            System.setProperty("os.arch", original);
+        }
+    }
+
+    @Test
+    @EnabledOnOs(value = OS.MAC, architectures = {"arm64", "aarch64"})
+    void macCompilerAndMetadataUseOnlyWindowsClassifiers() throws IOException {
+        checkTargetClassifiers("macos-aarch64", "windows-x64");
+    }
+
+    private void checkTargetClassifiers(String host, String target) throws IOException {
         var project = ProjectBuilder.builder().withProjectDir(root.toFile()).build();
         project.getPluginManager().apply("application");
         var module = "goldberry-natives-" + GoldberryPluginVersion.current();
@@ -115,42 +147,37 @@ class CrossCompileTest {
         var destination = Files.createFile(root.resolve(module + "-" + target + ".jar")).toFile();
         var local = Files.createFile(root.resolve(module + "-" + host + ".jar")).toFile();
         var html = Files.createFile(root.resolve("goldberry-html-1-natives-" + target + ".jar")).toFile();
-        var original = System.setProperty("os.arch", architecture);
-        try {
-            project.getPluginManager().apply("dev.goldberry.application");
-            var selected = host.equals("linux-x64") ? List.of(host, target) : List.of(target);
-            project.getExtensions().getByType(GoldberryWeaveExtension.class).getTargets().set(selected);
-            project.getConfigurations().getByName("implementation").getDependencies().clear();
-            project.getRepositories().flatDir(repo -> repo.dirs(root.toFile()));
-            project.getDependencies().add("runtimeOnly", project.files(local, html));
-            var tasks = project.getTasks();
-            var suffix = HostTarget.parseTargets(List.of(target)).get(0).taskSuffix();
-            var image = tasks.named("goldberryCrossNativeImage" + suffix, NativeCompile.class).get();
-            var metadata = tasks.named("goldberryCrossResourceMetadata" + suffix, NativeResourceMetadata.class).get();
-            assertEquals(target, image.getTarget().get());
-            assertTrue(image.getCrossAbi().isPresent());
-            assertFalse(image.getWindows().get());
-            var file = image.getExecutable().get().getAsFile();
-            assertEquals(target.equals("windows-x64"), file.getName().endsWith(".exe"));
-            var stage = tasks.named("goldberryCrossCompile" + suffix, CrossCompile.class).get();
-            assertEquals(file, stage.getExecutable().get().getAsFile());
-            assertTrue(stage.getDistribution().get().getAsFile().toPath().endsWith(Path.of(target, "distribution")));
-            assertEquals(Set.of(destination, html), image.getNativeClassifiers().getFiles());
-            assertEquals(Set.of(destination, html), metadata.getNativeClassifiers().getFiles());
-            if (selected.contains(host)) {
-                var control = tasks.named("goldberryCrossNativeImageLinuxX64", NativeCompile.class).get();
-                assertFalse(control.getCrossAbi().isPresent());
-                assertEquals(Set.of(local), control.getNativeClassifiers().getFiles());
-                assertFalse(file.equals(control.getExecutable().get().getAsFile()));
-                assertFalse(metadata.getOutputDirectory().get().equals(control.getGeneratedMetadata().get()));
-            }
-            var nativeImage = tasks.named("nativeCompile", NativeCompile.class).get();
-            assertEquals(host, nativeImage.getTarget().get());
-            assertFalse(nativeImage.getCrossAbi().isPresent());
-            assertEquals(Set.of(local), nativeImage.getNativeClassifiers().getFiles());
-        } finally {
-            System.setProperty("os.arch", original);
+        project.getPluginManager().apply("dev.goldberry.application");
+        var selected = host.equals("linux-x64") ? List.of(host, target) : List.of(target);
+        project.getExtensions().getByType(GoldberryWeaveExtension.class).getTargets().set(selected);
+        project.getConfigurations().getByName("implementation").getDependencies().clear();
+        project.getRepositories().flatDir(repo -> repo.dirs(root.toFile()));
+        project.getDependencies().add("runtimeOnly", project.files(local, html));
+        var tasks = project.getTasks();
+        var suffix = HostTarget.parseTargets(List.of(target)).get(0).taskSuffix();
+        var image = tasks.named("goldberryCrossNativeImage" + suffix, NativeCompile.class).get();
+        var metadata = tasks.named("goldberryCrossResourceMetadata" + suffix, NativeResourceMetadata.class).get();
+        assertEquals(target, image.getTarget().get());
+        assertTrue(image.getCrossAbi().isPresent());
+        assertFalse(image.getWindows().get());
+        var file = image.getExecutable().get().getAsFile();
+        assertEquals(target.equals("windows-x64"), file.getName().endsWith(".exe"));
+        var stage = tasks.named("goldberryCrossCompile" + suffix, CrossCompile.class).get();
+        assertEquals(file, stage.getExecutable().get().getAsFile());
+        assertTrue(stage.getDistribution().get().getAsFile().toPath().endsWith(Path.of(target, "distribution")));
+        assertEquals(Set.of(destination, html), image.getNativeClassifiers().getFiles());
+        assertEquals(Set.of(destination, html), metadata.getNativeClassifiers().getFiles());
+        if (selected.contains(host)) {
+            var control = tasks.named("goldberryCrossNativeImageLinuxX64", NativeCompile.class).get();
+            assertFalse(control.getCrossAbi().isPresent());
+            assertEquals(Set.of(local), control.getNativeClassifiers().getFiles());
+            assertFalse(file.equals(control.getExecutable().get().getAsFile()));
+            assertFalse(metadata.getOutputDirectory().get().equals(control.getGeneratedMetadata().get()));
         }
+        var nativeImage = tasks.named("nativeCompile", NativeCompile.class).get();
+        assertEquals(host, nativeImage.getTarget().get());
+        assertFalse(nativeImage.getCrossAbi().isPresent());
+        assertEquals(Set.of(local), nativeImage.getNativeClassifiers().getFiles());
     }
 
     @Test

@@ -19,14 +19,18 @@ decisions.
 ## Current development
 
 - **Multi-target builds.** On Linux x64, [one Gradle invocation](snapshot/goldberry-gradle-plugin.md#build-several-targets-together)
-  can build all four desktop executables. Targets share catalog
+  can build all four desktop executables. On Apple Silicon, one
+  invocation [built Windows x64 and both Linux Counters](verification.md#apple-silicon-to-windows-x64).
+  Targets share catalog
   preparation and weaving. Each gets separate metadata, compiler files,
   logs and a staged distribution. [Verification](verification.md#multi-target-cross-compilation)
 - **Apple Silicon host.** The [JVM and native Mac builds of Counter](verification.md#apple-silicon-gradle-control)
   passed offscreen after relocation on macOS 26.7.3. The plugin now
-  [cross-compiles Linux ARM64 applications](verification.md#apple-silicon-to-linux-arm64)
-  with the Mac CE 25i6 compiler. A modular main, runtime probe and
-  Counter passed under QEMU. Physical Linux ARM64 checks remain open.
+  builds [Linux ARM64](verification.md#apple-silicon-to-linux-arm64)
+  and [Linux x64](verification.md#apple-silicon-to-linux-x64) applications
+  in one invocation with Mac CE 25i6 and separate sysroots. A modular
+  main, runtime probe and Counter passed under QEMU for each CPU.
+  Native comparisons and visible Linux window checks remain open.
 - **Cross-compilation.** The [plan](cross-compilation.md) covers Linux
   x64, Linux ARM64, Windows x64 and macOS ARM64. The [nightly workflow](verification.md#nightly-ce-manifests)
   published all 36 manifests for nine CE releases to GHCR, including
@@ -46,9 +50,11 @@ decisions.
   passed after relocation on Linux x64. Physical ARM64 and visible
   Linux window checks remain open.
 - **Windows cross-compilation.** The [Gradle Windows target](snapshot/goldberry-gradle-plugin.md#cross-compile-for-windows-x64)
-  uses Linux LLD and local Microsoft import libraries. The
-  [Gradle Counter](verification.md#gradle-windows-and-macos-cross-builds) passed under Wine
-  and the user confirmed the Windows distribution worked.
+  uses LLVM LLD and local Microsoft import libraries on Linux x64
+  and [Apple Silicon](verification.md#apple-silicon-to-windows-x64).
+  Both Gradle Counters passed the offscreen checks under Wine. The
+  user confirmed that the [Linux-built distribution](verification.md#gradle-windows-and-macos-cross-builds)
+  worked on Windows.
   The user [confirmed the standalone probe on Windows 11](verification.md#windows-link-without-docker).
   The probe digest and linker remain unknown.
 - **Apple Silicon Counter.** Linux x64 compiled, linked

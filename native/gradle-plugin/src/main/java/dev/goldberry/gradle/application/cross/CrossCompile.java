@@ -104,6 +104,7 @@ public abstract class CrossCompile extends NativeDistribution {
             Provider<Boolean> foreign, Action<NativeCompile> image,
             BiConsumer<NativeDistribution, TaskProvider<NativeCompile>> stageImage) {
         var tasks = project.getTasks();
+        var check = tasks.named("goldberryCrossCheck", CrossInputs.class);
         var prepare = tasks.named("goldberryCrossPrepare", CrossInputs.class);
         var target = platform.classifier();
         var root = prepare.flatMap(task -> task.getDestination().dir(target));
@@ -113,19 +114,20 @@ public abstract class CrossCompile extends NativeDistribution {
                 if (!selected.get().contains(platform)) {
                     throw new GradleException("Include " + target + " in -Pgoldberry.targets to build this target.");
                 }
-                if (platform == HostTarget.LINUX_AARCH64 && MAC.equals(prepare.get().getHost().get())) {
-                    return List.of(tasks.named("goldberryCrossCheck"), prepare);
+                if (target.startsWith("linux-") && MAC.equals(prepare.get().getHost().get())) {
+                    return List.of(check, prepare);
                 }
                 return prepare;
             });
-            if (platform == HostTarget.LINUX_AARCH64) {
-                task.getLinuxArm64Sysroot().set(prepare.flatMap(CrossInputs::getLinuxArm64Sysroot));
-            }
-            if (platform == HostTarget.WINDOWS_X64) {
-                var check = tasks.named("goldberryCrossCheck", CrossInputs.class);
-                task.dependsOn(check);
-                task.getWindowsCrt().set(check.flatMap(CrossInputs::getWindowsCrt));
-                task.getWindowsSdk().set(check.flatMap(CrossInputs::getWindowsSdk));
+            // Use the same toolchain selection as the link probe, including in a multi-target build.
+            switch (platform) {
+                case LINUX_AARCH64 -> task.getLinuxSysroot().set(check.flatMap(CrossInputs::getLinuxArm64Sysroot));
+                case LINUX_X64 -> task.getLinuxSysroot().set(check.flatMap(CrossInputs::getLinuxX64Sysroot));
+                case WINDOWS_X64 -> {
+                    task.dependsOn(check);
+                    task.getWindowsCrt().set(check.flatMap(CrossInputs::getWindowsCrt));
+                    task.getWindowsSdk().set(check.flatMap(CrossInputs::getWindowsSdk));
+                }
             }
             image.execute(task);
             task.getTarget().set(target);
@@ -158,13 +160,13 @@ public abstract class CrossCompile extends NativeDistribution {
         var supported = switch (host) {
             case X64 -> Set.of(X64, ARM, WINDOWS, MAC);
             case ARM -> Set.of(X64);
-            case MAC -> Set.of(ARM);
+            case MAC -> Set.of(ARM, X64, WINDOWS);
             default -> Set.<String>of();
         };
         if (targets.isEmpty() || !supported.containsAll(targets)) {
             throw new GradleException("No local compiler adapter for " + host + " → " + targets
                     + ". Linux x64 supports linux-x64, linux-aarch64, windows-x64 and macos-aarch64."
-                    + " On Linux ARM64 select linux-x64. On macOS ARM64 select linux-aarch64."
+                    + " On Linux ARM64 select linux-x64. macOS ARM64 supports linux-aarch64, linux-x64 and windows-x64."
                     + " Use goldberryCrossPrepare for other inputs.");
         }
         return HostTarget.parseTargets(targets);

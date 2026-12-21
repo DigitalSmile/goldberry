@@ -60,13 +60,34 @@ final class WindowsObjectTest {
         names.add("Iocp_open");
         WindowsObject.verifyProviders(names, jni, "probe.obj");
         rejectProviders(names, Set.of(), "Unknown Windows JNI");
-        names.add("NativePRNG$RandomIO_init");
-        rejectProviders(names, jni, "Linux provider");
+        var minimal = new HashSet<>(names);
+        minimal.remove("WEPollPoller_poll");
+        minimal.remove("Java_java_lang_ProcessEnvironment_environmentBlock");
+        WindowsObject.verifyProviders(minimal, jni, "application.obj");
+        rejectProviders(minimal, jni, "WEPollPoller");
+        minimal.add("Poller_poll");
+        rejectProviders(minimal, jni, "application.obj", "WEPollPoller");
+        minimal.add("WEPollPoller_poll");
+        rejectProviders(minimal, jni, "environmentBlock");
+        minimal.add("ProcessEnvironment_getenv");
+        rejectProviders(minimal, jni, "application.obj", "environmentBlock");
+        for (var host : Set.of("NativePRNG$RandomIO_init", "LinuxFileSystemProvider_open", "EPollPoller_poll",
+                "SysVx64Linker_arrangeDowncall", "MacOSXFileSystemProvider_open", "KQueuePoller_poll",
+                "MacOsAArch64Linker_arrangeDowncall")) {
+            names.add(host);
+            rejectProviders(names, jni, "Host provider");
+            names.remove(host);
+        }
     }
 
     private static void rejectProviders(Set<String> names, Set<String> exports, String reason) throws IOException {
+        rejectProviders(names, exports, "probe.obj", reason);
+    }
+
+    private static void rejectProviders(Set<String> names, Set<String> exports, String object, String reason)
+            throws IOException {
         try {
-            WindowsObject.verifyProviders(names, exports, "probe.obj");
+            WindowsObject.verifyProviders(names, exports, object);
             throw new AssertionError("Accepted invalid providers");
         } catch (IOException problem) {
             if (!problem.getMessage().contains(reason)) throw problem;

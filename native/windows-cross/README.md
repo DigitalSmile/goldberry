@@ -1,11 +1,57 @@
-# Windows x64 applications from Linux x64
+# Windows x64 applications from Linux x64 and Apple Silicon
 
 [Run the executables on Windows](#run-on-windows) or
 [build them on Linux without Docker](#build-on-linux-without-docker).
 This standalone experiment builds a [provider probe](probe/WindowsProbe.java)
 and the [Counter](../gradle-plugin/src/test/fixtures/counter/README.md).
 For an application project, use the [Gradle Windows target](../../docs/snapshot/goldberry-gradle-plugin.md#cross-compile-for-windows-x64)
-on Linux x64. The plugin shares the builder and object checks below.
+on Linux x64 or Apple Silicon. The plugin shares the builder and object checks below.
+
+## Build on Apple Silicon
+
+Use the Mac GraalVM CE 25i6 JDK, Apple Command Line Tools and LLVM's
+`lld-link` on `PATH`. Set `CRT` and `SDK` to the [pinned Microsoft
+archives](#prepare-the-inputs) and `CATALOG_SHA256` to the digest of
+a trusted candidate ZIP. In a project using the application plugin run
+
+```sh
+./gradlew goldberryCrossCheck -Pgoldberry.targets=windows-x64 \
+    -Pgoldberry.windowsCrt="$CRT" -Pgoldberry.windowsSdk="$SDK"
+./gradlew goldberryCrossCompile -Pgoldberry.targets=windows-x64 \
+    -Pgoldberry.windowsCrt="$CRT" -Pgoldberry.windowsSdk="$SDK" \
+    -Pgoldberry.crossCatalogSha256="$CATALOG_SHA256"
+```
+
+The Mac checks the C link, builds the application's AMD64 COFF object
+and links a PE32+ console executable. Only the Mac JDK runs during
+compilation. A case-insensitive build directory works with the plugin.
+Keep the CRT, SDK and compiler files local. Move
+`build/goldberry/cross/windows-x64/distribution/` to Windows with
+the adjacent `result.json`. Check the executable hash against the
+report. For the Gradle Counter, run `.\hello.exe --smoke`, then
+`.\hello.exe` to check the visible buttons.
+[Mac verification](../../docs/verification.md#apple-silicon-to-windows-x64)
+
+To exercise the Windows providers through Gradle, use a separate copy
+of the [Counter project](../gradle-plugin/src/test/fixtures/counter/README.md).
+Copy [WindowsProbe.java](probe/WindowsProbe.java) into
+`src/main/java/dev/goldberry/prototype/windows/probe/` and
+[reachability-metadata.json](probe/reachability-metadata.json) into a new
+`probe/` directory at the project root. Keep the module name
+`com.example.hello`. In the Groovy build script set
+
+```groovy
+application.mainClass = 'dev.goldberry.prototype.windows.probe.WindowsProbe'
+goldberry.nativeImageArgs = [
+    '--enable-native-access=com.example.hello',
+    "-H:ConfigurationFileDirectories=${file('probe').absolutePath}".toString()
+]
+```
+
+Repeat the Windows build. In a Windows terminal run the staged
+`.\hello.exe` without arguments. Look for `Windows x64 probe passed`.
+The probe checks Win64 FFM and callbacks, Windows random number
+generation, Unicode file operations and asynchronous loopback I/O.
 
 ## Run on Windows
 

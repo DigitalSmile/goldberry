@@ -22,7 +22,6 @@ public final class LinuxCross {
             List<String> args, Path sysroot) throws IOException {
         var profile = LinuxTarget.of(targetId);
         var mac = macHost();
-        if (mac && profile != LinuxTarget.ARM64) throw new IOException("Expected a Linux ARM64 target on Apple Silicon");
         var inputs = CrossBuilder.prepare(home, targetId, prepared, work, mac ? CrossCompile.MAC : profile.host(), profile.archive);
         var archive = inputs.archive();
         var commands = new HostChecks(work);
@@ -50,7 +49,7 @@ public final class LinuxCross {
             }
             copySources(work, "UnixBuilder.java", profile.providers);
             if (mac) {
-                MacLinuxLink.configure(commands, jdk, target, sysroot, args);
+                new MacLinuxLink(profile).configure(commands, jdk, target, sysroot, args);
             } else {
                 copySources(work, "LinuxBuilder.java");
                 commands.run(jdk.resolve("bin/javac").toString(), "-d", "builder", "UnixBuilder.java", "LinuxBuilder.java");

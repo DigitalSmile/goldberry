@@ -2,13 +2,14 @@
 
 Use GraalVM Community Edition 25.6.5.1 (25i6) on the host, a cross
 compiler with a matching glibc sysroot and target zlib. The build uses a
-task-private host JDK. The target JDK supplies data. Select one direction.
+task-private host JDK. The target JDK supplies data.
 
 | Host | Gradle target | Compiler on the host | Target loader |
 |---|---|---|---|
 | Linux x64 | [`linux-aarch64`](../../docs/snapshot/goldberry-gradle-plugin.md#cross-compile-for-linux-arm64) | `aarch64-linux-gnu-gcc` | `/lib/ld-linux-aarch64.so.1` |
 | Linux ARM64 | [`linux-x64`](../../docs/snapshot/goldberry-gradle-plugin.md#cross-compile-for-linux-x64) | `x86_64-linux-gnu-gcc` | `/lib64/ld-linux-x86-64.so.2` |
 | macOS ARM64 | [`linux-aarch64`](#build-for-linux-arm64-on-apple-silicon) | Apple Clang and LLVM LLD | `/lib/ld-linux-aarch64.so.1` |
+| macOS ARM64 | [`linux-x64`](#build-for-linux-x64-on-apple-silicon) | Apple Clang and LLVM LLD | `/lib64/ld-linux-x86-64.so.2` |
 
 For example, on Linux x64 run
 
@@ -64,8 +65,43 @@ embedded linkage. The resulting ELF needs Linux ARM64 for execution.
 [C link](../../docs/verification.md#mac-to-linux-arm64-link-check) ·
 [Java and Counter runs](../../docs/verification.md#apple-silicon-to-linux-arm64)
 
-To test the private builder on a Mac, set `JMODS` to the extracted
-Linux ARM64 CE 25i6 `jmods` directory. Include `java.base`, `jdk.net`
+## Build for Linux x64 on Apple Silicon
+
+Use the same Mac compiler and LLVM tools as for ARM64. From the toolkit
+checkout, create a separate Linux x64 sysroot. The [helper](prepare-sysroot.sh)
+checks the [Ubuntu 24.04 package digests](sysroot-x64.sha256), extracts
+the payloads and creates relative links for both `lib` and `lib64`.
+The x64 glibc linker script needs the latter for the loader.
+
+```sh
+export X64_SYSROOT="$PWD/build/ubuntu-x64"
+mkdir -p build
+native/linux-cross/prepare-sysroot.sh x64 "$X64_SYSROOT"
+```
+
+For offline assembly, append the directory containing the seven pinned
+packages. Run `native/linux-cross/test-sysroot.sh x64 "$DEB_DIRECTORY"`
+to check that cache. The helper also accepts `arm64` with its own
+[package list](sysroot-arm64.sha256).
+
+In the application project run
+
+```sh
+./gradlew goldberryCrossCheck -Pgoldberry.targets=linux-x64 \
+    -Pgoldberry.linuxX64Sysroot="$X64_SYSROOT"
+./gradlew goldberryCrossCompile -Pgoldberry.targets=linux-x64 \
+    -Pgoldberry.linuxX64Sysroot="$X64_SYSROOT" \
+    -Pgoldberry.crossCatalogSha256="$CATALOG_SHA256"
+```
+
+The [combined build](../../docs/snapshot/goldberry-gradle-plugin.md#cross-compile-for-linux-x64-on-apple-silicon)
+accepts both sysroots in one invocation. Each target gets its own
+probe, compiler, ABI cache and distribution.
+
+## Check the private Mac builder
+
+Set `TARGET` to `linux-aarch64` or `linux-x64`. Set `JMODS` to the
+corresponding Linux CE 25i6 `jmods` directory. Include `java.base`, `jdk.net`
 and `jdk.sctp`. Run these commands from the toolkit checkout with
 the matching Mac JDK on `PATH`.
 
@@ -73,18 +109,21 @@ the matching Mac JDK on `PATH`.
 work=$(mktemp -d)
 javac --release 25 -d "$work/tools" native/cross/UnixBuilder.java \
     native/linux-cross/MacLinuxBuilder.java native/linux-cross/MacLinuxBuilderTest.java
-java -cp "$work/tools" dev.goldberry.prototype.MacLinuxBuilderTest "$work/patch" "$JMODS"
+java -cp "$work/tools" dev.goldberry.prototype.MacLinuxBuilderTest "$work/patch" "$JMODS" "$TARGET"
 ```
 
 ## Verify on x64
 
-On an ARM64 builder use `-Pgoldberry.targets=linux-x64` in both commands.
 The plugin selects the x64 classifier and stages the executable in
 `build/goldberry/cross/linux-x64/distribution/`. Check the report says
-`linux-aarch64` for the host. Move the distribution to a Linux x64 desktop.
+`linux-aarch64` or `macos-aarch64` for the host, as appropriate.
+Move the distribution to a Linux x64 desktop. Run the
+[runtime probe](probe/ArmProbe.java) with `--x64-control` to check
+the System V x64 linker, epoll, file flags and virtual-thread sockets.
 Run the offscreen and interactive checks there and compare them with a
 native x64 build of the same application. Record the executable digests,
-CPU, kernel and glibc version. See the [reverse checks](../../docs/verification.md#linux-x64-cross-build).
+CPU, kernel and glibc version. See the [Linux](../../docs/verification.md#linux-x64-cross-build)
+and [Mac](../../docs/verification.md#apple-silicon-to-linux-x64) checks.
 
 ## Verify on ARM64
 

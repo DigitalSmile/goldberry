@@ -456,8 +456,16 @@ records its original fragments and destinations.
     control paragraphs in the same chapter.
 78. Once accepted, move [ADR-0835](adr/0835-the-mac-to-linux-link-check-is-independent-of-native-image.md)
     into `book/src/adr/` after ADR-0834 under **Build, testing and release**.
-    Update its repository links and insert the [Apple Silicon to Linux ARM64 build](goldberry-gradle-plugin.md#cross-compile-for-linux-arm64-on-apple-silicon)
-    before the Linux ARM64 build instructions in step 73.
+    Update its repository links and insert the Apple Silicon instructions
+    for [Linux ARM64](goldberry-gradle-plugin.md#cross-compile-for-linux-arm64-on-apple-silicon)
+    and [Linux x64](goldberry-gradle-plugin.md#cross-compile-for-linux-x64-on-apple-silicon)
+    before the Linux ARM64 build instructions in step 73. Include the
+    changes to preparation and multi-target builds.
+79. Once accepted, move [ADR-0836](adr/0836-the-windows-object-writer-uses-the-target-cpu.md)
+    into `book/src/adr/` after ADR-0835 under **Build, testing and release**.
+    Update the repository links. Include Apple Silicon in the
+    [Windows x64](goldberry-gradle-plugin.md#cross-compile-for-windows-x64),
+    preparation and multi-target instructions in steps 71, 75 and 77.
 
 When staging a new widget, include its guide heading, catalogue row and a
 working example. Place upgrade steps in `changelog-breaking-changes.md`.

@@ -29,9 +29,16 @@ Linux x64 can [target Linux ARM64](../../docs/snapshot/goldberry-gradle-plugin.m
 and Linux ARM64 can [target Linux x64](../../docs/snapshot/goldberry-gradle-plugin.md#cross-compile-for-linux-x64).
 Both experimental directions require CE 25i6, a GNU cross compiler,
 target glibc and zlib.
-Linux x64 can also build [Windows x64](../../docs/snapshot/goldberry-gradle-plugin.md#cross-compile-for-windows-x64)
-with `lld-link` and local Microsoft CRT and SDK archives, or
-[macOS ARM64](../../docs/snapshot/goldberry-gradle-plugin.md#cross-compile-for-macos-arm64)
+On Apple Silicon, use Mac CE 25i6, Apple Clang and LLVM LLD for
+[Linux ARM64](../../docs/snapshot/goldberry-gradle-plugin.md#cross-compile-for-linux-arm64-on-apple-silicon),
+[Linux x64 or both](../../docs/snapshot/goldberry-gradle-plugin.md#cross-compile-for-linux-x64-on-apple-silicon).
+Supply the corresponding [Linux sysroots](../linux-cross/README.md)
+through `goldberry.linuxArm64Sysroot` and `goldberry.linuxX64Sysroot`.
+
+Linux x64 and Apple Silicon can build [Windows x64](../../docs/snapshot/goldberry-gradle-plugin.md#cross-compile-for-windows-x64)
+with `lld-link` and local Microsoft CRT and SDK archives. On a Mac,
+install Apple Command Line Tools for the Windows link check.
+Linux x64 can also build [macOS ARM64](../../docs/snapshot/goldberry-gradle-plugin.md#cross-compile-for-macos-arm64)
 with Python 3.10+ and `ld64.lld`. These CE 25i6 experiments use
 embedded linkage.
 

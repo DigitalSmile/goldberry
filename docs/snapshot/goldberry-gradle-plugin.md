@@ -310,10 +310,13 @@ the JDK running Gradle. An invalid selection fails without falling back.
 
 The check runs the host's Java tools. For a native target or the other
 Linux architecture on Linux, it links a small C program and inspects
-the executable header. Linux x64 targeting macOS ARM64 checks the
+the executable header. Apple Silicon targeting Linux checks the headers,
+link inputs and resulting ELF for each requested architecture.
+Linux x64 targeting macOS ARM64 checks the
 Darwin options of `ld64.lld` and the Python version. For Windows x64
-from Linux x64 it checks `cp`, `lld-link` and the two Microsoft archives
-described below. No foreign executable runs.
+from Linux x64 or Apple Silicon it checks `cp`, `lld-link` and the
+[two Microsoft archives](#cross-compile-for-windows-x64). The Mac
+also compiles and links a Windows probe. No foreign executable runs.
 
 Copy the SHA-256 of `goldberry-toolchains.zip` from the summary of a
 trusted **Nightly toolchain manifests** run into `CATALOG_SHA256`.
@@ -424,8 +427,23 @@ and [Apple Silicon tools](#cross-compile-for-macos-arm64), then run
 Add `linux-x64` to include a local control. Omit the Windows properties
 when Windows is absent. The command-line list overrides `goldberry.targets`
 in the build script. Repeated IDs select one build. On a Linux ARM64
-host the only cross target is Linux x64. On Apple Silicon the only
-cross target is Linux ARM64.
+host the only cross target is Linux x64. On Apple Silicon, combine
+[Linux ARM64](#cross-compile-for-linux-arm64-on-apple-silicon),
+[Linux x64](#cross-compile-for-linux-x64-on-apple-silicon) and
+[Windows x64](#cross-compile-for-windows-x64) in any order. Supply
+a sysroot for each selected Linux architecture and both Microsoft
+archives if you select Windows.
+
+For all three foreign targets on Apple Silicon, run
+
+```sh
+./gradlew goldberryCrossCompile --max-workers=1 \
+    -Pgoldberry.targets=windows-x64,linux-x64,linux-aarch64 \
+    -Pgoldberry.linuxArm64Sysroot="$ARM64_SYSROOT" \
+    -Pgoldberry.linuxX64Sysroot="$X64_SYSROOT" \
+    -Pgoldberry.windowsCrt="$CRT" -Pgoldberry.windowsSdk="$SDK" \
+    -Pgoldberry.crossCatalogSha256="$CATALOG_SHA256"
+```
 
 The plugin checks the selected tools and prepares one catalog snapshot.
 All targets share the woven application and its resources. Each compiler
@@ -499,6 +517,39 @@ private copy of the Mac JDK. Transfer the entire
 `build/goldberry/cross/linux-aarch64/distribution/` to Linux ARM64
 for testing. The adjacent `result.json` describes the linked file.
 
+### Cross-compile for Linux x64 on Apple Silicon
+
+Set `GRAALVM_HOME` to the Mac GraalVM CE 25.6.5.1 JDK. Install Apple
+Command Line Tools and put LLVM's `ld.lld` and `llvm-readelf` on `PATH`.
+Use embedded linkage without application-supplied `nativeLibraries`.
+Set `X64_SYSROOT` to a Linux x86-64 sysroot with glibc, GCC startup
+objects, zlib headers and shared libraries. The plugin resolves relative
+paths from the application project.
+
+```sh
+./gradlew goldberryCrossCheck -Pgoldberry.targets=linux-x64 \
+    -Pgoldberry.linuxX64Sysroot="$X64_SYSROOT"
+./gradlew goldberryCrossCompile -Pgoldberry.targets=linux-x64 \
+    -Pgoldberry.linuxX64Sysroot="$X64_SYSROOT" \
+    -Pgoldberry.crossCatalogSha256="$CATALOG_SHA256"
+```
+
+The Mac compiler uses the Linux x64 JDK as data and selects the System V
+x86-64 calling convention. Check `build/goldberry/cross/linux-x64/result.json`
+for the loader, shared libraries and executable digest. Move the adjacent
+`distribution/` directory to Linux x64 for testing.
+
+To build both Linux executables, supply a sysroot for each architecture.
+Gradle checks both before compiling the application. Preparing the JDKs
+alone with `goldberryCrossPrepare` requires neither sysroot.
+
+```sh
+./gradlew goldberryCrossCompile -Pgoldberry.targets=linux-x64,linux-aarch64 \
+    -Pgoldberry.linuxX64Sysroot="$X64_SYSROOT" \
+    -Pgoldberry.linuxArm64Sysroot="$ARM64_SYSROOT" \
+    -Pgoldberry.crossCatalogSha256="$CATALOG_SHA256"
+```
+
 ### Cross-compile for Linux ARM64
 
 On Linux x64, use GraalVM Community Edition 25.6.5.1 (25i6), a GNU
@@ -551,10 +602,12 @@ approval for the opposite direction cannot authorize this route.
 
 ### Cross-compile for Windows x64
 
-On Linux x64, select an installed GraalVM CE 25.6.5.1 (25i6) with
-`GRAALVM_HOME`. Use embedded linkage without application-supplied
-`nativeLibraries`. Put `cp` and LLVM's `lld-link` on `PATH` and use a
-case-sensitive build directory. LLVM 21.1.8 was tested.
+On Linux x64 or Apple Silicon, set `GRAALVM_HOME` to the host's
+GraalVM CE 25.6.5.1 (25i6) JDK. Use embedded linkage without
+application-supplied `nativeLibraries`. Put `cp` and LLVM's `lld-link`
+on `PATH`. On macOS, install Apple Command Line Tools for `xcrun`
+and Clang. A case-insensitive APFS build directory works. LLVM 21.1.8
+was tested.
 
 Set `CRT` and `SDK` to the downloaded [Visual Studio 2022 x64 CRT VSIX](https://download.visualstudio.microsoft.com/download/pr/67cf767c-5e71-47c2-a54a-cd5631e28942/9135b03c0df53c7a0aa9bef7230a1c2ff4263a0ee7baa7e419d034f484f6bb56/Microsoft.VC.14.44.17.14.CRT.x64.Store.base.vsix)
 and [Windows SDK x64 NuGet package 10.0.26100.9457](https://api.nuget.org/v3-flatcontainer/microsoft.windows.sdk.cpp.x64/10.0.26100.9457/microsoft.windows.sdk.cpp.x64.10.0.26100.9457.nupkg).
@@ -568,16 +621,22 @@ into its private build directory. Keep these archives local.
 ```
 
 To check just the tools and libraries, replace `goldberryCrossCompile`
-with `goldberryCrossCheck`. The build uses the Windows JDK as data, checks
-the COFF object, links on Linux and inspects the PE executable. Applications
-requiring additional native imports can fail these checks. Move
+with `goldberryCrossCheck`. On Apple Silicon, Clang produces a small
+x86-64 COFF object and LLD links it against the Microsoft imports.
+`goldberryCrossPrepare` can fetch the Windows JDK without these tools
+or archives.
+
+The build uses the Windows JDK as data, checks the application's COFF
+object, links on the host and inspects the PE executable. Applications
+requiring additional native imports can fail these checks. A signed
+catalog must authorize the selected host and target together. Move
 `build/goldberry/cross/windows-x64/distribution/` to a Windows x64
 machine with the x64 Visual C++ runtime. Run the application's `.exe`
 there. The executable has no Authenticode signature.
 
 ### Cross-compile for macOS ARM64
 
-Use the same Linux x64 host, GraalVM CE 25i6 and embedded linkage
+Use a Linux x64 host, GraalVM CE 25i6 and the same embedded linkage
 restrictions. Put Python 3.10 or newer (`python3`) and LLVM's
 `ld64.lld` on `PATH`. This route uses the matching Apple Silicon JDK
 and its measured ABI. No Apple SDK is required on Linux.

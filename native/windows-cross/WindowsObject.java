@@ -33,13 +33,24 @@ record WindowsObject(int sections, int textBytes, int symbols, int undefined, in
         for (var name : names) {
             if (name.startsWith("Java_")) require(exports.contains(name), "Unknown Windows JNI symbol " + name);
             require(!name.startsWith("LinuxFileSystem") && !name.startsWith("UnixFileSystem")
-                    && !name.startsWith("NativePRNG") && !name.startsWith("EPoll") && !name.startsWith("SysVx64Linker"),
-                    "Linux provider in Windows object " + name);
+                    && !name.startsWith("NativePRNG") && !name.startsWith("EPoll") && !name.startsWith("SysVx64Linker")
+                    && !name.startsWith("MacOSXFileSystem") && !name.startsWith("KQueue")
+                    && !name.startsWith("MacOsAArch64Linker"), "Host provider in Windows object " + name);
         }
-        for (var prefix : List.of("WindowsFileSystemProvider_", "Windowsx64Linker_", "WEPollPoller_",
-                "Java_java_io_WinNTFileSystem_", "Java_java_lang_ProcessEnvironment_environmentBlock",
+        for (var prefix : List.of("WindowsFileSystemProvider_", "Windowsx64Linker_", "Java_java_io_WinNTFileSystem_",
                 "Java_sun_security_provider_NativeSeedGenerator_nativeGenerateSeed")) {
             require(names.stream().anyMatch(name -> name.startsWith(prefix)), "Missing Windows symbol " + prefix);
+        }
+        // Native Image can eliminate the entire poller or process environment from a small application.
+        // The two reference programs deliberately exercise both, so require them even if all traces disappear.
+        var reference = object.equals("probe.obj") || object.equals("counter.obj");
+        if (reference || names.stream().anyMatch(name -> name.startsWith("Poller_") || name.startsWith("Poller$")
+                || name.startsWith("DefaultPollerProvider_"))) {
+            require(names.stream().anyMatch(name -> name.startsWith("WEPollPoller_")), "Missing Windows symbol WEPollPoller_");
+        }
+        if (reference || names.stream().anyMatch(name -> name.startsWith("ProcessEnvironment_")
+                || name.startsWith("ProcessEnvironment$"))) {
+            require(names.contains("Java_java_lang_ProcessEnvironment_environmentBlock"), "Missing Windows environmentBlock");
         }
         for (var symbol : List.of("WSAGetLastError", "JNI_OnLoad_sunmscapi", "Java_sun_security_mscapi_PRNG_getContext",
                 "Java_sun_security_mscapi_PRNG_generateSeed", "Java_sun_security_mscapi_PRNG_releaseContext")) {

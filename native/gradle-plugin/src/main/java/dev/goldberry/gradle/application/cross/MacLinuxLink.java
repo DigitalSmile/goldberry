@@ -8,18 +8,18 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/// Selects the Linux ARM64 C toolchain and Native Image overrides for an Apple Silicon host.
-final class MacLinuxLink {
-    private static final String SETUP = "Install Apple Command Line Tools, put ld.lld and llvm-readelf on PATH, "
-            + "and set -Pgoldberry.linuxArm64Sysroot=<directory> to an ARM64 Linux sysroot with glibc, "
-            + "GCC startup objects and zlib development files.";
+/// Uses the same Linux target for the C probe and Native Image on Apple Silicon.
+record MacLinuxLink(LinuxTarget profile) {
+    private String setup() {
+        return "Install Apple Command Line Tools, put ld.lld and llvm-readelf on PATH, and set -P"
+                + profile.sysrootProperty() + "=<directory> to the " + profile.triple
+                + " sysroot with glibc, GCC startup objects and zlib development files.";
+    }
 
-    private MacLinuxLink() {}
-
-    static void configure(HostChecks tools, Path jdk, Path target, Path sysroot, List<String> args)
+    void configure(HostChecks tools, Path jdk, Path target, Path sysroot, List<String> args)
             throws IOException, InterruptedException {
         var work = tools.work();
-        if (sysroot == null) throw new IOException(SETUP);
+        if (sysroot == null) throw new IOException(setup());
         var compiler = Path.of(tools.run("xcrun", "--find", "clang").strip());
         options(args, work, compiler, sysroot.toRealPath());
         LinuxCross.copySources(work, "MacLinuxBuilder.java", "MacLinuxProviders.java",
@@ -28,27 +28,27 @@ final class MacLinuxLink {
         var javac = jdk.resolve("bin/javac").toString();
         tools.run(javac, "-d", "builder", "UnixBuilder.java", "MacLinuxBuilder.java");
         tools.run(jdk.resolve("bin/java").toString(), "-cp", "builder", "dev.goldberry.prototype.MacLinuxBuilder",
-                "patch", target.resolve("jmods").toString());
+                "patch", target.resolve("jmods").toString(), profile.id);
         tools.run(javac, "--patch-module", "java.base=mac-linux", "-d", "patch/java.base",
                 "mac-linux/DefaultFileSystemProvider.java", "mac-linux/DefaultSelectorProvider.java",
                 "mac-linux/FileDispatcherImpl.java");
         tools.run(javac, "--add-modules", "org.graalvm.nativeimage", "-d", "substitutions",
-                "LinuxProviders.java", "MacLinuxProviders.java");
+                profile.providers, "MacLinuxProviders.java");
     }
 
-    static void options(List<String> args, Path work, Path compiler, Path sysroot) throws IOException {
+    void options(List<String> args, Path work, Path compiler, Path sysroot) throws IOException {
         for (var arg : args) {
             if (arg.startsWith("--native-compiler-options") || arg.startsWith("-H:CCompilerOption")
                     || arg.startsWith("-H:NativeLinkerOption")) {
                 throw new IOException("The Mac to Linux adapter selects the sysroot and linker");
             }
         }
-        LinuxCross.options(LinuxTarget.ARM64, args, work, compiler);
+        LinuxCross.options(profile, args, work, compiler);
         // The Darwin driver omits the glibc subdirectory containing the target's replacement libjvm.
         args.addAll(0, List.of("-J-Dsvm.targetName=Linux",
-                "--native-compiler-options=--target=aarch64-linux-gnu", "--native-compiler-options=--sysroot=" + sysroot,
+                "--native-compiler-options=--target=" + profile.triple, "--native-compiler-options=--sysroot=" + sysroot,
                 "-H:+UnlockExperimentalVMOptions",
-                "-H:CLibraryPath=" + work.resolve("host/lib/svm/clibraries/linux-aarch64/glibc"),
+                "-H:CLibraryPath=" + work.resolve("host/lib/svm/clibraries/linux-" + profile.arch + "/glibc"),
                 "-H:NativeLinkerOption=-fuse-ld=lld", "-H:NativeLinkerOption=-Wl,-z,max-page-size=65536",
                 "-H:-UnlockExperimentalVMOptions",
                 "-J--patch-module=org.graalvm.nativeimage.objectfile=" + work.resolve("patch/objectfile"),
@@ -59,10 +59,10 @@ final class MacLinuxLink {
                         + "sun.nio.ch.SocketOptionRegistry$LazyInitialization,sun.nio.fs.LinuxNativeDispatcher,sun.nio.ch.EPoll"));
     }
 
-    static void check(HostChecks tools, Path sysroot) throws IOException, InterruptedException {
+    void check(HostChecks tools, Path sysroot) throws IOException, InterruptedException {
         if (sysroot == null || !Files.isDirectory(sysroot)) {
-            throw new IOException((sysroot == null ? "Missing Linux ARM64 sysroot" : "Invalid sysroot " + sysroot)
-                    + ". " + SETUP);
+            throw new IOException((sysroot == null ? "Missing " + profile.id + " sysroot" : "Invalid sysroot " + sysroot)
+                    + ". " + setup());
         }
         try {
             var root = sysroot.toRealPath();
@@ -81,17 +81,16 @@ final class MacLinuxLink {
                     "probe.o", "-lz", "-o", "probe");
             checkTrace(root, trace);
             var image = tools.work().resolve("probe");
-            var target = LinuxTarget.ARM64.id;
-            CrossCompile.checkImage(target, image);
-            checkLibraries(LinuxElf.inspect(target, image, tools.work(), "llvm-readelf"));
+            CrossCompile.checkImage(profile.id, image);
+            checkLibraries(LinuxElf.inspect(profile.id, image, tools.work(), "llvm-readelf"));
         } catch (IOException failure) {
-            throw new IOException(failure.getMessage() + ". " + SETUP, failure);
+            throw new IOException(failure.getMessage() + ". " + setup(), failure);
         }
     }
 
-    private static String clang(HostChecks tools, String compiler, Path root, String... args)
+    private String clang(HostChecks tools, String compiler, Path root, String... args)
             throws IOException, InterruptedException {
-        var command = new ArrayList<>(List.of(compiler, "--target=aarch64-linux-gnu", "--sysroot=" + root));
+        var command = new ArrayList<>(List.of(compiler, "--target=" + profile.triple, "--sysroot=" + root));
         command.addAll(List.of(args));
         var process = new ProcessBuilder(command).directory(tools.work().toFile());
         clearHostPaths(process.environment());
@@ -137,7 +136,7 @@ final class MacLinuxLink {
 
     static void checkLibraries(Map<String, Object> requirements) throws IOException {
         if (!(requirements.get("needed") instanceof List<?> libraries) || !libraries.contains("libz.so.1")) {
-            throw new IOException("Expected the Linux ARM64 probe to require libz.so.1");
+            throw new IOException("Expected the Linux probe to require libz.so.1");
         }
     }
 }

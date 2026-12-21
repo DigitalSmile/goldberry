@@ -110,9 +110,9 @@ public abstract class NativeCompile extends DefaultTask implements ReportingTask
     @PathSensitive(PathSensitivity.NONE)
     public abstract RegularFileProperty getCrossAbi();
 
-    /// The Linux ARM64 C toolchain checked on each Mac cross-build.
+    /// The target's Linux C toolchain checked on each Mac cross-build.
     @Internal
-    public abstract DirectoryProperty getLinuxArm64Sysroot();
+    public abstract DirectoryProperty getLinuxSysroot();
 
     @Optional @InputFile @PathSensitive(PathSensitivity.NONE)
     public abstract RegularFileProperty getWindowsCrt();
@@ -219,7 +219,7 @@ public abstract class NativeCompile extends DefaultTask implements ReportingTask
         var compiler = cross ? LinuxCross.configure(getGraalvmHome().get().getAsFile().toPath(), getTarget().get(),
                 getCrossAbi().get().getAsFile().toPath().getParent(),
                 getTemporaryDir().toPath().resolve(getTarget().get()), getWorkingDirectory().get().getAsFile(), args,
-                getLinuxArm64Sysroot().getAsFile().map(File::toPath).getOrNull())
+                getLinuxSysroot().getAsFile().map(File::toPath).getOrNull())
                 : tool.executable();
         var stdout = new NativeImageOutput(progress);
         var stderr = new NativeImageOutput(progress);
