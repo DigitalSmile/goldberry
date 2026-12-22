@@ -7,7 +7,7 @@ import tempfile
 import unittest
 
 from build import HERE, MAIN, require_arm64
-from emit import DARWIN, emit
+from emit import DARWIN, LINUX, emit
 
 
 class CounterKitTest(unittest.TestCase):
@@ -44,6 +44,15 @@ class CounterKitTest(unittest.TestCase):
         require_arm64(data, 1)
         self.assertIn(b"_run_main\x00", data)
 
+    def test_control_launcher_matches_the_linux_builder_cpu(self):
+        for arch, machine in (("x86_64", 62), ("aarch64", 183)):
+            with self.subTest(arch=arch):
+                obj = self.kit / f"launcher-{arch}.o"
+                emit(LINUX[arch], obj)
+                data = obj.read_bytes()
+                self.assertEqual(b"\x7fELF\x02\x01", data[:6])
+                self.assertEqual((1, machine), struct.unpack_from("<HH", data, 16))
+
     def test_jvm_launch_preserves_paths_and_arguments(self):
         self.tool("java", """printf '%s\\n' "$@" """)
         exe = shutil.copy2(HERE / "Counter", self.contents / "MacOS")
@@ -67,19 +76,21 @@ class CounterKitTest(unittest.TestCase):
         self.assertFalse(list(self.kit.glob(".native.*")))
 
     def test_lts_compiler_stops_before_image_analysis(self):
-        self.tool("uname", 'echo "Linux x86_64"')
         self.tool("native-image", 'test "$1" = --version || exit 99; echo "native-image 25.0.2"')
         self.tool("javap", 'echo "// String linkToStatic"')
         builder = self.bin.parent / "lib/svm/builder/svm.jar"
         builder.parent.mkdir(parents=True)
         builder.touch()
         script = shutil.copy2(HERE / "native-build.sh", self.kit)
-        result = subprocess.run([script, "--linux-control"], env=self.env,
-                                capture_output=True, text=True)
-        self.assertEqual(1, result.returncode)
-        self.assertIn("linkToNative", result.stderr)
-        self.assertIn("GRAALVM_HOME", result.stderr)
-        self.assertFalse(list(self.kit.glob(".native.*")))
+        for arch in LINUX:
+            with self.subTest(arch=arch):
+                self.tool("uname", f'echo "Linux {arch}"')
+                result = subprocess.run([script, "--linux-control"], env=self.env,
+                                        capture_output=True, text=True)
+                self.assertEqual(1, result.returncode)
+                self.assertIn("linkToNative", result.stderr)
+                self.assertIn("GRAALVM_HOME", result.stderr)
+                self.assertFalse(list(self.kit.glob(".native.*")))
 
     def test_mac_build_uses_installed_compiler_with_or_without_ci_flag(self):
         self.tool("uname", 'echo "Darwin arm64"')

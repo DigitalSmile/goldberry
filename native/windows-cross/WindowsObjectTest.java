@@ -73,7 +73,7 @@ final class WindowsObjectTest {
         rejectProviders(minimal, jni, "application.obj", "environmentBlock");
         for (var host : Set.of("NativePRNG$RandomIO_init", "LinuxFileSystemProvider_open", "EPollPoller_poll",
                 "SysVx64Linker_arrangeDowncall", "MacOSXFileSystemProvider_open", "KQueuePoller_poll",
-                "MacOsAArch64Linker_arrangeDowncall")) {
+                "MacOsAArch64Linker_arrangeDowncall", "LinuxAArch64Linker_arrangeDowncall")) {
             names.add(host);
             rejectProviders(names, jni, "Host provider");
             names.remove(host);

@@ -1,4 +1,4 @@
-"""Inspect the Counter's analysis results, initial heap and arm64 code on Linux."""
+"""Inspect the application's analysis results, initial heap and arm64 code before linking."""
 
 from bisect import bisect_right
 import csv
@@ -17,8 +17,10 @@ REQUIRED_METHODS = {
 }
 # Only platform implementations in the JDK. An app may legitimately have
 # its own Linux-named classes, constants and resources in a portable JAR.
-HOST_PREFIXES = ("sun.nio.fs.Linux", "sun.nio.ch.EPoll", "sun.nio.ch.Linux",
-                 "jdk.net.Linux", "jdk.internal.foreign.abi.x64.")
+HOST_PREFIXES = ("sun.nio.fs.Linux", "sun.nio.ch.EPoll", "sun.nio.ch.Linux", "jdk.net.Linux",
+                 "sun.nio.fs.Windows", "sun.nio.ch.Windows", "sun.nio.ch.WEPoll", "jdk.net.Windows",
+                 "java.io.WinNTFileSystem", "sun.security.mscapi.", "jdk.internal.foreign.abi.x64.",
+                 "jdk.internal.foreign.abi.aarch64.linux.")
 
 
 def inspect_analysis(reports):

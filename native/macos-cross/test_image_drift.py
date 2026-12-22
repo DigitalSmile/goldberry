@@ -81,8 +81,13 @@ class RuntimeAnalysisTest(unittest.TestCase):
     def test_host_method_or_heap_instance_blocks_even_with_all_target_methods(self):
         for path, before, after, message in (
                 (self.methods, "com.example.LinuxExample", "sun.nio.ch.EPollPoller", "Host method"),
+                (self.methods, "com.example.LinuxExample", "jdk.internal.foreign.abi.aarch64.linux.LinuxAArch64Linker", "Host method"),
+                (self.methods, "com.example.LinuxExample", "sun.nio.ch.WEPollPoller", "Host method"),
+                (self.methods, "com.example.LinuxExample", "sun.security.mscapi.SunMSCAPI", "Host method"),
                 (self.heap, "=== Other", "1 8 0% 0% sun.nio.fs.LinuxFileSystemProvider\n=== Other", "Host type"),
+                (self.heap, "=== Other", "1 8 0% 0% sun.nio.fs.WindowsFileSystemProvider\n=== Other", "Host type"),
                 (self.heap, "aarch64.macos.MacOsAArch64Linker", "x64.sysv.SysVx64Linker", "Host type"),
+                (self.heap, "=== Other", "1 8 0% 0% jdk.internal.foreign.abi.aarch64.linux.LinuxAArch64Linker\n=== Other", "Host type"),
                 (self.methods, "KQueuePoller", "OtherPoller", "Missing target method"),
                 (self.heap, "MacOsAArch64Linker", "OtherLinker", "FFM linker")):
             original = path.read_text()

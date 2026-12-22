@@ -1,6 +1,6 @@
 from hashlib import sha256
 from io import BytesIO
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 import shutil
 import subprocess
 import tarfile
@@ -11,7 +11,7 @@ from zipfile import ZipFile
 
 import cross
 import gradle_build
-from compatibility import INPUTS, compare_queries, identity, pair, query_manifest, target_manifest
+from compatibility import INPUTS, compare_queries, darwin_source, identity, linux_host_arch, pair, query_manifest, target_manifest
 
 
 class AbiImportTest(unittest.TestCase):
@@ -103,6 +103,18 @@ class AbiImportTest(unittest.TestCase):
         self.assertEqual(baseline, fingerprint("second location", b", x);"))
         self.assertNotEqual(baseline, fingerprint("third", b", y);"))
 
+    def test_windows_c_query_normalizes_only_private_jdk_includes_and_newlines(self):
+        home = PureWindowsPath(r"C:\Build dir\jdk")
+        code = (b'#include "C:\\Build dir\\jdk\\include\\jni.h"\r\n'
+                b'#include "C:/Build dir/jdk/lib/svm/include.h"\r\n'
+                b'#include "C:\\Build dir\\jdk-copy\\include\\jni.h"\r\n'
+                b'printf("x=%lu\\n", x / y);\r\n')
+        expected = (b'#include "$JAVA_HOME/include/jni.h"\n'
+                    b'#include "$JAVA_HOME/lib/svm/include.h"\n'
+                    b'#include "C:\\Build dir\\jdk-copy\\include\\jni.h"\n'
+                    b'printf("x=%lu\\n", x / y);\n')
+        self.assertEqual(expected, darwin_source(code, [home], windows=True))
+
     def test_export_detects_changed_expression_even_when_rows_match(self):
         archive = self.archive(self.files)
         measured = self.work / "measured"
@@ -171,6 +183,36 @@ def release(system="Darwin", arch="aarch64", version="25.8.1", revision="a123456
 
 
 class PairTest(unittest.TestCase):
+    def test_gradle_checks_the_installed_jdk_against_the_running_host(self):
+        with (tempfile.TemporaryDirectory() as tmp, patch.object(gradle_build, "os") as host_os,
+              patch.object(gradle_build, "measured_inputs", return_value={}),
+              patch.object(gradle_build, "stage_compiler", return_value=(Path(tmp), {"blockers": []})) as stage,
+              patch.object(gradle_build, "run_builder") as run):
+            home = Path(tmp)
+            hosts = (("Linux", "aarch64"), ("Linux", "x86_64"), ("Windows", "x86_64"))
+            for system, arch in hosts:
+                with (self.subTest(system=system, arch=arch), patch("platform.system", return_value=system),
+                      patch("platform.machine", return_value=arch)):
+                    host_os.name = "nt" if system == "Windows" else "posix"
+                    (home / "release").write_text(release(system, arch))
+                    gradle_build.build("target.tar.gz", home, "abi.zip", home, ["-cp", "counter.jar"])
+                    self.assertEqual(arch, stage.call_args.args[1]["arch"])
+                    self.assertEqual(system, stage.call_args.args[1]["os"])
+                    self.assertEqual(system == "Windows", run.call_args.kwargs["windows"])
+                    self.assertEqual(["-cp", "counter.jar"], run.call_args.kwargs["application"])
+                    for other in (release(), release(system, "aarch64" if arch == "x86_64" else "x86_64")):
+                        (home / "release").write_text(other)
+                        with self.assertRaisesRegex(ValueError, system + " " + arch):
+                            gradle_build.build("target.tar.gz", home, "abi.zip", home, [])
+            self.assertEqual(len(hosts), stage.call_count)
+            self.assertEqual(len(hosts), run.call_count)
+
+    def test_standalone_tools_require_a_supported_linux_host(self):
+        for system, cpu in (("Linux", "riscv64"), ("Darwin", "aarch64"), ("Windows", "x86_64")):
+            with self.subTest(system=system, cpu=cpu), patch("platform.system", return_value=system), \
+                    patch("platform.machine", return_value=cpu), self.assertRaisesRegex(ValueError, "Linux x64 or ARM64"):
+                linux_host_arch()
+
     def test_labels_can_change_but_source_mismatch_is_reported(self):
         host = identity(release("Linux", "x86_64", "25.7.1"), "Linux", "x86_64")
         target = identity(release(), "Darwin", "aarch64")
@@ -225,6 +267,39 @@ class TargetTest(unittest.TestCase):
             cross.stage_target(self.archive, self.work, self.jdk)
         self.assertFalse(self.jdk.exists())
 
+    def test_windows_additional_inputs_still_require_the_pinned_mac_archive(self):
+        self.archive.write_bytes(b"wrong release")
+        with self.assertRaisesRegex(ValueError, "SHA-256"):
+            cross.stage_target(self.archive, self.work, self.jdk, {}, windows=True)
+        self.assertFalse((self.work / "target").exists())
+
+    def test_windows_uses_the_private_image_driver_with_a_utf8_argument_file(self):
+        argfile = self.work / "image args.txt"
+        module_path = "C:\\Work tree\\π\\example.jar;" * 2_000
+        args = ["-J-Dsvm.targetName=Mac OS X", "--module-path", module_path, '-Dquoted="a b"']
+        cmd = cross.native_command(self.jdk, argfile, args, windows=True)
+        self.assertEqual([self.jdk / "lib/svm/bin/native-image.exe", "@" + str(argfile)], cmd)
+        self.assertEqual(['"-J-Dsvm.targetName=Mac OS X"', '"--module-path"',
+                          '"' + module_path.replace("\\", "\\\\") + '"', '"-Dquoted=\\"a b\\""'],
+                         argfile.read_text(encoding="utf-8").splitlines())
+        self.assertEqual([self.jdk / "bin/native-image", *args],
+                         cross.native_command(self.jdk, argfile, args, windows=False))
+        with self.assertRaisesRegex(ValueError, "control characters"):
+            cross.native_command(self.jdk, argfile, ["one\ntwo"], windows=True)
+
+    def test_windows_compiler_uses_only_unix_runtime_patches_and_checks_the_private_jvm(self):
+        commands = []
+        patches, options = cross.windows_builder(lambda *args: commands.append(args), self.work)
+        self.assertEqual({"java.base", "java.prefs", "jdk.net", "jdk.sctp"}, set(patches))
+        self.assertTrue(all(path.parent == self.work / "overrides" for path in patches.values()))
+        self.assertEqual(("dev.goldberry.prototype.WindowsHostBuilder", self.work / "overrides",
+                          self.work / "target/jmods", "macos-aarch64"), commands[1][-4:])
+        self.assertIn("-Xverify:all", commands[2])
+        for module, path in patches.items():
+            self.assertIn(f"--patch-module={module}={path}", commands[2])
+        self.assertIn("--features=dev.goldberry.prototype.unix.UnixFeature", options)
+        self.assertIn(f"-J-Dgoldberry.unix.security={self.work / 'target/conf/security/java.security'}", options)
+
     def test_target_must_match_the_export_before_staging_a_jmod(self):
         with tarfile.open(self.archive, "w:gz") as tar:
             entry = tarfile.TarInfo("graalvm.jdk/Contents/Home/jmods/java.base.jmod")
@@ -255,7 +330,7 @@ class TargetTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Missing Darwin JNI.*EPoll_wait"):
             cross.check_static_jni(names + ["_Java_sun_nio_ch_EPoll_wait"], self.jdk)
 
-    def test_stages_only_missing_darwin_classes_and_target_libraries(self):
+    def stage_fixture(self, *, windows=False):
         modules = {"java.base": "sun/nio/fs/MacOSXNativeDispatcher",
                    "java.prefs": "java/util/prefs/MacOSXPreferences",
                    "jdk.net": "jdk/net/MacOSXSocketOptions"}
@@ -274,12 +349,18 @@ class TargetTest(unittest.TestCase):
             if path.endswith((".a", ".a.symbols")):
                 expected[self.jdk / path] = files[path]
         files["lib/libjava.a"] = b"alternate copy must not shadow the measured archive"
+        if windows:
+            files.update({name: name.encode() for name in cross.WINDOWS_INPUTS})
         with tarfile.open(self.archive, "w:gz") as tar:
             for path, data in files.items():
                 entry = tarfile.TarInfo("graalvm.jdk/Contents/Home/" + path)
                 entry.size = len(data)
                 tar.addfile(entry, BytesIO(data))
         manifest = {name: sha256(files[name]).hexdigest() for name in INPUTS}
+        return files, modules, manifest, expected
+
+    def test_stages_only_missing_darwin_classes_and_target_libraries(self):
+        files, modules, manifest, expected = self.stage_fixture()
         target, actual, digest, differences = cross.stage_target(self.archive, self.work, self.jdk, manifest)
         self.assertEqual(target["graalvm"], "25.8.1")
         self.assertEqual(actual, manifest)
@@ -289,6 +370,22 @@ class TargetTest(unittest.TestCase):
         self.assertEqual({self.work / module / (name + ".class"): name.encode() for module, name in modules.items()},
                          {p: p.read_bytes() for p in self.work.rglob("*.class")})
         self.assertFalse((self.work / "java.desktop.jmod").exists())
+        self.assertFalse((self.jdk / "bin/java").exists())
+
+    def test_windows_requires_security_and_sctp_inputs(self):
+        _, _, manifest, _ = self.stage_fixture()
+        with patch.object(cross, "DIGEST", cross.checksum(self.archive)), self.assertRaisesRegex(
+                ValueError, "Missing target inputs"):
+            cross.stage_target(self.archive, self.work, self.jdk, manifest, windows=True)
+
+    def test_windows_keeps_the_target_modules_as_data_for_its_own_patch_builder(self):
+        files, _, manifest, _ = self.stage_fixture(windows=True)
+        with patch.object(cross, "DIGEST", cross.checksum(self.archive)):
+            _, hashes, _, _ = cross.stage_target(self.archive, self.work, self.jdk, manifest, windows=True)
+        self.assertEqual(INPUTS | cross.WINDOWS_INPUTS, hashes.keys())
+        for path in ("jmods/java.base.jmod", *cross.WINDOWS_INPUTS):
+            self.assertEqual(files[path], (self.work / "target" / path).read_bytes())
+        self.assertFalse(list(self.work.rglob("*.class")))
         self.assertFalse((self.jdk / "bin/java").exists())
 
 

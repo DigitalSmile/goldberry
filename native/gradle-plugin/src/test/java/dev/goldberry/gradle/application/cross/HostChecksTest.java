@@ -52,7 +52,7 @@ class HostChecksTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"linux-x64, Linux, x86_64", "macos-aarch64, Mac OS X, aarch64"})
+    @CsvSource({"linux-x64, Linux, x86_64", "linux-aarch64, Linux, aarch64", "macos-aarch64, Mac OS X, aarch64"})
     void preparingWindowsInputsDoesNotRequireTheLinker(String host, String os, String arch,
             @TempDir Path home) throws Exception {
         Files.writeString(home.resolve("release"), RELEASE.replace("Linux", os).replace("x86_64", arch));
@@ -62,6 +62,25 @@ class HostChecksTest {
         assertTrue(failures.get(1).contains(home.resolve("bin/javac").toString()));
         assertTrue(failures.get(2).contains(home.resolve("bin/native-image").toString()));
         assertTrue(failures.stream().allMatch(message -> message.contains("GRAALVM_HOME")));
+    }
+
+    @Test
+    void linuxArmWindowsPreflightRequiresBothMicrosoftArchives(@TempDir Path home) throws Exception {
+        var failures = HostChecks.check(home, "linux-aarch64", List.of("windows-x64"), false);
+        assertTrue(failures.stream().anyMatch(message -> message.contains("linux-aarch64")
+                && message.contains("goldberry.windowsCrt") && message.contains("goldberry.windowsSdk")));
+    }
+
+    @Test
+    void windowsPreparationNeedsNoLinkersOrSysroots(@TempDir Path home) throws Exception {
+        var targets = List.of("linux-x64", "linux-aarch64", "macos-aarch64");
+        var prepare = HostChecks.check(home, "windows-x64", targets, true);
+        assertEquals(1, prepare.size());
+        assertTrue(prepare.get(0).contains("windows-x64 JDK"));
+        var check = HostChecks.check(home, "windows-x64", targets, false);
+        assertTrue(check.stream().anyMatch(line -> line.contains("native-image.exe")));
+        assertTrue(check.stream().anyMatch(line -> line.contains("goldberry.linuxX64Sysroot")));
+        assertTrue(check.stream().anyMatch(line -> line.contains("goldberry.linuxArm64Sysroot")));
     }
 
     @Test

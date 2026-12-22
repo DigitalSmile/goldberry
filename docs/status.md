@@ -18,6 +18,18 @@ decisions.
 
 ## Current development
 
+- **Linux ARM64 host.** The [matrix](cross-compilation.md#host-and-target-matrix)
+  has adapters for all twelve foreign directions. Linux ARM64 CE produced
+  Windows and Mac objects in QEMU. After linking with Mac LLVM, the
+  [Counters passed](verification.md#linux-arm64-host-and-end-to-end-ci)
+  under Wine and on Apple Silicon. The [manual E2E workflow](../native/cross/e2e/README.md)
+  still needs a hosted run.
+- **Windows x64 host.** The Gradle plugin selects Linux x64, Linux ARM64
+  and macOS ARM64 individually or together. The Windows JVM passed its
+  host checks under Wine with each set of patches. Complete Windows
+  builds and target comparisons remain open.
+  [Setup](snapshot/goldberry-gradle-plugin.md#cross-compile-on-windows-x64) ·
+  [Verification](verification.md#windows-x64-host)
 - **Multi-target builds.** On Linux x64, [one Gradle invocation](snapshot/goldberry-gradle-plugin.md#build-several-targets-together)
   can build all four desktop executables. On Apple Silicon, one
   invocation [built Windows x64 and both Linux Counters](verification.md#apple-silicon-to-windows-x64).

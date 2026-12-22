@@ -35,7 +35,8 @@ record WindowsObject(int sections, int textBytes, int symbols, int undefined, in
             require(!name.startsWith("LinuxFileSystem") && !name.startsWith("UnixFileSystem")
                     && !name.startsWith("NativePRNG") && !name.startsWith("EPoll") && !name.startsWith("SysVx64Linker")
                     && !name.startsWith("MacOSXFileSystem") && !name.startsWith("KQueue")
-                    && !name.startsWith("MacOsAArch64Linker"), "Host provider in Windows object " + name);
+                    && !name.startsWith("MacOsAArch64Linker") && !name.startsWith("LinuxAArch64Linker"),
+                    "Host provider in Windows object " + name);
         }
         for (var prefix : List.of("WindowsFileSystemProvider_", "Windowsx64Linker_", "Java_java_io_WinNTFileSystem_",
                 "Java_sun_security_provider_NativeSeedGenerator_nativeGenerateSeed")) {

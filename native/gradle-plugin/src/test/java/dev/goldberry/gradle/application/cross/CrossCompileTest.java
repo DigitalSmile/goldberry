@@ -43,15 +43,21 @@ class CrossCompileTest {
         assertEquals(List.of(HostTarget.WINDOWS_X64, HostTarget.LINUX_AARCH64, HostTarget.LINUX_X64,
                 HostTarget.MACOS_AARCH64), CrossCompile.selectTargets("linux-x64",
                 List.of("windows-x64", "linux-aarch64", "linux-x64", "macos-aarch64", "windows-x64")));
-        assertEquals(List.of(HostTarget.LINUX_X64), CrossCompile.selectTargets("linux-aarch64", List.of("linux-x64")));
-        for (var target : List.of("linux-aarch64", "windows-x64", "macos-aarch64")) {
-            assertThrows(GradleException.class, () -> CrossCompile.selectTargets("linux-aarch64", List.of("linux-x64", target)));
-        }
+        assertEquals(List.of(HostTarget.LINUX_X64, HostTarget.WINDOWS_X64, HostTarget.MACOS_AARCH64),
+                CrossCompile.selectTargets("linux-aarch64",
+                        List.of("linux-x64", "windows-x64", "macos-aarch64", "windows-x64")));
+        assertThrows(GradleException.class, () -> CrossCompile.selectTargets("linux-aarch64",
+                List.of("linux-x64", "linux-aarch64")));
         assertEquals(List.of(HostTarget.LINUX_X64, HostTarget.LINUX_AARCH64, HostTarget.WINDOWS_X64),
                 CrossCompile.selectTargets("macos-aarch64",
                         List.of("linux-x64", "linux-aarch64", "windows-x64", "linux-x64")));
         assertThrows(GradleException.class, () -> CrossCompile.selectTargets("macos-aarch64",
                 List.of("windows-x64", "macos-aarch64")));
+        assertEquals(List.of(HostTarget.LINUX_X64, HostTarget.LINUX_AARCH64, HostTarget.MACOS_AARCH64),
+                CrossCompile.selectTargets("windows-x64",
+                        List.of("linux-x64", "linux-aarch64", "macos-aarch64", "linux-x64")));
+        assertThrows(GradleException.class, () -> CrossCompile.selectTargets("windows-x64",
+                List.of("linux-x64", "windows-x64")));
         assertThrows(GradleException.class, () -> CrossCompile.selectTargets("linux-x64", List.of()));
         assertThrows(GradleException.class, () -> CrossCompile.selectTargets("linux-x64", List.of("linux-x64", "other")));
     }
@@ -139,6 +145,25 @@ class CrossCompileTest {
         checkTargetClassifiers("macos-aarch64", "windows-x64");
     }
 
+    @ParameterizedTest
+    @CsvSource({"Windows 11, amd64, windows-x64, linux-x64",
+            "Windows 11, amd64, windows-x64, linux-aarch64",
+            "Windows 11, amd64, windows-x64, macos-aarch64",
+            "Linux, aarch64, linux-aarch64, windows-x64",
+            "Linux, aarch64, linux-aarch64, macos-aarch64"})
+    @ResourceLock(Resources.SYSTEM_PROPERTIES)
+    void crossCompilerUsesTargetExecutableNamesAndClassifiers(String system, String architecture,
+            String host, String target) throws IOException {
+        var os = System.setProperty("os.name", system);
+        var cpu = System.setProperty("os.arch", architecture);
+        try {
+            checkTargetClassifiers(host, target);
+        } finally {
+            System.setProperty("os.name", os);
+            System.setProperty("os.arch", cpu);
+        }
+    }
+
     private void checkTargetClassifiers(String host, String target) throws IOException {
         var project = ProjectBuilder.builder().withProjectDir(root.toFile()).build();
         project.getPluginManager().apply("application");
@@ -159,7 +184,7 @@ class CrossCompileTest {
         var metadata = tasks.named("goldberryCrossResourceMetadata" + suffix, NativeResourceMetadata.class).get();
         assertEquals(target, image.getTarget().get());
         assertTrue(image.getCrossAbi().isPresent());
-        assertFalse(image.getWindows().get());
+        assertEquals(host.equals("windows-x64"), image.getWindows().get());
         var file = image.getExecutable().get().getAsFile();
         assertEquals(target.equals("windows-x64"), file.getName().endsWith(".exe"));
         var stage = tasks.named("goldberryCrossCompile" + suffix, CrossCompile.class).get();
@@ -176,6 +201,7 @@ class CrossCompileTest {
         }
         var nativeImage = tasks.named("nativeCompile", NativeCompile.class).get();
         assertEquals(host, nativeImage.getTarget().get());
+        assertEquals(host.equals("windows-x64"), nativeImage.getExecutable().get().getAsFile().getName().endsWith(".exe"));
         assertFalse(nativeImage.getCrossAbi().isPresent());
         assertEquals(Set.of(local), nativeImage.getNativeClassifiers().getFiles());
     }

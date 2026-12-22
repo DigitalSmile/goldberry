@@ -1,5 +1,6 @@
 package dev.goldberry.prototype;
 
+import java.io.IOException;
 import java.lang.classfile.ClassFile;
 import java.lang.classfile.ClassTransform;
 import java.lang.classfile.Instruction;
@@ -9,9 +10,11 @@ import java.lang.classfile.instruction.InvokeInstruction;
 import java.lang.constant.ClassDesc;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.zip.ZipFile;
 
 /// Exercises both branches with a synthetic target, including a handler
 /// and an overload whose body must stay unchanged.
@@ -68,6 +71,7 @@ final class DarwinBuilderTest {
         var arm = UnixBuilder.withTargetConstants(host, target, new ArrayList<>(),
                 ClassDesc.of("jdk.internal.util.Architecture"), "isAARCH64");
         checkBranches(arm, "jdk/internal/util/Architecture", "isAARCH64");
+        checkWindowsCopies();
         if (args.length > 0) {
             for (var abi : List.of("LinuxAArch64", "MacOsAArch64")) {
                 var out = Path.of(args[0]);
@@ -81,6 +85,33 @@ final class DarwinBuilderTest {
                     throw new AssertionError("Missing ABI constructor for " + abi);
                 }
             }
+        }
+    }
+
+    // A class absent on Windows must match the corresponding entry in the target JMOD.
+    private static void checkWindowsCopies() throws IOException {
+        var patch = Files.createTempDirectory("Darwin classes ");
+        var name = "java/lang/Object";
+        var path = patch.resolve(name + ".class");
+        try (var jmod = new ZipFile(Path.of(System.getProperty("java.home"), "jmods/java.base.jmod").toFile())) {
+            Files.createDirectories(path.getParent());
+            try (var source = jmod.getInputStream(jmod.getEntry("classes/" + name + ".class"))) {
+                Files.copy(source, path);
+            }
+            var verified = DarwinRuntimeAudit.verifyCopies(jmod, patch, List.of(name));
+            if (!verified.contains(name + ".<init>()V")) throw new AssertionError("Missing verified constructor");
+            Files.writeString(path, "wrong bytecode");
+            try {
+                DarwinRuntimeAudit.verifyCopies(jmod, patch, List.of(name));
+                throw new AssertionError("Accepted a changed target class");
+            } catch (IOException failure) {
+                if (!failure.getMessage().contains("differs from Darwin JMOD")) throw failure;
+            }
+        } finally {
+            Files.deleteIfExists(path);
+            Files.deleteIfExists(path.getParent());
+            Files.deleteIfExists(path.getParent().getParent());
+            Files.delete(patch);
         }
     }
 

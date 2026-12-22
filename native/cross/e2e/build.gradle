@@ -1,0 +1,59 @@
+import java.security.DigestInputStream
+import java.security.MessageDigest
+
+// Exercise the adapter built from this checkout, including its bundled builder sources.
+buildscript {
+    def versions = new Properties()
+    file('../../../gradle.properties').withInputStream { versions.load(it) }
+    dependencies {
+        classpath files("../../gradle-plugin/build/libs/gradle-plugin-${versions.goldberryVersion}-SNAPSHOT.jar")
+    }
+}
+
+apply plugin: 'application'
+apply plugin: 'dev.goldberry.application'
+
+dependencies {
+    implementation 'dev.goldberry:goldberry'
+    testImplementation platform('org.junit:junit-bom:6.1.3')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+// Keep the model, module, KDL and CSS identical to the standalone plugin fixture.
+def counter = '../../gradle-plugin/src/test/fixtures/counter/src/main'
+sourceSets.main.java.srcDir("${counter}/java")
+sourceSets.main.resources.srcDir("${counter}/resources")
+
+application {
+    mainModule = 'com.example.hello'
+    mainClass = 'com.example.hello.CounterSmoke'
+}
+
+goldberry {
+    nativeImageArgs = ['-Ob', '-J-Xmx5g', '--parallelism=3']
+}
+
+tasks.named('test', Test) {
+    useJUnitPlatform()
+}
+
+// A snapshot can change between the two jobs. Compare the resolved JARs before
+// treating a native and a cross-built Counter as the same application.
+tasks.register('e2eInputs') {
+    def jars = files(configurations.runtimeClasspath, configurations.goldberryDistributionNatives,
+            configurations.goldberryWeaver)
+    def manifest = layout.buildDirectory.file('e2e-inputs.sha256')
+    inputs.files(jars)
+    outputs.file(manifest)
+    doLast {
+        def rows = jars.files.collect { jar ->
+            def sha = MessageDigest.getInstance('SHA-256')
+            jar.withInputStream { stream ->
+                new DigestInputStream(stream, sha).transferTo(OutputStream.nullOutputStream())
+            }
+            "${sha.digest().encodeHex()}  ${jar.name}"
+        }
+        manifest.get().asFile.setText(rows.sort().join('\n') + '\n', 'UTF-8')
+    }
+}

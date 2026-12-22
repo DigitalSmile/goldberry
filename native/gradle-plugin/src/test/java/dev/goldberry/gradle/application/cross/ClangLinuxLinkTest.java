@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -25,14 +26,19 @@ import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
-class MacLinuxLinkTest {
+import dev.goldberry.gradle.application.HostTarget;
+
+class ClangLinuxLinkTest {
     @ParameterizedTest
     @CsvSource({"linux-aarch64, goldberry.linuxArm64Sysroot", "linux-x64, goldberry.linuxX64Sysroot"})
-    @EnabledOnOs(value = OS.MAC, architectures = {"arm64", "aarch64"})
+    @EnabledOnOs({OS.MAC, OS.WINDOWS})
     @Timeout(value = 2, unit = TimeUnit.MINUTES)
     void missingSysrootStopsTheBuildBeforePreparationAndWeaving(String target, String property,
             @TempDir Path project) throws IOException {
+        assumeTrue(List.of(CrossCompile.WINDOWS, CrossCompile.MAC)
+                .contains(HostTarget.platform(System.getProperty("os.name"), System.getProperty("os.arch"))));
         Files.writeString(project.resolve("settings.gradle"), "rootProject.name = 'linux-probe'");
         Files.writeString(project.resolve("build.gradle"), """
                 plugins { id 'application'; id 'dev.goldberry.application' }
@@ -53,15 +59,55 @@ class MacLinuxLinkTest {
         assertFalse(failure.getOutput().contains(":compileJava"), failure::getOutput);
     }
 
-    @Test
-    void preparingTheTargetJdkAloneDoesNotRequireTheLinuxSysroot(@TempDir Path home) throws Exception {
+    @ParameterizedTest
+    @ValueSource(strings = {CrossCompile.MAC, CrossCompile.WINDOWS})
+    void preparingTheTargetJdkAloneDoesNotRequireTheLinuxSysroot(String host, @TempDir Path home) throws Exception {
         // The missing JDK is common to both checks. Only the explicit preflight needs a sysroot.
         var targets = List.of("linux-aarch64", "linux-x64");
-        var prepare = HostChecks.check(home, "macos-aarch64", targets, true);
-        var check = HostChecks.check(home, "macos-aarch64", targets, false);
-        assertEquals(prepare.size() + 2, check.size());
-        assertTrue(check.get(prepare.size()).contains("-Pgoldberry.linuxArm64Sysroot"));
-        assertTrue(check.get(prepare.size() + 1).contains("-Pgoldberry.linuxX64Sysroot"));
+        var prepare = HostChecks.check(home, host, targets, true);
+        var check = HostChecks.check(home, host, targets, false);
+        assertFalse(prepare.stream().anyMatch(line -> line.contains("sysroot")));
+        assertTrue(check.stream().anyMatch(line -> line.contains("-Pgoldberry.linuxArm64Sysroot")));
+        assertTrue(check.stream().anyMatch(line -> line.contains("-Pgoldberry.linuxX64Sysroot")));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"ARM64, aarch64, aarch64-linux-gnu", "X64, amd64, x86_64-linux-gnu"})
+    void windowsUsesLinuxClangArgumentsAndKeepsHostSdkPathsOut(LinuxTarget profile, String arch, String triple,
+            @TempDir Path work) throws IOException {
+        var compiler = Path.of("C:\\Program Files\\LLVM\\bin\\clang.exe");
+        var sysroot = Path.of("D:\\Ubuntu " + arch);
+        var args = new ArrayList<>(List.of("-cp", "linux.jar", "-o", "hello"));
+        new ClangLinuxLink(profile, CrossCompile.WINDOWS).options(args, work, compiler, sysroot);
+        for (var option : List.of("--target=linux-" + arch, "--native-compiler-path=" + compiler,
+                "--native-compiler-options=--target=" + triple, "--native-compiler-options=--sysroot=" + sysroot,
+                "-H:NativeLinkerOption=-fuse-ld=lld", "-J-Dsvm.targetName=Linux",
+                "-J--patch-module=org.graalvm.nativeimage.builder=" + work.resolve("patch/builder"),
+                "-J--patch-module=java.prefs=" + work.resolve("patch/java.prefs"),
+                "-J-Dgoldberry.unix.security=" + work.resolve("target/conf/security/java.security"),
+                "--features=dev.goldberry.prototype.unix.UnixFeature")) {
+            assertTrue(args.contains(option), option);
+        }
+        assertFalse(args.stream().anyMatch(arg -> arg.contains("MacLinux") || arg.startsWith("-J-Dos.name=")));
+        assertEquals("hello", args.get(args.size() - 1));
+        var env = new HashMap<>(Map.of("LIB", "libs", "Include", "headers", "libpath", "libs",
+                "CL", "/Zi", "Path", "tools", "SystemRoot", "Windows"));
+        ClangLinuxLink.clearHostPaths(env);
+        assertEquals(Map.of("Path", "tools", "SystemRoot", "Windows"), env);
+    }
+
+    @Test
+    void packsWindowsBuilderAndGuardsItsOverrides(@TempDir Path work) {
+        for (var name : List.of("WindowsHostBuilder.java", "WindowsHostBuilderTest.java", "UnixFeature.java",
+                "WindowsHostProviders.java", "WindowsLinuxCompiler.java")) {
+            assertNotNull(LinuxCross.class.getResource(name), name);
+        }
+        var link = new ClangLinuxLink(LinuxTarget.ARM64, CrossCompile.WINDOWS);
+        for (var option : List.of("--native-compiler-options=--sysroot=C:\\", "-H:CCompilerOption=/Fe",
+                "-H:NativeLinkerOption=-fuse-ld=link", "-J-Dgoldberry.unix.security=host")) {
+            var args = new ArrayList<>(List.of("-cp", "linux.jar", option));
+            assertThrows(IOException.class, () -> link.options(args, work, work.resolve("clang.exe"), work));
+        }
     }
 
     @ParameterizedTest
@@ -71,7 +117,7 @@ class MacLinuxLinkTest {
         var compiler = work.resolve("Apple tools/clang");
         var sysroot = work.resolve("Ubuntu " + arch);
         var args = new ArrayList<>(List.of("-cp", "linux.jar", "-o", "hello"));
-        new MacLinuxLink(profile).options(args, work, compiler, sysroot);
+        new ClangLinuxLink(profile, CrossCompile.MAC).options(args, work, compiler, sysroot);
         for (var option : List.of("--target=linux-" + arch, "-J-Dsvm.targetArch=" + arch, "-J-Dsvm.targetName=Linux",
                 "--native-compiler-path=" + compiler, "--native-compiler-options=--target=" + triple,
                 "--native-compiler-options=--sysroot=" + sysroot, "-H:NativeLinkerOption=-fuse-ld=lld",
@@ -84,7 +130,7 @@ class MacLinuxLinkTest {
         assertEquals("hello", args.get(args.size() - 1));
         var environment = new HashMap<>(Map.of("SDKROOT", "MacOSX.sdk", "CPATH", "/mac/headers",
                 "LIBRARY_PATH", "/mac/lib", "PATH", "/some/bin"));
-        MacLinuxLink.clearHostPaths(environment);
+        ClangLinuxLink.clearHostPaths(environment);
         assertEquals(Map.of("PATH", "/some/bin"), environment);
     }
 
@@ -97,7 +143,7 @@ class MacLinuxLinkTest {
         for (var option : List.of("--native-compiler-options=--sysroot=/", "-H:CCompilerOption=-arch",
                 "-H:NativeLinkerOption=-fuse-ld=ld", "--target=darwin-aarch64", "-J--patch-module=java.base=other")) {
             var args = new ArrayList<>(List.of("-cp", "linux.jar", option));
-            var link = new MacLinuxLink(LinuxTarget.X64);
+            var link = new ClangLinuxLink(LinuxTarget.X64, CrossCompile.MAC);
             assertThrows(IOException.class, () -> link.options(args, work, work.resolve("clang"), work));
         }
     }
@@ -109,10 +155,10 @@ class MacLinuxLinkTest {
         var headers = ". " + Files.createFile(root.resolve("stdio.h")) + "\n.. "
                 + Files.createFile(builtin.resolve("stddef.h")) + "\n";
         var complete = headers + ". " + Files.createFile(root.resolve("zlib.h"));
-        MacLinuxLink.checkHeaders(root, builtin, complete);
-        assertThrows(IOException.class, () -> MacLinuxLink.checkHeaders(root, builtin, headers));
+        ClangLinuxLink.checkHeaders(root, builtin, complete);
+        assertThrows(IOException.class, () -> ClangLinuxLink.checkHeaders(root, builtin, headers));
         var host = Files.createFile(work.resolve("host.h"));
-        assertThrows(IOException.class, () -> MacLinuxLink.checkHeaders(root, builtin, complete + "\n... " + host));
+        assertThrows(IOException.class, () -> ClangLinuxLink.checkHeaders(root, builtin, complete + "\n... " + host));
     }
 
     @Test
@@ -120,11 +166,11 @@ class MacLinuxLinkTest {
         var root = Files.createDirectory(work.resolve("target")).toRealPath();
         var library = Files.createFile(root.resolve("libz.so"));
         var trace = "LLD 21.1.8 (compatible with GNU linkers)\nprobe.o\n" + library + "\n";
-        MacLinuxLink.checkTrace(root, trace);
+        ClangLinuxLink.checkTrace(root, trace);
         var host = Files.createFile(work.resolve("libgcc.a"));
         for (var invalid : List.of(trace.replace("LLD", "GNU ld"), trace.replace("probe.o", "other.o"),
                 trace + host, "LLD 21.1.8\nprobe.o\n", "")) {
-            assertThrows(IOException.class, () -> MacLinuxLink.checkTrace(root, invalid), invalid);
+            assertThrows(IOException.class, () -> ClangLinuxLink.checkTrace(root, invalid), invalid);
         }
     }
 
@@ -133,12 +179,12 @@ class MacLinuxLinkTest {
     void rejectsLinksEscapingTheSysroot(@TempDir Path work) throws IOException {
         var root = Files.createDirectory(work.resolve("root")).toRealPath();
         var alias = Files.createSymbolicLink(root.resolve("libc.so.6"), Files.createFile(work.resolve("host")));
-        assertThrows(IOException.class, () -> MacLinuxLink.checkTrace(root, "LLD 21.1.8\nprobe.o\n" + alias));
+        assertThrows(IOException.class, () -> ClangLinuxLink.checkTrace(root, "LLD 21.1.8\nprobe.o\n" + alias));
     }
 
     @Test
     void requiresDynamicZlibForTheProbeOnly() throws IOException {
-        MacLinuxLink.checkLibraries(Map.of("needed", List.of("libz.so.1", "libc.so.6")));
-        assertThrows(IOException.class, () -> MacLinuxLink.checkLibraries(Map.of("needed", List.of("libc.so.6"))));
+        ClangLinuxLink.checkLibraries(Map.of("needed", List.of("libz.so.1", "libc.so.6")));
+        assertThrows(IOException.class, () -> ClangLinuxLink.checkLibraries(Map.of("needed", List.of("libc.so.6"))));
     }
 }

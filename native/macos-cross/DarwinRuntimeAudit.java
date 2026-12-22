@@ -40,6 +40,17 @@ final class DarwinRuntimeAudit {
                 flags.add(key + "=" + (Integer) value.constant().constantValue());
             }
             Files.write(out.resolve("target-flags.txt"), flags);
+            if (args.length == 4 && args[3].equals("windows-x64")) {
+                // These Unix and kqueue classes are absent on Windows. The patch must carry
+                // their exact Darwin implementations, including the inlined open flags.
+                // The shared Windows host test checks the merged dispatch and host behavior.
+                var methods = List.of("sun/nio/fs/UnixConstants", "sun/nio/fs/UnixChannelFactory");
+                var providers = List.of("sun/nio/fs/MacOSXFileSystemProvider", "sun/nio/ch/KQueuePoller",
+                        "sun/nio/ch/KQueueSelectorProvider", "sun/nio/ch/BsdAsynchronousChannelProvider");
+                Files.write(out.resolve("audited-methods.txt"), verifyCopies(target, out.resolve("java.base"), methods));
+                Files.write(out.resolve("audited-providers.txt"), verifyCopies(target, out.resolve("java.base"), providers));
+                return;
+            }
             // Discover differences from the JDK pair, independently of the
             // builder's replacement list and its integer-constant heuristic.
             for (var file : target.stream().toList()) {
@@ -70,6 +81,24 @@ final class DarwinRuntimeAudit {
         }
         Files.write(out.resolve("audited-methods.txt"), verified);
         Files.write(out.resolve("audited-providers.txt"), DarwinProviderAudit.verify(Path.of(args[2])));
+    }
+
+    static List<String> verifyCopies(ZipFile target, Path patch, List<String> classes) throws IOException {
+        var verified = new ArrayList<String>();
+        for (var name : classes) {
+            var entry = target.getEntry("classes/" + name + ".class");
+            if (entry == null) throw new IOException("Missing Darwin class " + name);
+            var file = patch.resolve(name + ".class");
+            try (var stream = target.getInputStream(entry)) {
+                if (!Arrays.equals(stream.readAllBytes(), Files.readAllBytes(file))) {
+                    throw new IOException("Patched class differs from Darwin JMOD: " + name);
+                }
+            }
+            for (var method : CF.parse(file).methods()) {
+                if (method.code().isPresent()) verified.add(name + "." + method.methodName() + method.methodType());
+            }
+        }
+        return verified;
     }
 
     private static ClassModel read(ZipFile file, String name) throws IOException {

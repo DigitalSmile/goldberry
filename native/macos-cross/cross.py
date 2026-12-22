@@ -1,11 +1,10 @@
-"""Create an experimental Apple Silicon Native Image object on Linux x64."""
+"""Create an experimental Apple Silicon Native Image object with the host JDK."""
 
 import argparse
 from hashlib import sha256
 import json
 import os
 from pathlib import Path
-import platform
 import re
 import shutil
 import subprocess
@@ -14,7 +13,7 @@ import tarfile
 import tempfile
 from zipfile import BadZipFile, ZipFile
 
-from compatibility import INPUTS, compare_queries, identity, pair, target_manifest
+from compatibility import INPUTS, compare_queries, identity, linux_host_arch, pair, target_manifest
 from image_drift import inspect_analysis, inspect_runtime_code
 from macho import PAGE_SIZE, inspect_image, macos_object, require_arm64
 
@@ -23,6 +22,9 @@ ARCHIVE = "graalvm-community-jdk-25i6-25.0.5.1_macos-aarch64_bin.tar.gz"
 URL = "https://github.com/graalvm/graalvm-ce-builds/releases/download/graal-25.6.5.1/" + ARCHIVE
 DIGEST = "19ef5175f18fe2a957a5ec4cc3dd263a164e88ae621cf80ee1c715ede72469f0"
 TARGET = "darwin-aarch64"
+# The Windows builder also reads the Unix security policy and the target SCTP module.
+# These are covered by the pinned CE tarball, outside the original ABI manifest.
+WINDOWS_INPUTS = {"conf/security/java.security", "jmods/jdk.sctp.jmod"}
 # JNI archives passed to the Apple linker by link-object.sh.
 JDK_LIBRARIES = ("java", "nio", "net", "extnet", "zip", "prefs")
 # Supply only missing classes. Replacing the host's default filesystem would
@@ -47,11 +49,12 @@ def checksum(path):
     return digest.hexdigest()
 
 
-def stage_target(archive, work, jdk, expected=None):
+def stage_target(archive, work, jdk, expected=None, *, windows=False):
     """Read only measured target files. Legacy exports require the original verified tarball."""
     archive_digest = checksum(archive)
-    if expected is None and archive_digest != DIGEST:
+    if (expected is None or windows) and archive_digest != DIGEST:
         raise ValueError("Unrecognized Mac archive SHA-256. Export its ABI with the current native-build.sh.")
+    required = INPUTS | WINDOWS_INPUTS if windows else INPUTS
     libs = jdk / "lib/static" / TARGET
     svm = jdk / "lib/svm/clibraries" / TARGET
     if any(not path.resolve().is_relative_to(jdk.resolve()) for path in (libs, svm)):
@@ -62,32 +65,40 @@ def stage_target(archive, work, jdk, expected=None):
     with tarfile.open(archive, "r|gz") as tar:
         for entry in tar:
             name = entry.name.partition("/Contents/Home/")[2]
-            if name not in INPUTS:
+            if name not in required:
                 continue
             if not entry.isfile() or name in found or entry.size > 128 * 1024 * 1024:
                 raise ValueError(f"Invalid or duplicate Mac input: {name}")
             with tar.extractfile(entry) as source:
                 data = source.read()
             found[name] = sha256(data).hexdigest()
-            if expected is not None and expected.get(name) != found[name]:
+            if name in INPUTS and expected is not None and expected.get(name) != found[name]:
                 raise ValueError(f"Mac input differs from ABI export: {name}")
             if name == "release":
                 mac_release = identity(data.decode(), "Darwin", "aarch64")
+            elif windows and (name.startswith("jmods/") or name in WINDOWS_INPUTS):
+                path = work / "target" / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(data)
             elif name.startswith("jmods/"):
                 (work / Path(name).name).write_bytes(data)
             elif name.endswith((".a", ".a.symbols")):
                 with (jdk / name).open("xb") as output:
                     output.write(data)
-    if found.keys() != INPUTS:
-        raise ValueError(f"Missing target inputs: {sorted(INPUTS - found.keys())}")
+    if found.keys() != required:
+        raise ValueError(f"Missing target inputs: {sorted(required - found.keys())}")
     differences = {}
+    # On Windows the shared patch builder selects target classes and merges shared ones.
+    jmods = work / "target/jmods" if windows else work
     for module, prefixes in CLASSES.items():
-        with ZipFile(work / (module + ".jmod")) as target, ZipFile(jdk / "jmods" / (module + ".jmod")) as host:
+        with ZipFile(jmods / (module + ".jmod")) as target, ZipFile(jdk / "jmods" / (module + ".jmod")) as host:
             # A byte difference is a review lead, not proof that a method is reachable.
             common = set(target.namelist()) & set(host.namelist())
             differences[module] = sorted(name[8:-6] for name in common
                                          if name.startswith("classes/") and name.endswith(".class")
                                          and target.read(name) != host.read(name))
+            if windows:
+                continue
             for name in set(target.namelist()) - common:
                 path = name.removeprefix("classes/")
                 if path.startswith(prefixes) and path.endswith(".class"):
@@ -97,10 +108,10 @@ def stage_target(archive, work, jdk, expected=None):
     return mac_release, found, archive_digest, differences
 
 
-def stage_compiler(home, host, work, archive, abi, expected):
+def stage_compiler(home, host, work, archive, abi, expected, *, windows=False):
     jdk = work / "jdk"
     shutil.copytree(home, jdk, symlinks=True)
-    target, files, digest, differences = stage_target(archive, work, jdk, expected)
+    target, files, digest, differences = stage_target(archive, work, jdk, expected, windows=windows)
     checks = pair(host, target)
     checks.update(target_files=files, mac_archive_sha256=digest, abi_sha256=checksum(abi),
                   differing_shared_classes=differences)
@@ -132,7 +143,7 @@ def inspect_application(data, log, entry, *, counter=False):
     # Class-name matches are clues for the runtime audit. They cannot establish
     # which path will execute or rule out inlined host constants.
     markers = ("LinuxFileSystemProvider", "LinuxNativeDispatcher", "EPollSelectorProvider",
-               "EPollPoller", "SysVx64Linker", "LinuxSocketOptions", "MacOSXFileSystemProvider",
+               "EPollPoller", "SysVx64Linker", "LinuxAArch64Linker", "LinuxSocketOptions", "MacOSXFileSystemProvider",
                "KQueueSelectorProvider", "KQueuePoller", "MacOsAArch64Linker")
     report.update(downcalls=int(registrations[1]), upcalls=int(registrations[2]),
                   linked=False, executed=False, bytes=len(data), sha256=sha256(data).hexdigest(),
@@ -160,29 +171,79 @@ def check_static_jni(imports, jdk):
     return counts
 
 
-def run_builder(kit, work, jdk, abi, dynamic_jni=False, *, checks=None, check_only=False, application=None):
-    env = dict(os.environ, JAVA_HOME=str(jdk), GRAALVM_HOME=str(jdk), PATH=f"{jdk}/bin:{os.environ['PATH']}")
+def windows_builder(run, work):
+    """Build the Unix runtime overrides with the private Windows JDK and check its JVM first."""
+    sources = HERE.parent / "cross"
+    classes = work / "tools"
+    overrides = work / "overrides"
+    target = work / "target"
+    run("javac", "-d", classes, sources / "UnixBuilder.java", sources / "WindowsHostBuilder.java",
+        sources / "WindowsHostBuilderTest.java", HERE / "DarwinRuntimeAudit.java", HERE / "DarwinProviderAudit.java")
+    run("java", "-cp", classes, "dev.goldberry.prototype.WindowsHostBuilder", overrides,
+        target / "jmods", "macos-aarch64")
+    patches = {module: overrides / module for module in (*CLASSES, "jdk.sctp")}
+    run("java", "-Xverify:all", *[f"--patch-module={m}={path}" for m, path in patches.items()],
+        "-cp", classes, "dev.goldberry.prototype.WindowsHostBuilderTest", overrides, "macos-aarch64")
+    run("javac", "--add-modules", "org.graalvm.nativeimage", "-d", work / "substitutions",
+        sources / "WindowsHostProviders.java", sources / "UnixFeature.java")
+    options = ["-J--add-opens=java.base/jdk.internal.module=ALL-UNNAMED",
+               f"-J-Dgoldberry.unix.security={target / 'conf/security/java.security'}",
+               "--features=dev.goldberry.prototype.unix.UnixFeature",
+               "--initialize-at-run-time=java.net.DefaultInterface,sun.nio.ch.UnixDomainSockets,"
+               "sun.nio.fs.UnixNativeDispatcher,dev.goldberry.prototype.unix.WindowsHostProviders"]
+    return patches, options
+
+
+def native_command(jdk, argfile, options, *, windows):
+    """Bypass cmd.exe and keep long module paths out of the Windows process command line."""
+    if not windows:
+        return [jdk / "bin/native-image", *options]
+    # Native Image accepts double-quoted tokens with escaped quotes and backslashes.
+    # Its argument file is UTF-8 even if the console uses a different code page.
+    tokens = list(map(str, options))
+    if any(re.search(r"[\x00-\x1f\x7f-\x9f]", token) for token in tokens):
+        raise ValueError("Native Image arguments must not contain control characters")
+    with argfile.open("x", encoding="utf-8", newline="\n") as stream:
+        for token in tokens:
+            stream.write(json.dumps(token, ensure_ascii=False) + "\n")
+    return [jdk / "lib/svm/bin/native-image.exe", f"@{argfile}"]
+
+
+def run_builder(kit, work, jdk, abi, dynamic_jni=False, *, checks=None, check_only=False, application=None,
+                windows=False):
+    env = dict(os.environ, JAVA_HOME=str(jdk), GRAALVM_HOME=str(jdk), PATH=f"{jdk / 'bin'}{os.pathsep}{os.environ['PATH']}")
     overrides = work / "overrides"
     subs = work / "substitutions"
 
-    def run(*cmd, check=True, cwd=work, **kwargs):
-        return subprocess.run(cmd, cwd=cwd, env=env, check=check, **kwargs)
+    def run(tool, *arguments, check=True, **kwargs):
+        # CreateProcess resolves bare commands before applying the child's PATH.
+        executable = jdk / "bin" / (tool + ".exe" if windows else tool)
+        return subprocess.run([executable, *arguments], cwd=work, env=env, check=check, **kwargs)
 
-    run("javac", "-d", work / "tools", HERE.parent / "cross/UnixBuilder.java", HERE / "DarwinBuilder.java",
-        HERE / "DarwinRuntimeAudit.java", HERE / "DarwinProviderAudit.java")
-    base = work / "java.base.jmod"
-    run("java", "-cp", work / "tools", "dev.goldberry.prototype.DarwinBuilder", overrides,
-        *([] if dynamic_jni and not base.exists() else [base]))
-    run("javac", "--patch-module", f"java.base={HERE}/host", "-d", overrides / "java.base",
-        *sorted((HERE / "host").glob("*.java")))
-    run("javac", "--add-modules", "org.graalvm.nativeimage", "-d", subs, HERE / "DarwinProviders.java")
+    if windows:
+        base = work / "target/jmods/java.base.jmod"
+        patches, options = windows_builder(run, work)
+    else:
+        run("javac", "-d", work / "tools", HERE.parent / "cross/UnixBuilder.java", HERE / "DarwinBuilder.java",
+            HERE / "DarwinRuntimeAudit.java", HERE / "DarwinProviderAudit.java")
+        base = work / "java.base.jmod"
+        run("java", "-cp", work / "tools", "dev.goldberry.prototype.DarwinBuilder", overrides,
+            *([] if dynamic_jni and not base.exists() else [base]))
+        run("javac", "--patch-module", f"java.base={HERE}/host", "-d", overrides / "java.base",
+            *sorted((HERE / "host").glob("*.java")))
+        run("javac", "--add-modules", "org.graalvm.nativeimage", "-d", subs, HERE / "DarwinProviders.java")
+        patches = {m: work / m for m in CLASSES}
+        patches["java.base"] = f"{work}/java.base:{overrides}/java.base"
+        options = ["--initialize-at-run-time=dev.goldberry.prototype.DarwinProviders",
+                   "--features=dev.goldberry.prototype.DarwinProviders$FileNames"]
     if not dynamic_jni:
         if checks is None:
             raise ValueError("Missing compiler and target checks")
         # Read the actual overrides after javac has finished writing the host adapters.
         # Run independently of the patched JVM, with the original host classes visible.
         audit = run("java", "-cp", work / "tools", "dev.goldberry.prototype.DarwinRuntimeAudit",
-                    base, overrides, subs, stderr=subprocess.PIPE, text=True, check=False)
+                    base, overrides, subs, *(["windows-x64"] if windows else []), stderr=subprocess.PIPE,
+                    text=True, check=False)
         if audit.returncode:
             reason = "Runtime input audit failed: " + audit.stderr.strip()
             if not check_only:
@@ -196,16 +257,13 @@ def run_builder(kit, work, jdk, abi, dynamic_jni=False, *, checks=None, check_on
                 "methods": sorted((overrides / "audited-methods.txt").read_text().splitlines()),
                 "providers": sorted((overrides / "audited-providers.txt").read_text().splitlines()),
             }
-    patches = {m: work / m for m in CLASSES}
-    patches["java.base"] = f"{work}/java.base:{overrides}/java.base"
     for name in ("objectfile", "foreign"):
         patches["org.graalvm.nativeimage." + name] = overrides / name
     command = [
-        "native-image", *[f"-J--patch-module={m}={path}" for m, path in patches.items()],
+        *options, *[f"-J--patch-module={m}={path}" for m, path in patches.items()],
         "-J-Dsvm.targetArch=aarch64", "-J-Dsvm.targetName=Mac OS X", "--target=" + TARGET,
         "-march=compatibility", "--future-defaults=run-time-initialize-file-system-providers",
-        "--initialize-at-run-time=dev.goldberry.prototype.DarwinProviders,"
-        "sun.nio.ch.KQueue,sun.nio.ch.SocketOptionRegistry$LazyInitialization,"
+        "--initialize-at-run-time=sun.nio.ch.KQueue,sun.nio.ch.SocketOptionRegistry$LazyInitialization,"
         "sun.nio.fs.MacOSXNativeDispatcher,sun.nio.fs.BsdNativeDispatcher",
         "-H:+UnlockExperimentalVMOptions", f"-H:PageSize={PAGE_SIZE}",
     ]
@@ -227,13 +285,23 @@ def run_builder(kit, work, jdk, abi, dynamic_jni=False, *, checks=None, check_on
         args = list(application)
     args[args.index("-cp") + 1] += os.pathsep + str(subs)
     args = ["-H:-UnlockExperimentalVMOptions", "-Ob", *args, "-o", work / image]
+
+    def native_image(phase, *extra):
+        argfile = work / f"{phase}.args"
+        cmd = native_command(jdk, argfile, [*command, *extra, *args], windows=windows)
+        try:
+            with (work / f"{phase}.log").open("wb") as log:
+                subprocess.run(cmd, cwd=kit if application is not None else work, env=env, check=True,
+                               stdout=log, stderr=subprocess.STDOUT)
+        finally:
+            if windows:
+                argfile.unlink(missing_ok=True)
+
     queries = work / "queries"
     queries.mkdir()
-    with (work / "queries.log").open("w") as log:
-        run(*command, "-H:+ExitAfterQueryCodeGeneration", f"-H:QueryCodeDir={queries}",
-            *args, cwd=kit if application is not None else work, stdout=log, stderr=subprocess.STDOUT)
+    native_image("queries", "-H:+ExitAfterQueryCodeGeneration", f"-H:QueryCodeDir={queries}")
     cache = work / "cache"
-    if checks is not None:
+    if checks is not None and not windows:
         checks["target_methods"] = sorted((overrides / "target-methods.txt").read_text().splitlines())
     if check_only:
         checks["abi"] = compare_queries(abi, queries, cache)
@@ -247,15 +315,13 @@ def run_builder(kit, work, jdk, abi, dynamic_jni=False, *, checks=None, check_on
         command.append("-H:JNILibraryLinkage=java:dynamic?,nio:dynamic?,net:dynamic?,zip:dynamic?,extnet:dynamic?,prefs:dynamic?")
     else:
         command.extend(["-H:+PrintHeapHistogram", "-H:+PrintAnalysisCallTree", "-H:PrintAnalysisCallTreeType=CSV"])
-    with (work / "image.log").open("w") as log:
-        run(*command, "-H:+UseCAPCache", f"-H:CAPCacheDir={cache}", "-H:-QueryIfNotInCAPCache",
-            "-H:+ExitAfterRelocatableImageWrite", f"-H:TempDirectory={temp}", *args,
-            cwd=kit if application is not None else work, stdout=log, stderr=subprocess.STDOUT)
+    native_image("image", "-H:+UseCAPCache", f"-H:CAPCacheDir={cache}", "-H:-QueryIfNotInCAPCache",
+                 "-H:+ExitAfterRelocatableImageWrite", f"-H:TempDirectory={temp}")
     obj, = temp.glob(f"*/{image}.o")
     if not dynamic_jni:
         obj.write_bytes(macos_object(obj.read_bytes()))
     data = obj.read_bytes()
-    report = inspect_application(data, (work / "image.log").read_text(),
+    report = inspect_application(data, (work / "image.log").read_text(encoding="utf-8", errors="replace"),
                                  "_run_main" if dynamic_jni else "_main", counter=application is None)
     report.update(abi_sha256=checksum(abi), jni="dynamic" if dynamic_jni else "static",
                   status="diagnostic only" if dynamic_jni else "unlinked, runtime checks pending")
@@ -300,12 +366,11 @@ def main():
     parser.add_argument("--check-only", action="store_true",
                         help="Check runtime bytecode, compiler sources and C queries. No machine code is generated.")
     args = parser.parse_args()
-    if platform.system() != "Linux" or platform.machine() != "x86_64":
-        parser.error("Use a Linux x64 host")
+    arch = linux_host_arch()
     home = Path(os.getenv("GRAALVM_HOME") or os.environ.get("JAVA_HOME", "")).resolve()
     if not (home / "bin/native-image").is_file():
-        parser.error("Set GRAALVM_HOME to GraalVM Community JDK 25 for Linux x64")
-    host = identity((home / "release").read_text(), "Linux", "x86_64")
+        parser.error(f"Set GRAALVM_HOME to GraalVM Community JDK 25 for Linux {arch}")
+    host = identity((home / "release").read_text(), "Linux", arch)
     if not args.abi.is_file():
         parser.error("Missing ABI archive. Run bash native-build.sh --export-abi on Apple Silicon.")
     output = args.output.absolute()

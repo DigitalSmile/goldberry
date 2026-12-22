@@ -25,7 +25,7 @@ public record CrossBuilder(Toolchain tool, Path archive, Path abi) {
             default -> throw new IOException("No local linker for " + target);
         };
         options(args);
-        // A prepared Windows archive can be shared. Its approval still belongs to one host and target.
+        // A target archive can be shared. Its approval still belongs to one host and target.
         var host = HostTarget.platform(System.getProperty("os.name"), System.getProperty("os.arch"));
         CrossCompile.selectTargets(host, List.of(target));
         var inputs = prepare(home, target, prepared, work, host, pin);
@@ -78,6 +78,7 @@ public record CrossBuilder(Toolchain tool, Path archive, Path abi) {
                     || arg.startsWith("-H:CCompilerPath") || arg.startsWith("-H:PageSize")
                     || arg.startsWith("-H:CLibraryPath") || arg.startsWith("@") || arg.equals("--shared")
                     || arg.startsWith("-J-Djava.security.properties") || arg.startsWith("-J-Dgoldberry.windows.security")
+                    || arg.startsWith("-J-Dgoldberry.unix.security")
                     || arg.startsWith("-H:QueryCodeDir") || arg.startsWith("-H:TempDirectory")
                     || arg.startsWith("-H:Path=") || arg.startsWith("-H:Name=")
                     || arg.startsWith("-H:") && arg.contains("CAPCache")) {

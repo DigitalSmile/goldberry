@@ -1,11 +1,10 @@
-"""Link the Counter object with LLVM on Linux using the measured Mac JDK."""
+"""Link the Apple Silicon object with LLVM using the measured Mac JDK."""
 
 import argparse
 from hashlib import sha256
 import json
 import os
 from pathlib import Path
-import platform
 import re
 import shutil
 from struct import unpack_from
@@ -13,6 +12,7 @@ import subprocess
 import tarfile
 import tempfile
 
+from compatibility import linux_host_arch
 from cross import DIGEST, JDK_LIBRARIES, TARGET, checksum
 from image_drift import inspect_runtime_code
 from linked import commands, inspect_executable, symbols
@@ -187,6 +187,9 @@ def link(source, archive, lld, output, *, application=False):
     # The name of the symlink selects the Darwin driver. Keep it intact.
     tool = os.path.abspath(tool)
     env = {"PATH": os.defpath, "LC_ALL": "C"}
+    # Windows needs SystemRoot to locate system DLLs. Keep linker and SDK search paths private.
+    if os.name == "nt":
+        env["SystemRoot"] = os.environ["SystemRoot"]
     release = check_linker(tool, env)
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=output.parent, prefix=".lld-") as temp:
@@ -233,9 +236,8 @@ def main():
     parser.add_argument("--lld", default="ld64.lld")
     parser.add_argument("--output", type=Path, default=Path("linux-linked"))
     args = parser.parse_args()
-    if platform.system() != "Linux" or platform.machine() != "x86_64":
-        parser.error("Use the Linux x64 host for this experiment")
     try:
+        linux_host_arch()
         result = link(args.object_dir, args.mac_archive, args.lld, args.output)
     except (OSError, ValueError, subprocess.CalledProcessError) as exc:
         parser.error(str(exc))

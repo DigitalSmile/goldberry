@@ -9,7 +9,7 @@ import subprocess
 
 
 DARWIN = "arm64-apple-macosx14.0.0"
-LINUX = "x86_64-unknown-linux-gnu"
+LINUX = {"x86_64": "x86_64-unknown-linux-gnu", "aarch64": "aarch64-unknown-linux-gnu"}
 IR = Path(__file__).with_name("launcher.ll")
 
 
@@ -23,7 +23,7 @@ def emit(triple, output):
     if not library:
         raise RuntimeError("Install clang or set LIBLLVM to the path to libLLVM-21.so")
     llvm = c.CDLL(library)
-    backend = {DARWIN: "AArch64", LINUX: "X86"}[triple]
+    backend = {DARWIN: "AArch64", LINUX["x86_64"]: "X86", LINUX["aarch64"]: "AArch64"}[triple]
     for component in ("TargetInfo", "Target", "TargetMC", "AsmPrinter"):
         getattr(llvm, "LLVMInitialize" + backend + component)()
 

@@ -26,16 +26,28 @@ class MultiTargetTest {
     @Test
     @EnabledOnOs(value = OS.LINUX, architectures = {"amd64", "x86_64"})
     void sharesPreparationAndSchedulesOnlyTheSelectedTargets(@TempDir Path root) throws IOException {
-        verifyTasks(root, "macos-aarch64", List.of("LinuxAarch64", "MacosAarch64"));
+        verifyTasks(root, "macos-aarch64", "linux-aarch64", List.of("LinuxAarch64", "MacosAarch64"));
+    }
+
+    @Test
+    @EnabledOnOs(value = OS.LINUX, architectures = {"arm64", "aarch64"})
+    void sharesPreparationAcrossMacAndWindowsOnLinuxArm(@TempDir Path root) throws IOException {
+        verifyTasks(root, "windows-x64", "macos-aarch64", List.of("MacosAarch64", "WindowsX64"));
     }
 
     @Test
     @EnabledOnOs(value = OS.MAC, architectures = {"arm64", "aarch64"})
     void sharesPreparationAcrossLinuxAndWindowsOnAppleSilicon(@TempDir Path root) throws IOException {
-        verifyTasks(root, "windows-x64", List.of("LinuxAarch64", "WindowsX64"));
+        verifyTasks(root, "windows-x64", "linux-aarch64", List.of("LinuxAarch64", "WindowsX64"));
     }
 
-    private static void verifyTasks(Path root, String target, List<String> configured) throws IOException {
+    @Test
+    @EnabledOnOs(value = OS.WINDOWS, architectures = {"amd64", "x86_64"})
+    void sharesPreparationAcrossUnixTargetsOnWindows(@TempDir Path root) throws IOException {
+        verifyTasks(root, "macos-aarch64", "linux-aarch64", List.of("LinuxAarch64", "MacosAarch64"));
+    }
+
+    private static void verifyTasks(Path root, String target, String second, List<String> configured) throws IOException {
         Files.writeString(root.resolve("settings.gradle"), "rootProject.name = 'counter'");
         Files.writeString(root.resolve("build.gradle"), """
                 plugins { id 'application'; id 'dev.goldberry.application' }
@@ -43,8 +55,8 @@ class MultiTargetTest {
                     configurations.getByName(it).dependencies.clear()
                 }
                 tasks.named("goldberryCrossCompile").get()
-                goldberry { targets = ["%1$s", "linux-aarch64", "%1$s"] }
-                """.formatted(target));
+                goldberry { targets = ["%1$s", "%2$s", "%1$s"] }
+                """.formatted(target, second));
         var runner = GradleRunner.create().withProjectDir(root.toFile()).withPluginClasspath()
                 .withArguments("--offline", "--configuration-cache", "--dry-run", "goldberryCrossCompile");
         assertTargets(runner.build().getOutput(), configured);
@@ -52,9 +64,11 @@ class MultiTargetTest {
         assertTrue(replay.contains("Reusing configuration cache"), replay);
         assertTargets(replay, configured);
 
+        var windows = OS.current() == OS.WINDOWS;
+        var other = windows ? "macos-aarch64" : "windows-x64";
         var overridden = runner.withArguments("--offline", "--configuration-cache", "--dry-run",
-                "goldberryCrossCompile", "-Pgoldberry.targets=windows-x64,linux-x64,windows-x64").build();
-        assertTargets(overridden.getOutput(), List.of("LinuxX64", "WindowsX64"));
+                "goldberryCrossCompile", "-Pgoldberry.targets=" + other + ",linux-x64," + other).build();
+        assertTargets(overridden.getOutput(), List.of("LinuxX64", windows ? "MacosAarch64" : "WindowsX64"));
     }
 
     @Test

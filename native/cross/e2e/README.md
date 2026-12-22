@@ -1,0 +1,82 @@
+# Cross-compilation E2E
+
+In GitHub Actions open **Cross-compilation E2E** and choose **Run workflow**.
+The [workflow](../../../.github/workflows/cross-e2e.yml) is manual and read-only.
+It builds the application plugin from the selected checkout and uses the
+matching Goldberry snapshot libraries. Run it on a revision with a published
+toolkit snapshot. No plugin publication is needed.
+
+| Host | Target | Jobs after planning |
+|---|---|---|
+| `linux-aarch64` | `all` (default) | Three foreign builds and one comparison on each destination |
+| One host | A different target | One foreign build and one comparison |
+| `all` | One target | Three foreign builds and one shared native control |
+| `all` | `all` | Twelve foreign builds and four native controls |
+
+Use the default [verified catalog digest](../../../docs/verification.md#nightly-ce-manifests)
+or the ZIP SHA-256 from a trusted toolchain run containing CE 25.6.5.1.
+The candidate is downloaded by digest. This lane never signs a catalog,
+updates a registry tag or creates a release.
+
+## What runs
+
+Each build uses the host CE compiler and local linker. The
+[tool setup](../../../.github/scripts/cross-tools.sh) selects the Linux
+cross compiler and pinned zlib, Apple LLVM tools or Windows
+[MSYS2](https://github.com/msys2/setup-msys2) packages for
+[LLVM tools](https://packages.msys2.org/packages/mingw-w64-clang-x86_64-llvm-tools)
+and [LLD](https://packages.msys2.org/packages/mingw-w64-clang-x86_64-lld).
+Windows targets use the same pinned Microsoft import archives as the
+[application plugin](../../../docs/snapshot/goldberry-gradle-plugin.md#cross-compile-for-windows-x64).
+Only the embedded Counter, link result, dependency hashes and origin
+record go into the handoff.
+
+Each destination builds a native control, compares dependency hashes
+and verifies the route, revision, catalog and executable digest. A changed
+snapshot between jobs fails the comparison. Both binaries run after
+relocation to paths with spaces and from a different working directory.
+The [Counter](src/main/java/com/example/hello/CounterSmoke.java) checks
+the OS, CPU, filesystem, selector, FFM linker, Unicode file operations,
+virtual-thread loopback, model weaving, packaged CSS, offscreen rendering,
+button press and Reset. Each run needs a zero exit and its target's
+success marker. macOS also verifies the ad hoc signature.
+
+Download `counter-<host>-to-<target>` to reproduce a run. Restore the
+execute bit on Unix. For example, on a Linux x64 destination run
+
+```sh
+chmod +x distribution/counter
+./distribution/counter --smoke linux-x64
+```
+
+On Windows use `.\distribution\counter.exe --smoke windows-x64`.
+Each job summary shows the tested hashes. The `smoke-<target>`
+artifacts record the native and foreign results.
+A missing or invalid build fails that destination while the other
+available directions still run. The smoke reports cover one runner
+image per target. Visible interaction, additional native libraries
+and minimum OS coverage remain part of [qualification](../../../docs/cross-compilation.md#automatic-updates).
+
+## Local reproduction
+
+From the checkout root, set `JAVA_HOME` and `GRAALVM_HOME` to the host
+CE 25i6 JDK. Select [the tools and options for the target](../../../docs/snapshot/goldberry-gradle-plugin.md#build-several-targets-together).
+For example, from a Linux ARM64 host with the x64 compiler and zlib run
+
+```sh
+./gradlew -Pgoldberry.skipNative=true :native:gradle-plugin:jar
+./gradlew -p native/cross/e2e goldberryCrossCompile e2eInputs \
+    -Pgoldberry.targets=linux-x64 -Pgoldberry.crossCatalogSha256="$CATALOG_SHA256"
+```
+
+Run the first command on the Linux x64 destination too, then build
+and run the control with
+
+```sh
+./gradlew -p native/cross/e2e test nativeDistribution e2eInputs -Pgoldberry.targets=linux-x64
+native/cross/e2e/build/native/nativeDistribution/linux-x64/counter --smoke linux-x64
+```
+
+Use `-Pgoldberry.repository=<absolute-path>` on both application builds
+for a local Maven rehearsal repository. [Verification](../../../docs/verification.md#linux-arm64-host-and-end-to-end-ci)
+records the tested environments and remaining checks.

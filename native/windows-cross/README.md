@@ -1,11 +1,36 @@
-# Windows x64 applications from Linux x64 and Apple Silicon
+# Windows x64 applications from Linux and Apple Silicon
 
 [Run the executables on Windows](#run-on-windows) or
 [build them on Linux without Docker](#build-on-linux-without-docker).
 This standalone experiment builds a [provider probe](probe/WindowsProbe.java)
 and the [Counter](../gradle-plugin/src/test/fixtures/counter/README.md).
 For an application project, use the [Gradle Windows target](../../docs/snapshot/goldberry-gradle-plugin.md#cross-compile-for-windows-x64)
-on Linux x64 or Apple Silicon. The plugin shares the builder and object checks below.
+on Linux x64, Linux ARM64 or Apple Silicon. The plugin shares the builder
+and object checks below.
+
+## Build on Linux ARM64
+
+Set `GRAALVM_HOME` to the Linux AArch64 GraalVM CE 25i6 installation.
+Put LLVM's COFF linker `lld-link` on `PATH`. Use the same pinned
+[Windows x64 import archives](#prepare-the-inputs) as on Linux x64.
+In the application project, set `CATALOG_SHA256` to the digest of the
+trusted catalog ZIP and run
+
+```sh
+./gradlew goldberryCrossCheck -Pgoldberry.targets=windows-x64 \
+    -Pgoldberry.windowsCrt="$CRT" -Pgoldberry.windowsSdk="$SDK"
+./gradlew goldberryCrossCompile -Pgoldberry.targets=windows-x64 \
+    -Pgoldberry.windowsCrt="$CRT" -Pgoldberry.windowsSdk="$SDK" \
+    -Pgoldberry.crossCatalogSha256="$CATALOG_SHA256"
+```
+
+The AArch64 compiler runs on Linux and reads the Windows JDK as data.
+The host check verifies the Linux ARM64 foreign linker and the Win64
+image calling convention separately. The object check rejects Linux
+ARM64 provider symbols and requires AMD64 COFF. Transfer only
+`build/goldberry/cross/windows-x64/distribution/` and the adjacent
+`result.json` to Windows. Check the hash and [run the application](#run-on-windows)
+there. For the standalone probe use the Linux procedure below.
 
 ## Build on Apple Silicon
 
@@ -74,7 +99,7 @@ increments the label and **Reset** returns it to zero.
 ## Build on Linux without Docker
 
 Run the following blocks in order from the repository root in the
-same Bash session on Linux x64. Native Image produces Windows COFF
+same Bash session on Linux x64 or ARM64. Native Image produces Windows COFF
 objects and LLVM's `lld-link` produces the executables. Wine is
 optional for running the executables on Linux. The build needs no
 Windows installation, Windows JDK execution or running container.
@@ -92,7 +117,7 @@ terms. The link uses just the two Microsoft archives below.
 
 | Variable | Input |
 |---|---|
-| `linux` | Original [GraalVM CE 25i6 Linux x64 tarball](https://github.com/graalvm/graalvm-ce-builds/releases/download/graal-25.6.5.1/graalvm-community-jdk-25i6-25.0.5.1_linux-x64_bin.tar.gz) |
+| `linux` | Original CE 25i6 tarball for the host CPU, [Linux x64](https://github.com/graalvm/graalvm-ce-builds/releases/download/graal-25.6.5.1/graalvm-community-jdk-25i6-25.0.5.1_linux-x64_bin.tar.gz) or [Linux ARM64](https://github.com/graalvm/graalvm-ce-builds/releases/download/graal-25.6.5.1/graalvm-community-jdk-25i6-25.0.5.1_linux-aarch64_bin.tar.gz) |
 | `windows` | Original [matching Windows x64 JDK ZIP](https://github.com/graalvm/graalvm-ce-builds/releases/download/graal-25.6.5.1/graalvm-community-jdk-25i6-25.0.5.1_windows-x64_bin.zip) |
 | `crt` | [Microsoft Visual C++ x64 CRT import libraries](https://download.visualstudio.microsoft.com/download/pr/67cf767c-5e71-47c2-a54a-cd5631e28942/9135b03c0df53c7a0aa9bef7230a1c2ff4263a0ee7baa7e419d034f484f6bb56/Microsoft.VC.14.44.17.14.CRT.x64.Store.base.vsix) from Visual Studio 2022, as a VSIX |
 | `sdk` | [Microsoft.Windows.SDK.CPP.x64 10.0.26100.9457](https://api.nuget.org/v3-flatcontainer/microsoft.windows.sdk.cpp.x64/10.0.26100.9457/microsoft.windows.sdk.cpp.x64.10.0.26100.9457.nupkg) as a NuGet archive |
@@ -124,7 +149,11 @@ second Windows JDK. Gradle can use `--offline` with populated caches.
 
 ```bash
 pin=ec8fa5cd8e1f09d3df8a28d09566dd272f52fbde5e60741958ad7a988d69b6bb
-"${fixture[@]}" goldberryCrossPrepare -Pgoldberry.targets=linux-x64 -Pgoldberry.crossCatalogSha256="$pin"
+case $(uname -m) in
+    x86_64) host=linux-x64 ;;
+    aarch64) host=linux-aarch64 ;;
+esac
+"${fixture[@]}" goldberryCrossPrepare -Pgoldberry.targets="$host" -Pgoldberry.crossCatalogSha256="$pin"
 catalog="${GRADLE_USER_HOME:-$HOME/.gradle}/caches/goldberry/toolchains/$pin/goldberry-toolchains.zip"
 ```
 
@@ -217,7 +246,7 @@ done
 
 The executables are `$out/probe.exe` and, if built, `$out/counter.exe`.
 Copy just the executables to Windows and follow [Run on Windows](#run-on-windows).
-For an optional local smoke test with Wine and the x64 runtime available,
+For an optional local smoke test on Linux x64 with Wine and the x64 runtime available,
 set `wine` to the Wine launcher on your system and run
 
 ```bash

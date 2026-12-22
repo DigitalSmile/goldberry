@@ -110,7 +110,7 @@ public abstract class NativeCompile extends DefaultTask implements ReportingTask
     @PathSensitive(PathSensitivity.NONE)
     public abstract RegularFileProperty getCrossAbi();
 
-    /// The target's Linux C toolchain checked on each Mac cross-build.
+    /// The target's Linux C toolchain checked on each Mac or Windows cross-build.
     @Internal
     public abstract DirectoryProperty getLinuxSysroot();
 
@@ -215,10 +215,12 @@ public abstract class NativeCompile extends DefaultTask implements ReportingTask
             }
         }
         var outputName = output.toString();
-        args.addAll(List.of("-o", getWindows().get() ? outputName.substring(0, outputName.length() - 4) : outputName));
+        args.addAll(List.of("-o", getTarget().get().equals("windows-x64")
+                ? outputName.substring(0, outputName.length() - 4) : outputName));
+        var workspace = getTemporaryDir().toPath().resolve(getTarget().get());
         var compiler = cross ? LinuxCross.configure(getGraalvmHome().get().getAsFile().toPath(), getTarget().get(),
                 getCrossAbi().get().getAsFile().toPath().getParent(),
-                getTemporaryDir().toPath().resolve(getTarget().get()), getWorkingDirectory().get().getAsFile(), args,
+                workspace, getWorkingDirectory().get().getAsFile(), args,
                 getLinuxSysroot().getAsFile().map(File::toPath).getOrNull())
                 : tool.executable();
         var stdout = new NativeImageOutput(progress);
@@ -229,7 +231,7 @@ public abstract class NativeCompile extends DefaultTask implements ReportingTask
                 process.executable(compiler);
                 if (cross) {
                     LinuxCross.prepareEnvironment(process.getEnvironment());
-                    var privateHome = compiler.toPath().getParent().getParent().toString();
+                    var privateHome = workspace.resolve("host").toString();
                     process.environment("JAVA_HOME", privateHome);
                     process.environment("GRAALVM_HOME", privateHome);
                 }

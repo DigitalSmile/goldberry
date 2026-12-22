@@ -2,7 +2,9 @@
 
 from collections import Counter
 from hashlib import sha256
+import os
 from pathlib import Path
+import platform
 import re
 import sys
 from zipfile import ZipFile
@@ -14,6 +16,14 @@ INPUTS = frozenset(((HERE.parent if HERE.name == "cross" else HERE) / "target-fi
 # The original Mac export predates target and C source manifests. Identify its
 # measurements independently of ZIP timestamps, compression and member order.
 LEGACY_MEASUREMENTS = "6679909ac1172d4c1ebd3400109729876279ec9fd99eb6797096047dd398dffd"
+
+
+def linux_host_arch():
+    """Select the compiler's Linux architecture independently of the Darwin target."""
+    machine = platform.machine().lower()
+    if platform.system() != "Linux" or machine not in ("x86_64", "aarch64"):
+        raise ValueError("Use a Linux x64 or ARM64 host")
+    return machine
 
 
 def identity(release, system, arch):
@@ -29,7 +39,8 @@ def identity(release, system, arch):
         if len(values) != 1 or not re.fullmatch(r"[0-9a-f]{7,40}\+?", values[0]):
             raise ValueError(f"Missing or ambiguous {label} revision in {system} JDK release")
         revisions[label] = values[0]
-    return {"graalvm": fields["GRAALVM_VERSION"], "java": fields["JAVA_VERSION"], "sources": revisions}
+    return {"os": system, "arch": arch, "graalvm": fields["GRAALVM_VERSION"],
+            "java": fields["JAVA_VERSION"], "sources": revisions}
 
 
 def pair(host, target):
@@ -70,14 +81,26 @@ def target_manifest(archive, *, supplemental=None):
         return result
 
 
+def darwin_source(code, homes, *, windows):
+    """Match the Mac export while preserving C expressions and unrelated includes byte for byte."""
+    prefix = b'#include "$JAVA_HOME/'
+    for home in homes:
+        code = code.replace(b'#include "' + home.as_posix().encode() + b'/', prefix)
+        if windows:
+            code = code.replace(b'#include "' + str(home).encode() + b'\\', prefix)
+    if windows:
+        lines = code.replace(b"\r\n", b"\n").split(b"\n")
+        for i, line in enumerate(lines):
+            if line.startswith(prefix) and line.endswith(b'"'):
+                lines[i] = line.replace(b"\\", b"/")
+        code = b"\n".join(lines)
+    return code
+
+
 def query_code(queries, jdk):
-    """Remove only the installation prefix of absolute JDK includes on either platform."""
     result = {}
     for path in sorted(queries.glob("*.c")):
-        code = path.read_bytes()
-        for home in (jdk, jdk.resolve()):
-            code = code.replace(b'#include "' + str(home).encode() + b'/', b'#include "$JAVA_HOME/')
-        result[path.stem + ".cap"] = code
+        result[path.stem + ".cap"] = darwin_source(path.read_bytes(), (jdk, jdk.resolve()), windows=os.name == "nt")
     return result
 
 

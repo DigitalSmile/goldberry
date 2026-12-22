@@ -37,19 +37,24 @@ record HostChecks(Path work) {
             try {
                 var checks = new HostChecks(work);
                 checks.checkJdk(home.toAbsolutePath(), host, failures);
+                var windowsHost = host.equals(CrossCompile.WINDOWS);
+                if (windowsHost && !prepare && targets.stream().anyMatch(target -> !host.equals(target))) {
+                    checks.checkWindowsDriver(home.toAbsolutePath(), failures);
+                }
                 for (var target : targets) {
                     try {
-                        if (target.equals(CrossCompile.WINDOWS) && (host.equals("linux-x64") || host.equals(CrossCompile.MAC))) {
+                        // Preparing foreign data on Windows needs neither LLVM nor a target sysroot.
+                        if (windowsHost && prepare && !host.equals(target)) continue;
+                        if (target.equals(CrossCompile.WINDOWS) && (isLinux(host) || host.equals(CrossCompile.MAC))) {
                             // The JDK can be prepared independently of Microsoft's development archives.
                             if (prepare) continue;
                             var probe = new HostChecks(Files.createDirectories(work.resolve(CrossCompile.WINDOWS)));
                             probe.checkWindows(host, windowsCrt, windowsSdk, failures);
-                        } else if (host.equals(CrossCompile.MAC) && target.startsWith("linux-")) {
-                            // Preparing the foreign JDK is independent of the experimental Mac linker.
+                        } else if ((host.equals(CrossCompile.MAC) || windowsHost) && target.startsWith("linux-")) {
                             if (prepare) continue;
                             var profile = LinuxTarget.of(target);
                             var probe = new HostChecks(Files.createDirectories(work.resolve(profile.id)));
-                            new MacLinuxLink(profile).check(probe, sysroot.apply(profile));
+                            new ClangLinuxLink(profile, host).check(probe, sysroot.apply(profile));
                         } else {
                             checks.checkLink(host, target);
                         }
@@ -105,7 +110,8 @@ record HostChecks(Path work) {
         for (var name : List.of("java", "javac", "native-image")) {
             var tool = home.resolve("bin").resolve(windows ? name + ".exe" : name);
             if (windows && name.equals("native-image") && Files.notExists(tool)) {
-                tool = tool.resolveSibling("native-image.cmd");
+                var driver = home.resolve(WindowsHost.DRIVER);
+                tool = Files.isRegularFile(driver) ? driver : tool.resolveSibling("native-image.cmd");
             }
             try {
                 var output = run(tool.toString(), "--version");
@@ -125,6 +131,27 @@ record HostChecks(Path work) {
         // The first 25.0.0 release prints "GraalVM CE 25+37.1".
         return output.contains("GraalVM CE " + graal + "+") || graal.matches("[0-9]+\\.0\\.0")
                 && output.contains("GraalVM CE " + graal.substring(0, graal.indexOf('.')) + "+");
+    }
+
+    private void checkWindowsDriver(Path home, List<String> failures) throws InterruptedException {
+        if (!Files.isRegularFile(home.resolve(WindowsHost.DRIVER))) {
+            failures.add("Missing " + home.resolve(WindowsHost.DRIVER) + ". " + INSTALL_CE);
+            return;
+        }
+        if (!failures.isEmpty()) return; // Never launch a driver from an unverified JDK.
+        // CE also supports discovering Visual Studio outside a Developer Command Prompt.
+        // Let the real driver initialize its environment without starting image generation.
+        try {
+            var command = WindowsHost.driver(home, work.resolve("host probe.args"),
+                    List.of("--dry-run", "-cp", work.toString(), "GoldberryPreflight"));
+            var process = new ProcessBuilder(command).directory(work.toFile());
+            process.environment().put("JAVA_HOME", home.toString());
+            process.environment().put("GRAALVM_HOME", home.toString());
+            run(process, 30);
+        } catch (IOException failure) {
+            failures.add("Windows Native Image driver: " + failure.getMessage()
+                    + ". Use an x64 Developer Command Prompt with cl.exe on PATH.");
+        }
     }
 
     private void checkWindows(String host, Path crt, Path sdk, List<String> failures) throws IOException, InterruptedException {
@@ -170,20 +197,27 @@ record HostChecks(Path work) {
         }
     }
 
+    private static boolean isLinux(String host) {
+        return host.equals("linux-x64") || host.equals("linux-aarch64");
+    }
+
     private void checkLink(String host, String target) throws IOException, InterruptedException {
-        if (host.equals("linux-x64") && target.equals(CrossCompile.MAC)) {
+        if ((isLinux(host) || host.equals(CrossCompile.WINDOWS)) && target.equals(CrossCompile.MAC)) {
+            var windows = host.equals(CrossCompile.WINDOWS);
+            var python = windows ? "python.exe" : "python3";
+            var linker = windows ? "ld64.lld.exe" : "ld64.lld";
             try {
-                run("python3", "-I", "-c", "import sys; sys.exit(sys.version_info < (3, 10))");
+                run(python, "-I", "-c", "import sys; sys.exit(sys.version_info < (3, 10))");
             } catch (IOException failure) {
-                throw new IOException("Put Python 3.10 or newer on PATH as python3.", failure);
+                throw new IOException("Put Python 3.10 or newer on PATH as " + python + ".", failure);
             }
             try {
-                verifyDarwin(run("ld64.lld", "--version"), run("ld64.lld", "--help"));
+                verifyDarwin(run(linker, "--version"), run(linker, "--help"));
             } catch (IOException failure) {
-                throw new IOException(failure.getMessage() + ". Put the Darwin driver ld64.lld from "
+                throw new IOException(failure.getMessage() + ". Put the Darwin driver " + linker + " from "
                         + "https://github.com/llvm/llvm-project/releases on PATH.", failure);
             }
-        } else if (host.startsWith("linux-") && target.startsWith("linux-")) {
+        } else if (isLinux(host) && isLinux(target)) {
             var arm = target.equals("linux-aarch64");
             var driver = host.equals(target) ? "cc" : LinuxTarget.of(target).driver;
             var packages = host.equals(target) ? "build-essential" : arm ? "gcc-aarch64-linux-gnu libc6-dev-arm64-cross"

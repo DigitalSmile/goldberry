@@ -1,15 +1,18 @@
 package dev.goldberry.prototype;
 
-import com.oracle.svm.core.annotate.Alias;
-import com.oracle.svm.core.annotate.Substitute;
-import com.oracle.svm.core.annotate.TargetClass;
 import java.io.IOException;
 import java.lang.foreign.Linker;
 import java.nio.channels.spi.AsynchronousChannelProvider;
 import java.nio.channels.spi.SelectorProvider;
 
+import com.oracle.svm.core.annotate.Alias;
+import com.oracle.svm.core.annotate.Substitute;
+import com.oracle.svm.core.annotate.TargetClass;
+import org.graalvm.nativeimage.hosted.Feature;
+import org.graalvm.nativeimage.hosted.RuntimeSystemProperties;
+
 /// The JDK folds these predicates when building java.base. Override only
-/// the image's view so the compiler can still use Linux on x64.
+/// the image's view so the compiler can still use Linux on x64 or ARM64.
 @TargetClass(className = "jdk.internal.util.OperatingSystem")
 final class DarwinOS {
     @Alias private static DarwinOS MACOS;
@@ -68,6 +71,16 @@ final class KQueueProvider {
 /// Initialize the target selector at application startup.
 final class DarwinProviders {
     static final SelectorImpl SELECTOR = (SelectorImpl) (Object) new KQueueProvider();
+
+    /// Native Image snapshots the compiler JVM's filename encoding. A Linux builder
+    /// with the C locale uses ASCII, but Darwin paths always use UTF-8.
+    public static final class FileNames implements Feature {
+        @Override
+        public void beforeAnalysis(BeforeAnalysisAccess access) {
+            RuntimeSystemProperties.register("sun.jnu.encoding", "UTF-8");
+            RuntimeSystemProperties.register("native.encoding", "UTF-8");
+        }
+    }
 }
 
 @TargetClass(className = "sun.nio.fs.UnixFileSystemProvider")

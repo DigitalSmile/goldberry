@@ -10,6 +10,8 @@ task-private host JDK. The target JDK supplies data.
 | Linux ARM64 | [`linux-x64`](../../docs/snapshot/goldberry-gradle-plugin.md#cross-compile-for-linux-x64) | `x86_64-linux-gnu-gcc` | `/lib64/ld-linux-x86-64.so.2` |
 | macOS ARM64 | [`linux-aarch64`](#build-for-linux-arm64-on-apple-silicon) | Apple Clang and LLVM LLD | `/lib/ld-linux-aarch64.so.1` |
 | macOS ARM64 | [`linux-x64`](#build-for-linux-x64-on-apple-silicon) | Apple Clang and LLVM LLD | `/lib64/ld-linux-x86-64.so.2` |
+| Windows x64 | [`linux-x64`](#build-for-linux-on-windows-x64) | Clang and LLVM LLD | `/lib64/ld-linux-x86-64.so.2` |
+| Windows x64 | [`linux-aarch64`](#build-for-linux-on-windows-x64) | Clang and LLVM LLD | `/lib/ld-linux-aarch64.so.1` |
 
 For example, on Linux x64 run
 
@@ -24,6 +26,61 @@ supply the trusted public key. Keep the whole
 `build/goldberry/cross/linux-aarch64/distribution/` directory together.
 Read `result.json` beside it for the executable digest and direct ELF
 requirements. Run the Counter with `--smoke` on the target.
+
+## Build for Linux on Windows x64
+
+Use an x64 Developer PowerShell with `cl.exe` available for the Windows
+Native Image launcher. Put `clang.exe`, `ld.lld.exe`, `llvm-readelf.exe`
+and the Windows `tar.exe` (bsdtar) on `PATH`. The private CE compiler
+uses Clang's Linux command line and LLD's ELF driver. Each target needs
+its own glibc sysroot. Preflight checks the compiler's header and link
+traces, the ELF loader, segment alignment and dynamic dependencies.
+
+To prepare both sysroots from the toolkit checkout use Python 3.14 or
+newer with Zstandard support, Windows `tar.exe` and `curl.exe`. Choose
+new destination directories under an existing parent.
+
+```powershell
+$x64 = Join-Path $env:TEMP 'Ubuntu Linux x64'
+$arm64 = Join-Path $env:TEMP 'Ubuntu Linux ARM64'
+py -3.14 native/linux-cross/prepare-windows-sysroot.py x64 $x64
+py -3.14 native/linux-cross/prepare-windows-sysroot.py arm64 $arm64
+```
+
+The [Windows helper](prepare-windows-sysroot.py) verifies the same
+[x64](sysroot-x64.sha256) or [ARM64](sysroot-arm64.sha256) packages as
+the Mac helper. It copies library and loader aliases into ordinary
+files, so it works without symlink privileges. It omits the netfilter
+headers that collide on case-insensitive filesystems. For offline
+assembly append a directory containing the seven pinned packages.
+Check a package directory with
+`py -3.14 native/linux-cross/test-windows-sysroot.py x64 $cache`
+or substitute `arm64`.
+
+In the application project, set `$pin` to the trusted candidate digest
+and run the following commands. To build one target, select its ID
+and omit the other sysroot.
+
+```powershell
+$linux = @('-Pgoldberry.targets=linux-x64,linux-aarch64',
+           "-Pgoldberry.linuxX64Sysroot=$x64", "-Pgoldberry.linuxArm64Sysroot=$arm64")
+.\gradlew.bat goldberryCrossCheck @linux
+.\gradlew.bat goldberryCrossCompile @linux "-Pgoldberry.crossCatalogSha256=$pin"
+```
+
+For each target copy its `distribution` to the matching Linux system.
+Restore execute permission there with `chmod +x` and check the hash
+against `result.json` before running the probe and Counter. Compare
+results with a native Linux build on the same system.
+
+To check compiler selection separately, compile and run
+`WindowsLinuxCompiler.java` and its test from the toolkit checkout.
+The test reads the Windows CE builder and rejects an altered factory.
+
+```powershell
+javac --release 25 -d build/driver native/linux-cross/WindowsLinuxCompiler.java native/linux-cross/WindowsLinuxCompilerTest.java
+java -Xverify:all -cp build/driver dev.goldberry.prototype.WindowsLinuxCompilerTest "$env:GRAALVM_HOME/lib/svm/builder/svm.jar"
+```
 
 ## Build for Linux ARM64 on Apple Silicon
 
@@ -116,7 +173,7 @@ java -cp "$work/tools" dev.goldberry.prototype.MacLinuxBuilderTest "$work/patch"
 
 The plugin selects the x64 classifier and stages the executable in
 `build/goldberry/cross/linux-x64/distribution/`. Check the report says
-`linux-aarch64` or `macos-aarch64` for the host, as appropriate.
+`linux-aarch64`, `windows-x64` or `macos-aarch64` for the host, as appropriate.
 Move the distribution to a Linux x64 desktop. Run the
 [runtime probe](probe/ArmProbe.java) with `--x64-control` to check
 the System V x64 linker, epoll, file flags and virtual-thread sockets.

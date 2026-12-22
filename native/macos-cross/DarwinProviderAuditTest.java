@@ -21,8 +21,9 @@ final class DarwinProviderAuditTest {
         var substitutions = Path.of(args[0]);
         var checked = DarwinProviderAudit.verify(substitutions);
         if (!checked.containsAll(List.of("DarwinOS.isMacOS", "DarwinArchitecture.isAARCH64", "DarwinCABI.current",
-                "TargetDefaultFiles.create", "DarwinProviders.<clinit>", "TargetSelector.get",
-                "TargetSelectorLookup.provider", "TargetLinker.getSystemLinker", "TargetPollers.readPoller"))) {
+                "TargetDefaultFiles.create", "DarwinProviders.<clinit>", "DarwinProviders$FileNames.beforeAnalysis",
+                "TargetSelector.get", "TargetSelectorLookup.provider", "TargetLinker.getSystemLinker",
+                "TargetPollers.readPoller"))) {
             throw new AssertionError(checked);
         }
         var copy = Files.createTempDirectory("provider-audit-");
@@ -37,6 +38,14 @@ final class DarwinProviderAuditTest {
                     m -> m.methodName().equalsString("isMacOS"), (code, part) -> {
                         if (part instanceof ConstantInstruction) {
                             code.iconst_0();
+                        } else {
+                            code.with(part);
+                        }
+                    }));
+            reject(copy, "DarwinProviders$FileNames", "beforeAnalysis", ClassTransform.transformingMethodBodies(
+                    m -> m.methodName().equalsString("beforeAnalysis"), (code, part) -> {
+                        if (part instanceof ConstantInstruction c && "UTF-8".equals(c.constantValue())) {
+                            code.ldc("US-ASCII");
                         } else {
                             code.with(part);
                         }

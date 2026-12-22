@@ -9,6 +9,7 @@ import java.lang.classfile.instruction.BranchInstruction;
 import java.lang.classfile.instruction.FieldInstruction;
 import java.lang.classfile.instruction.InvokeInstruction;
 import java.lang.classfile.instruction.LabelTarget;
+import java.lang.classfile.instruction.NewObjectInstruction;
 import java.lang.foreign.Linker;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
@@ -22,7 +23,9 @@ import java.util.List;
 final class WindowsBuilderTest {
     public static void main(String[] args) throws ReflectiveOperationException, IOException, NoSuchAlgorithmException {
         if (args.length != 1) throw new IllegalArgumentException("Expected the object writer patch directory");
-        checkCoffMachine(Path.of(args[0]));
+        var objectfile = Path.of(args[0]);
+        checkCoffMachine(objectfile);
+        checkForeignAbi(objectfile.resolveSibling("foreign"));
         for (var name : new String[]{"java.io.WinNTFileSystem", "sun.nio.fs.WindowsFileSystemProvider",
                 "sun.nio.ch.WEPollSelectorProvider", "sun.nio.ch.WindowsAsynchronousChannelProvider",
                 "java.util.prefs.WindowsPreferencesFactory", "jdk.net.WindowsSocketOptions"}) {
@@ -30,7 +33,11 @@ final class WindowsBuilderTest {
         }
         var mac = System.getProperty("os.name").equals("Mac OS X");
         var fileSystem = mac ? "MacOSXFileSystemProvider" : "LinuxFileSystemProvider";
-        var linker = mac ? "MacOsAArch64Linker" : "SysVx64Linker";
+        var linker = mac ? "MacOsAArch64Linker" : switch (System.getProperty("os.arch")) {
+            case "amd64" -> "SysVx64Linker";
+            case "aarch64" -> "LinuxAArch64Linker";
+            default -> throw new AssertionError("Unexpected Linux CPU");
+        };
         if (File.separatorChar != '/' || File.pathSeparatorChar != ':' || System.getenv("PATH") == null
                 || !FileSystems.getDefault().provider().getClass().getSimpleName().equals(fileSystem)
                 || !Linker.nativeLinker().getClass().getSimpleName().equals(linker)) {
@@ -62,6 +69,19 @@ final class WindowsBuilderTest {
         } finally {
             Files.delete(path);
         }
+    }
+
+    // The running JVM still uses the host linker. Check the target calling convention separately.
+    private static void checkForeignAbi(Path patch) throws IOException {
+        var owner = "com/oracle/svm/core/foreign/";
+        var create = ClassFile.of().parse(patch.resolve(owner + "AbiUtils.class")).methods().stream()
+                .filter(m -> m.methodName().equalsString("create") && m.methodType().equalsString("()L" + owner + "AbiUtils;"))
+                .findFirst().orElseThrow().code().orElseThrow();
+        if (create.elementStream().filter(Instruction.class::isInstance).findFirst().orElseThrow()
+                instanceof NewObjectInstruction abi && abi.className().asInternalName().equals(owner + "ABIs$Win64")) {
+            return;
+        }
+        throw new AssertionError("Expected Win64 foreign calling convention");
     }
 
     // Graal chooses the relocation writer independently of the code generator's target.

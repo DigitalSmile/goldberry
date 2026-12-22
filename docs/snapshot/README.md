@@ -466,6 +466,16 @@ records its original fragments and destinations.
     Update the repository links. Include Apple Silicon in the
     [Windows x64](goldberry-gradle-plugin.md#cross-compile-for-windows-x64),
     preparation and multi-target instructions in steps 71, 75 and 77.
+80. Once accepted, move [ADR-0837](adr/0837-the-windows-builder-retains-its-host-runtime.md)
+    into `book/src/adr/` after ADR-0836 under **Build, testing and release**.
+    Update the repository links. Insert [Windows x64 host setup](goldberry-gradle-plugin.md#cross-compile-on-windows-x64)
+    after multi-target builds in step 77 and include the preparation
+    and macOS target changes in the same chapter.
+81. Once accepted, move [ADR-0838](adr/0838-cross-builds-run-on-their-destination.md)
+    into `book/src/adr/` after ADR-0837 under **Build, testing and release**.
+    Update repository links and merge the Linux ARM64 host changes in
+    [multi-target builds](goldberry-gradle-plugin.md#build-several-targets-together),
+    preparation, Windows and macOS instructions after step 80.
 
 When staging a new widget, include its guide heading, catalogue row and a
 working example. Place upgrade steps in `changelog-breaking-changes.md`.

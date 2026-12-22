@@ -26,6 +26,13 @@ class LinuxCrossTest {
             """;
 
     @Test
+    void linuxMeasurementsTranslateOnlyTheWindowsLineEndingsAndPrivateJdkIncludes() {
+        var code = "#include \"$JAVA_HOME/lib/svm/include/h.h\"\n#include \"other\\h.h\"\nprintf(\"%d\\n\", 1);\n";
+        assertEquals(code, LinuxMeasurements.linuxSource(WindowsMeasurements.windowsSource(code)));
+        assertEquals(code, LinuxMeasurements.linuxSource(code));
+    }
+
+    @Test
     void refusesAnInstalledJdkInsideOrAboveTheScratchDirectory(@TempDir Path root) throws IOException {
         var scratch = Files.createDirectory(root.resolve("work"));
         var home = Files.createDirectory(scratch.resolve("host"));
@@ -73,6 +80,7 @@ class LinuxCrossTest {
     void rejectsHostOrMissingLoaderUnalignedSegmentsAndLeakedPaths() {
         for (var invalid : List.of(ELF.replace("aarch64", "x86-64"), ELF.replace("0x10000", "0x1000"),
                 ELF + "(RUNPATH) [/tmp/lib]", ELF + "(RPATH) [/opt/lib]",
+                ELF.replace("libz.so.1", "C:\\lib\\libz.so.1"), ELF.replace("libz.so.1", "D:libz.so.1"),
                 ELF.replace("libz.so.1", "/usr/lib/libz.so.1"), ELF.replace("GLIBC_", "OTHER_"),
                 ELF.replace("libc.so.6", "libc.musl.so"))) {
             assertThrows(IOException.class, () -> LinuxElf.requirements(LinuxTarget.ARM64, invalid), invalid);

@@ -77,13 +77,7 @@ public final class NativeApplicationTasks {
         }).flatMap(NativeApplicationJar::getWovenJar);
 
         var applicationName = project.getProviders().provider(application::getApplicationName);
-        var executableName = applicationName.zip(windows, (name, onWindows) -> {
-            if (name.isBlank() || name.equals(".") || name.equals("..") || name.contains("/") || name.contains("\\")
-                    || name.contains(":") || (!onWindows && name.equalsIgnoreCase("goldberry-libs"))) {
-                throw new GradleException("Set application.applicationName to a filename outside the reserved goldberry-libs directory.");
-            }
-            return name + (onWindows ? ".exe" : "");
-        });
+        var executableName = applicationName.zip(windows, NativeApplicationTasks::executableName);
         var assets = layout.getBuildDirectory().dir("native/nativeCompile/resources");
         var stage = tasks.register("goldberryStageNativeResources", StageNativeResources.class, task -> {
             task.setDescription("Stages selected resources beside the executable and prepares the image inputs.");
@@ -180,10 +174,9 @@ public final class NativeApplicationTasks {
                     });
             CrossCompile.registerTarget(project, platform, selected, foreign, task -> {
                 image.execute(task);
-                if (platform == HostTarget.WINDOWS_X64) {
-                    task.getExecutable().set(layout.getBuildDirectory().dir("native/" + task.getName())
-                            .zip(executableName, (dir, name) -> dir.file(name + ".exe")));
-                }
+                // The compiler runs on the host, but the distribution uses the target's filename.
+                task.getExecutable().set(layout.getBuildDirectory().dir("native/" + task.getName())
+                        .zip(applicationName, (dir, name) -> dir.file(executableName(name, platform == HostTarget.WINDOWS_X64))));
                 task.getNativeClassifiers().setFrom(libraries);
                 task.getGeneratedMetadata().set(crossMetadata.flatMap(NativeResourceMetadata::getOutputDirectory));
             }, stageImage);
@@ -234,6 +227,14 @@ public final class NativeApplicationTasks {
             task.getOutputDirectory().set(layout.getBuildDirectory().dir("goldberry/native-metadata"));
         });
         return compile;
+    }
+
+    private static String executableName(String name, boolean windows) {
+        if (name.isBlank() || name.equals(".") || name.equals("..") || name.contains("/") || name.contains("\\")
+                || name.contains(":") || (!windows && name.equalsIgnoreCase("goldberry-libs"))) {
+            throw new GradleException("Set application.applicationName to a filename outside the reserved goldberry-libs directory.");
+        }
+        return name + (windows ? ".exe" : "");
     }
 
     static String classifierTarget(File file) {

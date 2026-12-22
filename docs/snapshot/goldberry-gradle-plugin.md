@@ -310,11 +310,11 @@ the JDK running Gradle. An invalid selection fails without falling back.
 
 The check runs the host's Java tools. For a native target or the other
 Linux architecture on Linux, it links a small C program and inspects
-the executable header. Apple Silicon targeting Linux checks the headers,
+the executable header. Apple Silicon and Windows x64 targeting Linux check the headers,
 link inputs and resulting ELF for each requested architecture.
-Linux x64 targeting macOS ARM64 checks the
+Both Linux hosts and Windows x64 targeting macOS ARM64 check the
 Darwin options of `ld64.lld` and the Python version. For Windows x64
-from Linux x64 or Apple Silicon it checks `cp`, `lld-link` and the
+from Linux or Apple Silicon it checks `cp`, `lld-link` and the
 [two Microsoft archives](#cross-compile-for-windows-x64). The Mac
 also compiles and links a Windows probe. No foreign executable runs.
 
@@ -347,6 +347,8 @@ catalog and requested foreign CE archives under
 `GRADLE_USER_HOME/caches/goldberry/toolchains/<sha256>/`. The host target
 uses the installed JDK. Preparing just the Windows JDK on Linux works
 without the Microsoft archives or LLD. Repeat with `--offline` to require local inputs.
+On Windows x64, preparation can fetch the Unix inputs before you install
+the target linkers or set up sysroots.
 An offline miss names the cache entry to populate.
 
 Read `manifest.json`, `abi.zip` and the selected release tag and local JDK or archive path in
@@ -426,13 +428,25 @@ and [Apple Silicon tools](#cross-compile-for-macos-arm64), then run
 
 Add `linux-x64` to include a local control. Omit the Windows properties
 when Windows is absent. The command-line list overrides `goldberry.targets`
-in the build script. Repeated IDs select one build. On a Linux ARM64
-host the only cross target is Linux x64. On Apple Silicon, combine
+in the build script. Repeated IDs select one build. On Linux ARM64,
+use the [x64 cross compiler](#cross-compile-for-linux-x64) and the same
+Windows and Mac inputs as on Linux x64. For all three foreign targets run
+
+```sh
+./gradlew goldberryCrossCompile --max-workers=1 \
+    -Pgoldberry.targets=linux-x64,windows-x64,macos-aarch64 \
+    -Pgoldberry.crossCatalogSha256="$CATALOG_SHA256" \
+    -Pgoldberry.windowsCrt="$CRT" -Pgoldberry.windowsSdk="$SDK"
+```
+
+Use `nativeCompile` for a Linux ARM64 executable on that host.
+On Apple Silicon, combine
 [Linux ARM64](#cross-compile-for-linux-arm64-on-apple-silicon),
 [Linux x64](#cross-compile-for-linux-x64-on-apple-silicon) and
 [Windows x64](#cross-compile-for-windows-x64) in any order. Supply
 a sysroot for each selected Linux architecture and both Microsoft
-archives if you select Windows.
+archives if you select Windows. On [Windows x64](#cross-compile-on-windows-x64),
+combine either or both Linux targets with macOS ARM64.
 
 For all three foreign targets on Apple Silicon, run
 
@@ -470,6 +484,45 @@ The adjacent `result.json` identifies the selected catalog, platform
 manifest, ABI and executable by SHA-256. Check the current build's
 target logs for failures. Other targets' files can remain from earlier
 builds. A successful link still needs a run on the destination.
+
+### Cross-compile on Windows x64
+
+Use Windows x64 GraalVM Community Edition 25i6 (25.6.5.1) in an x64
+Developer PowerShell with `cl.exe` on `PATH`. The Windows Native Image
+driver checks the Visual C++ environment at startup. The experimental
+Unix targets use LLVM for linking. Use `nativeCompile` for a Windows
+executable.
+
+| Target | Tools and inputs |
+|---|---|
+| `linux-x64` | Windows `tar.exe` (bsdtar), `clang.exe`, `ld.lld.exe`, `llvm-readelf.exe` and `goldberry.linuxX64Sysroot` |
+| `linux-aarch64` | The same tools and `goldberry.linuxArm64Sysroot` |
+| `macos-aarch64` | Python 3.10 or newer as `python.exe` and LLVM's Darwin linker `ld64.lld.exe` |
+
+Put the selected tools on `PATH`. Each Linux sysroot needs glibc
+headers and libraries, GCC startup objects and zlib for its CPU.
+The [Windows sysroot helper](../../native/linux-cross/README.md#build-for-linux-on-windows-x64)
+can prepare both directories without creating symbolic links.
+
+Set `CATALOG_SHA256` to the [trusted candidate digest](#prepare-cross-compilation-inputs).
+In the application project, select the targets and their input directories.
+Omit both the target ID and its sysroot argument for an unwanted Linux build.
+
+```powershell
+$targets = @(
+    '-Pgoldberry.targets=linux-x64,linux-aarch64,macos-aarch64'
+    '-Pgoldberry.linuxX64Sysroot=C:\Goldberry SDKs\linux-x64'
+    '-Pgoldberry.linuxArm64Sysroot=C:\Goldberry SDKs\linux-arm64'
+)
+.\gradlew.bat goldberryCrossCheck @targets
+.\gradlew.bat goldberryCrossCompile --max-workers=1 @targets "-Pgoldberry.crossCatalogSha256=$env:CATALOG_SHA256"
+```
+
+Copy the [distribution](#build-several-targets-together) to each Unix
+machine. The executable uses the application name without an added
+`.exe`. Set its execute bit with `chmod +x` if the transfer did not
+preserve it. Test the [macOS executable](#cross-compile-for-macos-arm64)
+on an Apple Silicon Mac.
 
 ### Build the Linux x64 control
 
@@ -602,7 +655,7 @@ approval for the opposite direction cannot authorize this route.
 
 ### Cross-compile for Windows x64
 
-On Linux x64 or Apple Silicon, set `GRAALVM_HOME` to the host's
+On Linux x64, Linux ARM64 or Apple Silicon, set `GRAALVM_HOME` to the host's
 GraalVM CE 25.6.5.1 (25i6) JDK. Use embedded linkage without
 application-supplied `nativeLibraries`. Put `cp` and LLVM's `lld-link`
 on `PATH`. On macOS, install Apple Command Line Tools for `xcrun`
@@ -636,7 +689,9 @@ there. The executable has no Authenticode signature.
 
 ### Cross-compile for macOS ARM64
 
-Use a Linux x64 host, GraalVM CE 25i6 and the same embedded linkage
+For a [Windows x64 host](#cross-compile-on-windows-x64), use the
+PowerShell instructions above. On Linux x64 or ARM64 use the host's
+GraalVM CE 25i6 and the same embedded linkage
 restrictions. Put Python 3.10 or newer (`python3`) and LLVM's
 `ld64.lld` on `PATH`. This route uses the matching Apple Silicon JDK
 and its measured ABI. No Apple SDK is required on Linux.

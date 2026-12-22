@@ -48,7 +48,9 @@ sourceSets.main.resources.srcDir(versionResource)
 // The selected CE JDK compiles the private builder and its image substitutions.
 tasks.named('processResources') {
     into('dev/goldberry/gradle/application/cross') {
-        from('../cross/UnixBuilder.java', '../linux-cross/LinuxBuilder.java',
+        from('../cross/UnixBuilder.java', '../cross/WindowsHostBuilder.java', '../cross/WindowsHostBuilderTest.java',
+                '../cross/WindowsHostProviders.java', '../cross/UnixFeature.java',
+                '../linux-cross/LinuxBuilder.java', '../linux-cross/WindowsLinuxCompiler.java',
                 '../linux-cross/LinuxProviders.java', '../linux-cross/LinuxX64Providers.java',
                 '../linux-cross/MacLinuxBuilder.java', '../linux-cross/MacLinuxProviders.java')
         into('mac-linux') {

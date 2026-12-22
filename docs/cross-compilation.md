@@ -27,7 +27,12 @@ and [macOS ARM64](snapshot/goldberry-gradle-plugin.md#cross-compile-for-macos-ar
 from Linux x64. The standalone [Windows build without Docker](../native/windows-cross/README.md#build-on-linux-without-docker)
 uses Linux LLD. The probe and Counter passed under Wine. A user
 [confirmed a Windows run](verification.md#windows-link-without-docker).
-Other foreign native builds still use [configured hosted runners](snapshot/goldberry-gradle-plugin.md#configure-hosted-builds).
+The [Windows x64 host](#windows-x64-host) has experimental adapters
+for Linux x64, Linux ARM64 and macOS ARM64. Windows-hosted builds
+and destination runs are still open.
+The [Linux ARM64 host](#linux-arm64-host) can select all three foreign
+targets. [Configured hosted runners](snapshot/goldberry-gradle-plugin.md#configure-hosted-builds)
+remain available for compiling directly on a destination.
 
 - [Host and target matrix](#host-and-target-matrix)
 - [Nightly candidates](#nightly-candidates)
@@ -47,12 +52,15 @@ does not qualify the reverse direction.
 | Host | Linux x64 | Linux ARM64 | Windows x64 | macOS ARM64 |
 |---|---|---|---|---|
 | Linux x64 | Native control | Counter passed under QEMU | [Windows run confirmed, both linkers tested under Wine](verification.md#windows-link-without-docker) | Counter passed on Mac |
-| Linux ARM64 | [Emulated builder, x64 smoke passed](verification.md#linux-x64-cross-build) | Native control | Later | Later |
-| Windows x64 | Later | Later | Native control | Later |
+| Linux ARM64 | [Emulated builder, x64 smoke passed](verification.md#linux-x64-cross-build) | Native control | [Split link, Wine passed](verification.md#linux-arm64-host-and-end-to-end-ci) | [Split link, Mac passed](verification.md#linux-arm64-host-and-end-to-end-ci) |
+| Windows x64 | [Adapter under test](#windows-x64-host) | [Adapter under test](#windows-x64-host) | Native control | [Adapter under test](#windows-x64-host) |
 | macOS ARM64 | [Counter passed under QEMU](verification.md#apple-silicon-to-linux-x64) | [Counter passed under QEMU](verification.md#apple-silicon-to-linux-arm64) | [Counter passed under Wine](verification.md#apple-silicon-to-windows-x64) | Native control |
 
 **Native control** means build with the target platform's own tools to
-establish expected behavior. **Later** marks planned work.
+establish expected behavior. **Split link** means Linux ARM64 generated
+the object and LLVM linked it on a Mac. The [manual E2E workflow](../.github/workflows/cross-e2e.yml)
+keeps both steps on the selected host and runs the resulting application
+on the target alongside a native control.
 [Packaging a JVM distribution](verification.md#single-host-build-matrix)
 already worked for all four targets from Linux x64. A JVM ZIP can carry
 a target library without compiling a native executable. A configured
@@ -100,9 +108,38 @@ the builder selects the Win64 ABI and AMD64 COFF writer. The local
 link uses LLVM LLD with the same Microsoft archives as on Linux x64.
 [Setup](../native/windows-cross/README.md#build-on-apple-silicon)
 
-For a later Windows → macOS build, for example, repeat the Mach-O link
-and Apple Silicon smoke tests using the actual Windows-built object.
-The Linux result establishes a reference for comparison.
+### Linux ARM64 host
+
+Select [Linux x64](snapshot/goldberry-gradle-plugin.md#cross-compile-for-linux-x64),
+[Windows x64](snapshot/goldberry-gradle-plugin.md#cross-compile-for-windows-x64)
+or [macOS ARM64](snapshot/goldberry-gradle-plugin.md#cross-compile-for-macos-arm64)
+with Linux ARM64 CE 25i6. The AMD64 COFF writer and Win64 FFM linker
+must change both CPU and OS. For macOS the CPU stays ARM64, but the
+Linux AArch64 calling convention, epoll and Linux filesystem must stay
+out of the image. UTF-8 file names must work even with a C-locale host.
+
+Run the [Counter workflow](../native/cross/e2e/README.md) for the
+full host row. Compare the reports to [local checks](verification.md#linux-arm64-host-and-end-to-end-ci).
+The [decision](snapshot/adr/0838-cross-builds-run-on-their-destination.md)
+separates these smoke tests from signed catalog qualification.
+
+### Windows x64 host
+
+Use the [Windows tool setup](snapshot/goldberry-gradle-plugin.md#cross-compile-on-windows-x64)
+and [Linux sysroot helper](../native/linux-cross/README.md#build-for-linux-on-windows-x64).
+The Windows CE driver reads each task's argument file directly. The
+compiler keeps its Windows filesystem, process environment and network
+selector while the output selects Unix providers and calling conventions.
+
+Start with Linux x64, then change CPU with Linux ARM64. Compare both ELF
+images with native builds, including the loader, glibc, page alignment,
+file operations, foreign calls and virtual thread I/O. For macOS ARM64
+check the Windows-produced Mach-O and signature on Apple Silicon. Run
+each Counter after relocation, exercise the visible buttons and record
+the executable hashes. Reuse the same three inputs in a single build
+and check configuration-cache replay before qualifying any route.
+[Decision](snapshot/adr/0837-the-windows-builder-retains-its-host-runtime.md) ·
+[Verification](verification.md#windows-x64-host)
 
 ## Nightly candidates
 
@@ -314,8 +351,9 @@ existing code by ID and cannot supply commands to execute.
 
 On Linux x64, `goldberryCrossCompile` builds any combination of the
 Linux x64 control and the Linux ARM64, Windows x64 and macOS ARM64
-experiments. On Linux ARM64 it targets Linux x64. On macOS ARM64 it
-targets Linux ARM64.
+experiments. On Linux ARM64, macOS ARM64 and Windows x64, select
+any combination of the other three targets. Use `nativeCompile` for
+the native control on those hosts.
 [Instructions](snapshot/goldberry-gradle-plugin.md#build-several-targets-together) ·
 [Verification](verification.md#multi-target-cross-compilation) ·
 [ADR-0834](snapshot/adr/0834-cross-compilation-shares-inputs-and-isolates-targets.md)
@@ -429,6 +467,7 @@ sending it any application files.
 | Every compiler host | `java`, `javac` and `native-image` from the selected CE JDK, plus the adapter's helper tools | Install the catalog's [GraalVM CE build](https://github.com/graalvm/graalvm-ce-builds/releases) for the host and point `GRAALVM_HOME` at its JDK home. |
 | Ubuntu 24.04 x64 → Linux ARM64 | AArch64 compiler, linker and matching target sysroot | For a [GNU cross-compiler](https://packages.ubuntu.com/noble/gcc-aarch64-linux-gnu) profile, run `sudo apt install gcc-aarch64-linux-gnu libc6-dev-arm64-cross`. Check the selected sysroot against the deployment floor. |
 | Linux ARM64 → Linux x64 | GNU x86-64 compiler, linker, glibc and zlib | Put `x86_64-linux-gnu-gcc` on `PATH` and verify the x64 startup objects, loader and `-lz` link. |
+| Linux x64 or ARM64 → Windows x64 | LLVM COFF linker and Microsoft imports | Put the host's `lld-link` on `PATH` and [select both archives](snapshot/goldberry-gradle-plugin.md#cross-compile-for-windows-x64). |
 | macOS ARM64 → Linux ARM64 or x64 | Apple Clang, LLVM LLD, ELF reader and per-target sysroots | Put `ld.lld` and `llvm-readelf` on `PATH` and [select the Linux sysroots](snapshot/goldberry-gradle-plugin.md#cross-compile-for-linux-x64-on-apple-silicon). |
 | macOS ARM64 → Windows x64 | Apple Clang, LLVM COFF linker, x64 CRT and SDK imports | Install Command Line Tools, put `lld-link` on `PATH` and [select both archives](snapshot/goldberry-gradle-plugin.md#cross-compile-for-windows-x64). |
 | Linux → macOS with local linking | LLVM's Darwin driver and required Mach-O options | Install [LLVM LLD](https://github.com/llvm/llvm-project/releases) for the Linux host and add the directory containing `ld64.lld` to `PATH`. The ELF driver `ld.lld` cannot perform this link. |
@@ -480,7 +519,7 @@ developer to install Xcode on Linux.
 | 3c | [Local runtime drift checks](#local-runtime-drift-checks) | Inject a host flag, a wrong provider and an inherited host policy. Reject each on the build machine before linking or transfer. Reject stale inspection evidence. |
 | 4 | [Linux x64 → Linux ARM64](verification.md#linux-arm64-cross-build) and [Linux ARM64 → Linux x64](verification.md#linux-x64-cross-build) | Both directions pass their own ELF and runtime checks on target hardware. A change to one profile leaves the other cache valid. |
 | 5 | [Linux x64 → Windows x64](verification.md#windows-link-without-docker) | Repeat the MSVC comparison on Windows. Qualify both linkers independently on clean target systems. |
-| 6 | Additional Windows, macOS and Linux ARM64 hosts | Mac adapters cover [Linux ARM64](verification.md#apple-silicon-to-linux-arm64), [Linux x64](verification.md#apple-silicon-to-linux-x64) and [Windows x64](verification.md#apple-silicon-to-windows-x64). Qualify each direction separately against a native control. |
+| 6 | Additional Windows, macOS and Linux ARM64 hosts | All twelve foreign routes have adapters. Run the [E2E workflow](../native/cross/e2e/README.md) and qualify each direction separately against a native control. |
 
 ## Linux x64
 
@@ -576,7 +615,8 @@ now generates [AMD64 COFF objects](verification.md#windows-x64-objects)
 for a provider probe and the woven Counter. It compares seven C queries
 to the measured Windows export and checks the generated JNI references
 against the Windows JDK. The [Gradle task](snapshot/goldberry-gradle-plugin.md#cross-compile-for-windows-x64)
-uses the application's woven JAR and the host's `lld-link` on Linux x64
+uses the application's woven JAR and the host's `lld-link` on Linux x64,
+[Linux ARM64](#linux-arm64-host)
 or [Apple Silicon](verification.md#apple-silicon-to-windows-x64).
 The Mac probe links a small PE before compiling the application.
 [ADR-0836](snapshot/adr/0836-the-windows-object-writer-uses-the-target-cpu.md)
@@ -654,7 +694,7 @@ records the OS version and tests socket I/O and Reset.
 
 ### Build routes for Apple Silicon
 
-From Linux x64, use [`goldberryCrossCompile`](snapshot/goldberry-gradle-plugin.md#cross-compile-for-macos-arm64)
+From Linux x64 or ARM64, use [`goldberryCrossCompile`](snapshot/goldberry-gradle-plugin.md#cross-compile-for-macos-arm64)
 for the local LLVM link or the [prototype scripts](../native/macos-cross/README.md#generate-the-object)
 to compare both linkers. The Gradle command
 `./gradlew goldberryBuildTargets -Pgoldberry.targets=macos-aarch64`
@@ -664,7 +704,7 @@ selects a configured hosted build from Linux.
 |---|---|---|
 | Local native build on Apple Silicon | Developer's Mac with `nativeCompile` | Same Mac |
 | Hosted build from Linux | Configured Mac runner checks out the requested commit and compiles the app | Same runner |
-| Local cross-build with LLVM | Private Linux x64 builder uses the matching Mac JDK as data | Linux links and ad hoc signs. A Mac verifies and tests a copy. |
+| Local cross-build with LLVM | Private Linux x64 or ARM64 builder uses the matching Mac JDK as data | Linux links and ad hoc signs. A Mac verifies and tests a copy. |
 | Alternative split build | Same Linux builder | An explicitly selected Mac receives the object, links with Apple Clang and tests it. |
 
 The cross-build can reduce work on the Mac by moving analysis, code

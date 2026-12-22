@@ -5,6 +5,10 @@ capabilities and [Verification](verification.md) for outstanding checks.
 
 ## Downstream gaps
 
+- **Cross-compilation E2E.** Run the [manual workflow](../native/cross/e2e/README.md)
+  with the default Linux ARM64 host, then both selectors set to `all`.
+  Review each host link and relocated destination run against the native
+  control. [Local evidence](verification.md#linux-arm64-host-and-end-to-end-ci)
 - **Cross-compilation.** Confirm the new hosted Mac measurement includes
   `lib/libnet.dylib`, then verify [a fully cached run](verification.md#nightly-ce-manifests)
   leaves both registry tags unchanged. Qualify each foreign direction
@@ -12,7 +16,12 @@ capabilities and [Verification](verification.md) for outstanding checks.
   distribute the production public key independently and rehearse live
   promotion and recovery with one [publisher](cross-compilation.md#moving-catalog).
   [Local checks](verification.md#signed-catalog-updates)
-- **Windows x64.** Qualify [each linker](verification.md#windows-link-without-docker)
+- **Windows x64 host.** Build the three [Unix targets](cross-compilation.md#windows-x64-host)
+  from Windows CE 25i6, first separately and then in a single Gradle run.
+  Repeat with cached inputs and a project path containing spaces.
+  Compare each relocated executable with its native control.
+  [Verification](verification.md#windows-x64-host)
+- **Windows x64 target.** Qualify [each linker](verification.md#windows-link-without-docker)
   on clean Windows x64 systems. Compare the [Linux-built](verification.md#gradle-windows-and-macos-cross-builds)
   and [Mac-built](verification.md#apple-silicon-to-windows-x64) Gradle Counters
   with a native build.
@@ -138,6 +147,12 @@ integration is on hold.
 
 ## Answered
 
+- **Linux ARM64 adapters.** Added [Windows and macOS targets](cross-compilation.md#linux-arm64-host)
+  and verified [both split builds](verification.md#linux-arm64-host-and-end-to-end-ci).
+- **Windows host setup.** Target selection, executable naming, long
+  argument lists, Linux sysroot preparation and the Windows JVM checks
+  for [all three Unix adapters](verification.md#windows-x64-host) are in
+  place. End-to-end Windows builds remain in the open list.
 - **Apple Silicon to Windows x64.** Added a Mac COFF link check and
   selected Windows providers. The main, probe and Counter
   [passed under Wine](verification.md#apple-silicon-to-windows-x64).

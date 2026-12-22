@@ -22,7 +22,7 @@ import java.util.stream.Stream;
 import java.util.zip.ZipFile;
 
 /// Selects the Win64 FFM calling convention, Windows JDK providers and AMD64 COFF writer.
-record WindowsBuilder(String hostPredicate) {
+record WindowsBuilder(String hostPlatform, String hostPredicate) {
     // Computing stack maps for FileSystems requires a provider missing from the host class path.
     private static final ClassFile CF = ClassFile.of(ClassFile.ClassHierarchyResolverOption.of(
             ClassHierarchyResolver.of(List.of(), Map.of(ClassDesc.of("sun.nio.fs.WindowsFileSystemProvider"),
@@ -34,12 +34,27 @@ record WindowsBuilder(String hostPredicate) {
         // Read the running JDK's descriptor even if the driver overrides the target platform properties.
         try (var input = Object.class.getResourceAsStream("/module-info.class")) {
             var platform = platform(CF.parse(input.readAllBytes()), "java.base");
-            var predicate = switch (platform) {
-                case "linux-amd64" -> "isLinux";
-                case "macos-aarch64" -> "isMacOS";
-                default -> throw new IOException("Unsupported Windows builder host " + platform);
-            };
-            new WindowsBuilder(predicate).patch(Path.of(args[0]), Path.of(args[1]));
+            forHost(platform).patch(Path.of(args[0]), Path.of(args[1]));
+        }
+    }
+
+    static WindowsBuilder forHost(String platform) throws IOException {
+        return switch (platform) {
+            case "linux-amd64", "linux-aarch64" -> new WindowsBuilder(platform, "isLinux");
+            case "macos-aarch64" -> new WindowsBuilder(platform, "isMacOS");
+            default -> throw new IOException("Unsupported Windows builder host " + platform);
+        };
+    }
+
+    // A Linux ARM64 builder and Linux x64 builder use the same OS predicate.
+    // Check the module's CPU as well before combining any class bodies.
+    private static void checkModule(ZipFile jmod, String name, String expected) throws IOException {
+        var descriptor = jmod.getEntry("classes/module-info.class");
+        if (descriptor == null) throw new IOException("Missing module descriptor for " + name);
+        try (var input = jmod.getInputStream(descriptor)) {
+            if (!platform(CF.parse(input.readAllBytes()), name).equals(expected)) {
+                throw new IOException("Expected " + expected + " " + name + " in " + jmod.getName());
+            }
         }
     }
 
@@ -56,13 +71,8 @@ record WindowsBuilder(String hostPredicate) {
         for (var module : List.of("java.base", "java.prefs", "jdk.net")) {
             try (var jmod = new ZipFile(target.resolve("jmods/" + module + ".jmod").toFile());
                  var host = new ZipFile(Path.of(System.getProperty("java.home"), "jmods", module + ".jmod").toFile())) {
-                var descriptor = jmod.getEntry("classes/module-info.class");
-                if (descriptor == null) throw new IOException("Missing module descriptor for " + module);
-                try (var input = jmod.getInputStream(descriptor)) {
-                    if (!platform(CF.parse(input.readAllBytes()), module).equals("windows-amd64")) {
-                        throw new IOException("Expected windows-amd64 " + module);
-                    }
-                }
+                checkModule(host, module, hostPlatform);
+                checkModule(jmod, module, "windows-amd64");
                 for (var file : jmod.stream().toList()) {
                     String path = file.getName();
                     if (!path.startsWith("classes/") || !path.endsWith(".class")) continue;

@@ -1,0 +1,24 @@
+name: Cross-compilation toolchain
+description: Build the checked-out application plugin with the same GraalVM release on both runners
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v6
+      with:
+        python-version: '3.14'
+    - uses: graalvm/setup-graalvm@v1
+      with:
+        version: '25.6.5.1'
+        java-version: '25'
+        distribution: graalvm-community
+        github-token: ${{ github.token }}
+    - uses: ilammy/msvc-dev-cmd@v1
+      if: runner.os == 'Windows'
+      with:
+        arch: x64
+    - uses: gradle/actions/setup-gradle@v5
+      with:
+        cache-read-only: true
+    - name: Build the application plugin
+      shell: bash
+      run: ./gradlew --no-daemon -Pgoldberry.skipNative=true :native:gradle-plugin:jar

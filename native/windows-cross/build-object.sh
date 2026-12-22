@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Reproduce the object-only CE 25i6 experiment in a fresh directory on Linux x64.
+# Build a Windows x64 object in a private Linux x64 or ARM64 CE 25i6 installation.
 set -euo pipefail
 if [[ $# != 4 && $# != 6 ]]; then
     echo "Usage: $0 linux.tar.gz windows.zip catalog.zip new-directory [counter-modules windows-classifier.jar]" >&2
@@ -27,7 +27,11 @@ cd -- "$4"
 check() {
     [[ $(sha256sum < "$1") == "$2  -" ]] || { echo "Wrong SHA-256 for $1" >&2; exit 1; }
 }
-check "$linux" d792848db26f1602f0a5cf2cd9279d9a652d32ab450d891ce616c9ca67e359d0
+case $(uname -sm) in
+    'Linux x86_64') check "$linux" d792848db26f1602f0a5cf2cd9279d9a652d32ab450d891ce616c9ca67e359d0 ;;
+    'Linux aarch64') check "$linux" d8e6edf0009bb5d70c6a670eb030d36aa804795427306434c0f7f63c01435307 ;;
+    *) echo 'Expected a Linux x64 or ARM64 compiler host' >&2; exit 1 ;;
+esac
 check "$windows" 1f534c46337f838880553c47f973a3d769b4058036288afcec930e2abddf06a1
 abi=865b67692101f0f171ff1792eabfebc8a24466979d0a8b9e04f619ece758e0af
 unzip -p "$catalog" "abi/$abi.zip" > abi.zip
@@ -77,7 +81,7 @@ else
         --module-path "${module_path%:}" --module com.example.hello/com.example.hello.Hello)
 fi
 
-image=(native-image --target=windows-amd64 -march=compatibility -Ob -J-Xmx5g --parallelism=6
+image=(native-image --target=windows-amd64 -J-Dsvm.targetArch=amd64 -march=compatibility -Ob -J-Xmx5g --parallelism=6
     "${provider_args[@]/#/-J}" -J-Dgoldberry.windows.security="$PWD/$target/conf/security/java.security"
     --future-defaults=run-time-initialize-file-system-providers
     --initialize-at-run-time=sun.nio.ch.WEPoll,sun.nio.ch.PipeImpl,sun.nio.ch.UnixDomainSockets

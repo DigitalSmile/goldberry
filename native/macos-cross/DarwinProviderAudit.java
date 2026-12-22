@@ -52,6 +52,12 @@ final class DarwinProviderAudit {
         check(arch, "isAARCH64", "()Z", true, "1", "IRETURN");
         check(arch, "isX64", "()Z", true, "0", "IRETURN");
         current(target("DarwinCABI", "jdk.internal.foreign.CABI"), "MAC_OS_AARCH_64");
+        // The Linux C locale otherwise persists as ASCII in the Darwin image.
+        var register = "INVOKESTATIC org/graalvm/nativeimage/hosted/RuntimeSystemProperties.register"
+                + "(Ljava/lang/String;Ljava/lang/String;)V";
+        check(read("DarwinProviders$FileNames"), "beforeAnalysis",
+                "(Lorg/graalvm/nativeimage/hosted/Feature$BeforeAnalysisAccess;)V", false,
+                "sun.jnu.encoding", "UTF-8", register, "native.encoding", "UTF-8", register, "RETURN");
     }
 
     private void verifyProviders() throws IOException {
@@ -164,7 +170,10 @@ final class DarwinProviderAudit {
 
     private void check(ClassModel owner, String name, String descriptor, boolean isStatic, String... expected) {
         String id = shortName(owner.thisClass()) + "." + name;
-        var method = method(owner, name, descriptor, isStatic, name.equals("<clinit>") ? null : "Substitute");
+        var method = method(owner, name, descriptor, isStatic, switch (name) {
+            case "<clinit>", "beforeAnalysis" -> null;
+            default -> "Substitute";
+        });
         var body = method.code().orElseThrow(() -> drift(id));
         var actual = body.elementStream().filter(Instruction.class::isInstance).map(Instruction.class::cast)
                 .map(DarwinProviderAudit::operation).toList();
@@ -178,7 +187,7 @@ final class DarwinProviderAudit {
     private static String operation(Instruction instruction) {
         String op = instruction.opcode().name();
         return switch (instruction) {
-            case ConstantInstruction c -> c.constantValue() instanceof Integer i ? i.toString() : op;
+            case ConstantInstruction c -> c.constantValue().toString();
             case LoadInstruction load -> load.typeKind() + " local " + load.slot();
             case FieldInstruction f -> op + " " + shortName(f.owner()) + "." + f.name() + ":" + f.type();
             case InvokeInstruction i -> op + " " + shortName(i.owner()) + "." + i.name() + i.type();

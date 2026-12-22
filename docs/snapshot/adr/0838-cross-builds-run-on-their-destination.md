@@ -1,0 +1,46 @@
+# ADR-0838: Cross-builds run on their destination
+
+- **Status:** Proposed
+- **Date:** 2026-12-22
+- **Relates to** [separate build outputs](0834-cross-compilation-shares-inputs-and-isolates-targets.md)
+  and [signed route evidence](0833-stable-catalogs-require-qualified-routes.md)
+
+## Context
+
+An ARM64 Linux JVM can generate AMD64 Windows code or ARM64 Darwin
+code. Sharing a CPU with Darwin still leaves different FFM calling
+conventions, pollers and filesystem defaults. A C-locale Linux compiler
+produced a working Mac image that failed to open a Unicode file.
+Checking the object header alone cannot detect this failure.
+
+## Decision
+
+Select the Linux host architecture from the running environment and
+check the matching CE modules. Keep the Windows object writer on AMD64
+and the Darwin image on the Apple ARM64 ABI. Set the Unix image's
+filename encoding to UTF-8 when the compiler would otherwise carry
+over the Linux C locale or a Windows code page.
+
+Use one manual build job per foreign direction. Compile and link on
+the selected host. Verify the executable hash again on the target,
+relocate it and exercise the same modular application as a native
+control. Require identical resolved dependencies for both builds.
+Share a control between builds arriving at the same destination.
+
+## Alternatives considered
+
+A single host job can build multiple targets efficiently, but a failed
+shared preflight would hide results for independent toolchains.
+Running only under emulation would leave platform-specific runtime
+behavior untested on the destination.
+
+## Consequences
+
+The full matrix requires twelve cross-builds and four native builds.
+The default selection exercises the three Linux ARM64 routes. A single
+direction can be rerun independently. The reports do not confer catalog
+approval. The release checks still require the remaining application,
+OS and visible interaction evidence.
+
+[Plan](../../cross-compilation.md#linux-arm64-host) ·
+[Verification](../../verification.md#linux-arm64-host-and-end-to-end-ci)

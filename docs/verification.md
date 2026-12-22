@@ -18,6 +18,191 @@ notes. Keep reusable procedures here.
 
 ## Open verification
 
+### Linux ARM64 host and end-to-end CI
+
+2026-12-22, working tree based on `57fb1296`. Mac host running macOS
+26.7.3, Gradle 9.9.3, GraalVM CE 25.6.5.1+2.1, LLVM 21.1.8. The
+diskless ARM64 QEMU guest used Linux 6.17.0-14-generic, glibc 2.39,
+4096-byte pages and the Linux ARM64 CE JVM. [Plan](cross-compilation.md#linux-arm64-host) ·
+[Workflow instructions](../native/cross/e2e/README.md) ·
+[ADR-0838](snapshot/adr/0838-cross-builds-run-on-their-destination.md)
+
+**Split builds.** The ARM64 guest ran the private Linux builder and
+generated both foreign objects for the modular E2E Counter. Transferred
+the objects to the Mac for inspection and linking with LLVM. Used the
+same woven Counter JAR for both, SHA-256
+`df1ad1762dda563d2a05fd1812abd6c68dfec8984102567f693383f0cec135a6`.
+
+| Target | Executable SHA-256 | Result |
+|---|---|---|
+| Windows x64 | `72520fbc0c20ca6c11a9d42b453e572a4385b41102e712423b030f8163aa907b` | COFF and PE checks, Counter under Wine 10 in a Linux x64 QEMU guest |
+| macOS ARM64 | `a97252c0416238ebe31e5c2f150bee3b1dc9e5f4864d1bcfd127acb3cd5c78a0` | ARM64 object checks, ad hoc signature, relocated run on Apple Silicon |
+| Native Mac control | `1b749a63c260c47b6ac44e74af26d7c41c88ad223a1982663dde8eafa2536af6` | Matched the relocated Mac application output |
+
+The [Windows checks](../native/windows-cross/README.md) validated the
+Win64 calling convention, host and target module identities, COFF
+relocations, unwind records and PE imports. The standalone Windows
+probe also passed under Wine, including the strong random source and
+asynchronous channel provider. Both PE files exited zero.
+
+The [Darwin build](../native/macos-cross/README.md) matched eight C
+query hashes and 1,625 ABI rows. The first Counter inherited ASCII
+filenames from the Linux guest's C locale. It failed on `файл.txt`.
+Setting UTF-8 in the image fixed the run without launcher overrides.
+The [destination harness](../.github/scripts/cross_e2e.py) verified
+both Mac signatures and ran each copy from a separate directory.
+All three Counters checked platform providers, Unicode file operations,
+virtual thread sockets, weaving, KDL, CSS, offscreen paint, press and Reset.
+
+**Gradle and handoff.** Used a local Maven repository with matching
+2026.4-SNAPSHOT dependencies, the local Mac classifier and a private
+Gradle cache. With the [pinned catalog](#nightly-ce-manifests), ran
+
+```sh
+./gradlew --offline -Pgoldberry.skipNative=true :native:gradle-plugin:jar
+./gradlew --offline -p native/cross/e2e --configuration-cache -Pgoldberry.repository="$repo" \
+    test nativeDistribution e2eInputs -Pgoldberry.targets=macos-aarch64
+./gradlew --offline -p native/cross/e2e --configuration-cache --max-workers=1 -Pgoldberry.repository="$repo" \
+    goldberryCrossCompile e2eInputs -Pgoldberry.targets=linux-aarch64 \
+    -Pgoldberry.linuxArm64Sysroot="$sysroot" -Pgoldberry.crossCatalogSha256="$CATALOG_SHA256"
+python3 .github/scripts/cross_e2e.py stage macos-aarch64 linux-aarch64
+```
+
+The three fixture tests passed. The last command used the workflow's
+`GITHUB_SHA` and `CATALOG_SHA256` environment variables. The relocated
+ELF from that handoff passed `--smoke linux-aarch64` in the ARM64 guest
+with SHA-256 `8a2dbf12580984e3e99f94940abb5382d54897819cf5142c79acf2c34306a883`.
+
+**Repository checks.** With a JDK 25 and Python 3.14, ran
+
+```sh
+./gradlew --offline -Pgoldberry.skipNative=true --max-workers=4 :native:gradle-plugin:check \
+    :native:gradle-plugin:validatePlugins :native:gradle-plugin:jar :native:gradle-plugin:javadoc \
+    :build-logic:test --rerun-tasks --continue
+python3 -B -m unittest discover -s native/macos-cross
+python3 -B -m unittest discover -s .github/scripts -p test_cross_e2e.py
+actionlint .github/workflows/cross-e2e.yml
+bash -n .github/scripts/cross-tools.sh
+./gradlew --offline -Pgoldberry.skipNative=true checkMarkdown :example:run \
+    -Pgoldberry.example.frames=3 -Dgoldberry.backend.videoDriver=dummy \
+    -Dgoldberry.native.library="$PWD/native/libgoldberry/build/native/macos-aarch64/install/lib/libgoldberry.dylib"
+git diff --check
+```
+
+Passed 327 plugin tests (121 cross-compilation), 505 build-logic tests,
+99 Darwin tests and six workflow helper tests. The plugin skipped 40
+conditional tests, including six cross checks for other hosts. Plugin
+validation, Javadoc, the embedded JAR source comparison, actionlint
+1.7.12, Bash syntax, Markdown and whitespace checks passed. The
+module-path Showcase painted three CPU frames.
+
+**Open.** Dispatch [Cross-compilation E2E](../.github/workflows/cross-e2e.yml)
+on a branch with the workflow. Verify the single-host Linux ARM64
+Gradle builds including local links and the independent destination
+jobs, especially Windows hardware. Repeat with all hosts. This local
+run did not dispatch Actions, test visible windows or exercise the
+minimum OS matrix. Full signed qualification remains open.
+
+### Windows x64 host
+
+2026-12-22, working tree based on `57fb1296`. Apple Silicon, macOS
+26.7.3, GraalVM Community Edition 25.6.5.1+2.1 (25i6), Gradle 9.9.3
+and LLVM 21.1.8. [Plan](cross-compilation.md#windows-x64-host) ·
+[Gradle setup](snapshot/goldberry-gradle-plugin.md#cross-compile-on-windows-x64) ·
+[ADR-0837](snapshot/adr/0837-the-windows-builder-retains-its-host-runtime.md)
+
+**JDK inputs.** Used the verified Windows x64 CE ZIP and matched Linux
+and macOS CE modules. With `pairs/<target>/jmods` containing the four
+JDK modules from each archive, run the following from the checkout with
+the matching CE JDK on `PATH`. The inspection reads Windows classes as
+data and rejects swapped inputs.
+
+```sh
+out=$(mktemp -d)
+javac -Xlint:all -Werror -d "$out/builder" native/cross/UnixBuilder.java \
+    native/cross/WindowsHostBuilder.java native/cross/WindowsHostBuilderTest.java \
+    native/linux-cross/WindowsLinuxCompiler.java native/linux-cross/WindowsLinuxCompilerTest.java \
+    native/macos-cross/DarwinRuntimeAudit.java native/macos-cross/DarwinProviderAudit.java
+javac -Xlint:all -Werror --add-modules org.graalvm.nativeimage -d "$out/substitutions" \
+    native/cross/WindowsHostProviders.java native/cross/UnixFeature.java
+java -Xverify:all -cp "$out/builder" dev.goldberry.prototype.WindowsLinuxCompilerTest \
+    "$windows/lib/svm/builder/svm.jar"
+for target in linux-x64 linux-aarch64 macos-aarch64; do
+    java -Xverify:all -cp "$out/builder" dev.goldberry.prototype.WindowsHostBuilderTest \
+        --inspect "$pairs/windows-x64/jmods" "$pairs/$target/jmods" "$target" "$out/$target"
+done
+java -cp "$out/builder" dev.goldberry.prototype.DarwinRuntimeAudit \
+    "$pairs/macos-aarch64/jmods/java.base.jmod" "$out/macos-aarch64" "$out/substitutions" windows-x64
+```
+
+All 556 patched `java.base` classes passed verification (197 per Linux
+CPU and 162 for Darwin). The Darwin audit checked seven method bodies
+and 20 provider methods. The compiler test rejected a changed CE
+factory. The Windows CE driver JAR's argument parser round-tripped a
+56,000-character module path with drive letters, spaces, Unicode and
+shell characters. A separate argument contained quotes.
+
+**Windows JVM.** Used the Windows CE binaries under Wine 10 in a
+diskless Linux x64 QEMU guest with loopback enabled. The first selector
+probe found a missing Windows `PipeImpl` constructor. Added Windows
+pipe and socket operations to the host branch. For each patch, run the
+same host check as the Gradle adapter. In the guest the JDK directory
+contained a space and Java ran with `-Xint`.
+
+```powershell
+java -Xverify:all "--patch-module=java.base=$patch/java.base" `
+    "--patch-module=java.prefs=$patch/java.prefs" "--patch-module=jdk.net=$patch/jdk.net" `
+    "--patch-module=jdk.sctp=$patch/jdk.sctp" -cp $builder `
+    dev.goldberry.prototype.WindowsHostBuilderTest $patch $target
+```
+
+All three patched Windows JVM runs exited zero. The tests exercised
+Windows file creation and append, the strong random source, WEPoll
+selector wakeup, the Windows foreign linker and the Unix call-state
+layout. The guest emitted process affinity warnings and a missing
+32-bit Wine helper warning. The Windows driver reported CE 25i6.
+Its dry run stopped at Visual
+Studio discovery. The guest has neither Visual Studio nor `vswhere.exe`.
+No Windows-generated executable has been qualified.
+
+**Local controls.** Used the seven pinned Ubuntu packages for each CPU.
+Both helper tests passed, including corrupt input and existing-directory
+rejection. Apple Clang and LLD linked C probes with the symlink-free
+sysroots. Both ELF images required glibc 2.34 and zlib, with the correct
+loaders and 64 KiB alignment. A private Mac CE compiler using the Linux
+invocation patch built an x64 main that passed under QEMU (Linux
+6.8.0-31, glibc 2.39, 4096-byte pages). A native Mac control with the
+shared Unix substitutions passed file, separator, FFM and selector
+checks. A separate ARM64 probe matched 1,625 Darwin ABI measurements,
+linked with `ld64.lld`, passed `codesign --verify --strict` and reported
+`MacOsAArch64Linker`.
+
+```sh
+python3.14 -B native/linux-cross/test-windows-sysroot.py x64 "$debs_x64"
+python3.14 -B native/linux-cross/test-windows-sysroot.py arm64 "$debs_arm64"
+python3.14 -B -m unittest discover -s native/macos-cross
+./gradlew --offline -Pgoldberry.skipNative=true --max-workers=4 \
+    :native:gradle-plugin:check :native:gradle-plugin:validatePlugins :native:gradle-plugin:jar \
+    :native:gradle-plugin:javadoc :build-logic:test --rerun-tasks --continue
+./gradlew --offline -Pgoldberry.skipNative=true checkMarkdown :example:run \
+    -Pgoldberry.example.frames=3 -Dgoldberry.backend.videoDriver=dummy \
+    -Dgoldberry.native.library="$PWD/native/libgoldberry/build/native/macos-aarch64/install/lib/libgoldberry.dylib"
+```
+
+Passed all 96 Python tests, 323 plugin tests including 117
+cross-compilation tests, and 503 build-logic tests. The 39 conditional
+skips included five cross checks for other hosts. Plugin validation,
+Javadoc, JAR generation and Markdown checks passed. The module-path
+Showcase painted three CPU frames. `git diff --check` passed.
+
+**Open.** Run [the three builds](snapshot/goldberry-gradle-plugin.md#cross-compile-on-windows-x64)
+on Windows x64 with Visual C++ and LLVM. Start with Linux x64, then
+Linux ARM64 and macOS ARM64. Exercise long module paths and a project
+path with spaces. Repeat the combined command with `--offline` and
+`--configuration-cache`. Verify hashes after copying the distributions,
+restore execute permissions, run each probe and Counter on the target
+and compare to a native build before signing any qualification report.
+
 ### Apple Silicon to Windows x64
 
 2026-12-21, working tree based on `5b626854`. Apple M1 Pro, macOS
@@ -2297,6 +2482,7 @@ behavior and rendering tests and Showcase examples.
 
 | Lane | Workflow | Checks |
 |---|---|---|
+| Cross-compilation E2E | [Manual Counter comparisons](../.github/workflows/cross-e2e.yml) | Cross-build each selected direction, transfer verified outputs and compare with native controls on the destinations. [Evidence](#linux-arm64-host-and-end-to-end-ci) |
 | Toolchain candidates | [Nightly toolchain manifests](../.github/workflows/toolchains.yml) | Discover CE 25+ releases, measure changed release and target pairs, check the complete catalog and verify an anonymous GHCR pull before updating the nightly tag |
 | Java-only | [Linux](../.github/workflows/linux.yml) | Build, licences and Markdown, then woven tests and aggregate coverage |
 | Per-platform | [Linux](../.github/workflows/linux.yml), [macOS](../.github/workflows/macos.yml), [Windows](../.github/workflows/windows.yml) | Native build and verification, ABI probes, widget and raster tests. Linux verifies Wayland through Weston and GPU on lavapipe. macOS runs Metal GPU and DMG tests. Windows runs the live tray suite and builds an MSI with WiX. |

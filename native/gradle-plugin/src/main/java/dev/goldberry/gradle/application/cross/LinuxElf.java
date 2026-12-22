@@ -45,7 +45,9 @@ final class LinuxElf {
         var needed = NEEDED.matcher(output);
         while (needed.find()) {
             var library = needed.group(1);
-            if (library.contains("/")) throw new IOException("Embedded path in Linux dependency " + library);
+            if (library.contains("/") || library.contains("\\") || library.contains(":")) {
+                throw new IOException("Embedded path in Linux dependency " + library);
+            }
             libraries.add(library);
         }
         var glibc = GLIBC.matcher(output).results().map(match -> match.group(1))

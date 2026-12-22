@@ -9,6 +9,27 @@ for local rehearsals and CI investigations through `30d2dcda`.
 
 ## Application tooling
 
+### 2026-12-22 · Linux ARM64 host and destination checks
+
+- [x] Select Windows x64 and macOS ARM64 alongside Linux x64 on Linux
+  ARM64. Generate both objects with Linux ARM64 CE, link on a Mac and
+  exercise the [relocated Counters](verification.md#linux-arm64-host-and-end-to-end-ci).
+- [x] Add a [manual end-to-end workflow](../native/cross/e2e/README.md)
+  for selected directions and target controls.
+- [ ] Run the hosted Linux ARM64 row and review each destination report.
+  [Open checks](verification.md#linux-arm64-host-and-end-to-end-ci)
+
+### 2026-12-22 · Windows x64 host
+
+- [x] Wire both Linux targets and macOS ARM64 to the Windows host.
+  Select executable names by target, probe the required tools and use
+  response files for long paths. Check the shared builder against the
+  Windows and destination JMODs.
+  [ADR-0837](snapshot/adr/0837-the-windows-builder-retains-its-host-runtime.md) ·
+  [Verification](verification.md#windows-x64-host)
+- [ ] Run the [Windows build](snapshot/goldberry-gradle-plugin.md#cross-compile-on-windows-x64)
+  with the Windows CE driver and LLVM. Qualify each executable separately.
+
 ### 2026-12-21 · Apple Silicon to Windows x64
 
 - [x] Check the Mac COFF link, build the Windows probe and a minimal main,

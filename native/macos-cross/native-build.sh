@@ -40,7 +40,7 @@ case "$host:${1:-}" in
     *:--probe) target=probe ;;
     'Darwin arm64:'|'Darwin arm64:--use-ci-graalvm') target=macos ;;
     'Darwin arm64:--export-abi'|'Darwin arm64:--export-abi-local') target=abi ;;
-    'Linux x86_64:--linux-control') target=linux ;;
+    'Linux x86_64:--linux-control'|'Linux aarch64:--linux-control') target=linux ;;
     *) echo 'Run this kit on an Apple Silicon Mac.' >&2; exit 1 ;;
 esac
 if [[ $target != abi && $target != probe && -e 'Counter Native.app' ]]; then

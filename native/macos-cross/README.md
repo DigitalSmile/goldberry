@@ -1,7 +1,29 @@
 # Goldberry Counter on Apple Silicon
 
-For an application project on Linux x64, use the [Gradle Apple Silicon target](../../docs/snapshot/goldberry-gradle-plugin.md#cross-compile-for-macos-arm64).
-The plugin shares this kit's compiler and Linux linker checks.
+For an application project on Linux x64, Linux ARM64 or Windows x64, use the
+[Gradle Apple Silicon target](../../docs/snapshot/goldberry-gradle-plugin.md#cross-compile-for-macos-arm64).
+The plugin shares this kit's Mach-O inspection and LLVM linker checks.
+
+On Linux ARM64, use the Linux AArch64 CE JDK, Python 3.10+ and an
+ARM64 build of LLVM's `ld64.lld`. Select `macos-aarch64` as the target.
+The Linux and Mac JDKs share a CPU architecture but differ in object
+format, calling convention, file flags and network providers. The
+compiler keeps Linux HotSpot and the Linux runtime during the build.
+The application uses the Mac AArch64 foreign linker and kqueue.
+The image uses UTF-8 for paths even when the Linux compiler runs in the
+C locale. The file smoke test exercises Cyrillic and Chinese filenames.
+
+The [Windows host adapter](../../docs/snapshot/goldberry-gradle-plugin.md#cross-compile-on-windows-x64)
+is experimental. Use x64 Developer PowerShell with GraalVM CE 25i6,
+`cl.exe`, Python 3.10 or later as `python.exe` and LLVM's `ld64.lld.exe`
+on `PATH`. Gradle passes application arguments to Python
+as UTF-8 JSON. The private Windows Native Image driver reads its own
+argument files so long module paths and spaces survive both launches.
+The builder reads the Darwin modules and security configuration from the
+pinned Mac archive. It checks the copied classes against those modules
+and inspects the generated code, reachable methods, heap and signature.
+Verification on a real Windows host and an Apple Silicon target is pending.
+The standalone shell commands below cover the Mac controls and Linux host.
 
 This prototype targets macOS 14 or newer on an ARM64 Mac. Extract the ZIP
 and open a terminal in the extracted folder. The counter uses Goldberry's
@@ -55,7 +77,7 @@ prototypes without Developer ID signing or notarization.
 
 For the shared-image bundle, Linux produces the Java modules and the
 ARM64 launcher from `launcher.ll`. The Mac builds the application image
-and links the executable. The Linux x64 control runs `DarwinCounter`
+and links the executable. The Linux control runs `DarwinCounter`
 on the JVM and uses `Hello` for both native runs. The native Linux tests
 cover the launcher, relocation and offscreen buttons. The macOS Goldberry
 dylib comes from the `macos-aarch64` classifier.
@@ -102,8 +124,10 @@ an export from a trusted producer. Checksums cannot identify the sender.
 
 ### Check a toolchain change
 
-On Linux x64 with Python 3.10+, set `GRAALVM_HOME` to a GraalVM Community
-JDK 25. For example, use the [tested Linux build](https://github.com/graalvm/graalvm-ce-builds/releases/download/graal-25.6.5.1/graalvm-community-jdk-25i6-25.0.5.1_linux-x64_bin.tar.gz).
+On Linux x64 or ARM64 with Python 3.10+, set `GRAALVM_HOME` to the
+matching GraalVM Community JDK 25 for
+[x64](https://github.com/graalvm/graalvm-ce-builds/releases/download/graal-25.6.5.1/graalvm-community-jdk-25i6-25.0.5.1_linux-x64_bin.tar.gz)
+or [ARM64](https://github.com/graalvm/graalvm-ce-builds/releases/download/graal-25.6.5.1/graalvm-community-jdk-25i6-25.0.5.1_linux-aarch64_bin.tar.gz).
 Run this in the extracted kit before trying a new pair.
 
 ```sh
@@ -164,7 +188,7 @@ Look in `darwin-object/inspection.json` for three results.
 | Field | Local check |
 |---|---|
 | `runtime_inputs` | Compare both branches of the patched Unix filesystem, socket and poller methods with the original JDK bodies. Verify the compiled platform and provider substitutions. |
-| `runtime_analysis` | Inspect the current Native Image call tree and heap histogram. Require the target file, kqueue and FFM methods and an Apple Silicon FFM linker in the image heap. Reject known Linux or x64 implementation classes. |
+| `runtime_analysis` | Inspect the current Native Image call tree and heap histogram. Require the target file, kqueue and FFM methods and an Apple Silicon FFM linker in the image heap. Reject known host implementation classes, including the Linux AArch64 linker. |
 | `runtime_code` | Verify the actual ARM64 instructions applying append and truncate flags and setting the two poller defaults. The Linux link script repeats this check on the object it receives. |
 
 The original Mac-tested object still used the Linux CPU-based read poller
@@ -176,7 +200,7 @@ the Apple Silicon smoke test for runtime paths outside these checks.
 
 ### Link on Linux
 
-From the extracted kit on Linux x64, use the same Mac JDK inputs again.
+From the extracted kit on Linux x64 or ARM64, use the same Mac JDK inputs again.
 Supply the path to LLVM's Darwin driver. The script checks the options
 it needs and inspects the linked output. LLVM 21.1.8 was tested. Keep the
 `ld64.lld` symlink alongside its `lld` binary. Choose a fresh output directory.
@@ -286,11 +310,11 @@ the stock Linux builder, which stops at the Darwin locale substitution.
 
 ## Rebuild from the Goldberry checkout
 
-Use Linux x64 with Python 3.10+, GraalVM 25 on PATH, Clang 17+ or
+Use Linux x64 or ARM64 with Python 3.10+, GraalVM 25 on PATH, Clang 17+ or
 libLLVM 21, and GCC with zlib development headers for the Linux control.
 Set `LIBLLVM` to its shared library if the loader cannot locate it.
 Use a matching local Maven publication with the weaver, common, core,
-widgets, natives and both native classifiers. The default is
+widgets, natives and the Mac ARM64 and Linux host classifiers. The default is
 `2026.4-SNAPSHOT`. The script uses cached SLF4J API 2.0.20 and JSpecify
 1.0.1. Pass `--cache` for a different Gradle `files-2.1` directory.
 

@@ -44,9 +44,9 @@ class WindowsCrossTest {
     }
 
     @Test
-    @EnabledOnOs(value = OS.MAC, architectures = {"arm64", "aarch64"})
+    @EnabledOnOs(value = {OS.MAC, OS.LINUX}, architectures = {"arm64", "aarch64"})
     @Timeout(value = 2, unit = TimeUnit.MINUTES)
-    void missingMicrosoftArchivesStopTheMacBuildBeforePreparationAndWeaving(@TempDir Path root) throws IOException {
+    void missingMicrosoftArchivesStopArm64BuildsBeforePreparationAndWeaving(@TempDir Path root) throws IOException {
         Files.writeString(root.resolve("settings.gradle"), "rootProject.name = 'windows-probe'");
         Files.writeString(root.resolve("build.gradle"), """
                 plugins { id 'application'; id 'dev.goldberry.application' }

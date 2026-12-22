@@ -10,6 +10,7 @@ import subprocess
 import tempfile
 import zipfile
 
+from compatibility import linux_host_arch
 from emit import DARWIN, LINUX, emit
 from macho import require_arm64
 
@@ -111,7 +112,9 @@ def build(repository, version, cache, linux_control):
         shutil.copytree(HERE / "host", kit / "cross/host")
         if linux_control:
             control = work / "Linux control"
-            resources = stage(control, modules, LINUX, goldberry("natives", "-linux-x64"))
+            arch = linux_host_arch()
+            classifier = "-linux-aarch64" if arch == "aarch64" else "-linux-x64"
+            resources = stage(control, modules, LINUX[arch], goldberry("natives", classifier))
             subprocess.run(["java", "--enable-native-access=dev.goldberry.natives",
                             "--module-path", resources / "modules", "-cp", resources / "platform.jar",
                             "--module", MODULE + "/com.example.hello.DarwinCounter", "--smoke"], check=True)
@@ -134,6 +137,6 @@ if __name__ == "__main__":
     parser.add_argument("--repository", required=True, type=Path, help="Local Maven repository root")
     parser.add_argument("--version", default="2026.4-SNAPSHOT")
     parser.add_argument("--cache", type=Path, default=Path.home() / ".gradle/caches/modules-2/files-2.1")
-    parser.add_argument("--linux-control", action="store_true", help="Also build and run on Linux x64")
+    parser.add_argument("--linux-control", action="store_true", help="Also build and run on Linux x64 or ARM64")
     args = parser.parse_args()
     build(args.repository.resolve(), args.version, args.cache, args.linux_control)

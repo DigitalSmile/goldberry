@@ -1,0 +1,16 @@
+rootProject.name = 'counter'
+
+dependencyResolutionManagement {
+    repositories {
+        exclusiveContent {
+            forRepository {
+                maven {
+                    url = uri(providers.gradleProperty('goldberry.repository')
+                            .orElse('https://central.sonatype.com/repository/maven-snapshots/').get())
+                }
+            }
+            filter { includeGroup('dev.goldberry') }
+        }
+        mavenCentral()
+    }
+}

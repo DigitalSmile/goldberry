@@ -5,23 +5,40 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
-/// Uses the same Linux target for the C probe and Native Image on Apple Silicon.
-record MacLinuxLink(LinuxTarget profile) {
+/// Uses the same Clang target, sysroot and LLD driver for preflight and Native Image.
+record ClangLinuxLink(LinuxTarget profile, String host) {
+    private static final Set<String> HOST_PATHS = Set.of("SDKROOT", "MACOSX_DEPLOYMENT_TARGET", "CPATH",
+            "C_INCLUDE_PATH", "LIBRARY_PATH", "COMPILER_PATH", "INCLUDE", "LIB", "LIBPATH", "CL", "_CL_", "LINK");
+
+    private boolean windows() {
+        return host.equals(CrossCompile.WINDOWS);
+    }
+
     private String setup() {
-        return "Install Apple Command Line Tools, put ld.lld and llvm-readelf on PATH, and set -P"
+        var tools = windows() ? "Put Windows tar.exe, clang.exe, ld.lld.exe and llvm-readelf.exe"
+                : "Install Apple Command Line Tools, put ld.lld and llvm-readelf";
+        return tools + " on PATH, and set -P"
                 + profile.sysrootProperty() + "=<directory> to the " + profile.triple
                 + " sysroot with glibc, GCC startup objects and zlib development files.";
+    }
+
+    private Path compiler(HostChecks tools) throws IOException, InterruptedException {
+        return windows() ? LinuxCross.driver("clang.exe") : Path.of(tools.run("xcrun", "--find", "clang").strip());
     }
 
     void configure(HostChecks tools, Path jdk, Path target, Path sysroot, List<String> args)
             throws IOException, InterruptedException {
         var work = tools.work();
         if (sysroot == null) throw new IOException(setup());
-        var compiler = Path.of(tools.run("xcrun", "--find", "clang").strip());
-        options(args, work, compiler, sysroot.toRealPath());
+        options(args, work, compiler(tools), sysroot.toRealPath());
+        if (windows()) {
+            configureWindows(tools, jdk, target);
+            return;
+        }
         LinuxCross.copySources(work, "MacLinuxBuilder.java", "MacLinuxProviders.java",
                 "mac-linux/DefaultFileSystemProvider.java", "mac-linux/DefaultSelectorProvider.java",
                 "mac-linux/FileDispatcherImpl.java");
@@ -36,15 +53,34 @@ record MacLinuxLink(LinuxTarget profile) {
                 profile.providers, "MacLinuxProviders.java");
     }
 
+    private void configureWindows(HostChecks tools, Path jdk, Path target) throws IOException, InterruptedException {
+        LinuxCross.copySources(tools.work(), "WindowsHostBuilder.java", "WindowsHostBuilderTest.java",
+                "WindowsLinuxCompiler.java", "WindowsHostProviders.java", "UnixFeature.java");
+        var javac = jdk.resolve("bin/javac.exe").toString();
+        var java = jdk.resolve("bin/java.exe").toString();
+        tools.run(javac, "-d", "builder", "UnixBuilder.java", "WindowsHostBuilder.java", "WindowsHostBuilderTest.java",
+                "WindowsLinuxCompiler.java");
+        tools.run(java, "-cp", "builder", "dev.goldberry.prototype.WindowsHostBuilder",
+                "patch", target.resolve("jmods").toString(), profile.id);
+        tools.run(java, "-cp", "builder", "dev.goldberry.prototype.WindowsLinuxCompiler", "patch/builder");
+        tools.run(java, "-Xverify:all", "--patch-module=java.base=patch/java.base", "--patch-module=java.prefs=patch/java.prefs",
+                "--patch-module=jdk.net=patch/jdk.net", "--patch-module=jdk.sctp=patch/jdk.sctp",
+                "-cp", "builder", "dev.goldberry.prototype.WindowsHostBuilderTest", "patch", profile.id);
+        tools.run(javac, "--add-modules", "org.graalvm.nativeimage", "-d", "substitutions",
+                "WindowsHostProviders.java", "UnixFeature.java");
+    }
+
     void options(List<String> args, Path work, Path compiler, Path sysroot) throws IOException {
         for (var arg : args) {
             if (arg.startsWith("--native-compiler-options") || arg.startsWith("-H:CCompilerOption")
                     || arg.startsWith("-H:NativeLinkerOption")) {
-                throw new IOException("The Mac to Linux adapter selects the sysroot and linker");
+                throw new IOException("The " + host + " to Linux adapter selects the sysroot and linker");
             }
         }
         LinuxCross.options(profile, args, work, compiler);
-        // The Darwin driver omits the glibc subdirectory containing the target's replacement libjvm.
+        // Non-Linux drivers omit the glibc subdirectory containing the target's replacement libjvm.
+        var provider = windows() ? "dev.goldberry.prototype.unix.WindowsHostProviders,"
+                + "sun.nio.ch.UnixDomainSockets,sun.nio.fs.UnixNativeDispatcher" : "dev.goldberry.prototype.linux.MacLinuxProviders";
         args.addAll(0, List.of("-J-Dsvm.targetName=Linux",
                 "--native-compiler-options=--target=" + profile.triple, "--native-compiler-options=--sysroot=" + sysroot,
                 "-H:+UnlockExperimentalVMOptions",
@@ -55,8 +91,15 @@ record MacLinuxLink(LinuxTarget profile) {
                 "-J--patch-module=jdk.net=" + work.resolve("patch/jdk.net"),
                 "-J--patch-module=jdk.sctp=" + work.resolve("patch/jdk.sctp"),
                 "--future-defaults=run-time-initialize-file-system-providers",
-                "--initialize-at-run-time=dev.goldberry.prototype.linux.MacLinuxProviders,java.net.DefaultInterface,"
+                "--initialize-at-run-time=" + provider + ",java.net.DefaultInterface,"
                         + "sun.nio.ch.SocketOptionRegistry$LazyInitialization,sun.nio.fs.LinuxNativeDispatcher,sun.nio.ch.EPoll"));
+        if (windows()) {
+            args.addAll(0, List.of("-J--patch-module=java.prefs=" + work.resolve("patch/java.prefs"),
+                    "-J--patch-module=org.graalvm.nativeimage.builder=" + work.resolve("patch/builder"),
+                    "-J--add-opens=java.base/jdk.internal.module=ALL-UNNAMED",
+                    "-J-Dgoldberry.unix.security=" + work.resolve("target/conf/security/java.security"),
+                    "--features=dev.goldberry.prototype.unix.UnixFeature"));
+        }
     }
 
     void check(HostChecks tools, Path sysroot) throws IOException, InterruptedException {
@@ -67,7 +110,10 @@ record MacLinuxLink(LinuxTarget profile) {
         try {
             var root = sysroot.toRealPath();
             if (root.getParent() == null) throw new IOException("The host filesystem cannot serve as a Linux sysroot");
-            var compiler = tools.run("xcrun", "--find", "clang").strip();
+            if (windows() && !tools.run("tar.exe", "--version").contains("bsdtar")) {
+                throw new IOException("Use the Windows bsdtar for archives on drive-letter paths");
+            }
+            var compiler = compiler(tools).toString();
             var builtin = Path.of(tools.run(compiler, "-print-resource-dir").strip()).resolve("include").toRealPath();
             // Reference both libraries so a linker using --as-needed cannot discard zlib.
             Files.writeString(tools.work().resolve("probe.c"), """
@@ -98,8 +144,8 @@ record MacLinuxLink(LinuxTarget profile) {
     }
 
     static void clearHostPaths(Map<String, ?> environment) {
-        environment.keySet().removeAll(Set.of("SDKROOT", "MACOSX_DEPLOYMENT_TARGET", "CPATH",
-                "C_INCLUDE_PATH", "LIBRARY_PATH", "COMPILER_PATH"));
+        // Windows environment names are case insensitive, including in a Developer Command Prompt.
+        environment.keySet().removeIf(name -> HOST_PATHS.contains(name.toUpperCase(Locale.ROOT)));
     }
 
     /// Clang supplies builtin headers such as stddef.h. Other includes must come from the target.

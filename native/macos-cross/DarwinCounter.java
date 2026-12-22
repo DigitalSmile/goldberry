@@ -74,8 +74,9 @@ public final class DarwinCounter {
 
     private static void checkFiles() throws IOException {
         var dir = Files.createTempDirectory("counter-files-");
-        var original = dir.resolve("original");
-        var copy = dir.resolve("copy");
+        // A C-locale compiler can otherwise leave an ASCII path encoder in the image.
+        var original = dir.resolve("файл");
+        var copy = dir.resolve("新 copy");
         var link = dir.resolve("link");
         try {
             Files.writeString(original, "first", StandardOpenOption.CREATE_NEW);
@@ -93,7 +94,7 @@ public final class DarwinCounter {
             if (!Files.readString(link).equals("first second")) {
                 throw new AssertionError("Symlink did not resolve");
             }
-            try (var ignored = Files.newByteChannel(link, StandardOpenOption.READ, LinkOption.NOFOLLOW_LINKS)) {
+            try (var _ = Files.newByteChannel(link, StandardOpenOption.READ, LinkOption.NOFOLLOW_LINKS)) {
                 throw new AssertionError("NOFOLLOW_LINKS followed a symlink");
             } catch (IOException expected) {
                 // Darwin rejects opening the symlink itself.

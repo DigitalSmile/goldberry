@@ -35,10 +35,16 @@ On Apple Silicon, use Mac CE 25i6, Apple Clang and LLVM LLD for
 Supply the corresponding [Linux sysroots](../linux-cross/README.md)
 through `goldberry.linuxArm64Sysroot` and `goldberry.linuxX64Sysroot`.
 
-Linux x64 and Apple Silicon can build [Windows x64](../../docs/snapshot/goldberry-gradle-plugin.md#cross-compile-for-windows-x64)
+The experimental [Windows x64 host](../../docs/snapshot/goldberry-gradle-plugin.md#cross-compile-on-windows-x64)
+uses Windows CE 25i6 and LLVM to target both Linux architectures and
+macOS ARM64. Start in an x64 Developer PowerShell. Prepare a
+[sysroot](../linux-cross/README.md#build-for-linux-on-windows-x64) for each
+Linux target. The macOS target uses Python and `ld64.lld.exe`.
+
+Linux x64, Linux ARM64 and Apple Silicon can build [Windows x64](../../docs/snapshot/goldberry-gradle-plugin.md#cross-compile-for-windows-x64)
 with `lld-link` and local Microsoft CRT and SDK archives. On a Mac,
 install Apple Command Line Tools for the Windows link check.
-Linux x64 can also build [macOS ARM64](../../docs/snapshot/goldberry-gradle-plugin.md#cross-compile-for-macos-arm64)
+Both Linux hosts can build [macOS ARM64](../../docs/snapshot/goldberry-gradle-plugin.md#cross-compile-for-macos-arm64)
 with Python 3.10+ and `ld64.lld`. These CE 25i6 experiments use
 embedded linkage.
 
@@ -57,6 +63,9 @@ the application once.
 
 Each successful target has its own `build/goldberry/cross/<target>/distribution/`
 and adjacent `result.json`. Test each distribution on its destination.
+On Linux ARM64, omit `linux-aarch64` from the list above and use
+`nativeCompile` for the local build. The [manual E2E workflow](../cross/e2e/README.md)
+compares a relocated Counter with a native build on each destination.
 
 ## Start with the counter
 

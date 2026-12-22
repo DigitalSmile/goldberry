@@ -114,7 +114,8 @@ public abstract class CrossCompile extends NativeDistribution {
                 if (!selected.get().contains(platform)) {
                     throw new GradleException("Include " + target + " in -Pgoldberry.targets to build this target.");
                 }
-                if (target.startsWith("linux-") && MAC.equals(prepare.get().getHost().get())) {
+                var host = prepare.get().getHost().get();
+                if (WINDOWS.equals(host) || (MAC.equals(host) && target.startsWith("linux-"))) {
                     return List.of(check, prepare);
                 }
                 return prepare;
@@ -159,14 +160,16 @@ public abstract class CrossCompile extends NativeDistribution {
     static List<HostTarget> selectTargets(String host, List<String> targets) {
         var supported = switch (host) {
             case X64 -> Set.of(X64, ARM, WINDOWS, MAC);
-            case ARM -> Set.of(X64);
+            case ARM -> Set.of(X64, WINDOWS, MAC);
             case MAC -> Set.of(ARM, X64, WINDOWS);
+            case WINDOWS -> Set.of(X64, ARM, MAC);
             default -> Set.<String>of();
         };
         if (targets.isEmpty() || !supported.containsAll(targets)) {
             throw new GradleException("No local compiler adapter for " + host + " → " + targets
                     + ". Linux x64 supports linux-x64, linux-aarch64, windows-x64 and macos-aarch64."
-                    + " On Linux ARM64 select linux-x64. macOS ARM64 supports linux-aarch64, linux-x64 and windows-x64."
+                    + " Linux ARM64, macOS ARM64 and Windows x64 each support the other three targets."
+                    + " Use nativeCompile for a native build on those hosts."
                     + " Use goldberryCrossPrepare for other inputs.");
         }
         return HostTarget.parseTargets(targets);
@@ -215,7 +218,11 @@ public abstract class CrossCompile extends NativeDistribution {
         var prepared = Toolchain.json(Files.readAllBytes(getPreparedInputs().get().getAsFile().toPath()));
         var result = new LinkedHashMap<String, Object>();
         if (getForeign().get() && target.startsWith("linux-")) {
-            var reader = MAC.equals(prepared.get("host")) ? "llvm-readelf" : "readelf";
+            var reader = switch (Toolchain.field(prepared, "host")) {
+                case WINDOWS -> "llvm-readelf.exe";
+                case MAC -> "llvm-readelf";
+                default -> "readelf";
+            };
             result.putAll(LinuxElf.inspect(target, executable, getTemporaryDir().toPath(), reader));
         }
         super.stageDistribution();
