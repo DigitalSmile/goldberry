@@ -107,6 +107,20 @@ def smoke(image, target):
         return output
 
 
+def downloaded_handoff(incoming, host, target):
+    """Locate a pattern download by its actual matches, independent of the planned job count."""
+    name = f"counter-{host}-to-{target}"
+    folder = incoming / name
+    if folder.is_dir():
+        return folder
+    # download-artifact extracts a single match into the destination itself.
+    # Another build may have failed, so only its actual producer can use this copy.
+    flat = incoming / "result.json"
+    if flat.is_file() and json.loads(flat.read_bytes()).get("host") == host:
+        return incoming
+    raise FileNotFoundError(f"Missing handoff {name}. Check the corresponding build job.")
+
+
 def verify(build, hosts, target, pin, revision):
     reports = build / "reports/e2e"
     reports.mkdir(parents=True, exist_ok=True)
@@ -118,10 +132,10 @@ def verify(build, hosts, target, pin, revision):
     summary = [f"## Counter on {target}", "", "| Built on | Smoke test | Executable SHA-256 |",
                "|---|---|---|", f"| {target} (control) | passed | `{control_sha}` |"]
     for host in hosts:
-        folder = build / "incoming" / f"counter-{host}-to-{target}"
         report = dict(host=host, target=target, targetOs=platform.platform(), sourceRevision=revision,
                       controlSha256=control_sha, controlOutput=control_output, inputsSha256=inputs)
         try:
+            folder = downloaded_handoff(build / "incoming", host, target)
             origin = json.loads((folder / "origin.json").read_bytes())
             if origin["sourceRevision"] != revision or digest(folder / INPUTS) != inputs:
                 raise ValueError("Source revision or resolved dependencies differ from the control")

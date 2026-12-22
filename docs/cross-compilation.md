@@ -51,14 +51,15 @@ does not qualify the reverse direction.
 
 | Host | Linux x64 | Linux ARM64 | Windows x64 | macOS ARM64 |
 |---|---|---|---|---|
-| Linux x64 | Native control | Counter passed under QEMU | [Windows run confirmed, both linkers tested under Wine](verification.md#windows-link-without-docker) | Counter passed on Mac |
-| Linux ARM64 | [Emulated builder, x64 smoke passed](verification.md#linux-x64-cross-build) | Native control | [Split link, Wine passed](verification.md#linux-arm64-host-and-end-to-end-ci) | [Split link, Mac passed](verification.md#linux-arm64-host-and-end-to-end-ci) |
+| Linux x64 | Native control | Hosted build, QEMU passed | Hosted Windows smoke passed | Hosted Mac smoke passed |
+| Linux ARM64 | Hosted build, QEMU passed | Native control | Hosted Windows smoke passed | Hosted Mac smoke passed |
 | Windows x64 | [Adapter under test](#windows-x64-host) | [Adapter under test](#windows-x64-host) | Native control | [Adapter under test](#windows-x64-host) |
-| macOS ARM64 | [Counter passed under QEMU](verification.md#apple-silicon-to-linux-x64) | [Counter passed under QEMU](verification.md#apple-silicon-to-linux-arm64) | [Counter passed under Wine](verification.md#apple-silicon-to-windows-x64) | Native control |
+| macOS ARM64 | [Counter passed under QEMU](verification.md#apple-silicon-to-linux-x64) | [Counter passed under QEMU](verification.md#apple-silicon-to-linux-arm64) | Hosted Windows smoke passed | Native control |
 
 **Native control** means build with the target platform's own tools to
-establish expected behavior. **Split link** means Linux ARM64 generated
-the object and LLVM linked it on a Mac. The [manual E2E workflow](../.github/workflows/cross-e2e.yml)
+establish expected behavior. **Hosted** refers to the
+[first full matrix run](verification.md#hosted-cross-compilation-e2e).
+The [manual E2E workflow](../.github/workflows/cross-e2e.yml)
 keeps both steps on the selected host and runs the resulting application
 on the target alongside a native control.
 [Packaging a JVM distribution](verification.md#single-host-build-matrix)

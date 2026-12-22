@@ -106,8 +106,19 @@ final class CapMeasurements {
     }
 
     private static void check(Map<String, byte[]> files, String name, StringBuilder expected) throws IOException {
-        if (!Arrays.equals(files.remove(name), expected.toString().getBytes(StandardCharsets.UTF_8))) {
-            throw new IOException("CAP measurement mismatch in " + name);
+        var actual = files.remove(name);
+        var manifest = expected.toString();
+        if (Arrays.equals(actual, manifest.getBytes(StandardCharsets.UTF_8))) return;
+        var message = "CAP measurement mismatch in " + name;
+        if (actual != null) {
+            // The byte check remains authoritative. Report only the local name of the first mismatch.
+            var rows = new String(actual, StandardCharsets.UTF_8).lines().iterator();
+            for (var row : manifest.lines().toList()) {
+                if (!rows.hasNext() || !row.equals(rows.next())) {
+                    throw new IOException(message + " for " + row.substring(row.indexOf("  ") + 2));
+                }
+            }
         }
+        throw new IOException(message);
     }
 }

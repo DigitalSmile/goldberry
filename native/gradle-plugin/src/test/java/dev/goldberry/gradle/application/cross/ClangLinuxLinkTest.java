@@ -82,6 +82,7 @@ class ClangLinuxLinkTest {
         for (var option : List.of("--target=linux-" + arch, "--native-compiler-path=" + compiler,
                 "--native-compiler-options=--target=" + triple, "--native-compiler-options=--sysroot=" + sysroot,
                 "-H:NativeLinkerOption=-fuse-ld=lld", "-J-Dsvm.targetName=Linux",
+                "-H:NativeLinkerOption=--rtlib=libgcc", "-H:NativeLinkerOption=--unwindlib=libgcc",
                 "-J--patch-module=org.graalvm.nativeimage.builder=" + work.resolve("patch/builder"),
                 "-J--patch-module=java.prefs=" + work.resolve("patch/java.prefs"),
                 "-J-Dgoldberry.unix.security=" + work.resolve("target/conf/security/java.security"),
@@ -127,6 +128,7 @@ class ClangLinuxLinkTest {
             assertTrue(args.contains(option), option);
         }
         assertFalse(args.stream().anyMatch(arg -> arg.startsWith("-J-Dos.name=")));
+        assertFalse(args.stream().anyMatch(arg -> arg.contains("--rtlib=") || arg.contains("--unwindlib=")));
         assertEquals("hello", args.get(args.size() - 1));
         var environment = new HashMap<>(Map.of("SDKROOT", "MacOSX.sdk", "CPATH", "/mac/headers",
                 "LIBRARY_PATH", "/mac/lib", "PATH", "/some/bin"));
@@ -167,9 +169,15 @@ class ClangLinuxLinkTest {
         var library = Files.createFile(root.resolve("libz.so"));
         var trace = "LLD 21.1.8 (compatible with GNU linkers)\nprobe.o\n" + library + "\n";
         ClangLinuxLink.checkTrace(root, trace);
+        var homebrew = trace.replace("LLD 21.1.8", "Homebrew LLD 23.1.7");
+        ClangLinuxLink.checkTrace(root, homebrew);
+        var msys = trace.replace("21.1.8", "23.1.8 (https://github.com/msys2/MINGW-packages 76c1cbab)")
+                .replace("\n", "\r\n");
+        ClangLinuxLink.checkTrace(root, msys);
         var host = Files.createFile(work.resolve("libgcc.a"));
         for (var invalid : List.of(trace.replace("LLD", "GNU ld"), trace.replace("probe.o", "other.o"),
-                trace + host, "LLD 21.1.8\nprobe.o\n", "")) {
+                trace + host, homebrew + host, trace.replace("LLD", "NOTLLD"), trace.replace("21.1.8", "unknown"),
+                host + " " + trace, "LLD 21.1.8\nprobe.o\n", "")) {
             assertThrows(IOException.class, () -> ClangLinuxLink.checkTrace(root, invalid), invalid);
         }
     }

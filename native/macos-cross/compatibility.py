@@ -82,7 +82,7 @@ def target_manifest(archive, *, supplemental=None):
 
 
 def darwin_source(code, homes, *, windows):
-    """Match the Mac export while preserving C expressions and unrelated includes byte for byte."""
+    """Match the Mac export while preserving C expressions and unrelated quoted paths."""
     prefix = b'#include "$JAVA_HOME/'
     for home in homes:
         code = code.replace(b'#include "' + home.as_posix().encode() + b'/', prefix)
@@ -91,7 +91,9 @@ def darwin_source(code, homes, *, windows):
     if windows:
         lines = code.replace(b"\r\n", b"\n").split(b"\n")
         for i, line in enumerate(lines):
-            if line.startswith(prefix) and line.endswith(b'"'):
+            # CE's CSourceCodeWriter uses Paths.get even for <sys/file.h> and <mach/mach.h>.
+            if ((line.startswith(prefix) and line.endswith(b'"'))
+                    or (line.startswith(b"#include <") and line.endswith(b">"))):
                 lines[i] = line.replace(b"\\", b"/")
         code = b"\n".join(lines)
     return code

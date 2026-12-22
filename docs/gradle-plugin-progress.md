@@ -16,8 +16,12 @@ for local rehearsals and CI investigations through `30d2dcda`.
   exercise the [relocated Counters](verification.md#linux-arm64-host-and-end-to-end-ci).
 - [x] Add a [manual end-to-end workflow](../native/cross/e2e/README.md)
   for selected directions and target controls.
-- [ ] Run the hosted Linux ARM64 row and review each destination report.
-  [Open checks](verification.md#linux-arm64-host-and-end-to-end-ci)
+- [x] Run the hosted Linux ARM64 row and review each destination report.
+  All three links passed. The Linux x64 job missed a flat download
+  and the [recovered binary](verification.md#hosted-cross-compilation-e2e)
+  passed under QEMU.
+- [ ] Repeat [the whole matrix](verification.md#hosted-cross-compilation-e2e)
+  with the corrected plugin and verifier.
 
 ### 2026-12-22 · Windows x64 host
 

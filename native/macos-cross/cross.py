@@ -121,7 +121,10 @@ def stage_compiler(home, host, work, archive, abi, expected, *, windows=False):
 def import_abi(archive, queries, cache):
     result = compare_queries(archive, queries, cache)
     if not result["match"]:
-        raise ValueError("ABI keys or C sources differ. Run --check-only to inspect the queries.")
+        files = set(result["changed_queries"] + result["missing_files"] + result["extra_files"])
+        files.update(row["file"] for row in result["missing_rows"] + result["extra_rows"])
+        detail = " in " + ", ".join(sorted(files)) if files else ""
+        raise ValueError("ABI keys or C sources differ" + detail)
     return result
 
 

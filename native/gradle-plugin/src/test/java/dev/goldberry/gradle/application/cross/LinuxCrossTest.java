@@ -26,10 +26,18 @@ class LinuxCrossTest {
             """;
 
     @Test
-    void linuxMeasurementsTranslateOnlyTheWindowsLineEndingsAndPrivateJdkIncludes() {
+    void linuxMeasurementsTranslateWindowsLineEndingsAndPrivateJdkIncludes() {
         var code = "#include \"$JAVA_HOME/lib/svm/include/h.h\"\n#include \"other\\h.h\"\nprintf(\"%d\\n\", 1);\n";
         assertEquals(code, LinuxMeasurements.linuxSource(WindowsMeasurements.windowsSource(code)));
         assertEquals(code, LinuxMeasurements.linuxSource(code));
+    }
+
+    @Test
+    void windowsGeneratorUsesNativePathsEvenInsideSystemIncludes() {
+        var code = "#include <sys\\types.h>\r\n#include <sys\\utsname.h>\r\n"
+                + "#include \"other\\file.h\"\r\nprintf(\"%d\\n\", 1);\r\n";
+        assertEquals("#include <sys/types.h>\n#include <sys/utsname.h>\n"
+                + "#include \"other\\file.h\"\nprintf(\"%d\\n\", 1);\n", LinuxMeasurements.linuxSource(code));
     }
 
     @Test

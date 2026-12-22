@@ -26,6 +26,10 @@ the selected host. Verify the executable hash again on the target,
 relocate it and exercise the same modular application as a native
 control. Require identical resolved dependencies for both builds.
 Share a control between builds arriving at the same destination.
+Identify a handoff by its recorded host and target. The number of
+successful uploads can differ from the planned matrix, and the
+download action chooses its directory layout from the actual count.
+Verify every available handoff and report each missing route separately.
 
 ## Alternatives considered
 

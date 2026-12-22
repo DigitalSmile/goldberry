@@ -5,6 +5,9 @@ The [workflow](../../../.github/workflows/cross-e2e.yml) is manual and read-only
 It builds the application plugin from the selected checkout and uses the
 matching Goldberry snapshot libraries. Run it on a revision with a published
 toolkit snapshot. No plugin publication is needed.
+The fixture records the checkout plugin's SHA-256 during configuration.
+Replacing the JAR invalidates the fixture's cached configuration even
+when its snapshot filename stays the same.
 
 | Host | Target | Jobs after planning |
 |---|---|---|
@@ -30,6 +33,12 @@ Windows targets use the same pinned Microsoft import archives as the
 [application plugin](../../../docs/snapshot/goldberry-gradle-plugin.md#cross-compile-for-windows-x64).
 Only the embedded Counter, link result, dependency hashes and origin
 record go into the handoff.
+
+The [download action](https://github.com/actions/download-artifact/blob/v8.0.2/src/download-artifact.ts#L980)
+extracts a single matching artifact directly into `incoming/`, including
+when other builds in the matrix failed. Multiple matches have separate
+artifact directories. The verifier checks the recorded host before
+assigning a flat download to a route. Missing builds still fail the job.
 
 Each destination builds a native control, compares dependency hashes
 and verifies the route, revision, catalog and executable digest. A changed

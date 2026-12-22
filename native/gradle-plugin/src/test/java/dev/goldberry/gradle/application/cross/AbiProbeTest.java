@@ -244,7 +244,8 @@ class AbiProbeTest {
             var file = queries.resolve("PosixDirectives.c");
             var code = Files.readString(file);
             Files.writeString(file, code.replace(", 1);", ", 2);"));
-            assertTrue(assertThrows(IOException.class, this::verify).getMessage().contains("QUERIES.sha256"));
+            var failure = assertThrows(IOException.class, this::verify).getMessage();
+            assertTrue(failure.contains("QUERIES.sha256") && failure.contains("PosixDirectives.cap"), failure);
             Files.writeString(file, code);
             Files.writeString(home.resolve("jmods/java.base.jmod"), "changed");
             assertTrue(assertThrows(IOException.class, this::verify).getMessage().contains("TARGET.sha256"));

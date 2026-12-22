@@ -103,7 +103,7 @@ class AbiImportTest(unittest.TestCase):
         self.assertEqual(baseline, fingerprint("second location", b", x);"))
         self.assertNotEqual(baseline, fingerprint("third", b", y);"))
 
-    def test_windows_c_query_normalizes_only_private_jdk_includes_and_newlines(self):
+    def test_windows_c_query_normalizes_private_jdk_includes_and_newlines(self):
         home = PureWindowsPath(r"C:\Build dir\jdk")
         code = (b'#include "C:\\Build dir\\jdk\\include\\jni.h"\r\n'
                 b'#include "C:/Build dir/jdk/lib/svm/include.h"\r\n'
@@ -114,6 +114,17 @@ class AbiImportTest(unittest.TestCase):
                     b'#include "C:\\Build dir\\jdk-copy\\include\\jni.h"\n'
                     b'printf("x=%lu\\n", x / y);\n')
         self.assertEqual(expected, darwin_source(code, [home], windows=True))
+
+    def test_windows_c_query_converts_system_header_paths_but_preserves_expressions(self):
+        code = (b'#include <sys\\types.h>\r\n#include <mach-o\\dyld.h>\r\n'
+                b'#include <Foundation\\Foundation.h>\r\n#include "other\\file.h"\r\n'
+                b'printf("x=\\n");\r\n')
+        expected = (b'#include <sys/types.h>\n#include <mach-o/dyld.h>\n'
+                    b'#include <Foundation/Foundation.h>\n#include "other\\file.h"\n'
+                    b'printf("x=\\n");\n')
+        self.assertEqual(expected, darwin_source(code, [], windows=True))
+        self.assertEqual(code, darwin_source(code, [], windows=False))
+        self.assertNotEqual(expected, darwin_source(code.replace(b"types.h", b"time.h"), [], windows=True))
 
     def test_export_detects_changed_expression_even_when_rows_match(self):
         archive = self.archive(self.files)
@@ -132,6 +143,8 @@ class AbiImportTest(unittest.TestCase):
         self.assertFalse(result["match"])
         self.assertEqual([], result["extra_rows"] + result["missing_rows"])
         self.assertEqual(["PosixDirectives.cap"], result["changed_queries"])
+        with self.assertRaisesRegex(ValueError, "PosixDirectives.cap"):
+            cross.import_abi(archive, self.queries, self.work / "bad")
         self.assertFalse((self.work / "bad").exists())
 
     def test_unidentified_measurements_cannot_fall_back_to_legacy(self):

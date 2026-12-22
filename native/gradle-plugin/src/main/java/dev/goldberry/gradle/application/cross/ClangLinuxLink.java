@@ -8,14 +8,26 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 /// Uses the same Clang target, sysroot and LLD driver for preflight and Native Image.
 record ClangLinuxLink(LinuxTarget profile, String host) {
+    // LLD's build-time vendor string precedes its name, e.g. "Homebrew LLD 23.1.7".
+    private static final Pattern LLD_VERSION = Pattern.compile(
+            "(?:[A-Za-z0-9._+-]+ )*LLD [0-9]+(?:\\.[0-9]+)+(?:git)?(?: \\(.+\\))?");
     private static final Set<String> HOST_PATHS = Set.of("SDKROOT", "MACOSX_DEPLOYMENT_TARGET", "CPATH",
             "C_INCLUDE_PATH", "LIBRARY_PATH", "COMPILER_PATH", "INCLUDE", "LIB", "LIBPATH", "CL", "_CL_", "LINK");
 
     private boolean windows() {
         return host.equals(CrossCompile.WINDOWS);
+    }
+
+    // MSYS2 Clang defaults to compiler-rt and libunwind for every target. Both
+    // Linux sysroots supply GCC's runtime and unwinder for their respective CPUs.
+    private List<String> linkerOptions() {
+        var options = new ArrayList<>(List.of("-fuse-ld=lld", "-Wl,-z,max-page-size=65536"));
+        if (windows()) options.addAll(List.of("--rtlib=libgcc", "--unwindlib=libgcc"));
+        return options;
     }
 
     private String setup() {
@@ -81,18 +93,19 @@ record ClangLinuxLink(LinuxTarget profile, String host) {
         // Non-Linux drivers omit the glibc subdirectory containing the target's replacement libjvm.
         var provider = windows() ? "dev.goldberry.prototype.unix.WindowsHostProviders,"
                 + "sun.nio.ch.UnixDomainSockets,sun.nio.fs.UnixNativeDispatcher" : "dev.goldberry.prototype.linux.MacLinuxProviders";
-        args.addAll(0, List.of("-J-Dsvm.targetName=Linux",
+        var options = new ArrayList<>(List.of("-J-Dsvm.targetName=Linux",
                 "--native-compiler-options=--target=" + profile.triple, "--native-compiler-options=--sysroot=" + sysroot,
                 "-H:+UnlockExperimentalVMOptions",
-                "-H:CLibraryPath=" + work.resolve("host/lib/svm/clibraries/linux-" + profile.arch + "/glibc"),
-                "-H:NativeLinkerOption=-fuse-ld=lld", "-H:NativeLinkerOption=-Wl,-z,max-page-size=65536",
-                "-H:-UnlockExperimentalVMOptions",
+                "-H:CLibraryPath=" + work.resolve("host/lib/svm/clibraries/linux-" + profile.arch + "/glibc")));
+        for (var option : linkerOptions()) options.add("-H:NativeLinkerOption=" + option);
+        options.addAll(List.of("-H:-UnlockExperimentalVMOptions",
                 "-J--patch-module=org.graalvm.nativeimage.objectfile=" + work.resolve("patch/objectfile"),
                 "-J--patch-module=jdk.net=" + work.resolve("patch/jdk.net"),
                 "-J--patch-module=jdk.sctp=" + work.resolve("patch/jdk.sctp"),
                 "--future-defaults=run-time-initialize-file-system-providers",
                 "--initialize-at-run-time=" + provider + ",java.net.DefaultInterface,"
                         + "sun.nio.ch.SocketOptionRegistry$LazyInitialization,sun.nio.fs.LinuxNativeDispatcher,sun.nio.ch.EPoll"));
+        args.addAll(0, options);
         if (windows()) {
             args.addAll(0, List.of("-J--patch-module=java.prefs=" + work.resolve("patch/java.prefs"),
                     "-J--patch-module=org.graalvm.nativeimage.builder=" + work.resolve("patch/builder"),
@@ -123,8 +136,9 @@ record ClangLinuxLink(LinuxTarget profile, String host) {
                     """);
             var headers = clang(tools, compiler, root, "-H", "-c", "probe.c", "-o", "probe.o");
             checkHeaders(root, builtin, headers);
-            var trace = clang(tools, compiler, root, "-fuse-ld=lld", "-Wl,--trace,-v,-z,max-page-size=65536",
-                    "probe.o", "-lz", "-o", "probe");
+            var link = linkerOptions();
+            link.addAll(List.of("-Wl,--trace,-v", "probe.o", "-lz", "-o", "probe"));
+            var trace = clang(tools, compiler, root, link.toArray(String[]::new));
             checkTrace(root, trace);
             var image = tools.work().resolve("probe");
             CrossCompile.checkImage(profile.id, image);
@@ -168,7 +182,7 @@ record ClangLinuxLink(LinuxTarget profile, String host) {
     /// LLD can follow absolute symlinks in a copied sysroot. Inspect the resolved inputs.
     static void checkTrace(Path root, String trace) throws IOException {
         var lines = trace.lines().toList();
-        if (lines.size() < 3 || !lines.get(0).startsWith("LLD ") || !lines.contains("probe.o")) {
+        if (lines.size() < 3 || !LLD_VERSION.matcher(lines.get(0)).matches() || !lines.contains("probe.o")) {
             throw new IOException("Expected an LLVM LLD link trace for probe.o");
         }
         for (var line : lines.subList(1, lines.size())) {

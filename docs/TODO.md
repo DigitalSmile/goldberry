@@ -5,10 +5,10 @@ capabilities and [Verification](verification.md) for outstanding checks.
 
 ## Downstream gaps
 
-- **Cross-compilation E2E.** Run the [manual workflow](../native/cross/e2e/README.md)
-  with the default Linux ARM64 host, then both selectors set to `all`.
-  Review each host link and relocated destination run against the native
-  control. [Local evidence](verification.md#linux-arm64-host-and-end-to-end-ci)
+- **Cross-compilation E2E.** Dispatch a fresh [manual run](../native/cross/e2e/README.md)
+  with both selectors set to `all` on the corrected revision. Check the
+  three Windows-host builds, both Mac-to-Linux builds and all twelve
+  destination reports. [First run](verification.md#hosted-cross-compilation-e2e)
 - **Cross-compilation.** Confirm the new hosted Mac measurement includes
   `lib/libnet.dylib`, then verify [a fully cached run](verification.md#nightly-ce-manifests)
   leaves both registry tags unchanged. Qualify each foreign direction
@@ -147,6 +147,10 @@ integration is on hold.
 
 ## Answered
 
+- **First hosted E2E run.** Reviewed all jobs and annotations. Fixed
+  the single-download lookup, Homebrew linker recognition, Windows
+  Clang runtime selection and Windows-generated C header paths.
+  [Reproductions and checks](verification.md#hosted-cross-compilation-e2e)
 - **Linux ARM64 adapters.** Added [Windows and macOS targets](cross-compilation.md#linux-arm64-host)
   and verified [both split builds](verification.md#linux-arm64-host-and-end-to-end-ci).
 - **Windows host setup.** Target selection, executable naming, long

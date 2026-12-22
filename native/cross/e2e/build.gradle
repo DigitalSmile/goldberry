@@ -5,8 +5,14 @@ import java.security.MessageDigest
 buildscript {
     def versions = new Properties()
     file('../../../gradle.properties').withInputStream { versions.load(it) }
+    // The standalone build can reuse a configuration after the checkout replaces
+    // its SNAPSHOT JAR at the same path. Track the actual bytes and identify them in CI.
+    def pluginJar = layout.projectDirectory.file(
+            "../../gradle-plugin/build/libs/gradle-plugin-${versions.goldberryVersion}-SNAPSHOT.jar")
+    def bytes = providers.fileContents(pluginJar).asBytes.get()
+    logger.lifecycle("Counter plugin SHA-256: ${MessageDigest.getInstance('SHA-256').digest(bytes).encodeHex()}")
     dependencies {
-        classpath files("../../gradle-plugin/build/libs/gradle-plugin-${versions.goldberryVersion}-SNAPSHOT.jar")
+        classpath files(pluginJar)
     }
 }
 

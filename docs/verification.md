@@ -18,6 +18,93 @@ notes. Keep reusable procedures here.
 
 ## Open verification
 
+### Hosted cross-compilation E2E
+
+2026-12-22, [run 50993863524](https://github.com/DigitalSmile/goldberry/actions/runs/50993863524)
+on `bb3ac2dc`, both selectors set to `all`. Reviewed all 17 jobs and the
+failure annotations. Seven foreign builds succeeded, five failed and
+all four native controls passed. [Matrix](cross-compilation.md#host-and-target-matrix) ·
+[Workflow instructions](../native/cross/e2e/README.md)
+
+| Destination | Run result |
+|---|---|
+| [Windows x64](https://github.com/DigitalSmile/goldberry/actions/runs/50993863524/job/157439093490) | Both Linux hosts and Apple Silicon passed alongside the native control on Windows Server 2022. |
+| [macOS ARM64](https://github.com/DigitalSmile/goldberry/actions/runs/50993863524/job/157439093508) | Both Linux Counters passed. The Windows build failed before handoff. |
+| [Linux x64](https://github.com/DigitalSmile/goldberry/actions/runs/50993863524/job/157439093369) and [Linux ARM64](https://github.com/DigitalSmile/goldberry/actions/runs/50993863524/job/157439093428) | Both jobs downloaded the other Linux host's Counter into `incoming/`. The verifier looked one directory deeper. Neither Mac nor Windows produced a Linux handoff. |
+
+**Single download.** Replayed the layout of the sole matching artifact.
+The old verifier failed on `origin.json`. With the fix it checked the
+producer and retained the missing-route and tamper failures. Verified
+each downloaded ZIP against the Actions digest, the origin against
+the run revision, the dependency hashes against the hosted controls
+and the executable hash against its build result. Both relocated
+downloads passed `--smoke` in diskless Linux QEMU guests with loopback.
+
+**Mac to Linux.** Reproduced both preflight failures with Apple Clang
+21 and the runner's Homebrew LLD 23.1.7 on macOS 26.7.3. The vendor
+prefix preceded `LLD`. Both real traces passed after recognizing
+the version line while retaining the probe and resolved input checks.
+Built both targets in one Gradle invocation with CE 25i6, Gradle 9.9.3,
+the [pinned catalog](#nightly-ce-manifests) and local snapshot repository.
+Both new Counters passed in the same two guests.
+
+| Linux destination | Hosted Linux build SHA-256 | Corrected Mac build SHA-256 |
+|---|---|---|
+| x64 | `e21a1d9d758150ecb51a44fe3bffd6f279508769dfc08a87b1734902aa5cf3ce` | `466fe01f770b5ad24be30f807271bbce9de6d5818821adf3a76ec102c937c610` |
+| ARM64 | `539e20f71e57a08f4b8e515603361ed5a1c280541d19f1a7414a527931468192` | `993d7e478b0dce47f3c0c9eaab938f58c50d14922ea532bcdafde82991ca35e2` |
+
+**Windows to Linux.** MSYS2 Clang 23.1.7 looked for compiler-rt
+builtins absent from the target sysroots. Reproduced that failure and
+the unwinder mismatch under Wine 10 with MSYS2 CLANG64 23.1.8.
+Using `--rtlib=libgcc --unwindlib=libgcc` in the probe and final link
+selects the supplied target libraries. Both C probes passed the trace,
+loader, 64 KiB alignment, zlib and glibc checks.
+
+**Windows to macOS.** [Job 157430993969](https://github.com/DigitalSmile/goldberry/actions/runs/50993863524/job/157430993969)
+finished generating queries but failed the ABI comparison. Its log
+artifact omitted the generated C. Replayed the CE 25i6 writer's Windows
+path separators and CRLF against the pinned queries. Before the fix
+the Darwin and POSIX directives differed. Translating the separators
+in generated system includes restored all 24 source hashes across the
+Mac and both Linux targets. All 1,625 Darwin measurements matched.
+Changed header names and C expressions still fail verification.
+
+**Checks.** Replacing a snapshot plugin JAR in place initially reused
+the old task graph. In a separate fixture, the new input tracking
+invalidated the cache after replacement and reused it on a third run.
+
+```sh
+./gradlew --offline -Pgoldberry.skipNative=true --max-workers=4 :native:gradle-plugin:check \
+    :native:gradle-plugin:validatePlugins :native:gradle-plugin:jar :native:gradle-plugin:javadoc \
+    :build-logic:test --rerun-tasks --continue
+./gradlew --offline -p native/cross/e2e --max-workers=1 --no-configuration-cache \
+    -Pgoldberry.repository="$repo" goldberryCrossCompile --continue \
+    -Pgoldberry.targets=linux-x64,linux-aarch64 -Pgoldberry.crossCatalogSha256="$CATALOG_SHA256" \
+    -Pgoldberry.linuxX64Sysroot="$x64" -Pgoldberry.linuxArm64Sysroot="$arm64"
+./gradlew --offline -p native/cross/e2e --configuration-cache --max-workers=1 \
+    -Pgoldberry.repository="$repo" goldberryCrossCheck test e2eInputs \
+    -Pgoldberry.targets=linux-x64,linux-aarch64 \
+    -Pgoldberry.linuxX64Sysroot="$x64" -Pgoldberry.linuxArm64Sysroot="$arm64"
+python3 -B -m unittest discover -s .github/scripts -p test_cross_e2e.py
+python3 -B -m unittest discover -s native/macos-cross
+actionlint .github/workflows/cross-e2e.yml
+./gradlew --offline -Pgoldberry.skipNative=true checkMarkdown :example:run \
+    -Pgoldberry.example.frames=3 -Dgoldberry.backend.videoDriver=dummy \
+    -Dgoldberry.native.library="$PWD/native/libgoldberry/build/native/macos-aarch64/install/lib/libgoldberry.dylib"
+git diff --check
+```
+
+Passed 328 plugin tests including 122 cross-compilation tests, 505
+build-logic tests, three Counter tests, 100 Darwin tests and seven workflow tests. The
+plugin skipped 40 conditional tests, including six cross checks.
+Plugin validation, JAR generation, Javadoc, actionlint, Markdown and
+whitespace checks passed. The module-path Showcase painted three CPU frames.
+
+**Open.** Dispatch the [workflow](../.github/workflows/cross-e2e.yml)
+on the corrected revision with both selectors set to `all`. Verify
+the three full Windows-hosted Native Image builds and all twelve
+destination smoke results. Rerunning the old revision uses the old code.
+
 ### Linux ARM64 host and end-to-end CI
 
 2026-12-22, working tree based on `57fb1296`. Mac host running macOS
@@ -96,12 +183,9 @@ validation, Javadoc, the embedded JAR source comparison, actionlint
 1.7.12, Bash syntax, Markdown and whitespace checks passed. The
 module-path Showcase painted three CPU frames.
 
-**Open.** Dispatch [Cross-compilation E2E](../.github/workflows/cross-e2e.yml)
-on a branch with the workflow. Verify the single-host Linux ARM64
-Gradle builds including local links and the independent destination
-jobs, especially Windows hardware. Repeat with all hosts. This local
-run did not dispatch Actions, test visible windows or exercise the
-minimum OS matrix. Full signed qualification remains open.
+**Follow-up.** The [hosted run](#hosted-cross-compilation-e2e) exercised
+all three Linux ARM64 links. Visible windows, the minimum OS matrix
+and full signed qualification remain open.
 
 ### Windows x64 host
 

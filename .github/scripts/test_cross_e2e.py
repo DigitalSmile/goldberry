@@ -79,6 +79,23 @@ class HandoffTest(unittest.TestCase):
             ci.check_image(self.folder, self.host, self.target, self.pin)
 
     @patch("cross_e2e.smoke", return_value="ok")
+    def test_single_matching_download_is_flat_even_when_other_builds_failed(self, smoke):
+        incoming = self.folder.parent
+        for item in self.folder.iterdir():
+            item.rename(incoming / item.name)
+        self.folder.rmdir()
+        with patch.dict(os.environ, GITHUB_STEP_SUMMARY=str(self.build / "summary.md")):
+            ci.verify(self.build, [self.host], self.target, self.pin, self.revision)
+            with self.assertRaisesRegex(SystemExit, "Missing handoff counter-linux-x64-to-windows-x64"):
+                ci.verify(self.build, ["linux-x64", self.host], self.target, self.pin, self.revision)
+            image = incoming / "distribution/counter.exe"
+            self.assertEqual([self.control, image] * 2, [call.args[0] for call in smoke.call_args_list])
+            image.write_bytes(b"tampered")
+            with self.assertRaisesRegex(SystemExit, "digest mismatch"):
+                ci.verify(self.build, [self.host], self.target, self.pin, self.revision)
+            self.assertEqual(self.control, smoke.call_args.args[0])
+
+    @patch("cross_e2e.smoke", return_value="ok")
     def test_uses_native_control_and_keeps_results_when_a_build_is_missing(self, smoke):
         summary = self.build / "summary.md"
         with patch.dict(os.environ, GITHUB_STEP_SUMMARY=str(summary)), self.assertRaisesRegex(SystemExit, "linux-x64"):
