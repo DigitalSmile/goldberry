@@ -25,9 +25,11 @@ decisions.
   share one runner with the Mac control and keep separate target results.
 - **Windows x64 host.** The Gradle plugin selects Linux x64, Linux ARM64
   and macOS ARM64 individually or together. The Windows JVM passed its
-  host checks under Wine with each set of patches. Complete Windows
-  builds and target comparisons remain open after correcting
-  [provider discovery](verification.md#windows-host-provider-discovery).
+  host checks under Wine with each set of patches. Windows built both
+  Linux Counters. A null TCP provider broke loopback and prevented
+  the Mac build from verifying kqueue. [Local controls](verification.md#windows-host-tcp-hooks)
+  passed after deferring socket initialization to the destination.
+  All three Windows routes still need a hosted run.
   [Setup](snapshot/goldberry-gradle-plugin.md#cross-compile-on-windows-x64) ·
   [Verification](verification.md#windows-x64-host)
 - **Multi-target builds.** On Linux x64, [one Gradle invocation](snapshot/goldberry-gradle-plugin.md#build-several-targets-together)

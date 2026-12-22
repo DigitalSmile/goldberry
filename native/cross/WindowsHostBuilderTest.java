@@ -151,6 +151,7 @@ final class WindowsHostBuilderTest {
         checkNew(base, "sun/nio/fs/DefaultFileSystemProvider", "<clinit>",
                 "sun/nio/fs/" + (mac ? "MacOSX" : "Linux") + "FileSystemProvider");
         checkNew(base, "java/io/DefaultFileSystem", "getFileSystem", "java/io/UnixFileSystem");
+        checkNew(base, "sun/net/NetHooks", "<clinit>", "sun/net/sdp/SdpProvider");
         checkNew(base, "sun/nio/ch/DefaultSelectorProvider", "<clinit>", "sun/nio/ch/" + poller + "SelectorProvider");
         checkNew(base, "sun/nio/ch/DefaultPollerProvider", "readPoller", "sun/nio/ch/" + poller + "Poller");
         checkNew(base, "sun/nio/ch/DefaultPollerProvider", "writePoller", "sun/nio/ch/" + poller + "Poller");

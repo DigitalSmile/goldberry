@@ -43,6 +43,10 @@ its own Gradle invocation, uses `build/tools/<target>` and uploads
 `build/handoff/<target>` immediately. A failed route leaves the job
 red and lets the remaining targets run if shared setup succeeded.
 The full matrix still covers twelve foreign routes and four controls.
+If GitHub cancels **Apple Silicon** before it starts, the three other
+destinations will report missing Mac handoffs. Check their logs for
+independent failures. Rerun the Mac job and its dependent comparisons
+while the incoming artifacts are available, or dispatch a fresh matrix.
 
 The [download action](https://github.com/actions/download-artifact/blob/v8.0.2/src/download-artifact.ts#L980)
 extracts a single matching artifact directly into `incoming/`, including
@@ -59,6 +63,12 @@ the OS, CPU, filesystem, selector, FFM linker, Unicode file operations,
 virtual-thread loopback, model weaving, packaged CSS, offscreen rendering,
 button press and Reset. Each run needs a zero exit and its target's
 success marker. macOS also verifies the ad hoc signature.
+
+For Windows builds targeting Unix, the first bind exercises the
+destination's TCP provider. A failure in `NetHooks.beforeTcpBind` can
+also surface during Mac analysis as a missing `KQueuePoller.poll` if
+the compiler finds no path past bind. Check that the image command
+includes `--initialize-at-run-time=sun.net.NetHooks`.
 
 Download `counter-<host>-to-<target>` to reproduce a run. Restore the
 execute bit on Unix. For example, on a Linux x64 destination run

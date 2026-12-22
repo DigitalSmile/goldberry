@@ -117,6 +117,8 @@ record ClangLinuxLink(LinuxTarget profile, String host) {
                     "-J--add-opens=java.base/jdk.internal.module=ALL-UNNAMED",
                     "-J" + providers(work),
                     "-J-Dgoldberry.unix.security=" + work.resolve("target/conf/security/java.security"),
+                    // Windows skips the Unix TCP provider. Initializing on the host freezes a null provider.
+                    "--initialize-at-run-time=sun.net.NetHooks",
                     "--features=dev.goldberry.prototype.unix.UnixFeature"));
         }
     }

@@ -6,9 +6,10 @@ capabilities and [Verification](verification.md) for outstanding checks.
 ## Downstream gaps
 
 - **Cross-compilation E2E.** Dispatch a fresh [manual run](../native/cross/e2e/README.md)
-  with both selectors set to `all`. Check the Windows-hosted Unix
-  compilers, the three separate uploads from the shared Mac runner
-  and all twelve destination reports. [Second run](verification.md#windows-host-provider-discovery)
+  with both selectors set to `all`. Confirm TCP loopback on both
+  Windows-built Linux images and the Mac poller audit. Check the three
+  uploads from Apple Silicon and all twelve destination reports.
+  [Third run](verification.md#windows-host-tcp-hooks)
 - **Cross-compilation.** Confirm the new hosted Mac measurement includes
   `lib/libnet.dylib`, then verify [a fully cached run](verification.md#nightly-ce-manifests)
   leaves both registry tags unchanged. Qualify each foreign direction
@@ -147,6 +148,10 @@ integration is on hold.
 
 ## Answered
 
+- **Third hosted E2E run.** Reproduced the Windows-built Linux socket
+  failure and missing Mac poller evidence with the same initializer.
+  Moved TCP provider initialization to the Unix destination.
+  [Regression checks and local controls](verification.md#windows-host-tcp-hooks)
 - **Second hosted E2E run.** Reproduced the Windows-only JNI dependency
   during Unix builds. Set provider order before analysis and grouped
   Mac-origin builds and the Mac comparison after three runner

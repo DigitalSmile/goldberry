@@ -29,6 +29,12 @@ prevents an extra host entry from remaining active. Leave the host
 entropy source and the rest of the compiler's security policy intact.
 Use the target's strong random settings in the application.
 
+Initialize `sun.net.NetHooks` in the Unix application. The Windows
+branch of its merged initializer skips the Unix TCP provider. Saving
+that state in the image leaves both bind and connect with a null
+provider. Keeping the target initializer also preserves the code
+reachable after a successful bind, including virtual thread polling.
+
 Launch the CE executable directly with a UTF-8 argument file. This
 keeps the application module path out of the Windows process command
 line and avoids shell expansion. Derive output names from the target.
@@ -52,4 +58,4 @@ Windows filesystems may lose Unix execute permissions during transfer.
 Record the executable digest and repeat the target checks after copying.
 
 [Plan](../../cross-compilation.md#windows-x64-host) ·
-[Verification](../../verification.md#windows-host-provider-discovery)
+[Verification](../../verification.md#windows-host-tcp-hooks)

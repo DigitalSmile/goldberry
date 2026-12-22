@@ -18,6 +18,77 @@ notes. Keep reusable procedures here.
 
 ## Open verification
 
+### Windows host TCP hooks
+
+2026-12-22, [run 51029850958](https://github.com/DigitalSmile/goldberry/actions/runs/51029850958)
+on `d26780c6`, both selectors set to `all`. Reviewed all 14 jobs and
+the failure and cancellation annotations. [Windows host](cross-compilation.md#windows-x64-host) ·
+[Decision](snapshot/adr/0837-the-windows-builder-retains-its-host-runtime.md)
+
+**Hosted.** All six Linux-origin builds passed. Windows built both
+Linux images. On [x64](https://github.com/DigitalSmile/goldberry/actions/runs/51029850958/job/157577760867)
+and [ARM64](https://github.com/DigitalSmile/goldberry/actions/runs/51029850958/job/157577760924)
+the native and other Linux Counters passed, but the Windows-built
+Counter threw `NullPointerException` in `NetHooks.beforeTcpBind`.
+The [Windows to Mac build](https://github.com/DigitalSmile/goldberry/actions/runs/51029850958/job/157567727046)
+failed its `KQueuePoller.poll` reachability check. The
+[Windows destination](https://github.com/DigitalSmile/goldberry/actions/runs/51029850958/job/157577761121)
+passed its control and both Linux builds. All three destinations also
+reported missing Mac uploads. GitHub cancelled the [Mac job](https://github.com/DigitalSmile/goldberry/actions/runs/51029850958/job/157567725583)
+before assigning a runner due to [capacity](https://api.github.com/repos/DigitalSmile/goldberry/check-runs/157567725583/annotations).
+
+**Reproduction.** On macOS 26.7.3 with CE 25i6, used the merged
+`NetHooks` bytecode with a predicate selecting Windows in the compiler
+JVM and Unix in the image. The Windows initializer skipped the provider.
+The Linux ARM64 guest reproduced the exception at `NetHooks.java:83`.
+The Mac control reproduced both the missing method and the exception.
+Changing only `--initialize-at-run-time=sun.net.NetHooks` restored
+the provider and the reachable path through bind to virtual thread I/O.
+The Darwin analysis, ARM64 code and static JNI audits passed without
+changes. Linked the 16 KiB page object with LLD and verified the signature.
+Both Linux QEMU guests and the relocated Mac Counter passed `--smoke`.
+These controls used a Mac compiler, with the Windows branch simulated.
+
+**Mac comparison.** Verified both Linux-built Mac ZIPs against their
+Actions digests. The local Mac classifier differed from the CI inputs.
+Rebuilt the control with the matching Sonatype snapshot
+`2026.4-20261221.204006-24` in a separate repository. The
+[destination verifier](../.github/scripts/cross_e2e.py) confirmed the
+revision, catalog, dependencies, executable hashes and signatures.
+Both downloads and the control passed after relocation.
+
+**Checks.** Both Linux argument tests and the Mac argument test failed
+before the fix. Repeated the [JDK input checks](#windows-x64-host)
+on all 556 patched classes, including the Unix provider allocation.
+Used Gradle 9.9.3 with a private cache and JDK 25, with CE 25i6 for the
+Counter and Darwin tests.
+
+```sh
+./gradlew --offline -Pgoldberry.skipNative=true --max-workers=4 :native:gradle-plugin:check \
+    :native:gradle-plugin:validatePlugins :native:gradle-plugin:jar :native:gradle-plugin:javadoc \
+    :build-logic:test --rerun-tasks --continue
+./gradlew --offline -p native/cross/e2e --no-daemon --configuration-cache --max-workers=1 \
+    -Pgoldberry.repository="$repo" test nativeDistribution e2eInputs -Pgoldberry.targets=macos-aarch64
+python3 -B -m unittest discover -s native/macos-cross
+python3 -B -m unittest discover -s .github/scripts -p test_cross_e2e.py
+actionlint .github/workflows/cross-e2e.yml
+bash -n .github/scripts/cross-tools.sh
+./gradlew --offline -Pgoldberry.skipNative=true checkMarkdown :example:run \
+    -Pgoldberry.example.frames=3 -Dgoldberry.backend.videoDriver=dummy \
+    -Dgoldberry.native.library="$PWD/native/libgoldberry/build/native/macos-aarch64/install/lib/libgoldberry.dylib"
+git diff --check
+```
+
+Passed 328 plugin tests, 507 build-logic tests, three Counter tests,
+101 Darwin tests and nine workflow tests. The plugin skipped 40
+conditional tests. Plugin validation, JAR generation, Javadoc,
+actionlint, Bash syntax, Markdown and whitespace checks passed.
+The module-path Showcase painted three CPU frames.
+
+**Open.** Run the [manual matrix](../native/cross/e2e/README.md)
+on the corrected revision. Check all three images compiled by Windows
+CE, the shared Apple Silicon job and all twelve destination comparisons.
+
 ### Windows host provider discovery
 
 2026-12-22, [run 51006211491](https://github.com/DigitalSmile/goldberry/actions/runs/51006211491)
@@ -105,9 +176,8 @@ The plugin skipped 40 conditional tests. Plugin validation, Javadoc,
 JAR generation, actionlint, Bash syntax, Markdown and whitespace checks
 passed. The module-path Showcase painted three CPU frames.
 
-**Open.** Dispatch a fresh run on the updated revision. Check all
-Windows-hosted images, the shared Mac job and the four destination
-reports. A runner that never starts leaves its comparisons open.
+**Follow-up.** All three Windows builds passed provider discovery on
+the [third run](#windows-host-tcp-hooks).
 
 ### Hosted cross-compilation E2E
 

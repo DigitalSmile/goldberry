@@ -314,6 +314,7 @@ class TargetTest(unittest.TestCase):
         for module, path in patches.items():
             self.assertIn(f"--patch-module={module}={path}", commands[2])
         self.assertIn("--features=dev.goldberry.prototype.unix.UnixFeature", options)
+        self.assertIn("--initialize-at-run-time=sun.net.NetHooks", options)
         self.assertIn(f"-J-Dgoldberry.unix.security={self.work / 'target/conf/security/java.security'}", options)
 
     def test_windows_builder_selects_target_providers_before_analysis(self):

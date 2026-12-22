@@ -88,6 +88,7 @@ class ClangLinuxLinkTest {
                 "-J--patch-module=java.prefs=" + work.resolve("patch/java.prefs"),
                 "-J-Djava.security.properties=" + work.resolve("patch/providers.properties").toUri().toASCIIString(),
                 "-J-Dgoldberry.unix.security=" + work.resolve("target/conf/security/java.security"),
+                "--initialize-at-run-time=sun.net.NetHooks",
                 "--features=dev.goldberry.prototype.unix.UnixFeature")) {
             assertTrue(args.contains(option), option);
         }
@@ -132,6 +133,7 @@ class ClangLinuxLinkTest {
         }
         assertFalse(args.stream().anyMatch(arg -> arg.startsWith("-J-Dos.name=")));
         assertFalse(args.stream().anyMatch(arg -> arg.startsWith("-J-Djava.security.properties=")));
+        assertFalse(args.stream().anyMatch(arg -> arg.contains("sun.net.NetHooks")));
         assertFalse(args.stream().anyMatch(arg -> arg.contains("--rtlib=") || arg.contains("--unwindlib=")));
         assertEquals("hello", args.get(args.size() - 1));
         var environment = new HashMap<>(Map.of("SDKROOT", "MacOSX.sdk", "CPATH", "/mac/headers",

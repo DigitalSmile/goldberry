@@ -193,6 +193,8 @@ def windows_builder(run, work):
     options = ["-J" + providers, "-J--add-opens=java.base/jdk.internal.module=ALL-UNNAMED",
                f"-J-Dgoldberry.unix.security={target / 'conf/security/java.security'}",
                "--features=dev.goldberry.prototype.unix.UnixFeature",
+               # A null TCP provider from Windows makes bind fail before the image can reach kqueue.
+               "--initialize-at-run-time=sun.net.NetHooks",
                "--initialize-at-run-time=java.net.DefaultInterface,sun.nio.ch.UnixDomainSockets,"
                "sun.nio.fs.UnixNativeDispatcher,dev.goldberry.prototype.unix.WindowsHostProviders"]
     return patches, options

@@ -28,8 +28,9 @@ from Linux x64. The standalone [Windows build without Docker](../native/windows-
 uses Linux LLD. The probe and Counter passed under Wine. A user
 [confirmed a Windows run](verification.md#windows-link-without-docker).
 The [Windows x64 host](#windows-x64-host) has experimental adapters
-for Linux x64, Linux ARM64 and macOS ARM64. Windows-hosted builds
-and destination runs are still open.
+for Linux x64, Linux ARM64 and macOS ARM64. Windows produced both
+ELF executables. All three routes need a hosted comparison after
+the [TCP fix](verification.md#windows-host-tcp-hooks).
 The [Linux ARM64 host](#linux-arm64-host) can select all three foreign
 targets. [Configured hosted runners](snapshot/goldberry-gradle-plugin.md#configure-hosted-builds)
 remain available for compiling directly on a destination.
@@ -135,6 +136,8 @@ selector while the output selects Unix providers and calling conventions.
 The private JVM reads the Unix provider order before service discovery.
 The [provider checks](verification.md#windows-host-provider-discovery)
 reject Windows-only JNI dependencies before image analysis.
+The [TCP hooks](verification.md#windows-host-tcp-hooks) initialize on
+the destination so that socket bind and connect use the Unix provider.
 
 Start with Linux x64, then change CPU with Linux ARM64. Compare both ELF
 images with native builds, including the loader, glibc, page alignment,
