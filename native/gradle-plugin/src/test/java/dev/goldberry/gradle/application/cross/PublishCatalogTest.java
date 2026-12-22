@@ -80,6 +80,55 @@ class PublishCatalogTest {
     }
 
     @Test
+    void separatesImmutableStagingAndReadOnlyRehearsalFromStablePromotion() throws Exception {
+        var root = zip.getParent();
+        var keys = KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
+        var route = SignCatalogTest.qualifiedEvidence(zip, root, "linux-x64", "windows-x64");
+        var signed = signed(keys, CLOCK, 1, List.of(route), List.of());
+        var pin = Catalog.digest(Files.readAllBytes(signed));
+        PublishCatalog.stage(registry, signed, WRITER, keys.getPublic(), CLOCK);
+        assertEquals(3, writes.get());
+        assertFalse(objects.containsKey("manifests/stable"));
+        assertFalse(objects.containsKey("manifests/nightly"));
+        var output = root.resolve("reviewed").resolve(Catalog.NAME);
+        PublishCatalog.verify(registry, pin, output, keys.getPublic(), CLOCK);
+        assertEquals(-1, Files.mismatch(signed, output));
+        assertEquals(3, writes.get());
+        PublishCatalog.promote(registry, output, WRITER, keys.getPublic(), CLOCK);
+        assertEquals(4, writes.get());
+        assertEquals(pin, registry.pin("stable", WRITER));
+
+        // Stale approvals fail even if the staged ZIP has not expired.
+        var withdrawn = signed(keys, CLOCK, 2, List.of(), List.of(route));
+        PublishCatalog.stage(registry, withdrawn, WRITER, keys.getPublic(), CLOCK);
+        var updated = Catalog.digest(Files.readAllBytes(withdrawn));
+        assertThrows(IOException.class, () -> PublishCatalog.verify(registry, updated, output, keys.getPublic(), CLOCK));
+        assertEquals(-1, Files.mismatch(signed, output));
+        PublishCatalog.promote(registry, withdrawn, WRITER, keys.getPublic(), CLOCK);
+        assertThrows(IOException.class, () -> PublishCatalog.verify(registry, pin, output, keys.getPublic(), CLOCK));
+        assertEquals(updated, registry.pin("stable", WRITER));
+        assertEquals(8, writes.get());
+    }
+
+    @Test
+    void incompleteOrUnsignedEvidenceCannotBeStagedOrRehearsed() throws Exception {
+        var keys = KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
+        var route = SignCatalogTest.evidence(zip, zip.getParent(), "linux-x64", "windows-x64");
+        var weak = signed(keys, CLOCK, 1, List.of(route), List.of());
+        for (var bad : List.of(zip, weak)) {
+            assertThrows(IOException.class, () -> PublishCatalog.stage(registry, bad, WRITER, keys.getPublic(), CLOCK));
+        }
+        assertEquals(0, writes.get());
+        PublishCatalog.publish(registry, zip, WRITER);
+        var pin = Catalog.digest(Files.readAllBytes(zip));
+        var output = zip.resolveSibling("review.zip");
+        assertThrows(IOException.class, () -> PublishCatalog.verify(registry, pin, output, keys.getPublic(), CLOCK));
+        assertFalse(Files.exists(output));
+        assertFalse(objects.containsKey("manifests/stable"));
+        assertEquals(4, writes.get());
+    }
+
+    @Test
     void onlyPromotesSignedDecisionsAndLeavesNightlyUntouched() throws Exception {
         PublishCatalog.publish(registry, zip, WRITER);
         var nightly = objects.get("manifests/nightly");

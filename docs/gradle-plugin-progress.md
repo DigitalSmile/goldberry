@@ -9,6 +9,18 @@ for local rehearsals and CI investigations through `30d2dcda`.
 
 ## Application tooling
 
+### 2026-12-22 · Cross-compilation qualification
+
+- [x] Exercise the three-target graph offline from a path with spaces.
+  Check configuration-cache reuse and transfer separate dependency manifests.
+- [x] Build the [Showcase](../native/cross/showcase/README.md) with its
+  optional libraries and require the requested desktop presentation path.
+- [x] Validate paired comparisons and reviewed supplemental data before
+  offline signing. Separate immutable staging from anonymous verification
+  and the protected stable update. [Procedure](catalog-qualification.md)
+- [ ] Collect the remaining hosted and OS-specific evidence.
+  [Results and open checks](verification.md#cross-compilation-qualification)
+
 ### 2026-12-22 · Linux ARM64 host and destination checks
 
 - [x] Select Windows x64 and macOS ARM64 alongside Linux x64 on Linux
@@ -33,8 +45,8 @@ for local rehearsals and CI investigations through `30d2dcda`.
   [Verification](verification.md#windows-x64-host)
 - [x] Reproduce the Windows builder's [SunMSCAPI registration](verification.md#windows-host-provider-discovery)
   and verify the target provider order before analysis.
-- [ ] Repeat the [Windows builds](snapshot/goldberry-gradle-plugin.md#cross-compile-on-windows-x64)
-  and the shared Mac builder on Actions. Qualify each executable separately.
+- [x] Repeat the individual Windows builds and shared Mac comparison on
+  [Actions](verification.md#apple-silicon-e2e-allocation).
 
 ### 2026-12-21 · Apple Silicon to Windows x64
 

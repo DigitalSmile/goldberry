@@ -131,6 +131,7 @@ public final class Showcase implements Application {
 
     private final ShowcaseModel model = new ShowcaseModel(HomeScreen.NAME, Gallery.names());
     private final ShowcaseActions actions = new ShowcaseActions(model);
+    private @Nullable ShowcaseSmoke smoke;
 
     /// The four commands `overlays.kdl` presses by name. Not on the model,
     /// because every one of them needs a [Host] — see [WindowActions].
@@ -388,7 +389,10 @@ public final class Showcase implements Application {
         // when it is looked at -- `web`, whose page opens over the box it is
         // painted at -- can be exercised without a human clicking it.
         var startOn = System.getProperty("goldberry.example.screen");
-        if (startOn != null && !startOn.isBlank()) {
+        if (smoke != null) {
+            actions.shell().pickScreen("html");
+            smoke.start(host);
+        } else if (startOn != null && !startOn.isBlank()) {
             LOG.info("starting on the \"{}\" screen, as -Dgoldberry.example.screen asked", startOn);
             actions.shell().pickScreen(startOn);
         }
@@ -841,6 +845,14 @@ public final class Showcase implements Application {
     // --- the process ---------------------------------------------------------
 
     public static void main(String[] args) {
+        if (args.length > 0 && args[0].equals("--smoke")) {
+            var check = ShowcaseSmoke.prepare(args);
+            var application = new Showcase();
+            application.smoke = check;
+            Goldberry.launch(application, new String[] {"--size=1024x768"});
+            check.finish();
+            return;
+        }
         if (args.length == 1 && args[0].equals("--verify-native-libraries")) {
             NativeLibraryCheck.verify();
             return;

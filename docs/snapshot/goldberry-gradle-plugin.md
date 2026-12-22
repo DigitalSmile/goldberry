@@ -465,6 +465,13 @@ gets its own native libraries, reachability metadata and working directory.
 Use embedded linkage without application-supplied `nativeLibraries`
 whenever the list includes a foreign target.
 
+For cross-built images, the desktop and Vector bindings create their
+foreign call handles on the destination. This keeps the compiler's
+calling convention out of the executable. Use the same toolkit version
+for Java modules and native classifiers. In particular, the Media JAR
+must register both 32-bit and 64-bit C `long` arguments for VPX when
+you build for Windows and Unix.
+
 The task names `goldberryCrossResourceMetadata`, `goldberryCrossNativeImage`
 and `goldberryCrossCompile` now group the selected tasks. If a build script
 reads a typed task output, append the target suffix `LinuxX64`,

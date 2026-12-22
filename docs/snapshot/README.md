@@ -476,6 +476,11 @@ records its original fragments and destinations.
     Update repository links and merge the Linux ARM64 host changes in
     [multi-target builds](goldberry-gradle-plugin.md#build-several-targets-together),
     preparation, Windows and macOS instructions after step 80.
+82. Once accepted, move [ADR-0839](adr/0839-direct-upcalls-use-the-destination-linker.md)
+    into `book/src/adr/` after ADR-0838 under **Build, testing and release**.
+    Update the plan and verification links for its new location. Include
+    the foreign call guidance in [multi-target builds](goldberry-gradle-plugin.md#build-several-targets-together)
+    when merging the plugin chapter.
 
 When staging a new widget, include its guide heading, catalogue row and a
 working example. Place upgrade steps in `changelog-breaking-changes.md`.

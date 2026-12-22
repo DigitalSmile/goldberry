@@ -1,4 +1,4 @@
-name: Verify the relocated Counters
+name: Verify relocated applications
 description: Compare incoming executables with a native control on the destination
 inputs:
   target:
@@ -10,6 +10,20 @@ inputs:
 runs:
   using: composite
   steps:
+    - name: Prepare the Linux desktop and Vulkan driver
+      if: runner.os == 'Linux' && env.E2E_APP == 'showcase'
+      shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y --no-install-recommends xvfb xauth libxtst6 libxss1 libxkbcommon0 \
+          libxrandr2 libxcursor1 libxi6 libxfixes3 libwebkit2gtk-4.1-0 fonts-dejavu-core
+        if [[ "$E2E_PROFILE" == showcase-gpu ]]; then
+          sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers libvulkan1
+          # Exercise the Vulkan presentation path on hosted runners without a physical GPU.
+          icd=$(find /usr/share/vulkan/icd.d -name 'lvp_icd*.json' -print -quit)
+          test -n "$icd"
+          echo "VK_DRIVER_FILES=$icd" >> "$GITHUB_ENV"
+        fi
     - name: Build the native control and run fixture tests
       shell: bash
       env:
@@ -19,24 +33,28 @@ runs:
           # Git Bash also ships an unrelated link.exe.
           export PATH="$(cygpath -u "$VCToolsInstallDir")/bin/Hostx64/x64:$PATH"
         fi
-        ./gradlew -p native/cross/e2e --no-daemon --max-workers=1 --configuration-cache \
+        ./gradlew -p "$E2E_PROJECT" --no-daemon --max-workers=1 --configuration-cache \
           test nativeDistribution e2eInputs "-Pgoldberry.targets=$TARGET_ID"
     - uses: actions/download-artifact@v8.0.2
       with:
-        pattern: counter-*-to-${{ inputs.target }}
-        path: native/cross/e2e/build/incoming
-    - name: Verify dependencies, relocate and run each Counter
+        pattern: ${{ env.E2E_APP }}-*-to-${{ inputs.target }}
+        path: ${{ env.E2E_PROJECT }}/build/incoming
+    - name: Verify dependencies, relocate and run each executable
       shell: bash
       env:
         HOST_IDS: ${{ inputs.hosts }}
         TARGET_ID: ${{ inputs.target }}
-      run: python .github/scripts/cross_e2e.py verify "$HOST_IDS" "$TARGET_ID"
+      run: |
+        if [[ "$RUNNER_OS" == Linux && "$E2E_APP" == showcase ]]; then
+          exec xvfb-run -a -s "-screen 0 1920x1200x24" python .github/scripts/cross_e2e.py verify "$HOST_IDS" "$TARGET_ID"
+        fi
+        python .github/scripts/cross_e2e.py verify "$HOST_IDS" "$TARGET_ID"
     - uses: actions/upload-artifact@v7.0.2
       if: ${{ !cancelled() }}
       with:
         name: smoke-${{ inputs.target }}
         path: |
-          native/cross/e2e/build/reports/e2e/
-          native/cross/e2e/build/test-results/test/*.xml
+          ${{ env.E2E_PROJECT }}/build/reports/e2e/
+          ${{ env.E2E_PROJECT }}/build/test-results/test/*.xml
         if-no-files-found: warn
         retention-days: 14

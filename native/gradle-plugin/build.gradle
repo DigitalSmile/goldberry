@@ -89,20 +89,22 @@ tasks.named('compileManifestJava', JavaCompile) {
     crossManifest: 'Measures this GraalVM CE platform.',
     crossCatalog: 'Assembles the candidate manifests for every measured release and platform.',
     publishCrossCatalog: 'Publishes the verified candidate ZIP to GitHub Container Registry.',
+    stageCrossCatalog: 'Uploads a qualified signed ZIP by digest without moving a registry tag.',
+    verifyCrossCatalog: 'Checks a staged signed digest and its stable history without publishing.',
     promoteCrossCatalog: 'Verifies and promotes the signed toolchain catalog to the stable tag.'
 ].each { action, summary ->
     tasks.register(action, JavaExec) {
-        def promote = action == 'promoteCrossCatalog'
-        def publish = action == 'publishCrossCatalog' || promote
+        def signed = [stageCrossCatalog: 'stage', verifyCrossCatalog: 'verify', promoteCrossCatalog: 'stable'][action]
+        def publish = action == 'publishCrossCatalog' || signed != null
         group = publish ? 'publishing' : 'distribution'
         description = summary
         classpath = sourceSets.manifest.runtimeClasspath
         def directory = layout.buildDirectory.dir('toolchains').get()
         if (publish) {
             mainClass = 'dev.goldberry.gradle.application.cross.PublishCatalog'
-            if (promote) {
+            if (signed != null) {
                 workingDir = rootProject.projectDir
-                args directory.file('signed/goldberry-toolchains.zip').asFile, 'stable'
+                args directory.file('signed/goldberry-toolchains.zip').asFile, signed
             } else {
                 args directory.file('goldberry-toolchains.zip').asFile
             }
@@ -121,14 +123,19 @@ tasks.named('compileManifestJava', JavaCompile) {
     }
 }
 
-tasks.register('signCrossCatalog', JavaExec) {
-    group = 'distribution'
-    description = 'Signs the reviewed routes in a local candidate and verifies the resulting catalog offline.'
-    classpath = sourceSets.manifest.runtimeClasspath
-    mainClass = 'dev.goldberry.gradle.application.cross.SignCatalog'
-    workingDir = rootProject.projectDir
-    args layout.buildDirectory.dir('toolchains').get().asFile
-    executable = ProcessHandle.current().info().command().orElseThrow()
+[
+    QualifyCatalog: 'Matches reviewed target reports to the measured candidate before offline signing.',
+    SignCatalog: 'Signs the reviewed routes in a local candidate and verifies the resulting catalog offline.'
+].each { producer, summary ->
+    tasks.register(producer == 'QualifyCatalog' ? 'qualifyCrossCatalog' : 'signCrossCatalog', JavaExec) {
+        group = 'distribution'
+        description = summary
+        classpath = sourceSets.manifest.runtimeClasspath
+        mainClass = "dev.goldberry.gradle.application.cross.${producer}"
+        workingDir = rootProject.projectDir
+        args layout.buildDirectory.dir('toolchains').get().asFile
+        executable = ProcessHandle.current().info().command().orElseThrow()
+    }
 }
 
 // A release and its rehearsal use the same per-platform files as the Maven classifiers.
@@ -184,9 +191,11 @@ dependencies {
 tasks.named('test') {
     useJUnitPlatform()
     testLogging { exceptionFormat = 'full' }
+    def pluginJar = tasks.named('jar', Jar).flatMap { it.archiveFile }
+    inputs.file(pluginJar).withPathSensitivity(PathSensitivity.NONE)
+    inputs.file('../cross/fixture.gradle').withPathSensitivity(PathSensitivity.RELATIVE)
+    systemProperty 'goldberry.consumer.pluginJar', pluginJar.get().asFile.absolutePath
     if (staticInputs.isPresent()) {
-        def pluginJar = tasks.named('jar', Jar).flatMap { it.archiveFile }
-        inputs.file(pluginJar).withPathSensitivity(PathSensitivity.NONE)
         inputs.dir(releases).withPathSensitivity(PathSensitivity.RELATIVE)
         systemProperty 'goldberry.releasePluginJar', pluginJar.get().asFile.absolutePath
         systemProperty 'goldberry.releaseArchives', releases.get().asFile.absolutePath

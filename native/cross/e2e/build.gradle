@@ -1,23 +1,4 @@
-import java.security.DigestInputStream
-import java.security.MessageDigest
-
-// Exercise the adapter built from this checkout, including its bundled builder sources.
-buildscript {
-    def versions = new Properties()
-    file('../../../gradle.properties').withInputStream { versions.load(it) }
-    // The standalone build can reuse a configuration after the checkout replaces
-    // its SNAPSHOT JAR at the same path. Track the actual bytes and identify them in CI.
-    def pluginJar = layout.projectDirectory.file(
-            "../../gradle-plugin/build/libs/gradle-plugin-${versions.goldberryVersion}-SNAPSHOT.jar")
-    def bytes = providers.fileContents(pluginJar).asBytes.get()
-    logger.lifecycle("Counter plugin SHA-256: ${MessageDigest.getInstance('SHA-256').digest(bytes).encodeHex()}")
-    dependencies {
-        classpath files(pluginJar)
-    }
-}
-
-apply plugin: 'application'
-apply plugin: 'dev.goldberry.application'
+apply from: '../fixture.gradle'
 
 dependencies {
     implementation 'dev.goldberry:goldberry'
@@ -36,30 +17,6 @@ application {
     mainClass = 'com.example.hello.CounterSmoke'
 }
 
-goldberry {
-    nativeImageArgs = ['-Ob', '-J-Xmx5g', '--parallelism=3']
-}
-
 tasks.named('test', Test) {
     useJUnitPlatform()
-}
-
-// A snapshot can change between the two jobs. Compare the resolved JARs before
-// treating a native and a cross-built Counter as the same application.
-tasks.register('e2eInputs') {
-    def jars = files(configurations.runtimeClasspath, configurations.goldberryDistributionNatives,
-            configurations.goldberryWeaver)
-    def manifest = layout.buildDirectory.file('e2e-inputs.sha256')
-    inputs.files(jars)
-    outputs.file(manifest)
-    doLast {
-        def rows = jars.files.collect { jar ->
-            def sha = MessageDigest.getInstance('SHA-256')
-            jar.withInputStream { stream ->
-                new DigestInputStream(stream, sha).transferTo(OutputStream.nullOutputStream())
-            }
-            "${sha.digest().encodeHex()}  ${jar.name}"
-        }
-        manifest.get().asFile.setText(rows.sort().join('\n') + '\n', 'UTF-8')
-    }
 }

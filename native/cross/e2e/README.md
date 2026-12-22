@@ -9,6 +9,19 @@ The fixture records the checkout plugin's SHA-256 during configuration.
 Replacing the JAR invalidates the fixture's cached configuration even
 when its snapshot filename stays the same.
 
+Choose the `profile` for the question you want to test.
+
+| Profile | Build and destination checks |
+|---|---|
+| `counter` (default) | Compile each route independently and run the offscreen Counter. |
+| `counter-batch` | Choose `target=all`. Each host compiles all three foreign targets together in a project path containing spaces. Run the same destination checks. |
+| `showcase-cpu` | Compile the [Showcase](../showcase/README.md) with Media, Vector and LiteHTML. Open a desktop window, activate a link in the native HTML preview and require CPU presentation. |
+| `showcase-gpu` | Run the same interaction and require a GPU composite with new pixels. A CPU fallback fails the run. |
+
+For a full pass, choose `host=all` and `target=all`. Run the profiles
+separately on the same revision and catalog digest. The default,
+CPU and GPU profiles use the following job layout.
+
 | Host | Target | Jobs after planning |
 |---|---|---|
 | `linux-aarch64` | `all` (default) | Three foreign builds and one comparison on each destination |
@@ -37,17 +50,35 @@ cross compiler and pinned zlib, Apple LLVM tools or Windows
 and [LLD](https://packages.msys2.org/packages/mingw-w64-clang-x86_64-lld).
 Windows targets use the same pinned Microsoft import archives as the
 [application plugin](../../../docs/snapshot/goldberry-gradle-plugin.md#cross-compile-for-windows-x64).
-Only the embedded Counter, link result, dependency hashes and origin
+Only the embedded executable, link result, dependency hashes and origin
 record go into the handoff.
 
 The Mac comparison and Mac-origin builds share one Apple Silicon
 runner. The comparison builds a native Mac control and checks the
-incoming executables. Each outgoing
+incoming executables. In the independent profiles each outgoing
 [target step](../../../.github/actions/cross-target/action.yml) starts
 its own Gradle invocation, uses `build/tools/<target>` and uploads
 `build/handoff/<target>` immediately. A failed route leaves the job
 red and lets the remaining targets run if shared setup succeeded.
 The full matrix still covers twelve foreign routes and four controls.
+
+In `counter-batch` a full run has three Linux or Windows builder jobs,
+one Mac job and three additional destination jobs after planning.
+The [build script](../../../.github/scripts/cross-compile.sh) prepares
+the toolchain cache and resolves dependencies online. Then it runs
+`goldberryCrossCompile e2eInputs --offline --continue` with all three
+target IDs. A dry run must reuse the configuration cache.
+The [shared fixture](../fixture.gradle) fingerprints the exact native
+classifiers of each compiler alongside the Java and weaver dependencies.
+Each upload includes just its own `build/e2e-inputs/<target>.sha256`
+as `e2e-inputs.sha256`. A failed shared preflight can block the entire
+batch. Use `counter` to isolate the failing toolchain.
+
+The Showcase uses the desktop session on Windows and macOS. On Linux
+it uses X11 under Xvfb and selects Mesa lavapipe for GPU checks. This
+exercises Vulkan presentation in software. Verify physical GPUs on the
+intended hardware as well. The GPU profile requires a usable device on
+every selected destination. Choose an individual target to limit it.
 
 If **Apple Silicon** has no steps, check its annotations for a runner
 allocation failure. Affected destinations report missing Mac uploads
@@ -78,7 +109,8 @@ also surface during Mac analysis as a missing `KQueuePoller.poll` if
 the compiler finds no path past bind. Check that the image command
 includes `--initialize-at-run-time=sun.net.NetHooks`.
 
-Download `counter-<host>-to-<target>` to reproduce a run. Restore the
+Download `counter-<host>-to-<target>` or `showcase-<host>-to-<target>`
+to reproduce a run. Restore the
 execute bit on Unix. For example, on a Linux x64 destination run
 
 ```sh
@@ -91,8 +123,10 @@ Each job summary shows the tested hashes. The `smoke-<target>`
 artifacts record the native and foreign results.
 A missing or invalid build fails that destination while the other
 available directions still run. The smoke reports cover one runner
-image per target. Visible interaction, additional native libraries
-and minimum OS coverage remain part of [qualification](../../../docs/cross-compilation.md#automatic-updates).
+image per target. Preserve the original JSON files from both applications
+for [catalog qualification](../../../docs/catalog-qualification.md).
+Minimum and current OS checks, a minimal main and the remaining reviewed
+tests are still required before signing.
 
 ## Local reproduction
 
@@ -115,5 +149,5 @@ native/cross/e2e/build/native/nativeDistribution/linux-x64/counter --smoke linux
 ```
 
 Use `-Pgoldberry.repository=<absolute-path>` on both application builds
-for a local Maven rehearsal repository. [Verification](../../../docs/verification.md#linux-arm64-host-and-end-to-end-ci)
+for a local Maven rehearsal repository. [Verification](../../../docs/verification.md#cross-compilation-qualification)
 records the tested environments and remaining checks.

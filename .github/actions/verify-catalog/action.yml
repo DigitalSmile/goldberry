@@ -1,0 +1,26 @@
+name: Check the signed catalog
+description: Pull a staged ZIP by digest and verify all approvals against the previous stable decision
+inputs:
+  public-key:
+    description: Independently distributed X.509 Ed25519 public key, Base64
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: graalvm/setup-graalvm@v1
+      with:
+        distribution: graalvm-community
+        version: '25.6.5.1'
+        java-version: '25'
+        github-token: ${{ github.token }}
+    - name: Rehearse the signed decision anonymously
+      shell: bash
+      env:
+        TRUSTED_KEY: ${{ inputs.public-key }}
+        GOLDBERRY_CATALOG_PUBLIC_KEY: ${{ runner.temp }}/catalog-public.der
+      run: |
+        set -euo pipefail
+        [[ "$GOLDBERRY_CATALOG_SHA256" =~ ^[a-f0-9]{64}$ ]]
+        test -n "$TRUSTED_KEY"
+        printf '%s' "$TRUSTED_KEY" | base64 --decode > "$GOLDBERRY_CATALOG_PUBLIC_KEY"
+        ./gradlew --no-daemon -Pgoldberry.skipNative=true :native:gradle-plugin:verifyCrossCatalog

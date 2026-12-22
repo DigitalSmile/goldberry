@@ -11,12 +11,18 @@ public final class NativeLibraryCheck {
 
     /// Loads the libraries through the same entry points as the Showcase screens.
     public static void verify() {
+        verifyMediaAndVector();
+        if (!WebViewEngine.isAvailable()) {
+            throw new IllegalStateException("libgoldberry-webview is unavailable");
+        }
+    }
+
+    /// Checks the shared libraries used by the desktop smoke run. The offline
+    /// HTML preview exercises litehtml directly and does not require a web view.
+    public static void verifyMediaAndVector() {
         if (!MediaCapabilities.nativesAvailable()) {
             throw new IllegalStateException("libgoldberry-media is unavailable: "
                     + MediaCapabilities.nativesUnavailableReason().orElse("unknown reason"));
-        }
-        if (!WebViewEngine.isAvailable()) {
-            throw new IllegalStateException("libgoldberry-webview is unavailable");
         }
         try (var svg = Svg.parse("""
                 <svg xmlns="http://www.w3.org/2000/svg" width="1" height="1">

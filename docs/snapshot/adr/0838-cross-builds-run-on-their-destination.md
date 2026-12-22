@@ -21,7 +21,7 @@ and the Darwin image on the Apple ARM64 ABI. Set the Unix image's
 filename encoding to UTF-8 when the compiler would otherwise carry
 over the Linux C locale or a Windows code page.
 
-Use one Gradle invocation per foreign direction. Compile and link on
+Use one Gradle invocation per foreign direction by default. Compile and link on
 the selected host. Share a runner between Mac-origin builds and the
 Mac comparison to reduce demand for Apple Silicon runners. Let the
 operator choose between pinned standard ARM64 images at dispatch.
@@ -38,6 +38,19 @@ Identify a handoff by its recorded host and target. The number of
 successful uploads can differ from the planned matrix, and the
 download action chooses its directory layout from the actual count.
 Verify every available handoff and report each missing route separately.
+
+Exercise the shared Gradle graph separately. Prepare its dependencies
+once and require a single offline compile for three foreign targets,
+followed by configuration-cache replay. Derive each dependency manifest
+from the corresponding compiler inputs. Including sibling classifiers
+would make the comparison with a single-target control fail.
+
+Keep Counter's offscreen checks and run the real Showcase as a second
+application. Require the selected native libraries and a visible
+interaction. Count presentations on the actual window. GPU acceptance
+requires a composite with new pixels and rejects CPU fallback. An
+emulated graphics driver can exercise the API while hardware coverage
+still requires a device run.
 
 ## Alternatives considered
 
@@ -60,4 +73,4 @@ approval. The release checks still require the remaining application,
 OS and visible interaction evidence.
 
 [Plan](../../cross-compilation.md#linux-arm64-host) ·
-[Verification](../../verification.md#apple-silicon-e2e-allocation)
+[Verification](../../verification.md#cross-compilation-qualification)

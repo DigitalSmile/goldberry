@@ -1,0 +1,44 @@
+apply from: '../fixture.gradle'
+
+dependencies {
+    implementation 'dev.goldberry:goldberry'
+    for (def module in ['html', 'emoji', 'media', 'mic', 'camera', 'plot', 'math', 'vector', 'gpu']) {
+        implementation "dev.goldberry:goldberry-${module}"
+    }
+    runtimeOnly 'dev.goldberry:goldberry-spell'
+    implementation libs.logback.classic
+    testImplementation platform(libs.junit.bom)
+    testImplementation libs.junit.jupiter
+    testRuntimeOnly libs.junit.platform.launcher
+
+    // Media and Vector follow the Java graph. The optional LiteHTML engine
+    // travels on the image classpath alongside the other target classifiers.
+    goldberryHostNatives("dev.goldberry:goldberry-html:${fixtureVersion}:natives-${fixtureHost}") {
+        transitive = false
+    }
+    fixtureTargets.each { id ->
+        goldberryDistributionNatives("dev.goldberry:goldberry-html:${fixtureVersion}:natives-${id}") {
+            transitive = false
+        }
+    }
+}
+
+// Compile the checkout's Showcase, with the assets prepared by :example:processResources.
+// Require the prepared files even for cross-builds that do not run the JVM tests.
+sourceSets.main.java.srcDir('../../../example/src/main/java')
+def resources = layout.projectDirectory.dir('../../../example/build/resources/main')
+sourceSets.main.resources.srcDir(resources)
+tasks.named('jar') {
+    inputs.file(resources.file('dev/goldberry/example/catalog/emoji-groups.txt'))
+    inputs.file(resources.file('dev/goldberry/example/spelling/en_US.dic'))
+}
+
+application {
+    mainModule = 'dev.goldberry.example'
+    mainClass = 'dev.goldberry.example.Showcase'
+}
+
+tasks.named('test', Test) {
+    useJUnitPlatform()
+    systemProperty 'showcase.host', fixtureHost
+}

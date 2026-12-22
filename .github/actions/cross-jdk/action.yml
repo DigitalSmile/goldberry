@@ -19,6 +19,15 @@ runs:
     - uses: gradle/actions/setup-gradle@v5
       with:
         cache-read-only: true
-    - name: Build the application plugin
+    - name: Prepare the selected application and build the plugin
       shell: bash
-      run: ./gradlew --no-daemon -Pgoldberry.skipNative=true :native:gradle-plugin:jar
+      run: |
+        tasks=(:native:gradle-plugin:jar)
+        if [[ "$E2E_APP" == showcase ]]; then
+          tasks+=(:example:processResources)
+        elif [[ "$E2E_PROFILE" == counter-batch ]]; then
+          # Keep the same relative source paths while exercising a project path with spaces.
+          mkdir "$E2E_PROJECT"
+          cp -R native/cross/e2e/{settings.gradle,build.gradle,src} "$E2E_PROJECT/"
+        fi
+        ./gradlew --no-daemon -Pgoldberry.skipNative=true "${tasks[@]}"

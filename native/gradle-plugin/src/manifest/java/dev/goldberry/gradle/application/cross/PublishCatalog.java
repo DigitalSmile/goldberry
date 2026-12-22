@@ -14,6 +14,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.util.Base64;
 import java.util.Objects;
+import java.util.Set;
 
 import dev.goldberry.gradle.application.HostTarget;
 
@@ -24,8 +25,8 @@ final class PublishCatalog {
     private PublishCatalog() {}
 
     public static void main(String[] args) throws IOException, InterruptedException {
-        if (args.length != 1 && (args.length != 2 || !Ghcr.STABLE.equals(args[1]))) {
-            throw new IOException("Expected a catalog ZIP and optional stable destination.");
+        if (args.length != 1 && (args.length != 2 || !Set.of("stage", "verify", Ghcr.STABLE).contains(args[1]))) {
+            throw new IOException("Expected a catalog ZIP and optional stage, verify or stable operation.");
         }
         PublicKey trusted = null;
         if (args.length == 2) {
@@ -35,30 +36,82 @@ final class PublishCatalog {
         }
         var platform = HostTarget.platform(System.getProperty("os.name"), System.getProperty("os.arch"));
         HostChecks.release(Path.of(System.getProperty("java.home")), platform);
-        var actor = System.getenv("GITHUB_ACTOR");
-        var token = System.getenv("GITHUB_TOKEN");
-        if (actor == null || actor.isBlank() || token == null || token.isBlank()) {
-            throw new IOException("Publishing requires GITHUB_ACTOR and GITHUB_TOKEN with packages:write.");
-        }
+        var zip = Path.of(args[0]);
         var registry = new Ghcr();
         try (var _ = registry.client()) {
+            if (args.length == 2 && args[1].equals("verify")) {
+                verify(registry, System.getenv("GOLDBERRY_CATALOG_SHA256"), zip, trusted, Clock.systemUTC());
+                return;
+            }
+            var actor = System.getenv("GITHUB_ACTOR");
+            var token = System.getenv("GITHUB_TOKEN");
+            if (actor == null || actor.isBlank() || token == null || token.isBlank()) {
+                throw new IOException("Publishing requires GITHUB_ACTOR and GITHUB_TOKEN with packages:write.");
+            }
             var credentials = (actor + ":" + token).getBytes(StandardCharsets.UTF_8);
             var authorization = registry.token("Basic " + Base64.getEncoder().encodeToString(credentials));
-            if (trusted == null) publish(registry, Path.of(args[0]), authorization);
-            else promote(registry, Path.of(args[0]), authorization, trusted, Clock.systemUTC());
+            if (trusted == null) publish(registry, zip, authorization);
+            else if (args[1].equals("stage")) stage(registry, zip, authorization, trusted, Clock.systemUTC());
+            else promote(registry, zip, authorization, trusted, Clock.systemUTC());
+        }
+    }
+
+    /// Rehearse the decision with anonymous pulls. Never replace an offline signer's previous output.
+    static void verify(Ghcr registry, String pin, Path output, PublicKey trusted, Clock clock)
+            throws IOException, InterruptedException {
+        var pending = Files.createTempFile("goldberry-review-", ".zip");
+        try {
+            registry.download(Toolchain.pin(pin), pending);
+            var previous = registry.pin(Ghcr.STABLE, registry.token(null));
+            var next = review(registry, pending, pin, previous, trusted, clock);
+            Files.createDirectories(output.toAbsolutePath().getParent());
+            if (Files.notExists(output)) {
+                Files.copy(pending, output);
+            } else if (Files.mismatch(pending, output) != -1) {
+                throw new IOException("Refusing to replace signed output. Verify in a fresh checkout.");
+            }
+            System.out.println("Verified signed ZIP " + pin + ", revision " + next.revision()
+                    + ", expires " + next.expiresAt() + ", routes " + next.links().keySet()
+                    + ", withdrawals " + next.withdrawals());
+        } finally {
+            Files.deleteIfExists(pending);
         }
     }
 
     static void publish(Ghcr registry, Path zip, String authorization) throws IOException, InterruptedException {
-        publish(registry, zip, authorization, null, Clock.systemUTC());
+        publish(registry, zip, authorization, null, Clock.systemUTC(), true);
+    }
+
+    /// Publish only the immutable digest. Stable promotion requires a separate decision.
+    static void stage(Ghcr registry, Path zip, String authorization, PublicKey trusted, Clock clock)
+            throws IOException, InterruptedException {
+        publish(registry, zip, authorization, Objects.requireNonNull(trusted), clock, false);
     }
 
     static void promote(Ghcr registry, Path zip, String authorization, PublicKey trusted, Clock clock)
             throws IOException, InterruptedException {
-        publish(registry, zip, authorization, Objects.requireNonNull(trusted), clock);
+        publish(registry, zip, authorization, Objects.requireNonNull(trusted), clock, true);
     }
 
-    private static void publish(Ghcr registry, Path zip, String authorization, PublicKey trusted, Clock clock)
+    private static SignedCatalog review(Ghcr registry, Path zip, String pin, String previous, PublicKey trusted, Clock clock)
+            throws IOException, InterruptedException {
+        var next = SignedCatalog.read(zip, trusted, clock.instant());
+        SignedCatalog prior = null;
+        if (previous != null && !pin.equals(previous)) {
+            var history = Files.createTempFile("goldberry-previous-", ".zip");
+            try {
+                registry.download(previous, history);
+                prior = next.checkPrevious(history, trusted);
+            } finally {
+                Files.deleteIfExists(history);
+            }
+        }
+        Qualification.require(next, prior);
+        return next;
+    }
+
+    private static void publish(Ghcr registry, Path zip, String authorization, PublicKey trusted, Clock clock,
+            boolean moveTag)
             throws IOException, InterruptedException {
         var destination = trusted == null ? "nightly" : Ghcr.STABLE;
         byte[] bytes;
@@ -75,14 +128,8 @@ final class PublishCatalog {
             if (trusted == null) {
                 Catalog.read(pending);
             } else {
-                var next = SignedCatalog.read(pending, trusted, clock.instant());
                 previous = registry.pin(destination, authorization);
-                SignedCatalog prior = null;
-                if (previous != null && !pin.equals(previous)) {
-                    registry.download(previous, pending);
-                    prior = next.checkPrevious(pending, trusted);
-                }
-                Qualification.require(next, prior);
+                review(registry, pending, pin, previous, trusted, clock);
             }
 
             var manifest = uploadCatalog(registry, authorization, bytes, pin);
@@ -100,7 +147,7 @@ final class PublishCatalog {
                 SignedCatalog.read(pending, trusted, clock.instant());
                 if (!Objects.equals(previous, current)) throw new IOException("Stable catalog changed during promotion");
             }
-            if (!pin.equals(current)) {
+            if (moveTag && !pin.equals(current)) {
                 put(registry, authorization, registry.endpoint("manifests/" + destination), Ghcr.MANIFEST, manifest);
             }
             System.out.println("Verified ghcr.io/" + Ghcr.REPOSITORY + ":sha256-" + pin);

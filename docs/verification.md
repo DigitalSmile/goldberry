@@ -18,6 +18,158 @@ notes. Keep reusable procedures here.
 
 ## Open verification
 
+### Cross-compilation qualification
+
+2026-12-22, work based on `c94ff7b1`. Apple Silicon, macOS 26.7.3,
+Gradle 9.9.3, JDK 25, GraalVM CE 25.6.5.1+2.1, Apple Clang 21,
+LLD 21.1.8 and a private cache. Used the [pinned candidate](#nightly-ce-manifests)
+and a local Maven repository with the matching snapshot modules.
+[Profiles](../native/cross/e2e/README.md) · [Plan](cross-compilation.md#gradle-build-flow) ·
+[Evidence and promotion](catalog-qualification.md)
+
+**Counter.** Ran the [batch script](../.github/scripts/cross-compile.sh)
+with `E2E_PROFILE=counter-batch`, `HOST_ID=macos-aarch64`,
+`E2E_PROJECT="native/cross/Counter batch"` and
+`TARGET_IDS=linux-x64,linux-aarch64,windows-x64`. Used two Linux sysroots
+and the pinned Microsoft archives. After preparation, one offline
+invocation compiled all three images with one application weave.
+The dry run reused the configuration cache. Checked the separate
+manifests against single-target controls. The two Linux binaries passed
+in diskless QEMU guests with loopback. The Windows binary passed under
+Wine 10 in an x64 guest. TestKit also switched between target sets to
+check for stale manifests.
+
+**Showcase.** Built the [standalone fixture](../native/cross/showcase/README.md)
+from the actual Showcase sources and generated resources. The relocated
+Mac executable passed strict signature verification, Media and Vector
+loading and a keyboard interaction in the native HTML preview. The CPU
+run presented five CPU frames. The GPU run presented five Metal frames
+with new pixels and no CPU fallback on an M1 Pro. JVM negative checks
+rejected the dummy driver and each missing optional library.
+
+On Linux ARM64, X11 could expose a prior frame before the preview
+mounted. Reproduced the failure and added an offscreen regression for
+the repeated frame. The corrected Apple Silicon build passed both smoke
+modes in an ARM64 Linux 6.17 guest under Xvfb. The GPU check used Mesa
+lavapipe, with five Vulkan composites and no CPU fallback. The preview
+uses LiteHTML and works without WebKit or a tray in the guest.
+
+**Cross compiler.** The x64 Linux and Windows Showcase builds exposed a
+direct callback method type mismatch in CE's `HighLevelDirectUpcallStub`.
+Verified the [target linker selection](snapshot/adr/0839-direct-upcalls-use-the-destination-linker.md)
+in the four patched feature initializers. The Windows compiler then
+reported a missing `management_ext` JNI archive. Included the target
+management archives, their symbol manifests and the SDK's PSAPI library.
+
+Both x64 targets then reported the same register width conflict in the
+ThorVG canvas downcall. Reproduced with quick build and `-O1`. Keeping
+the descriptor metadata and initializing the Vector holders at run time
+removed twelve host downcalls. The cross-built x64 Linux image used the equivalent
+separate property exclusions and passed CPU and software Vulkan in an
+Ubuntu 24.04 Xvfb guest. The plugin built and verified the Windows PE.
+The original Counter also built for Windows with the updated plugin.
+Its classifier manifest matched the batch manifest.
+
+The first Windows run under Wine reported a missing VPX decoder downcall.
+The process returned zero, but the required success marker was absent.
+The published Media JAR contained only the Unix prototypes. Regenerated
+the JAR with both widths of C `long` for initialization and decode.
+Compared the resulting 68 downcalls with the prior 66. Only the two
+Windows signatures were added.
+All 18 VPX decoding cases passed against the Mac classifier. A fresh
+Mac control with the rebuilt Media JAR passed both presentation checks.
+The rebuilt Windows executable passed under Wine 10 and Xvfb, including
+the HTML interaction and five CPU frames. The guest emitted a warning
+about the missing 32-bit Wine utility and a `tzmappings` diagnostic.
+The smoke test does not establish Windows time zone behavior.
+
+| Showcase destination | CPU presentation | GPU presentation | Executable SHA-256 |
+|---|---|---|---|
+| macOS ARM64 native control | Passed | Metal | `4386d9544d71dac20451ac42d27a59a1574addc9d25c9a7a42a415473100f86f` |
+| macOS ARM64 object linked with LLD | Passed | Metal | `719585bf480df5016a99a63e26efd8b6862e77a990f7ffa00bea41ec3075d5f7` |
+| Linux ARM64 guest | Passed | Software Vulkan | `35df7350305fa1c719b7f55c5a33b7e73db5426a3f0d15d99ab8925742a90b88` |
+| Linux x64 guest | Passed | Software Vulkan | `41358f3663c4c96c242830972127368151328939b41fa87c1a6b6e92c0c30257` |
+| Windows x64 under Wine | Passed | Open | `8dca1326a145e8d99f9583bea01ada9638bb2b5282accc0f7bf046c9cb247401` |
+
+These checks used an Apple Silicon compiler. The two Linux images and
+the LLD link check used the original Media artifact. The Windows image
+and final native Mac control used the rebuilt JAR. These are separate
+development checks, outside the same-revision catalog evidence set.
+
+**Snapshot prerequisite.** Inspected all 33 jobs and five annotations
+on [Snapshot 51053746578](https://github.com/DigitalSmile/goldberry/actions/runs/51053746578)
+at `c94ff7b1`. The [Windows job](https://github.com/DigitalSmile/goldberry/actions/runs/51053746578/job/157632147616)
+failed to delete temporary Gradle resolution stores in all five
+`crossCompilerUsesTargetExecutableNamesAndClassifiers` cases. The
+Maven job was skipped. Stopping the fixture before JUnit cleanup
+releases the stores. The focused test passed on macOS with an assertion
+that no binary stores remained. Confirm Windows cleanup and snapshot
+publication before testing against the new Media artifact.
+
+**Darwin inputs.** Generated a fresh `crossManifest` for CE 25i6 using
+the four pinned asset entries in `GOLDBERRY_CE_RELEASE`. Verified all 29
+target hashes including `management_ext`. The ABI ZIP digest was
+`5af3d02c95ccc2efe78ba01efd00d41907b947e32d1f34dbddc75995046bfce6`.
+The two earlier pinned ABI exports resolved the same 29 files.
+The ordinary native control lacks the runtime filesystem construction
+required by the cross audit. Rebuilt the Mac object with that setting,
+16 KiB pages and the cross-build FFM initialization settings. The
+analysis, ARM64 code and static JNI checks passed. Linked with the
+[Darwin driver](../native/macos-cross/linux_link.py) and measured JDK
+inputs. The relocated result passed strict signature verification
+and both CPU and Metal interaction checks. This exercised the linker
+with an object from a Mac compiler.
+
+**Catalog.** Tested paired reports and independent supplemental evidence
+with fixture manifests, temporary Ed25519 keys and a loopback registry.
+Verified that staging leaves both tags untouched, rehearsal performs no
+writes and explicit promotion advances the verified stable digest. A
+missing application marker, changed report, incomplete test list or stale
+decision failed. No production key or live registry write was used.
+
+```sh
+./gradlew --offline -Pgoldberry.skipNative=true --max-workers=2 :native:gradle-plugin:check \
+    :native:gradle-plugin:validatePlugins :native:gradle-plugin:jar :native:gradle-plugin:javadoc \
+    :build-logic:test --rerun-tasks --continue
+./gradlew --offline -Pgoldberry.skipNative=true :example:spotlessJavaCheck :example:test \
+    --tests '*ShowcaseSmokeTest' --tests '*NativeLibraryCheckTest' --tests '*ShowcaseStartupTest' \
+    :example:run -Pgoldberry.example.frames=3 -Dgoldberry.backend.videoDriver=dummy \
+    -Dgoldberry.native.library="$PWD/native/libgoldberry/build/native/macos-aarch64/install/lib/libgoldberry.dylib"
+./gradlew --offline -Pgoldberry.skipNative=true :optional:media:foreignMetadata :optional:media:jar
+./gradlew --offline -Pgoldberry.skipNative=true :optional:media:spotlessJavaCheck :optional:media:test \
+    --tests '*MediaForeignMetadataTest' --tests '*MediaDescriptorsTest' --tests '*NativeStructsTest' \
+    --tests '*MetadataGrammarTest' --tests '*NativeLayoutTest' --tests '*LayoutCheckTest' \
+    --tests '*VpxDecoderTest' -Pgoldberry.media.libdir="$media"
+python3 -B -m unittest discover -s .github/scripts -p test_cross_e2e.py
+python3 -B -m unittest discover -s native/macos-cross
+actionlint .github/workflows/cross-e2e.yml .github/workflows/catalog-promotion.yml
+./gradlew --offline -Pgoldberry.skipNative=true :native:gradle-plugin:qualifyCrossCatalog \
+    :native:gradle-plugin:signCrossCatalog :native:gradle-plugin:stageCrossCatalog \
+    :native:gradle-plugin:verifyCrossCatalog :native:gradle-plugin:promoteCrossCatalog --dry-run
+bash -n .github/scripts/cross-compile.sh
+bash -n .github/scripts/cross-tools.sh
+bash -n native/macos-cross/link-object.sh
+bash -n native/windows-cross/build-object.sh
+./gradlew --offline -Pgoldberry.skipNative=true checkMarkdown
+git diff --check
+```
+
+Passed 335 plugin tests with 40 conditional skips, 511 build-logic
+tests, 40 Media tests with the macOS classifier, seven focused
+Showcase tests, three Counter and two standalone
+Showcase tests, 16 workflow tests and 102 Darwin tests. The standalone
+Windows object, PE and portable probe checks passed. The module-path
+Showcase painted three frames. Plugin validation, JAR generation,
+Javadoc, Showcase formatting, actionlint, Bash syntax and the catalog
+task dry run passed.
+
+**Open.** Run all four profiles on the same pushed revision. The
+[previous hosted matrix](#apple-silicon-e2e-allocation) covers the original
+Counter only. Check desktop behavior and physical GPU presentation on
+each destination, collect minimum and current OS coverage and the
+remaining application evidence. Configure the trusted key and required
+environment reviewers before an authorized live rehearsal or promotion.
+
 ### Apple Silicon E2E allocation
 
 2026-12-22, [run 51043138038](https://github.com/DigitalSmile/goldberry/actions/runs/51043138038)
@@ -2795,7 +2947,8 @@ behavior and rendering tests and Showcase examples.
 
 | Lane | Workflow | Checks |
 |---|---|---|
-| Cross-compilation E2E | [Manual Counter comparisons](../.github/workflows/cross-e2e.yml) | Cross-build each selected direction, transfer verified outputs and compare with native controls on the destinations. [Evidence](#linux-arm64-host-and-end-to-end-ci) |
+| Cross-compilation E2E | [Counter and Showcase](../.github/workflows/cross-e2e.yml) | Compare isolated and batch Counter builds or exercise CPU and GPU Showcase profiles against native controls. [Evidence](#cross-compilation-qualification) |
+| Signed catalog | [Manual rehearsal and promotion](../.github/workflows/catalog-promotion.yml) | Verify a staged digest anonymously. Recheck history and signatures before an explicitly authorized stable update. [Procedure](catalog-qualification.md) |
 | Toolchain candidates | [Nightly toolchain manifests](../.github/workflows/toolchains.yml) | Discover CE 25+ releases, measure changed release and target pairs, check the complete catalog and verify an anonymous GHCR pull before updating the nightly tag |
 | Java-only | [Linux](../.github/workflows/linux.yml) | Build, licences and Markdown, then woven tests and aggregate coverage |
 | Per-platform | [Linux](../.github/workflows/linux.yml), [macOS](../.github/workflows/macos.yml), [Windows](../.github/workflows/windows.yml) | Native build and verification, ABI probes, widget and raster tests. Linux verifies Wayland through Weston and GPU on lavapipe. macOS runs Metal GPU and DMG tests. Windows runs the live tray suite and builds an MSI with WiX. |

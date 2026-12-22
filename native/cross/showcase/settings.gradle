@@ -1,0 +1,19 @@
+rootProject.name = 'showcase'
+
+dependencyResolutionManagement {
+    versionCatalogs {
+        libs { from(files('../../../gradle/libs.versions.toml')) }
+    }
+    repositories {
+        exclusiveContent {
+            forRepository {
+                maven {
+                    url = uri(providers.gradleProperty('goldberry.repository')
+                            .orElse('https://central.sonatype.com/repository/maven-snapshots/').get())
+                }
+            }
+            filter { includeGroup('dev.goldberry') }
+        }
+        mavenCentral()
+    }
+}

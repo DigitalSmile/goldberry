@@ -37,10 +37,10 @@ final class SignCatalog {
         System.out.print(ArchiveFiles.checksum(output));
     }
 
-    private static Path path(String name) throws IOException {
+    static Path path(String name) throws IOException {
         var value = System.getenv(name);
         if (value == null || value.isBlank()) {
-            throw new IOException("Set " + name + " to the signing input path.");
+            throw new IOException("Set " + name + " to the catalog input or output path.");
         }
         return Path.of(value);
     }
@@ -125,7 +125,7 @@ final class SignCatalog {
         return reports;
     }
 
-    private static byte[] read(Path path, int limit) throws IOException {
+    static byte[] read(Path path, int limit) throws IOException {
         if (!Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)) {
             throw new IOException("Expected a regular signing input file " + path);
         }

@@ -1,0 +1,65 @@
+name: Verify or promote a signed toolchain catalog
+
+on:
+  workflow_dispatch:
+    inputs:
+      digest:
+        description: SHA-256 of the staged, offline-signed ZIP
+        type: string
+        required: true
+      operation:
+        description: Promote only after reviewing this digest and its routes
+        type: choice
+        options: [rehearse, promote]
+        default: rehearse
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  GOLDBERRY_CATALOG_SHA256: ${{ inputs.digest }}
+
+jobs:
+  rehearse:
+    if: github.repository == 'DigitalSmile/goldberry' && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/verify-catalog
+        with:
+          public-key: ${{ vars.GOLDBERRY_CATALOG_PUBLIC_KEY_BASE64 }}
+
+  promote:
+    needs: rehearse
+    if: inputs.operation == 'promote' && github.repository == 'DigitalSmile/goldberry' && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch
+    environment: toolchain-stable
+    concurrency:
+      group: goldberry-toolchain-stable
+      cancel-in-progress: false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      # Recheck the exact signed ZIP and current stable history after approval.
+      - uses: ./.github/actions/verify-catalog
+        with:
+          public-key: ${{ vars.GOLDBERRY_CATALOG_PUBLIC_KEY_BASE64 }}
+      - name: Promote the verified digest
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GOLDBERRY_CATALOG_PUBLIC_KEY: ${{ runner.temp }}/catalog-public.der
+        run: |
+          set -euo pipefail
+          zip=native/gradle-plugin/build/toolchains/signed/goldberry-toolchains.zip
+          [[ "$GOLDBERRY_CATALOG_SHA256" =~ ^[a-f0-9]{64}$ ]]
+          echo "$GOLDBERRY_CATALOG_SHA256  $zip" | sha256sum --check --strict -
+          ./gradlew --no-daemon -Pgoldberry.skipNative=true :native:gradle-plugin:promoteCrossCatalog

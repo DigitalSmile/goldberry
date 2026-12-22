@@ -21,11 +21,23 @@ previous approval only when its evidence still matches the exact host
 and target manifests. Require an explicit withdrawal to remove a route
 or take away an approved local link.
 
+For new foreign routes, collect matching native and cross-built
+comparisons for Counter and Showcase. Bind the exact JSON files to
+reviewed coverage of the remaining checks on minimum and current OS
+versions. Validate every requested direction before making the evidence
+directory available to the signer. A single runner image cannot establish
+the supported OS range.
+
 Give one publisher the signed ZIP, an independently trusted public key
 and registry write access. Verify the previous decision, the new test
 coverage and the anonymous download by digest before moving `stable`.
 Check that the tag has stayed put during the upload. Serialize publishers
 because a second writer can still race the final tag update.
+
+Allow the publisher to stage a signed ZIP by digest. Rehearse its
+verification with anonymous reads. Require an explicit promotion on
+the default branch, a protected environment and a fresh history check
+before updating the stable tag. CI never receives the signing key.
 
 Let a project opt in by supplying its trusted public key without a ZIP
 pin. Resolve the registry tag once per refresh and share the verified

@@ -1,55 +1,52 @@
-name: Cross-compile one Counter
-description: Prepare one target, compile it and transfer just its checked handoff
+name: Cross-compile the selected application
+description: Prepare one or more destinations and transfer each checked executable separately
 inputs:
   target:
-    description: Destination classifier
+    description: Comma-separated destination classifiers for a single Gradle build
     required: true
 runs:
   using: composite
   steps:
-    - name: Install the selected target toolchain
+    - name: Install the selected target toolchains
       shell: bash
       env:
-        TARGET_ID: ${{ inputs.target }}
-      run: bash .github/scripts/cross-tools.sh
+        TARGET_IDS: ${{ inputs.target }}
+      run: |
+        IFS=',' read -r -a targets <<< "$TARGET_IDS"
+        for target in "${targets[@]}"; do
+          TARGET_ID="$target" bash .github/scripts/cross-tools.sh
+        done
     - name: Compile with the checkout's plugin
       id: compile
       shell: bash
       env:
-        TARGET_ID: ${{ inputs.target }}
-      run: |
-        if [[ "$RUNNER_OS" == Windows ]]; then
-          export PATH="$(cygpath -S):$PATH"
-        fi
-        tools="build/tools/$TARGET_ID"
-        options=()
-        case "$TARGET_ID" in
-          windows-x64) options=("-Pgoldberry.windowsCrt=$tools/crt.vsix" "-Pgoldberry.windowsSdk=$tools/sdk.nupkg") ;;
-          linux-x64|linux-aarch64)
-            if [[ "$RUNNER_OS" != Linux ]]; then
-              if [[ "$TARGET_ID" == linux-x64 ]]; then
-                options=("-Pgoldberry.linuxX64Sysroot=$tools/sysroot")
-              else
-                options=("-Pgoldberry.linuxArm64Sysroot=$tools/sysroot")
-              fi
-            fi ;;
-        esac
-        ./gradlew -p native/cross/e2e --no-daemon --max-workers=1 --configuration-cache \
-          goldberryCrossCompile e2eInputs "-Pgoldberry.targets=$TARGET_ID" \
-          "-Pgoldberry.crossCatalogSha256=$CATALOG_SHA256" "${options[@]}"
-        python .github/scripts/cross_e2e.py stage "$HOST_ID" "$TARGET_ID"
-    - uses: actions/upload-artifact@v7.0.2
+        TARGET_IDS: ${{ inputs.target }}
+      run: bash .github/scripts/cross-compile.sh
+    # A failed sibling must not discard a valid distribution built with --continue.
+    - uses: ./.github/actions/cross-handoff
+      if: ${{ !cancelled() && contains(inputs.target, 'linux-x64') }}
       with:
-        name: counter-${{ env.HOST_ID }}-to-${{ inputs.target }}
-        path: native/cross/e2e/build/handoff/${{ inputs.target }}/
-        if-no-files-found: error
-        retention-days: 3
+        target: linux-x64
+    - uses: ./.github/actions/cross-handoff
+      if: ${{ !cancelled() && contains(inputs.target, 'linux-aarch64') }}
+      with:
+        target: linux-aarch64
+    - uses: ./.github/actions/cross-handoff
+      if: ${{ !cancelled() && contains(inputs.target, 'windows-x64') }}
+      with:
+        target: windows-x64
+    - uses: ./.github/actions/cross-handoff
+      if: ${{ !cancelled() && contains(inputs.target, 'macos-aarch64') }}
+      with:
+        target: macos-aarch64
     - uses: actions/upload-artifact@v7.0.2
       if: ${{ failure() && steps.compile.outcome == 'failure' }}
       with:
-        name: logs-${{ env.HOST_ID }}-to-${{ inputs.target }}
+        name: logs-${{ env.E2E_APP }}-${{ env.HOST_ID }}-to-${{ inputs.target }}
         path: |
-          native/cross/e2e/build/goldberry/logs/*/${{ inputs.target }}/
-          native/cross/e2e/build/tmp/goldberryCrossNativeImage*/${{ inputs.target }}/*.log
+          ${{ env.E2E_PROJECT }}/build/goldberry/logs/
+          ${{ env.E2E_PROJECT }}/build/tmp/goldberryCrossNativeImage*/*/*.log
+          ${{ env.E2E_PROJECT }}/build/native/goldberryCrossNativeImage*/svm_err_*.log
+          ${{ env.E2E_PROJECT }}/build/configuration-replay.log
         if-no-files-found: ignore
         retention-days: 3

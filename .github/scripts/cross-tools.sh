@@ -9,7 +9,7 @@ case "$TARGET_ID" in
     *) echo "Unexpected target $TARGET_ID" >&2; exit 1 ;;
 esac
 
-tools="native/cross/e2e/build/tools/$TARGET_ID"
+tools="${E2E_PROJECT:-native/cross/e2e}/build/tools/$TARGET_ID"
 mkdir -p "$tools"
 case "$HOST_ID" in
     linux-*)

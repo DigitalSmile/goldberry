@@ -5,15 +5,20 @@ capabilities and [Verification](verification.md) for outstanding checks.
 
 ## Downstream gaps
 
-- **Cross-compilation E2E.** Confirm the new `macos-26` default on the
-  next [manual run](../native/cross/e2e/README.md). The [complete matrix](verification.md#apple-silicon-e2e-allocation)
-  passed on `macos-15`.
+- **Cross-compilation E2E.** Confirm Windows fixture cleanup and publication
+  of the Media JAR with both VPX argument widths. Run the [four profiles](../native/cross/e2e/README.md)
+  with both selectors set to `all` on the same revision and digest.
+  Verify the `macos-26` default and inspect each destination report.
+  Record physical GPU results separately from software Vulkan.
+  [Local checks](verification.md#cross-compilation-qualification)
 - **Cross-compilation.** Confirm the new hosted Mac measurement includes
   `lib/libnet.dylib`, then verify [a fully cached run](verification.md#nightly-ce-manifests)
   leaves both registry tags unchanged. Qualify each foreign direction
   against a native control. Collect complete reports on real runners,
   distribute the production public key independently and rehearse live
   promotion and recovery with one [publisher](cross-compilation.md#moving-catalog).
+  Provision reviewers for `toolchain-stable` and rehearse a reviewed
+  [signed digest](catalog-qualification.md#rehearse-and-promote) before promotion.
   [Local checks](verification.md#signed-catalog-updates)
 - **Windows x64 host.** Build the three [Unix targets](cross-compilation.md#windows-x64-host)
   from Windows CE 25i6 in a single Gradle run.
@@ -23,7 +28,8 @@ capabilities and [Verification](verification.md) for outstanding checks.
 - **Windows x64 target.** Qualify [each linker](verification.md#windows-link-without-docker)
   on clean Windows x64 systems. Compare the [Linux-built](verification.md#gradle-windows-and-macos-cross-builds)
   and [Mac-built](verification.md#apple-silicon-to-windows-x64) Gradle Counters
-  with a native build.
+  with a native build. Check the system time zone against a native
+  Showcase control after the [Wine mapping diagnostic](verification.md#cross-compilation-qualification).
   Record binary hashes, OS and runtime versions, DLL loading,
   the Windows random source, foreign call state and visible button behavior.
   [Plan](cross-compilation.md#windows-x64)
@@ -145,6 +151,10 @@ integration is on hold.
 
 ## Answered
 
+- **Qualification tooling.** Added per-target dependency comparisons,
+  cache replay, Showcase desktop and GPU checks, offline evidence assembly
+  and guarded catalog staging and promotion.
+  [Verification](verification.md#cross-compilation-qualification)
 - **Fourth hosted E2E run.** Recovered the cancelled Mac job and
   reused all nine builds from Linux and Windows. Verified
   all twelve routes and four controls, including all Windows-built

@@ -1,0 +1,71 @@
+import java.nio.file.Files
+import java.security.DigestInputStream
+import java.security.MessageDigest
+
+import dev.goldberry.gradle.GoldberryPluginVersion
+import dev.goldberry.gradle.application.GoldberryApplicationPlugin
+import dev.goldberry.gradle.application.HostTarget
+
+// Replacing a snapshot JAR in place must invalidate the standalone configuration cache.
+buildscript {
+    def versions = new Properties()
+    file('../../../gradle.properties').withInputStream { versions.load(it) }
+    def pluginJar = layout.projectDirectory.file(
+            "../../gradle-plugin/build/libs/gradle-plugin-${versions.goldberryVersion}-SNAPSHOT.jar")
+    def bytes = providers.fileContents(pluginJar).asBytes.get()
+    logger.lifecycle("${project.name} plugin SHA-256: ${MessageDigest.getInstance('SHA-256').digest(bytes).encodeHex()}")
+    dependencies {
+        classpath files(pluginJar)
+    }
+}
+
+apply plugin: 'application'
+apply plugin: GoldberryApplicationPlugin
+
+goldberry {
+    nativeImageArgs = ['-Ob', '-J-Xmx5g', '--parallelism=3']
+}
+
+// Resolve the same target IDs the plugin uses for native images and opt-in classifiers.
+def selected = providers.gradleProperty('goldberry.targets')
+        .map { it.split(',', -1).toList() }
+        .orElse(goldberry.targets)
+        .map { HostTarget.parseTargets(it) }.get()
+ext.fixtureTargets = selected.collect { it.classifier() }
+ext.fixtureVersion = GoldberryPluginVersion.current()
+ext.fixtureHost = HostTarget.platform(System.getProperty('os.name'), System.getProperty('os.arch'))
+
+// A multi-target build must compare each binary against a single-target native control.
+// Use the compiler's own classifier selection instead of guessing from Maven filenames.
+tasks.register('e2eInputs') {
+    def shared = files(configurations.runtimeClasspath, configurations.goldberryWeaver)
+    def classifiers = selected.collectEntries { platform ->
+        def taskName = "goldberryCrossNativeImage${platform.taskSuffix()}"
+        [(platform.classifier()): tasks.named(taskName).get().nativeClassifiers]
+    }
+    def directory = layout.buildDirectory.dir('e2e-inputs')
+    def legacy = layout.buildDirectory.file('e2e-inputs.sha256')
+    def unselected = HostTarget.values().collect { it.classifier() } - classifiers.keySet().toList()
+    inputs.files(shared)
+    classifiers.each { id, jars -> inputs.files(jars).withPropertyName(id) }
+    outputs.dir(directory)
+    outputs.file(legacy)
+    doLast {
+        // A previous selection in the same checkout must not supply a stale handoff.
+        if (classifiers.size() != 1) Files.deleteIfExists(legacy.get().asFile.toPath())
+        unselected.each { id -> Files.deleteIfExists(directory.get().file("${id}.sha256").asFile.toPath()) }
+        def row = { File jar ->
+            def sha = MessageDigest.getInstance('SHA-256')
+            jar.withInputStream { stream ->
+                new DigestInputStream(stream, sha).transferTo(OutputStream.nullOutputStream())
+            }
+            "${sha.digest().encodeHex()}  ${jar.name}"
+        }
+        def common = shared.files.collect(row)
+        classifiers.each { id, jars ->
+            def contents = (common + jars.files.collect(row)).sort().join('\n') + '\n'
+            directory.get().file("${id}.sha256").asFile.setText(contents, 'UTF-8')
+            if (classifiers.size() == 1) legacy.get().asFile.setText(contents, 'UTF-8')
+        }
+    }
+}

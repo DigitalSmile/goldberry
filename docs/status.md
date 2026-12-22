@@ -21,8 +21,11 @@ decisions.
 - **Cross-compilation E2E.** All twelve foreign routes and four native
   controls [passed in one hosted run](verification.md#apple-silicon-e2e-allocation)
   after GitHub allocated the shared Apple Silicon runner. The
-  [manual workflow](../native/cross/e2e/README.md) now offers two
-  Apple Silicon images with the same coverage.
+  [manual workflow](../native/cross/e2e/README.md) now also exercises
+  three-target offline builds and the real Showcase. The [desktop checks](verification.md#cross-compilation-qualification)
+  passed on Apple Silicon with CPU presentation and Metal, and in Linux
+  x64 and ARM64 guests with CPU presentation and software Vulkan.
+  Windows CPU presentation passed under Wine with the updated Media JAR.
 - **Windows x64 host.** The Gradle plugin selects Linux x64, Linux ARM64
   and macOS ARM64 individually or together. All three Windows-built
   Counters [passed on hosted destinations](verification.md#apple-silicon-e2e-allocation)
@@ -52,6 +55,9 @@ decisions.
   bind individual build directions to reviewed evidence. The
   [stable catalog rehearsal](verification.md#signed-catalog-updates)
   covered report selection, promotion, automatic refresh and recovery.
+  [Qualification](catalog-qualification.md) joins the Counter, Showcase
+  and supplemental reports before offline signing. The protected workflow
+  rehearses and promotes an already signed digest.
   Production key distribution, live qualification jobs and the first
   signed publication remain open.
 - **Linux cross-compilation.** The plugin selects the target JDK, FFM ABI,

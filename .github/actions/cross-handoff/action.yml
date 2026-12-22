@@ -1,0 +1,15 @@
+name: Transfer one distribution
+description: Keep each application, origin and target independently downloadable
+inputs:
+  target:
+    description: One destination classifier
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/upload-artifact@v7.0.2
+      with:
+        name: ${{ env.E2E_APP }}-${{ env.HOST_ID }}-to-${{ inputs.target }}
+        path: ${{ env.E2E_PROJECT }}/build/handoff/${{ inputs.target }}/
+        if-no-files-found: error
+        retention-days: 3

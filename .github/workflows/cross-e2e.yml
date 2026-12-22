@@ -3,6 +3,12 @@ name: Cross-compilation E2E
 on:
   workflow_dispatch:
     inputs:
+      profile:
+        description: Application and acceptance checks (counter-batch requires target all)
+        type: choice
+        options: [counter, counter-batch, showcase-cpu, showcase-gpu]
+        default: counter
+        required: true
       host:
         description: Machine running Native Image
         type: choice
@@ -35,6 +41,7 @@ defaults:
     shell: bash
 
 env:
+  E2E_PROFILE: ${{ inputs.profile }}
   CATALOG_SHA256: ${{ inputs.catalog }}
   MACOSX_DEPLOYMENT_TARGET: '14.0'
 
@@ -43,6 +50,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
+      project: ${{ steps.routes.outputs.project }}
+      application: ${{ steps.routes.outputs.application }}
       builds: ${{ steps.routes.outputs.builds }}
       mac: ${{ steps.routes.outputs.mac }}
       checks: ${{ steps.routes.outputs.checks }}
@@ -65,12 +74,14 @@ jobs:
     if: needs.plan.outputs.builds != ''
     name: Build ${{ matrix.host }} → ${{ matrix.target }}
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 60
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.builds) }}
     env:
       HOST_ID: ${{ matrix.host }}
+      E2E_PROJECT: ${{ needs.plan.outputs.project }}
+      E2E_APP: ${{ needs.plan.outputs.application }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -99,8 +110,10 @@ jobs:
     if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.mac != '' }}
     name: Apple Silicon (${{ inputs.macos_runner }})
     runs-on: ${{ fromJSON(needs.plan.outputs.mac).runner }}
-    timeout-minutes: 120
+    timeout-minutes: 180
     env:
+      E2E_PROJECT: ${{ needs.plan.outputs.project }}
+      E2E_APP: ${{ needs.plan.outputs.application }}
       HOST_ID: macos-aarch64
       HOST_IDS: ${{ fromJSON(needs.plan.outputs.mac).hosts }}
       TARGET_IDS: ${{ join(fromJSON(needs.plan.outputs.mac).targets, ',') }}
@@ -123,18 +136,23 @@ jobs:
           brew install llvm lld zstd
           echo "$(brew --prefix llvm)/bin" >> "$GITHUB_PATH"
           echo "$(brew --prefix lld)/bin" >> "$GITHUB_PATH"
+      - name: Build all three targets in one Gradle invocation
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' && inputs.profile == 'counter-batch' }}
+        uses: ./.github/actions/cross-target
+        with:
+          target: ${{ env.TARGET_IDS }}
       - name: Build Linux x64
-        if: ${{ !cancelled() && steps.tools.outcome == 'success' && contains(env.TARGET_IDS, 'linux-x64') }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' && inputs.profile != 'counter-batch' && contains(env.TARGET_IDS, 'linux-x64') }}
         uses: ./.github/actions/cross-target
         with:
           target: linux-x64
       - name: Build Linux ARM64
-        if: ${{ !cancelled() && steps.tools.outcome == 'success' && contains(env.TARGET_IDS, 'linux-aarch64') }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' && inputs.profile != 'counter-batch' && contains(env.TARGET_IDS, 'linux-aarch64') }}
         uses: ./.github/actions/cross-target
         with:
           target: linux-aarch64
       - name: Build Windows x64
-        if: ${{ !cancelled() && steps.tools.outcome == 'success' && contains(env.TARGET_IDS, 'windows-x64') }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' && inputs.profile != 'counter-batch' && contains(env.TARGET_IDS, 'windows-x64') }}
         uses: ./.github/actions/cross-target
         with:
           target: windows-x64
@@ -148,6 +166,8 @@ jobs:
     timeout-minutes: 45
     env:
       MAC_JOB_RESULT: ${{ needs.mac.result }}
+      E2E_PROJECT: ${{ needs.plan.outputs.project }}
+      E2E_APP: ${{ needs.plan.outputs.application }}
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.checks) }}

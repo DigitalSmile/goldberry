@@ -61,7 +61,10 @@ establish expected behavior. All twelve **Hosted** routes passed in
 the [fourth matrix run](verification.md#apple-silicon-e2e-allocation).
 The [manual E2E workflow](../.github/workflows/cross-e2e.yml)
 keeps both steps on the selected host and runs the resulting application
-on the target alongside a native control.
+on the target alongside a native control. This matrix records the
+independent Counter profile. The [batch and Showcase profiles](verification.md#cross-compilation-qualification)
+have separate acceptance checks. A Counter pass cannot establish desktop
+or GPU behavior.
 [Packaging a JVM distribution](verification.md#single-host-build-matrix)
 already worked for all four targets from Linux x64. A JVM ZIP can carry
 a target library without compiling a native executable. A configured
@@ -229,6 +232,11 @@ This path keeps the digest explicit until signed qualification is in place.
 
 ### Sign a reviewed catalog
 
+For a foreign route, [assemble the reviewed reports](catalog-qualification.md#collect-evidence)
+before signing. The offline `qualifyCrossCatalog` task matches the
+two applications, native controls and supplemental checks with the
+candidate and tested commit. Preserve its output for review.
+
 The offline producer takes the complete schema 2 candidate at
 `native/gradle-plugin/build/toolchains/goldberry-toolchains.zip` and
 writes a separate schema 3 ZIP under `signed/` in the same directory.
@@ -273,6 +281,11 @@ Gradle user home and signer. [ADR-0829](snapshot/adr/0829-signed-catalogs-qualif
 · [Verification](verification.md#signed-catalogs-and-linux-control)
 
 ### Moving catalog
+
+Use the [staging and promotion procedure](catalog-qualification.md#rehearse-and-promote)
+to rehearse a signed digest anonymously and verify it again in the
+protected publishing job. [Local checks](verification.md#cross-compilation-qualification)
+cover staging, readback and promotion on a loopback registry.
 
 The publisher and [plugin](snapshot/goldberry-gradle-plugin.md#follow-signed-catalog-updates)
 support `ghcr.io/digitalsmile/goldberry-toolchains:stable`. Production
@@ -376,7 +389,12 @@ archive paths and run the following on Linux x64.
 
 The current tasks share preparation and weaving. Gradle schedules
 separate metadata, compiler and distribution tasks for each selected
-target. The remaining design below includes automatic compiler selection
+target. To exercise this graph on every host, dispatch
+[`counter-batch`](../native/cross/e2e/README.md) with both selectors
+set to `all`. Compare the three per-target input manifests from each
+builder with their single-target controls. The private builder selects
+the [destination linker for direct upcalls](snapshot/adr/0839-direct-upcalls-use-the-destination-linker.md)
+alongside the entry point ABI. The remaining design includes automatic compiler selection
 and support for application-native dependencies on foreign targets.
 
 1. **Resolve one snapshot at task execution.** Check for updates at most
@@ -753,16 +771,16 @@ object digests before selecting one of the two link routes.
 The prototype performed the [Linux link](../native/macos-cross/README.md#link-on-linux)
 in the extracted development kit with the same CE archive.
 
-The [link driver](../native/macos-cross/linux_link.py) reads nine static
-archives from the measured Mac JDK. Six supply Java runtime libraries
-(`java`, `nio`, `net`, `extnet`, `zip`, `prefs`). Three supply Native Image
+The [link driver](../native/macos-cross/linux_link.py) reads ten static
+archives from the measured Mac JDK. Seven supply Java runtime libraries
+(`java`, `nio`, `net`, `extnet`, `zip`, `prefs`, `management_ext`). Three supply Native Image
 support (`jvm`, `libchelper`, `darwin`). The system libraries themselves
 are provided by macOS when the app runs.
 
 For each external symbol the linker needs the name of its provider.
-The driver reads the two-level Mach-O symbol tables of six clients in
+The driver reads the two-level Mach-O symbol tables of seven clients in
 that JDK, without executing them. They are `native-image`, `libnio`,
-`libnet`, `libjava`, `libjvm` and `libnative-image-agent`. An undefined symbol's
+`libnet`, `libjava`, `libjvm`, `libmanagement_ext` and `libnative-image-agent`. An undefined symbol's
 library ordinal identifies a dependency in that client's load commands.
 The driver excludes weak and unattributed imports, rejects conflicting
 providers and checks networking imports against the target's `libnet.dylib`.
@@ -796,7 +814,7 @@ pass. Each process gets fresh working, home and temporary directories.
 
 Copy the [object kit](../native/macos-cross/README.md#link-and-test-on-apple-silicon)
 in `darwin-object/` to a Mac with the matching installed CE JDK and
-Xcode Command Line Tools. Apple Clang resolves the nine archives
+Xcode Command Line Tools. Apple Clang resolves the ten archives
 against the Mac's own SDK. Run the following on the Mac.
 
 ```sh
@@ -985,7 +1003,7 @@ runs outside Gradle. It applies the same checks during a real build.
 | Different Java classes or replaced methods | Check both branches of the covered methods, compiled substitutions and emitted instructions locally. Report other class differences for review. |
 | New LLVM release | Probe the Darwin driver options. Reject missing features, unresolved imports, incorrect layout or a broken signature. Verify on macOS. |
 
-The exporter records 26 Mac JDK inputs in `TARGET.sha256` and the C
+The exporter records 29 Mac CE 25i6 inputs in `TARGET.sha256` and the C
 fingerprints in `QUERIES.sha256`. It keeps the generated C private.
 The original 25i6 export lacks both. Its compatibility path recognizes
 the original measurements and requires the original Mac archive.

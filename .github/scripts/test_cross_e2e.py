@@ -4,6 +4,7 @@ from itertools import product
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -14,6 +15,24 @@ import cross_e2e as ci
 
 
 class MatrixTest(unittest.TestCase):
+    def test_batch_groups_each_hosts_three_targets_and_preserves_every_control(self):
+        for host in ("all", *ci.RUNNERS):
+            with self.subTest(host=host):
+                plan = ci.matrix(host, "all", batch=True)
+                isolated = ci.matrix(host, "all")
+                self.assertEqual(isolated["checks"], plan["checks"])
+                self.assertEqual(isolated["mac"], plan["mac"])
+                groups = plan.get("builds", {}).get("include", [])
+                self.assertEqual(len(groups), len({job["host"] for job in groups}))
+                self.assertCountEqual(
+                    [(job["host"], job["target"]) for job in isolated.get("builds", {}).get("include", [])],
+                    [(job["host"], target) for job in groups for target in job["target"].split(",")])
+                for job in groups:
+                    self.assertEqual(ci.RUNNERS[job["host"]], job["runner"])
+                    self.assertEqual(3, len(job["target"].split(",")))
+                with self.assertRaisesRegex(ValueError, "target all"):
+                    ci.matrix(host, "windows-x64", batch=True)
+
     def test_one_mac_job_handles_both_directions_of_the_full_matrix(self):
         plan = ci.matrix("all", "all")
         self.assertEqual(9, len(plan["builds"]["include"]))
@@ -84,6 +103,56 @@ class MatrixTest(unittest.TestCase):
         self.assertEqual({"builds", "mac"}, set(ci.matrix("linux-x64", "macos-aarch64")))
 
 
+@unittest.skipUnless(shutil.which("bash") and os.name == "posix", "Hosted Bash command checks")
+class BatchCommandTest(unittest.TestCase):
+    def test_offline_compilation_and_cache_replay_use_the_same_three_targets(self):
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            project = "Counter batch"
+            (root / project / "build").mkdir(parents=True)
+            wrapper = root / "gradlew"
+            wrapper.write_text("""#!/bin/bash
+printf '%s|' "$@" >> calls
+echo >> calls
+echo "Configuration cache entry reused."
+""")
+            wrapper.chmod(0o755)
+            stage = root / "python"
+            stage.write_text('#!/bin/bash\necho "$@" >> stages\n')
+            stage.chmod(0o755)
+            targets = "linux-x64,linux-aarch64,windows-x64"
+            env = dict(os.environ, PATH=f"{root}:{os.environ['PATH']}", RUNNER_OS="macOS",
+                       HOST_ID="macos-aarch64", TARGET_IDS=targets, E2E_PROFILE="counter-batch",
+                       E2E_PROJECT=project, CATALOG_SHA256="d" * 64)
+            command = ["bash", Path(ci.__file__).with_name("cross-compile.sh")]
+            subprocess.run(command, cwd=root, env=env, capture_output=True, check=True, timeout=30)
+            prepare, compile_args, replay = (root / "calls").read_text().splitlines()
+            self.assertIn("goldberryCrossPrepare|e2eInputs|", prepare)
+            self.assertNotIn("--offline", prepare)
+            self.assertIn(f"-p|{project}|", compile_args)
+            self.assertIn(f"-Pgoldberry.targets={targets}|", compile_args)
+            self.assertIn("--offline|--continue|goldberryCrossCompile|e2eInputs|", compile_args)
+            self.assertEqual(compile_args + "--dry-run|", replay)
+            self.assertEqual([f".github/scripts/cross_e2e.py stage macos-aarch64 {t}" for t in targets.split(",")],
+                             (root / "stages").read_text().splitlines())
+
+    def test_failed_compile_preserves_only_the_nested_stack_trace(self):
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            wrapper = root / "gradlew"
+            wrapper.write_text("#!/bin/bash\nexit 17\n")
+            wrapper.chmod(0o755)
+            report = root / "showcase/build/native/goldberryCrossNativeImageLinuxX64/svm_err_test.md"
+            report.parent.mkdir(parents=True)
+            report.write_text("compiler arguments\n## Stack Trace\n```java\ncause 0: failed\n```\n## Setup\nenvironment\n")
+            env = dict(os.environ, RUNNER_OS="macOS", HOST_ID="macos-aarch64", TARGET_IDS="linux-x64",
+                       E2E_PROFILE="showcase-cpu", E2E_PROJECT="showcase", CATALOG_SHA256="d" * 64)
+            command = ["bash", Path(ci.__file__).with_name("cross-compile.sh")]
+            failure = subprocess.run(command, cwd=root, env=env, capture_output=True, timeout=30)
+            self.assertEqual(17, failure.returncode)
+            self.assertEqual("```java\ncause 0: failed\n```\n", report.with_suffix(".log").read_text())
+
+
 class StagingTest(unittest.TestCase):
     def test_shared_runner_preserves_each_destinations_executable_and_dependencies(self):
         with TemporaryDirectory() as temp:
@@ -93,12 +162,15 @@ class StagingTest(unittest.TestCase):
             for target in targets:
                 source = build / "goldberry/cross" / target
                 (source / "distribution").mkdir(parents=True)
-                image = source / "distribution" / ci.executable(target)
+                image = source / "distribution" / ci.COUNTER.executable(target)
                 image.write_bytes(target.encode())
                 (source / "result.json").write_text(json.dumps(dict(
                     host=host, target=target, release="graal-25.6.5.1", link="local", status="linked",
                     executable=image.name, executableSha256=ci.digest(image), catalogSha256="pin")))
-                (build / ci.INPUTS).write_text(f"inputs for {target}")
+                (build / "e2e-inputs").mkdir(exist_ok=True)
+                (build / "e2e-inputs" / f"{target}.sha256").write_text(f"inputs for {target}")
+            (build / ci.INPUTS).write_text("stale single-target manifest")
+            for target in targets:
                 ci.stage(build, host, target, "pin", "revision")
             for target in targets:
                 handoff = build / "handoff" / target
@@ -118,6 +190,8 @@ class HandoffTest(unittest.TestCase):
         self.addCleanup(work.cleanup)
         self.build = Path(work.name)
         (self.build / ci.INPUTS).write_text("same dependencies")
+        (self.build / "e2e-inputs").mkdir()
+        (self.build / "e2e-inputs" / f"{self.target}.sha256").write_text("same dependencies")
         source = self.build / "goldberry/cross" / self.target
         source.mkdir(parents=True)
         (source / "distribution").mkdir()
@@ -134,6 +208,32 @@ class HandoffTest(unittest.TestCase):
         self.control = self.build / "native/nativeDistribution" / self.target / "counter.exe"
         self.control.parent.mkdir(parents=True)
         self.control.write_bytes(b"native")
+
+    @patch("builtins.print")
+    @patch("cross_e2e.subprocess.run")
+    def test_showcase_requires_the_selected_backend_for_both_control_and_foreign_image(self, run, _print):
+        fixture = ci.PROFILES["showcase-gpu"]
+        control = self.control.with_name("showcase.exe")
+        self.control.rename(control)
+        folder = self.folder.with_name(self.folder.name.replace("counter-", "showcase-"))
+        self.folder.rename(folder)
+        result = folder / "result.json"
+        result.write_text(json.dumps(json.loads(result.read_bytes()) | {"executable": "showcase.exe"}))
+        (folder / "distribution/counter.exe").rename(folder / "distribution/showcase.exe")
+        gpu = subprocess.CompletedProcess([], 0, b"Goldberry Showcase passed: windows-x64 gpu\n")
+        cpu = subprocess.CompletedProcess([], 0, b"Goldberry Showcase passed: windows-x64 cpu\n")
+        run.side_effect = [gpu, cpu, gpu, gpu]
+        with patch.dict(os.environ, {}, clear=True):
+            with self.assertRaisesRegex(SystemExit, "Missing Showcase success marker"):
+                ci.verify(self.build, [self.host], self.target, self.pin, self.revision, fixture)
+            ci.verify(self.build, [self.host], self.target, self.pin, self.revision, fixture)
+        for call in run.call_args_list:
+            command = call.args[0]
+            self.assertEqual("showcase.exe", command[0].name)
+            self.assertEqual(["--smoke", self.target, "gpu"], command[1:])
+        report = json.loads((self.build / f"reports/e2e/{self.host}-to-{self.target}.json").read_bytes())
+        self.assertEqual(("showcase", "gpu", "passed"),
+                         (report["application"], report["presentation"], report["result"]))
 
     def test_rejects_misrouted_or_altered_executables(self):
         self.assertFalse((self.folder / "inputs.json").exists())
