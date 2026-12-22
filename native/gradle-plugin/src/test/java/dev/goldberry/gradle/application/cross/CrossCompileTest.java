@@ -17,8 +17,11 @@ import java.util.jar.JarOutputStream;
 import java.util.jar.Manifest;
 
 import org.gradle.api.GradleException;
+import org.gradle.api.Project;
 import org.gradle.testfixtures.ProjectBuilder;
+import org.gradle.testfixtures.internal.ProjectBuilderImpl;
 import org.gradle.testkit.runner.GradleRunner;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.condition.EnabledOnOs;
@@ -37,6 +40,27 @@ import dev.goldberry.gradle.weave.GoldberryWeaveExtension;
 
 class CrossCompileTest {
     @TempDir Path root;
+    private Project fixture;
+
+    private Project newProject() {
+        fixture = ProjectBuilder.builder().withProjectDir(root.toFile()).build();
+        return fixture;
+    }
+
+    @AfterEach
+    void releaseProjectBeforeTempDirectoryCleanup() throws IOException {
+        if (fixture == null) return;
+        var temp = fixture.getGradle().getGradleUserHomeDir().toPath().resolve(".tmp");
+        // Resolving classifiers opens Gradle's binary result store. Windows cannot
+        // delete it while the fixture owns it. ProjectBuilder has no public close.
+        ProjectBuilderImpl.stop(fixture);
+        // Detect leaked stores on Unix too, where deleting an open file would succeed.
+        if (Files.isDirectory(temp)) {
+            try (var stores = Files.newDirectoryStream(temp, "gradle*.bin")) {
+                assertFalse(stores.iterator().hasNext(), "Gradle left a resolution store in " + temp);
+            }
+        }
+    }
 
     @Test
     void selectsEverySupportedDirectionFromTheActualHost() {
@@ -64,7 +88,7 @@ class CrossCompileTest {
 
     @Test
     void eachLinuxCompilerUsesOnlyItsOwnSysroot() {
-        var project = ProjectBuilder.builder().withProjectDir(root.toFile()).build();
+        var project = newProject();
         project.getPluginManager().apply("application");
         project.getPluginManager().apply("dev.goldberry.application");
         var tasks = project.getTasks();
@@ -82,7 +106,7 @@ class CrossCompileTest {
 
     @Test
     void onlyChecksApplicationLibrariesForTheHostAndSelectedTarget() {
-        var project = ProjectBuilder.builder().withProjectDir(root.toFile()).build();
+        var project = newProject();
         project.getPluginManager().apply("application");
         project.getPluginManager().apply("dev.goldberry.application");
         var extension = project.getExtensions().getByType(GoldberryWeaveExtension.class);
@@ -102,7 +126,7 @@ class CrossCompileTest {
 
     @Test
     void reverseBuildRejectsHostLinkageAndApplicationLibraries() {
-        var project = ProjectBuilder.builder().withProjectDir(root.toFile()).build();
+        var project = newProject();
         project.getPluginManager().apply("application");
         project.getPluginManager().apply("dev.goldberry.application");
         var extension = project.getExtensions().getByType(GoldberryWeaveExtension.class);
@@ -165,7 +189,7 @@ class CrossCompileTest {
     }
 
     private void checkTargetClassifiers(String host, String target) throws IOException {
-        var project = ProjectBuilder.builder().withProjectDir(root.toFile()).build();
+        var project = newProject();
         project.getPluginManager().apply("application");
         var module = "goldberry-natives-" + GoldberryPluginVersion.current();
         Files.createFile(root.resolve(module + ".jar"));
