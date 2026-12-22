@@ -21,8 +21,11 @@ and the Darwin image on the Apple ARM64 ABI. Set the Unix image's
 filename encoding to UTF-8 when the compiler would otherwise carry
 over the Linux C locale or a Windows code page.
 
-Use one manual build job per foreign direction. Compile and link on
-the selected host. Verify the executable hash again on the target,
+Use one Gradle invocation per foreign direction. Compile and link on
+the selected host. Share a runner between Mac-origin builds and the
+Mac comparison to reduce demand for Apple Silicon runners. Isolate tools, handoffs and
+upload steps per target. A failed build must remain visible while
+other targets can still run. Verify the executable hash again on the target,
 relocate it and exercise the same modular application as a native
 control. Require identical resolved dependencies for both builds.
 Share a control between builds arriving at the same destination.
@@ -33,18 +36,21 @@ Verify every available handoff and report each missing route separately.
 
 ## Alternatives considered
 
-A single host job can build multiple targets efficiently, but a failed
-shared preflight would hide results for independent toolchains.
+A single Gradle invocation can build multiple targets efficiently, but
+a failed shared preflight would hide results for independent toolchains.
 Running only under emulation would leave platform-specific runtime
 behavior untested on the destination.
 
 ## Consequences
 
-The full matrix requires twelve cross-builds and four native builds.
+The full matrix requires twelve cross-builds and four native controls.
+One Apple Silicon allocation handles the Mac destination and up to
+three outgoing routes. If no runner becomes available, all six routes
+involving the Mac remain unverified.
 The default selection exercises the three Linux ARM64 routes. A single
 direction can be rerun independently. The reports do not confer catalog
 approval. The release checks still require the remaining application,
 OS and visible interaction evidence.
 
 [Plan](../../cross-compilation.md#linux-arm64-host) ·
-[Verification](../../verification.md#linux-arm64-host-and-end-to-end-ci)
+[Verification](../../verification.md#windows-host-provider-discovery)

@@ -6,9 +6,9 @@ capabilities and [Verification](verification.md) for outstanding checks.
 ## Downstream gaps
 
 - **Cross-compilation E2E.** Dispatch a fresh [manual run](../native/cross/e2e/README.md)
-  with both selectors set to `all` on the corrected revision. Check the
-  three Windows-host builds, both Mac-to-Linux builds and all twelve
-  destination reports. [First run](verification.md#hosted-cross-compilation-e2e)
+  with both selectors set to `all`. Check the Windows-hosted Unix
+  compilers, the three separate uploads from the shared Mac runner
+  and all twelve destination reports. [Second run](verification.md#windows-host-provider-discovery)
 - **Cross-compilation.** Confirm the new hosted Mac measurement includes
   `lib/libnet.dylib`, then verify [a fully cached run](verification.md#nightly-ce-manifests)
   leaves both registry tags unchanged. Qualify each foreign direction
@@ -147,6 +147,11 @@ integration is on hold.
 
 ## Answered
 
+- **Second hosted E2E run.** Reproduced the Windows-only JNI dependency
+  during Unix builds. Set provider order before analysis and grouped
+  Mac-origin builds and the Mac comparison after three runner
+  allocation failures.
+  [Reproduction and local controls](verification.md#windows-host-provider-discovery)
 - **First hosted E2E run.** Reviewed all jobs and annotations. Fixed
   the single-download lookup, Homebrew linker recognition, Windows
   Clang runtime selection and Windows-generated C header paths.

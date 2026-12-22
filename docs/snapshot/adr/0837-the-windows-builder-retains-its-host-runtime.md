@@ -21,6 +21,14 @@ implementations available to HotSpot. Select the Unix providers, file
 flags, foreign calling convention and object format in the image.
 Verify the patched JVM before analyzing the application.
 
+Native Image discovers security services from the live compiler JVM.
+Changing fields in the output image happens too late to prevent Windows
+JNI registrations. Supply the target JDK's provider order at startup to
+the private verification and compiler JVMs. A terminating empty slot
+prevents an extra host entry from remaining active. Leave the host
+entropy source and the rest of the compiler's security policy intact.
+Use the target's strong random settings in the application.
+
 Launch the CE executable directly with a UTF-8 argument file. This
 keeps the application module path out of the Windows process command
 line and avoids shell expansion. Derive output names from the target.
@@ -44,4 +52,4 @@ Windows filesystems may lose Unix execute permissions during transfer.
 Record the executable digest and repeat the target checks after copying.
 
 [Plan](../../cross-compilation.md#windows-x64-host) ·
-[Verification](../../verification.md#windows-x64-host)
+[Verification](../../verification.md#windows-host-provider-discovery)

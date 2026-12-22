@@ -1,0 +1,42 @@
+name: Verify the relocated Counters
+description: Compare incoming executables with a native control on the destination
+inputs:
+  target:
+    description: Destination classifier
+    required: true
+  hosts:
+    description: Comma-separated list of expected build hosts
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Build the native control and run fixture tests
+      shell: bash
+      env:
+        TARGET_ID: ${{ inputs.target }}
+      run: |
+        if [[ "$RUNNER_OS" == Windows ]]; then
+          # Git Bash also ships an unrelated link.exe.
+          export PATH="$(cygpath -u "$VCToolsInstallDir")/bin/Hostx64/x64:$PATH"
+        fi
+        ./gradlew -p native/cross/e2e --no-daemon --max-workers=1 --configuration-cache \
+          test nativeDistribution e2eInputs "-Pgoldberry.targets=$TARGET_ID"
+    - uses: actions/download-artifact@v8.0.2
+      with:
+        pattern: counter-*-to-${{ inputs.target }}
+        path: native/cross/e2e/build/incoming
+    - name: Verify dependencies, relocate and run each Counter
+      shell: bash
+      env:
+        HOST_IDS: ${{ inputs.hosts }}
+        TARGET_ID: ${{ inputs.target }}
+      run: python .github/scripts/cross_e2e.py verify "$HOST_IDS" "$TARGET_ID"
+    - uses: actions/upload-artifact@v7.0.2
+      if: ${{ !cancelled() }}
+      with:
+        name: smoke-${{ inputs.target }}
+        path: |
+          native/cross/e2e/build/reports/e2e/
+          native/cross/e2e/build/test-results/test/*.xml
+        if-no-files-found: warn
+        retention-days: 14

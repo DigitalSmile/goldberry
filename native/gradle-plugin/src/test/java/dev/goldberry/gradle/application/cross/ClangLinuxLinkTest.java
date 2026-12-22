@@ -75,6 +75,7 @@ class ClangLinuxLinkTest {
     @CsvSource({"ARM64, aarch64, aarch64-linux-gnu", "X64, amd64, x86_64-linux-gnu"})
     void windowsUsesLinuxClangArgumentsAndKeepsHostSdkPathsOut(LinuxTarget profile, String arch, String triple,
             @TempDir Path work) throws IOException {
+        work = work.resolve("Windows build");
         var compiler = Path.of("C:\\Program Files\\LLVM\\bin\\clang.exe");
         var sysroot = Path.of("D:\\Ubuntu " + arch);
         var args = new ArrayList<>(List.of("-cp", "linux.jar", "-o", "hello"));
@@ -85,6 +86,7 @@ class ClangLinuxLinkTest {
                 "-H:NativeLinkerOption=--rtlib=libgcc", "-H:NativeLinkerOption=--unwindlib=libgcc",
                 "-J--patch-module=org.graalvm.nativeimage.builder=" + work.resolve("patch/builder"),
                 "-J--patch-module=java.prefs=" + work.resolve("patch/java.prefs"),
+                "-J-Djava.security.properties=" + work.resolve("patch/providers.properties").toUri().toASCIIString(),
                 "-J-Dgoldberry.unix.security=" + work.resolve("target/conf/security/java.security"),
                 "--features=dev.goldberry.prototype.unix.UnixFeature")) {
             assertTrue(args.contains(option), option);
@@ -105,7 +107,8 @@ class ClangLinuxLinkTest {
         }
         var link = new ClangLinuxLink(LinuxTarget.ARM64, CrossCompile.WINDOWS);
         for (var option : List.of("--native-compiler-options=--sysroot=C:\\", "-H:CCompilerOption=/Fe",
-                "-H:NativeLinkerOption=-fuse-ld=link", "-J-Dgoldberry.unix.security=host")) {
+                "-H:NativeLinkerOption=-fuse-ld=link", "-J-Dgoldberry.unix.security=host",
+                "-J-Djava.security.properties==host")) {
             var args = new ArrayList<>(List.of("-cp", "linux.jar", option));
             assertThrows(IOException.class, () -> link.options(args, work, work.resolve("clang.exe"), work));
         }
@@ -128,6 +131,7 @@ class ClangLinuxLinkTest {
             assertTrue(args.contains(option), option);
         }
         assertFalse(args.stream().anyMatch(arg -> arg.startsWith("-J-Dos.name=")));
+        assertFalse(args.stream().anyMatch(arg -> arg.startsWith("-J-Djava.security.properties=")));
         assertFalse(args.stream().anyMatch(arg -> arg.contains("--rtlib=") || arg.contains("--unwindlib=")));
         assertEquals("hello", args.get(args.size() - 1));
         var environment = new HashMap<>(Map.of("SDKROOT", "MacOSX.sdk", "CPATH", "/mac/headers",

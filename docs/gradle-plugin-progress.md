@@ -20,8 +20,8 @@ for local rehearsals and CI investigations through `30d2dcda`.
   All three links passed. The Linux x64 job missed a flat download
   and the [recovered binary](verification.md#hosted-cross-compilation-e2e)
   passed under QEMU.
-- [ ] Repeat [the whole matrix](verification.md#hosted-cross-compilation-e2e)
-  with the corrected plugin and verifier.
+- [x] Repeat the matrix with the corrected plugin and verifier. Both
+  Linux destinations ran the [previously missed Counters](verification.md#windows-host-provider-discovery).
 
 ### 2026-12-22 · Windows x64 host
 
@@ -31,8 +31,10 @@ for local rehearsals and CI investigations through `30d2dcda`.
   Windows and destination JMODs.
   [ADR-0837](snapshot/adr/0837-the-windows-builder-retains-its-host-runtime.md) ·
   [Verification](verification.md#windows-x64-host)
-- [ ] Run the [Windows build](snapshot/goldberry-gradle-plugin.md#cross-compile-on-windows-x64)
-  with the Windows CE driver and LLVM. Qualify each executable separately.
+- [x] Reproduce the Windows builder's [SunMSCAPI registration](verification.md#windows-host-provider-discovery)
+  and verify the target provider order before analysis.
+- [ ] Repeat the [Windows builds](snapshot/goldberry-gradle-plugin.md#cross-compile-on-windows-x64)
+  and the shared Mac builder on Actions. Qualify each executable separately.
 
 ### 2026-12-21 · Apple Silicon to Windows x64
 

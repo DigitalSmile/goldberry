@@ -20,7 +20,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.security.SecureRandom;
+import java.security.Security;
 import java.util.List;
+import java.util.Properties;
 import java.util.zip.ZipFile;
 
 /// Checks the target branches without executing foreign code, then exercises the
@@ -35,6 +37,7 @@ final class WindowsHostBuilderTest {
         var patch = Path.of(args[0]);
         var target = args[1];
         audit(patch, target);
+        checkProviders(patch.resolve("providers.properties"));
         var mac = target.equals("macos-aarch64");
         for (var name : List.of("java.io.UnixFileSystem", "sun.nio.fs.UnixFileSystemProvider",
                 "sun.nio.ch.UnixFileDispatcherImpl", "java.util.prefs.FileSystemPreferencesFactory",
@@ -63,6 +66,23 @@ final class WindowsHostBuilderTest {
             if (!Files.readString(file).equals(contents + "!")) throw new AssertionError("Windows file I/O failed");
         } finally {
             Files.delete(file);
+        }
+    }
+
+    // The JVM can continue after an unreadable java.security.properties file.
+    // Check the effective list using the same process options as Native Image.
+    static void checkProviders(Path overlay) throws IOException {
+        var expected = new Properties();
+        try (var stream = Files.newInputStream(overlay)) {
+            expected.load(stream);
+        }
+        for (var key : expected.stringPropertyNames()) {
+            if (!expected.getProperty(key).equals(Security.getProperty(key))) {
+                throw new AssertionError("Builder ignored target property " + key);
+            }
+        }
+        if (Security.getProvider("SunMSCAPI") != null || Security.getProvider("SUN") == null) {
+            throw new AssertionError("Expected Unix security providers during image analysis");
         }
     }
 

@@ -51,14 +51,15 @@ does not qualify the reverse direction.
 
 | Host | Linux x64 | Linux ARM64 | Windows x64 | macOS ARM64 |
 |---|---|---|---|---|
-| Linux x64 | Native control | Hosted build, QEMU passed | Hosted Windows smoke passed | Hosted Mac smoke passed |
-| Linux ARM64 | Hosted build, QEMU passed | Native control | Hosted Windows smoke passed | Hosted Mac smoke passed |
+| Linux x64 | Native control | Hosted Linux smoke passed | Hosted Windows smoke passed | Hosted Mac smoke passed |
+| Linux ARM64 | Hosted Linux smoke passed | Native control | Hosted Windows smoke passed | Hosted Mac smoke passed |
 | Windows x64 | [Adapter under test](#windows-x64-host) | [Adapter under test](#windows-x64-host) | Native control | [Adapter under test](#windows-x64-host) |
-| macOS ARM64 | [Counter passed under QEMU](verification.md#apple-silicon-to-linux-x64) | [Counter passed under QEMU](verification.md#apple-silicon-to-linux-arm64) | Hosted Windows smoke passed | Native control |
+| macOS ARM64 | [Counter passed under QEMU](verification.md#apple-silicon-to-linux-x64) | Hosted Linux smoke passed | Hosted Windows smoke passed | Native control |
 
 **Native control** means build with the target platform's own tools to
-establish expected behavior. **Hosted** refers to the
-[first full matrix run](verification.md#hosted-cross-compilation-e2e).
+establish expected behavior. **Hosted** records a successful individual
+route in the [first](verification.md#hosted-cross-compilation-e2e) or
+[second](verification.md#windows-host-provider-discovery) matrix run.
 The [manual E2E workflow](../.github/workflows/cross-e2e.yml)
 keeps both steps on the selected host and runs the resulting application
 on the target alongside a native control.
@@ -131,6 +132,9 @@ and [Linux sysroot helper](../native/linux-cross/README.md#build-for-linux-on-wi
 The Windows CE driver reads each task's argument file directly. The
 compiler keeps its Windows filesystem, process environment and network
 selector while the output selects Unix providers and calling conventions.
+The private JVM reads the Unix provider order before service discovery.
+The [provider checks](verification.md#windows-host-provider-discovery)
+reject Windows-only JNI dependencies before image analysis.
 
 Start with Linux x64, then change CPU with Linux ARM64. Compare both ELF
 images with native builds, including the loader, glibc, page alignment,

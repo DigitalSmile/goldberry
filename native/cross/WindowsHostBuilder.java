@@ -23,7 +23,9 @@ import java.lang.constant.MethodTypeDesc;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Properties;
 import java.util.stream.Stream;
 import java.util.zip.ZipFile;
 
@@ -38,7 +40,38 @@ record WindowsHostBuilder(String platform, String abi) {
         try (var descriptor = Object.class.getResourceAsStream("/module-info.class")) {
             checkDescriptor(ClassFile.of().parse(descriptor.readAllBytes()), "java.base", "windows-amd64");
         }
-        forTarget(args[2]).patch(Path.of(args[0]), Path.of(System.getProperty("java.home"), "jmods"), Path.of(args[1]));
+        var out = Path.of(args[0]);
+        var jmods = Path.of(args[1]);
+        forTarget(args[2]).patch(out, Path.of(System.getProperty("java.home"), "jmods"), jmods);
+        writeProviders(jmods.resolveSibling("conf/security/java.security"), out.resolve("providers.properties"));
+    }
+
+    /// Native Image discovers services from the live JVM before it transforms the image's
+    /// security properties. Overlay just the verified target's provider order in that JVM.
+    static void writeProviders(Path security, Path output) throws IOException {
+        var target = new Properties();
+        try (var input = Files.newInputStream(security)) {
+            target.load(input);
+        }
+        var entries = new ArrayList<String>();
+        var prefix = "security.provider.";
+        for (int index = 1; ; index++) {
+            var key = prefix + index;
+            var name = target.getProperty(key);
+            if (name == null) break;
+            if (!name.matches("[A-Za-z0-9]+") || name.equals("SunMSCAPI")) {
+                throw new IOException("Invalid Unix provider at " + key + " in " + security);
+            }
+            entries.add(key + "=" + name);
+        }
+        if (entries.isEmpty() || entries.size() != target.stringPropertyNames().stream()
+                .filter(key -> key.matches("security\\.provider\\.[0-9]+")).count()) {
+            throw new IOException("Expected a contiguous Unix provider list in " + security);
+        }
+        // A single-equals java.security.properties file augments the original policy.
+        // ProviderList stops at an empty entry, even when Windows has extra slots.
+        entries.add(prefix + (entries.size() + 1) + "=");
+        Files.write(output, entries, StandardOpenOption.CREATE_NEW);
     }
 
     static WindowsHostBuilder forTarget(String target) {

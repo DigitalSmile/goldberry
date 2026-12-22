@@ -12,9 +12,10 @@ when its snapshot filename stays the same.
 | Host | Target | Jobs after planning |
 |---|---|---|
 | `linux-aarch64` | `all` (default) | Three foreign builds and one comparison on each destination |
+| `macos-aarch64` | `all` | One Mac job builds three targets, then each destination runs one comparison |
 | One host | A different target | One foreign build and one comparison |
 | `all` | One target | Three foreign builds and one shared native control |
-| `all` | `all` | Twelve foreign builds and four native controls |
+| `all` | `all` | Nine Linux and Windows builds, one combined Mac job, then three destination jobs |
 
 Use the default [verified catalog digest](../../../docs/verification.md#nightly-ce-manifests)
 or the ZIP SHA-256 from a trusted toolchain run containing CE 25.6.5.1.
@@ -33,6 +34,15 @@ Windows targets use the same pinned Microsoft import archives as the
 [application plugin](../../../docs/snapshot/goldberry-gradle-plugin.md#cross-compile-for-windows-x64).
 Only the embedded Counter, link result, dependency hashes and origin
 record go into the handoff.
+
+The Mac comparison and Mac-origin builds share one Apple Silicon
+runner. The comparison builds a native Mac control and checks the
+incoming executables. Each outgoing
+[target step](../../../.github/actions/cross-target/action.yml) starts
+its own Gradle invocation, uses `build/tools/<target>` and uploads
+`build/handoff/<target>` immediately. A failed route leaves the job
+red and lets the remaining targets run if shared setup succeeded.
+The full matrix still covers twelve foreign routes and four controls.
 
 The [download action](https://github.com/actions/download-artifact/blob/v8.0.2/src/download-artifact.ts#L980)
 extracts a single matching artifact directly into `incoming/`, including

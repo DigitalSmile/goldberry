@@ -75,11 +75,16 @@ record ClangLinuxLink(LinuxTarget profile, String host) {
         tools.run(java, "-cp", "builder", "dev.goldberry.prototype.WindowsHostBuilder",
                 "patch", target.resolve("jmods").toString(), profile.id);
         tools.run(java, "-cp", "builder", "dev.goldberry.prototype.WindowsLinuxCompiler", "patch/builder");
-        tools.run(java, "-Xverify:all", "--patch-module=java.base=patch/java.base", "--patch-module=java.prefs=patch/java.prefs",
+        tools.run(java, "-Xverify:all", providers(tools.work()),
+                "--patch-module=java.base=patch/java.base", "--patch-module=java.prefs=patch/java.prefs",
                 "--patch-module=jdk.net=patch/jdk.net", "--patch-module=jdk.sctp=patch/jdk.sctp",
                 "-cp", "builder", "dev.goldberry.prototype.WindowsHostBuilderTest", "patch", profile.id);
         tools.run(javac, "--add-modules", "org.graalvm.nativeimage", "-d", "substitutions",
                 "WindowsHostProviders.java", "UnixFeature.java");
+    }
+
+    private static String providers(Path work) {
+        return "-Djava.security.properties=" + work.resolve("patch/providers.properties").toUri().toASCIIString();
     }
 
     void options(List<String> args, Path work, Path compiler, Path sysroot) throws IOException {
@@ -110,6 +115,7 @@ record ClangLinuxLink(LinuxTarget profile, String host) {
             args.addAll(0, List.of("-J--patch-module=java.prefs=" + work.resolve("patch/java.prefs"),
                     "-J--patch-module=org.graalvm.nativeimage.builder=" + work.resolve("patch/builder"),
                     "-J--add-opens=java.base/jdk.internal.module=ALL-UNNAMED",
+                    "-J" + providers(work),
                     "-J-Dgoldberry.unix.security=" + work.resolve("target/conf/security/java.security"),
                     "--features=dev.goldberry.prototype.unix.UnixFeature"));
         }

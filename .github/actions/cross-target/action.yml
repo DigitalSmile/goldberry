@@ -1,0 +1,55 @@
+name: Cross-compile one Counter
+description: Prepare one target, compile it and transfer just its checked handoff
+inputs:
+  target:
+    description: Destination classifier
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Install the selected target toolchain
+      shell: bash
+      env:
+        TARGET_ID: ${{ inputs.target }}
+      run: bash .github/scripts/cross-tools.sh
+    - name: Compile with the checkout's plugin
+      id: compile
+      shell: bash
+      env:
+        TARGET_ID: ${{ inputs.target }}
+      run: |
+        if [[ "$RUNNER_OS" == Windows ]]; then
+          export PATH="$(cygpath -S):$PATH"
+        fi
+        tools="build/tools/$TARGET_ID"
+        options=()
+        case "$TARGET_ID" in
+          windows-x64) options=("-Pgoldberry.windowsCrt=$tools/crt.vsix" "-Pgoldberry.windowsSdk=$tools/sdk.nupkg") ;;
+          linux-x64|linux-aarch64)
+            if [[ "$RUNNER_OS" != Linux ]]; then
+              if [[ "$TARGET_ID" == linux-x64 ]]; then
+                options=("-Pgoldberry.linuxX64Sysroot=$tools/sysroot")
+              else
+                options=("-Pgoldberry.linuxArm64Sysroot=$tools/sysroot")
+              fi
+            fi ;;
+        esac
+        ./gradlew -p native/cross/e2e --no-daemon --max-workers=1 --configuration-cache \
+          goldberryCrossCompile e2eInputs "-Pgoldberry.targets=$TARGET_ID" \
+          "-Pgoldberry.crossCatalogSha256=$CATALOG_SHA256" "${options[@]}"
+        python .github/scripts/cross_e2e.py stage "$HOST_ID" "$TARGET_ID"
+    - uses: actions/upload-artifact@v7.0.2
+      with:
+        name: counter-${{ env.HOST_ID }}-to-${{ inputs.target }}
+        path: native/cross/e2e/build/handoff/${{ inputs.target }}/
+        if-no-files-found: error
+        retention-days: 3
+    - uses: actions/upload-artifact@v7.0.2
+      if: ${{ failure() && steps.compile.outcome == 'failure' }}
+      with:
+        name: logs-${{ env.HOST_ID }}-to-${{ inputs.target }}
+        path: |
+          native/cross/e2e/build/goldberry/logs/*/${{ inputs.target }}/
+          native/cross/e2e/build/tmp/goldberryCrossNativeImage*/${{ inputs.target }}/*.log
+        if-no-files-found: ignore
+        retention-days: 3

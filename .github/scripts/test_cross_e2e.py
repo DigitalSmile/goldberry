@@ -1,5 +1,6 @@
 """Test dispatch selection, handoff checks and target execution without a remote runner."""
 
+from itertools import product
 import json
 import os
 from pathlib import Path
@@ -12,28 +13,74 @@ import cross_e2e as ci
 
 
 class MatrixTest(unittest.TestCase):
-    def test_all_pairs_have_a_single_destination_control(self):
+    def test_one_mac_job_handles_both_directions_of_the_full_matrix(self):
         plan = ci.matrix("all", "all")
-        builds = plan["builds"]["include"]
-        checks = plan["checks"]["include"]
-        pairs = {(a, b) for a in ci.RUNNERS for b in ci.RUNNERS if a != b}
-        self.assertEqual(12, len(builds))
-        self.assertEqual(4, len(checks))
-        self.assertEqual(pairs, {(job["host"], job["target"]) for job in builds})
-        self.assertEqual(pairs, {(host, job["target"]) for job in checks for host in job["hosts"].split(",")})
-        for job in builds:
-            self.assertEqual(ci.RUNNERS[job["host"]], job["runner"])
-        for job in checks:
-            self.assertEqual(ci.RUNNERS[job["target"]], job["runner"])
+        self.assertEqual(9, len(plan["builds"]["include"]))
+        self.assertEqual(3, len(plan["checks"]["include"]))
+        self.assertEqual(dict(runner="macos-15", hosts="linux-x64,linux-aarch64,windows-x64",
+                              targets=["linux-x64", "linux-aarch64", "windows-x64"]), plan["mac"])
 
-    def test_arm_host_and_single_route(self):
-        builds = ci.matrix("linux-aarch64", "all")["builds"]["include"]
-        self.assertEqual({"linux-x64", "macos-aarch64", "windows-x64"}, {job["target"] for job in builds})
-        self.assertTrue(all(job["runner"] == "ubuntu-24.04-arm" for job in builds))
-        checks = ci.matrix("linux-aarch64", "windows-x64")["checks"]["include"]
-        self.assertEqual([dict(target="windows-x64", runner="windows-2022", hosts="linux-aarch64")], checks)
-        with self.assertRaises(ValueError):
-            ci.matrix("linux-aarch64", "linux-aarch64")
+    def test_every_dispatch_builds_and_verifies_each_selected_pair_once(self):
+        platforms = ("all", *ci.RUNNERS)
+        for host, target in product(platforms, repeat=2):
+            with self.subTest(host=host, target=target):
+                expected = {(a, b) for a, b in product(ci.RUNNERS, repeat=2)
+                            if a != b and host in ("all", a) and target in ("all", b)}
+                if not expected:
+                    with self.assertRaises(ValueError):
+                        ci.matrix(host, target)
+                    continue
+                plan = ci.matrix(host, target)
+                built, checked, controls = [], [], []
+                for key, jobs in plan.items():
+                    if key == "mac":
+                        self.assertTrue(jobs["hosts"] or jobs["targets"])
+                        built.extend(("macos-aarch64", dest) for dest in jobs["targets"])
+                        if jobs["hosts"]:
+                            controls.append("macos-aarch64")
+                            checked.extend((origin, "macos-aarch64") for origin in jobs["hosts"].split(","))
+                        continue
+                    self.assertTrue(jobs["include"])
+                    for job in jobs["include"]:
+                        self.assertNotEqual("macos-15", job["runner"])
+                        if key == "builds":
+                            self.assertEqual(ci.RUNNERS[job["host"]], job["runner"])
+                            built.append((job["host"], job["target"]))
+                        else:
+                            self.assertEqual(ci.RUNNERS[job["target"]], job["runner"])
+                            controls.append(job["target"])
+                            checked.extend((origin, job["target"]) for origin in job["hosts"].split(","))
+                self.assertCountEqual(expected, built)
+                self.assertCountEqual(expected, checked)
+                self.assertCountEqual({dest for _, dest in expected}, controls)
+
+    def test_empty_job_groups_are_omitted(self):
+        self.assertEqual({"builds", "checks"}, set(ci.matrix("linux-aarch64", "windows-x64")))
+        self.assertEqual({"mac", "checks"}, set(ci.matrix("macos-aarch64", "all")))
+        self.assertEqual({"builds", "mac"}, set(ci.matrix("linux-x64", "macos-aarch64")))
+
+
+class StagingTest(unittest.TestCase):
+    def test_shared_runner_preserves_each_destinations_executable_and_dependencies(self):
+        with TemporaryDirectory() as temp:
+            build = Path(temp)
+            host = "macos-aarch64"
+            targets = ci.matrix(host, "all")["mac"]["targets"]
+            for target in targets:
+                source = build / "goldberry/cross" / target
+                (source / "distribution").mkdir(parents=True)
+                image = source / "distribution" / ci.executable(target)
+                image.write_bytes(target.encode())
+                (source / "result.json").write_text(json.dumps(dict(
+                    host=host, target=target, release="graal-25.6.5.1", link="local", status="linked",
+                    executable=image.name, executableSha256=ci.digest(image), catalogSha256="pin")))
+                (build / ci.INPUTS).write_text(f"inputs for {target}")
+                ci.stage(build, host, target, "pin", "revision")
+            for target in targets:
+                handoff = build / "handoff" / target
+                image, _ = ci.check_image(handoff, host, target, "pin")
+                self.assertEqual(target.encode(), image.read_bytes())
+                self.assertEqual(f"inputs for {target}", (handoff / ci.INPUTS).read_text())
 
 
 class HandoffTest(unittest.TestCase):
@@ -59,7 +106,7 @@ class HandoffTest(unittest.TestCase):
         ci.stage(self.build, self.host, self.target, self.pin, self.revision)
         self.folder = self.build / "incoming/counter-linux-aarch64-to-windows-x64"
         self.folder.parent.mkdir()
-        (self.build / "handoff").rename(self.folder)
+        (self.build / "handoff" / self.target).rename(self.folder)
         self.control = self.build / "native/nativeDistribution" / self.target / "counter.exe"
         self.control.parent.mkdir(parents=True)
         self.control.write_bytes(b"native")

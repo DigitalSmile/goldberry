@@ -13,10 +13,13 @@ import org.graalvm.nativeimage.hosted.Feature;
 import org.graalvm.nativeimage.hosted.RuntimeSystemProperties;
 
 /// Replaces values Native Image takes from the Windows JVM during hosted analysis.
-/// The compiler's process, class path and security providers remain those of the host.
+/// The private compiler uses the target provider order and the host's entropy source.
 public final class UnixFeature implements Feature {
     @Override
     public void duringSetup(DuringSetupAccess access) {
+        if (Security.getProvider("SunMSCAPI") != null) {
+            throw new IllegalStateException("SunMSCAPI is active in the Unix builder. Check the provider overlay.");
+        }
         access.registerObjectReplacer(UnixFeature::unpatchedModule);
     }
 

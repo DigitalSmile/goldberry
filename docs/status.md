@@ -18,16 +18,16 @@ decisions.
 
 ## Current development
 
-- **Cross-compilation E2E.** In the [first hosted run](verification.md#hosted-cross-compilation-e2e)
-  both Linux hosts built every foreign target. Their Windows and Mac
-  Counters passed on the destinations. The Mac-built Windows Counter
-  also passed. The two Linux handoffs passed locally under QEMU.
-  The [full matrix](cross-compilation.md#host-and-target-matrix) needs
-  another run with the compiler and download fixes.
+- **Cross-compilation E2E.** Across the [first](verification.md#hosted-cross-compilation-e2e)
+  and [second](verification.md#windows-host-provider-discovery) hosted runs,
+  all six Linux-origin routes passed on their destinations. The Mac-built
+  Windows and Linux ARM64 Counters also passed. Mac-origin builds now
+  share one runner with the Mac control and keep separate target results.
 - **Windows x64 host.** The Gradle plugin selects Linux x64, Linux ARM64
   and macOS ARM64 individually or together. The Windows JVM passed its
   host checks under Wine with each set of patches. Complete Windows
-  builds and target comparisons remain open.
+  builds and target comparisons remain open after correcting
+  [provider discovery](verification.md#windows-host-provider-discovery).
   [Setup](snapshot/goldberry-gradle-plugin.md#cross-compile-on-windows-x64) ·
   [Verification](verification.md#windows-x64-host)
 - **Multi-target builds.** On Linux x64, [one Gradle invocation](snapshot/goldberry-gradle-plugin.md#build-several-targets-together)

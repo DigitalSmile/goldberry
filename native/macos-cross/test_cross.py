@@ -308,10 +308,22 @@ class TargetTest(unittest.TestCase):
         self.assertEqual(("dev.goldberry.prototype.WindowsHostBuilder", self.work / "overrides",
                           self.work / "target/jmods", "macos-aarch64"), commands[1][-4:])
         self.assertIn("-Xverify:all", commands[2])
+        providers = "-Djava.security.properties=" + (self.work / "overrides/providers.properties").as_uri()
+        self.assertIn(providers, commands[2])
+        self.assertIn("-J" + providers, options)
         for module, path in patches.items():
             self.assertIn(f"--patch-module={module}={path}", commands[2])
         self.assertIn("--features=dev.goldberry.prototype.unix.UnixFeature", options)
         self.assertIn(f"-J-Dgoldberry.unix.security={self.work / 'target/conf/security/java.security'}", options)
+
+    def test_windows_builder_selects_target_providers_before_analysis(self):
+        source = Path(__file__).resolve().parent.parent / "cross"
+        subprocess.run(["javac", "-d", self.work, source / "UnixBuilder.java", source / "WindowsHostBuilder.java",
+                        source / "WindowsHostBuilderTest.java", source / "WindowsProviderTest.java"], check=True)
+        command = ["java", "-cp", self.work, "dev.goldberry.prototype.WindowsProviderTest", self.work]
+        subprocess.run(command, check=True)
+        overlay = self.work / "test providers.properties"
+        subprocess.run(["java", "-Djava.security.properties=" + overlay.as_uri(), *command[1:], "verify"], check=True)
 
     def test_target_must_match_the_export_before_staging_a_jmod(self):
         with tarfile.open(self.archive, "w:gz") as tar:

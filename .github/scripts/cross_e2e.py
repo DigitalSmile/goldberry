@@ -23,18 +23,36 @@ INPUTS = "e2e-inputs.sha256"
 
 
 def matrix(host, target):
-    """Build each pair independently and compile one control per destination."""
+    """Put all incoming and outgoing Mac routes on one Apple Silicon runner."""
     hosts = RUNNERS if host == "all" else [host]
     targets = RUNNERS if target == "all" else [target]
     builds, checks = [], []
+    mac = dict(runner=RUNNERS["macos-aarch64"], hosts="", targets=[])
     for destination in targets:
         origins = [origin for origin in hosts if origin != destination]
-        if origins:
+        if not origins:
+            continue
+        if destination == "macos-aarch64":
+            mac["hosts"] = ",".join(origins)
+        else:
             checks.append(dict(target=destination, runner=RUNNERS[destination], hosts=",".join(origins)))
-            builds.extend(dict(host=origin, target=destination, runner=RUNNERS[origin]) for origin in origins)
-    if not builds:
+        for origin in origins:
+            if origin == "macos-aarch64":
+                mac["targets"].append(destination)
+            else:
+                builds.append(dict(host=origin, target=destination, runner=RUNNERS[origin]))
+
+    # Omit empty matrices so the workflow skips them before expanding strategy.matrix.
+    plan = {}
+    if builds:
+        plan["builds"] = {"include": builds}
+    if mac["hosts"] or mac["targets"]:
+        plan["mac"] = mac
+    if checks:
+        plan["checks"] = {"include": checks}
+    if not plan:
         raise ValueError("Select different host and target platforms or choose all")
-    return {"builds": {"include": builds}, "checks": {"include": checks}}
+    return plan
 
 
 def runner_id():
@@ -74,8 +92,8 @@ def stage(build, host, target, pin, revision):
     """Copy only this build's embedded executable and evidence, excluding private toolchains."""
     source = build / "goldberry/cross" / target
     image, _ = check_image(source, host, target, pin)
-    handoff = build / "handoff"
-    handoff.mkdir()
+    handoff = build / "handoff" / target
+    handoff.mkdir(parents=True)
     (handoff / "distribution").mkdir()
     shutil.copyfile(image, handoff / "distribution" / image.name)
     shutil.copyfile(source / "result.json", handoff / "result.json")

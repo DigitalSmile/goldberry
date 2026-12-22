@@ -2,8 +2,6 @@
 # Configure one disposable hosted builder. Never install a target package on the host.
 set -euo pipefail
 
-tools=native/cross/e2e/build/tools
-mkdir -p "$tools"
 case "$TARGET_ID" in
     linux-aarch64) arch=arm64; triple=aarch64-linux-gnu ;;
     linux-x64) arch=x64; triple=x86_64-linux-gnu ;;
@@ -11,6 +9,8 @@ case "$TARGET_ID" in
     *) echo "Unexpected target $TARGET_ID" >&2; exit 1 ;;
 esac
 
+tools="native/cross/e2e/build/tools/$TARGET_ID"
+mkdir -p "$tools"
 case "$HOST_ID" in
     linux-*)
         sudo apt-get update
@@ -36,9 +36,6 @@ case "$HOST_ID" in
         fi
         ;;
     macos-aarch64)
-        brew install llvm lld zstd
-        echo "$(brew --prefix llvm)/bin" >> "$GITHUB_PATH"
-        echo "$(brew --prefix lld)/bin" >> "$GITHUB_PATH"
         if [[ "$TARGET_ID" == linux-* ]]; then
             bash native/linux-cross/prepare-sysroot.sh "$arch" "$tools/sysroot"
         fi

@@ -18,6 +18,97 @@ notes. Keep reusable procedures here.
 
 ## Open verification
 
+### Windows host provider discovery
+
+2026-12-22, [run 51006211491](https://github.com/DigitalSmile/goldberry/actions/runs/51006211491)
+on `bf7d9731`, both selectors set to `all`. [Host plan](cross-compilation.md#windows-x64-host) ·
+[Provider decision](snapshot/adr/0837-the-windows-builder-retains-its-host-runtime.md) ·
+[E2E workflow](../native/cross/e2e/README.md)
+
+**Build jobs.** All six Linux-origin builds and Mac to Linux ARM64
+passed. The three Windows builds passed the tool and ABI checks. The
+[Linux x64](https://github.com/DigitalSmile/goldberry/actions/runs/51006211491/job/157471705265),
+[Linux ARM64](https://github.com/DigitalSmile/goldberry/actions/runs/51006211491/job/157471705185)
+and [Mac](https://github.com/DigitalSmile/goldberry/actions/runs/51006211491/job/157471705292)
+logs all named `crypt32` and `ncrypt` during analysis, then reported
+`Missing static library for built-in JNI library: sunmscapi`.
+CE 25i6 discovers services from the live JVM before the image field
+transformations apply. The private JVM now gets the Unix provider
+order at startup and checks it before analysis.
+
+GitHub cancelled the Mac builds for
+[Linux x64](https://github.com/DigitalSmile/goldberry/actions/runs/51006211491/job/157471705140)
+and [Windows x64](https://github.com/DigitalSmile/goldberry/actions/runs/51006211491/job/157471705206),
+and the [Mac comparison](https://github.com/DigitalSmile/goldberry/actions/runs/51006211491/job/157481527794)
+before assigning a runner. All three annotations reported hosted runner
+capacity. The [target action](../.github/actions/cross-target/action.yml)
+keeps the three Mac-origin builds on the same allocation as the Mac
+control. The full matrix still checks twelve routes against four
+native controls.
+
+**Destinations.** Both Linux destinations and Windows passed their
+controls and every Counter they downloaded. The jobs reported only
+missing handoffs. The Linux x64 job successfully read its sole
+download after the [previous fix](#hosted-cross-compilation-e2e).
+Checked the two Linux-built Mac artifacts against the Actions digests,
+revision, catalog, signatures and executable hashes. Rebuilt the Mac
+control with the matching snapshot classifier. All dependency hashes
+agreed. The two artifacts and the control passed `--smoke macos-aarch64`
+after relocation on macOS 26.7.3. Windows had no Mac image to compare.
+
+Replayed all three outgoing Mac builds in one checkout using the target
+action's command with offline inputs. Each Gradle invocation produced
+an independent handoff. Verified each result's catalog, host, target and
+executable digest and checked that each dependency manifest contained
+the target classifier. The planner tests exercise all 25 host and target
+selections, including the four invalid self-pairs.
+
+**Local reproduction.** Used a private copy of Mac CE 25i6 with the
+Windows CE provider module and provider settings. The modular Counter
+reproduced the hosted analysis failure. With the new guard and the
+overlay omitted, setup rejected the active SunMSCAPI provider. With
+the overlay, all three controls completed analysis and linking without
+the Windows libraries. The Mac image passed signature verification
+and the Counter checks. The Linux images used the Mac-to-Linux
+compiler patches and passed in diskless QEMU guests.
+
+| Destination | Local control SHA-256 |
+|---|---|
+| macOS ARM64 | `ac1008968fc01a148e69939f64592b9739773054b02e7fc0afcc4bd283650548` |
+| Linux ARM64 | `c325d02791b4dab8a8b718f998a5e9319dead82a4fedfd135df303bb6629efe9` |
+| Linux x64 | `4844dd3fc89b2ef96b4f646ae14923d3a0d73a85e657dcdba6c9910f66642349` |
+
+Separately, ran the patched Windows CE JVM with `-Xint -Xverify:all`
+under Wine 10 in a Linux x64 guest. The [JVM checks](#windows-x64-host)
+passed for all three patch sets, including effective provider order,
+strong randomness, filesystem and WEPoll operations. The installed JDK
+was unchanged. The complete Windows Native Image compiler still needs
+a hosted run.
+
+```sh
+./gradlew --offline -Pgoldberry.skipNative=true --max-workers=4 :native:gradle-plugin:check \
+    :native:gradle-plugin:validatePlugins :native:gradle-plugin:jar :native:gradle-plugin:javadoc \
+    :build-logic:test --rerun-tasks --continue
+python3 -B -m unittest discover -s native/macos-cross
+python3 -B -m unittest discover -s .github/scripts -p test_cross_e2e.py
+actionlint .github/workflows/cross-e2e.yml
+bash -n .github/scripts/cross-tools.sh
+./gradlew --offline -Pgoldberry.skipNative=true checkMarkdown :example:run \
+    -Pgoldberry.example.frames=3 -Dgoldberry.backend.videoDriver=dummy \
+    -Dgoldberry.native.library="$PWD/native/libgoldberry/build/native/macos-aarch64/install/lib/libgoldberry.dylib"
+git diff --check
+```
+
+Passed 328 plugin tests, 507 build-logic tests, three Counter tests,
+101 Python tests for the Darwin adapter and nine workflow tests.
+The plugin skipped 40 conditional tests. Plugin validation, Javadoc,
+JAR generation, actionlint, Bash syntax, Markdown and whitespace checks
+passed. The module-path Showcase painted three CPU frames.
+
+**Open.** Dispatch a fresh run on the updated revision. Check all
+Windows-hosted images, the shared Mac job and the four destination
+reports. A runner that never starts leaves its comparisons open.
+
 ### Hosted cross-compilation E2E
 
 2026-12-22, [run 50993863524](https://github.com/DigitalSmile/goldberry/actions/runs/50993863524)
@@ -100,10 +191,8 @@ plugin skipped 40 conditional tests, including six cross checks.
 Plugin validation, JAR generation, Javadoc, actionlint, Markdown and
 whitespace checks passed. The module-path Showcase painted three CPU frames.
 
-**Open.** Dispatch the [workflow](../.github/workflows/cross-e2e.yml)
-on the corrected revision with both selectors set to `all`. Verify
-the three full Windows-hosted Native Image builds and all twelve
-destination smoke results. Rerunning the old revision uses the old code.
+**Follow-up.** The [second run](#windows-host-provider-discovery)
+passed the earlier preflight, query and single-download checks.
 
 ### Linux ARM64 host and end-to-end CI
 
@@ -231,10 +320,15 @@ diskless Linux x64 QEMU guest with loopback enabled. The first selector
 probe found a missing Windows `PipeImpl` constructor. Added Windows
 pipe and socket operations to the host branch. For each patch, run the
 same host check as the Gradle adapter. In the guest the JDK directory
-contained a space and Java ran with `-Xint`.
+contained a space and Java ran with `-Xint`. For the current adapter,
+use a fresh patch directory and the extracted Unix JDK's `jmods`
+and `conf/security/java.security` under `$unix`.
 
 ```powershell
-java -Xverify:all "--patch-module=java.base=$patch/java.base" `
+java -cp $builder dev.goldberry.prototype.WindowsHostBuilder $patch "$unix/jmods" $target
+$providerUri = ([System.Uri](Resolve-Path "$patch/providers.properties").Path).AbsoluteUri
+java -Xverify:all "-Djava.security.properties=$providerUri" `
+    "--patch-module=java.base=$patch/java.base" `
     "--patch-module=java.prefs=$patch/java.prefs" "--patch-module=jdk.net=$patch/jdk.net" `
     "--patch-module=jdk.sctp=$patch/jdk.sctp" -cp $builder `
     dev.goldberry.prototype.WindowsHostBuilderTest $patch $target

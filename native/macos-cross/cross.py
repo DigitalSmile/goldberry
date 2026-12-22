@@ -185,11 +185,12 @@ def windows_builder(run, work):
     run("java", "-cp", classes, "dev.goldberry.prototype.WindowsHostBuilder", overrides,
         target / "jmods", "macos-aarch64")
     patches = {module: overrides / module for module in (*CLASSES, "jdk.sctp")}
-    run("java", "-Xverify:all", *[f"--patch-module={m}={path}" for m, path in patches.items()],
+    providers = "-Djava.security.properties=" + (overrides / "providers.properties").absolute().as_uri()
+    run("java", "-Xverify:all", providers, *[f"--patch-module={m}={path}" for m, path in patches.items()],
         "-cp", classes, "dev.goldberry.prototype.WindowsHostBuilderTest", overrides, "macos-aarch64")
     run("javac", "--add-modules", "org.graalvm.nativeimage", "-d", work / "substitutions",
         sources / "WindowsHostProviders.java", sources / "UnixFeature.java")
-    options = ["-J--add-opens=java.base/jdk.internal.module=ALL-UNNAMED",
+    options = ["-J" + providers, "-J--add-opens=java.base/jdk.internal.module=ALL-UNNAMED",
                f"-J-Dgoldberry.unix.security={target / 'conf/security/java.security'}",
                "--features=dev.goldberry.prototype.unix.UnixFeature",
                "--initialize-at-run-time=java.net.DefaultInterface,sun.nio.ch.UnixDomainSockets,"
