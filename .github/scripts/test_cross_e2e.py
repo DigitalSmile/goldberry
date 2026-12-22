@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
@@ -17,8 +18,31 @@ class MatrixTest(unittest.TestCase):
         plan = ci.matrix("all", "all")
         self.assertEqual(9, len(plan["builds"]["include"]))
         self.assertEqual(3, len(plan["checks"]["include"]))
-        self.assertEqual(dict(runner="macos-15", hosts="linux-x64,linux-aarch64,windows-x64",
+        self.assertEqual(dict(runner="macos-26", hosts="linux-x64,linux-aarch64,windows-x64",
                               targets=["linux-x64", "linux-aarch64", "windows-x64"]), plan["mac"])
+
+    def test_alternate_image_changes_only_the_shared_mac_runner(self):
+        platforms = ("all", *ci.RUNNERS)
+        for host, target in product(platforms, repeat=2):
+            if host == target != "all":
+                continue
+            with self.subTest(host=host, target=target):
+                expected = ci.matrix(host, target)
+                if "mac" in expected:
+                    expected["mac"]["runner"] = "macos-15"
+                self.assertEqual(expected, ci.matrix(host, target, "macos-15"))
+
+    def test_dispatch_rejects_unapproved_runner_labels_before_writing_outputs(self):
+        with TemporaryDirectory() as temp:
+            output = Path(temp) / "routes"
+            for runner in ("self-hosted", "macos-26-intel", "macos-15-xlarge", ""):
+                with self.subTest(runner=runner):
+                    env = dict(os.environ, CATALOG_SHA256="a" * 64, GITHUB_OUTPUT=str(output), MACOS_RUNNER=runner)
+                    result = subprocess.run([sys.executable, ci.__file__, "plan", "all", "all"],
+                                            env=env, capture_output=True, text=True, timeout=30)
+                    self.assertNotEqual(0, result.returncode)
+                    self.assertIn("Unsupported Apple Silicon runner", result.stderr)
+                    self.assertFalse(output.exists())
 
     def test_every_dispatch_builds_and_verifies_each_selected_pair_once(self):
         platforms = ("all", *ci.RUNNERS)
@@ -42,7 +66,7 @@ class MatrixTest(unittest.TestCase):
                         continue
                     self.assertTrue(jobs["include"])
                     for job in jobs["include"]:
-                        self.assertNotEqual("macos-15", job["runner"])
+                        self.assertNotIn(job["runner"], ("macos-15", "macos-26"))
                         if key == "builds":
                             self.assertEqual(ci.RUNNERS[job["host"]], job["runner"])
                             built.append((job["host"], job["target"]))
@@ -141,6 +165,19 @@ class HandoffTest(unittest.TestCase):
             with self.assertRaisesRegex(SystemExit, "digest mismatch"):
                 ci.verify(self.build, [self.host], self.target, self.pin, self.revision)
             self.assertEqual(self.control, smoke.call_args.args[0])
+
+    @patch("cross_e2e.smoke", return_value="ok")
+    def test_cancelled_mac_job_explains_missing_upload_and_still_checks_other_builds(self, smoke):
+        with patch.dict(os.environ, {"MAC_JOB_RESULT": "cancelled"}, clear=True):
+            with self.assertRaisesRegex(SystemExit, "Apple Silicon was cancelled"):
+                ci.verify(self.build, ["macos-aarch64", self.host], self.target, self.pin, self.revision)
+            with self.assertRaisesRegex(FileNotFoundError, "Check the corresponding build job"):
+                ci.downloaded_handoff(self.folder.parent, "linux-x64", self.target)
+            uploaded = self.folder.parent / "counter-macos-aarch64-to-windows-x64"
+            uploaded.mkdir()
+            self.assertEqual(uploaded, ci.downloaded_handoff(self.folder.parent, "macos-aarch64", self.target))
+        self.assertEqual([self.control, self.folder / "distribution/counter.exe"],
+                         [call.args[0] for call in smoke.call_args_list])
 
     @patch("cross_e2e.smoke", return_value="ok")
     def test_uses_native_control_and_keeps_results_when_a_build_is_missing(self, smoke):

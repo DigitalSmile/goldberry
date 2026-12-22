@@ -5,11 +5,9 @@ capabilities and [Verification](verification.md) for outstanding checks.
 
 ## Downstream gaps
 
-- **Cross-compilation E2E.** Dispatch a fresh [manual run](../native/cross/e2e/README.md)
-  with both selectors set to `all`. Confirm TCP loopback on both
-  Windows-built Linux images and the Mac poller audit. Check the three
-  uploads from Apple Silicon and all twelve destination reports.
-  [Third run](verification.md#windows-host-tcp-hooks)
+- **Cross-compilation E2E.** Confirm the new `macos-26` default on the
+  next [manual run](../native/cross/e2e/README.md). The [complete matrix](verification.md#apple-silicon-e2e-allocation)
+  passed on `macos-15`.
 - **Cross-compilation.** Confirm the new hosted Mac measurement includes
   `lib/libnet.dylib`, then verify [a fully cached run](verification.md#nightly-ce-manifests)
   leaves both registry tags unchanged. Qualify each foreign direction
@@ -18,7 +16,7 @@ capabilities and [Verification](verification.md) for outstanding checks.
   promotion and recovery with one [publisher](cross-compilation.md#moving-catalog).
   [Local checks](verification.md#signed-catalog-updates)
 - **Windows x64 host.** Build the three [Unix targets](cross-compilation.md#windows-x64-host)
-  from Windows CE 25i6, first separately and then in a single Gradle run.
+  from Windows CE 25i6 in a single Gradle run.
   Repeat with cached inputs and a project path containing spaces.
   Compare each relocated executable with its native control.
   [Verification](verification.md#windows-x64-host)
@@ -34,10 +32,9 @@ capabilities and [Verification](verification.md) for outstanding checks.
   page size, glibc, CPU and visible actions. Run the [reverse build](verification.md#linux-x64-cross-build)
   on the same ARM64 machine and compare its output with a native x64 build.
   [Plan](cross-compilation.md#linux-arm64)
-- **Apple Silicon host.** Compare the Mac-built [Linux ARM64](verification.md#apple-silicon-to-linux-arm64)
-  and [Linux x64](verification.md#apple-silicon-to-linux-x64) executables
-  with native controls on each target machine. Check the visible window,
-  page sizes, network interface selection and application-specific dependencies.
+- **Apple Silicon host.** Extend the [hosted Linux comparisons](verification.md#apple-silicon-e2e-allocation)
+  with visible window checks, page sizes, network interface selection
+  and application-specific dependencies on ARM64 and x64.
 - **Apple Silicon counter.** Compare the [multi-target Mac Counter](verification.md#multi-target-cross-compilation)
   with the [local control](verification.md#apple-silicon-gradle-control).
   Complete [version coverage](verification.md#apple-silicon-launch-retry)
@@ -148,6 +145,10 @@ integration is on hold.
 
 ## Answered
 
+- **Fourth hosted E2E run.** Recovered the cancelled Mac job and
+  reused all nine builds from Linux and Windows. Verified
+  all twelve routes and four controls, including all Windows-built
+  Counters and all three Mac uploads. [Results](verification.md#apple-silicon-e2e-allocation)
 - **Third hosted E2E run.** Reproduced the Windows-built Linux socket
   failure and missing Mac poller evidence with the same initializer.
   Moved TCP provider initialization to the Unix destination.
@@ -166,7 +167,8 @@ integration is on hold.
 - **Windows host setup.** Target selection, executable naming, long
   argument lists, Linux sysroot preparation and the Windows JVM checks
   for [all three Unix adapters](verification.md#windows-x64-host) are in
-  place. End-to-end Windows builds remain in the open list.
+  place. [Individual Windows builds](verification.md#apple-silicon-e2e-allocation)
+  passed on all three destinations.
 - **Apple Silicon to Windows x64.** Added a Mac COFF link check and
   selected Windows providers. The main, probe and Counter
   [passed under Wine](verification.md#apple-silicon-to-windows-x64).

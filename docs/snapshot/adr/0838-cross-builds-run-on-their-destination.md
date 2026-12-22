@@ -23,11 +23,16 @@ over the Linux C locale or a Windows code page.
 
 Use one Gradle invocation per foreign direction. Compile and link on
 the selected host. Share a runner between Mac-origin builds and the
-Mac comparison to reduce demand for Apple Silicon runners. Isolate tools, handoffs and
-upload steps per target. A failed build must remain visible while
-other targets can still run. Verify the executable hash again on the target,
-relocate it and exercise the same modular application as a native
-control. Require identical resolved dependencies for both builds.
+Mac comparison to reduce demand for Apple Silicon runners. Let the
+operator choose between pinned standard ARM64 images at dispatch.
+Validate the label before using it to schedule a job. The image
+choice must preserve the host, targets and required controls.
+
+Isolate tools, handoffs and upload steps per target. A failed build
+must remain visible while other targets can still run. Verify the
+executable hash again on the target, relocate it and exercise the
+same modular application as a native control. Require identical
+resolved dependencies for both builds.
 Share a control between builds arriving at the same destination.
 Identify a handoff by its recorded host and target. The number of
 successful uploads can differ from the planned matrix, and the
@@ -46,11 +51,13 @@ behavior untested on the destination.
 The full matrix requires twelve cross-builds and four native controls.
 One Apple Silicon allocation handles the Mac destination and up to
 three outgoing routes. If no runner becomes available, all six routes
-involving the Mac remain unverified.
+involving the Mac remain unverified. Keep the incoming artifacts so
+the operator can request just the missing Mac job and its dependents
+without rebuilding the other nine executables.
 The default selection exercises the three Linux ARM64 routes. A single
 direction can be rerun independently. The reports do not confer catalog
 approval. The release checks still require the remaining application,
 OS and visible interaction evidence.
 
 [Plan](../../cross-compilation.md#linux-arm64-host) ·
-[Verification](../../verification.md#windows-host-provider-discovery)
+[Verification](../../verification.md#apple-silicon-e2e-allocation)

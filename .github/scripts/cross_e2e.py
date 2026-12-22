@@ -12,22 +12,26 @@ import subprocess
 from tempfile import TemporaryDirectory
 
 
+MACOS_RUNNERS = ("macos-26", "macos-15")
 RUNNERS = {
     "linux-x64": "ubuntu-24.04",
     "linux-aarch64": "ubuntu-24.04-arm",
     "windows-x64": "windows-2022",
-    "macos-aarch64": "macos-15",
+    "macos-aarch64": MACOS_RUNNERS[0],
 }
 BUILD = Path("native/cross/e2e/build")
 INPUTS = "e2e-inputs.sha256"
 
 
-def matrix(host, target):
+def matrix(host, target, mac_runner=RUNNERS["macos-aarch64"]):
     """Put all incoming and outgoing Mac routes on one Apple Silicon runner."""
+    # The planner output feeds runs-on directly, including for API dispatches.
+    if mac_runner not in MACOS_RUNNERS:
+        raise ValueError(f"Unsupported Apple Silicon runner: {mac_runner}")
     hosts = RUNNERS if host == "all" else [host]
     targets = RUNNERS if target == "all" else [target]
     builds, checks = [], []
-    mac = dict(runner=RUNNERS["macos-aarch64"], hosts="", targets=[])
+    mac = dict(runner=mac_runner, hosts="", targets=[])
     for destination in targets:
         origins = [origin for origin in hosts if origin != destination]
         if not origins:
@@ -136,6 +140,11 @@ def downloaded_handoff(incoming, host, target):
     flat = incoming / "result.json"
     if flat.is_file() and json.loads(flat.read_bytes()).get("host") == host:
         return incoming
+    # A cancelled job can still have uploaded earlier targets. Check the files first.
+    if host == "macos-aarch64" and os.environ.get("MAC_JOB_RESULT") == "cancelled":
+        raise FileNotFoundError(f"Missing handoff {name}. Apple Silicon was cancelled. "
+                                "Check its runner annotations and rerun Apple Silicon with its dependent jobs "
+                                "or dispatch with the other macos_runner image.")
     raise FileNotFoundError(f"Missing handoff {name}. Check the corresponding build job.")
 
 
@@ -185,8 +194,12 @@ if __name__ == "__main__":
     if args.step == "plan":
         if args.host not in (*RUNNERS, "all"):
             parser.error("Unknown build host")
+        try:
+            plan = matrix(args.host, args.target, os.environ.get("MACOS_RUNNER", RUNNERS["macos-aarch64"]))
+        except ValueError as error:
+            parser.error(str(error))
         with Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8") as out:
-            for key, value in matrix(args.host, args.target).items():
+            for key, value in plan.items():
                 print(key, json.dumps(value), sep="=", file=out)
     else:
         hosts = args.host.split(",")

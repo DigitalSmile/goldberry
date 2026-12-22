@@ -27,10 +27,9 @@ and [macOS ARM64](snapshot/goldberry-gradle-plugin.md#cross-compile-for-macos-ar
 from Linux x64. The standalone [Windows build without Docker](../native/windows-cross/README.md#build-on-linux-without-docker)
 uses Linux LLD. The probe and Counter passed under Wine. A user
 [confirmed a Windows run](verification.md#windows-link-without-docker).
-The [Windows x64 host](#windows-x64-host) has experimental adapters
-for Linux x64, Linux ARM64 and macOS ARM64. Windows produced both
-ELF executables. All three routes need a hosted comparison after
-the [TCP fix](verification.md#windows-host-tcp-hooks).
+The [Windows x64 host](#windows-x64-host) built Counters that
+[passed on Linux x64, Linux ARM64 and macOS ARM64](verification.md#apple-silicon-e2e-allocation)
+after the [TCP fix](verification.md#windows-host-tcp-hooks).
 The [Linux ARM64 host](#linux-arm64-host) can select all three foreign
 targets. [Configured hosted runners](snapshot/goldberry-gradle-plugin.md#configure-hosted-builds)
 remain available for compiling directly on a destination.
@@ -54,13 +53,12 @@ does not qualify the reverse direction.
 |---|---|---|---|---|
 | Linux x64 | Native control | Hosted Linux smoke passed | Hosted Windows smoke passed | Hosted Mac smoke passed |
 | Linux ARM64 | Hosted Linux smoke passed | Native control | Hosted Windows smoke passed | Hosted Mac smoke passed |
-| Windows x64 | [Adapter under test](#windows-x64-host) | [Adapter under test](#windows-x64-host) | Native control | [Adapter under test](#windows-x64-host) |
-| macOS ARM64 | [Counter passed under QEMU](verification.md#apple-silicon-to-linux-x64) | Hosted Linux smoke passed | Hosted Windows smoke passed | Native control |
+| Windows x64 | Hosted Linux smoke passed | Hosted Linux smoke passed | Native control | Hosted Mac smoke passed |
+| macOS ARM64 | Hosted Linux smoke passed | Hosted Linux smoke passed | Hosted Windows smoke passed | Native control |
 
 **Native control** means build with the target platform's own tools to
-establish expected behavior. **Hosted** records a successful individual
-route in the [first](verification.md#hosted-cross-compilation-e2e) or
-[second](verification.md#windows-host-provider-discovery) matrix run.
+establish expected behavior. All twelve **Hosted** routes passed in
+the [fourth matrix run](verification.md#apple-silicon-e2e-allocation).
 The [manual E2E workflow](../.github/workflows/cross-e2e.yml)
 keeps both steps on the selected host and runs the resulting application
 on the target alongside a native control.

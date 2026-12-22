@@ -17,6 +17,11 @@ when its snapshot filename stays the same.
 | `all` | One target | Three foreign builds and one shared native control |
 | `all` | `all` | Nine Linux and Windows builds, one combined Mac job, then three destination jobs |
 
+The `macos_runner` input selects the [Apple Silicon image](https://github.com/actions/runner-images#available-images)
+for every Mac route. It defaults to `macos-26`. Choose `macos-15` to
+exercise the other image. Both use the same `macos-aarch64` classifier
+and deployment target. Selections without a Mac route request no Mac runner.
+
 Use the default [verified catalog digest](../../../docs/verification.md#nightly-ce-manifests)
 or the ZIP SHA-256 from a trusted toolchain run containing CE 25.6.5.1.
 The candidate is downloaded by digest. This lane never signs a catalog,
@@ -43,10 +48,13 @@ its own Gradle invocation, uses `build/tools/<target>` and uploads
 `build/handoff/<target>` immediately. A failed route leaves the job
 red and lets the remaining targets run if shared setup succeeded.
 The full matrix still covers twelve foreign routes and four controls.
-If GitHub cancels **Apple Silicon** before it starts, the three other
-destinations will report missing Mac handoffs. Check their logs for
-independent failures. Rerun the Mac job and its dependent comparisons
-while the incoming artifacts are available, or dispatch a fresh matrix.
+
+If **Apple Silicon** has no steps, check its annotations for a runner
+allocation failure. Affected destinations report missing Mac uploads
+and still verify the other builds. In the failed run, rerun **Apple Silicon**
+and its dependent comparisons while the incoming artifacts are available
+(three days). To change images, start a new run with the other
+`macos_runner` choice. GitHub can run out of capacity on either image.
 
 The [download action](https://github.com/actions/download-artifact/blob/v8.0.2/src/download-artifact.ts#L980)
 extracts a single matching artifact directly into `incoming/`, including

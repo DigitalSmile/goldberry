@@ -18,18 +18,16 @@ decisions.
 
 ## Current development
 
-- **Cross-compilation E2E.** Across the [first](verification.md#hosted-cross-compilation-e2e)
-  and [second](verification.md#windows-host-provider-discovery) hosted runs,
-  all six Linux-origin routes passed on their destinations. The Mac-built
-  Windows and Linux ARM64 Counters also passed. Mac-origin builds now
-  share one runner with the Mac control and keep separate target results.
+- **Cross-compilation E2E.** All twelve foreign routes and four native
+  controls [passed in one hosted run](verification.md#apple-silicon-e2e-allocation)
+  after GitHub allocated the shared Apple Silicon runner. The
+  [manual workflow](../native/cross/e2e/README.md) now offers two
+  Apple Silicon images with the same coverage.
 - **Windows x64 host.** The Gradle plugin selects Linux x64, Linux ARM64
-  and macOS ARM64 individually or together. The Windows JVM passed its
-  host checks under Wine with each set of patches. Windows built both
-  Linux Counters. A null TCP provider broke loopback and prevented
-  the Mac build from verifying kqueue. [Local controls](verification.md#windows-host-tcp-hooks)
-  passed after deferring socket initialization to the destination.
-  All three Windows routes still need a hosted run.
+  and macOS ARM64 individually or together. All three Windows-built
+  Counters [passed on hosted destinations](verification.md#apple-silicon-e2e-allocation)
+  after the [TCP fix](verification.md#windows-host-tcp-hooks).
+  Building all three in a single Windows invocation remains open.
   [Setup](snapshot/goldberry-gradle-plugin.md#cross-compile-on-windows-x64) ·
   [Verification](verification.md#windows-x64-host)
 - **Multi-target builds.** On Linux x64, [one Gradle invocation](snapshot/goldberry-gradle-plugin.md#build-several-targets-together)
@@ -44,7 +42,7 @@ decisions.
   and [Linux x64](verification.md#apple-silicon-to-linux-x64) applications
   in one invocation with Mac CE 25i6 and separate sysroots. A modular
   main, runtime probe and Counter passed under QEMU for each CPU.
-  Native comparisons and visible Linux window checks remain open.
+  Both hosted Linux comparisons passed. Visible window checks remain open.
 - **Cross-compilation.** The [plan](cross-compilation.md) covers Linux
   x64, Linux ARM64, Windows x64 and macOS ARM64. The [nightly workflow](verification.md#nightly-ce-manifests)
   published all 36 manifests for nine CE releases to GHCR, including

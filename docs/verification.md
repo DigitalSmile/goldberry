@@ -18,6 +18,72 @@ notes. Keep reusable procedures here.
 
 ## Open verification
 
+### Apple Silicon E2E allocation
+
+2026-12-22, [run 51043138038](https://github.com/DigitalSmile/goldberry/actions/runs/51043138038)
+on `eb803534`, both selectors set to `all`. [Host and target matrix](cross-compilation.md#host-and-target-matrix) ·
+[Workflow](../native/cross/e2e/README.md) ·
+[Decision](snapshot/adr/0838-cross-builds-run-on-their-destination.md)
+
+**First attempt.** All nine Linux and Windows builds passed, including
+the [Windows to Mac poller check](https://github.com/DigitalSmile/goldberry/actions/runs/51043138038/job/157597016901).
+GitHub [cancelled Apple Silicon](https://github.com/DigitalSmile/goldberry/actions/runs/51043138038/job/157600772042)
+after 15 minutes without assigning a runner. The [annotations](https://api.github.com/repos/DigitalSmile/goldberry/check-runs/157600772042/annotations)
+reported an ARM64 capacity shortage. The [Linux x64](https://github.com/DigitalSmile/goldberry/actions/runs/51043138038/job/157610650794),
+[Linux ARM64](https://github.com/DigitalSmile/goldberry/actions/runs/51043138038/job/157610651320)
+and [Windows](https://github.com/DigitalSmile/goldberry/actions/runs/51043138038/job/157610650731)
+logs each showed three passes and one missing Mac upload. No executable
+failed its smoke test.
+
+**Recovery.** Requested the cancelled job with its dependents while the
+nine handoffs were available. The [Mac job](https://github.com/DigitalSmile/goldberry/actions/runs/51043138038/job/157614770740)
+acquired a `macos-15` runner. Its native control and all three incoming
+Counters passed on macOS 15.8.3. It uploaded three separate builds for
+[Linux x64](https://github.com/DigitalSmile/goldberry/actions/runs/51043138038/job/157623622371),
+[Linux ARM64](https://github.com/DigitalSmile/goldberry/actions/runs/51043138038/job/157623622477)
+and [Windows x64](https://github.com/DigitalSmile/goldberry/actions/runs/51043138038/job/157623622418).
+All 14 jobs finished green. Verified the four new `smoke-*` ZIPs against
+their Actions digests. The reports cover exactly twelve distinct routes,
+four native controls and twelve passing fixture tests. Each destination
+reported matching inputs, one control hash and the expected success markers.
+
+**Workflow changes.** The planner accepts the standard [ARM64 images](https://github.com/actions/runner-images#available-images)
+`macos-26` (default) and `macos-15`. Both use one shared job. Either
+image can encounter [capacity limits](https://github.com/actions/runner-images/issues/15291).
+The verifier checks available builds before reporting missing uploads.
+The cancellation diagnostic identifies the upstream job and recovery options.
+
+**Local checks.** With JDK 25, Gradle 9.9.3 and a private cache, all
+508 build-logic tests and 12 workflow tests passed. The planner
+preserved every route and control for both images. Checked the actual
+`all`/`all` planner outputs, which differed only in the Mac runner label.
+
+On macOS 26.7.3, verified the same three incoming ZIP digests, origins,
+catalog, inputs and executable hashes. All three passed signature and
+relocation checks alongside the local control. Replayed the
+[target action](../.github/actions/cross-target/action.yml)
+in one isolated checkout with CE 25i6, Apple Clang 21,
+LLD 21.1.8 and cached toolchains. Ran `goldberryCrossCompile e2eInputs`
+and `cross_e2e.py stage macos-aarch64 "$target"` separately for each
+destination. Verified all three handoffs, including the revision,
+catalog, dependency classifiers and executable hashes. The two Linux
+Counters passed `--smoke` under QEMU and the Windows Counter passed
+under Wine 10 in a diskless x64 guest.
+
+```sh
+python3 -B -m unittest discover -s .github/scripts -p test_cross_e2e.py
+actionlint .github/workflows/cross-e2e.yml
+bash -n .github/scripts/cross-tools.sh
+./gradlew --offline -Pgoldberry.skipNative=true --max-workers=3 :build-logic:test --rerun-tasks --continue
+./gradlew --offline -Pgoldberry.skipNative=true checkMarkdown
+git diff --check
+```
+
+Actionlint, Bash syntax, Markdown and whitespace checks passed.
+
+**Open.** The hosted recovery used the original workflow. Verify
+the new `macos-26` dispatch default on the next [manual run](../native/cross/e2e/README.md).
+
 ### Windows host TCP hooks
 
 2026-12-22, [run 51029850958](https://github.com/DigitalSmile/goldberry/actions/runs/51029850958)
@@ -85,9 +151,8 @@ conditional tests. Plugin validation, JAR generation, Javadoc,
 actionlint, Bash syntax, Markdown and whitespace checks passed.
 The module-path Showcase painted three CPU frames.
 
-**Open.** Run the [manual matrix](../native/cross/e2e/README.md)
-on the corrected revision. Check all three images compiled by Windows
-CE, the shared Apple Silicon job and all twelve destination comparisons.
+**Follow-up.** All three Windows-built Counters passed on their
+destinations in the [fourth run](#apple-silicon-e2e-allocation).
 
 ### Windows host provider discovery
 

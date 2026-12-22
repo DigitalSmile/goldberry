@@ -15,6 +15,12 @@ on:
         options: [all, linux-x64, linux-aarch64, windows-x64, macos-aarch64]
         default: all
         required: true
+      macos_runner:
+        description: Apple Silicon image for all selected Mac builds and comparisons
+        type: choice
+        options: [macos-26, macos-15]
+        default: macos-26
+        required: true
       catalog:
         description: SHA-256 of the trusted CE candidate ZIP
         type: string
@@ -51,6 +57,7 @@ jobs:
         env:
           HOST_ID: ${{ inputs.host }}
           TARGET_ID: ${{ inputs.target }}
+          MACOS_RUNNER: ${{ inputs.macos_runner }}
         run: python3 .github/scripts/cross_e2e.py plan "$HOST_ID" "$TARGET_ID"
 
   build:
@@ -90,7 +97,7 @@ jobs:
   mac:
     needs: [plan, build]
     if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.mac != '' }}
-    name: Apple Silicon
+    name: Apple Silicon (${{ inputs.macos_runner }})
     runs-on: ${{ fromJSON(needs.plan.outputs.mac).runner }}
     timeout-minutes: 120
     env:
@@ -139,6 +146,8 @@ jobs:
     name: Run and compare on ${{ matrix.target }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
+    env:
+      MAC_JOB_RESULT: ${{ needs.mac.result }}
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.checks) }}

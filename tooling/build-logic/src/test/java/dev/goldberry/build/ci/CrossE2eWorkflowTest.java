@@ -31,6 +31,15 @@ class CrossE2eWorkflowTest {
     }
 
     @Test
+    void schedulesOnlyTheAppleSiliconImageSelectedByThePlanner() {
+        assertTrue(workflow.contains("options: [macos-26, macos-15]"));
+        assertTrue(workflow.contains("default: macos-26"));
+        assertTrue(workflow.contains("MACOS_RUNNER: ${{ inputs.macos_runner }}"));
+        assertTrue(workflow.contains("runs-on: ${{ fromJSON(needs.plan.outputs.mac).runner }}"));
+        assertTrue(workflow.contains("MAC_JOB_RESULT: ${{ needs.mac.result }}"));
+    }
+
+    @Test
     void keepsMacRoutesIndependentOnOneRunner() {
         var mac = workflow.substring(workflow.indexOf("\n  mac:"), workflow.indexOf("\n  verify:"));
         assertTrue(mac.contains("needs: [plan, build]"));
