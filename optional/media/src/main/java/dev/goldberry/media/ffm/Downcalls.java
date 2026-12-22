@@ -4,11 +4,13 @@ import java.lang.foreign.FunctionDescriptor;
 import java.lang.foreign.Linker;
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.SymbolLookup;
+import java.lang.foreign.ValueLayout;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.function.Function;
 
 import dev.goldberry.media.ffm.layout.NativeTypes;
 
@@ -27,8 +29,8 @@ public final class Downcalls {
 
     private static final Linker LINKER = Linker.nativeLinker();
 
-    /// Every shape linked so far, for the native-image metadata this module
-    /// ships, as `Downcalls` records its own.
+    /// Every shape required by the initialized holders, including both widths
+    /// of a C `long` for the single metadata file shipped on all platforms.
     private static final List<DowncallShape> LINKED = Collections.synchronizedList(new ArrayList<>());
 
     private Downcalls() {}
@@ -50,6 +52,21 @@ public final class Downcalls {
     public static MethodHandle linkVariadic(FunctionDescriptor descriptor, int firstVariadic) {
         record(DowncallShape.variadic(descriptor, firstVariadic));
         return LINKER.downcallHandle(descriptor, Linker.Option.firstVariadicArg(firstVariadic));
+    }
+
+    /// Links a function with C `long` arguments and adapts them to Java `long`.
+    /// The JVM writing the metadata may run on a different OS from the target.
+    /// Record both LP64 and LLP64 descriptors in a stable order, but create a
+    /// handle only for the current linker's ABI.
+    ///
+    /// @param descriptor the C prototype parameterized by the platform's `long` layout
+    /// @param positions parameter indices in the handle, counting the address as 0
+    public static MethodHandle linkWithCLongs(Function<ValueLayout, FunctionDescriptor> descriptor, int... positions) {
+        var lp64 = descriptor.apply(ValueLayout.JAVA_LONG);
+        var llp64 = descriptor.apply(ValueLayout.JAVA_INT);
+        record(DowncallShape.of(lp64));
+        record(DowncallShape.of(llp64));
+        return cLongsAsLongs(link(NativeTypes.C_LONG.carrier() == long.class ? lp64 : llp64), positions);
     }
 
     /// `handle` taking a Java `long` at each of `positions`, where its descriptor
@@ -88,8 +105,8 @@ public final class Downcalls {
                         + " — was it built by optional/media/src/main/cmake with exports/goldberry-media.symbols?"));
     }
 
-    /// The distinct shapes linked so far: a variadic link and a plain one of the
-    /// same descriptor are two.
+    /// The distinct shapes required so far. A variadic link and a plain one
+    /// of the same descriptor are two.
     public static List<DowncallShape> linked() {
         synchronized (LINKED) {
             return List.copyOf(LINKED);

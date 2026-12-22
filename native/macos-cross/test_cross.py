@@ -156,19 +156,24 @@ class AbiImportTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Missing C query"):
             target_manifest(archive)
 
-    def test_gradle_only_supplements_the_exact_pre_libnet_export(self):
-        archive = self.archive(self.files)
-        with ZipFile(archive, "a") as z:
-            z.writestr("TARGET.sha256", "".join(f"{'a' * 64}  {name}\n" for name in INPUTS - {"lib/libnet.dylib"}))
-            z.writestr("QUERIES.sha256", "")
-        with self.assertRaisesRegex(ValueError, "libnet"):
-            gradle_build.measured_inputs(archive)
-        with patch.object(gradle_build, "FIRST_ABI", cross.checksum(archive)):
-            self.assertEqual(gradle_build.LIBNET, gradle_build.measured_inputs(archive)["lib/libnet.dylib"])
+    def test_gradle_only_supplements_the_exact_earlier_exports(self):
+        for pin, extra in (("FIRST_ABI", {"lib/libnet.dylib": cross.LIBNET}),
+                           ("LIBNET_ABI", {})):
+            missing = {**cross.MANAGEMENT, **extra}
+            archive = self.archive(self.files)
             with ZipFile(archive, "a") as z:
-                z.comment = b"changed"
-            with self.assertRaisesRegex(ValueError, "libnet"):
+                z.writestr("TARGET.sha256", "".join(f"{'a' * 64}  {name}\n" for name in INPUTS - missing.keys()))
+                z.writestr("QUERIES.sha256", "")
+            with self.subTest(pin=pin), self.assertRaisesRegex(ValueError, "management_ext"):
                 gradle_build.measured_inputs(archive)
+            with patch.object(cross, pin, cross.checksum(archive)):
+                actual = gradle_build.measured_inputs(archive)
+                self.assertEqual(INPUTS, actual.keys())
+                self.assertEqual(missing, {name: actual[name] for name in missing})
+                with ZipFile(archive, "a") as z:
+                    z.comment = b"changed"
+                with self.assertRaisesRegex(ValueError, "management_ext"):
+                    gradle_build.measured_inputs(archive)
 
     def test_query_report_names_missing_and_extra_rows_and_never_stages_a_partial_cache(self):
         archive = self.archive({**self.files, "BuiltinDirectives.cap": self.row.replace(b"JNIEnv", b"Other")})
@@ -347,6 +352,10 @@ class TargetTest(unittest.TestCase):
         (folder / "libnio.a.symbols").write_text("Java_sun_nio_ch_KQueue_poll\n")
         names = ["_Java_sun_nio_ch_KQueue_poll", "_JNI_OnLoad_java", "_pthread_create"]
         self.assertEqual({"libjava.a": 1, "libnio.a": 1}, cross.check_static_jni(names, self.jdk))
+        management = "Java_com_sun_management_internal_OperatingSystemImpl_initialize0"
+        (folder / "libmanagement_ext.a.symbols").write_text("JNI_OnLoad_management_ext\n" + management + "\n")
+        self.assertEqual({"libmanagement_ext.a": 2},
+                         cross.check_static_jni(["_JNI_OnLoad_management_ext", "_" + management], self.jdk))
         with self.assertRaisesRegex(ValueError, "No static JNI"):
             cross.check_static_jni(names[1:], self.jdk)
         host = folder.parent / "linux-amd64"

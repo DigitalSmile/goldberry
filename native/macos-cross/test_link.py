@@ -18,7 +18,7 @@ class LinkProbeTest(unittest.TestCase):
         self.jdk = self.kit / "graalvm.jdk/Contents/Home"
         self.libs = self.jdk / "lib/static/darwin-aarch64"
         svm = self.jdk / "lib/svm/clibraries/darwin-aarch64"
-        for folder, names in ((self.libs, "java nio net extnet zip prefs"), (svm, "jvm libchelper darwin")):
+        for folder, names in ((self.libs, "java nio net extnet zip prefs management_ext"), (svm, "jvm libchelper darwin")):
             folder.mkdir(parents=True)
             for name in names.split():
                 (folder / f"lib{name}.a").write_bytes(b"archive")
@@ -85,6 +85,7 @@ class LinkProbeTest(unittest.TestCase):
         self.assertEqual(["--force", "--verify"], (self.kit / "signatures").read_text().splitlines())
         flags = (self.kit / "flags").read_text().splitlines()
         self.assertIn(str(self.libs / "libjava.a"), flags)
+        self.assertIn(str(self.libs / "libmanagement_ext.a"), flags)
         self.assertFalse(any("undefined" in flag for flag in flags))
         self.assertIn("counter.o", flags)
         self.assertNotIn("-dynamiclib", flags)

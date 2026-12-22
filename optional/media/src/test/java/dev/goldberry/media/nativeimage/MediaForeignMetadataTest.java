@@ -1,13 +1,18 @@
 package dev.goldberry.media.nativeimage;
 
+import static java.lang.foreign.ValueLayout.ADDRESS;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+import static java.lang.foreign.ValueLayout.JAVA_LONG;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
+import java.lang.foreign.FunctionDescriptor;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashSet;
+import java.util.List;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -21,6 +26,21 @@ import dev.goldberry.media.ffm.MediaDescriptors;
 /// registered because it exists, not because a traced run reached it.
 @DisplayName("MediaForeignMetadata")
 class MediaForeignMetadataTest {
+
+    @Test
+    @DisplayName("the same media jar registers libvpx flags and deadlines for LP64 and LLP64")
+    void vpxUsesBothCLongWidths() {
+        var json = MediaForeignMetadata.render();
+        for (var cLong : List.of(JAVA_LONG, JAVA_INT)) {
+            var init = FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, ADDRESS, cLong, JAVA_INT);
+            var decode = FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, JAVA_INT, ADDRESS, cLong);
+            for (var descriptor : List.of(init, decode)) {
+                var entry = MetadataGrammar.entry(descriptor);
+                assertEquals(
+                        1L, json.lines().filter(line -> line.contains(entry)).count(), entry);
+            }
+        }
+    }
 
     @Test
     @DisplayName("holds the media bindings' shapes and every system decoder's, each once")

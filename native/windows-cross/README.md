@@ -216,13 +216,15 @@ done
 ln -s msvcrt.lib "$libs/MSVCRT.lib"
 ln -s oldnames.lib "$libs/OLDNAMES.lib"
 unzip -p "$sdk" c/ucrt/x64/ucrt.lib > "$libs/ucrt.lib"
-for file in kernel32 user32 uuid advapi32 ws2_32 secur32 iphlpapi userenv mswsock version ncrypt crypt32 winhttp; do
+for file in kernel32 user32 uuid advapi32 ws2_32 secur32 iphlpapi userenv mswsock version ncrypt crypt32 winhttp psapi; do
     unzip -pC "$sdk" "c/um/x64/$file.lib" > "$libs/$file.lib"
 done
 ```
 
 Run the linker in the repository root. The two `LIBCMT` exclusions
 cover case-sensitive library lookup. The probe also needs WinHTTP.
+The Showcase reaches OS management beans, which require the target
+JDK management archives and the Windows SDK's PSAPI import library.
 The final check inspects each PE32+ image without executing it.
 
 ```bash
@@ -237,8 +239,8 @@ for name in "${apps[@]}"; do
     "$lld" /machine:x64 /subsystem:console /incremental:no /filealign:4096 /timestamp:0 \
         /nodefaultlib:libcmt /nodefaultlib:LIBCMT /libpath:"$libs" /out:"$out/$name.exe" \
         "$dir/$name.obj" "$jdk"/lib/svm/clibraries/windows-amd64/{jvm,libchelper}.lib \
-        "$jdk"/lib/static/windows-amd64/{java,net,nio,extnet,zip,prefs,sunmscapi}.lib \
-        msvcrt.lib kernel32.lib advapi32.lib ws2_32.lib secur32.lib iphlpapi.lib \
+        "$jdk"/lib/static/windows-amd64/{java,net,nio,extnet,zip,prefs,sunmscapi,management,management_ext}.lib \
+        msvcrt.lib kernel32.lib advapi32.lib ws2_32.lib secur32.lib iphlpapi.lib psapi.lib \
         userenv.lib mswsock.lib version.lib ncrypt.lib crypt32.lib "${extra[@]}"
     java -cp "$out/tools" dev.goldberry.prototype.WindowsImage "$out/$name.exe"
 done

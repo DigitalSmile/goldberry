@@ -33,6 +33,7 @@ class WindowsCrossTest {
         assertEquals("libraries.jar" + File.pathSeparator + work.resolve("substitutions"), image.get(image.indexOf("-cp") + 1));
         assertTrue(image.contains("--target=windows-amd64"));
         assertTrue(image.contains("-J-Dsvm.targetArch=amd64"));
+        assertTrue(image.contains("-J--add-exports=java.base/jdk.internal.foreign.abi.x64.windows=org.graalvm.nativeimage.foreign"));
         assertTrue(image.contains("--initialize-at-run-time=java.net.DefaultInterface"));
         assertTrue(image.contains("-J--add-modules=jdk.crypto.mscapi"));
         assertTrue(image.contains("-J--patch-module=org.graalvm.nativeimage.objectfile=" + work.resolve("patch/objectfile")));
@@ -108,6 +109,8 @@ class WindowsCrossTest {
         assertEquals("lld-link", link.get(0));
         assertTrue(link.containsAll(List.of("/machine:x64", "/nodefaultlib:libcmt", "/nodefaultlib:LIBCMT",
                 "/libpath:" + libs, "/out:" + exe, object.toString(), "msvcrt.lib", "ws2_32.lib", "crypt32.lib",
+                "psapi.lib", target.resolve("lib/static/windows-amd64/management.lib").toString(),
+                target.resolve("lib/static/windows-amd64/management_ext.lib").toString(),
                 target.resolve("lib/static/windows-amd64/sunmscapi.lib").toString())));
         Files.createDirectory(work.resolve("SVM-5678"));
         assertThrows(IOException.class, () -> WindowsCross.object(work));

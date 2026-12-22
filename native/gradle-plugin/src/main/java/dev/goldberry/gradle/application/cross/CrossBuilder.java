@@ -85,7 +85,9 @@ public record CrossBuilder(Toolchain tool, Path archive, Path abi) {
                 throw new IOException("The cross adapter selects the compiler, CPU, JDK patches, output and ABI cache");
             }
         }
-        args.addAll(0, List.of("--exclude-config", ".*goldberry-natives-.*[.]jar", ".*native-image[.]properties",
-                "--initialize-at-run-time=dev.goldberry.natives"));
+        // Both sets of holders cache unbound handles from the running JVM's linker.
+        // Keep the descriptor metadata, but create these handles on the destination.
+        args.addAll(0, List.of("--exclude-config", ".*goldberry-(natives|vector)-.*[.]jar", ".*native-image[.]properties",
+                "--initialize-at-run-time=dev.goldberry.natives,dev.goldberry.vector.thorvg"));
     }
 }

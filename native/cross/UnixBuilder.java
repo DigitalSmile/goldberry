@@ -7,10 +7,12 @@ import java.lang.classfile.CodeBuilder;
 import java.lang.classfile.CodeModel;
 import java.lang.classfile.MethodModel;
 import java.lang.classfile.MethodTransform;
+import java.lang.classfile.Opcode;
 import java.lang.classfile.instruction.ConstantInstruction;
 import java.lang.classfile.instruction.InvokeInstruction;
 import java.lang.constant.ClassDesc;
 import java.lang.constant.MethodTypeDesc;
+import java.lang.foreign.Linker;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -56,10 +58,48 @@ final class UnixBuilder {
     }
 
     static void foreignAbi(Path out, String abiName) throws IOException {
+        var linker = switch (abiName) {
+            case "LinuxAArch64" -> "aarch64.linux.LinuxAArch64Linker";
+            case "MacOsAArch64" -> "aarch64.macos.MacOsAArch64Linker";
+            case "SysV" -> "x64.sysv.SysVx64Linker";
+            case "Win64" -> "x64.windows.Windowsx64Linker";
+            default -> throw new IOException("Unsupported foreign ABI " + abiName);
+        };
+        upcallLinker(out, ClassDesc.of("jdk.internal.foreign.abi." + linker));
         var abi = ClassDesc.of("com.oracle.svm.core.foreign.ABIs").nested(abiName);
         replace(out, "svm-foreign", "com.oracle.svm.core.foreign.AbiUtils",
                 "create", ClassDesc.of("com.oracle.svm.core.foreign.AbiUtils"), code ->
                         code.new_(abi).dup().invokespecial(abi, "<init>", MethodTypeDesc.ofDescriptor("()V")).areturn());
+    }
+
+    // CE 25i6 builds direct callback handles with a linker cached outside AbiUtils.
+    // A by-value struct can use entirely different carriers on the two platforms.
+    // Select the target only in this hosted feature. HotSpot still uses its own linker.
+    private static void upcallLinker(Path out, ClassDesc linker) throws IOException {
+        var entry = "com/oracle/svm/hosted/foreign/ForeignFunctionsFeature.class";
+        var cf = ClassFile.of();
+        var factory = Linker.class.describeConstable().orElseThrow();
+        var signature = MethodTypeDesc.of(factory);
+        try (var jar = new JarFile(BUILDER.resolve("svm-foreign.jar").toFile())) {
+            var feature = jar.getJarEntry(entry);
+            if (feature == null) throw new IOException("Missing " + entry);
+            var model = cf.parse(jar.getInputStream(feature).readAllBytes());
+            var replacements = new int[1];
+            var bytes = cf.transformClass(model, ClassTransform.transformingMethodBodies(
+                    method -> method.methodName().equalsString("<clinit>"), (code, part) -> {
+                if (part instanceof InvokeInstruction call && call.opcode() == Opcode.INVOKESTATIC
+                        && call.owner().asSymbol().equals(factory) && call.name().equalsString("nativeLinker")
+                        && call.typeSymbol().equals(signature)) {
+                    code.invokestatic(linker, "getInstance", MethodTypeDesc.of(linker));
+                    replacements[0]++;
+                } else {
+                    code.with(part);
+                }
+            }));
+            if (replacements[0] != 1) throw new IOException("Unexpected direct upcall linker in " + entry);
+            Files.createDirectories(out.resolve(entry).getParent());
+            Files.write(out.resolve(entry), bytes);
+        }
     }
 
     // Keep complete bodies, including exception handlers, when javac inlines target-specific integers.

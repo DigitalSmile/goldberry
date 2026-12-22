@@ -9,7 +9,6 @@ import java.lang.foreign.SymbolLookup;
 import java.lang.invoke.MethodHandle;
 
 import dev.goldberry.media.ffm.Downcalls;
-import dev.goldberry.media.ffm.layout.NativeTypes;
 
 /// The functions of libvpx the VP9 and VP8 decoder calls. `vpx_codec_flags_t`
 /// and the decode deadline are C `long`s, 4 bytes on Windows and 8 elsewhere,
@@ -23,8 +22,6 @@ public record VpxCalls(
         GetFrame getFrame,
         Vp8Dx vp8Dx,
         Vp9Dx vp9Dx) {
-
-    private static final java.lang.foreign.ValueLayout C_LONG = NativeTypes.C_LONG;
 
     /// Binds every function above.
     ///
@@ -112,8 +109,8 @@ public record VpxCalls(
     /// `ver` is `VPX_DECODER_ABI_VERSION`, which the layout file reports.
     public static final class DecInitVer {
 
-        private static final MethodHandle FD_vpx_codec_dec_init_ver = Downcalls.cLongsAsLongs(
-                Downcalls.link(FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, ADDRESS, C_LONG, JAVA_INT)), 4);
+        private static final MethodHandle FD_vpx_codec_dec_init_ver = Downcalls.linkWithCLongs(
+                cLong -> FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, ADDRESS, cLong, JAVA_INT), 4);
 
         private final MemorySegment address;
 
@@ -134,8 +131,8 @@ public record VpxCalls(
     /// data_sz, void *user_priv, long deadline)`
     public static final class Decode {
 
-        private static final MethodHandle FD_vpx_codec_decode = Downcalls.cLongsAsLongs(
-                Downcalls.link(FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, JAVA_INT, ADDRESS, C_LONG)), 5);
+        private static final MethodHandle FD_vpx_codec_decode = Downcalls.linkWithCLongs(
+                cLong -> FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, JAVA_INT, ADDRESS, cLong), 5);
 
         private final MemorySegment address;
 

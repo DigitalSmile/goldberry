@@ -25,8 +25,9 @@ TARGET = "darwin-aarch64"
 # The Windows builder also reads the Unix security policy and the target SCTP module.
 # These are covered by the pinned CE tarball, outside the original ABI manifest.
 WINDOWS_INPUTS = {"conf/security/java.security", "jmods/jdk.sctp.jmod"}
-# JNI archives passed to the Apple linker by link-object.sh.
-JDK_LIBRARIES = ("java", "nio", "net", "extnet", "zip", "prefs")
+# The operating system MXBean used by Showcase loads management_ext. Its
+# Darwin symbol manifest depends on java and jvm, both already in the link.
+JDK_LIBRARIES = ("java", "nio", "net", "extnet", "zip", "prefs", "management_ext")
 # Supply only missing classes. Replacing the host's default filesystem would
 # also redirect the compiler's own file access to macOS.
 CLASSES = {
@@ -47,6 +48,27 @@ def checksum(path):
         for chunk in iter(lambda: stream.read(1024 * 1024), b""):
             digest.update(chunk)
     return digest.hexdigest()
+
+
+# Supplement only the exact earlier CE 25i6 exports. The verified Mac archive
+# supplies the missing measurements. Any other ZIP must carry the full set.
+FIRST_ABI = "06eec535f662676b667ec972c37db2fbad2845abcb46271010c261085c2c1cf0"
+LIBNET_ABI = "605e6859ce9eabbfae3f6e8290e30ab0e636d3232e2bb975bc3647bbf70b6f76"
+LIBNET = "ccb8a032d818ba7aad39a272bba5f55e761d65fd01bd625d5625ec393ad8abbf"
+MANAGEMENT = {
+    "lib/static/darwin-aarch64/libmanagement_ext.a": "244031570b5a018396def3f9c8788d3124757682700618d981144330958932de",
+    "lib/static/darwin-aarch64/libmanagement_ext.a.symbols": "d46b2452e3a895f295adb23ffb0a8e3cb933c08c1d548552af4043403a3ccb71",
+    "lib/libmanagement_ext.dylib": "59c7d35d1b5083ae3eae1dd5e24bbdfa869d4f1b7f4a3bbbb5e04714f2554e16",
+}
+
+
+def measured_target_inputs(abi):
+    """Share fingerprint checks between the Gradle driver and the standalone linker kit."""
+    extra = {
+        FIRST_ABI: {**MANAGEMENT, "lib/libnet.dylib": LIBNET},
+        LIBNET_ABI: MANAGEMENT,
+    }.get(checksum(abi))
+    return target_manifest(abi, supplemental=extra)
 
 
 def stage_target(archive, work, jdk, expected=None, *, windows=False):
@@ -267,6 +289,7 @@ def run_builder(kit, work, jdk, abi, dynamic_jni=False, *, checks=None, check_on
         patches["org.graalvm.nativeimage." + name] = overrides / name
     command = [
         *options, *[f"-J--patch-module={m}={path}" for m, path in patches.items()],
+        "-J--add-exports=java.base/jdk.internal.foreign.abi.aarch64.macos=org.graalvm.nativeimage.foreign",
         "-J-Dsvm.targetArch=aarch64", "-J-Dsvm.targetName=Mac OS X", "--target=" + TARGET,
         "-march=compatibility", "--future-defaults=run-time-initialize-file-system-providers",
         "--initialize-at-run-time=sun.nio.ch.KQueue,sun.nio.ch.SocketOptionRegistry$LazyInitialization,"
@@ -384,7 +407,7 @@ def main():
         parser.error("Choose an output directory outside the host JDK")
     if not args.check_only and (output.exists() or output.is_symlink()):
         parser.error("Output already exists. Choose a new --output directory.")
-    expected = target_manifest(args.abi)
+    expected = measured_target_inputs(args.abi)
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=output.parent, prefix=".darwin-") as tmp:
         work = Path(tmp)

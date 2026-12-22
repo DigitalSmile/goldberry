@@ -67,6 +67,13 @@ class LinuxLinkTest(unittest.TestCase):
         link.observe(client([("_CFNetworkCopyProxiesForURL", 256)], framework), providers, {})
         self.assertEqual(providers, {"_CFNetworkCopyProxiesForURL": framework})
 
+    def test_management_uses_the_darwin_jni_archive_and_a_measured_system_client(self):
+        self.assertIn("lib/static/darwin-aarch64/libmanagement_ext.a", link.ARCHIVES)
+        self.assertIn("lib/libmanagement_ext.dylib", link.CLIENTS)
+        providers = {}
+        link.observe(client([("_pid_for_task", 256)]), providers, {})
+        self.assertEqual(providers, {"_pid_for_task": SYSTEM})
+
     def test_stubs_preserve_install_names_and_escape_symbols(self):
         with self.assertRaisesRegex(ValueError, "No observed imports"):
             link.write_stubs(self.root, {}, {})

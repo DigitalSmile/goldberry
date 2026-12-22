@@ -14,6 +14,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.zip.ZipFile;
 
 /// Exercises both branches with a synthetic target, including a handler
@@ -73,7 +74,10 @@ final class DarwinBuilderTest {
         checkBranches(arm, "jdk/internal/util/Architecture", "isAARCH64");
         checkWindowsCopies();
         if (args.length > 0) {
-            for (var abi : List.of("LinuxAArch64", "MacOsAArch64")) {
+            var linkers = Map.of("LinuxAArch64", "aarch64/linux/LinuxAArch64Linker",
+                    "MacOsAArch64", "aarch64/macos/MacOsAArch64Linker",
+                    "Win64", "x64/windows/Windowsx64Linker", "SysV", "x64/sysv/SysVx64Linker");
+            for (var abi : linkers.keySet()) {
                 var out = Path.of(args[0]);
                 UnixBuilder.foreignAbi(out, abi);
                 var patched = cf.parse(out.resolve("com/oracle/svm/core/foreign/AbiUtils.class"));
@@ -83,6 +87,18 @@ final class DarwinBuilderTest {
                         && call.name().equalsString("<init>")
                         && call.owner().asInternalName().equals("com/oracle/svm/core/foreign/ABIs$" + abi))) {
                     throw new AssertionError("Missing ABI constructor for " + abi);
+                }
+                var feature = cf.parse(out.resolve("com/oracle/svm/hosted/foreign/ForeignFunctionsFeature.class"));
+                var init = feature.methods().stream().filter(m -> m.methodName().equalsString("<clinit>"))
+                        .findFirst().orElseThrow().code().orElseThrow();
+                var owner = "jdk/internal/foreign/abi/" + linkers.get(abi);
+                var factories = init.elementStream().filter(InvokeInstruction.class::isInstance)
+                        .map(InvokeInstruction.class::cast)
+                        .filter(call -> call.name().equalsString("nativeLinker") || call.name().equalsString("getInstance"))
+                        .toList();
+                if (factories.size() != 1 || !factories.getFirst().owner().asInternalName().equals(owner)
+                        || !factories.getFirst().type().equalsString("()L" + owner + ";")) {
+                    throw new AssertionError("Wrong direct upcall linker for " + abi);
                 }
             }
         }

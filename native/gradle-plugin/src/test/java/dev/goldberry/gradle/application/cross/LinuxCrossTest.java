@@ -1,6 +1,7 @@
 package dev.goldberry.gradle.application.cross;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -72,6 +73,7 @@ class LinuxCrossTest {
         LinuxCross.options(x64, args, work, work.resolve(x64.driver));
         assertTrue(args.contains("--target=linux-amd64"));
         assertTrue(args.contains("-J-Dsvm.targetArch=amd64"));
+        assertTrue(args.contains("-J--add-exports=java.base/jdk.internal.foreign.abi.x64.sysv=org.graalvm.nativeimage.foreign"));
         assertTrue(args.contains("--native-compiler-path=" + work.resolve(x64.driver)));
         assertThrows(IOException.class, () -> LinuxTarget.of("linux-amd64"));
     }
@@ -96,10 +98,28 @@ class LinuxCrossTest {
     }
 
     @Test
+    void crossBuildDefersPlatformHandlesButKeepsTheirReachabilityMetadata() throws IOException {
+        var args = new ArrayList<>(List.of("-cp", "classifiers.jar"));
+        CrossBuilder.options(args);
+        var exclude = args.indexOf("--exclude-config");
+        var jars = args.get(exclude + 1);
+        var config = args.get(exclude + 2);
+        for (var artifact : List.of("goldberry-vector", "goldberry-natives")) {
+            var prefix = "META-INF/native-image/dev.goldberry/" + artifact + "/";
+            assertTrue(("build/libs/" + artifact + "-2026.4-SNAPSHOT.jar").matches(jars));
+            assertTrue((prefix + "native-image.properties").matches(config));
+            assertFalse((prefix + "reachability-metadata.json").matches(config));
+        }
+        assertFalse("goldberry-media-2026.4-SNAPSHOT.jar".matches(jars));
+        assertTrue(args.contains("--initialize-at-run-time=dev.goldberry.natives,dev.goldberry.vector.thorvg"));
+    }
+
+    @Test
     void retainsApplicationArgumentsAndAddsPrivatePatches(@TempDir Path work) throws IOException {
         var args = new ArrayList<>(List.of("-cp", "platform.jar", "-o", "my app"));
         LinuxCross.options(LinuxTarget.ARM64, args, work, work.resolve("gcc"));
         assertTrue(args.contains("--target=linux-aarch64"));
+        assertTrue(args.contains("-J--add-exports=java.base/jdk.internal.foreign.abi.aarch64.linux=org.graalvm.nativeimage.foreign"));
         assertTrue(args.contains("-march=compatibility"));
         assertTrue(args.contains("-J--patch-module=java.base=" + work.resolve("patch/java.base")));
         assertTrue(args.contains("platform.jar" + File.pathSeparator + work.resolve("substitutions")));

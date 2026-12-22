@@ -149,6 +149,8 @@ class AbiProbeTest {
             var inputs = text(zip, "TARGET.sha256");
             assertTrue(inputs.contains("  " + library + "\n"));
             assertTrue(inputs.contains("  lib/libnet.dylib\n"));
+            assertTrue(inputs.contains("  lib/libmanagement_ext.dylib\n"));
+            assertTrue(inputs.contains("  lib/static/darwin-aarch64/libmanagement_ext.a\n"));
             assertEquals(List.of(library + ".symbols"), inputs.lines().filter(line -> line.endsWith(".symbols"))
                     .map(line -> line.split("  ")[1]).toList());
         }

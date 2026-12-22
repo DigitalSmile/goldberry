@@ -86,6 +86,7 @@ image=(native-image --target=windows-amd64 -J-Dsvm.targetArch=amd64 -march=compa
     --future-defaults=run-time-initialize-file-system-providers
     --initialize-at-run-time=sun.nio.ch.WEPoll,sun.nio.ch.PipeImpl,sun.nio.ch.UnixDomainSockets
     -J--add-opens=java.base/jdk.internal.module=ALL-UNNAMED --features=dev.goldberry.prototype.windows.WindowsFeature
+    -J--add-exports=java.base/jdk.internal.foreign.abi.x64.windows=org.graalvm.nativeimage.foreign
     -J--patch-module=java.base="$PWD/patch/java.base" -J--patch-module=java.prefs="$PWD/patch/java.prefs"
     -J--patch-module=jdk.net="$PWD/patch/jdk.net"
     -J--patch-module=org.graalvm.nativeimage.objectfile="$PWD/patch/objectfile"

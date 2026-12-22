@@ -23,9 +23,12 @@ final class WindowsCross {
     private static final String PREFIX = "graalvm-community-25.6.5.1+2.1/";
     private static final String STATIC = "lib/static/windows-amd64/";
     private static final String SUPPORT = "lib/svm/clibraries/windows-amd64/";
-    private static final List<String> LIBRARIES = List.of("java", "net", "nio", "extnet", "zip", "prefs", "sunmscapi");
+    // Applications using the management beans need the target JDK's JNI archives and PSAPI.
+    private static final List<String> LIBRARIES = List.of("java", "net", "nio", "extnet", "zip", "prefs", "sunmscapi",
+            "management", "management_ext");
     private static final List<String> IMPORTS = List.of("kernel32.Lib", "AdvAPI32.Lib", "WS2_32.Lib", "Secur32.Lib",
-            "iphlpapi.lib", "UserEnv.Lib", "MsWSock.Lib", "Version.Lib", "ncrypt.lib", "Crypt32.Lib", "winhttp.lib");
+            "iphlpapi.lib", "UserEnv.Lib", "MsWSock.Lib", "Version.Lib", "ncrypt.lib", "Crypt32.Lib", "winhttp.lib",
+            "psapi.lib");
     private static final String METADATA = "-H:ConfigurationFileDirectories=";
 
     private WindowsCross() {}
@@ -187,6 +190,7 @@ final class WindowsCross {
                 "--initialize-at-run-time=java.net.DefaultInterface",
                 "--initialize-at-run-time=sun.nio.ch.WEPoll,sun.nio.ch.PipeImpl,sun.nio.ch.UnixDomainSockets",
                 "-J--add-opens=java.base/jdk.internal.module=ALL-UNNAMED",
+                "-J--add-exports=java.base/jdk.internal.foreign.abi.x64.windows=org.graalvm.nativeimage.foreign",
                 "--features=dev.goldberry.prototype.windows.WindowsFeature",
                 "-J--patch-module=org.graalvm.nativeimage.objectfile=" + work.resolve("patch/objectfile"),
                 "-J--patch-module=org.graalvm.nativeimage.foreign=" + work.resolve("patch/foreign")));

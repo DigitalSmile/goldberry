@@ -22,7 +22,8 @@ record WindowsObject(int sections, int textBytes, int symbols, int undefined, in
         require(result.unwindRecords > 0, "Missing Windows unwind data");
         var libraries = Path.of(args[1], "lib");
         var exports = new HashSet<>(Files.readAllLines(libraries.resolve("svm/clibraries/windows-amd64/jvm.lib.symbols")));
-        for (var lib : List.of("java", "net", "extnet", "nio", "zip", "prefs", "sunmscapi")) {
+        for (var lib : List.of("java", "net", "extnet", "nio", "zip", "prefs", "sunmscapi",
+                "management", "management_ext")) {
             exports.addAll(Files.readAllLines(libraries.resolve("static/windows-amd64/" + lib + ".lib.symbols")));
         }
         verifyProviders(names, exports, object.getFileName().toString());

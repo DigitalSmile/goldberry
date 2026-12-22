@@ -22,7 +22,8 @@ from macho import MACOS_VERSION, PAGE_SIZE, inspect_image, require_arm64
 # Only these clients from the measured CE distribution supply import evidence.
 # A name absent from their two-level imports stays unresolved at link time.
 CLIENTS = {"lib/svm/bin/native-image", "lib/libjava.dylib", "lib/libnio.dylib",
-           "lib/server/libjvm.dylib", "lib/libnative-image-agent.dylib", "lib/libnet.dylib"}
+           "lib/server/libjvm.dylib", "lib/libnative-image-agent.dylib", "lib/libnet.dylib",
+           "lib/libmanagement_ext.dylib"}
 LIBRARIES = ("/usr/lib/libSystem.B.dylib", "/usr/lib/libobjc.A.dylib",
              "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
              "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation",

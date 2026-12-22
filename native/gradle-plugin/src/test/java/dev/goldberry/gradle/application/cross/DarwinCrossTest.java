@@ -25,7 +25,9 @@ class DarwinCrossTest {
         assertTrue(Files.isRegularFile(work.resolve("cross/UnixFeature.java")));
         assertTrue(Files.isRegularFile(darwin.resolve("gradle_build.py")));
         assertTrue(Files.isRegularFile(darwin.resolve("host/DefaultFileSystemProvider.java")));
-        assertTrue(Files.readAllLines(darwin.resolve("target-files.txt")).contains("lib/libnet.dylib"));
+        assertTrue(Files.readAllLines(darwin.resolve("target-files.txt")).containsAll(List.of(
+                "lib/libnet.dylib", "lib/libmanagement_ext.dylib", "lib/static/darwin-aarch64/libmanagement_ext.a",
+                "lib/static/darwin-aarch64/libmanagement_ext.a.symbols")));
         assertFalse(Files.exists(darwin.resolve("DarwinCounter.java")));
     }
 

@@ -148,8 +148,10 @@ public final class LinuxCross {
         CrossBuilder.options(args);
         var cp = args.indexOf("-cp");
         args.set(cp + 1, args.get(cp + 1) + File.pathSeparator + work.resolve("substitutions"));
+        var linker = profile == LinuxTarget.ARM64 ? "aarch64.linux" : "x64.sysv";
         args.addAll(0, List.of("--target=linux-" + profile.arch, "-J-Dsvm.targetArch=" + profile.arch, "-march=compatibility",
                 "--native-compiler-path=" + driver,
+                "-J--add-exports=java.base/jdk.internal.foreign.abi." + linker + "=org.graalvm.nativeimage.foreign",
                 "-J--patch-module=org.graalvm.nativeimage.foreign=" + work.resolve("patch/foreign"),
                 "-J--patch-module=java.base=" + work.resolve("patch/java.base"),
                 "-H:+UnlockExperimentalVMOptions", "-H:PageSize=65536", "-H:-UnlockExperimentalVMOptions"));

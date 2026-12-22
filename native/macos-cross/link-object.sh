@@ -17,7 +17,7 @@ cd "$(dirname "$0")"
 [[ ! -e link-check && ! -L link-check ]] || fail 'Move the previous link-check before linking again.'
 libs="$graal/lib/static/darwin-aarch64"
 svm="$graal/lib/svm/clibraries/darwin-aarch64"
-archives=("$libs"/lib{java,nio,net,extnet,zip,prefs}.a "$svm"/lib{jvm,libchelper,darwin}.a)
+archives=("$libs"/lib{java,nio,net,extnet,zip,prefs,management_ext}.a "$svm"/lib{jvm,libchelper,darwin}.a)
 xcrun python3 -I -B - "$graal" "${archives[@]}" <<'PY'
 from hashlib import sha256
 import json

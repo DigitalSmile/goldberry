@@ -210,13 +210,16 @@ python3 -B cross/linux_link.py --object-dir darwin-object \
     --mac-archive "$MAC_ARCHIVE" --lld "$LLD" --output linux-linked
 ```
 
-The script reads nine static archives and six Mach-O clients from the
+The script reads ten static archives and seven Mach-O clients from the
 digest-checked Mac JDK. It uses the clients' recorded imports to write
 temporary text stubs for five system libraries. The socket check needs
-the CFNetwork imports recorded in `libnet.dylib`. If your `TARGET.sha256`
-omits this file, repeat the ABI export before building. This covers only
-the Counter fixture. Unknown references fail at link time. The script
-uses no Apple SDK and never runs the Mac binaries.
+the CFNetwork imports recorded in `libnet.dylib`. Showcase uses the
+operating system MXBean, which needs `libmanagement_ext.a`, its symbol
+list and the system import evidence in `libmanagement_ext.dylib`.
+The importer recognizes two earlier CE 25i6 exports by exact ZIP digest
+and checks the missing inputs against pinned hashes. For other incomplete
+manifests, repeat the ABI export before building. Unknown references fail
+at link time. The script uses no Apple SDK and never runs the Mac binaries.
 
 It checks the entry, deployment target, heap, symbol providers, chained
 imports and ad hoc signature page hashes. It leaves the verified binary
