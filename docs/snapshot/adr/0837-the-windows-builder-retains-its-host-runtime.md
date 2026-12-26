@@ -29,6 +29,11 @@ prevents an extra host entry from remaining active. Leave the host
 entropy source and the rest of the compiler's security policy intact.
 Use the target's strong random settings in the application.
 
+For Darwin, initialize `AppleProvider` and its nested `ProviderService`
+at build time. Native Image can retain both through the JCE provider
+cache. The pinned JDK constructs only service descriptors here. Keep
+the Keychain implementations outside this initialization rule.
+
 Initialize `sun.net.NetHooks` in the Unix application. The Windows
 branch of its merged initializer skips the Unix TCP provider. Saving
 that state in the image leaves both bind and connect with a null

@@ -466,8 +466,18 @@ class PublishWorkflowsTest {
         assertTrue(discover.contains(":crossReleases"));
         assertTrue(discover.contains("steps.discover.outputs.releases"));
         var measure = jobs[1];
-        assertTrue(measure.contains("needs: discover"));
-        assertTrue(measure.contains("fromJSON(needs.discover.outputs.releases)"));
+        var matrices = measure.split("\n  measure-macos:\n");
+        assertEquals(2, matrices.length);
+        for (var matrix : matrices) {
+            assertTrue(matrix.contains("needs: discover"));
+            assertTrue(matrix.contains("fromJSON(needs.discover.outputs.releases)"));
+            assertTrue(matrix.contains("fail-fast: false"));
+        }
+        assertTrue(matrices[0].contains("target: [linux-x64, linux-aarch64, windows-x64]"));
+        assertTrue(matrices[0].contains("steps: &measurements"));
+        assertTrue(matrices[1].contains("target: [macos-aarch64]"));
+        assertTrue(matrices[1].contains("max-parallel: 1\n"));
+        assertTrue(matrices[1].contains("steps: *measurements"));
         assertTrue(measure.contains("version: ${{ matrix.release.version }}"));
         assertTrue(measure.contains("java-version: ${{ matrix.release.java }}"));
         assertTrue(measure.contains("toJSON(matrix.release)"));
@@ -491,7 +501,7 @@ class PublishWorkflowsTest {
                 && step.contains("matrix.target") && !step.contains("cache-hit")));
         assertTrue(measure.contains("name: ${{ matrix.release.tag }}-${{ matrix.target }}"));
         var catalog = jobs[2];
-        assertTrue(catalog.contains("needs: [discover, measure]"));
+        assertTrue(catalog.contains("needs: [discover, measure, measure-macos]"));
         assertTrue(catalog.contains("GOLDBERRY_CE_RELEASES: ${{ needs.discover.outputs.releases }}"));
         var download = catalog.indexOf("uses: actions/download-artifact@");
         assertTrue(download >= 0 && download < catalog.indexOf(":crossCatalog"));

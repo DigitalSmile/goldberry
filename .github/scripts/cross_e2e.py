@@ -177,8 +177,9 @@ def downloaded_handoff(incoming, host, target, fixture=COUNTER):
     if flat.is_file() and json.loads(flat.read_bytes()).get("host") == host:
         return incoming
     # A cancelled job can still have uploaded earlier targets. Check the files first.
-    if host == "macos-aarch64" and os.environ.get("MAC_JOB_RESULT") == "cancelled":
-        raise FileNotFoundError(f"Missing handoff {name}. Apple Silicon was cancelled. "
+    mac_result = os.environ.get("MAC_JOB_RESULT")
+    if host == "macos-aarch64" and mac_result in ("cancelled", "abandoned"):
+        raise FileNotFoundError(f"Missing handoff {name}. Apple Silicon was {mac_result}. "
                                 "Check its runner annotations and rerun Apple Silicon with its dependent jobs "
                                 "or dispatch with the other macos_runner image.")
     raise FileNotFoundError(f"Missing handoff {name}. Check the corresponding build job.")

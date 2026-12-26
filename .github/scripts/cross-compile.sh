@@ -38,7 +38,7 @@ if [[ "$result" != 0 ]]; then
     # compiler cause without uploading the environment and JVM arguments.
     for report in "$E2E_PROJECT"/build/{tmp/goldberryCrossNativeImage*/*,native/goldberryCrossNativeImage*}/svm_err_*.md; do
         [[ -f "$report" ]] || continue
-        awk '/^## Stack Trace/ { trace=1; next } /^## / { trace=0 } trace' "$report" > "${report%.md}.log"
+        awk '/^## Stack Trace/ { trace=1; next } /^## / { trace=0 } trace' "$report" | tee "${report%.md}.log"
     done
     if [[ "$E2E_PROFILE" != counter-batch ]]; then exit "$result"; fi
 fi

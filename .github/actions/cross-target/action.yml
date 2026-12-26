@@ -49,4 +49,4 @@ runs:
           ${{ env.E2E_PROJECT }}/build/native/goldberryCrossNativeImage*/svm_err_*.log
           ${{ env.E2E_PROJECT }}/build/configuration-replay.log
         if-no-files-found: ignore
-        retention-days: 3
+        retention-days: 14

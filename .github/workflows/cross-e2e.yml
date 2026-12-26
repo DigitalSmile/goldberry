@@ -48,7 +48,11 @@ env:
 jobs:
   plan:
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      actions: read
+      checks: read
     outputs:
       project: ${{ steps.routes.outputs.project }}
       application: ${{ steps.routes.outputs.application }}
@@ -68,6 +72,16 @@ jobs:
           TARGET_ID: ${{ inputs.target }}
           MACOS_RUNNER: ${{ inputs.macos_runner }}
         run: python3 .github/scripts/cross_e2e.py plan "$HOST_ID" "$TARGET_ID"
+      # Let a concurrent Snapshot finish before any host resolves the mutable Maven coordinates.
+      - name: Wait for this revision's snapshot
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          snapshot=$(gh run list --workflow snapshot.yml --commit "$GITHUB_SHA" --limit 1 \
+            --json databaseId --jq '.[0].databaseId // empty')
+          if [[ -n "$snapshot" ]]; then
+            gh run watch "$snapshot" --exit-status --compact --interval 60
+          fi
 
   build:
     needs: plan

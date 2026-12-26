@@ -137,6 +137,8 @@ selector while the output selects Unix providers and calling conventions.
 The private JVM reads the Unix provider order before service discovery.
 The [provider checks](verification.md#windows-host-provider-discovery)
 reject Windows-only JNI dependencies before image analysis.
+For Darwin, [the image retains Apple's provider metadata](verification.md#ci-on-e74b30b8)
+without opening a Keychain on the build host.
 The [TCP hooks](verification.md#windows-host-tcp-hooks) initialize on
 the destination so that socket bind and connect use the Unix provider.
 
@@ -176,8 +178,10 @@ On macOS ARM64, CE 25.0.0 through 25.0.2 put Darwin measurements in
 Both layouts require `MAP_JIT`, the Darwin machine context layout and a
 matching measurement for every generated query.
 
-Before publishing, CI compares the complete catalog with the release
-list captured at the start of the run. A missing release, incomplete set
+CI schedules [one Mac measurement at a time](verification.md#ci-on-e74b30b8)
+while Linux and Windows run in parallel. Before publishing, CI compares
+the complete catalog with the release list captured at the start of
+the run. A missing release, incomplete set
 of targets or stale archive prevents replacement of the previous nightly
 catalog. [Verification](verification.md#nightly-ce-manifests)
 

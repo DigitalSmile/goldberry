@@ -319,6 +319,8 @@ class TargetTest(unittest.TestCase):
         for module, path in patches.items():
             self.assertIn(f"--patch-module={module}={path}", commands[2])
         self.assertIn("--features=dev.goldberry.prototype.unix.UnixFeature", options)
+        self.assertIn("--initialize-at-build-time=apple.security.AppleProvider,"
+                      "apple.security.AppleProvider$ProviderService", options)
         self.assertIn("--initialize-at-run-time=sun.net.NetHooks", options)
         self.assertIn(f"-J-Dgoldberry.unix.security={self.work / 'target/conf/security/java.security'}", options)
 

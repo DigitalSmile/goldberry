@@ -3,8 +3,11 @@
 In GitHub Actions open **Cross-compilation E2E** and choose **Run workflow**.
 The [workflow](../../../.github/workflows/cross-e2e.yml) is manual and read-only.
 It builds the application plugin from the selected checkout and uses the
-matching Goldberry snapshot libraries. Run it on a revision with a published
-toolkit snapshot. No plugin publication is needed.
+matching Goldberry snapshot libraries. If the selected commit has a
+Snapshot run, planning waits for the latest run to succeed before any
+builder resolves dependencies. For a commit with no Snapshot run, make
+sure the published libraries are compatible before dispatching. No
+plugin publication is needed.
 The fixture records the checkout plugin's SHA-256 during configuration.
 Replacing the JAR invalidates the fixture's cached configuration even
 when its snapshot filename stays the same.
@@ -79,6 +82,10 @@ it uses X11 under Xvfb and selects Mesa lavapipe for GPU checks. This
 exercises Vulkan presentation in software. Verify physical GPUs on the
 intended hardware as well. The GPU profile requires a usable device on
 every selected destination. Choose an individual target to limit it.
+
+For a failed compile, check the job output for the Native Image stack
+trace. Download the `logs-<application>-<host>-to-<target>` artifact
+within 14 days for the compiler logs.
 
 If **Apple Silicon** has no steps, check its annotations for a runner
 allocation failure. Affected destinations report missing Mac uploads

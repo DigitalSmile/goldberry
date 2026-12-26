@@ -32,7 +32,10 @@ Isolate tools, handoffs and upload steps per target. A failed build
 must remain visible while other targets can still run. Verify the
 executable hash again on the target, relocate it and exercise the
 same modular application as a native control. Require identical
-resolved dependencies for both builds.
+resolved dependencies for both builds. When a Snapshot run exists for
+the selected revision, require it to succeed before resolving dependencies.
+Publication can replace individual modules between builds. Keep comparing
+the manifests because another publication can still change the inputs.
 Share a control between builds arriving at the same destination.
 Identify a handoff by its recorded host and target. The number of
 successful uploads can differ from the planned matrix, and the

@@ -14,7 +14,9 @@ comparing application behavior with a native control on that target.
 
 Use Java and Gradle to run a GraalVM Community Edition 25 or newer probe
 on each published desktop platform. Discover standard and Innovation
-releases once per run. Key each release and platform independently by
+releases once per run. Schedule one Apple Silicon measurement at a time
+to limit concurrent requests for hosted Mac runners. Keep the Linux
+and Windows measurements parallel. Key each release and platform independently by
 archive digest, runner image, OS version and installed CE release metadata. A cache miss
 measures the native C queries. Reuse an exact hit across repository
 commits. Increment the cache format version when the probe contract changes.

@@ -18,6 +18,9 @@ decisions.
 
 ## Current development
 
+- **CI.** The [Showcase and workflow checks](verification.md#ci-on-e74b30b8)
+  cover smoke listener cleanup, Snapshot publication before cross-builds
+  and serial Apple Silicon measurements in the nightly catalog.
 - **Cross-compilation E2E.** All twelve foreign routes and four native
   controls [passed in one hosted run](verification.md#apple-silicon-e2e-allocation)
   after GitHub allocated the shared Apple Silicon runner. The

@@ -151,6 +151,7 @@ echo "Configuration cache entry reused."
             failure = subprocess.run(command, cwd=root, env=env, capture_output=True, timeout=30)
             self.assertEqual(17, failure.returncode)
             self.assertEqual("```java\ncause 0: failed\n```\n", report.with_suffix(".log").read_text())
+            self.assertEqual(report.with_suffix(".log").read_bytes(), failure.stdout)
 
 
 class StagingTest(unittest.TestCase):
@@ -268,6 +269,9 @@ class HandoffTest(unittest.TestCase):
 
     @patch("cross_e2e.smoke", return_value="ok")
     def test_cancelled_mac_job_explains_missing_upload_and_still_checks_other_builds(self, smoke):
+        with patch.dict(os.environ, MAC_JOB_RESULT="abandoned"):
+            with self.assertRaisesRegex(FileNotFoundError, "Apple Silicon was abandoned"):
+                ci.downloaded_handoff(self.folder.parent, "macos-aarch64", self.target)
         with patch.dict(os.environ, {"MAC_JOB_RESULT": "cancelled"}, clear=True):
             with self.assertRaisesRegex(SystemExit, "Apple Silicon was cancelled"):
                 ci.verify(self.build, ["macos-aarch64", self.host], self.target, self.pin, self.revision)

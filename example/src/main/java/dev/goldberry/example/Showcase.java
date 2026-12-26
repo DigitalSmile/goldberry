@@ -826,6 +826,9 @@ public final class Showcase implements Application {
     @Override
     public void stop() {
         cancelTrayStartup();
+        if (smoke != null) {
+            smoke.stop();
+        }
         // The tray first, and for a reason the icons do not have: an icon left
         // open leaks memory inside this process, while a tray left up leaves a
         // picture in somebody's notification area that the shell will not clean

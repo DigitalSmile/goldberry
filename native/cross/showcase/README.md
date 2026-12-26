@@ -6,8 +6,9 @@ the selected destination. The plugin selects the desktop, Media and
 Vector classifiers. This application also requests the LiteHTML engine.
 Use a snapshot containing the portable Media metadata. A Media JAR
 generated with only the Unix width of C `long` fails to register the
-Windows VPX decoder calls. Wait for the matching snapshot publication
-before dispatching a Windows comparison.
+Windows VPX decoder calls. The hosted workflow waits for a matching
+Snapshot run. For local builds, check that publication has finished
+before resolving the libraries.
 
 Use the same GraalVM CE 25i6 and target tools as the
 [Counter workflow](../e2e/README.md). From the repository root, build the

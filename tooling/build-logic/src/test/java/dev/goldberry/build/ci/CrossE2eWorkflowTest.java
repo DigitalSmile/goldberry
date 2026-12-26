@@ -33,6 +33,15 @@ class CrossE2eWorkflowTest {
     }
 
     @Test
+    void waitsForTheMatchingSnapshotBeforeResolvingDependencies() {
+        var plan = workflow.substring(workflow.indexOf("\n  plan:"), workflow.indexOf("\n  build:"));
+        assertTrue(plan.contains("actions: read"));
+        assertTrue(plan.contains("checks: read"));
+        assertTrue(plan.contains("gh run list --workflow snapshot.yml --commit \"$GITHUB_SHA\""));
+        assertTrue(plan.contains("gh run watch \"$snapshot\" --exit-status"));
+    }
+
+    @Test
     void schedulesOnlyTheAppleSiliconImageSelectedByThePlanner() {
         assertTrue(workflow.contains("options: [macos-26, macos-15]"));
         assertTrue(workflow.contains("default: macos-26"));

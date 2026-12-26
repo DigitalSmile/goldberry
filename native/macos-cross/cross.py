@@ -215,6 +215,8 @@ def windows_builder(run, work):
     options = ["-J" + providers, "-J--add-opens=java.base/jdk.internal.module=ALL-UNNAMED",
                f"-J-Dgoldberry.unix.security={target / 'conf/security/java.security'}",
                "--features=dev.goldberry.prototype.unix.UnixFeature",
+               # JCE retains the provider and its service descriptors in the image heap. KeychainStore stays lazy.
+               "--initialize-at-build-time=apple.security.AppleProvider,apple.security.AppleProvider$ProviderService",
                # A null TCP provider from Windows makes bind fail before the image can reach kqueue.
                "--initialize-at-run-time=sun.net.NetHooks",
                "--initialize-at-run-time=java.net.DefaultInterface,sun.nio.ch.UnixDomainSockets,"

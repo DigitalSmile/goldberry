@@ -47,19 +47,17 @@ jobs:
       fail-fast: false
       matrix:
         release: ${{ fromJSON(needs.discover.outputs.releases) }}
-        target: [linux-x64, linux-aarch64, macos-aarch64, windows-x64]
+        target: [linux-x64, linux-aarch64, windows-x64]
         include:
           - target: linux-x64
             runner: ubuntu-24.04
           - target: linux-aarch64
             runner: ubuntu-24.04-arm
-          - target: macos-aarch64
-            runner: macos-15
           - target: windows-x64
             runner: windows-2022
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
-    steps:
+    steps: &measurements
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
@@ -95,8 +93,25 @@ jobs:
           if-no-files-found: error
           retention-days: 2
 
+  # Request one scarce Apple Silicon runner at a time while other platforms run in parallel.
+  measure-macos:
+    needs: discover
+    name: Measure ${{ matrix.release.tag }} on ${{ matrix.target }}
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        release: ${{ fromJSON(needs.discover.outputs.releases) }}
+        target: [macos-aarch64]
+        include:
+          - target: macos-aarch64
+            runner: macos-15
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps: *measurements
+
   catalog:
-    needs: [discover, measure]
+    needs: [discover, measure, measure-macos]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:

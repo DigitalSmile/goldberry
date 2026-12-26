@@ -11,13 +11,17 @@ import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.slf4j.LoggerFactory;
 
+import dev.goldberry.Application;
 import dev.goldberry.Goldberry;
+import dev.goldberry.Host;
 import dev.goldberry.RendererRequirement;
 import dev.goldberry.Window;
 import dev.goldberry.junit.HeadlessRuntime;
+import dev.goldberry.widgets.text.Text;
 
 @ExtendWith(HeadlessRuntime.class)
 class ShowcaseStartupTest {
@@ -42,6 +46,27 @@ class ShowcaseStartupTest {
 
         var messages = launchAndRecord();
         assertTrue(messages.stream().noneMatch(message -> message.startsWith("tray ")));
+    }
+
+    @Test
+    @Timeout(30)
+    void stoppedSmokeCheckDoesNotLookForAPreviewOnTheNextFrame() {
+        RendererRequirement.enforce();
+        Goldberry.launch(
+                new Application() {
+                    @Override
+                    public void start(Host host) {
+                        var check = new ShowcaseSmoke("linux-x64", "cpu");
+                        check.start(host);
+                        check.stop();
+                    }
+
+                    @Override
+                    public Text root() {
+                        return new Text("No offline preview button");
+                    }
+                },
+                new String[] {"--frames=1"});
     }
 
     private static List<String> launchAndRecord() {

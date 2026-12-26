@@ -5,14 +5,14 @@ capabilities and [Verification](verification.md) for outstanding checks.
 
 ## Downstream gaps
 
-- **Cross-compilation E2E.** Confirm Windows fixture cleanup and publication
-  of the Media JAR with both VPX argument widths. Run the [four profiles](../native/cross/e2e/README.md)
+- **Cross-compilation E2E.** Run the [four profiles](../native/cross/e2e/README.md)
   with both selectors set to `all` on the same revision and digest.
   Verify the `macos-26` default and inspect each destination report.
   Record physical GPU results separately from software Vulkan.
-  [Local checks](verification.md#cross-compilation-qualification)
-- **Cross-compilation.** Confirm the new hosted Mac measurement includes
-  `lib/libnet.dylib`, then verify [a fully cached run](verification.md#nightly-ce-manifests)
+  [Local checks](verification.md#cross-compilation-qualification) ·
+  [Hosted checks](verification.md#ci-on-e74b30b8)
+- **Cross-compilation.** Confirm [serial Mac measurements](verification.md#ci-on-e74b30b8)
+  complete and verify [a fully cached run](verification.md#nightly-ce-manifests)
   leaves both registry tags unchanged. Qualify each foreign direction
   against a native control. Collect complete reports on real runners,
   distribute the production public key independently and rehearse live
@@ -151,6 +151,10 @@ integration is on hold.
 
 ## Answered
 
+- **Cross-build prerequisites.** Windows fixture cleanup passed. The
+  published Media JAR registers both VPX widths and the hosted CE 25i6
+  Mac measurement includes `lib/libnet.dylib`.
+  [Evidence](verification.md#ci-on-e74b30b8)
 - **Qualification tooling.** Added per-target dependency comparisons,
   cache replay, Showcase desktop and GPU checks, offline evidence assembly
   and guarded catalog staging and promotion.

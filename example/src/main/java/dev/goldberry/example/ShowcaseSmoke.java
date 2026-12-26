@@ -9,6 +9,7 @@ import org.jspecify.annotations.Nullable;
 
 import dev.goldberry.Goldberry;
 import dev.goldberry.Host;
+import dev.goldberry.bind.Subscription;
 import dev.goldberry.example.nativeimage.NativeLibraryCheck;
 import dev.goldberry.html.view.HtmlLayoutView;
 import dev.goldberry.input.event.KeyEvent;
@@ -17,6 +18,7 @@ import dev.goldberry.input.hit.HitTest;
 import dev.goldberry.input.key.Key;
 import dev.goldberry.input.key.Modifiers;
 import dev.goldberry.render.backend.sdl3.Sdl3Backend;
+import dev.goldberry.render.event.EventLoop.Timer;
 import dev.goldberry.stats.PresentationTally;
 import dev.goldberry.widget.Element;
 import dev.goldberry.widget.semantics.Role;
@@ -39,6 +41,8 @@ final class ShowcaseSmoke {
     private final String path;
     private Step step = Step.OPEN_PREVIEW;
     private boolean verified;
+    private @Nullable Subscription frames;
+    private @Nullable Timer timeout;
 
     ShowcaseSmoke(String target, String path) {
         this.target = target;
@@ -96,8 +100,8 @@ final class ShowcaseSmoke {
     void start(Host host) {
         var window = host.window();
         // This timer only bounds a stalled native worker or a window that never presents.
-        host.after(Duration.ofSeconds(90), Goldberry::stop);
-        window.onFrame(_ -> {
+        timeout = host.after(Duration.ofSeconds(90), Goldberry::stop);
+        frames = window.onFrame(_ -> {
             if (step != Step.DONE && advance(host)) {
                 if (window.display().isEmpty() || window.isOccluded()) {
                     throw new IllegalStateException("Showcase is not visible on a desktop display");
@@ -112,6 +116,17 @@ final class ShowcaseSmoke {
                 Goldberry.stop();
             }
         });
+    }
+
+    void stop() {
+        if (frames != null) {
+            frames.close();
+            frames = null;
+        }
+        if (timeout != null) {
+            timeout.cancel();
+            timeout = null;
+        }
     }
 
     /// A GPU present carrying new pixels distinguishes an actual composite

@@ -18,6 +18,103 @@ notes. Keep reusable procedures here.
 
 ## Open verification
 
+### CI on e74b30b8
+
+2026-12-26, Linux x64, Temurin 25, Gradle 9.9.3 with a private cache.
+[Snapshot](https://github.com/DigitalSmile/goldberry/actions/runs/51076334728)
+passed, including the [Windows fixtures](https://github.com/DigitalSmile/goldberry/actions/runs/51076334728/job/157709633275).
+Checked the Actions artifact digests. The Media metadata in `goldberry-maven`
+matched the locally generated file with 68 downcalls, including both
+widths for VPX initialization and decode.
+
+**Showcase.** [Qodana](https://github.com/DigitalSmile/goldberry/actions/runs/51076334678)
+reported one new High finding. The SARIF identified the discarded
+`Window.onFrame` subscription in `ShowcaseSmoke.start`. A cleanup callback
+still triggered the inspection. The smoke check now owns the listener
+and timer and releases both at shutdown. Repeated the [full scan](testing.md#reproduce-a-hosted-run-locally)
+with the hosted build `263.8789` and the committed baseline. The gate
+passed. Comparing new SARIF fingerprints with CI showed only the removal
+of `AutoCloseableResource` (`f3f0ac142b687d8f`). All 101 Moderate
+findings were unchanged between scans.
+
+**Cross-builds.** The [CPU run](https://github.com/DigitalSmile/goldberry/actions/runs/51076598087)
+recorded its eight successful foreign builds' inputs by 14:10 UTC on
+December 22. The [Maven job](https://github.com/DigitalSmile/goldberry/actions/runs/51076334728/job/157726855370)
+published modules between 14:25 and 14:27, while the controls resolved
+their dependencies. All three native controls passed. The nine reports
+showed six input mismatches and three missing Mac uploads.
+The [Apple Silicon runner](https://api.github.com/repos/DigitalSmile/goldberry/check-runs/157716503766/annotations)
+was never assigned. The handoffs had expired, so the differing JARs
+could not be identified individually. Planning now waits for the matching
+Snapshot and keeps the per-target input comparison.
+
+**Windows to Mac.** The original Native Image logs had expired.
+A [single-route run](https://github.com/DigitalSmile/goldberry/actions/runs/51914349030/job/160506748713)
+with the published snapshot reproduced the compiler failure.
+`SecurityServicesFeature` found a runtime-initialized `AppleProvider`
+in the image heap through the JCE verification cache. Checked the target
+`java.base.jmod` against the CE 25i6 manifest and inspected the provider
+and nested service bytecode with `javap -p -c`. The Windows builder now
+initializes just those two classes at build time. The compiler step
+prints the extracted stack trace and retains diagnostic artifacts for
+14 days.
+The [native Mac control](https://github.com/DigitalSmile/goldberry/actions/runs/51914349030/job/160507955956)
+passed on `macos-26`. Its comparison failed because the Windows build
+had produced no executable.
+
+Reproduced the image heap error on Linux CE 25i6 with the measured Mac
+`apple/security` classes patched into `java.base` and the Apple provider
+appended to the compiler's provider list. The probe requested a default
+`KeyStore` and a JCE cipher. Without a keystore request, Native Image
+omitted the Apple services. With both requests, `native-image -Ob` failed
+analysis before the fix. Adding the Windows builder's
+`--initialize-at-build-time=apple.security.AppleProvider,apple.security.AppleProvider$ProviderService`
+built an executable that found both Keychain service descriptors.
+
+**Nightly manifests.** On [December 23](https://github.com/DigitalSmile/goldberry/actions/runs/51289908235),
+[24](https://github.com/DigitalSmile/goldberry/actions/runs/51549112887)
+and [25](https://github.com/DigitalSmile/goldberry/actions/runs/51759168059)
+all 100 started jobs passed. GitHub reported [runner capacity limits](https://api.github.com/repos/DigitalSmile/goldberry/check-runs/160010502615/annotations)
+for all 11 unassigned Mac jobs. Assembly and publication skipped each day.
+The December 25 CE 25i6 Mac artifact includes `lib/libnet.dylib` in
+`abi.zip`'s `TARGET.sha256`. The workflow now requests one Mac at a time
+and still requires all 36 measurements.
+
+```sh
+./gradlew --offline -Pgoldberry.skipNative=true --max-workers=3 :build-logic:test
+./gradlew --offline -Pgoldberry.skipNative=true --max-workers=3 --continue \
+    -Dgoldberry.native.library="$PWD/build/linux-cross/host-test/libgoldberry.so" \
+    :example:spotlessJavaCheck :example:test --tests '*ShowcaseStartupTest' \
+    --tests '*ShowcaseSmokeTest' --tests '*NativeLibraryCheckTest' \
+    :core:test --tests '*WindowFrameListenerTest' :native:gradle-plugin:test \
+    --tests '*DarwinCrossTest' --tests '*CrossFixtureTest' :native:gradle-plugin:jar \
+    :example:pmdMain :example:run -Pgoldberry.example.frames=3 \
+    -Dgoldberry.backend.videoDriver=dummy checkMarkdown
+python3 -B -m unittest discover -s .github/scripts -p test_cross_e2e.py
+python3 -B -m unittest discover -s native/macos-cross
+actionlint .github/workflows/cross-e2e.yml .github/workflows/toolchains.yml
+bash -n .github/scripts/cross-compile.sh
+git diff --check
+```
+
+Passed 512 build-logic tests, 16 workflow script tests and three Gradle
+plugin tests. The embedded Darwin driver matched the source. The first
+Darwin test run used a Temurin installation without JMODs. With GraalVM
+CE 25i6 on `PATH` all 102 passed. Actionlint 1.7.12 and Bash syntax
+checks passed. Simulated missing, successful and failed Snapshot runs
+and a failed API lookup with a stub GitHub CLI.
+
+Eight Showcase tests and four frame listener tests passed, as did
+Spotless, PMD, Markdown and the three-frame module-path launch.
+Ran the rebuilt Showcase JAR with the snapshot modules and all four
+Linux x64 classifiers under `xvfb-run -a`. Both `--smoke linux-x64 cpu`
+and `--smoke linux-x64 gpu` passed. The first presented six CPU frames.
+The second used Mesa lavapipe for five Vulkan frames with no CPU fallback.
+
+**Open.** Verify the patched Windows-to-Mac Showcase on hosted runners,
+the full destination matrix after Snapshot publication and the serial
+Mac measurements. GitHub can still run out of Apple Silicon capacity.
+
 ### Cross-compilation qualification
 
 2026-12-22, work based on `c94ff7b1`. Apple Silicon, macOS 26.7.3,
