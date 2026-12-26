@@ -223,6 +223,12 @@ to icons, `Alt+←` and `Alt+→` go back and forward, and `Ctrl+=` and `Ctrl+-`
 change the text size.
 
 Building from source needs CMake 3.28 or newer, Ninja and a C/C++ toolchain.
+On Linux, run `./gradlew :native:libgoldberry:checkToolchain` to list missing
+development packages. SDL needs PipeWire headers for audio and cameras.
+Install `libpipewire-0.3-dev` on Debian or Ubuntu, or `pipewire-devel` on
+Fedora or RHEL. For a local installation, add the directory containing
+`libpipewire-0.3.pc` and `libspa-0.2.pc` to `PKG_CONFIG_PATH` before running Gradle.
+
 The CMake superbuild lives in [`native/libgoldberry/`](native/libgoldberry).
 Run `./gradlew :native:libgoldberry:cmakeBuild` to build it directly.
 Build and release tooling lives in [`tooling/`](tooling).

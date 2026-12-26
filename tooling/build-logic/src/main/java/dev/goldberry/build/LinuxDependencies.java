@@ -404,10 +404,13 @@ public final class LinuxDependencies {
             throw new IllegalArgumentException("no dependencies are missing; there is nothing to report");
         }
         return """
-                Missing development headers the superbuild needs:
+                pkg-config could not find required development packages:
                 %s
 
                 %s
+
+                If the packages are installed locally, add the directory containing
+                their .pc files to PKG_CONFIG_PATH before running Gradle.
                 """.formatted(detail(absent), installCommand(absent, manager));
     }
 

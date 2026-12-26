@@ -305,6 +305,18 @@ class LinuxDependenciesTest {
     class FailureMessage {
 
         @Test
+        @DisplayName("explains how to install PipeWire or use a local installation")
+        void locatesPipewireHeaders() {
+            var message = LinuxDependencies.missingRequiredMessage(
+                    List.of(LinuxDependencies.byModule("libpipewire-0.3")), PackageManager.APT);
+
+            assertAll(
+                    () -> assertTrue(message.contains("libpipewire-0.3 --"), message),
+                    () -> assertTrue(message.contains("sudo apt install libpipewire-0.3-dev"), message),
+                    () -> assertTrue(message.contains("PKG_CONFIG_PATH"), message));
+        }
+
+        @Test
         @DisplayName("says a hard stop is a hard stop, and how to fix it")
         void reportsAHardStop() {
             var message = LinuxDependencies.missingRequiredMessage(
