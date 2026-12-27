@@ -49,17 +49,16 @@ import dev.goldberry.media.subtitle.Subtitles;
 /// reads [#status()] on its frame tick, which is what the widgets do.
 ///
 /// The default audio track and the default video track play, whichever of the
-/// two the source has. Cover art is never played as video. The picture to show
-/// now is [#currentPicture()], which a view asks for on every frame it paints.
+/// two the source has. Cover art is never played as video. A view asks for
+/// [#shownPicture()] on every frame it paints.
 ///
 /// ## Views, and the form of the pictures
 ///
-/// A view that draws the pictures [#attachView]s with the [PictureForm] it
-/// draws: converted to BGRA for a view that blits on the CPU, or as planes for
-/// one that converts them on the GPU. The pictures are prepared as planes only
-/// while every view attached asks for them; a player with no view attached, or
-/// with one that draws on the CPU, converts them ([#pictureForm()]). A view that
-/// asks for planes draws what [#shownPicture()] hands out, in either form.
+/// A view [#attachView]s with the [PictureForm] it wants. The player copies
+/// opaque planes for GPU upload when every attached view requests them.
+/// Pictures with alpha, pictures for a CPU view and pictures with no view
+/// attached are converted to BGRA. A view requesting planes must draw either
+/// form returned by [#shownPicture()].
 ///
 /// Read more: [A player](https://goldberry.dev/docs/components/media.html#a-player).
 public final class MediaPlayer implements AutoCloseable, PictureSource {
@@ -198,16 +197,15 @@ public final class MediaPlayer implements AutoCloseable, PictureSource {
     /// the master clock. A view calls this on every frame it paints and draws what
     /// it gets. See [VideoPicture] for how long its pixels stay put.
     ///
-    /// Empty when nothing is open, when the source has no video, and before its
-    /// first picture is decoded.
+    /// Empty when nothing is open, when the source has no video, before its
+    /// first picture is decoded or when the current picture is [VideoPlanes].
     public Optional<VideoPicture> currentPicture() {
         return current().flatMap(Playback::currentPicture);
     }
 
-    /// The picture to show now, in the form it was prepared in: a
-    /// [VideoPicture], or [VideoPlanes] while every view attached asks for
-    /// planes. What a view that draws planes asks for on every frame it paints.
-    /// The pictures stay put as [Picture] says.
+    /// The picture to show now, in the form it was prepared in. A [VideoPicture]
+    /// can appear even when [#pictureForm()] selects planes, for example when
+    /// the picture carries alpha. The pictures stay put as [Picture] says.
     ///
     /// Empty when nothing is open, when the source has no video, and before its
     /// first picture is decoded. Unlike [#currentPicture()], never empty for a
@@ -224,9 +222,8 @@ public final class MediaPlayer implements AutoCloseable, PictureSource {
     }
 
     /// Attaches a view that draws this player's pictures in `form`, until the
-    /// attachment is closed. The pictures are prepared as [PictureForm#PLANES]
-    /// only while every attached view asks for planes, and the form carries
-    /// over to the next source [#open]ed.
+    /// attachment is closed. The request contributes to [#pictureForm()] and
+    /// carries over to the next source [#open]ed.
     ///
     /// A view attaches when it is shown and closes the attachment when it is
     /// not, and it may change its form in between ([Attachment#setForm]), as a
@@ -240,9 +237,10 @@ public final class MediaPlayer implements AutoCloseable, PictureSource {
         return attachment;
     }
 
-    /// The form the pictures are prepared in now: [PictureForm#PLANES] while at
+    /// The requested form for opaque pictures. [PictureForm#PLANES] while at
     /// least one view is attached and every one asks for planes, and
-    /// [PictureForm#CONVERTED] otherwise.
+    /// [PictureForm#CONVERTED] otherwise. Pictures with alpha always use
+    /// [PictureForm#CONVERTED].
     public PictureForm pictureForm() {
         synchronized (lock) {
             return pictureForm;

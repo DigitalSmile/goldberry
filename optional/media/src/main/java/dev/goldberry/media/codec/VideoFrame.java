@@ -4,11 +4,12 @@ import java.lang.foreign.MemorySegment;
 import java.util.List;
 import java.util.Objects;
 
-/// One decoded picture: NV12, I420, P010 or I010 planes.
+/// One decoded picture in a plane layout defined by [PixelFormat].
 ///
-/// Borrowed, like every [Frame]: the planes are the decoder's until its next
-/// call. The Engine converts the picture for presentation before it asks for the
-/// next one, so a provider may hand out the same buffers every time.
+/// Like every [Frame], the picture is borrowed until the decoder's next call.
+/// For each picture it keeps, the engine copies the planes or converts them
+/// to premultiplied BGRA before that call, so a provider may reuse its buffers.
+/// It converts [PixelFormat#I420A] because the GPU video layer draws opaque pictures.
 ///
 /// Each plane must hold its rows at its stride: `stride × (rows − 1) + row bytes`
 /// at least, where [PixelFormat#planeRows] and [PixelFormat#planeRowBytes] say

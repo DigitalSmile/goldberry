@@ -30,12 +30,10 @@ import dev.goldberry.media.picture.YuvConverter;
 ///
 /// ## Converted or planes
 ///
-/// What a picture is prepared as is the playback's [PictureForm], read afresh
-/// for each picture. [PictureForm#CONVERTED] converts
-/// it to premultiplied BGRA with libyuv, which CPU present only blits.
-/// [PictureForm#PLANES] copies its planes as they are, for a view that uploads
-/// them and converts them on the GPU, and the copy is the lighter of the two
-/// for this thread. The form changes between two pictures: a change to planes
+/// The worker reads the playback's [PictureForm] for each picture.
+/// [PictureForm#PLANES] copies opaque planes for conversion on the GPU.
+/// Pictures with alpha and all pictures requested as [PictureForm#CONVERTED]
+/// use premultiplied BGRA for CPU presentation. A change to planes
 /// leaves the converted pictures queued to play out, and a change back comes
 /// with a seek, which flushes the planes ([Playback#setPictureForm]).
 ///

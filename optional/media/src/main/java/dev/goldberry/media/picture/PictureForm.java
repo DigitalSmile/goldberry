@@ -19,11 +19,10 @@ public enum PictureForm {
     /// attached keeps.
     CONVERTED,
 
-    /// The decoded Y'CbCr planes, copied as they are: a [VideoPlanes]. What GPU
-    /// present uploads. A copy costs the video thread less than a conversion.
-    /// A view that asks for planes must also draw a [VideoPicture]: the queue
-    /// may still hold converted pictures when the form changes, and a view that
-    /// draws on the CPU, attached to the same player, keeps the form
-    /// [#CONVERTED].
+    /// The decoded Y'CbCr planes of an opaque picture, copied into [VideoPlanes]
+    /// for GPU upload. A view requesting planes must also draw a [VideoPicture].
+    /// The engine always converts `I420A` pictures to preserve alpha. The queue
+    /// may still hold converted pictures after a form change, and a CPU view
+    /// attached to the same player keeps the form [#CONVERTED].
     PLANES
 }

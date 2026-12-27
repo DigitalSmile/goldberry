@@ -81,7 +81,7 @@ Platform threads (virtual threads would pin in native calls). One `Arena` per En
 |---|---|
 | Demux | `Container.read()` → Packet queues of selected Tracks. The containers are Java: Matroska/WebM, MP4 (fragments included), Ogg, FLAC, WAV and MP3, chosen by `Containers` from the first bytes, never the name; AVI, MPEG-TS, FLV and ASF are recognised and refused as `UnsupportedContainer`. All bytes arrive through MediaIO. Owns seek: `Container.seek`, flush queues, bump Serial. Abort is Java-side: closing the MediaIO ends a pending read with `Aborted`. |
 | Audio decode | `Decoder.send/receive` → `PcmConverter`, in Java, to interleaved f32 at the device rate (every sample format, the usual downmixes, a linear resampler kept for a sink that answered another rate) → an `AudioSink`, which on the desktop is an SDL audio stream (ADR-0462). With no device to open, the SDL sink plays into a `SilentAudioSink`, in wall time, and logs one warning per process: the source plays without sound instead of failing (ADR-0487). |
-| Video decode | `Decoder.send/receive` → Frame queue: converted to premultiplied BGRA with libyuv for CPU present, or the planes copied as they are for GPU present. |
+| Video decode | The frame queue copies opaque planes for GPU upload or stores premultiplied BGRA for CPU presentation. I420A always takes the BGRA path. [4K frame preparation](verification.md#4k-media-frame-preparation) |
 
 **Codec resolution.** The Engine holds no codec whitelist. Per Track: ask the application's DecoderProviders, highest priority first (`supports(request)`), then the built-in ones (`BuiltInDecoders`: `dav1d`, `libvpx`, `opus`, `vorbis`, `flac`, `minimp3`, and `pcm` in Java), whatever anyone's priority says. A built-in provider answers yes only while the library is loaded, PCM always. No provider → `UNSUPPORTED_CODEC`. `MediaCapabilities` lists the demuxers and the codecs the built-in decoders handle now, for apps and diagnostics.
 
@@ -89,9 +89,29 @@ Platform threads (virtual threads would pin in native calls). One `Arena` per En
 
 **Master clock.** Audio: pts of last queued sample − the sink's queued duration (`SDL_GetAudioStreamQueued` on the desktop). Kept in samples, so it adds up exactly. The SDL sink reports its queue draining smoothly between the device's 1024-sample pulls, so the clock moves continuously rather than in 21 ms steps (ADR-0463); since the pulls come unevenly, the drain is a line at the stream's rate steered toward where the pulls say the device is, within 10%, which never jumps (ADR-0485), and the Engine writes to the sink and records the end it wrote to under the lock the clock reads both under. A jump of a pull passes over a picture at 60 fps. No audio Track, or the rest of a video whose audio has ended: a free-running clock over `MediaClock`, the Clock SPI, which is `System.nanoTime` unless a test hands in its own. **Device latency is subtracted (ADR-0474)**: the clock is what is *heard*, not what has left the queue. The sink reports `AudioSink.latencyNanos()`: for SDL, its own buffers counted in typical pulls, the median of the last fifteen (three on macOS, where SDL's CoreAudio backend keeps three AudioQueue buffers), plus the operating system's latency from an `OutputLatency` provider, asked about the default device at most once a second. `goldberry-media-platform` reads CoreAudio (device latency, safety offset, IO buffer and stream latency). `MediaPlayer.setAudioDelay` corrects by hand, either way. The clock never reads before the last seek's target, and once the queue empties at the end it runs on through the tail in wall time, so a track ends when its last sample is heard.
 
-**Presentation.** The `video-view` shows the newest picture with pts ≤ Master clock, and the ones it passed are dropped. Under ADR-0463 the video decode thread converts each picture it keeps as it decodes it, so the queue holds pictures ready to blit and the borrowed frame is done with before the decoder's next call; whoever presents moves the queue on, the view when it paints and the decode thread while it waits for room, so a player with no view still reaches its end; and the view paints when the next picture falls due (`MediaPlayer.untilNextPicture()`), not on every display refresh. A picture late by a whole frame is dropped before conversion, unless it is the first since a seek or no packet waits after it.
-- GPU present: upload Y and UV planes, YUV→RGB in a shader; matrix (BT.601/709/2020) and range come from the frame's colorspace fields. Under ADR-0483 and ADR-0484, `video-view` shows its pictures through `:optional:gpu`'s video layer when `:optional:gpu` is on the module path (`requires static`), over the rectangle `Fit` gives the picture. The frame queue holds the decoded planes while every view attached to the player draws them, and BGRA otherwise. Chroma is sited centred and sampled linearly.
-- Staged planes (ADR-0662): with one GPU view attached, the view offers its layer's upload memory (`PlaneStore`, `MediaPlayer.Attachment.setPlaneStore`), and the video thread copies each picture's planes there instead of into its own slot; the UI thread records the upload with no copy. The layer keeps eight mapped buffers per picture shape, made on its next render after a shape is asked for, and maps a released one again with SDL's cycling before it is handed out again; every SDL call stays on the device's thread. No zero-copy import: SDL_GPU imports no outside texture.
+**Presentation.** The `video-view` shows the newest picture due by the master clock
+and drops the ones it passed. The video thread prepares each picture it keeps
+before asking the decoder for another frame (ADR-0463). The view advances the
+queue when painting. The decoder also advances it while waiting for room, so a
+player with no view still reaches its end. The view paints when the next picture
+falls due (`MediaPlayer.untilNextPicture()`). A picture late by a whole frame
+is dropped before preparation unless it is the first since a seek or no packet
+waits after it.
+
+- **GPU presentation.** When all attached views request planes, the queue copies
+  opaque NV12, I420, P010 and I010 pictures in their decoded layouts. The
+  `:optional:gpu` video layer draws them in the rectangle set by `Fit` (ADR-0483,
+  ADR-0484). Its shader uses the frame's BT.601, BT.709 or BT.2020 matrix and
+  range, with centred chroma and linear sampling. A CPU view or the absence of
+  any view selects BGRA. A frame with alpha always uses BGRA, even when every
+  view requests planes.
+- **Staged planes.** A single GPU view can offer its layer's upload memory
+  (`PlaneStore`, `MediaPlayer.Attachment.setPlaneStore`, ADR-0662). When a
+  buffer is available, the video thread copies opaque planes directly into it.
+  The UI thread records the upload without another copy. Otherwise the queue
+  uses its own slot. The layer keeps eight mapped buffers per picture shape,
+  creates them on its next render after a request, and remaps released buffers
+  with SDL cycling on the device thread. SDL_GPU imports no outside texture.
 - CPU present: libyuv → premultiplied BGRA (alpha through libyuv's attenuate) → `BLImage`, at the decoded size; the blit scales. Used by the CPU/headless backend. Chroma is interpolated as GPU present interpolates it: libyuv's `…MatrixFilter` conversions with `kFilterBilinear`, 9:3:3:1 from centred samples (NV12, which has none, is split into planes and converted as I420), built with `LIBYUV_UNLIMITED_DATA` so the blue gain of limited-range BT.709 and BT.2020 is exact rather than capped at 2.0.
 
 **HDR and wide gamut (ADR-0659).** A picture carries a `ColorDescription` beside its matrix and range: primaries (BT.709, BT.2020, Display P3), transfer function (SDR, PQ, HLG) and the mastering and content peaks, in H.273's terms. The decoder's word comes first (dav1d's sequence header and metadata OBUs; H.264's and HEVC's VUI, HEVC's read by the full parameter set reader in `bitstream.hevc`; GStreamer's caps colorimetry and HDR metadata), and the video thread fills what it leaves unspecified from the track's (Matroska's `Colour`, MP4's `colr`, `vpcC`, `mdcv` and `clli`): VP9 signals no transfer function, so a WebM's `Colour` is its only word. Anything but SDR in BT.709 is mapped to SDR in BT.709 on both present paths by one specification (`gpu.render.ToneMapping`, `picture.hdr.ToneCurve`): to light (PQ's EOTF, HLG's inverse OETF and OOTF at 1000 nits, BT.1886's 2.4 for SDR), into BT.709's primaries, BT.2390's EETF on the largest channel from the picture's peak (mastering, else MaxCLL, else 1000 nits) to BT.2408's 203-nit white, hue kept, then the inverse 2.4. GPU present uses `yuv2hdr`/`yuv3hdr`, SDR keeps its shaders; CPU present converts such a picture with `goldberry_media_tone_map`, the library's own float pass with the same chroma interpolation, since libyuv's fixed point rounds before the mapping and PQ magnifies it. A picture with alpha is drawn as SDR.
@@ -184,7 +204,22 @@ are asked after the discovered providers.
 
 `CodecId` is Goldberry's own enum, named with FFmpeg's codec names as the vocabulary applications and errors already speak; each container maps its own identifiers onto it (Matroska's `CodecID`, MP4's sample entries). `TrackParams` carries what the container states about the codec: dimensions, pixel/sample format, profile, level, bit depth, sample rate, channel layout, colorspace. `Packet` and `Frame` wrap native `MemorySegment`s; a provider may decode straight from the packet buffer without copying.
 
-Frame contract: video as NV12 / I420 / P010 / I010 planes in native `MemorySegment`s with pts, colorspace, range and `ColorDescription` (unspecified is filled from the track's) (I010, 10-bit planar 4:2:0, is what dav1d and VP9 profile 2 produce; VP9's and Theora's 4:2:2 and 4:4:4 are subsampled to 4:2:0 with libyuv; Theora is libtheora's (`libtheora` provider), cropped to its picture region); audio in any of twelve `SampleFormat`s (u8, s16, s32, s64, f32, f64, each interleaved or planar) with pts, rate and channel count. The Engine's one resampling pass converts all of them, so no provider converts, and the built-in decoders lend their library's buffers without a copy. A frame is borrowed until the decoder's next call. A provider that decodes on the GPU performs its own Copy-back; a provider failing in `open` or mid-stream drops the Engine to the next provider (Fallback ladder: provider → next provider → built-in). Hardware decoding inside a provider is the provider's business.
+**Frame contract.** A video frame carries NV12, I420, P010, I010 or I420A
+planes in native `MemorySegment`s, a presentation timestamp, colour space,
+range and `ColorDescription`. Missing colour information comes from the track.
+I420A adds a full-resolution 8-bit alpha plane to I420. The decoder supplies
+straight colour channels. The video thread premultiplies them during BGRA
+conversion.
+dav1d and VP9 profile 2 produce I010 for 10-bit planar 4:2:0. libyuv subsamples
+VP9 and Theora 4:2:2 and 4:4:4 pictures to 4:2:0. The `libtheora` provider
+crops to the picture region.
+
+Audio frames use one of twelve `SampleFormat`s (u8, s16, s32, s64, f32 or f64,
+each interleaved or planar) with timestamp, rate and channel count. The engine
+converts these in one resampling pass. Providers can lend their buffers until
+the next decoder call. A provider that decodes on the GPU handles copy-back to
+system memory. Failure in `open` or during playback moves the engine to the
+next provider and ultimately to the built-in decoder.
 
 Container reach: Matroska and MP4 deliver whole frames plus container extradata (avcC/hvcC/esds), so H.264/HEVC/AAC in MP4/MKV reach a provider untouched. Formats that need a parser to frame the stream (MPEG-TS, raw Annex B, ADTS) are out of scope: there is no Java reader for them.
 
@@ -248,7 +283,12 @@ Java + KDL + CSS parity as for all widgets. Component tokens `--gb-media-*`. Ico
 
 ## 7. Key scenarios
 
-**S1. Local file, GPU present.** App sets a Source on the Engine → OPENING; the Source resolves to a `FileIO`; `Containers` sniffs the first bytes and opens the Java container, which lists the Tracks; the Demux thread selects default audio/video Tracks and fills Packet queues → BUFFERING until the high Water mark → PLAYING. The video decode thread decodes with dav1d or libvpx and queues the planes in the Frame queue. Audio decode thread feeds SDL; the audio clock becomes Master clock. `video-view` presents via GPU present on each frame tick.
+**S1. Local file, GPU present.** In `OPENING` the engine resolves the source to
+`FileIO`. `Containers` identifies the format from the initial bytes and lists
+the tracks. During `BUFFERING` the demux thread fills the default audio and
+video queues to the high water mark. In `PLAYING`, dav1d or libvpx supplies
+the planes of an opaque picture for GPU presentation. The audio thread feeds
+SDL and its clock sets the pace for `video-view`.
 
 **S2. Scrub and release.** User drags the seek slider: coalesced keyframe seeks, each bumps the Serial; stale packets and frames are dropped; the keyframe is shown while PAUSED-for-seek. On release, one accurate seek decodes and discards to the target pts, then PLAYING resumes against the Master clock.
 

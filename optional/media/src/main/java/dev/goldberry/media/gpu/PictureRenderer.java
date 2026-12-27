@@ -36,9 +36,9 @@ import dev.goldberry.render.model.PhysicalRect;
 /// ```
 ///
 /// [VideoPlanes] are converted from Y'CbCr in a shader, with the picture's
-/// matrix and range, and a [VideoPicture] is drawn as it is. A player hands out
-/// planes while every view attached to it asks for them
-/// ([MediaPlayer#attachView(PictureForm)]).
+/// matrix and range, and a [VideoPicture] is drawn as it is. Even when every
+/// [attached view][MediaPlayer#attachView(PictureForm)] requests planes, the
+/// player supplies pictures with alpha as premultiplied BGRA.
 ///
 /// **Borrowing.** A picture lives under [Picture]'s rule: its bytes are the
 /// player's, and stay put until two more pictures have been handed out after
