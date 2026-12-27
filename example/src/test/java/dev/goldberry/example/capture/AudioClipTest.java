@@ -6,17 +6,23 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.io.IOException;
+import java.net.URI;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.List;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import dev.goldberry.example.media.ClipSource;
+import dev.goldberry.media.MediaProbe;
+import dev.goldberry.media.io.MediaIOs;
+import dev.goldberry.media.io.Source;
 import dev.goldberry.mic.source.SampleFormat;
 
 @DisplayName("a recorded sound clip")
@@ -65,6 +71,27 @@ class AudioClipTest {
         assertEquals(8_000, clip.frames());
         assertEquals(Duration.ofNanos(SampleFormat.VOICE.nanosOf(8_000)), clip.duration());
         assertArrayEquals(clip.wav(), Files.readAllBytes(file));
+    }
+
+    @Test
+    @DisplayName("the player can probe and reopen its own WAV with independent seek positions")
+    void playback() throws IOException {
+        var clip = new AudioClip(new float[16_000], STEREO);
+        var providers = List.of(new ClipSource(clip));
+        var info = MediaProbe.probe(ClipSource.WAV, providers);
+        assertEquals(clip.duration(), info.duration().orElseThrow());
+        var other = Source.of(URI.create("recording:///other.wav"));
+        assertThrows(IOException.class, () -> MediaIOs.open(other, providers));
+
+        try (var first = MediaIOs.open(ClipSource.WAV, providers);
+                var replay = MediaIOs.open(ClipSource.WAV, providers)) {
+            first.seek(AudioClip.HEADER_BYTES);
+            var wav = clip.wav();
+            var bytes = ByteBuffer.allocate(wav.length);
+            assertEquals(bytes.capacity(), replay.read(bytes));
+            assertArrayEquals(wav, bytes.array());
+            assertEquals(AudioClip.HEADER_BYTES, first.position());
+        }
     }
 
     @Test

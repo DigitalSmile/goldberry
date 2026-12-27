@@ -1,6 +1,5 @@
 package dev.goldberry.example.ui.capture;
 
-import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -9,10 +8,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.nio.file.Files;
 import java.time.Duration;
 import java.util.List;
-import java.util.Objects;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
 
@@ -192,8 +189,8 @@ class MicrophoneCardTest {
     }
 
     @Test
-    @DisplayName("plays the clip from a WAV file it writes, and deletes the file on Discard")
-    void play() throws Exception {
+    @DisplayName("plays the clip in memory and releases its player on Discard")
+    void play() {
         try (var card = new CardSession(new MicrophoneCard(noDriver))) {
             var state = card.state(MicrophoneCard.ID, MicrophoneCard.MicrophoneState.class);
             card.session.click("microphone-start");
@@ -202,14 +199,13 @@ class MicrophoneCardTest {
             card.session.click("microphone-clip-stop");
             card.session.click("microphone-clip-play");
 
-            var file = state.clipFile();
-            assertNotNull(file, state.clipMessage());
-            assertArrayEquals(Objects.requireNonNull(state.clip()).wav(), Files.readAllBytes(file));
+            assertNotNull(state.player(), state.clipMessage());
             assertEquals(
                     1, card.all("microphone-clip-section", AudioPlayer.class).size(), "the clip's player");
 
             card.session.click("microphone-clip-discard");
-            assertFalse(Files.exists(file), "the temporary file outlived the clip");
+            assertNull(state.player());
+            assertNull(state.clip());
         }
     }
 

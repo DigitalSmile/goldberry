@@ -1,8 +1,5 @@
 package dev.goldberry.example.ui.capture;
 
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -17,11 +14,11 @@ import dev.goldberry.Host;
 import dev.goldberry.example.capture.AudioClip;
 import dev.goldberry.example.capture.AudioClipRecorder;
 import dev.goldberry.example.capture.RateMeter;
+import dev.goldberry.example.media.ClipSource;
 import dev.goldberry.example.ui.gallery.cards.ShowcaseCard;
 import dev.goldberry.example.ui.media.MediaLines;
 import dev.goldberry.media.MediaPlayer;
 import dev.goldberry.media.PlaybackState;
-import dev.goldberry.media.io.Source;
 import dev.goldberry.media.view.AudioPlayer;
 import dev.goldberry.mic.Microphone;
 import dev.goldberry.mic.MicrophoneChange;
@@ -71,9 +68,8 @@ import dev.goldberry.widgets.core.Column;
 /// they come and go; nothing records until Start. The test tone is a
 /// [SyntheticSource] advanced by a ticker, so the widgets move on a machine
 /// with no microphone. A clip is kept in memory, at most
-/// [AudioClipRecorder#LONGEST], and played from a temporary WAV file by a
-/// `MediaPlayer` of the card's own. Leaving the screen closes everything the
-/// card opened and deletes the file.
+/// [AudioClipRecorder#LONGEST], and played as a WAV by the card's own
+/// [MediaPlayer]. Leaving the screen closes the player and drops the clip.
 ///
 /// Read more: [Audio and video](https://goldberry.dev/docs/components/media.html).
 ///
@@ -142,7 +138,6 @@ public record MicrophoneCard(Supplier<Microphones> microphones) implements Widge
         private @Nullable AudioClipRecorder clipRecorder;
         private @Nullable AutoCloseable clipFeed;
         private @Nullable AudioClip clip;
-        private @Nullable Path clipFile;
         private @Nullable MediaPlayer player;
         private @Nullable AutoCloseable playerStatus;
         private String clipMessage = "No clip yet. Start a source, then record a clip of up to "
@@ -429,36 +424,30 @@ public record MicrophoneCard(Supplier<Microphones> microphones) implements Widge
                     + ". Play it, or record another.";
         }
 
-        /// Plays the clip from a temporary WAV file, through a player of the
-        /// card's own, made on the first play.
+        /// Plays the recording through a player created on the first play.
         void playClip() {
             var kept = clip;
             if (kept == null) {
                 return;
             }
             try {
-                var file = clipFile;
-                if (file == null) {
-                    file = Files.createTempFile("goldberry-capture-", ".wav");
-                    file.toFile().deleteOnExit();
-                    kept.writeWav(file);
-                    clipFile = file;
-                }
                 var playing = player;
                 if (playing == null) {
-                    playing = MediaPlayer.builder().build();
+                    playing = MediaPlayer.builder()
+                            .ioProviders(List.of(new ClipSource(kept)))
+                            .build();
                     player = playing;
                     playerStatus = playing.onStatus(_ -> Goldberry.ui().execute(this::refresh));
                 }
-                playing.open(Source.of(file));
+                playing.open(ClipSource.WAV);
                 clipTicker.start(host);
                 clipMessage = "Playing the clip through the default output.";
-            } catch (IOException | RuntimeException e) {
+            } catch (RuntimeException e) {
                 clipMessage = "It did not play: " + e.getMessage();
             }
         }
 
-        /// Drops the clip, stops its player and deletes its file. Idempotent.
+        /// Stops the player and drops the clip. Idempotent.
         void discardClip() {
             if (clipRecorder != null) {
                 Subscriptions.close(clipFeed);
@@ -472,15 +461,6 @@ public record MicrophoneCard(Supplier<Microphones> microphones) implements Widge
             player = null;
             if (playing != null) {
                 playing.close();
-            }
-            var file = clipFile;
-            clipFile = null;
-            if (file != null) {
-                try {
-                    Files.deleteIfExists(file);
-                } catch (IOException e) {
-                    // A temporary file; deleteOnExit has it.
-                }
             }
             if (clip != null) {
                 clip = null;
@@ -534,12 +514,6 @@ public record MicrophoneCard(Supplier<Microphones> microphones) implements Widge
         @Nullable
         MediaPlayer player() {
             return player;
-        }
-
-        /// The temporary file the clip was written to for playing, or null.
-        @Nullable
-        Path clipFile() {
-            return clipFile;
         }
 
         /// The devices the picker offers now.
