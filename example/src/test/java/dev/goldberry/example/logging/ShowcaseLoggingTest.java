@@ -3,7 +3,7 @@ package dev.goldberry.example.logging;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.io.IOException;
 import java.lang.module.ModuleDescriptor;
@@ -48,11 +48,10 @@ class ShowcaseLoggingTest {
         var configurator = new ShowcaseLogging();
         configurator.setContext(context);
 
-        assertAll(
-                () -> assertEquals(ExecutionStatus.INVOKE_NEXT_IF_ANY, configurator.configure(context, null)),
-                () -> assertEquals(
-                        ExecutionStatus.INVOKE_NEXT_IF_ANY,
-                        configurator.configure(context, broken.toUri().toURL())));
+        assertEquals(ExecutionStatus.INVOKE_NEXT_IF_ANY, configurator.configure(context, null));
+        var input = Files.newInputStream(broken);
+        assertEquals(ExecutionStatus.INVOKE_NEXT_IF_ANY, configurator.configure(context, input));
+        assertThrows(IOException.class, input::read);
         context.stop();
     }
 
@@ -76,7 +75,8 @@ class ShowcaseLoggingTest {
                 .flatMap(p -> p.providers().stream())
                 .toList();
         assertEquals(List.of(ShowcaseLogging.class.getName()), provided);
-        assertTrue(Files.isRegularFile(classes.resolve(ShowcaseLogging.RESOURCE.substring(1)))
-                || ShowcaseLogging.class.getResource(ShowcaseLogging.RESOURCE) != null);
+        try (var input = ShowcaseLogging.class.getResourceAsStream(ShowcaseLogging.RESOURCE)) {
+            assertNotNull(input);
+        }
     }
 }

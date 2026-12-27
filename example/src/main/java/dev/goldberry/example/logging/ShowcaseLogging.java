@@ -1,6 +1,7 @@
 package dev.goldberry.example.logging;
 
-import java.net.URL;
+import java.io.IOException;
+import java.io.InputStream;
 
 import ch.qos.logback.classic.LoggerContext;
 import ch.qos.logback.classic.joran.JoranConfigurator;
@@ -27,9 +28,8 @@ import org.jspecify.annotations.Nullable;
 /// resource's URL has no host and nothing was resolved, which is why the image
 /// alone paid.
 ///
-/// Read with the same `JoranConfigurator` the default would have used, so the
-/// file means exactly what it meant before. A file that is missing or does not
-/// parse lets the default run, which then says why.
+/// The module supplies its own stream to `JoranConfigurator`. A file that
+/// is missing or does not parse lets the default run, which then says why.
 ///
 /// Read more: [Logging and diagnostics](https://goldberry.dev/docs/guide/logging.html#a-logback-configuration).
 public final class ShowcaseLogging extends ContextAwareBase implements Configurator {
@@ -42,21 +42,21 @@ public final class ShowcaseLogging extends ContextAwareBase implements Configura
 
     @Override
     public ExecutionStatus configure(LoggerContext context) {
-        return configure(context, ShowcaseLogging.class.getResource(RESOURCE));
+        return configure(context, ShowcaseLogging.class.getResourceAsStream(RESOURCE));
     }
 
-    /// The half that takes the file, so a test can hand it one.
-    ExecutionStatus configure(LoggerContext context, @Nullable URL file) {
-        if (file == null) {
+    /// Takes ownership of the configuration stream.
+    ExecutionStatus configure(LoggerContext context, @Nullable InputStream input) {
+        if (input == null) {
             addWarn("the showcase has no " + RESOURCE + "; leaving it to logback's own search");
             return ExecutionStatus.INVOKE_NEXT_IF_ANY;
         }
-        var joran = new JoranConfigurator();
-        joran.setContext(context);
-        try {
-            joran.doConfigure(file);
-        } catch (JoranException e) {
-            addError("could not read " + file + "; leaving it to logback's own search", e);
+        try (input) {
+            var joran = new JoranConfigurator();
+            joran.setContext(context);
+            joran.doConfigure(input);
+        } catch (JoranException | IOException e) {
+            addError("could not read " + RESOURCE + "; leaving it to logback's own search", e);
             return ExecutionStatus.INVOKE_NEXT_IF_ANY;
         }
         return ExecutionStatus.DO_NOT_INVOKE_NEXT_IF_ANY;
