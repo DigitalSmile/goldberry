@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -70,6 +71,44 @@ class DragOutDataTest {
         var types = DragOutData.data(offer).types();
         assertEquals(List.of(UriList.MIME, OfferedData.PNG), types);
         Files.deleteIfExists(file);
+    }
+
+    @Test
+    @DisplayName("exit cleans up only the platform's generated drag images")
+    void generatedFilesExpireAtExit(@TempDir Path folder) throws Exception {
+        var supplied = Files.writeString(folder.resolve("supplied.png"), "keep me");
+        var process = new ProcessBuilder(
+                        ProcessHandle.current().info().command().orElseThrow(),
+                        "-Djava.io.tmpdir=" + folder,
+                        "-cp",
+                        System.getProperty("java.class.path"),
+                        DragSource.class.getName(),
+                        supplied.toString())
+                .inheritIO()
+                .start();
+        try {
+            assertTrue(process.waitFor(Duration.ofSeconds(30)), "drag source did not exit");
+            assertEquals(0, process.exitValue());
+        } finally {
+            process.destroyForcibly();
+        }
+        try (var files = Files.list(folder)) {
+            assertEquals(
+                    List.of(supplied),
+                    files.filter(p -> p.toString().endsWith(".png")).toList());
+        }
+        assertEquals("keep me", Files.readString(supplied));
+    }
+
+    static final class DragSource {
+        static void main(String[] args) throws Exception {
+            var image = DragOffer.image(() -> new byte[] {1, 2, 3});
+            var generated = DragOutData.withImageFile(image).files().getFirst();
+            assertEquals(Path.of(args[0]).getParent(), generated.getParent());
+            var supplied = image.withFiles(Path.of(args[0]));
+            assertSame(supplied, DragOutData.withImageFile(supplied));
+            assertArrayEquals(new byte[] {1, 2, 3}, Files.readAllBytes(generated));
+        }
     }
 
     @Test

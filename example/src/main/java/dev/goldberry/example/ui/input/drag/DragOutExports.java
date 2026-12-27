@@ -1,10 +1,10 @@
 package dev.goldberry.example.ui.input.drag;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.util.Objects;
 import java.util.function.Supplier;
 
@@ -14,13 +14,15 @@ import org.slf4j.LoggerFactory;
 
 import dev.goldberry.image.Image;
 import dev.goldberry.input.dragout.DragOffer;
+import dev.goldberry.temporary.TemporaryFiles;
 
 /// The offers behind the drag-out card: the picture as a PNG and the note as
 /// text, each also written to a file when its drag starts, for the targets that
 /// take only files.
 ///
-/// The files go to one folder, made the first time one is needed, and are
-/// removed when the application exits. A folder that cannot be written leaves
+/// Each drag gets a private folder so a later offer cannot overwrite a
+/// file still being read. The files and folders are removed at process
+/// exit. A folder that cannot be written leaves
 /// the file out and keeps the rest of the offer.
 public final class DragOutExports {
 
@@ -35,8 +37,6 @@ public final class DragOutExports {
     public static final int PICTURE_HEIGHT = 120;
 
     private final @Nullable Path parent;
-
-    private @Nullable Path made;
 
     private @Nullable Image picture;
 
@@ -80,25 +80,22 @@ public final class DragOutExports {
     /// `offer`, also offering the file `bytes` are written to now, or `offer`
     /// alone when the file cannot be written.
     private DragOffer withFile(DragOffer offer, Keepsake keepsake, Supplier<byte[]> bytes) {
+        Path directory = null;
+        Path created = null;
         try {
-            var file = folder().resolve(keepsake.fileName());
-            file.toFile().deleteOnExit();
-            Files.write(file, bytes.get());
+            var prefix = "goldberry-drag-out-";
+            directory = parent == null ? Files.createTempDirectory(prefix) : Files.createTempDirectory(parent, prefix);
+            var file = directory.resolve(keepsake.fileName());
+            try (var output = Files.newOutputStream(file, StandardOpenOption.CREATE_NEW)) {
+                created = file;
+                output.write(bytes.get());
+            }
+            TemporaryFiles.keepUntilExit(directory, file);
             return offer.withFiles(file);
-        } catch (IOException | UncheckedIOException e) {
+        } catch (IOException | RuntimeException e) {
+            TemporaryFiles.discard(e, directory, created);
             LOG.warn("Could not write {} for a drag out; offering it without the file", keepsake.fileName(), e);
             return offer;
         }
-    }
-
-    private Path folder() throws IOException {
-        var known = made;
-        if (known == null) {
-            var prefix = "goldberry-drag-out-";
-            known = parent == null ? Files.createTempDirectory(prefix) : Files.createTempDirectory(parent, prefix);
-            known.toFile().deleteOnExit();
-            made = known;
-        }
-        return known;
     }
 }

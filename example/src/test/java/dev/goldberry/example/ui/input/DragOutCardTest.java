@@ -2,6 +2,7 @@ package dev.goldberry.example.ui.input;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -121,6 +122,21 @@ class DragOutCardTest {
             assertEquals(
                     DragOutExports.NOTE + "\n", Files.readString(offer.files().getFirst(), StandardCharsets.UTF_8));
             assertNull(offer.image());
+        }
+
+        @Test
+        @DisplayName("later drags leave earlier offers and colliding files alone")
+        void delayedRead() throws IOException {
+            var exports = DragOutExports.in(folder);
+            var note = exports.offer(Keepsake.NOTE).files().getFirst();
+            var other = Files.writeString(note.resolveSibling("goldberry-picture.png"), "keep me");
+            var image = exports.offer(Keepsake.PICTURE).files().getFirst();
+            var again = exports.offer(Keepsake.NOTE).files().getFirst();
+            assertNotEquals(note, again);
+            assertNotEquals(other, image);
+            assertEquals("keep me", Files.readString(other));
+            assertEquals(DragOutExports.NOTE + "\n", Files.readString(note));
+            assertTrue(Files.isRegularFile(image));
         }
 
         @Test

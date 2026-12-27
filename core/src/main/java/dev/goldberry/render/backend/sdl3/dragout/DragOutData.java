@@ -21,6 +21,7 @@ import dev.goldberry.natives.desktop.dragout.DragIcon;
 import dev.goldberry.render.dragout.OfferedData;
 import dev.goldberry.render.model.DisplayScale;
 import dev.goldberry.render.model.PixelFormat;
+import dev.goldberry.temporary.TemporaryFiles;
 
 /// An offer as the platforms' drag sources take it, the same on X11, Wayland
 /// and Windows: types and bytes, the actions in the platform's words, an
@@ -97,16 +98,10 @@ public final class DragOutData {
             var png = image.get();
             file = Files.createTempFile("goldberry-drag-", ".png");
             Files.write(file, png);
-            file.toFile().deleteOnExit();
+            TemporaryFiles.keepUntilExit(file);
             return offer.withFiles(file);
         } catch (IOException | RuntimeException e) {
-            if (file != null) {
-                try {
-                    Files.deleteIfExists(file);
-                } catch (IOException | RuntimeException cleanup) {
-                    e.addSuppressed(cleanup);
-                }
-            }
+            TemporaryFiles.discard(e, file);
             LOG.warn("a drag's image could not be written to a file; it is offered as image/png only", e);
             return offer;
         }
