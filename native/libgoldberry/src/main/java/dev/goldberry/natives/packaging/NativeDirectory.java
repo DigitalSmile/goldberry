@@ -114,8 +114,8 @@ public enum NativeDirectory {
                 }
                 var target = directory.resolve(file);
                 var digest = TemporaryFiles.sha256();
-                try (var output = new DigestOutputStream(
-                        Files.newOutputStream(target, StandardOpenOption.CREATE_NEW), digest)) {
+                try (var output =
+                        new DigestOutputStream(Files.newOutputStream(target, StandardOpenOption.CREATE_NEW), digest)) {
                     created.add(target);
                     entry.getValue().transferTo(output);
                 }
