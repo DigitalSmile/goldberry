@@ -15,15 +15,13 @@ import dev.goldberry.media.codec.VideoFrame;
 import dev.goldberry.media.picture.PictureForm;
 import dev.goldberry.media.picture.YuvConverter;
 
-/// What the video thread pays to prepare one 4K picture in each [PictureForm]:
-/// the plane copy the planes form makes, against the swscale pass to BGRA the
-/// converted form makes.
+/// What the video thread pays to prepare one 3840×2160 picture. All five
+/// formats go through libyuv to BGRA. For I420A this is the only path because
+/// [FrameQueue.Shape] chooses a converted slot for pictures with alpha.
 ///
-/// Each of the frame contract's four layouts at 3840×2160, prepared into a
-/// [FrameQueue.Slot] as [VideoWorker] prepares it: once with the decoder's rows
-/// as long as the slot's, which is one copy a plane, and once with 32 bytes of
-/// padding a row, which is a copy a row. The conversion is `SWS_BITEXACT`, as
-/// CPU present's is.
+/// For opaque pictures, compare conversion with copying planes into a
+/// [FrameQueue.Slot] as [VideoWorker] does. Matching strides take one copy
+/// per plane. With 32 bytes of padding per source row, each row needs a copy.
 ///
 /// **A benchmark, so `check` compiles it and never runs it.** Run with
 /// `./gradlew :optional:media:benchmark --tests '*PlaneCopyBenchmark'`. Needs `libgoldberry-media`.
@@ -83,17 +81,24 @@ class PlaneCopyBenchmark {
                 var converter = new YuvConverter()) {
             for (var format : PixelFormat.values()) {
                 var tight = frame(arena, format, 0);
-                var padded = frame(arena, format, 32);
-                var planes = new FrameQueue.Slot(FrameQueue.Shape.of(tight, PictureForm.PLANES));
+                var shape = FrameQueue.Shape.of(tight, PictureForm.PLANES);
                 var bgra = new FrameQueue.Slot(FrameQueue.Shape.of(tight, PictureForm.CONVERTED));
+                Runnable toBgra = () -> converter.toBgra(tight, bgra.segment(0), bgra.stride(0));
                 var bytes = 0L;
                 for (var plane = 0; plane < format.planes(); plane++) {
                     bytes += (long) format.planeRowBytes(plane, WIDTH) * format.planeRows(plane, HEIGHT);
                 }
+                if (shape.form() == PictureForm.CONVERTED) {
+                    System.out.printf(
+                            "  %-4s %5.1f MB: converted to BGRA %6.2f ms%n", format, bytes / 1e6, medianMillis(toBgra));
+                    continue;
+                }
 
+                var padded = frame(arena, format, 32);
+                var planes = new FrameQueue.Slot(shape);
                 var copy = medianMillis(() -> planes.copyPlanes(tight));
                 var copyRows = medianMillis(() -> planes.copyPlanes(padded));
-                var convert = medianMillis(() -> converter.toBgra(tight, bgra.segment(0), bgra.stride(0)));
+                var convert = medianMillis(toBgra);
                 System.out.printf(
                         "  %-4s %5.1f MB: planes copied %6.2f ms (%4.1f GB/s), row by row %6.2f ms;"
                                 + " converted to BGRA %6.2f ms, %4.1f× the copy%n",

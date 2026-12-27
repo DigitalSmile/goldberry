@@ -222,12 +222,13 @@ class FrameQueueTest {
         }
     }
 
-    @Test
-    @DisplayName("a converted slot hands out BGRA, and the frame's own shape is its size alone")
-    void convertedSlot() {
+    @ParameterizedTest
+    @CsvSource({"I420, CONVERTED", "I420A, PLANES"})
+    @DisplayName("a converted slot hands out BGRA, including alpha pictures requested as planes")
+    void convertedSlot(PixelFormat format, PictureForm requested) {
         try (var arena = Arena.ofConfined()) {
-            var frame = frame(arena, PixelFormat.I420, 6, 4, 0);
-            var shape = FrameQueue.Shape.of(frame, PictureForm.CONVERTED);
+            var frame = frame(arena, format, 6, 4, 0);
+            var shape = FrameQueue.Shape.of(frame, requested);
             assertEquals(FrameQueue.Shape.converted(6, 4), shape);
             assertEquals(PictureForm.CONVERTED, shape.form());
             var frames = new FrameQueue();
