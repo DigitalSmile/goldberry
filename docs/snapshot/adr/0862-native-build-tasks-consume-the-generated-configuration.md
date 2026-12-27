@@ -1,9 +1,9 @@
 # ADR-0862: Native build tasks consume the generated configuration
 
-- **Status** Accepted
-- **Date** 2026-12-27
-- **Applies to** [Media](../../../book/src/adr/0651-media-decodes-with-the-reference-codecs-bound-directly-and-ffmpeg-leaves.md)
-  and [Vector](../../../book/src/adr/0741-libgoldberry-vector-is-built-by-a-superbuild-of-its-own.md)
+## Status
+
+Accepted on 2026-12-27 for [Media](../../../book/src/adr/0651-media-decodes-with-the-reference-codecs-bound-directly-and-ffmpeg-leaves.md)
+and [Vector](../../../book/src/adr/0741-libgoldberry-vector-is-built-by-a-superbuild-of-its-own.md).
 
 ## Context
 
