@@ -35,6 +35,12 @@ module dev.goldberry.common {
             dev.goldberry.core,
             dev.goldberry.natives;
 
+    /// Generated files that native loaders and external drop targets can still use.
+    exports dev.goldberry.temporary to
+            dev.goldberry.core,
+            dev.goldberry.example,
+            dev.goldberry.natives;
+
     /// Where every Goldberry logger comes from, and the start-up timeline they
     /// report. Both are cross-cutting diagnostics: `NativeLibrary` marks the
     /// moment `libgoldberry` was mapped, and a widget marks nothing but logs

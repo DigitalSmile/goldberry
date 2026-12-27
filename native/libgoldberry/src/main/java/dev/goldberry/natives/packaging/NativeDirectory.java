@@ -1,12 +1,16 @@
 package dev.goldberry.natives.packaging;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.SymbolLookup;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+import java.util.ArrayList;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.LongUnaryOperator;
@@ -14,6 +18,7 @@ import java.util.function.LongUnaryOperator;
 import org.jspecify.annotations.Nullable;
 
 import dev.goldberry.installation.ApplicationLayout;
+import dev.goldberry.temporary.TemporaryFiles;
 
 /// Native libraries selected by the image builder. Static builds retain the
 /// lookup functions and layout tables. The running process supplies addresses
@@ -59,6 +64,41 @@ public enum NativeDirectory {
 
     private static boolean buildingImage() {
         return "buildtime".equals(System.getProperty("org.graalvm.nativeimage.imagecode"));
+    }
+
+    /// Copies a classifier's library and optional sidecar into a new private
+    /// directory kept until process exit. The caller owns the input streams.
+    /// A failed extraction removes only the files it created.
+    public static Path extract(String prefix, Map<String, ? extends InputStream> files) throws IOException {
+        return extractInto(Files.createTempDirectory(prefix), files);
+    }
+
+    static Path extractInto(Path directory, Map<String, ? extends InputStream> files) throws IOException {
+        var created = new ArrayList<Path>();
+        created.add(directory);
+        try {
+            for (var entry : files.entrySet()) {
+                var name = entry.getKey();
+                var file = Path.of(name);
+                if (file.getRoot() != null
+                        || !name.equals(file.getFileName().toString())
+                        || name.isBlank()
+                        || name.equals(".")
+                        || name.equals("..")) {
+                    throw new IllegalArgumentException("expected a library file name");
+                }
+                var target = directory.resolve(file);
+                try (var output = Files.newOutputStream(target, StandardOpenOption.CREATE_NEW)) {
+                    created.add(target);
+                    entry.getValue().transferTo(output);
+                }
+            }
+            TemporaryFiles.keepUntilExit(created.toArray(Path[]::new));
+            return directory;
+        } catch (IOException | RuntimeException failure) {
+            TemporaryFiles.discard(failure, created.toArray(Path[]::new));
+            throw failure;
+        }
     }
 
     /// The linked library's private symbols, or null when this library is not linked.

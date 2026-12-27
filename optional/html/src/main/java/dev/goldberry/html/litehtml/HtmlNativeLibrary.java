@@ -83,11 +83,7 @@ public final class HtmlNativeLibrary {
                 throw new IllegalStateException("Add dev.goldberry:goldberry-html:" + Goldberry.version() + ":natives-"
                         + platform.classifier() + " to load the HTML engine");
             }
-            var directory = Files.createTempDirectory("goldberry-html");
-            directory.toFile().deleteOnExit();
-            library = directory.resolve(platform.sharedLibraryFileName(LIBRARY_STEM));
-            library.toFile().deleteOnExit();
-            Files.copy(resource, library);
+            library = ClassifierJar.extract(resource, "goldberry-html", platform.sharedLibraryFileName(LIBRARY_STEM));
             extracted = library;
             return library;
         } catch (IOException e) {

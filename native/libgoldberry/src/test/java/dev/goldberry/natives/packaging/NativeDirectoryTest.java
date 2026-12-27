@@ -1,16 +1,33 @@
 package dev.goldberry.natives.packaging;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.FileAlreadyExistsException;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.LinkedHashMap;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 class NativeDirectoryTest {
+    @Test
+    void copyCollisionPreservesAnExistingFileAndRollsBackEarlierCopies(@TempDir Path directory) throws IOException {
+        var library = Files.writeString(directory.resolve("lib.so"), "original");
+        var bundle = new LinkedHashMap<String, InputStream>();
+        bundle.put("layout.properties", InputStream.nullInputStream());
+        bundle.put("lib.so", InputStream.nullInputStream());
+        assertThrows(FileAlreadyExistsException.class, () -> NativeDirectory.extractInto(directory, bundle));
+        assertEquals("original", Files.readString(library));
+        assertFalse(Files.exists(directory.resolve("layout.properties")));
+    }
+
     @Test
     void relocatesWithTheExecutable(@TempDir Path root) {
         var executable = root.resolve("New Folder/counter.exe");

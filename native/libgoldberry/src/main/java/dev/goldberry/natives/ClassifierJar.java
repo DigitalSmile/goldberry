@@ -1,6 +1,5 @@
 package dev.goldberry.natives;
 
-import java.io.File;
 import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -9,15 +8,17 @@ import java.lang.module.FindException;
 import java.lang.module.ModuleFinder;
 import java.lang.module.ModuleReader;
 import java.lang.module.ModuleReference;
-import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.regex.Pattern;
 
 import org.jspecify.annotations.Nullable;
+
+import dev.goldberry.natives.packaging.NativeDirectory;
 
 /// Where a library packaged in a `goldberry-natives-<classifier>` jar is read
 /// from, wherever the application put that jar.
@@ -52,31 +53,7 @@ public final class ClassifierJar {
     /// Copies a library to a private temporary directory for loading. The caller
     /// owns the stream. Both paths are scheduled for deletion on JVM exit.
     public static Path extract(InputStream in, String prefix, String fileName) throws IOException {
-        var file = Path.of(fileName);
-        if (file.getRoot() != null
-                || !fileName.equals(file.getFileName().toString())
-                || fileName.isBlank()
-                || fileName.equals(".")
-                || fileName.equals("..")) {
-            throw new IllegalArgumentException("expected a library file name");
-        }
-        var directory = Files.createTempDirectory(prefix);
-        var target = directory.resolve(file);
-        // deleteOnExit runs in reverse order, even after a partial copy.
-        directory.toFile().deleteOnExit();
-        target.toFile().deleteOnExit();
-        try {
-            Files.copy(in, target);
-            return target;
-        } catch (IOException | RuntimeException failure) {
-            try {
-                Files.deleteIfExists(target);
-                Files.delete(directory);
-            } catch (IOException cleanup) {
-                failure.addSuppressed(cleanup);
-            }
-            throw failure;
-        }
+        return NativeDirectory.extract(prefix, Map.of(fileName, in)).resolve(fileName);
     }
 
     /// Opens `resource` from the classifier jar for `platform`, or answers null
@@ -117,7 +94,8 @@ public final class ClassifierJar {
             return null;
         }
         var entries = new ArrayList<Path>();
-        for (var entry : Pattern.compile(Pattern.quote(File.pathSeparator)).split(modulePath)) {
+        var separator = Pattern.quote(System.getProperty("path.separator"));
+        for (var entry : Pattern.compile(separator).split(modulePath)) {
             if (entry.isBlank()) {
                 continue;
             }
