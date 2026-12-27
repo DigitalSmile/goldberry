@@ -9,8 +9,6 @@ import java.lang.foreign.SymbolLookup;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
-import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -191,29 +189,8 @@ public final class VectorNatives {
     /// directory, or answers null when the jar is not there.
     private static @Nullable Path unpack(VectorPlatform platform) {
         var base = platform.resourceDirectory();
-        try (var probe = open(base + BuildProperties.FILE_NAME)) {
-            if (probe == null) {
-                return null;
-            }
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
         try {
-            var directory = Files.createTempDirectory("goldberry-vector");
-            // The directory first, so that it is deleted last: `deleteOnExit`
-            // runs in reverse order of registration.
-            directory.toFile().deleteOnExit();
-            for (var name : List.of(BuildProperties.FILE_NAME, platform.fileName())) {
-                try (var in = open(base + name)) {
-                    if (in == null) {
-                        throw new IOException("the natives jar has no " + name);
-                    }
-                    var target = directory.resolve(name);
-                    Files.copy(in, target, StandardCopyOption.REPLACE_EXISTING);
-                    target.toFile().deleteOnExit();
-                }
-            }
-            return directory;
+            return NativeDirectory.VECTOR.unpack(platform.fileName(), name -> open(base + name));
         } catch (IOException e) {
             throw new UncheckedIOException("could not unpack the vector natives for " + platform.target(), e);
         }

@@ -13,6 +13,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Function;
 import java.util.function.LongUnaryOperator;
 
 import org.jspecify.annotations.Nullable;
@@ -41,8 +42,10 @@ public enum NativeDirectory {
     private final @Nullable LongUnaryOperator address;
 
     private final @Nullable String layout;
+    private final @Nullable String sidecar;
 
     NativeDirectory(@Nullable String sidecar) {
+        this.sidecar = sidecar;
         var root = buildingImage() ? System.getProperty("goldberry.staticLibraries") : null;
         var directory = root == null ? null : Path.of(root).resolve(name().toLowerCase(Locale.ROOT));
         if (directory == null || !Files.isDirectory(directory)) {
@@ -64,6 +67,25 @@ public enum NativeDirectory {
 
     private static boolean buildingImage() {
         return "buildtime".equals(System.getProperty("org.graalvm.nativeimage.imagecode"));
+    }
+
+    /// Opens a Media or Vector classifier using its module's resource lookup.
+    /// An absent sidecar means no classifier. A missing library beside a
+    /// sidecar is an incomplete bundle. Closes both streams on every exit.
+    public @Nullable Path unpack(String library, Function<String, @Nullable InputStream> resource) throws IOException {
+        var metadata = Objects.requireNonNull(sidecar, "No classifier sidecar for " + name());
+        try (var properties = resource.apply(metadata)) {
+            if (properties == null) {
+                return null;
+            }
+            try (var binary = resource.apply(library)) {
+                if (binary == null) {
+                    throw new IOException("the natives jar has no " + library);
+                }
+                var prefix = "goldberry-" + name().toLowerCase(Locale.ROOT);
+                return extract(prefix, Map.of(metadata, properties, library, binary));
+            }
+        }
     }
 
     /// Copies a classifier's library and optional sidecar into a new private

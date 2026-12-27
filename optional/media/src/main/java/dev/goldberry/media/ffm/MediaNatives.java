@@ -9,8 +9,6 @@ import java.lang.foreign.SymbolLookup;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
-import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -241,32 +239,8 @@ public final class MediaNatives {
     /// directory, or answers null when the jar is not there.
     private static @Nullable Path unpack(MediaPlatform platform) {
         var base = platform.resourceDirectory();
-        var names = List.of(NativeLayout.FILE_NAME, platform.fileName());
-        try (var probe = open(base + NativeLayout.FILE_NAME)) {
-            if (probe == null) {
-                return null;
-            }
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
         try {
-            var directory = Files.createTempDirectory("goldberry-media");
-            // The directory is registered first so that it is deleted last:
-            // `deleteOnExit` runs in reverse order of registration, and a directory
-            // that still holds files cannot be deleted (the trap NativeLibrary
-            // documents).
-            directory.toFile().deleteOnExit();
-            for (var name : names) {
-                try (var in = open(base + name)) {
-                    if (in == null) {
-                        throw new IOException("the natives jar has no " + name);
-                    }
-                    var target = directory.resolve(name);
-                    Files.copy(in, target, StandardCopyOption.REPLACE_EXISTING);
-                    target.toFile().deleteOnExit();
-                }
-            }
-            return directory;
+            return NativeDirectory.MEDIA.unpack(platform.fileName(), name -> open(base + name));
         } catch (IOException e) {
             throw new UncheckedIOException("could not unpack the media natives for " + platform.target(), e);
         }

@@ -2,6 +2,7 @@ package dev.goldberry.natives.packaging;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -12,11 +13,51 @@ import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 class NativeDirectoryTest {
+    @Test
+    void noClassifierNeedsOnlyTheSidecarLookup() throws IOException {
+        assertNull(NativeDirectory.MEDIA.unpack("codec.so", name -> {
+            assertEquals("media-layout.properties", name);
+            return null;
+        }));
+    }
+
+    @Test
+    void incompleteClassifierClosesItsSidecar() {
+        var metadata = InputStream.nullInputStream();
+        var failure = assertThrows(
+                IOException.class,
+                () -> NativeDirectory.VECTOR.unpack("vector.so", Map.of("vector.properties", metadata)::get));
+        assertTrue(failure.getMessage().contains("vector.so"));
+        assertThrows(IOException.class, metadata::read);
+    }
+
+    @Test
+    void completeClassifierOpensEachStreamOnceAndClosesBoth() throws IOException {
+        var metadata = InputStream.nullInputStream();
+        var library = InputStream.nullInputStream();
+        var streams = new LinkedHashMap<String, InputStream>();
+        streams.put("media-layout.properties", metadata);
+        streams.put("codec.so", library);
+        var directory = NativeDirectory.MEDIA.unpack("codec.so", streams::remove);
+
+        assertNotNull(directory);
+        assertTrue(streams.isEmpty());
+        try (var files = Files.list(directory)) {
+            assertEquals(
+                    List.of("codec.so", "media-layout.properties"),
+                    files.map(path -> path.getFileName().toString()).sorted().toList());
+        }
+        assertThrows(IOException.class, metadata::read);
+        assertThrows(IOException.class, library::read);
+    }
+
     @Test
     void copyCollisionPreservesAnExistingFileAndRollsBackEarlierCopies(@TempDir Path directory) throws IOException {
         var library = Files.writeString(directory.resolve("lib.so"), "original");
