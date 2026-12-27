@@ -1,10 +1,15 @@
 package dev.goldberry;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.ByteArrayInputStream;
+import java.nio.charset.StandardCharsets;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -14,6 +19,19 @@ class GoldberryTest {
     /// YEAR.COUNT, an optional patch, an optional -SNAPSHOT -- the calendar shape
     /// `CalendarVersion` accepts in build-logic.
     private static final String CALENDAR_VERSION = "\\d{4}\\.[1-9]\\d*(\\.[1-9]\\d*)?(-SNAPSHOT)?";
+
+    @Test
+    void buildInfoPreservesLatin1AndPropertiesEscapes() {
+        var bytes = "version=café-\\u03bb".getBytes(StandardCharsets.ISO_8859_1);
+        assertEquals("café-λ", Goldberry.loadVersion(new ByteArrayInputStream(bytes)));
+    }
+
+    @Test
+    void missingBuildInfoAndBlankVersionsAreRejected() {
+        assertThrows(IllegalStateException.class, () -> Goldberry.loadVersion(null));
+        var blank = "version= ".getBytes(StandardCharsets.ISO_8859_1);
+        assertThrows(IllegalStateException.class, () -> Goldberry.loadVersion(new ByteArrayInputStream(blank)));
+    }
 
     @Test
     @DisplayName("version() is populated from the generated build info")

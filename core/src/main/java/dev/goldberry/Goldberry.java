@@ -2,7 +2,9 @@ package dev.goldberry;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.util.Properties;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
@@ -40,7 +42,7 @@ public final class Goldberry {
 
     private static final String BUILD_INFO_RESOURCE = "build-info.properties";
 
-    private static final String VERSION = loadVersion();
+    private static final String VERSION = loadVersion(Goldberry.class.getResourceAsStream(BUILD_INFO_RESOURCE));
 
     private Goldberry() {}
 
@@ -192,13 +194,13 @@ public final class Goldberry {
         GoldberryRuntime.shutdown();
     }
 
-    private static String loadVersion() {
-        try (InputStream in = Goldberry.class.getResourceAsStream(BUILD_INFO_RESOURCE)) {
-            if (in == null) {
-                throw new IllegalStateException(BUILD_INFO_RESOURCE + " is missing from the goldberry-core artifact");
-            }
+    static String loadVersion(@Nullable InputStream in) {
+        if (in == null) {
+            throw new IllegalStateException(BUILD_INFO_RESOURCE + " is missing from the goldberry-core artifact");
+        }
+        try (var reader = new InputStreamReader(in, StandardCharsets.ISO_8859_1)) {
             var properties = new Properties();
-            properties.load(in);
+            properties.load(reader);
             var version = properties.getProperty("version");
             if (version == null || version.isBlank()) {
                 throw new IllegalStateException(BUILD_INFO_RESOURCE + " does not declare a version");
