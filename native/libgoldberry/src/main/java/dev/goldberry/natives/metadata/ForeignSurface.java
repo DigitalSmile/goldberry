@@ -1,6 +1,8 @@
 package dev.goldberry.natives.metadata;
 
+import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.InputStreamReader;
 import java.io.UncheckedIOException;
 import java.lang.foreign.FunctionDescriptor;
 import java.lang.foreign.MemoryLayout;
@@ -8,14 +10,10 @@ import java.lang.foreign.MemorySegment;
 import java.lang.foreign.ValueLayout;
 import java.lang.invoke.MethodType;
 import java.lang.reflect.Method;
-import java.net.URISyntaxException;
-import java.nio.file.FileSystems;
-import java.nio.file.Files;
-import java.nio.file.Path;
+import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
-import java.util.stream.Stream;
 
 import dev.goldberry.natives.Downcalls;
 import dev.goldberry.natives.Upcalls;
@@ -45,9 +43,9 @@ import dev.goldberry.natives.yoga.MeasureCallback;
 /// than from a run.
 ///
 /// A holder links its `FD_…` handle in its class initialiser, so initialising
-/// every class in the `…calls` packages is what fills [Downcalls#linked()]; the
-/// classes are found by listing the module, so a holder added tomorrow is
-/// counted tomorrow. The upcall owners are a list, because an upcall's
+/// every class in the `…calls` packages is what fills [Downcalls#linked()].
+/// The build indexes those packages after compilation, including nested
+/// holders. The upcall owners are a list, because an upcall's
 /// descriptor lives beside the stub that uses it, and a test holds the list to
 /// the source tree.
 ///
@@ -62,6 +60,8 @@ public final class ForeignSurface {
     /// The packages that hold nothing but holders, which is what lets them be
     /// initialised wholesale here and at image build time alike.
     static final String HOLDER_PACKAGE_SUFFIX = ".calls";
+
+    private static final String HOLDER_INDEX = "META-INF/dev.goldberry.natives/foreign-holders.txt";
 
     /// The classes that make an upcall stub, each declaring its shape through
     /// [Upcalls#describe] in a static initialiser.
@@ -219,14 +219,18 @@ public final class ForeignSurface {
     /// The binary names of every class in a `…calls` package of this module,
     /// nested holders included, sorted.
     static List<String> holderClassNames() {
-        try (Stream<String> resources = resourceNames()) {
-            return resources
-                    .filter(name -> name.endsWith(".class"))
-                    .map(name ->
-                            name.substring(0, name.length() - ".class".length()).replace('/', '.'))
-                    .filter(ForeignSurface::inHolderPackage)
-                    .sorted()
-                    .toList();
+        var input = ForeignSurface.class.getClassLoader().getResourceAsStream(HOLDER_INDEX);
+        if (input == null) {
+            throw new IllegalStateException("missing " + HOLDER_INDEX);
+        }
+        try (var reader = new BufferedReader(new InputStreamReader(input, StandardCharsets.UTF_8))) {
+            var names = reader.lines().toList();
+            if (names.isEmpty()
+                    || !names.stream()
+                            .allMatch(name -> name.startsWith("dev.goldberry.natives.") && inHolderPackage(name))) {
+                throw new IllegalStateException("invalid " + HOLDER_INDEX);
+            }
+            return names;
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
@@ -235,52 +239,6 @@ public final class ForeignSurface {
     static boolean inHolderPackage(String binaryName) {
         var dot = binaryName.lastIndexOf('.');
         return dot > 0 && binaryName.substring(0, dot).endsWith(HOLDER_PACKAGE_SUFFIX);
-    }
-
-    /// The resource names of this module: through its reader when it is a named
-    /// module, else by walking the code source, which is a directory under
-    /// Gradle and a jar everywhere else.
-    private static Stream<String> resourceNames() throws IOException {
-        var module = ForeignSurface.class.getModule();
-        if (module.isNamed() && module.getLayer() != null) {
-            var reference = module.getLayer()
-                    .configuration()
-                    .findModule(module.getName())
-                    .orElseThrow()
-                    .reference();
-            var reader = reference.open();
-            return reader.list().onClose(() -> close(reader));
-        }
-        Path location;
-        try {
-            location = Path.of(ForeignSurface.class
-                    .getProtectionDomain()
-                    .getCodeSource()
-                    .getLocation()
-                    .toURI());
-        } catch (URISyntaxException e) {
-            throw new IOException("the code source of " + ForeignSurface.class.getName() + " is not a file", e);
-        }
-        if (Files.isDirectory(location)) {
-            return relativeNames(location, location);
-        }
-        var jar = FileSystems.newFileSystem(location);
-        var root = jar.getPath("/");
-        return relativeNames(root, root).onClose(() -> close(jar));
-    }
-
-    private static Stream<String> relativeNames(Path root, Path start) throws IOException {
-        return Files.walk(start)
-                .filter(Files::isRegularFile)
-                .map(file -> root.relativize(file).toString().replace(java.io.File.separatorChar, '/'));
-    }
-
-    private static void close(AutoCloseable closeable) {
-        try {
-            closeable.close();
-        } catch (Exception e) {
-            throw new IllegalStateException(e);
-        }
     }
 
     private static void initialise(String binaryName) {

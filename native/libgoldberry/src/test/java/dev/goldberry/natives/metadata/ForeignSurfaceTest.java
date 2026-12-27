@@ -29,6 +29,7 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import dev.goldberry.natives.CompiledClasses;
 import dev.goldberry.natives.Downcalls;
 import dev.goldberry.natives.NativeProject;
 import dev.goldberry.natives.desktop.macos.ObjC;
@@ -47,6 +48,21 @@ import dev.goldberry.natives.sdl.window.calls.SdlWindowCalls;
 /// the first screen that reaches it.
 @DisplayName("the foreign surface")
 class ForeignSurfaceTest {
+
+    @Test
+    @DisplayName("the generated holder index matches the compiled classes in sorted order")
+    void indexMatchesClasses() throws IOException {
+        var root = CompiledClasses.mainClassesBeside(ForeignSurfaceTest.class);
+        try (var files = Files.walk(root)) {
+            var expected = files.filter(file -> file.toString().endsWith(".class"))
+                    .map(root::relativize)
+                    .map(ForeignSurfaceTest::binaryName)
+                    .filter(ForeignSurface::inHolderPackage)
+                    .sorted()
+                    .toList();
+            assertEquals(expected, ForeignSurface.holderClassNames());
+        }
+    }
 
     @Test
     @DisplayName("lists every class in the holder packages, nested holders included")
@@ -430,7 +446,7 @@ class ForeignSurfaceTest {
             }
             name.append(element.toString());
         }
-        return name.substring(0, name.length() - ".java".length());
+        return name.substring(0, name.lastIndexOf("."));
     }
 
     private static MethodHandle handleOf(Class<?> holder) {

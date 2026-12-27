@@ -342,7 +342,31 @@ def checkToolchain = tasks.register('checkToolchain') {
 
 // --- What a native image has to be told ---------------------------------------
 // https://goldberry.dev/docs/native.html#two-metadata-directories-traced-and-written
-//
+
+// Compile first so the index includes nested holders and follows their removal.
+def indexForeignHolders = tasks.register('indexForeignHolders') {
+    def classes = tasks.named('compileJava').flatMap { it.destinationDirectory }
+    def holders = classes.map { it.asFileTree.matching { include '**/calls/*.class' } }
+    def output = layout.buildDirectory.file('generated/foreign-holders/foreign-holders.txt')
+    inputs.files(holders).withPathSensitivity(PathSensitivity.RELATIVE)
+    outputs.file(output)
+    doLast {
+        def names = []
+        holders.get().visit { entry ->
+            if (!entry.directory) {
+                names.add((entry.path - '.class').replace('/', '.'))
+            }
+        }
+        output.get().asFile.setText(names.sort().join('\n') + '\n', 'UTF-8')
+    }
+}
+
+tasks.named('processResources') {
+    from(indexForeignHolders) {
+        into 'META-INF/dev.goldberry.natives'
+    }
+}
+
 // The foreign-call registrations, generated from the bindings rather than
 // traced from a run. A holder's descriptor is a constant in its class, and the
 // five upcall owners declare theirs, so the whole surface can be listed by
