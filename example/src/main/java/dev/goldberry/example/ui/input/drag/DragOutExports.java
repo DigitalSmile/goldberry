@@ -5,6 +5,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.util.Map;
 import java.util.Objects;
 import java.util.function.Supplier;
 
@@ -86,11 +87,12 @@ public final class DragOutExports {
             var prefix = "goldberry-drag-out-";
             directory = parent == null ? Files.createTempDirectory(prefix) : Files.createTempDirectory(parent, prefix);
             var file = directory.resolve(keepsake.fileName());
+            var contents = bytes.get();
             try (var output = Files.newOutputStream(file, StandardOpenOption.CREATE_NEW)) {
                 created = file;
-                output.write(bytes.get());
+                output.write(contents);
             }
-            TemporaryFiles.keepUntilExit(directory, file);
+            TemporaryFiles.keepUntilExit(Map.of(file, TemporaryFiles.sha256().digest(contents)), directory);
             return offer.withFiles(file);
         } catch (IOException | RuntimeException e) {
             TemporaryFiles.discard(e, directory, created);

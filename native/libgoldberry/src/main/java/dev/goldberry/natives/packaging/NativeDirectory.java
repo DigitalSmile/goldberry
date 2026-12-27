@@ -8,7 +8,9 @@ import java.lang.foreign.SymbolLookup;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.security.DigestOutputStream;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
@@ -97,6 +99,7 @@ public enum NativeDirectory {
 
     static Path extractInto(Path directory, Map<String, ? extends InputStream> files) throws IOException {
         var created = new ArrayList<Path>();
+        var digests = new LinkedHashMap<Path, byte[]>();
         created.add(directory);
         try {
             for (var entry : files.entrySet()) {
@@ -110,12 +113,15 @@ public enum NativeDirectory {
                     throw new IllegalArgumentException("expected a library file name");
                 }
                 var target = directory.resolve(file);
-                try (var output = Files.newOutputStream(target, StandardOpenOption.CREATE_NEW)) {
+                var digest = TemporaryFiles.sha256();
+                try (var output = new DigestOutputStream(
+                        Files.newOutputStream(target, StandardOpenOption.CREATE_NEW), digest)) {
                     created.add(target);
                     entry.getValue().transferTo(output);
                 }
+                digests.put(target, digest.digest());
             }
-            TemporaryFiles.keepUntilExit(created.toArray(Path[]::new));
+            TemporaryFiles.keepUntilExit(digests, directory);
             return directory;
         } catch (IOException | RuntimeException failure) {
             TemporaryFiles.discard(failure, created.toArray(Path[]::new));

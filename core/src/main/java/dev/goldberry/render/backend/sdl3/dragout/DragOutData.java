@@ -6,6 +6,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import org.jspecify.annotations.Nullable;
@@ -98,7 +99,7 @@ public final class DragOutData {
             var png = image.get();
             file = Files.createTempFile("goldberry-drag-", ".png");
             Files.write(file, png);
-            TemporaryFiles.keepUntilExit(file);
+            TemporaryFiles.keepUntilExit(Map.of(file, TemporaryFiles.sha256().digest(png)));
             return offer.withFiles(file);
         } catch (IOException | RuntimeException e) {
             TemporaryFiles.discard(e, file);

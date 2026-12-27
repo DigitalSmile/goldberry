@@ -14,6 +14,8 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Objects;
 import java.util.SequencedMap;
 
 import org.jspecify.annotations.Nullable;
@@ -26,7 +28,7 @@ import dev.goldberry.log.Logs;
 ///
 /// [Native libraries](https://goldberry.dev/docs/native.html)
 public final class TemporaryFiles {
-    private static final SequencedMap<Path, Object> PATHS = new LinkedHashMap<>();
+    private static final SequencedMap<Path, Identity> PATHS = new LinkedHashMap<>();
     private static boolean closing;
 
     private TemporaryFiles() {}
@@ -34,16 +36,22 @@ public final class TemporaryFiles {
     /// Register newly created local paths, parents before children.
     /// The first registration fixes deletion order. Never pass a user's
     /// file or an installed library. Safe to call from any thread.
-    public static synchronized void keepUntilExit(Path... generated) throws IOException {
+    public static void keepUntilExit(Path... generated) throws IOException {
+        keepUntilExit(Map.of(), generated);
+    }
+
+    /// Register generated files with the SHA-256 digests computed while
+    /// writing them. Their parent directories are registered first.
+    public static synchronized void keepUntilExit(Map<Path, byte[]> written, Path... generated) throws IOException {
         if (closing) {
             throw new IllegalStateException("Temporary file cleanup has begun");
         }
-        var paths = new LinkedHashMap<Path, Object>();
+        var paths = new LinkedHashMap<Path, Identity>();
         for (var path : generated) {
-            if (path.getFileSystem() != FileSystems.getDefault()) {
-                throw new IllegalArgumentException("Expected a local temporary path");
-            }
-            paths.put(path, identity(path));
+            paths.put(path, identity(path, null));
+        }
+        for (var file : written.entrySet()) {
+            paths.put(file.getKey(), identity(file.getKey(), file.getValue()));
         }
         if (PATHS.isEmpty() && !paths.isEmpty()) {
             var hook = Thread.ofPlatform()
@@ -72,38 +80,58 @@ public final class TemporaryFiles {
         }
     }
 
-    private static Object identity(Path path) throws IOException {
+    // A file system can reuse a deleted file's key and timestamp together.
+    private record Identity(
+            FileTime created,
+            @Nullable Object key,
+            @Nullable String contents) {
+        boolean matches(Path path) throws IOException {
+            var current = Files.readAttributes(path, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+            if (!created.equals(current.creationTime()) || !Objects.equals(key, current.fileKey())) {
+                return false;
+            }
+            return contents == null ? current.isDirectory() : current.isRegularFile() && contents.equals(digest(path));
+        }
+    }
+
+    private static Identity identity(Path path, byte @Nullable [] written) throws IOException {
+        if (path.getFileSystem() != FileSystems.getDefault()) {
+            throw new IllegalArgumentException("Expected a local temporary path");
+        }
         var attributes = Files.readAttributes(path, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
-        if (!attributes.isRegularFile() && !attributes.isDirectory()) {
+        if (attributes.isDirectory() && written == null) {
+            return new Identity(attributes.creationTime(), attributes.fileKey(), null);
+        }
+        if (!attributes.isRegularFile()) {
             throw new IOException("Expected a temporary file or directory");
         }
-        var key = attributes.fileKey();
-        if (key != null) {
-            return key;
+        var contents = written == null ? digest(path) : HexFormat.of().formatHex(written);
+        return new Identity(attributes.creationTime(), attributes.fileKey(), contents);
+    }
+
+    private static String digest(Path path) throws IOException {
+        var digest = sha256();
+        try (var in = new DigestInputStream(Files.newInputStream(path, LinkOption.NOFOLLOW_LINKS), digest)) {
+            in.transferTo(OutputStream.nullOutputStream());
         }
-        if (attributes.isDirectory()) {
-            return attributes.creationTime();
-        }
-        // Windows can preserve creation time when a different file takes the same name.
+        return HexFormat.of().formatHex(digest.digest());
+    }
+
+    /// A fresh digest for a generated file.
+    public static MessageDigest sha256() {
         try {
-            var digest = MessageDigest.getInstance("SHA-256");
-            try (var in = new DigestInputStream(Files.newInputStream(path, LinkOption.NOFOLLOW_LINKS), digest)) {
-                in.transferTo(OutputStream.nullOutputStream());
-            }
-            return new Contents(attributes.creationTime(), HexFormat.of().formatHex(digest.digest()));
+            return MessageDigest.getInstance("SHA-256");
         } catch (NoSuchAlgorithmException impossible) {
             throw new AssertionError(impossible);
         }
     }
-
-    private record Contents(FileTime created, String digest) {}
 
     private static synchronized void delete() {
         closing = true;
         for (var entry : PATHS.reversed().entrySet()) {
             var path = entry.getKey();
             try {
-                if (entry.getValue().equals(identity(path))) {
+                if (entry.getValue().matches(path)) {
                     Files.deleteIfExists(path);
                 }
             } catch (NoSuchFileException alreadyRemoved) {

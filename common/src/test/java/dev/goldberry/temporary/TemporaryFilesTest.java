@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -37,6 +38,8 @@ class TemporaryFilesTest {
         assertFalse(Files.exists(root.resolve("owned")));
         assertEquals("keep", Files.readString(root.resolve("other/user.txt")));
         assertEquals("replacement", Files.readString(root.resolve("replaced")));
+        assertEquals("replacement", Files.readString(root.resolve("recreated")));
+        assertEquals("replacement", Files.readString(root.resolve("edited")));
     }
 
     static final class Owner {
@@ -53,6 +56,14 @@ class TemporaryFilesTest {
             TemporaryFiles.keepUntilExit(replaced);
             var next = Files.writeString(root.resolve("new"), "replacement");
             Files.move(next, replaced, StandardCopyOption.REPLACE_EXISTING);
+            var recreated = Files.writeString(root.resolve("recreated"), "old content");
+            TemporaryFiles.keepUntilExit(recreated);
+            Files.delete(recreated);
+            Files.writeString(recreated, "replacement");
+            var bytes = "old content".getBytes(StandardCharsets.UTF_8);
+            var edited = Files.write(root.resolve("edited"), bytes);
+            TemporaryFiles.keepUntilExit(Map.of(edited, TemporaryFiles.sha256().digest(bytes)));
+            Files.writeString(edited, "replacement");
             if (!Files.readString(file).equals("available")) {
                 throw new AssertionError("file lost before exit");
             }
