@@ -1255,6 +1255,25 @@ else()
         OUTPUT_NAME goldberry-webview)
 
     if(CMAKE_SYSTEM_NAME STREQUAL "Linux" OR CMAKE_SYSTEM_NAME STREQUAL "FreeBSD")
+        if(GOLDBERRY_WEBVIEW_SYSROOT)
+            # Only this target needs the newer host's GTK SDK alongside the release libc.
+            set(_root "${GOLDBERRY_WEBVIEW_SYSROOT}")
+            set(_arch "${CMAKE_LIBRARY_ARCHITECTURE}")
+            if(NOT EXISTS "${_root}/lib/${_arch}/libc-2.28.so"
+                    OR NOT EXISTS "${_root}/usr/lib/gcc/${_arch}/8/libstdc++.so")
+                message(FATAL_ERROR "Incomplete glibc 2.28 WebView sysroot for ${_arch}")
+            endif()
+            target_compile_options(goldberry-webview PRIVATE
+                "--sysroot=${_root}" -nostdinc++
+                "-isystem${_root}/usr/include/c++/8"
+                "-isystem${_root}/usr/include/${_arch}/c++/8"
+                "-isystem${_root}/usr/include/c++/8/backward"
+                "-idirafter/usr/include/${_arch}" -idirafter/usr/include)
+            target_link_options(goldberry-webview PRIVATE
+                "--sysroot=${_root}" "-B${_root}/usr/lib/${_arch}/"
+                "-L${_root}/usr/lib/gcc/${_arch}/8"
+                "-L${_root}/usr/lib/${_arch}" "-L${_root}/lib/${_arch}")
+        endif()
         # X11 as well as GTK: embedding a page is XReparentWindow, which is
         # Xlib's rather than GDK's. gdk-x11 would pull it in anyway,
         # but a link line that states what the source calls is one that keeps

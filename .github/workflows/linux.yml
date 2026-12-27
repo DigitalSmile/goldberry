@@ -217,10 +217,8 @@ jobs:
 
       - name: Check the glibc floor
         run: |
-          # The whole reason for the container. Anything above 2.28 here means
-          # the artifact is not portable and the container is not doing its job.
-          objdump -T build/install/lib/libgoldberry.so \
-            | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -5
+          bash .github/scripts/test-check-glibc.sh
+          bash .github/scripts/check-glibc.sh build/install/lib/libgoldberry.so
 
       - uses: actions/upload-artifact@v7.0.2
         with:
@@ -238,12 +236,8 @@ jobs:
   # libgoldberry-webview, the engine behind `web-view`, built on its own.
   #
   # Not in the manylinux container above, which has no WebKitGTK 4.1 headers.
-  # Ubuntu 22.04 is the oldest mainstream release that has them, so its glibc
-  # sets this library's floor (GLIBC 2.34, GLIBCXX 3.4.21 as built) -- not
-  # libgoldberry's, which stays 2.28. That costs nothing real: the library links
-  # WebKitGTK 4.1 dynamically, and any system with `libwebkit2gtk-4.1.so.0` is
-  # newer than that floor anyway. HEADERS only; no WebKit is compiled, vendored
-  # or shipped.
+  # Ubuntu 22.04 provides the WebKitGTK 4.1 SDK. Compile and link the shim
+  # against glibc 2.28. The destination supplies WebKitGTK and its dependencies.
   #
   # The whole superbuild configures, because the shim's CMake lives in it and
   # pins the same webview release, but only the one target is built. Its
@@ -282,7 +276,7 @@ jobs:
         run: |
           apt-get update
           apt-get install -y --no-install-recommends \
-            ca-certificates git build-essential pkg-config python3-pip binutils \
+            ca-certificates curl git build-essential pkg-config python3-pip binutils \
             libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev \
             libxfixes-dev libxss-dev libxtst-dev libwayland-dev wayland-protocols \
             libdecor-0-dev libxkbcommon-dev libegl1-mesa-dev libgles2-mesa-dev \
@@ -290,12 +284,16 @@ jobs:
             libwebkit2gtk-4.1-dev
           pip3 install cmake ninja
 
+      - name: Stage glibc 2.28 for WebView
+        run: bash .github/scripts/webview-glibc.sh "$PWD/webview-sysroot"
+
       - name: Configure
         run: |
           set -o pipefail
           cmake -S native/libgoldberry/src/main/cmake -B build/native \
             -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
+            -DGOLDBERRY_WEBVIEW_SYSROOT="$PWD/webview-sysroot" \
             -DGOLDBERRY_STATIC_ARCHIVES=${{ inputs.static_archives && 'ON' || 'OFF' }} \
             -DGOLDBERRY_TARGET_ID=${{ matrix.target }} \
             | tee configure.log
@@ -319,7 +317,7 @@ jobs:
           objdump -p "$lib" | grep -q 'NEEDED.*libwebkit2gtk-4.1.so.0' \
             || { echo "::error::$lib does not link WebKitGTK 4.1"; exit 1; }
           objdump -p "$lib" | grep NEEDED
-          objdump -T "$lib" | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1
+          bash .github/scripts/check-glibc.sh "$lib"
           objdump -T "$lib" | grep -o 'GLIBCXX_[0-9.]*' | sort -uV | tail -1
 
       - uses: actions/upload-artifact@v7.0.2

@@ -9,6 +9,7 @@ on:
       - '.github/workflows/html.yml'
       - '.github/actions/macos-classifier/**'
       - '.github/scripts/build-optional.sh'
+      - '.github/scripts/check-glibc.sh'
       - '.github/scripts/verify-optional.sh'
   workflow_call:
     inputs:
@@ -62,11 +63,7 @@ jobs:
         run: bash .github/scripts/build-optional.sh html "${{ matrix.target }}"
       - name: Verify the glibc floor
         if: runner.os == 'Linux'
-        run: |
-          newest=$(objdump -T build/html-install/lib/libgoldberry_litehtml.so |
-            grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -n 1)
-          test -n "$newest"
-          test "$(printf '%s\n' "$newest" GLIBC_2.28 | sort -V | tail -n 1)" = GLIBC_2.28
+        run: bash .github/scripts/check-glibc.sh build/html-install/lib/libgoldberry_litehtml.so
       - uses: actions/upload-artifact@v7.0.2
         if: inputs.static_archives && runner.os != 'Windows'
         with:
