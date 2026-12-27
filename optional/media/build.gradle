@@ -151,6 +151,7 @@ def registerSuperbuild = { String suffix, String flavour, workDir, installDir, d
         inputs.property 'targetId', hostTargetId
         inputs.property 'extraArguments', extraArguments
         outputs.file workDir.map { it.file('CMakeCache.txt') }
+        outputs.file workDir.map { it.file('build.ninja') }
 
         def arguments = [
                 '-S', superbuildSource.asFile.absolutePath,
@@ -189,6 +190,7 @@ def registerSuperbuild = { String suffix, String flavour, workDir, installDir, d
                 (extraArguments.isEmpty() ? ' and the size gate.' : '.')
         dependsOn configure
         inputs.dir superbuildSource
+        inputs.files configure
         outputs.dir installDir
         commandLine superbuildTools.cmake?.absolutePath ?: 'cmake',
                 '--build', workDir.get().asFile.absolutePath,
