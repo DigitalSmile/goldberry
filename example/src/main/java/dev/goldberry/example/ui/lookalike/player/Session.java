@@ -7,8 +7,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.Random;
 import java.util.Set;
+import java.util.random.RandomGeneratorFactory;
 import java.util.stream.IntStream;
 
 import dev.goldberry.example.ui.lookalike.library.Library;
@@ -147,7 +147,7 @@ public record Session(
     public List<Integer> order(int size) {
         var order = new ArrayList<>(IntStream.range(0, size).boxed().toList());
         if (shuffle) {
-            Collections.shuffle(order, new Random(queue.hashCode()));
+            Collections.shuffle(order, RandomGeneratorFactory.of("Random").create(queue.hashCode()));
         }
         return List.copyOf(order);
     }

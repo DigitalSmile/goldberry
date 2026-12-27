@@ -228,12 +228,18 @@ class SessionTest {
             var shuffled = apply(at(0, Duration.ZERO), new Command.Shuffle());
             var order = shuffled.order(9);
 
-            assertEquals(
-                    List.copyOf(IntStream.range(0, 9).boxed().toList()),
-                    order.stream().sorted().toList());
-            assertNotEquals(IntStream.range(0, 9).boxed().toList(), order, "a shuffle of nine that changed nothing");
+            assertEquals(List.of(3, 0, 4, 7, 6, 2, 5, 1, 8), order);
             assertEquals(
                     order, apply(at(4, Duration.ZERO), new Command.Shuffle()).order(9));
+        }
+
+        @Test
+        @DisplayName("a queue with a negative hash keeps its seeded order")
+        void negativeSeed() {
+            var weekly = Session.start("weekly-finds", 0, Duration.ZERO, Set.of());
+            var shuffled = apply(weekly, new Command.Shuffle());
+
+            assertEquals(List.of(3, 5, 4, 1, 0, 2), shuffled.order(6));
         }
 
         @Test
