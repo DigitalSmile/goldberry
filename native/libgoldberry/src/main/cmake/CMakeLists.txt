@@ -1255,6 +1255,8 @@ else()
         OUTPUT_NAME goldberry-webview)
 
     if(CMAKE_SYSTEM_NAME STREQUAL "Linux" OR CMAKE_SYSTEM_NAME STREQUAL "FreeBSD")
+        # A newer compiler can emit C++ runtime calls absent from the target sysroot.
+        target_link_options(goldberry-webview PRIVATE "LINKER:--no-undefined")
         if(GOLDBERRY_WEBVIEW_SYSROOT)
             # Only this target needs the newer host's GTK SDK alongside the release libc.
             set(_root "${GOLDBERRY_WEBVIEW_SYSROOT}")

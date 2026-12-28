@@ -305,6 +305,13 @@ class SuperbuildTest {
     }
 
     @Test
+    @DisplayName("the ELF web view rejects runtime symbols missing from its link inputs")
+    void webViewResolvesRuntimeCallsAtLinkTime() {
+        assertTrue(withoutComments(cmakeLists)
+                .contains("target_link_options(goldberry-webview PRIVATE \"LINKER:--no-undefined\")"));
+    }
+
+    @Test
     @DisplayName("the Windows web view SDK is fetched, not assumed to be installed")
     void theWindowsWebViewSdkIsFetched() {
         // WebView2's *runtime* ships with Windows; `WebView2.h` ships only in a

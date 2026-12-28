@@ -389,9 +389,12 @@ jobs:
           sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-0
 
       # `goldberry.webview.required`: WebviewBindingTest loads the web view
-      # library, checks its ABI and binds every call, and fails rather than
-      # skips if it cannot.
-      - run: |
+      # library, checks its ABI and binds every call. Resolve even lazy imports
+      # now so missing symbols in the destination's libraries fail verification.
+      - name: Verify native libraries with immediate binding
+        env:
+          LD_BIND_NOW: '1'
+        run: |
           ./gradlew :native:libgoldberry:test --no-daemon \
             -Dgoldberry.native.library="$PWD/native-lib/libgoldberry.so" \
             -Dgoldberry.native.required=true \
