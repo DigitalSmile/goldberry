@@ -46,6 +46,19 @@ class PublishWorkflowsTest {
                 () -> assertTrue(text.contains("pull_request:"), name + " must still gate pull requests"));
     }
 
+    @Test
+    void linuxVerifiesLivePagesOnBothArchitectures() {
+        var workflow = Repository.workflow("linux.yml");
+        var verify = workflow.substring(workflow.indexOf("\n  verify:"));
+        assertAll(
+                () -> assertTrue(verify.contains("target: linux-x64")),
+                () -> assertTrue(verify.contains("target: linux-aarch64")),
+                () -> assertTrue(verify.contains("libegl-mesa0")),
+                () -> assertTrue(verify.contains("dbus-run-session -- xvfb-run -a ./gradlew :native:libgoldberry:test --rerun")),
+                () -> assertTrue(verify.contains("for probe in Init SignIn Exit")),
+                () -> assertTrue(verify.contains("skipped=\"0\"")));
+    }
+
     @ParameterizedTest(name = "{0} builds and tests its library in one Gradle job")
     @CsvSource({"macos.yml, macos-aarch64", "windows.yml, windows-x64"})
     @DisplayName("macOS and Windows build libgoldberry through Gradle and upload the one the tests passed against")

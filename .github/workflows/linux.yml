@@ -383,22 +383,33 @@ jobs:
       # WebKitGTK 4.1 itself, which the web view library links and a user's
       # desktop has. Without it the library does not load, and the test below
       # would be failing over the runner rather than over the artifact.
-      - name: Install WebKitGTK
+      - name: Install WebKitGTK and a private display
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-0
+          # WebKit needs an EGL provider even on the virtual display.
+          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-0 dbus-daemon xvfb xauth \
+            libegl-mesa0 libglx-mesa0 libgl1-mesa-dri
 
       # `goldberry.webview.required`: WebviewBindingTest loads the web view
       # library, checks its ABI and binds every call. Resolve even lazy imports
       # now so missing symbols in the destination's libraries fail verification.
-      - name: Verify native libraries with immediate binding
+      - name: Verify native libraries and live WebView pages
         env:
           LD_BIND_NOW: '1'
+          LIBGL_ALWAYS_SOFTWARE: '1'
         run: |
-          ./gradlew :native:libgoldberry:test --no-daemon \
+          dbus-run-session -- xvfb-run -a ./gradlew :native:libgoldberry:test --rerun --no-daemon \
             -Dgoldberry.native.library="$PWD/native-lib/libgoldberry.so" \
             -Dgoldberry.native.required=true \
             -Dgoldberry.webview.required=true
+
+          # A loaded shim cannot tell us whether WebKit can start its helper processes.
+          reports=native/libgoldberry/build/test-results/test
+          for probe in Init SignIn Exit; do
+            report="$reports/TEST-dev.goldberry.natives.webview.process.Webview${probe}Test.xml"
+            grep -Eq '^<testsuite .*tests="[1-9][0-9]*" skipped="0"' "$report" \
+              || { echo "::error::WebView $probe did not run"; exit 1; }
+          done
 
       # Run the core, widget and content suites against the real library.
       # Everything that needs a rasterizer skips in the
