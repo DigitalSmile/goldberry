@@ -56,28 +56,28 @@ The toolkit's own stylesheet does not reach in.
 A modal: a veil over the window, a panel with a title and buttons, and a focus
 trap that keeps the keyboard inside until it is answered.
 
-<div class="gb-shot"><img class="gb-light" src="../images/dialog-light.webp" width="640" alt="A dialog titled Unsaved changes over a dimmed page, with Don't save, Keep editing and a highlighted Discard"><img class="gb-dark" src="../images/dialog-dark.webp" width="640" alt="A dialog titled Unsaved changes over a dimmed page, with Don't save, Keep editing and a highlighted Discard"><p>Three roles: neutral, dismissive and affirmative.</p></div>
+<div class="gb-shot"><img class="gb-light" src="../images/dialog-light.webp" width="640" alt="A dialog titled Unsaved changes over a dimmed page, with Cancel, Discard and a highlighted Save"><img class="gb-dark" src="../images/dialog-dark.webp" width="640" alt="A dialog titled Unsaved changes over a dimmed page, with Cancel, Discard and a highlighted Save"><p>Save accepts Enter. Cancel keeps the draft open.</p></div>
 
 <div class="gb-tabs">
 
 ```kdl
 dialog id="unsaved" title="Unsaved changes" {
   text "Your draft has not been saved. Discarding it cannot be undone."
-  action role="neutral" press="app.dont-save" "Don't save"
-  action role="dismissive" press="app.stay" "Keep editing"
-  action role="affirmative" press="app.discard" "Discard"
+  action role="destructive" press="app.discard" "Discard"
+  action role="dismissive" press="app.stay" "Cancel"
+  action role="affirmative" press="app.save" "Save"
 }
 ```
 
 ```java
 private Overlay open;
 
-private void askToDiscard() {
+private void askToSave() {
     open = Dialogs.show(host, new Dialog("Unsaved changes",
             new Text("Your draft has not been saved. Discarding it cannot be undone."),
-            new DialogAction("Don't save", DialogAction.Role.NEUTRAL, this::dontSave),
-            new DialogAction("Keep editing", DialogAction.Role.DISMISSIVE, this::stay),
-            new DialogAction("Discard", DialogAction.Role.AFFIRMATIVE, this::discard))
+            new DialogAction("Discard", DialogAction.Role.DESTRUCTIVE, this::discard),
+            new DialogAction("Cancel", DialogAction.Role.DISMISSIVE, this::stay),
+            new DialogAction("Save", DialogAction.Role.AFFIRMATIVE, this::save))
         .id("unsaved"));
 }
 
@@ -123,8 +123,8 @@ pointer's modality, and modality is one flag on the panel.
 | `id`, `class` | string | | The usual. `Dialogs.show` gives an unnamed one the id `dialog`, and keeps a key set with `keyed(…)`. |
 
 `action` children become the button bar, in role order. Every other child is
-the body. A dialog with two affirmative or two dismissive actions is refused,
-because `Enter` and `Escape` each press exactly one button.
+the body. A dialog accepts at most one affirmative action, one dismissive
+action and one Enter default.
 
 The × is for a dialog whose content has a button bar of its own, a `wizard`
 for one, where a dismissive action would be a second Cancel. It is opt-in: a
@@ -136,8 +136,9 @@ The CSS type is `dialog`, the panel, inside a `dialog-scrim`. Its parts are
 `dialog-title`, `dialog-body` and `dialog-actions`. A dialog with a × puts the
 title and a `dialog-dismiss` in a `dialog-header` row. The body sits in a
 `scroll` with the class `dialog-scroll`. The buttons are ordinary
-`button`s: the affirmative one carries `primary`, a neutral one `ghost`, the
-dismissive one neither. The bar puts the affirmative on the right. A theme
+`button`s. By default Save carries `primary`, Discard carries `danger`
+and `outlined`, and Cancel uses the ordinary button style. The bar puts
+the affirmative action on the right. A theme
 that wants Windows order writes `dialog-actions { flex-direction: row-reverse }`.
 Padding 24, minimum width 320, maximum 80% of the window, and no taller than
 the window less its margins.
@@ -146,7 +147,7 @@ the window less its margins.
 
 | Key | Does |
 |---|---|
-| `Enter` | presses the affirmative action |
+| `Enter` | invokes the default action if one exists and the focused control leaves Enter unconsumed |
 | `Escape` | presses the dismissive action, as a press on the veil does. In a dialog with a ×, it does what the × does |
 | `Tab` | moves within the dialog and never leaves it |
 
@@ -155,16 +156,16 @@ the veil. The × is not a Tab stop, because `Escape` is the same way out.
 
 ### `action`
 
-One button in a dialog's bar, with the role that decides which key presses it.
+One button in a dialog's bar. Its role supplies defaults for emphasis and Enter.
 
 <div class="gb-tabs">
 
 ```kdl
-action role="affirmative" press="app.discard" "Discard"
+action role="affirmative" press="app.save" "Save"
 ```
 
 ```java
-new DialogAction("Discard", DialogAction.Role.AFFIRMATIVE, this::discard);
+new DialogAction("Save", DialogAction.Role.AFFIRMATIVE, this::save);
 ```
 
 </div>
@@ -174,7 +175,9 @@ new DialogAction("Discard", DialogAction.Role.AFFIRMATIVE, this::discard);
 | Attribute | Type | Default | What it does |
 |---|---|---|---|
 | argument | string | `""` | The label. |
-| `role` | `"affirmative"`, `"dismissive"`, `"neutral"` | `"neutral"` | `Enter` presses the affirmative, `Escape` the dismissive, nothing presses a neutral. Any other word is refused. |
+| `role` | `"affirmative"`, `"dismissive"`, `"destructive"`, `"neutral"` | `"neutral"` | Sets order and cancellation behavior. Destructive actions use danger styling. |
+| `emphasis` | `"primary"`, `"secondary"`, `"quiet"` | by role | Affirmative actions are primary, neutral actions are quiet, and the rest are secondary. |
+| `default` | boolean | true for affirmative | Accepts unconsumed Enter. Set `default=#false` to opt out. Tab to a button to activate it directly. |
 | `press` | action name | none | What the button does. |
 | `id`, `class` | string | | The usual. Children are ignored. |
 

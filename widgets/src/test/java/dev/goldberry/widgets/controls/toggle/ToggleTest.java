@@ -401,10 +401,12 @@ class ToggleTest {
     class Styling {
 
         @Test
-        @DisplayName("the control is the density's height, like every other control")
+        @DisplayName("the density sets the minimum height for a wrapping label")
         void heightFollowsTheDensity() {
-            assertEquals(Length.points(32), toggleStyle(Density.REGULAR).height());
-            assertEquals(Length.points(28), toggleStyle(Density.COMPACT).height());
+            assertEquals(
+                    Length.points(32), toggleStyle(Density.REGULAR).limits().minHeight());
+            assertEquals(
+                    Length.points(28), toggleStyle(Density.COMPACT).limits().minHeight());
         }
 
         /// The track is 36×20 at either density: the toggle's metrics give no

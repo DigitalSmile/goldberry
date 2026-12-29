@@ -33,6 +33,7 @@ import dev.goldberry.plot.scatter.PlotStyles;
 import dev.goldberry.text.font.Fonts;
 import dev.goldberry.widget.Widget;
 import dev.goldberry.widgets.Controls;
+import dev.goldberry.widgets.Density;
 import dev.goldberry.widgets.Icons;
 import dev.goldberry.widgets.Widgets;
 
@@ -129,18 +130,14 @@ class GalleryTextScaleTest {
     /// The sheets `Showcase.stylesheets()` adds, so a screen is audited against
     /// the cascade the application runs rather than a subset of it: the optional
     /// modules' sheets, `showcase.css` and every screen package's own sheet.
-    private List<Stylesheet> sheets() {
-        var all = new ArrayList<Stylesheet>(
-                Controls.stylesheets(Theme.NORD_DARK, model.appearance().density()));
+    private List<Stylesheet> sheets(Theme theme, Density density) {
+        var all = new ArrayList<Stylesheet>(Controls.stylesheets(theme, density));
         all.add(MarkdownStyles.stylesheet());
         all.add(HtmlStyles.stylesheet());
         all.add(MediaStyles.stylesheet());
         all.add(PlotStyles.stylesheet());
         all.addAll(ShowcaseStyles.sheets());
-        // The toolkit's own type scale, which is what the renderer's 90%–150%
-        // promise is made about. The showcase reads at 15px and a reader may ask
-        // for 17px, both inside 150% of the toolkit's 13; 150% of 15 would be
-        // auditing a size nothing offers.
+        // Use the stock 15/20 body. The Showcase picture tests exercise its looser 15/22 reading size.
         all.add(ReadingSize.SMALL.stylesheet());
         return all;
     }
@@ -151,7 +148,11 @@ class GalleryTextScaleTest {
     /// @param accepted `container > child` for the overruns this screen already
     ///                 has at 150%, each one a defect recorded rather than fixed
     private void check(String screen, int width, int height, String... accepted) {
-        var sheets = sheets();
+        check(screen, width, height, Theme.NORD_DARK, Density.REGULAR, accepted);
+    }
+
+    private void check(String screen, int width, int height, Theme theme, Density density, String... accepted) {
+        var sheets = sheets(theme, density);
         var normal = TextScaleAudit.of(width, height)
                 .stylesheets(sheets)
                 .fonts(fonts)
@@ -190,6 +191,17 @@ class GalleryTextScaleTest {
                                 1200,
                                 900,
                                 ACCEPTED.getOrDefault(tab.name(), List.of()).toArray(String[]::new))));
+    }
+
+    @TestFactory
+    Stream<DynamicTest> representativeScreensInBothDensities() {
+        return Stream.of("buttons", "forms", "collections", "journey")
+                .flatMap(screen -> Stream.of(Theme.values())
+                        .flatMap(theme -> Stream.of(Density.values())
+                                .filter(density -> theme != Theme.NORD_DARK || density != Density.REGULAR)
+                                .map(density -> DynamicTest.dynamicTest(
+                                        screen + " " + theme + " " + density,
+                                        () -> check(screen, 1200, 900, theme, density)))));
     }
 
     /// The narrow window, which is where a text scale is most likely to break

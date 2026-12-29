@@ -25,8 +25,7 @@ public enum Align implements YogaEnum {
     /// Fill the cross axis. Yoga's own default for `align-items`, and CSS's.
     STRETCH(4, "YGAlignStretch"),
 
-    /// Align on the children's baselines, which requires a baseline function —
-    /// so until the text stack supplies one this behaves as [#FLEX_START].
+    /// Align on the children's baselines, falling back to a leaf's bottom edge.
     BASELINE(5, "YGAlignBaseline"),
 
     SPACE_BETWEEN(6, "YGAlignSpaceBetween"),

@@ -96,6 +96,9 @@ public final class RenderTree implements AutoCloseable {
     /// monitor, not a frame.
     private float pointScale;
 
+    private float lastWidth;
+    private float lastHeight;
+
     private boolean closed;
 
     private RenderTree() {}
@@ -189,8 +192,17 @@ public final class RenderTree implements AutoCloseable {
     /// third: a pinned box has a definite width, which is a case Yoga gets
     /// right.
     private void layOut(RenderObject root, float width, float height) {
+        if (root.containsPercentagePadding()
+                && (Float.compare(width, lastWidth) != 0
+                        || Float.compare(height, lastHeight) != 0
+                        || root.node().isDirty())) {
+            root.refreshPadding();
+        }
+        lastWidth = width;
+        lastHeight = height;
         root.node().calculateLayout(width, height);
         if (shrink.pin()) {
+            root.refreshPadding();
             root.node().calculateLayout(width, height);
         }
     }

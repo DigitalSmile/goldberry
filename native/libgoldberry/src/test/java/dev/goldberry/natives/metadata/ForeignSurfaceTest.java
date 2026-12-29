@@ -42,6 +42,7 @@ import dev.goldberry.natives.sdl.desktop.calls.SdlClipboardCalls;
 import dev.goldberry.natives.sdl.gpu.command.calls.SdlGpuComputeCalls.DispatchGPUComputeIndirect;
 import dev.goldberry.natives.sdl.media.calls.SdlCameraCalls;
 import dev.goldberry.natives.sdl.window.calls.SdlWindowCalls;
+import dev.goldberry.natives.yoga.MeasureCallback;
 
 /// [ForeignSurface] is complete or it is worthless: a holder it does not
 /// initialise is a `MissingForeignRegistrationError` on somebody's desktop, on
@@ -137,7 +138,7 @@ class ForeignSurfaceTest {
     }
 
     @Test
-    @DisplayName("declares the twenty-eight upcall shapes, Yoga's struct return among them")
+    @DisplayName("declares the upcall shapes, including Yoga measurement and baseline")
     void upcalls() {
         var upcalls = ForeignSurface.upcalls();
         assertAll(
@@ -150,7 +151,10 @@ class ForeignSurfaceTest {
                 // drag out's objects answer that no earlier shape covers, and
                 // the last three a macOS drag out's source object, two of them
                 // taking an NSPoint by value.
-                () -> assertEquals(28, upcalls.size(), upcalls.toString()),
+                () -> assertEquals(29, upcalls.size(), upcalls.toString()),
+                () -> assertTrue(
+                        upcalls.contains(FunctionDescriptor.of(JAVA_FLOAT, ADDRESS, JAVA_FLOAT, JAVA_FLOAT)),
+                        "Yoga's baseline"),
                 () -> assertTrue(
                         upcalls.contains(FunctionDescriptor.ofVoid(ADDRESS, ADDRESS, ADDRESS, ObjC.POINT, JAVA_LONG)),
                         "NSDraggingSource's draggingSession:endedAtPoint:operation:"),
@@ -238,6 +242,7 @@ class ForeignSurfaceTest {
         }
         assertAll(
                 () -> assertEquals(expected, owners),
+                () -> assertTrue(names(targets, MeasureCallback.class).containsAll(List.of("invoke", "baseline"))),
                 () -> assertTrue(names(targets, GlibLog.class).containsAll(List.of("handle", "write")), "GLib's two"),
                 () -> assertEquals(List.of("output"), names(targets, SdlLog.class), "SDL's one"),
                 () -> assertTrue(names(targets, SdlClipboard.class).containsAll(List.of("forget", "provide"))),

@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.DoubleBinaryOperator;
 
 import org.jspecify.annotations.Nullable;
 
@@ -144,7 +145,7 @@ public final class YogaNode implements AutoCloseable {
                     + " because Yoga would leave the old parent holding a child it no"
                     + " longer owns");
         }
-        if (measure != null) {
+        if (hasMeasureFunction()) {
             throw new IllegalStateException(
                     "a node with a measure function may not have children: Yoga asks the measure"
                             + " function for the size and never looks at them");
@@ -229,6 +230,15 @@ public final class YogaNode implements AutoCloseable {
     ///
     /// @throws IllegalStateException if this node has children
     public void setMeasureFunction(@Nullable MeasureFunction function) {
+        setMeasureFunction(function, null);
+    }
+
+    /// Attaches a measure function and an optional baseline measured from the top
+    /// border edge, given the laid-out border-box width and height. Both callbacks
+    /// run on this node's thread and share a lifetime. A container may supply a
+    /// baseline alone by passing a null measure function. Older native builds that
+    /// lack the baseline hook use Yoga's bottom edge fallback.
+    public void setMeasureFunction(@Nullable MeasureFunction function, @Nullable DoubleBinaryOperator baseline) {
         requireUsable();
         if (function != null && !children.isEmpty()) {
             throw new IllegalStateException("a node with " + children.size() + " child(ren) may not have a measure"
@@ -237,19 +247,24 @@ public final class YogaNode implements AutoCloseable {
         }
 
         var previous = measure;
-        if (function == null) {
-            measure = null;
-            yoga.nodeMeasureFunc(pointer, MemorySegment.NULL);
-        } else {
-            var callback = MeasureCallback.of(function);
-            try {
-                yoga.nodeMeasureFunc(pointer, callback.pointer());
-            } catch (RuntimeException | Error e) {
-                callback.close();
-                throw e;
+        var callback = function == null && baseline == null ? null : new MeasureCallback(function, baseline);
+        var oldBaseline = previous == null ? MemorySegment.NULL : previous.baselinePointer();
+        var nextBaseline = callback == null ? MemorySegment.NULL : callback.baselinePointer();
+        try {
+            if (!oldBaseline.equals(nextBaseline)) {
+                yoga.nodeBaselineFunc(pointer, nextBaseline);
             }
-            measure = callback;
+            yoga.nodeMeasureFunc(pointer, callback == null ? MemorySegment.NULL : callback.pointer());
+        } catch (RuntimeException | Error e) {
+            if (!oldBaseline.equals(nextBaseline)) {
+                yoga.nodeBaselineFunc(pointer, oldBaseline);
+            }
+            if (callback != null) {
+                callback.close();
+            }
+            throw e;
         }
+        measure = callback;
         if (previous != null) {
             previous.close();
         }
@@ -258,7 +273,7 @@ public final class YogaNode implements AutoCloseable {
     /// Whether a measure function is attached.
     public boolean hasMeasureFunction() {
         requireUsable();
-        return measure != null;
+        return measure != null && !measure.pointer().equals(MemorySegment.NULL);
     }
 
     // --- dirtying -----------------------------------------------------------
@@ -272,8 +287,7 @@ public final class YogaNode implements AutoCloseable {
     /// @throws IllegalStateException if no measure function is attached — Yoga
     ///         aborts on this, and there is nothing for it to recompute anyway
     public void markDirty() {
-        requireUsable();
-        if (measure == null) {
+        if (!hasMeasureFunction()) {
             throw new IllegalStateException("only a node with a measure function can be marked dirty by hand;"
                     + " a style change already dirties a node by itself");
         }
@@ -697,7 +711,7 @@ public final class YogaNode implements AutoCloseable {
             return "YogaNode (closed)";
         }
         return "YogaNode[children=" + children.size()
-                + (measure != null ? ", measured" : "")
+                + (hasMeasureFunction() ? ", measured" : "")
                 + (parent == null ? ", root" : "")
                 + "]";
     }

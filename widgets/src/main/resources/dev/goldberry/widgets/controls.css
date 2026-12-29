@@ -391,21 +391,14 @@ radio-indicator:checked radio-dot {
   font-weight: var(--gb-weight-regular);
 }
 
-/* ---------------------------------------------------------------- states --
- *
- * The focus ring, once, for every control: 2px `--gb-focus` at a 2px
- * offset, following whatever radius the control has. Written as one rule over a
- * type list rather than copied per control, because "the ring is the same
- * everywhere" is the actual requirement and a copy is how it stops being true.
- *
- * `:focus-visible` and not `:focus` -- the ring is for keyboard focus, and a
- * control clicked with a mouse gets none. The router keeps the two distinct
- * precisely so this rule can.
- *
- * A composite puts the ring on its *member*: `radio` is here and `radio-group`
- * is not, `option` is here and `segmented` is not. Focus lands on the thing the
- * user is about to pick, which is also what makes a set one Tab stop legible.
- */
+/* Keyboard focus normally rings the focused control or composite member.
+   Editors also show pointer focus and preserve validation feedback. */
+/* Keep the inner selection stroke visible even when its ink matches the page.
+   Keyboard focus replaces the outer edge, leaving the inner stroke intact. */
+chip:checked {
+  outline: 1px solid var(--gb-field-border);
+}
+
 button:focus-visible,
 link:focus-visible,
 step:focus-visible,
@@ -435,6 +428,7 @@ text-input:focus-visible {
    A disabled control still lays out, paints and hit-tests. It just does not act,
    and it looks unavailable rather than disappearing. */
 button:disabled,
+chip:disabled,
 checkbox:disabled,
 radio:disabled,
 toggle:disabled,
@@ -495,13 +489,17 @@ pressable:disabled {
 
 /* ---------------------------------------------------------------- button --
  *
- * height 32, padding-x 12, gap 6, radius 8: the `button` metrics row. The height
- * is the density token; the rest are literal, because a density moves control heights and
- * nothing else.
+ * Base height 32 (28 compact), padding-x 12, gap 6, radius 8.
+ * ControlLine grows the base height when the scaled line needs more room.
  */
 button {
   height: var(--gb-button-height);
-  padding: 0 12px;
+  white-space: nowrap;
+  line-clamp: 1;
+  text-overflow: ellipsis;
+  /* An ellipsis can itself be wider than the space left beside an icon. */
+  overflow: hidden;
+  padding: 2px 12px;
   gap: 6px;
   /* `body-strong` -- the metrics row's typography column. Written out rather
      than as `class="body-strong"`, because a button is that weight by being a
@@ -518,7 +516,17 @@ button {
   color: var(--gb-button-text);
 }
 
-/* Hover changes the surface by one step and never the text colour: the states rule. */
+button.multiline {
+  text-align: center;
+  height: auto;
+  min-height: var(--gb-button-height);
+  padding: 4px 12px;
+  white-space: normal;
+  line-clamp: none;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+}
+
 button:hover {
   background: var(--gb-button-bg-hover);
 }
@@ -568,54 +576,25 @@ button.ghost:active {
   background: var(--gb-overlay-active);
 }
 
-/* A button that reads as a link. Semantically a `button` — it is in
-   the tab order, it has the focus ring, `Space` and `Enter` activate it — and
-   visually a piece of running text that does something.
-
-   Three things distinguish it from the four variants above, and each of them is
-   doing work:
-
-   - **`--gb-button-link-text` rather than `--gb-accent`.** The accent is chosen
-     as a *fill*, and asking it to be ink on a light surface is the opposite job:
-     on the light theme it is 3.45:1 on `--gb-surface-2` against the 4.5:1
-     text floor. The token is measured on every surface a window paints, in both
-     themes, beside its definition.
-   - **`--gb-weight-regular`, where every other button is strong.** The type scale puts the
-     strong weight on buttons and headings because a button is chrome; this one
-     is meant to sit in a sentence, and a bold word in a paragraph is emphasis
-     rather than a control.
-   - **4px of horizontal padding, not 12.** The 12 is what holds a fill off its
-     label, and there is no fill here — a link indented like a button reads as a
-     button somebody forgot to colour in.
-
-   The height stays `--gb-button-height`: the 32px hit target is a floor whatever
-   the thing looks like.
-
-   **There is no underline**, and that is a decision rather than an omission.
-   The states rule is that hover changes the surface and never the text colour, so
-   the affordance is the wash `ghost` uses; and this is a standalone control with
-   a focus ring rather than a word inside a sentence, which is where WCAG's
-   "never by colour alone" bites. The widget that *is* a word inside a sentence
-   is `link`, which is unbuilt and will need
-   `text-decoration` in the CSS subset when it lands. */
+/* Standalone link actions keep button semantics and use the ink-safe wash. */
 button.link {
   background: transparent;
   color: var(--gb-button-link-text);
   font-weight: var(--gb-weight-regular);
-  padding: 0 4px;
+  padding: 2px 4px;
 }
 
 button.link:hover {
-  background: var(--gb-overlay-hover);
+  background: var(--gb-ink-hover);
 }
 
 button.link:active {
-  background: var(--gb-overlay-active);
+  background: var(--gb-ink-active);
 }
 
 /* The metrics table's shapes and the outline, all classes.
 
-   `outlined` is a transparent fill with a 1px `--gb-border` and the text ink,
+   `outlined` is a transparent fill with a 1px field edge and the text ink,
    and it composes with the semantic variants: `button.outlined.danger` is a
    danger outline, which is the one place the border and the ink change
    together. `square` is radius 0, for buttons that butt against each other or
@@ -634,26 +613,38 @@ button.link:active {
    and is removed after. */
 button.outlined {
   background: none;
-  border: 1px solid var(--gb-border);
+  border: 1px solid var(--gb-field-border);
   color: var(--gb-text);
 }
 
 button.outlined:hover {
-  background: var(--gb-overlay-hover);
+  background: var(--gb-ink-hover);
 }
 
 button.outlined:active {
-  background: var(--gb-overlay-active);
+  background: var(--gb-ink-active);
 }
 
 button.outlined.primary {
   border-color: var(--gb-accent);
-  color: var(--gb-accent);
+  color: var(--gb-accent-text);
 }
 
 button.outlined.danger {
   border-color: var(--gb-danger-line);
   color: var(--gb-danger-text);
+}
+
+button.ghost.danger {
+  color: var(--gb-danger-text);
+}
+
+button.ghost.danger:hover {
+  background: var(--gb-ink-hover);
+}
+
+button.ghost.danger:active {
+  background: var(--gb-ink-active);
 }
 
 button.square {
@@ -711,7 +702,8 @@ button.float.leaving {
  * hit target gives, because a density is a token swap and nothing else.
  */
 checkbox {
-  height: var(--gb-checkbox-height);
+  min-height: var(--gb-checkbox-height);
+  padding: 2px 0;
   gap: 8px;
   /* `body`, not `body-strong`: the type scale puts the strong weight on buttons
      and headings, and a checkbox's label is running text beside a control. */
@@ -726,6 +718,13 @@ checkbox {
      the focus rule says the ring follows the control's radius, and a square ring around a
      row sitting beside an 8px button reads as an unfinished one. */
   border-radius: 4px;
+}
+
+/* A choice can grow in a narrow column. Its indicator stays at the stock size. */
+checkbox > text,
+radio > text,
+toggle > text {
+  overflow-wrap: anywhere;
 }
 
 /* The glyph. A part, not a widget -- see CheckIndicator for why it is
@@ -755,7 +754,8 @@ check-indicator {
    *is* the control's surface at this size, so the step lands on its background
    and its border together -- a border-only hover is a weaker signal than the
    rule asks for. */
-checkbox:hover check-indicator {
+checkbox:hover check-indicator,
+tree-row:hover check-indicator {
   background: var(--gb-checkbox-bg-hover);
   border-color: var(--gb-checkbox-border-hover);
 }
@@ -766,7 +766,8 @@ checkbox:hover check-indicator {
    the glyph or the gap between them all darken the same thing. It did not,
    until that was fixed -- the press landed on whichever part was under the
    pointer. */
-checkbox:active check-indicator {
+checkbox:active check-indicator,
+tree-row:active check-indicator {
   background: var(--gb-checkbox-bg-active);
   border-color: var(--gb-checkbox-border-hover);
 }
@@ -781,7 +782,9 @@ checkbox:active check-indicator {
    The tokens are `button.primary`'s, because this is the same question: what
    does an accent-filled surface do under the pointer. */
 checkbox:hover check-indicator:checked,
-checkbox:hover check-indicator:indeterminate {
+checkbox:hover check-indicator:indeterminate,
+tree-row:hover check-indicator:checked,
+tree-row:hover check-indicator:indeterminate {
   background: var(--gb-checkbox-bg-checked-hover);
   border-color: var(--gb-checkbox-bg-checked-hover);
 }
@@ -789,7 +792,9 @@ checkbox:hover check-indicator:indeterminate {
 /* Later than the hover pair and at equal specificity, so a press wins while
    both are set -- which is always, since a press implies a hover. */
 checkbox:active check-indicator:checked,
-checkbox:active check-indicator:indeterminate {
+checkbox:active check-indicator:indeterminate,
+tree-row:active check-indicator:checked,
+tree-row:active check-indicator:indeterminate {
   background: var(--gb-checkbox-bg-checked-active);
   border-color: var(--gb-checkbox-bg-checked-active);
 }
@@ -842,6 +847,7 @@ radio-group {
    legitimately take different ramp values. */
 radio-group.inline {
   flex-direction: row;
+  flex-wrap: wrap;
   gap: 16px;
 }
 
@@ -855,7 +861,8 @@ radio-group.inline {
  * the same divergence the checkbox once had.
  */
 radio {
-  height: var(--gb-radio-height);
+  min-height: var(--gb-radio-height);
+  padding: 2px 0;
   gap: 8px;
   font-size: var(--gb-font-body);
   line-height: var(--gb-line-body);
@@ -935,7 +942,8 @@ radio-indicator:checked {
  * target and the click target includes the label.
  */
 toggle {
-  height: var(--gb-toggle-height);
+  min-height: var(--gb-toggle-height);
+  padding: 2px 0;
   gap: 8px;
   /* `body`, not `body-strong`: a switch's label is running text beside a
      control, which is the line the type scale draws and the one `checkbox` takes. */
@@ -962,9 +970,12 @@ toggle-track {
   border-radius: 10px;
   align-items: center;
   background: var(--gb-toggle-track-bg);
+  outline: 1px solid var(--gb-field-border);
+  outline-offset: -1px;
 }
 
 toggle-track:checked {
+  outline: none;
   background: var(--gb-toggle-track-bg-checked);
 }
 
@@ -1384,16 +1395,8 @@ spinner.large {
  * is the component padding default, `caption` is the type scale's "secondary
  * metadata", and the shape rule names badges in the `full` radius group by name.
  *
- * `border-radius: 10px` on a 20px box is that `full`, spelled the way
- * `toggle-track` already spells it: the CSS subset has no percentage radius and the
- * painter's four cubics want a number.
- *
- * The height is pinned and there is no vertical padding, because the two cannot
- * both be right: a chip whose height came from `caption`'s 14px line plus
- * padding would be 18 tall, which is off the spacing ramp, and its radius would stop
- * being half its height the moment either number moved. `align-items: center`
- * is what puts the text in the middle of a height it did not choose, which is
- * why the text is a child box (see Badge.render).
+ * The badge grows past 20px for an enlarged caption. A full radius follows
+ * the measured height, keeping a one-digit count round.
  *
  * It is in the no-shrink list above despite not being a control. The rule there
  * is "a control's metrics are fixed"; the reason here is different and stronger
@@ -1441,7 +1444,9 @@ select-chip {
    character wide, and there is nothing round about it. */
 badge {
   min-width: 20px;
-  padding: 0 4px;
+  border-radius: 9999px;
+  text-align: center;
+  padding: 2px 4px;
 }
 
 /* A chip is a row: its words, then the affordance that takes it away. Both
@@ -1583,13 +1588,8 @@ badge.info {
  * where a badge is not. `body` rather than `caption` for the same reason: a
  * filter you choose is content, and a count beside a heading is metadata.
  *
- * `border-radius: 12px` on a 24px box is the shape rule's `full`, spelled the way
- * `badge` and `toggle-track` already spell it -- the CSS subset has no percentage
- * radius and the painter's four cubics want a number.
- *
- * The height is pinned and there is no vertical padding, which is `badge`'s
- * arrangement and its argument: the two cannot both be right, and `align-items:
- * center` is what puts a label in a height it did not choose.
+ * The base height is a minimum. Padding and border always add up to 2px
+ * vertically and 8px horizontally, so selecting a chip keeps the label still.
  *
  * `flex-shrink: 0` -- a row of filters that gave width back would ellipse the
  * words a user is choosing between, and a chip that reads `Unre` is not a
@@ -1597,9 +1597,9 @@ badge.info {
  * which is `select`'s chips exactly.
  */
 chip {
-  height: 24px;
-  padding: 0 8px;
-  border-radius: 12px;
+  min-height: 24px;
+  padding: 2px 8px;
+  border-radius: 9999px;
   flex-direction: row;
   align-items: center;
   justify-content: center;
@@ -1608,24 +1608,18 @@ chip {
   font-size: var(--gb-font-body);
   line-height: var(--gb-line-body);
   cursor: pointer;
-  transition: background var(--gb-motion-fast), color var(--gb-motion-fast);
+  /* Selection can invert both colours. Interpolating them would briefly erase the label. */
 
-  /* **The control surface, not the badge's** -- and this is the one place the
-     two widgets deliberately part company. `--gb-badge-bg` is `--gb-surface-2`,
-     one step off a card, which is right for a plate you read *beside* something
-     and invisible for a target you have to find: the first drawing of the
-     showcase's filter row was one filled chip and two labels floating on the
-     card. A chip is a control at rest, so it takes what a control at rest takes.
-
-     The *variants* below still share the badge's hue tokens, which is the
-     sharing that was worth having -- one set of five semantic fills rather than
-     two that have to be kept agreeing. */
   background: var(--gb-button-bg);
   color: var(--gb-button-text);
+  --gb-chip-line: var(--gb-field-border);
+  --gb-chip-dot: var(--gb-button-text);
+  --gb-chip-selected: var(--gb-button-primary-bg);
+  --gb-chip-ink: var(--gb-button-primary-text);
+  --gb-chip-hover: var(--gb-button-primary-bg-hover);
+  --gb-chip-active: var(--gb-button-primary-bg-active);
 }
 
-/* The states rule: hover moves the **surface** and never the ink, one step each way — the
-   button's own two tokens, for the reason above. */
 chip:hover {
   background: var(--gb-button-bg-hover);
 }
@@ -1634,160 +1628,109 @@ chip:active {
   background: var(--gb-button-bg-active);
 }
 
-/* **Chosen.** `:checked` and not a class, because it is the same fact a `tab`, a
-   `radio` and an `option` report and there is no reason for a fourth spelling.
-
-   A *filled* accent rather than an outline: a row of chips is scanned rather
-   than read, and the one that is on has to be findable without comparing edges.
-   `--gb-accent-fill` is the token that exists precisely because `--gb-accent` is
-   chosen as a fill and its companion text token carries the 4.5:1 text floor. */
-chip:checked {
-  background: var(--gb-accent-fill);
-  color: var(--gb-badge-accent-text);
-}
-
-chip:checked:hover {
-  background: var(--gb-accent-bg-hover);
-}
-
-chip:checked:active {
-  background: var(--gb-accent-bg-active);
-}
-
-/* An outlined chip: the `.ghost` of this widget, for a row where the unchosen
-   ones should recede rather than sit on plates of their own. */
-chip.outlined {
-  background: none;
-  border: 1px solid var(--gb-border);
-  color: var(--gb-text);
-}
-
-chip.outlined:hover {
-  background: var(--gb-overlay-hover);
-}
-
-/* **An outlined chip that is chosen is still filled.** `chip.outlined` and
-   `chip:checked` are the same specificity, so without this the later rule wins
-   and an outlined filter row would have no way to show which filter is on —
-   which is the one thing a filter row exists to show. Specificity rather than
-   source order, so it holds wherever the rules end up. */
-chip.outlined:checked {
-  background: var(--gb-accent-fill);
-  border-color: var(--gb-accent-fill);
-  color: var(--gb-badge-accent-text);
-}
-
-chip.outlined:checked:hover {
-  background: var(--gb-accent-bg-hover);
-}
-
-/* `.outlined` last, so a chip carrying both it and a hue is outlined: the hue
-   rules above set a fill, and the cascade takes the later rule at equal
-   specificity. Written out rather than relying on source order alone, because
-   "it works because of where it is in the file" is how a rule stops working when
-   somebody tidies the file. */
-chip.outlined.danger,
-chip.outlined.warning,
-chip.outlined.success,
-chip.outlined.info {
-  background: none;
-  color: var(--gb-text);
-}
-
-/* The semantic hues, and the same tokens `badge` uses -- the colour rule lets the aurora
-   hues appear "only with semantic meaning", and a chip carrying a status is the
-   same claim a badge carrying one makes. Shared rather than copied, because two
-   sets of five that have to be kept agreeing is how they stop agreeing. */
+/* Status owns the whole solid pair. Selection adds an inner edge, leaving
+   the outer outline free for keyboard focus. */
 chip.danger {
-  background: var(--gb-badge-danger-bg);
-  color: var(--gb-badge-danger-text);
+  --gb-chip-line: var(--gb-danger-line);
+  --gb-chip-selected: var(--gb-badge-danger-bg);
+  --gb-chip-ink: var(--gb-badge-danger-text);
+  --gb-chip-hover: var(--gb-button-danger-bg-hover);
+  --gb-chip-active: var(--gb-button-danger-bg-active);
 }
 
 chip.warning {
-  background: var(--gb-badge-warning-bg);
-  color: var(--gb-badge-warning-text);
+  --gb-chip-line: var(--gb-warning-line);
+  --gb-chip-selected: var(--gb-badge-warning-bg);
+  --gb-chip-ink: var(--gb-badge-warning-text);
 }
 
 chip.success {
-  background: var(--gb-badge-success-bg);
-  color: var(--gb-badge-success-text);
+  --gb-chip-line: var(--gb-success-line);
+  --gb-chip-selected: var(--gb-badge-success-bg);
+  --gb-chip-ink: var(--gb-badge-success-text);
 }
 
 chip.info {
-  background: var(--gb-badge-info-bg);
-  color: var(--gb-badge-info-text);
+  --gb-chip-line: var(--gb-info-line);
+  --gb-chip-selected: var(--gb-badge-info-bg);
+  --gb-chip-ink: var(--gb-badge-info-text);
 }
 
-/* The status dot. A **box** and not a mark, so its colour is `background` and it
-   does not inherit the label's ink -- which is the whole point: a muted chip with
-   a live red dot is the arrangement this exists for (see ChipDot).
+chip.warning,
+chip.success,
+chip.info {
+  --gb-chip-hover: color-mix(in srgb, var(--gb-chip-selected), white 18%);
+  --gb-chip-active: color-mix(in srgb, var(--gb-chip-selected), white 7%);
+}
 
-   6 is off the spacing ramp and is the one number here that is not derived. It is
-   half of the ramp's 12 and the smallest circle that reads as deliberate at 100%
-   scale; 4 is a speck and 8 is a bullet beside a `body` line. */
+chip.danger,
+chip.warning,
+chip.success,
+chip.info {
+  background: var(--gb-chip-selected);
+  color: var(--gb-chip-ink);
+  --gb-chip-dot: var(--gb-chip-ink);
+}
+
+chip.danger:hover,
+chip.warning:hover,
+chip.success:hover,
+chip.info:hover {
+  background: var(--gb-chip-hover);
+}
+
+chip.danger:active,
+chip.warning:active,
+chip.success:active,
+chip.info:active {
+  background: var(--gb-chip-active);
+}
+
+chip.outlined {
+  padding: 1px 7px;
+  background: none;
+  border: 1px solid var(--gb-chip-line);
+  color: var(--gb-text);
+  --gb-chip-dot: var(--gb-chip-line);
+}
+
+chip.outlined:hover {
+  background: var(--gb-ink-hover);
+}
+
+chip.outlined:active {
+  background: var(--gb-ink-active);
+}
+
+chip:checked {
+  padding: 0 6px;
+  background: var(--gb-chip-selected);
+  color: var(--gb-chip-ink);
+  border: 2px solid var(--gb-chip-ink);
+  --gb-chip-dot: var(--gb-chip-ink);
+}
+
+chip:checked:hover {
+  background: var(--gb-chip-hover);
+}
+
+chip:checked:active {
+  background: var(--gb-chip-active);
+}
+
 chip-dot {
   width: 6px;
   height: 6px;
   border-radius: 3px;
   flex-shrink: 0;
-  background: var(--gb-accent-fill);
-}
-
-/* **A dot takes the foreground its own fill guarantees contrast against**, and
-   the hue itself only when there is no fill. That is one rule rather than four,
-   and it is the rule because the obvious alternative is wrong in a way an image
-   is the only thing that shows: `chip.success chip-dot { background:
-   var(--gb-success) }` puts a green dot on a green plate, and the first golden
-   of it came out with no dot at all.
-
-   So a *filled* variant's dot is that variant's text token -- the one the
-   4.5:1 text floor was chosen for -- and the `.outlined` forms below, which have no fill,
-   take the hue. The useful arrangement is the second: a chip with a quiet
-   surface and a live status on it, which is what a dot is for at all. */
-chip.danger chip-dot {
-  background: var(--gb-badge-danger-text);
-}
-
-chip.warning chip-dot {
-  background: var(--gb-badge-warning-text);
-}
-
-chip.success chip-dot {
-  background: var(--gb-badge-success-text);
-}
-
-chip.info chip-dot {
-  background: var(--gb-badge-info-text);
-}
-
-/* No fill, so the hue itself -- and this is the pairing worth writing a chip for:
-   `chip.outlined.success` with a dot is a neutral pill with a green light
-   on it, which is how a status reads in every console that has one. */
-chip.outlined.danger chip-dot {
-  background: var(--gb-danger);
-}
-
-chip.outlined.warning chip-dot {
-  background: var(--gb-warning);
-}
-
-chip.outlined.success chip-dot {
-  background: var(--gb-success);
-}
-
-chip.outlined.info chip-dot {
-  background: var(--gb-info);
-}
-
-/* A chosen chip's dot is on the accent fill, where an accent dot would vanish.
-   The same rule as the filled variants, for the same reason. */
-chip:checked chip-dot {
-  background: var(--gb-badge-accent-text);
+  background: var(--gb-chip-dot);
 }
 
 /* The words. `flex-shrink: 0` so that a chip in a wrapping row keeps its label
    whole -- the row wraps, the word does not break. */
 chip-label {
+  align-self: stretch;
+  align-items: center;
   flex-shrink: 0;
 }
 
@@ -1798,8 +1741,7 @@ chip-dismiss {
   width: 12px;
   height: 12px;
   flex-shrink: 0;
-  opacity: 0.6;
-  cursor: pointer;
+  opacity: 0.8;
   transition: opacity var(--gb-motion-fast);
 }
 
@@ -1943,6 +1885,13 @@ knob-arc {
  * start from the widest segment's natural width, so a bar nothing sizes is as
  * wide as its labels rather than as its parent.
  */
+segmented,
+option {
+  font-size: var(--gb-font-body);
+  line-height: var(--gb-line-body);
+  font-weight: var(--gb-weight-strong);
+}
+
 segmented {
   height: var(--gb-segmented-height);
   flex-direction: row;
@@ -2035,9 +1984,6 @@ option {
      child that no style is applied to. */
   white-space: nowrap;
   text-overflow: ellipsis;
-  font-size: var(--gb-font-body);
-  line-height: var(--gb-line-body);
-  font-weight: var(--gb-weight-strong);
   align-items: center;
   justify-content: center;
   /* The pill's radius, for the pill's reason and squared by the same rule: a
@@ -2072,20 +2018,18 @@ segmented-divider.beside-selection {
   opacity: 0;
 }
 
-/* The states rule's hover and press, as a **wash** rather than as a surface step -- the
-   overlay tokens `button.ghost` uses, and for the same reason it uses them: a
-   segment has no surface of its own. It is also the only form that works on
-   both sides of this control. An opaque hover fill on a segment would paint
-   *over* the pill, because the segments are drawn after it -- so hovering the
-   selected one would cover the thing that just travelled to it, and clicking a
-   new segment would paint the destination fill instantly and beat the animation
-   to it. A wash lies on top of either background and changes neither. */
+/* A translucent wash leaves the moving selection indicator visible. */
 option:hover {
   background: var(--gb-overlay-hover);
 }
 
 option:active {
   background: var(--gb-overlay-active);
+}
+
+/* On the neutral plate a bright press wash gets too close to the label. */
+segmented option:active:not(:checked) {
+  background: var(--gb-ink-active);
 }
 
 /* The selected segment keeps its **foreground** and nothing else: the fill it
@@ -2104,9 +2048,9 @@ option:checked {
 
 /* ---------------------------------------------------------------- select --
  *
- * The `text-input` / `select` metrics row: "height 32 (28); padding-x 8; radius 4;
- * `body`", plus the `list` row for what is inside the popup — "height 32 (26);
- * padding-x 12; selection = `--gb-selection` full-row".
+ * The single-line fields start at 32px (28 compact). ControlLine makes room
+ * for the scaled body line, the border and 2px above and below the line.
+ * List rows inside the popup have their own density.
  *
  * The anatomy:
  *
@@ -2127,9 +2071,9 @@ select {
   flex-direction: row;
   align-items: center;
   gap: 6px;
-  padding: 0 8px;
+  padding: 2px 8px;
   border-radius: 4px;
-  border: 1px solid var(--gb-border);
+  border: 1px solid var(--gb-field-border);
   /* A well, exactly as `text-input` is: the metrics table gives the two controls one row, and
      a form where the field you type into and the field you pick from are
      different colours is a form that looks assembled from two toolkits. This was
@@ -2155,7 +2099,7 @@ select:hover {
    border is the same one a focused field would carry, because "this is the
    control the keyboard is in" is exactly what both states mean. */
 select.open {
-  border-color: var(--gb-accent);
+  border-color: var(--gb-focus);
 }
 
 /* The value grows so the chevron is pushed to the trailing edge, and a label
@@ -2185,7 +2129,7 @@ select-value {
  * (or stacked labels via class), required marker, control slot, message slot
  * below", and all of
  * that is here rather than in the widget: a field's `render` sets nothing but
- * its children, so what a document asks for with a class is what it gets.
+ * its children and the first-line alignment of a horizontal caption.
  *
  * **Stacked is the default and the column is the class**, which is the opposite
  * of how the specification words it and is the right way round for the toolkit that has to
@@ -2220,29 +2164,13 @@ field-body {
   flex-grow: 1;
 }
 
-/* The label column, for a form that wants one. The width is
-   `--gb-field-label-width` so an application moves every field at once rather
-   than writing a rule per form -- and `align-items: baseline` rather than
-   `center`, because a label beside a control has to sit on the control's text
-   and not in the middle of its box.
-
-   Written twice, on the field and on the form, and the second is the one that
-   gets used: a form is where somebody decides that *this form* has a label
-   column, and writing the class on every field would be the same decision
-   repeated once per row and wrong the moment a row is added. The per-field class
-   stays because a form is not always there -- a `field` on its own in a dialog
-   is a real thing -- and because one field in a stacked form occasionally wants
-   the other shape. */
+/* FieldBox aligns the caption with the first control's body line. Aligning
+   the whole body would move the caption whenever a message appears. */
 field.horizontal,
 form.horizontal field {
   flex-direction: row;
-  /* `flex-start` and **not** `baseline`, which is what this said first and what
-     put two fields on top of each other. A field's second child is a column
-     (`field-body`) and a baseline is a property of a line of text; asking a
-     column of a control and a message for one gives an offset that has nothing
-     to do with where the label should sit, and the row's height comes out wrong
-     with it. The label is nudged down by `padding-top` instead, which is one
-     number and cannot be wrong by a layout. */
+  font-size: var(--gb-font-body);
+  line-height: var(--gb-line-body);
   align-items: flex-start;
   gap: 12px;
 }
@@ -2251,10 +2179,6 @@ field.horizontal field-label,
 form.horizontal field field-label {
   width: var(--gb-field-label-width);
   flex-shrink: 0;
-  /* So the label sits on the control's text rather than on the top edge of its
-     box: half the difference between a control's height and a line of it. A
-     number rather than an alignment, for the reason above. */
-  padding-top: 7px;
 }
 
 /* And the control takes the rest of the body. A `text-input` has no width of its
@@ -2328,23 +2252,6 @@ field-message {
   line-height: var(--gb-line-caption);
 }
 
-/* A field whose value its rule refused. `:invalid` is a pseudo-class rather
-   than a class because the form specification asks for one by name -- the only
-   addition to the CSS subset's pseudo-class set the specification requests.
- *
- * It reddens the **control's border** and nothing else. Not the label, which
- * would say the label is wrong; not the fill, which the states rule reserves for state and
- * which would fight the field's own well; and not the text, which has to stay
- * readable while somebody fixes it. */
-field:invalid text-input,
-field:invalid select {
-  /* The **`-line` rank**: this is a stroke on a surface, which is the rank's
-     whole purpose, and the bare hue is 2.46:1 on `--gb-surface` against the
-     3:1 floor for a mark. `message` was the first widget to draw a hue this way and the only
-     one to use the rank until now. */
-  border-color: var(--gb-danger-line);
-}
-
 /* ---------------------------------------------------------- text-input --
  *
  * The form group's single-line field. It is `select`'s surface with a caret in it,
@@ -2362,9 +2269,9 @@ text-input {
   height: var(--gb-input-height);
   flex-direction: row;
   align-items: center;
-  padding: 0 8px;
+  padding: 2px 8px;
   border-radius: 4px;
-  border: 1px solid var(--gb-border);
+  border: 1px solid var(--gb-field-border);
   /* A **well**: content sits in a field rather than on it, and
      `--gb-surface-sunken` is the token that says so in whichever direction the
      theme's ramp runs. This was `--gb-surface-2` and that is the same
@@ -2380,6 +2287,11 @@ text-input {
 /* The states rule's hover, the step `select` takes rather than a wash. */
 text-input:hover {
   border-color: var(--gb-text-muted);
+}
+
+/* The editor and its value need the same paragraph direction for arrow keys. */
+text-input > text-value {
+  unicode-bidi: inherit;
 }
 
 /* An empty field is standing in for content rather than being it: its value
@@ -2455,7 +2367,7 @@ text-composition {
 text-area {
   padding: 6px 8px;
   border-radius: 4px;
-  border: 1px solid var(--gb-border);
+  border: 1px solid var(--gb-field-border);
   background: var(--gb-surface-sunken);
   color: var(--gb-text);
   font-size: var(--gb-font-body);
@@ -2520,7 +2432,7 @@ text-area {
 rich-input {
   padding: 6px 8px;
   border-radius: 4px;
-  border: 1px solid var(--gb-border);
+  border: 1px solid var(--gb-field-border);
   background: var(--gb-surface-sunken);
   color: var(--gb-text);
   font-size: var(--gb-font-body);
@@ -2530,6 +2442,35 @@ rich-input {
 
 rich-input:hover {
   border-color: var(--gb-text-muted);
+}
+
+text-input.read-only,
+text-area.read-only,
+rich-input.read-only {
+  background: transparent;
+}
+
+text-input:focus,
+text-area:focus,
+rich-input:focus,
+select:focus-within {
+  border-color: var(--gb-focus);
+}
+
+/* Retain the validation edge and add a separate editing cue. */
+field:invalid text-input,
+field:invalid text-area,
+field:invalid rich-input,
+field:invalid select {
+  border-color: var(--gb-danger-line);
+}
+
+field:invalid text-input:focus,
+field:invalid text-area:focus,
+field:invalid rich-input:focus,
+field:invalid select:focus {
+  outline: 2px solid var(--gb-focus);
+  outline-offset: 2px;
 }
 
 rich-input:focus-visible {
@@ -2776,12 +2717,12 @@ time-cell:hover {
    fill so it reads as chosen -- not `:checked`, because an hour is one digit of
    one value rather than one of a set somebody picked from (see `TimeCell`). */
 time-cell.selected {
-  background: var(--gb-accent);
+  background: var(--gb-button-primary-bg);
   color: var(--gb-button-primary-text);
 }
 
 time-cell.selected:hover {
-  background: var(--gb-accent);
+  background: var(--gb-button-primary-bg-hover);
 }
 
 /* Which wheel the arrows are on. A ring inside the cell, like `calendar-day`'s
@@ -3034,12 +2975,12 @@ calendar-day.in-range {
 }
 
 calendar-day:checked {
-  background: var(--gb-accent);
+  background: var(--gb-button-primary-bg);
   color: var(--gb-button-primary-text);
 }
 
 calendar-day:checked:hover {
-  background: var(--gb-accent);
+  background: var(--gb-button-primary-bg-hover);
 }
 
 /* The roving day -- the specification's "one Tab stop with a roving day". A class and not
@@ -3048,6 +2989,12 @@ calendar-day:checked:hover {
    class while the grid has the keyboard, so this needs no `:focus` of its own. */
 calendar-day.roving {
   outline: 2px solid var(--gb-focus);
+  outline-offset: -2px;
+}
+
+time-cell.selected.roving,
+calendar-day:checked.roving {
+  outline: 2px solid var(--gb-button-primary-text);
   outline-offset: -2px;
 }
 
@@ -3670,7 +3617,7 @@ tab {
 
 tab:hover {
   color: var(--gb-text);
-  background: var(--gb-overlay-hover);
+  background: var(--gb-ink-hover);
 }
 
 /* The selected tab. `--gb-accent` is the default and a tab that was given a
@@ -3678,7 +3625,7 @@ tab:hover {
    underline reads `currentColor` rather than the accent token: one declaration
    that follows whichever colour won. */
 tab:checked {
-  color: var(--gb-accent);
+  color: var(--gb-accent-text);
 }
 
 /* The underline. Transparent when the tab is not selected rather than absent, so
@@ -4174,15 +4121,6 @@ tree-check {
   cursor: pointer;
 }
 
-/* The hover step lands on the glyph, exactly as `checkbox:hover` puts it there:
-   the indicator *is* the control's surface at this size. Written against the
-   row rather than against `tree-check`, because the whole row lights on hover
-   and a box that stayed flat inside a lit row reads as disabled. */
-tree-row:hover check-indicator {
-  background: var(--gb-checkbox-bg-hover);
-  border-color: var(--gb-checkbox-border-hover);
-}
-
 tree-label {
   flex-shrink: 1;
 }
@@ -4475,65 +4413,23 @@ icon {
   flex-shrink: 0;
 }
 
-/* ------------------------------------------------------------------ card --
- *
- * The "elevated surface". The specification says "shadow tokens", and
- * for two hundred records there were none: the CSS subset had no `box-shadow` and
- * nothing in this toolkit painted outside a box's own rectangle, so **elevation
- * was an edge**.
- *
- * **It is an edge and a shadow now**. The edge did not go away and is
- * not going to: a shadow says "nearer" by darkening what is underneath, and a
- * card sitting on *another card* is sitting on its own colour, where the shadow
- * says almost nothing and the rim says it exactly. The two answer the same
- * question against different backgrounds, which is why the specification asked for both.
- */
+/* A static card groups content. Only an interactive card lifts on hover. */
 card {
   flex-direction: column;
   gap: 8px;
   padding: 12px;
-  /* **The same fill as a panel, and a stronger edge.** The first design decided that
-     elevation here is an edge, and then hedged by also stepping the fill to
-     `--gb-surface-2` -- which is wrong in two ways. Eight levels is not an
-     elevation anybody can see on dark, which is how it was first reported; and
-     `--gb-surface-2` is a step *down* from `--gb-surface` on the light theme,
-     where `--gb-surface` is white, so a stepped card read as **recessed** there.
-     `surface-2` means "the second surface", not "one step more elevated", and
-     it never promised otherwise.
-
-     So the fill is `--gb-surface-raised`, which is a token that means what a
-     card needs -- "one step more raised than a panel" -- and which the two
-     themes answer differently because they have to: dark has room above
-     `--gb-surface` and light does not, white being the top. And the edge is an
-     alpha over whatever is underneath, so it lightens on dark and darkens on
-     light without either theme stating it twice, and a card reads as raised on
-     a page, on a panel, or on another card. */
   background: var(--gb-surface-raised);
-  border: 1px solid var(--gb-border-strong);
+  border: 1px solid var(--gb-border);
   border-radius: 8px;
-  /* Elevation level 1 — "raised: menus, cards, popovers". The token and not the
-     numbers: a card is black-over-whatever-is-underneath, so the alpha belongs
-     to the theme. */
-  box-shadow: var(--gb-elevation-1);
 }
 
-/* The specification's "hover-elevation optional via class", and it is an elevation now rather
-   than an edge standing in for one. Opt-in, because a card that lit up under the
-   pointer would promise it does something, and most cards do not.
-
-   Both properties move together: the rim brightens to the accent while the card
-   lifts from elevation level 1 to level 2. `transition: box-shadow` animates
-   every component of the shadow, so the blur and the offset grow with the alpha
-   — which is what an object actually rising off a page does, and is why this
-   reads as a lift rather than as a stain darkening under a card that has not
-   moved. */
 card.interactive {
   transition: border-color var(--gb-motion-base), box-shadow var(--gb-motion-base);
 }
 
 card.interactive:hover {
   border-color: var(--gb-accent);
-  box-shadow: var(--gb-elevation-2);
+  box-shadow: var(--gb-elevation-1);
 }
 
 /* ------------------------------------------------------------- group-box --
@@ -4569,6 +4465,7 @@ group-box {
 group-box-title {
   padding: 8px 12px;
   font-size: var(--gb-font-heading);
+  line-height: var(--gb-line-heading);
   font-weight: 600;
   color: var(--gb-text);
   background: var(--gb-surface-2);
@@ -4595,6 +4492,7 @@ statistic {
 
 statistic-label {
   font-size: var(--gb-font-caption);
+  line-height: var(--gb-line-caption);
   color: var(--gb-text-muted);
 }
 
@@ -4604,6 +4502,7 @@ statistic-value {
   align-items: baseline;
   gap: 4px;
   font-size: var(--gb-font-display);
+  line-height: var(--gb-line-display);
   color: var(--gb-text);
 }
 
@@ -4611,6 +4510,7 @@ statistic-value {
    which is the same rank a menu row's accelerator has. */
 statistic-unit {
   font-size: var(--gb-font-body);
+  line-height: var(--gb-line-body);
   color: var(--gb-text-muted);
 }
 
@@ -4618,6 +4518,7 @@ statistic-unit {
    legible rather than arbitrarily green (see `Statistic.Direction`). */
 statistic-delta {
   font-size: var(--gb-font-body);
+  line-height: var(--gb-line-body);
   color: var(--gb-text-muted);
 }
 
@@ -4968,6 +4869,7 @@ message-body {
   gap: 8px;
   flex-grow: 1;
   font-size: var(--gb-font-body);
+  line-height: var(--gb-line-body);
   color: var(--gb-text);
 }
 
@@ -5087,6 +4989,7 @@ dialog {
    has been stopped to look at. */
 dialog-title {
   font-size: var(--gb-font-title);
+  line-height: var(--gb-line-title);
   font-weight: 600;
   color: var(--gb-text);
   flex-shrink: 0;
@@ -5232,6 +5135,7 @@ toast {
 toast-text {
   flex-grow: 1;
   font-size: var(--gb-font-body);
+  line-height: var(--gb-line-body);
   color: var(--gb-text);
 }
 
@@ -5421,12 +5325,9 @@ chart-legend-entry.interactive {
   cursor: pointer;
 }
 
-/* The entries whose series is currently hidden. Not `:disabled`, which this is
-   the opposite of: a muted entry is the most clickable thing on the chart,
-   because clicking it is how the rest come back. 0.45 is the step a disabled
-   control uses, so there is one dimming in the design system rather than two. */
-chart-legend-entry.muted {
-  opacity: 0.45;
+/* A hidden series can still be restored through its fully legible label. */
+chart-legend-entry.muted chart-legend-swatch {
+  opacity: 0.35;
 }
 
 /* A 8x8 chip with a small radius: big enough to read a hue from, small enough
@@ -5502,7 +5403,7 @@ masonry-cell {
  * it keeps its whole name, because a shortened folder name looks like a name.
  */
 breadcrumbs {
-  height: 24px;
+  min-height: 24px;
   flex-direction: row;
   align-items: center;
   gap: 4px;
@@ -5518,7 +5419,7 @@ breadcrumbs {
    as a highlighted word; 4 is the ramp's legal value below the component default,
    the same one `badge` and `button.link` reach for and for the same reason. */
 crumb {
-  height: 20px;
+  min-height: 20px;
   padding: 0 4px;
   border-radius: 4px;
   flex-direction: row;
@@ -5580,7 +5481,7 @@ crumb-separator {
 /* The `…`. A crumb's metrics, because it stands where a crumb would and a row
    whose collapsed middle was a different height would step. */
 crumb-overflow {
-  height: 20px;
+  min-height: 20px;
   padding: 0 4px;
   border-radius: 4px;
   align-items: center;
@@ -5678,22 +5579,22 @@ step-marker {
 }
 
 step-marker.current {
-  background: var(--gb-accent);
-  border-color: var(--gb-accent);
+  background: var(--gb-button-primary-bg);
+  border-color: var(--gb-button-primary-bg);
   color: var(--gb-button-primary-text);
 }
 
 step-marker.done {
-  background: var(--gb-success);
+  background: var(--gb-badge-success-bg);
   border-color: var(--gb-success-line);
-  color: var(--gb-button-primary-text);
+  color: var(--gb-badge-success-text);
   padding: 5px;
 }
 
 step-marker.error {
-  background: var(--gb-danger);
+  background: var(--gb-badge-danger-bg);
   border-color: var(--gb-danger-line);
-  color: var(--gb-button-primary-text);
+  color: var(--gb-badge-danger-text);
   padding: 6px;
 }
 
@@ -5716,7 +5617,7 @@ step-body {
 
 step-label {
   min-height: 24px;
-  justify-content: center;
+  align-items: center;
   font-weight: var(--gb-weight-strong);
 }
 
@@ -5873,10 +5774,8 @@ timeline-marker.pending {
 
 /* A widget in the `marker` slot -- a `badge` is the one the specification names. The holder
    is as big as the widget and paints nothing, so the badge is drawn as a badge.
-   The rail keeps its 20px: a wider marker overhangs it evenly on both sides
-   rather than moving the axis for one entry, and a short badge's overhang lands
-   in the body's 8px of left padding. A timeline whose markers are
-   all wide widens `timeline-rail` instead. */
+   TimelineRail grows the shared 20px track with enlarged text. Give
+   `timeline-rail` a larger width for wider custom markers. */
 timeline-marker.widget {
   width: auto;
   height: auto;
@@ -5971,8 +5870,7 @@ timeline.horizontal timeline-rail {
 }
 
 timeline.horizontal timeline-marker-cell {
-  min-height: 0;
-  height: 20px;
+  min-height: 20px;
 }
 
 timeline.horizontal timeline-line {

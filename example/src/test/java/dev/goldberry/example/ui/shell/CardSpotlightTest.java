@@ -58,9 +58,21 @@ class CardSpotlightTest {
     }
 
     private void jumpTo(String id) {
+        if (session.byId(JumpBar.ID).isEmpty()) {
+            session.click("page-sections");
+        }
         session.click(JumpBar.chipId(id)).advance(Duration.ofMillis(600));
         var card = session.host().anchor(id).orElseThrow().painted();
         assertEquals(new Spotlight(card), session.overlays().getLast().widget());
+    }
+
+    @Test
+    void sectionsAreOptional() {
+        assertTrue(session.byId(JumpBar.ID).isEmpty());
+        session.click("page-sections");
+        assertTrue(session.byId(JumpBar.ID).isPresent());
+        session.click("page-sections");
+        assertTrue(session.byId(JumpBar.ID).isEmpty());
     }
 
     @Test

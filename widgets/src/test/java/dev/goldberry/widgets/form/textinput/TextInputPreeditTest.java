@@ -4,15 +4,26 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import dev.goldberry.css.Stylesheet;
 import dev.goldberry.css.Theme;
+import dev.goldberry.css.cascade.CascadeLayer;
 import dev.goldberry.input.event.PreeditEvent;
 import dev.goldberry.input.event.TextEvent;
 import dev.goldberry.input.hit.Extent;
+import dev.goldberry.layout.FlexDirection;
+import dev.goldberry.paint.Box;
+import dev.goldberry.paint.BoxPainter;
+import dev.goldberry.paint.BoxPainter.Placed;
+import dev.goldberry.paint.TestFrames;
+import dev.goldberry.widget.Element;
 import dev.goldberry.widget.ElementTree;
 import dev.goldberry.widget.WidgetRenderer;
 import dev.goldberry.widgets.Controls;
@@ -172,6 +183,112 @@ class TextInputPreeditTest {
         compose(tree, "にほ");
 
         assertTrue(underline(tree).visible());
+    }
+
+    private Map<String, Placed> placed(ElementTree tree, String css) {
+        var sheets = new ArrayList<>(Controls.stylesheets(Theme.NORD_DARK));
+        sheets.add(Stylesheet.parse(CascadeLayer.APPLICATION, css));
+        tree.flush();
+        var box = new WidgetRenderer(sheets, TestFont.get()).render(tree);
+        var target = TestFrames.of(200, 100, 1);
+        try {
+            var parts = new HashMap<String, Placed>();
+            BoxPainter.forEachPlacedBox(
+                    target.frame(), Box.of().direction(FlexDirection.COLUMN).children(box), part -> {
+                        if (part.box().owner() instanceof Element element) {
+                            parts.put(element.type(), part);
+                        }
+                    });
+            return parts;
+        } finally {
+            target.end();
+        }
+    }
+
+    @Test
+    void compositionRuleFollowsTheBottomOfTheCentredLine() {
+        var tree = mounted(new TextInput());
+        compose(tree, "MIME");
+        var parts = placed(tree, "text-input { height: 64px }");
+        var rule = parts.get("text-composition").layout();
+        var caret = parts.get("text-caret").layout();
+        assertEquals(caret.bottom(), rule.bottom(), 1);
+        assertEquals(Underline.THICKNESS, rule.height(), 0.01);
+        assertEquals(caret.left(), rule.right(), 1);
+    }
+
+    @Test
+    void selectionAndCaretUseTheValueFont() {
+        var tree = mounted(new TextInput("MIME", null));
+        field(tree).editor().selectAll();
+        var parts = placed(tree, "text-value { font-size: 30px; line-height: 20px }");
+        var value = parts.get("text-value");
+        var paragraph = value.box().text().paragraph();
+        var selection = parts.get("text-selection").layout();
+        var caret = parts.get("text-caret").layout();
+        assertEquals(30, paragraph.font().size());
+        assertEquals(value.layout().left(), selection.left(), 1);
+        assertEquals(paragraph.widthBetween(0, 4), selection.width(), 1);
+        assertEquals(selection.right(), caret.left(), 1);
+        assertEquals(paragraph.font().naturalLineHeight(), selection.height(), 1);
+        assertEquals(selection.height(), caret.height(), 1);
+        assertTrue(parts.get("text-input").layout().height() > selection.height());
+    }
+
+    @Test
+    void aStyledValueKeepsItsAlignmentAndHeightThroughTheFirstEdit() {
+        for (var alignment : List.of("center", "right")) {
+            var css = "text-value { font-size: 30px; text-align: " + alignment + " }";
+            var tree = mounted(new TextInput());
+            var empty = placed(tree, css);
+            var anchor = empty.get("text-value");
+            assertTrue(anchor.box().text().paragraph().text().isEmpty());
+            var start = empty.get("text-caret").layout().left();
+            assertEquals(alignment.equals("center") ? 100 : 191, start, 1);
+
+            type(tree, "MIME");
+            var filled = placed(tree, css);
+            assertEquals(
+                    empty.get("text-input").layout().height(),
+                    filled.get("text-input").layout().height());
+            assertEquals(
+                    empty.get("text-caret").layout().height(),
+                    filled.get("text-caret").layout().height());
+            var value = filled.get("text-value");
+            var paragraph = value.box().text().paragraph();
+            assertEquals(
+                    anchor.layout().top()
+                            + anchor.box().text().paragraph().font().ascent(),
+                    value.layout().top() + paragraph.font().ascent(),
+                    0.01);
+            var width = paragraph.widthBetween(0, 4);
+            var left = start - (alignment.equals("center") ? width / 2 : width);
+            assertEquals(left, value.layout().left(), 1);
+            assertEquals(left + width, filled.get("text-caret").layout().left(), 1);
+            field(tree).editor().pointerAt(left + paragraph.caretX(0, 4, 2), false, 1);
+            tree.flush();
+            assertEquals(2, field(tree).edit().caret());
+        }
+    }
+
+    @Test
+    void aCentredPlaceholderAndItsCaretShareTheLeadingEdge() {
+        var tree = mounted(new TextInput().placeholder("MIME"));
+        var parts = placed(tree, "text-input::placeholder { font-size: 30px; text-align: center }");
+        var value = parts.get("text-value").layout();
+        assertEquals(100, value.left() + value.width() / 2, 1);
+        assertEquals(value.left(), parts.get("text-caret").layout().left(), 1);
+    }
+
+    @Test
+    void aLongCompositionScrollsItsCaretIntoView() {
+        var tree = mounted(new TextInput());
+        compose(tree, "MIME".repeat(20));
+        var parts = placed(tree, "text-value { font-size: 30px }");
+        var rule = parts.get("text-composition").layout();
+        assertTrue(rule.left() < 0);
+        assertEquals(191, rule.right(), 1);
+        assertEquals(rule.right(), parts.get("text-caret").layout().left(), 1);
     }
 
     @Test

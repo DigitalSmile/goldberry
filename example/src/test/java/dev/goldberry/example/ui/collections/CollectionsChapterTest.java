@@ -75,6 +75,22 @@ class CollectionsChapterTest {
 
             assertEquals(Set.of("leagues-card", "company-card", "lands-card", "collections-slot"), Set.copyOf(ids));
             assertEquals(4, ids.size(), "a card twice: " + ids);
+            assertTrue(session.byId("page-sections").isEmpty());
+            assertTrue(session.byId("leagues").isEmpty());
+            var company = session.byId("company").orElseThrow();
+            assertEquals(
+                    1,
+                    walk(company)
+                            .filter(element -> "company".equals(element.id()))
+                            .count());
+            var before =
+                    session.host().anchor("company").orElseThrow().painted().top();
+            session.click("page-notes");
+            assertTrue(session.host().anchor("company").orElseThrow().painted().top() > before);
+            session.click("page-notes");
+            assertEquals(
+                    before,
+                    session.host().anchor("company").orElseThrow().painted().top());
         }
     }
 

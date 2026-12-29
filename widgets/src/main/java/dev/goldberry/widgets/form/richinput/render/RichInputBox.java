@@ -33,6 +33,7 @@ import dev.goldberry.widget.semantics.Role;
 import dev.goldberry.widget.semantics.Semantics;
 import dev.goldberry.widget.style.Paints;
 import dev.goldberry.widget.style.Styled;
+import dev.goldberry.widgets.form.parts.EditorClasses;
 import dev.goldberry.widgets.form.parts.SpellingError;
 import dev.goldberry.widgets.form.richinput.RichInput;
 import dev.goldberry.widgets.form.spelling.SpellingInk;
@@ -148,7 +149,7 @@ public record RichInputBox(
 
     @Override
     public Set<String> classes() {
-        return attributes.classes();
+        return EditorClasses.of(attributes.classes(), focusable && !editable);
     }
 
     @Override
@@ -166,6 +167,11 @@ public record RichInputBox(
             children.add(new SpellingError());
         }
         return children;
+    }
+
+    @Override
+    public boolean isDisabled() {
+        return !focusable;
     }
 
     @Override

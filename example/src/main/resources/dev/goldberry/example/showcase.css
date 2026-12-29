@@ -46,7 +46,7 @@
 .screen {
   flex-direction: column;
   gap: 24px;
-  padding: 8px 32px 32px 32px;
+  padding: 8px 24px 32px;
 }
 
 /* And the Markdown screen, for the same reason and one more: its preview pane owns
@@ -83,34 +83,24 @@
   flex-shrink: 0;
 }
 
-/* Every card in every wall. A column with the spacing ramp's 8 between its rows: a card is a
-   set of related controls, which is exactly what that rung is for.
-
-   `flex-shrink: 0` because a masonry column is as tall as the cards in it by
-   construction -- a card that gave up height would be one whose contents no
-   longer fit inside its own border. */
+/* Keep the stock card surface and let each example take its full height. */
 .wall-card {
-  flex-direction: column;
   gap: 12px;
   flex-shrink: 0;
-  padding: 20px;
-  transition: border-color var(--gb-motion-base);
 }
 
-/* A card under the pointer takes a firmer edge: a wall of thirty cards is
-   scanned with the pointer, and the edge says which one it is on. */
-.wall-card:hover {
-  border-color: var(--gb-border-strong);
+/* Show notes reveals the same descriptions and links the search index uses.
+   On a reference card the notes are the entire example. */
+.examples .wall-card:not(.reference-card) > .card-summary,
+.examples .wall-card:not(.reference-card) > .card-topics,
+.examples .wall-card:not(.reference-card) > .card-head .card-docs {
+  display: none;
 }
 
-/* A card's own heading: body size at the strong weight, in the text's own ink.
-   It was a muted caption, which made thirty cards a wall of grey labels nobody
-   could scan; a heading a reader looks for has to be the darkest thing on the
-   card. */
 .card-title {
   color: var(--gb-text);
-  font-size: var(--gb-font-body);
-  line-height: var(--gb-line-body);
+  font-size: var(--gb-font-heading);
+  line-height: var(--gb-line-heading);
   font-weight: var(--gb-weight-strong);
 }
 
@@ -126,8 +116,9 @@
 
 /* The link keeps its width and the title takes the squeeze, wrapping if it has
    to: a "Docs" cut to "Do…" is a link nobody can read. */
-.card-docs {
+.screen-docs, .card-docs {
   flex-shrink: 0;
+  align-self: center;
 }
 
 .card-head > .card-title {
@@ -309,15 +300,6 @@ section-header {
   color: var(--gb-text-muted);
 }
 
-/* The leagues line, which is the only thing on the Basic screen that is a
-   *number* rather than a control. */
-#leagues {
-  color: var(--gb-text);
-  font-size: var(--gb-font-title);
-  line-height: var(--gb-line-title);
-  font-weight: var(--gb-weight-strong);
-}
-
 /* --- Panels ---------------------------------------------------------------- */
 
 /* Three surfaces at equal width, so they are compared and not merely listed: a
@@ -442,16 +424,6 @@ panel.surface-demo {
    carries its own surface, edge, radius and padding in `controls.css` -- which it
    has to, being the root of its own element tree with nothing above it to inherit
    from. */
-
-/* --- Forms ----------------------------------------------------------------- */
-
-/* A narrower label column than the 120 the toolkit defaults to, because this card
-   is a third of a screen. Which is the token doing its job: an application moves
-   every field in a form at once rather than writing a rule per row, and what
-   "consistent label column" is worth depends on how much width there is. */
-#signup {
-  --gb-field-label-width: 72px;
-}
 
 /* --- Canvas ---------------------------------------------------------------- */
 
@@ -650,18 +622,6 @@ scroll.tall-list {
   background: var(--gb-surface);
   border: 1px solid var(--gb-border);
   border-radius: 8px;
-}
-
-/* The table and the tree get the same plate, so the three collections on this
-   screen read as three of a kind rather than as one framed thing and two loose
-   ones. */
-#company, #lands {
-  background: var(--gb-surface);
-  border: 1px solid var(--gb-border);
-  border-radius: 8px;
-  /* Both edges, because `padding-bottom` is not in the CSS subset -- there is one
-     `padding` and no per-edge longhands, exactly as there is one `border`. */
-  padding: 4px 0;
 }
 
 /* --- Charts ---------------------------------------------------------------- */

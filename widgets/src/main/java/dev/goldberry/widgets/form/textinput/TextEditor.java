@@ -2,7 +2,10 @@ package dev.goldberry.widgets.form.textinput;
 
 import java.util.Optional;
 
+import org.jspecify.annotations.Nullable;
+
 import dev.goldberry.input.hit.Extent;
+import dev.goldberry.paint.BoxEdges;
 import dev.goldberry.render.model.LogicalRect;
 import dev.goldberry.text.Paragraph;
 import dev.goldberry.text.edit.EditHistory;
@@ -155,7 +158,7 @@ interface TextEditor {
 
     /// How big the last frame made this field — the width a scroll offset is
     /// clamped against.
-    void measured(Extent bounds);
+    void measured(Extent bounds, @Nullable LogicalRect content);
 
     /// Where the last frame painted this field, in the window's coordinates, and
     /// what clips it.
@@ -179,10 +182,7 @@ interface TextEditor {
     /// that can measure text — so it is also the only place the scroll offset can
     /// be worked out and the only place the pointer's mapping can be prepared.
     ///
-    /// @param leftPadding  where the text starts, in from the left edge
-    /// @param rightPadding what comes off the far end; a field's two paddings need
-    ///                     not match, and doubling the left one scrolled the caret
-    ///                     into view late under `padding: 0 16px 0 4px`
+    /// @param edges the field's fixed edges, or null when layout resolves percentage padding
     /// @param align what the cascade said about `text-align`, which decides where
     ///              a line **narrower** than the field sits in it — and therefore
     ///              where the caret, the highlight and the composition's rule go
@@ -190,7 +190,7 @@ interface TextEditor {
     ///         edge: the scroll, **less** the alignment's indent. One number
     ///         because the two can never both be non-zero — a line that overflows
     ///         has no slack to be aligned in, and one that fits does not scroll
-    double laidOut(Paragraph paragraph, double leftPadding, double rightPadding, double caretWidth, TextAlign align);
+    double laidOut(Paragraph paragraph, @Nullable BoxEdges edges, double caretWidth, TextAlign align);
 
     /// `Ctrl+C`. @return whether there was a selection this field would let out
     boolean copy();

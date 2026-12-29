@@ -10,6 +10,7 @@ import dev.goldberry.Host;
 import dev.goldberry.OpenedFrom;
 import dev.goldberry.input.hit.Extent;
 import dev.goldberry.layout.Direction;
+import dev.goldberry.paint.BoxEdges;
 import dev.goldberry.render.event.EventLoop;
 import dev.goldberry.render.model.LogicalRect;
 import dev.goldberry.text.Paragraph;
@@ -129,6 +130,7 @@ final class TextInputState extends State<TextInput> implements TextEditor, TextC
     private Mask mask = Mask.of("", false);
     private double leftPadding;
     private double rightPadding;
+    private boolean measuredPadding;
 
     /// What an input method is composing, or `""` when it is not.
     ///
@@ -679,8 +681,18 @@ final class TextInputState extends State<TextInput> implements TextEditor, TextC
     }
 
     @Override
-    public void measured(Extent extent) {
+    public void measured(Extent extent, @Nullable LogicalRect content) {
+        var resized = bounds.width() != extent.width();
         bounds = extent;
+        if (measuredPadding && content != null) {
+            var right = extent.width() - content.right();
+            if (resized || leftPadding != content.left() || rightPadding != right) {
+                setState(() -> {
+                    leftPadding = content.left();
+                    rightPadding = right;
+                });
+            }
+        }
     }
 
     /// How far in a line narrower than the field starts — `text-align`, resolved
@@ -717,20 +729,22 @@ final class TextInputState extends State<TextInput> implements TextEditor, TextC
     }
 
     @Override
-    public double laidOut(Paragraph shaped, double left, double right, double caretWidth, TextAlign align) {
+    public double laidOut(Paragraph shaped, @Nullable BoxEdges edges, double caretWidth, TextAlign align) {
         paragraph = shaped;
-        leftPadding = left;
-        rightPadding = right;
+        measuredPadding = edges == null;
+        if (edges != null) {
+            leftPadding = edges.left();
+            rightPadding = edges.right();
+        }
 
-        var display = mask.display();
-        var caretAt =
-                paragraph.caretX(0, display.length(), Math.clamp(mask.display(edit.caret()), 0, display.length()));
-        var textWidth = paragraph.widthBetween(0, display.length());
+        var length = shaped.text().length();
+        var caretAt = paragraph.caretX(0, length, Math.clamp(displayCaret(), 0, length));
+        var textWidth = paragraph.widthBetween(0, length);
         var rtl = paragraph.directionAt(0) == Direction.RTL;
         // The last frame's width, less each side's own padding. Zero before
         // anything has been measured, which reads as "no room" and leaves the
         // offset alone rather than snapping it to the caret.
-        var room = bounds.width() - left - right;
+        var room = bounds.width() - leftPadding - rightPadding;
         if (room <= 0) {
             return shift();
         }

@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 import dev.goldberry.RendererRequirement;
+import dev.goldberry.layout.Align;
 import dev.goldberry.layout.FlexDirection;
 import dev.goldberry.layout.Insets;
 import dev.goldberry.layout.Length;
@@ -125,6 +126,19 @@ class OverflowWatchTest {
                             .size(Length.points(200), Length.points(100))
                             .children(fixed(), fixed(), fixed().position(Position.ABSOLUTE)));
             assertEquals(List.of(), OverflowLog.reported());
+        }
+    }
+
+    @Test
+    void centredDecorationCanStraddleItsGroove() {
+        var thumb = Box.of().size(Length.points(16), Length.points(16));
+        var groove = Box.of()
+                .size(Length.points(180), Length.points(4))
+                .alignItems(Align.CENTER)
+                .children(thumb);
+        try (var tree = RenderTree.create()) {
+            tree.update(target.frame(), Box.of().children(groove));
+            assertEquals(List.of(), tree.overruns());
         }
     }
 
@@ -297,18 +311,14 @@ class OverflowWatchTest {
         }
 
         @Test
-        @DisplayName("a child that starts outside was placed there, not flowed there")
-        void aChildPlacedOutside() {
-            // Flow never produces a negative offset — a flowed child begins at
-            // its container's content origin. A slider's thumb is centred across
-            // a four-pixel groove and hangs six pixels out of it on both sides.
+        void eitherLeadingEdgeCanOverflow() {
+            var button = LogicalRect.of(0, 0, 160, 32);
             assertEquals(
-                    null,
-                    Overrun.between(
-                            "`slider-groove`",
-                            "`slider-thumb`",
-                            LogicalRect.of(0, 14, 266, 4),
-                            LogicalRect.of(100, -6, 16, 16)));
+                    new Overrun("button", "label", 0, 12),
+                    Overrun.between("button", "label", button, LogicalRect.of(23, -12, 114, 56)));
+            assertEquals(
+                    new Overrun("button", "label", 6, 4),
+                    Overrun.between("button", "label", button, LogicalRect.of(-6, -4, 160, 32)));
         }
 
         @Test

@@ -335,10 +335,14 @@ public final class PointerRouter {
     /// Both, and not just the bounds: a scroll view whose viewport is unchanged
     /// while its content grew is exactly the case a scrollbar has to redraw for,
     /// and a check on the outer rectangle alone would miss every one of them.
-    private record Measurement(Widget widget, Extent bounds, Extent part) {
+    private record Measurement(Widget widget, Extent bounds, Extent part, LogicalRect content) {
 
         boolean sameAs(@Nullable Measurement other) {
-            return other != null && other.widget == widget && other.bounds.equals(bounds) && other.part.equals(part);
+            return other != null
+                    && other.widget == widget
+                    && other.bounds.equals(bounds)
+                    && other.part.equals(part)
+                    && other.content.equals(content);
         }
     }
 
@@ -369,7 +373,8 @@ public final class PointerRouter {
             // The widget as well as the numbers, for [Location]'s reason: a node
             // that has been rebuilt may act differently on measurements it has
             // already been given.
-            var measurement = new Measurement(element.widget(), bounds, part);
+            var content = region.content().offsetBy(-region.left(), -region.top());
+            var measurement = new Measurement(element.widget(), bounds, part, content);
             if (next == null) {
                 next = new java.util.IdentityHashMap<>();
             }
@@ -380,7 +385,7 @@ public final class PointerRouter {
             if (measurement.sameAs(measuredBounds.get(element))) {
                 continue;
             }
-            measured.measured(bounds, part);
+            measured.measured(bounds, part, content);
         }
         measuredBounds = next == null ? java.util.Map.of() : next;
     }

@@ -20,8 +20,8 @@ import dev.goldberry.layout.Length;
 public record BoxEdges(double top, double right, double bottom, double left) {
 
     /// Where the content box of `box`, laid out `width` by `height`, starts:
-    /// inside its border and its padding. A percentage padding is of the box's
-    /// own width or height, as the painter has always resolved it.
+    /// inside its border and its padding. The render tree supplies the padding
+    /// resolved by layout. For a standalone box the dimensions here are the fallback bases.
     public static BoxEdges content(Box box, double width, double height) {
         Objects.requireNonNull(box, "box");
         var border = box.decoration().border();

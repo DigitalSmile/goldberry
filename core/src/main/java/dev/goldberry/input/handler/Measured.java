@@ -2,6 +2,8 @@ package dev.goldberry.input.handler;
 
 import dev.goldberry.input.event.PointerEvent;
 import dev.goldberry.input.hit.Extent;
+import dev.goldberry.render.model.LogicalRect;
+import dev.goldberry.widget.Widget;
 
 /// A widget that wants to be told what size it came out as.
 ///
@@ -35,7 +37,7 @@ import dev.goldberry.input.hit.Extent;
 ///    measured against.
 ///
 /// Read more: [Input and focus](https://goldberry.dev/docs/guide/input.html#what-a-custom-widget-implements).
-public interface Measured extends dev.goldberry.widget.Widget {
+public interface Measured extends Widget {
 
     /// This widget's own box, and the part it names through
     /// [Handles#localPart()], as the last frame laid them out.
@@ -46,4 +48,11 @@ public interface Measured extends dev.goldberry.widget.Widget {
     /// @param bounds this widget's border box
     /// @param part   the named part's, or `bounds` again when none is named
     void measured(Extent bounds, Extent part);
+
+    /// Includes the content rectangle relative to this widget's border box,
+    /// after layout has resolved padding against the containing block.
+    /// By default only the two extents are reported.
+    default void measured(Extent bounds, Extent part, LogicalRect content) {
+        measured(bounds, part);
+    }
 }

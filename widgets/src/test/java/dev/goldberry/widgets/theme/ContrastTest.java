@@ -45,8 +45,7 @@ import dev.goldberry.widgets.text.Text;
 /// version of the claim worth making. A rule that stops matching, a token that
 /// stops resolving, and a theme that redefines an alias all fail here.
 ///
-/// Small text throughout: the 3:1 floor applies only at ≥20px, and nothing in the
-/// catalog draws text that large — `caption` is 11px and `body` is 13.
+/// The sweep uses the full normal-text floor for every rank.
 ///
 /// ## The text exemption list is empty, and is asserted to be
 ///
@@ -72,17 +71,14 @@ import dev.goldberry.widgets.text.Text;
 /// edge. [#MARKS_BELOW_FLOOR], [#BOUNDARIES_BELOW_FLOOR] and [#RINGS_BELOW_FLOOR]
 /// are empty now and asserted to be, on [#KNOWN_FAILURES]'s exact-set terms.
 ///
-/// A non-text failure is always a **theme colour**, and moving one changes what
-/// the toolkit looks like: that is a design decision with a golden-image tail,
-/// not something a test may take on its own authority. A new failure is written
-/// into its list with the measurement that put it there, and comes out again
-/// when the theme is changed on purpose.
+/// Check the resolved state and parent selector before changing a colour.
+/// A shared part can pick up the wrong pair even when both tokens pass.
 ///
 /// Read more:
 /// [The design system: colour](https://goldberry.dev/docs/guide/design-system.html#colour).
 class ContrastTest {
 
-    /// The floor for text under 20px, which is all of it — [Contrast]'s, so
+    /// The normal text floor — [Contrast]'s, so
     /// the number this asserts and the number an application audits against
     /// cannot drift apart.
     private static final double FLOOR = Contrast.TEXT_FLOOR;

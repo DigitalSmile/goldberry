@@ -610,15 +610,7 @@ public final class Showcase implements Application {
     /// The modal `dialog`, opened the way every dialog is: it is a
     /// widget, and showing it is `Dialogs.show`.
     ///
-    /// The three roles are all here, because the three-button dialog is the case
-    /// that makes the roles worth having: `Enter` presses the affirmative, `Esc`
-    /// and a press on the veil press the dismissive, and the neutral one has no
-    /// key at all. The bar puts the affirmative on the right without being told
-    /// to.
-    ///
-    /// Each handler ends by removing the overlay, and gets the closing animation
-    /// for nothing: every route out fades the panel first and calls the handler
-    /// when the fade is over.
+    /// Enter saves the draft. Escape and the veil keep the editor open.
     private void openDialog() {
         if (open != null && open.isAttached()) {
             return;
@@ -626,24 +618,21 @@ public final class Showcase implements Application {
         open = Dialogs.show(
                 host,
                 new Dialog(
-                                "Turn back?",
+                                "Unsaved changes",
                                 List.of(
-                                        new Text("The pass is closing and the low road is watched. Choosing"
-                                                + " either cannot be undone."),
+                                        new Text("Save your changes before closing the journal?"),
                                         new DialogAction(
-                                                "Wait for word",
-                                                DialogAction.Role.NEUTRAL,
-                                                () -> answered("Waiting at the gate")),
+                                                "Cancel", DialogAction.Role.DISMISSIVE, () -> answered("Editing")),
                                         new DialogAction(
-                                                "Keep to the pass",
-                                                DialogAction.Role.DISMISSIVE,
-                                                () -> answered("Still on the mountain")),
+                                                "Discard",
+                                                DialogAction.Role.DESTRUCTIVE,
+                                                () -> answered("Changes discarded")),
                                         new DialogAction(
-                                                "Take the low road",
+                                                "Save",
                                                 DialogAction.Role.AFFIRMATIVE,
-                                                () -> answered("Under the mountain"))),
+                                                () -> answered("Changes saved"))),
                                 Attributes.NONE)
-                        .id("turn-back"));
+                        .id("unsaved"));
     }
 
     /// What every one of the dialog's buttons does: say so, and take the dialog

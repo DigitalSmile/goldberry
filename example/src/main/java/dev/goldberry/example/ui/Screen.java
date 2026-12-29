@@ -42,8 +42,8 @@ import dev.goldberry.widgets.core.scroll.ScrollAxis;
 /// ┌──────────────────────────────────────────────────────────┐
 /// │ ◧ Goldberry  [ ⌕ Search…  Ctrl K ]               ☀  Menu │  TopBar
 /// ├────────────┬─────────────────────────────────────────────┤
-/// │ ⌂ Home     │ ← →  Home › Controls › Buttons  Previous Next│  PageHead
-/// │ ▾ BASICS   │ On this page (Buttons) (Badges) (Chips) …    │  JumpBar
+/// │ ⌂ Home     │ ← →  Home › Controls › Buttons  Notes Sections│  PageHead
+/// │ ▾ BASICS   │ On this page (Buttons) (Badges) (Chips) …    │  optional JumpBar
 /// │   Layout   │ Buttons                                      │
 /// │   …        │ ┌────────┐ ┌────────┐                        │  the screen
 /// │            │ │  card  │ │  card  │  a masonry             │
@@ -159,6 +159,8 @@ public record Screen(
 
         /// What the jump bar's chips scroll to and ring.
         private final CardSpotlight spotlight = new CardSpotlight();
+        private boolean notes;
+        private boolean sections;
 
         /// The footer, inflated once.
         @SuppressWarnings("NullAway.Init") // inflated in initState()
@@ -250,20 +252,23 @@ public record Screen(
                     widget().openSearch(),
                     actions.appearance()::toggleTheme);
             var sidebar = new Sidebar(showing, wide, SearchIndex.shipped().counts(), actions.shell()::pickScreen);
+            var cards = Gallery.has(showing) ? SearchIndex.shipped().cardsOn(showing) : List.<IndexedCard>of();
             var head = new PageHead(
                     showing,
                     shell.canGoBack(),
                     shell.canGoForward(),
+                    cards.size(),
+                    notes,
+                    sections,
                     new PageHead.Moves(
                             actions.shell()::back,
                             actions.shell()::forward,
-                            actions.shell()::previousScreen,
-                            actions.shell()::nextScreen,
+                            () -> setState(() -> notes = !notes),
+                            () -> setState(() -> sections = !sections),
                             () -> actions.shell().pickScreen(HomeScreen.NAME)));
             var parts = new ArrayList<Widget>(3);
             parts.add(head);
-            var cards = Gallery.has(showing) ? SearchIndex.shipped().cardsOn(showing) : List.<IndexedCard>of();
-            if (cards.size() >= JumpBar.FEWEST) {
+            if (sections && cards.size() >= JumpBar.FEWEST) {
                 var host = buildContext.host().orElse(null);
                 parts.add(new JumpBar(cards, id -> {
                     if (host != null) {
@@ -272,7 +277,7 @@ public record Screen(
                 }));
             }
             parts.add(page(showing));
-            var content = new Column(parts, Attributes.NONE.id("content"));
+            var content = new Column(parts, Attributes.NONE.id("content").classes(notes ? "with-notes" : "examples"));
             var body = new Row(List.of(sidebar, content), Attributes.NONE.id("body"));
 
             return new Column(List.of(top, body, bar), Attributes.NONE)

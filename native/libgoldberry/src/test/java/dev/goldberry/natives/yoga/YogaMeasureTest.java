@@ -18,6 +18,7 @@ import dev.goldberry.natives.NativeLibraryRequirement;
 import dev.goldberry.natives.yoga.measure.MeasuredSize;
 import dev.goldberry.natives.yoga.style.Edge;
 import dev.goldberry.natives.yoga.style.StyleLength;
+import dev.goldberry.natives.yoga.style.flex.Align;
 import dev.goldberry.natives.yoga.style.flex.FlexDirection;
 
 /// The measure callback driven by a real layout pass.
@@ -49,6 +50,55 @@ class YogaMeasureTest {
             root.calculateLayout(YogaNode.UNDEFINED, YogaNode.UNDEFINED);
 
             assertEquals(new ComputedLayout(0f, 0f, 123f, 45f), root.layout());
+        }
+    }
+
+    @Test
+    void baselinesUseTheMeasuredSizeAndAreRemovedWithTheirCallback() {
+        try (var row = YogaNode.create()) {
+            row.setFlexDirection(FlexDirection.ROW);
+            row.setAlignItems(Align.BASELINE);
+            var first = YogaNode.create();
+            var second = YogaNode.create();
+            row.addChild(first);
+            row.addChild(second);
+            first.setMeasureFunction((w, wm, h, hm) -> new MeasuredSize(40, 20), (width, height) -> {
+                assertEquals(40, width);
+                assertEquals(20, height);
+                return 14;
+            });
+            second.setMeasureFunction((w, wm, h, hm) -> new MeasuredSize(28, 30), (width, height) -> 19);
+            row.calculateLayout(200, YogaNode.UNDEFINED);
+            assertEquals(5, first.layout().top());
+
+            second.setMeasureFunction((w, wm, h, hm) -> new MeasuredSize(28, 30));
+            second.markDirty();
+            row.calculateLayout(200, YogaNode.UNDEFINED);
+            assertEquals(16, first.layout().top());
+        }
+    }
+
+    @Test
+    void aBaselineOnlyContainerStillAcceptsChildrenAndRejectsManualDirtying() {
+        try (var parent = YogaNode.create()) {
+            parent.setMeasureFunction(null, (width, height) -> height / 2);
+            assertFalse(parent.hasMeasureFunction());
+            assertFalse(parent.nativeHasMeasureFunction());
+            parent.addChild(YogaNode.create());
+            assertThrows(IllegalStateException.class, parent::markDirty);
+            parent.setMeasureFunction(null);
+        }
+    }
+
+    @Test
+    void invalidBaselineIsReportedAfterLayoutInsteadOfEnteringYoga() {
+        try (var row = YogaNode.create()) {
+            row.setFlexDirection(FlexDirection.ROW);
+            row.setAlignItems(Align.BASELINE);
+            var leaf = YogaNode.create();
+            row.addChild(leaf);
+            leaf.setMeasureFunction((w, wm, h, hm) -> new MeasuredSize(40, 20), (width, height) -> Double.NaN);
+            assertThrows(IllegalArgumentException.class, () -> row.calculateLayout(200, YogaNode.UNDEFINED));
         }
     }
 

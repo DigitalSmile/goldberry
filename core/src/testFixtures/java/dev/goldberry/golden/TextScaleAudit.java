@@ -479,8 +479,9 @@ public final class TextScaleAudit {
         if (layout.width() > contentWidth + SLACK) {
             into.add(new Cut(name(box), quoted, Direction.ACROSS, flow.ellipsises(), layout.width(), contentWidth));
         }
-        if (layout.height() > contentHeight + SLACK) {
-            into.add(new Cut(name(box), quoted, Direction.DOWN, false, layout.height(), contentHeight));
+        var paintedHeight = text.paragraph().keptHeight(layout, flow);
+        if (paintedHeight > contentHeight + SLACK) {
+            into.add(new Cut(name(box), quoted, Direction.DOWN, false, paintedHeight, contentHeight));
         }
         return 1;
     }

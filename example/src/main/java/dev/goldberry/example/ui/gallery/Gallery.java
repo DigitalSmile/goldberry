@@ -29,6 +29,7 @@ import dev.goldberry.example.ui.forms.FormsChapter;
 import dev.goldberry.example.ui.gallery.GalleryTab.Fit;
 import dev.goldberry.example.ui.gpu.GpuChapter;
 import dev.goldberry.example.ui.input.InputChapter;
+import dev.goldberry.example.ui.journey.JourneyChapter;
 import dev.goldberry.example.ui.layout.LayoutChapter;
 import dev.goldberry.example.ui.layout.ScrollingChapter;
 import dev.goldberry.example.ui.lookalike.LookalikeChapter;
@@ -108,6 +109,7 @@ public final class Gallery {
             new GalleryTab("input", "Input", PLATFORM, "keyboard", Fit.SCROLLED, InputChapter::new),
             new GalleryTab("diagnostics", "Diagnostics", PLATFORM, "activity", Fit.SCROLLED, DiagnosticsChapter::new),
             new GalleryTab("application", "Application", PLATFORM, "boxes", Fit.SCROLLED, ApplicationChapter::new),
+            new GalleryTab("journey", "Journey planner", DEMOS, "compass", Fit.SCROLLED, JourneyChapter::new),
             new GalleryTab("lookalike", "Lookalike", DEMOS, "headphones", Fit.FILLS, LookalikeChapter::new));
 
     private static final Map<String, GalleryTab> BY_NAME =

@@ -64,6 +64,12 @@ public record TimeColumnsBox(List<Widget> columns, boolean disabled, TimeKeys ke
         return disabled;
     }
 
+    /// The popup forwards arrow keys to the whole set of wheels.
+    @Override
+    public boolean isFocusable() {
+        return !disabled;
+    }
+
     @Override
     public List<Widget> children() {
         return columns;

@@ -219,7 +219,7 @@ class ButtonTest {
             // The button's metrics: height 32, padding-x 12, gap 6, radius 8.
             assertEquals(Length.points(32), style.height());
             assertEquals(
-                    new Insets(Length.points(0), Length.points(12), Length.points(0), Length.points(12)),
+                    new Insets(Length.points(2), Length.points(12), Length.points(2), Length.points(12)),
                     style.padding());
             assertEquals(Length.points(6), style.gap());
             assertEquals(Corners.all(8), style.decoration().corners());
@@ -278,10 +278,7 @@ class ButtonTest {
         void themed() {
             var dark = style(null);
 
-            // --gb-button-bg is nord2 in the dark theme. The base rule says
-            // `var(--gb-button-bg)` and never learns which theme answered: colours
-            // live in the theme layer, metrics in the toolkit base.
-            assertEquals(0xFF434C5E, dark.background());
+            assertEquals(0xFF535F75, dark.background(), "the theme's neutral control fill");
             assertTrue(!Controls.baseSource().contains("#"), "the base stylesheet must name no colour of its own");
         }
 

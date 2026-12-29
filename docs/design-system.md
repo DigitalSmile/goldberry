@@ -10,10 +10,10 @@ Companion to `ARCHITECTURE.md`, `core-widgets.md`, `content-widgets.md`. Defines
 
 ### 1.1 Principles
 
-1. **Desktop-only.** Pointer + keyboard first. Hit targets sized for a mouse (≥ 32×32 logical px), no touch profile.
+1. **Desktop input.** Size controls for a mouse and keyboard. See §1.3 for density exceptions.
 2. **Opaque-first.** Every surface is designed opaque; frost is an enhancement layer that can always fall back.
 3. **Token or extend.** If a screen needs a value that isn't a token or a component that isn't in the canon, the system gets extended deliberately — the screen doesn't improvise.
-4. **Keyboard-complete.** Every interaction reachable and operable without a pointer; `:focus-visible` always legible.
+4. **Keyboard operation.** Give actions a keyboard path and show the current target. Check each supported composite with its actual keys.
 5. **Deterministic.** Use embedded fonts, CPU rasterization and token-driven colour. Golden-image tests compare the rendered result with the tolerances of each test lane.
 
 ### 1.2 Color
@@ -23,15 +23,17 @@ Raw palette: Nord, exposed as theme-invariant `--nord0…--nord15`. Widgets neve
 Rules:
 
 - Aurora hues (`nord11–15`) appear **only with semantic meaning** (danger/warning/success/info, chart series) or in expressive surfaces (about pages, empty-state art) — never as decoration on controls.
-- Every text/surface pair meets **WCAG 4.5:1** (3:1 for large text ≥ 20px). Contrast is validated in CI against both themes, including the frost worst-case floor (§1.5).
-- **Every non-text pair meets 3:1**, and a semantic hue has three ranks rather than two: `--gb-danger` is what danger *is*, `--gb-danger-fill` is what you may put words on top of, and `--gb-danger-line` is what you may draw a glyph or a border with **on** a surface. The third rank exists because the first measurement of the second sentence disproved it — five of the eight hue/surface pairs were below this floor, `--nord13` on the light theme worst at 1.28:1, in a rule both themes had documented for months ([ADR-0175](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0175-a-banner-says-its-kind-twice.md)). The rank is what makes the icon in the rule above a *carrier* of meaning rather than a claim to be one, and `ContrastTest` sweeps it beside the 4.5:1 pairs. **The non-text sentence was measured next and had fifteen exceptions of its own** ([ADR-0239](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0239-a-mark-is-measured-against-the-box-it-is-drawn-in.md)): twelve of them were an unchecked `checkbox` or `radio` whose edge was `--gb-border`, a divider colour chosen to be subtle, holding a control up at 1.17:1 — so the controls have `--gb-checkbox-border` now, a value derived into the gap Nord leaves between `--nord3` and `--nord4` because the palette has nothing there that is neither invisible nor a white ring ([ADR-0258](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0258-the-edge-a-measurement-chose.md)). **That last exception is closed, and the answer was an edge rather than a colour** ([ADR-0429](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0429-a-light-themes-thumb-is-a-disc-with-an-edge.md)): no fill can clear 3:1 against both the bare groove and the accent the thumb half covers, so the fill answers one and a 1px border answers the other — §3's `slider` row now says so. The measurement that closed it found a worse pair than the one it was looking for: the light theme's **pressed** thumb was `var(--nord4)`, the groove's own colour, at **1.00:1** for as long as the control has existed, because the sweep had only ever looked at resting fills. It sweeps all three thumb states now and `MARKS_BELOW_FLOOR` is empty.
+- Check normal text against its final background at **4.5:1**, including hover and press. The stock tests apply that floor to every rank. The large-text threshold for the 3:1 alternative is 18 pt regular or 14 pt bold, approximately 24 or 18.67 CSS px respectively. [Text contrast](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html)
+- Use **3:1** for marks and edges needed to identify a control or state. Decorative separators and surface changes can be subtler. A live command keeps its text contrast even when it represents hidden data. [Non-text contrast](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html)
+- Use `--gb-accent-text` for standalone accent labels and `--gb-accent` for marks. Use the primary button pair on accent fills that carry text. Semantic fills have matching badge ink. Use the status `-line` role for a mark on a neutral surface and `-text` for small coloured text. A tinted message keeps its own fill and ink.
+- Neutral controls use the `--gb-control-bg` ramp through component aliases. Check their silhouette on the canvas, panel and raised surface. Use the separate `--gb-ink-hover` and `--gb-ink-active` washes for outlined actions and links. A popup needs its own physical inheritance chain for local overrides.
 - The toolkit ships light and dark Nord themes. Applications can follow the desktop setting through the host's system-theme API. [Themes](../book/src/guide/styling.md#themes-density-and-scrollbars)
 
 ### 1.3 Spacing and sizing
 
-- **Base unit 4 px.** Legal ramp: `2, 4, 8, 12, 16, 20, 24, 32, 40, 48, 64`. No off-ramp values.
+- Use a 4 px base for page spacing and the ramp `2, 4, 8, 12, 16, 20, 24, 32, 40, 48, 64`. Component geometry, hairlines and optical adjustments can use other values, including the 6 px icon gap.
 - Component padding defaults **8 / 12**; gap between related controls **8**; between groups **16**; window content margins **16** (compact windows) / **24** (regular).
-- Hit targets **≥ 32×32** logical px even when the visual is smaller (checkbox glyph 16px, hit area 32).
+- Aim for a 32×32 logical pixel hit area in regular desktop layouts. Compact controls use 28 px, list rows 26 px and chips start at 24 px in either density. A checkbox glyph stays 16 px inside its larger target.
 - **Density:** `--gb-density` `regular` (default) | `compact` — control heights 32 / 28, list rows 32 / 26. A user preference applied app-wide; token-conformant apps adapt with zero code.
 
 ### 1.4 Typography
@@ -53,16 +55,23 @@ Inter ships as **four faces**: 400 and 600, each upright and italic. A weight is
 | `caption`     | Inter 400         | 13/16     | Secondary metadata |
 | `mono`        | JetBrains Mono 400| 15/20     | Code, terminal |
 
-Global **text-scale token 90–150%**; every component must survive 150% without clipping (gallery-enforced). Switching to system fonts (`FontSource.system`) voids pixel-exact metrics — documented, intentional.
+The font-book renderer sets the distance between baselines from scaled
+CSS `line-height`. Share the difference from the font's natural line
+height equally above and below its glyphs. Align a number and its unit
+on their first baselines. Centre independent controls in a toolbar.
+[Text alignment](verification.md#text-alignment)
+
+Exercise text scale separately from display scale. Keep room for the resolved line, glyph ink and insets even when that exceeds a density's base height. Horizontal captions follow the first value baseline. Help and validation lines belong below the value. The [acceptance matrix](verification.md#default-theme-acceptance) uses bundled faces. System fonts can change the metrics.
 
 ### 1.5 Shape, elevation, materials
 
 **Radii:** `4` (inputs, small controls) · `8` (buttons, cards) · `12` (dialogs, popovers, frost panels) · `full` (pills, badges, scrollbar thumbs).
 
-**Elevation:** three levels only —
-- `0` flat: inline content.
-- `1` raised: menus, cards, popovers — raised surface or frost, shadow `0 2px 8px`.
-- `2` overlay: dialogs — shadow `0 8px 32px` + veil scrim.
+**Elevation**
+- `0` covers plain sections grouped by headings and spacing, and contained regions with quiet edges.
+- `1` lifts an interactive card on hover with a `0 2px 8px` shadow.
+- `2` separates dialogs with a `0 8px 32px` shadow and veil scrim.
+- `3` is reserved for objects being dragged.
 
 **Use whole shadow tokens.** Both themes provide `--gb-elevation-1`,
 `--gb-elevation-2` and `--gb-elevation-3`. Use `box-shadow: var(--gb-elevation-2)`
@@ -73,7 +82,7 @@ to keep a soft shadow visible on nord-0.
 
 The blur is drawn as a stack of nested rounded-rectangle fills rather than a real Gaussian: the rasterizer has no blur, and a one-pixel band is a gradient. The shadow is painted **under** the box rather than knocked out of it, which differs from CSS only where a background is translucent — see the ADR.
 
-**What wears which** ([ADR-0312](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0312-the-catalog-puts-the-two-new-properties-on.md)): `card` level 1, lifting to level 2 on `card.interactive:hover`; `affix:affixed` level 1; `dialog`, `tour-card` and `toast` level 2. **`popover`, `menu` and `tooltip` are an edge and not a shadow** — they are drawn in popup windows sized to the panel, so a shadow would fall outside the window and be clipped; that is a platform limit rather than a design one, and it is why the elevation *edge* stays part of the system rather than being a stand-in that went away. The edge stays on the shadowed surfaces too: a shadow cast onto another card falls on that card's own colour and says almost nothing, where a rim says it exactly. `--gb-elevation-3` is defined in both themes and used by nothing — it is the level for something the pointer is dragging.
+Menus, tooltips and popovers can use an edge inside their native popup window. A shadow extending beyond that window would be clipped. Static cards have no shadow. Dialogs, tours and toasts use level 2.
 
 **Materials — three, only three:**
 
@@ -132,18 +141,26 @@ Lucide, 24×24 grid, 2px stroke. Display sizes **16 / 20 / 24**, tinted by `colo
 
 ### 2.1 States
 
-Every control renders all of: rest, `:hover`, `:active` (pressed), `:focus-visible`, `:disabled`, and where applicable `:checked` / `:invalid`. Hover states change surface (one surface step) not text color; pressed states darken/compress; disabled is 45% opacity on the whole control, never color-remapped.
+Exercise rest, hover, press, keyboard focus and disabled states where supported. Test combinations through the actual cascade. Change the foreground with the fill if contrast requires it.
+
+| Combination | Expected appearance |
+|---|---|
+| Checked or mixed and hovered | The tree and checkbox share the checked feedback pair. The switch thumb contrasts with its track. |
+| Selected and semantic | A chip keeps its status fill and carries a selection edge. Disabled chips retain both cues at 45% opacity and refuse activation. |
+| Selected and targeted | The selected day or time value uses paired accent ink and fill. A contrasting inset ring identifies the roving target. |
+| Invalid and focused | Keep the validation edge. Add a focus ring to identify the active editor. |
+| Hidden series | Dim the chart swatch. Keep the enabled legend label at full opacity. |
 
 ### 2.2 Focus
 
-- One focus owner per window. `:focus` ≠ `:focus-visible` — the **focus ring (2px `--gb-focus`, 2px offset, follows the control's radius)** renders only for keyboard focus.
+- Use one focus owner per window. Editors show an active border for pointer and keyboard focus. Read-only editors remain selectable with a clear fill. Keyboard focus adds a 2 px ring at a 2 px offset. A composite may instead outline its active member inside the cell.
 - Tab order = document order unless `tab-index` overrides; composites (radio groups, menus, lists, tabs) are one Tab stop with roving arrow-key focus inside.
 - Overlays wrap a `focus-scope`: trap while open, restore on close.
 
 ### 2.3 Keyboard and platform conventions
 
 - Accelerators use the **platform primary modifier** (`Cmd` on macOS, `Ctrl` elsewhere) via one `Shortcut` abstraction; menus display the platform's notation.
-- **Dialog action order** is theme-controlled per platform: affirmative-right on macOS/Linux, affirmative-left available for Windows convention; `Enter` = default-role button, `Esc` = cancel-role.
+- A dialog orders auxiliary, dismissive, destructive and affirmative actions. Emphasis and the Enter default can be set independently. Affirmative actions keep their primary and Enter defaults. Destructive actions default to secondary danger styling. Escape uses the dismiss handler or dismissive action. An editor or a button reached by Tab can consume Enter.
 - Text editing follows platform bindings (Home/End vs `Cmd`+arrows), supplied by the backend's key translation.
 
 ### 2.4 Scrolling and scrollbars
@@ -162,41 +179,41 @@ Behavior and API live in `core-widgets.md`; GDS pins the numbers. Metrics ship a
 
 | Component | Metrics |
 |-----------|---------|
-| `button` | height 32 (28); padding-x 12; icon+label gap 6; radius 8; `body-strong` | `outlined` is a 1px `--gb-border` on no fill in `--gb-text`, taking the accent or the danger line with `.primary` / `.danger`; `square` radius 0; `circle` a `full` radius on a box `--gb-button-height` wide; `float` a 1px `--gb-border-strong` edge, which is this sheet's elevation ([ADR-0347](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0347-an-icon-only-button-is-a-circle-and-float-is-a-place.md)) |
-| `text-input` / `select` | height 32 (28); padding-x 8; radius 4; `body`; fill `--gb-surface-sunken` — a field is a **well**, and the token is an alpha so it is one step below the page, a `panel` or a `card` alike (ADR-0168); caret and selection are one **line** tall, not one control tall; placeholder `--gb-text-placeholder`, not `--gb-text-muted`, which is two rungs from `--gb-text` and invisible inside a filled field |
+| `button` | Base height 32 (28), insets 2 by 12, icon gap 6, radius 8, `body-strong`. A constrained label ellipsizes on one line and keeps its semantic name. Use `.multiline` to wrap and grow. |
+| `text-input` / `select` | Base height 32 (28), insets 2 by 8, radius 4, `body`. Use `--gb-field-border` on `--gb-surface-sunken`. Reserve room for the scaled line plus insets and border. |
 | `text-area` | min-height 64; padding 8; radius 4 |
 | `image` | natural size unless given one; loading and error fill `--gb-surface-2`, radius 4; error: min 40×40, padding 8, gap 4, Lucide `image-off` 20 over the alt text in `caption` and `--gb-text-muted` ([ADR-0358](../book/src/adr/0358-an-image-loads-off-the-frame-and-is-its-own-size.md)) |
-| `checkbox` / `radio` | glyph 16; hit ≥32; label gap 8 |
-| `toggle` | track 36×20; thumb 16; travel 16 |
+| `checkbox` / `radio` | Glyph 16, minimum height 32 (28), label gap 8. Allow long labels and inline radio groups to wrap. |
+| `toggle` | Track 36×20, thumb 16, travel 16. The label can wrap above the minimum height of 32 (28). |
 | `slider` | track 4; thumb 16 (`full` radius); hit ≥32 cross-axis. A thumb is a disc with a **1px edge**, and it needs both: it is centred on the value, so it lies half over the accent fill and half over the bare groove, and no single colour clears §1.2's 3:1 against both — the light theme's white fill is 1.35:1 on its groove, and every fill dark enough to clear that is within a hair of the accent fill's own luminance. The fill answers the accent, the edge (`--gb-slider-thumb-border`) answers the groove, and a theme whose fill already clears its groove sets the edge to `transparent` rather than inventing a decorative one ([ADR-0429](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0429-a-light-themes-thumb-is-a-disc-with-an-edge.md)) |
 | `knob` | diameters 32 / 48; arc 270° (travel starts at 7:30); dial inset 5 from the ring; pointer line 0.35→0.78 of the dial radius, 2px; value drag 200px per full range, ×0.1 with fine modifier; click on the ring positions the value, click on the dial grabs it — see ADR-0090 |
 | `menu` row | height 28 (24); padding-x 12; icon column 20; accelerator right-aligned `caption` |
 | `tooltip` | Use 8 px vertical and 12 px horizontal padding from the spacing scale, a 4 px radius and the `caption` rank. Show after 500 ms and allow 100 ms when moving between targets. [ADR-0263](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0263-three-numbers-in-one-row-and-nothing-watching.md) · [ADR-0380](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0380-the-tooltip-row-is-what-ships.md) |
 | `dialog` | padding 24; title `title`; action bar gap 8, top margin 24; min width 320, max 80% window |
 | `toast` | width 360; padding 12/16; radius 8; timeout 5s default, hover-pauses |
-| `tabs` | tab height 36; padding-x 16; 2px active indicator in `--gb-accent` |
-| `panel` / `card` | padding 16; radius 8; card = elevation 1 |
+| `tabs` | Tab height 32 (28), horizontal inset 12, active text in `--gb-accent-text` and 2 px underline in `--gb-accent`. |
+| `panel` / `card` | Contained surfaces, radius 8. Card padding 12, gap 8. Interactive cards lift on hover. |
 | `masonry` | gap 12 on both axes, at both densities — the wall's gap and a column's are the same distance and `controls.css` writes one number; no padding, no fill, no edge — it is an arrangement and draws nothing. `min-column-width` **320** is the default responsive width, which is a card that holds a line of prose at `body` without hyphenating; a `masonry` that names neither `columns` nor `min-column-width` gets it. Columns are equal width: the leftover from an uneven division goes to the gaps, not to one wider column, because a wall with one odd column reads as a mistake |
 | `list` row | height 32 (26); padding-x 12; selection = `--gb-selection` full-row |
 | `table` | header height 36 (30); row = `list` row metrics; cell padding-x 12; gap between columns 0 — a cell's padding is the gutter; 1px `--gb-border` under the header and none between rows; sort caret 12 in the header, trailing the label |
 | `progress` | track height 4; radius `full` |
-| `badge` | height 20; **min-width 20**; padding-x **4**; radius `full`; `caption`; filled variants pin their own foreground per §1.2's 4.5:1 floor — see ADR-0087. The minimum *is* the height, because equal width and height inside a `full` radius is what makes a one-digit chip a circle rather than a stadium; the padding is 4 and not §1.3's component default of 8 because `8 + a caption digit + 8` is 23 in a 20-tall box, so a badge with the default padding can never be round however large its minimum ([ADR-0259](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0259-a-badge-with-one-digit-is-a-circle.md)) |
-| `chip` | Height 24, padding-x 8, radius `full` (12), `body`, gap 6, dot 6, dismiss icon 12. Use badge fill tokens. A dot uses the foreground colour on a fill and the hue itself on a transparent chip. Set `flex-shrink: 0` and wrap the row to preserve the selectable label. [ADR-0305](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0305-a-chip-is-a-badge-you-can-press.md) |
+| `badge` | base height 20, growing with the caption, **min-width 20**; padding-x **4**; radius `full`; `caption`; filled variants pin their own foreground per §1.2's 4.5:1 floor — see ADR-0087. The minimum *is* the height, because equal width and height inside a `full` radius is what makes a one-digit chip a circle rather than a stadium; the padding is 4 and not §1.3's component default of 8 because `8 + a caption digit + 8` is 23 in a 20-tall box, so a badge with the default padding can never be round however large its minimum ([ADR-0259](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0259-a-badge-with-one-digit-is-a-circle.md)) |
+| `chip` | Minimum height 24, insets including the border 2 by 8, full radius, `body`, gap 6, dot 6, dismiss icon 12. Use paired foreground on a fill and the line role for outlined dots. Wrap the row to preserve each label. |
 | `level-meter` (mic) | segment width 3, gap 1; peak-hold 1.5s |
 | `link` | `body` with an underline on hover and `:focus-visible`. The external icon is 12 px with a 4 px gap. Visited links use `--gb-text-muted`. [Link guide](../book/src/components/text.md#link) |
-| `segmented` | Height 32 (28), segment padding-x 12, outer radius 8, 1 px `--gb-border` edge and divider, `body-strong`. Inset segments by the border width. Use radius 7 at the outer ends of the segments and indicator and 0 between segments. Fill the available width with equal segments so the indicator can move in percentage steps. Fade dividers next to the selection. [ADR-0217](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0217-a-segmented-control-is-joined-again.md) · [ADR-0097](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0097-a-selection-that-travels-needs-a-geometry.md) · [ADR-0099](../book/src/adr/0099-an-indicator-travels-on-a-grid.md) · [ADR-0216](../book/src/adr/0216-a-corner-is-four-numbers-and-a-lint-reads-values-too.md) |
-| `button.link` | Transparent fill, `--gb-button-link-text` ink, padding-x 4, `body`, standard button height and radius. The accent fill falls short of 4.5:1 for text on `--gb-surface-2` (4.31 dark, 3.45 light). Apply the `.ghost` hover wash without changing the ink or underlining the label. [ADR-0293](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0293-a-button-that-reads-as-a-link.md) |
-| `button.outlined` | 1px `--gb-border`; transparent fill; `button` metrics otherwise |
+| `segmented` | Base height 32 (28), segment padding-x 12, outer radius 8, 1 px `--gb-border` edge and divider, `body-strong`. Inset segments by the border width. Use radius 7 at the outer ends of the segments and indicator and 0 between segments. Fill the available width with equal segments so the indicator can move in percentage steps. Fade dividers next to the selection. [ADR-0217](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0217-a-segmented-control-is-joined-again.md) · [ADR-0097](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0097-a-selection-that-travels-needs-a-geometry.md) · [ADR-0099](../book/src/adr/0099-an-indicator-travels-on-a-grid.md) · [ADR-0216](../book/src/adr/0216-a-corner-is-four-numbers-and-a-lint-reads-values-too.md) |
+| `button.link` | Transparent fill, `--gb-button-link-text`, horizontal inset 4, `body`, shared ink feedback washes. |
+| `button.outlined` | 1 px field or semantic edge, clear fill, same size as a standard button. |
 | `button.square` / `.circle` | radius 0 / `full`; a circle is `--gb-button-height` square |
 | `button[float]` | offset 24 from both window edges; elevation 1; icon-only ⇒ 48 square |
 | `date-picker` / `time-picker` | field = `text-input`; popup radius 12, padding 8; day cell 32 square, radius `full` |
-| `time-picker` wheels | Column width 48, row height `--gb-list-row-height` 32 (26), radius 4 and gap 4 between columns. Show five rows per column with `--gb-accent` on the middle row and `--gb-text-muted` on neighbouring rows. [ADR-0275](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0275-a-wheel-is-a-column-that-wraps.md) |
+| `time-picker` wheels | Each wheel shows five rows at list-row height and keeps the current value in the middle. Left and Right move the inset ring between wheels, Up and Down change the value. |
 | `calendar` | day cell 32 (28) square; header row `caption` in `--gb-text-muted`; grid gap 0; radius `full` on the selected day, range ends only |
 | `calendar-header` | Set the month row to `--gb-control-height` and centre the `body-strong` label. Previous and next buttons are 32 (28) square with radius `full`, `--gb-text-muted` ink and an `--gb-overlay-hover` wash. Keep one Tab stop on the grid. Page Up and Page Down change month. [ADR-0274](../book/src/adr/0274-a-calendar-is-told-what-day-it-is.md) |
 | `color-picker` | Swatch 24, radius 4, plane 200×160 at both densities, preset swatch 20 and gap 4. Hue and alpha use slider metrics with 12 px ramps so users can read the colour range. Preserve plane size for precise dragging. [ADR-0276](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0276-a-plane-is-hsv-and-the-hex-is-the-value.md) |
 | `code-input` | box 40×48 (36×44); gap 8; radius 4; `title`, centred; group gap 16 at the midpoint when `length` is even |
 | `breadcrumbs` | Height 24, `body`, 16×16 `chevron-right` in `--gb-text-muted` and gap 4. A crumb is 20 tall with padding-x 4 and radius 4. Use strong weight and full ink for the current crumb with no fill or hover. Keep one row and use an overflow menu after four crumbs. [ADR-0306](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0306-the-last-crumb-is-where-you-are.md) |
-| `steps` | Marker 24, radius `full`, ring 2 px, connector 2 px, label `body-strong`, description `caption`, horizontal gap 12 and vertical gap 8. Centre the label on the marker. Use accent for current, `--gb-success` and a tick for done, `--gb-danger` and a cross for error, and a ring alone for upcoming. Vertical connectors are 16 tall and inset 11. [ADR-0344](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0344-a-list-of-steps-writes-where-each-one-stands.md) |
+| `steps` | Marker 24 or the scaled body line when taller, radius `full`, ring 2 px, connector 2 px, label `body-strong`, description `caption`, horizontal gap 12 and vertical gap 8. Centre the label on the marker. Use the primary pair for current, success and danger badge pairs for the tick and cross, and a ring alone for upcoming. Vertical connectors are 16 tall and stay centred under the marker. [ADR-0344](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0344-a-list-of-steps-writes-where-each-one-stands.md) |
 | `wizard` | Place `steps` above `wizard-content` with 24 between them. The content grows and leaves 12 between children. Use the `dialog-actions` row for `wizard-actions` with gap 8 and top margin 24. [ADR-0344](https://github.com/DigitalSmile/goldberry/blob/21a04a79ef29f322d3d005e66a1da3afc15e4cc8/book/src/adr/0344-a-list-of-steps-writes-where-each-one-stands.md) |
 | `collapse` | header height 40 (36); padding-x 12; chevron 16; body padding 12; 1px `--gb-border` between siblings |
 | `carousel` | dot 8, gap 8, active `--gb-accent`; prev/next = `button.ghost.circle`; content padding 0 |

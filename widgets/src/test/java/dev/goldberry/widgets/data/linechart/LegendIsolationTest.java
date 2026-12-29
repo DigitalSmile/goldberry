@@ -11,11 +11,14 @@ import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 import dev.goldberry.RendererRequirement;
 import dev.goldberry.css.Stylesheet;
 import dev.goldberry.css.Theme;
 import dev.goldberry.css.cascade.CascadeLayer;
+import dev.goldberry.css.contrast.Contrast;
 import dev.goldberry.golden.GoldenImage;
 import dev.goldberry.input.PointerRouter;
 import dev.goldberry.input.event.PointerEvent;
@@ -113,21 +116,33 @@ class LegendIsolationTest {
         }
     }
 
-    @Test
-    @DisplayName("the entries nobody isolated are dimmed, not removed")
-    void theOthersAreMutedAndStayPut() {
-        try (var harness = new Harness(chart())) {
+    @ParameterizedTest
+    @EnumSource(Theme.class)
+    @DisplayName("a hidden series keeps an actionable label and dims only its swatch")
+    void theOthersAreMutedAndStayPut(Theme theme) {
+        try (var harness = new Harness(chart(), theme)) {
             harness.frame();
             var before = harness.entryRect(1);
 
             harness.click(harness.entryRect(0));
-            harness.frame();
+            var canvas = harness.frame()[0];
 
             // A legend that dropped the hidden series would change width as you
             // clicked it, and the way back would go with them.
             assertEquals(before, harness.entryRect(1), "the second entry is where it was");
-            assertTrue(harness.entryClasses(1).contains("muted"), "and it says it is not currently drawn");
-            assertFalse(harness.entryClasses(0).contains("muted"), "while the isolated one does not");
+            var hidden = harness.entryBox(1);
+            var swatch = hidden.children().getFirst();
+            var label = hidden.children().getLast();
+            assertEquals(1, hidden.opacity());
+            assertEquals(1, label.opacity());
+            assertTrue(Contrast.meets(canvas, label.text().argb(), Contrast.TEXT_FLOOR));
+            assertTrue(swatch.opacity() > 0 && swatch.opacity() < 1);
+            assertEquals(1, harness.entryBox(0).children().getFirst().opacity());
+
+            harness.click(before);
+            harness.frame();
+            assertEquals(1, harness.entryBox(1).children().getFirst().opacity());
+            assertTrue(harness.entryBox(0).children().getFirst().opacity() < 1);
         }
     }
 
@@ -153,20 +168,22 @@ class LegendIsolationTest {
     /// A chart in a window, painted, with a router over the frame it produced.
     private static final class Harness implements AutoCloseable {
 
-        private final WidgetRenderer renderer = new WidgetRenderer(
-                List.of(
-                        Controls.baseStylesheet(),
-                        Theme.NORD_DARK.load(),
-                        Stylesheet.parse(CascadeLayer.APPLICATION, """
-                                #frame { padding: 12px; background: var(--gb-bg) }
-                                #plot  { width: 296px; height: 156px }
-                                """)),
-                TestFont.get());
+        private final WidgetRenderer renderer;
         private final ElementTree tree;
         private final RenderTree render = RenderTree.create();
         private final PointerRouter router = new PointerRouter();
 
         Harness(Widget root) {
+            this(root, Theme.NORD_DARK);
+        }
+
+        Harness(Widget root, Theme theme) {
+            renderer = new WidgetRenderer(
+                    List.of(Controls.baseStylesheet(), theme.load(), Stylesheet.parse(CascadeLayer.APPLICATION, """
+                                    #frame { padding: 12px; background: var(--gb-bg) }
+                                    #plot  { width: 296px; height: 156px }
+                                    """)),
+                    TestFont.get());
             tree = new ElementTree(root);
             router.focusRoot(tree.root());
             router.windowBounds(LogicalRect.of(0, 0, WIDTH, HEIGHT));
@@ -225,13 +242,11 @@ class LegendIsolationTest {
             return found.getFirst();
         }
 
-        /// What the cascade was told about entry `slot` — the classes it is
-        /// selected by.
-        Set<String> entryClasses(int slot) {
-            var found = new ArrayList<Set<String>>();
+        Box entryBox(int slot) {
+            var found = new ArrayList<Box>();
             render.forEachPlacedBox(placed -> {
                 if (entry(placed.box()) instanceof ChartLegendEntry candidate && candidate.slot() == slot) {
-                    found.add(candidate.classes());
+                    found.add(placed.box());
                 }
             });
             assertEquals(1, found.size(), "expected exactly one legend entry in slot " + slot);

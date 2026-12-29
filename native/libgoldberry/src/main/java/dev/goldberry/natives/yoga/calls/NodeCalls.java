@@ -28,6 +28,7 @@ public record NodeCalls(
         NodeGetChildCount nodeGetChildCount,
         NodeSetMeasureFunc nodeSetMeasureFunc,
         NodeHasMeasureFunc nodeHasMeasureFunc,
+        NodeSetBaselineFunc nodeSetBaselineFunc,
         NodeMarkDirty nodeMarkDirty,
         NodeIsDirty nodeIsDirty,
         NodeGetHasNewLayout nodeGetHasNewLayout,
@@ -48,6 +49,7 @@ public record NodeCalls(
                 new NodeGetChildCount(lookup),
                 new NodeSetMeasureFunc(lookup),
                 new NodeHasMeasureFunc(lookup),
+                new NodeSetBaselineFunc(lookup),
                 new NodeMarkDirty(lookup),
                 new NodeIsDirty(lookup),
                 new NodeGetHasNewLayout(lookup),
@@ -298,6 +300,32 @@ public record NodeCalls(
                 return (boolean) FD_YGNodeHasMeasureFunc.invokeExact(address, node);
             } catch (Throwable t) {
                 throw Downcalls.failure("YGNodeHasMeasureFunc", t);
+            }
+        }
+    }
+
+    /// `void YGNodeSetBaselineFunc(YGNodeRef, YGBaselineFunc)`.
+    /// Earlier libraries use Yoga's default baseline at the bottom of a leaf.
+    public static final class NodeSetBaselineFunc {
+
+        private static final MethodHandle FD_YGNodeSetBaselineFunc =
+                Downcalls.link(FunctionDescriptor.ofVoid(ADDRESS, ADDRESS));
+
+        private final MemorySegment address;
+
+        NodeSetBaselineFunc(SymbolLookup lookup) {
+            this.address = Downcalls.optionalSymbol(lookup, "YGNodeSetBaselineFunc");
+        }
+
+        /// Installs the callback, or clears it for a null pointer.
+        public void call(MemorySegment node, MemorySegment baselineFunc) {
+            if (address == null) {
+                return;
+            }
+            try {
+                FD_YGNodeSetBaselineFunc.invokeExact(address, node, baselineFunc);
+            } catch (Throwable t) {
+                throw Downcalls.failure("YGNodeSetBaselineFunc", t);
             }
         }
     }

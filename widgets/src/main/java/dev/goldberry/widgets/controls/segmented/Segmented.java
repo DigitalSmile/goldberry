@@ -23,6 +23,7 @@ import dev.goldberry.widget.semantics.Semantics;
 import dev.goldberry.widget.style.Paints;
 import dev.goldberry.widget.style.Styled;
 import dev.goldberry.widgets.controls.option.Option;
+import dev.goldberry.widgets.form.parts.ControlLine;
 import dev.goldberry.widgets.markup.Markup;
 import dev.goldberry.widgets.markup.Wiring;
 
@@ -253,12 +254,8 @@ public record Segmented(
 
     @Override
     public Box render(ComputedStyle style, List<Box> boxes, Context context) {
-        // A row, and the stylesheet says so rather than this method: `segmented`
-        // is `flex-direction: row` in `controls.css` because that is where every
-        // other control metric lives. Unlike `radio-group` there is no class that flips
-        // it -- see focusScope(). What this box holds is one child, the track;
-        // the segments are its.
-        return Box.of().style(style).children(boxes.toArray(Box[]::new));
+        // Give the track a definite height so a single segment keeps its intrinsic width in a row.
+        return ControlLine.box(style, context.font(style)).children(boxes.toArray(Box[]::new));
     }
 
     /// Builds a `segmented` from markup.

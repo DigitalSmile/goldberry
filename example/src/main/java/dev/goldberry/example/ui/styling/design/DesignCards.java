@@ -54,11 +54,11 @@ final class DesignCards {
                         DocLink.to(CHAPTER, "principles"))
                 .of(Demo.column(
                         "principles-list",
-                        new Text("1. Desktop only: pointer and keyboard first, 32 by 32 targets."),
-                        new Text("2. Opaque first: frost is an enhancement, and it is not built."),
-                        new Text("3. Token or extend: no improvised values."),
-                        new Text("4. Keyboard complete, with a focus ring that is always legible."),
-                        new Text("5. Deterministic: the same markup renders the same bytes everywhere.")));
+                        new Text("1. Design for the desktop pointer and keyboard."),
+                        new Text("2. Use opaque surfaces for ordinary groups."),
+                        new Text("3. Use theme tokens for shared roles."),
+                        new Text("4. Keep keyboard focus distinct from selection."),
+                        new Text("5. Check real controls with the bundled fonts.")));
     }
 
     static Widget icons(Icon plus) {
@@ -96,9 +96,8 @@ final class DesignCards {
         return new ShowcaseCard(
                         "design-states",
                         "States",
-                        "Every control draws rest, hover, active, focus and disabled, and checked, mixed or invalid"
-                                + " where they apply. Hover moves the surface, never the text; disabled is 45%"
-                                + " opacity, so a disabled danger button still reads as danger.",
+                        "Compare the enabled and disabled actions. A checked box keeps its mark when you hover,"
+                                + " and a disabled one still shows its value.",
                         DocLink.to(CHAPTER, "states"))
                 .of(
                         Demo.row(
@@ -128,9 +127,7 @@ final class DesignCards {
         return new ShowcaseCard(
                         "design-focus",
                         "The focus ring",
-                        "One focus owner per window. The ring is 2 px of --gb-focus, 2 px outside the control and"
-                                + " following its radius, and only keyboard focus draws it. Press Tab to walk it"
-                                + " through these; a click does not draw it.",
+                        "Press Tab to follow the keyboard focus ring. Click the field to see its editing border.",
                         DocLink.to(CHAPTER, "focus"))
                 .of(
                         Demo.row(
@@ -163,9 +160,8 @@ final class DesignCards {
         return new ShowcaseCard(
                         "design-density",
                         "Density",
-                        "Compact density is a handful of height tokens on :root: controls 28 instead of 32, list"
-                                + " rows 26, table headers 30. The 16 px glyph inside a checkbox does not shrink;"
-                                + " the margin round it does.",
+                        "Compact controls start at 28 px, list rows at 26 and table headers at 30."
+                                + " Enlarged type can make a field taller. The checkbox keeps its 16 px glyph.",
                         DocLink.to(CHAPTER, "density"))
                 .of(
                         Demo.row(
@@ -173,7 +169,7 @@ final class DesignCards {
                                 new Button("Switch the density", actions::toggleDensity).id("design-density-switch"),
                                 new Live.Choice(List.of("Shire", "Bree", "Rivendell"), "density-select"),
                                 new Live.Check("A checkbox", true, "density-check")),
-                        new TextInput("A field, as tall as a button", value -> {}).id("density-field"),
+                        new TextInput("Éowyn of Rohan", value -> {}).id("density-field"),
                         new Text(
                                 ThemeCards.describe(model),
                                 Attributes.NONE.id("density-now").classes("caption")));
@@ -218,13 +214,14 @@ final class DesignCards {
         return new ShowcaseCard(
                         "design-metrics",
                         "Component metrics",
-                        "Every control's height, padding and radius is fixed in the base sheet, compact in brackets:"
-                                + " a button and a field are 32 (28), a badge 20, a chip 24, a progress track 4.",
+                        "These are base sizes at the usual text scale. Compact heights are in brackets.",
                         DocLink.to(CHAPTER, "component-metrics"))
                 .of(
                         metric("button: height 32 (28), padding-x 12, radius 8", new Button("Button", () -> {})),
                         metric("text-input: height 32 (28), padding-x 8, radius 4", new TextInput("Field", v -> {})),
-                        metric("checkbox: glyph 16, hit 32, gap 8", new Live.Check("Checkbox", true, "metric-check")),
+                        metric(
+                                "checkbox: glyph 16, hit 32 (28), gap 8",
+                                new Live.Check("Checkbox", true, "metric-check")),
                         metric("toggle: track 36 by 20, thumb 16", new Live.Switch("Toggle", true, "metric-toggle")),
                         metric("chip: height 24, radius 12", new Chip("Chip")),
                         metric("badge: height 20, full radius", new Badge("20")),
@@ -239,9 +236,8 @@ final class DesignCards {
         return new ShowcaseCard(
                         "design-accessibility",
                         "Accessibility baseline",
-                        "Built: contrast measured in both themes, every control keyboard-operable, text scale to"
-                                + " 150%, reduced motion, 32 px targets, and a role and a name on every focusable"
-                                + " widget. Not built: a screen-reader bridge.",
+                        "Check contrast on the actual surface, keyboard focus, larger text and reduced motion."
+                                + " Compact rows and chips have smaller targets. The screen-reader bridge is on hold.",
                         DocLink.to(CHAPTER, "accessibility-baseline"))
                 .reference();
     }

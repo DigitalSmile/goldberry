@@ -14,8 +14,8 @@ import dev.goldberry.Overlay;
 /// ```java
 /// var open = Dialogs.show(host, new Dialog("Unsaved changes",
 ///         new Text("Your draft has not been saved."),
-///         new DialogAction("Keep editing", Role.DISMISSIVE, () -> stay()),
-///         new DialogAction("Discard", Role.AFFIRMATIVE, () -> discard())));
+///         new DialogAction("Cancel", Role.DISMISSIVE, () -> stay()),
+///         new DialogAction("Discard", Role.DESTRUCTIVE, () -> discard())));
 /// // …and when the application decides it is over without the user:
 /// open.dismiss();
 /// ```

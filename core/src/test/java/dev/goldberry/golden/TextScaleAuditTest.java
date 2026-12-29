@@ -139,6 +139,12 @@ class TextScaleAuditTest {
         }
 
         @Test
+        void anIntentionalLineClampDoesNotSpill() {
+            var box = Box.text(Paragraph.of(font, "Save\nsettings"), INK, TextFlow.ELLIPSIS.maxLines(1));
+            assertEquals(List.of(), cutsOf(box));
+        }
+
+        @Test
         @DisplayName("reports a paragraph taller than a box that was given a height")
         void textCutOffTheBottomIsReported() {
             // One line's worth of height around text that needs several. Nothing
@@ -153,7 +159,7 @@ class TextScaleAuditTest {
                     .toList();
 
             assertEquals(1, down.size(), () -> "one vertical cut, and got " + cutsOf(box));
-            assertFalse(down.getFirst().marked(), "there is no property that marks this, so it is never asked for");
+            assertFalse(down.getFirst().marked(), "nothing requested a line clamp");
         }
 
         @Test

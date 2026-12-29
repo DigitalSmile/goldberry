@@ -699,7 +699,8 @@ final class ListState<T> extends State<ListView<T>> {
     /// also doing — giving a row a name that means something from *outside* any
     /// list, to a stylesheet or to an application that wants to focus one.
     private String rowId(String itemId) {
-        var own = widget().attributes().id();
+        var attributes = widget().attributes();
+        var own = attributes.key() instanceof ListBox.RowScope(var prefix) ? prefix : attributes.id();
         return (own == null ? "list" : own) + "-" + itemId;
     }
 

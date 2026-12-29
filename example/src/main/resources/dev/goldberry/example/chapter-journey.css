@@ -1,0 +1,18 @@
+.journey-workspace, .journey-section, .journey-access {
+  gap: 16px;
+}
+
+column.journey-section {
+  max-width: 680px;
+}
+
+.journey-actions {
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+#company-filter {
+  flex-grow: 1;
+  min-width: 220px;
+}

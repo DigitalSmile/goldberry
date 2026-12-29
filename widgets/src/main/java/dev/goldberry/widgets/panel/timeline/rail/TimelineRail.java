@@ -7,11 +7,13 @@ import org.jspecify.annotations.Nullable;
 
 import dev.goldberry.css.ComputedStyle;
 import dev.goldberry.icon.Icon;
+import dev.goldberry.layout.Length;
 import dev.goldberry.paint.Box;
 import dev.goldberry.widget.Widget;
 import dev.goldberry.widget.style.Paints;
 import dev.goldberry.widget.style.Styled;
 import dev.goldberry.widgets.panel.timeline.Entry;
+import dev.goldberry.widgets.panel.timeline.Timeline;
 
 /// The axis beside one entry: its marker, and the line running on from it — a
 /// part, so a stylesheet can select it and a document cannot write it.
@@ -50,6 +52,15 @@ public record TimelineRail(
 
     @Override
     public Box render(ComputedStyle style, List<Box> boxes, Context context) {
-        return Box.of().style(style).children(boxes.toArray(Box[]::new));
+        var box = Box.of().style(style).children(boxes.toArray(Box[]::new));
+        // Size every rail from the same body line so a growing badge cannot shift one entry's axis.
+        var horizontal = placement.direction() == Timeline.Direction.HORIZONTAL;
+        var cross = horizontal ? style.height() : style.width();
+        var line = context.font(style).lineHeight();
+        if (cross instanceof Length.Points(var extent) && line > extent) {
+            var size = Length.points((float) Math.ceil(line));
+            return horizontal ? box.size(style.width(), size) : box.size(size, style.height());
+        }
+        return box;
     }
 }

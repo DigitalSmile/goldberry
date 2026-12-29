@@ -8,6 +8,7 @@ import java.util.function.Consumer;
 import org.jspecify.annotations.Nullable;
 
 import dev.goldberry.css.ComputedStyle;
+import dev.goldberry.css.select.Selector.PseudoClass;
 import dev.goldberry.css.value.Transform;
 import dev.goldberry.i18n.Labels;
 import dev.goldberry.i18n.ToolkitLabel;
@@ -38,7 +39,7 @@ import dev.goldberry.widgets.core.scroll.ScrollAxis;
 /// @param buttons    the action bar's buttons, already wrapped so that pressing
 ///                   one closes the dialog first
 /// @param onEscape   the dismissive action
-/// @param onEnter    the affirmative action
+/// @param onEnter    the Enter default
 /// @param onDismiss  what the title bar's × does, already wrapped so the dialog
 ///                   closes first, or null for a dialog with no ×
 /// @param phase      the shared opening or closing
@@ -117,7 +118,7 @@ record DialogPanel(
         event.consume();
     }
 
-    /// `Esc` presses the dismissive button and `Enter` the affirmative one.
+    /// `Esc` presses the dismissive button and `Enter` the default one.
     ///
     /// On the **bubble** phase, so a control inside that means something by
     /// either key keeps it by consuming it — `Enter` in a `text-area`, `Esc` in
@@ -159,7 +160,7 @@ record DialogPanel(
                 new Scroll(List.of(new DialogBody(content)), ScrollAxis.VERTICAL, Attributes.NONE.classes(SCROLL_CLASS))
                         .tabStopOnlyWhenScrollable());
         if (!buttons.isEmpty()) {
-            parts.add(new DialogActions(buttons));
+            parts.add(new DialogActions(buttons, this::onKey));
         }
         return List.copyOf(parts);
     }
@@ -323,7 +324,7 @@ record DialogPanel(
     /// The **platform's button order** — affirmative on the right on macOS and
     /// Linux, and the theme's to control — is applied by the action bar
     /// automatically, and the whole of it is one CSS declaration: the buttons are written in a
-    /// canonical order — neutral, dismissive, affirmative — and a theme that
+    /// canonical order — neutral, dismissive, destructive, affirmative — and a theme that
     /// wants Windows' order writes `dialog-actions { flex-direction: row-reverse }`.
     ///
     /// That is what theme-controlled has to mean here, because the order is not
@@ -331,7 +332,17 @@ record DialogPanel(
     /// resolution and long before anything has asked the platform anything. A
     /// widget that read the operating system to lay itself out would also be a
     /// widget whose golden images differ per machine.
-    record DialogActions(List<Widget> children) implements Widget.Leaf, Styled, Paints {
+    record DialogActions(List<Widget> children, Consumer<KeyEvent> panelKey)
+            implements Widget.Leaf, Styled, Paints, Handles {
+
+        @Override
+        public void onKeyCapture(KeyEvent event) {
+            // Initial focus lands on the first button. Only deliberate Tab focus should override the default.
+            var target = event.target();
+            if (event.key() == Key.ENTER && target != null && !target.hasState(PseudoClass.FOCUS_VISIBLE)) {
+                panelKey.accept(event);
+            }
+        }
 
         @Override
         public String cssType() {

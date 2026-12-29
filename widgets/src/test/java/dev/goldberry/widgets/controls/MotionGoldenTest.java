@@ -179,7 +179,7 @@ class MotionGoldenTest {
         var button = tree.root().children().get(1);
         frame();
         var resting = background(renderer.render(tree), 1);
-        assertEquals(0xFF434C5E, resting, "nord2, --gb-button-bg on the dark theme");
+        assertEquals(0xFF535F75, resting, "--gb-button-bg on the dark theme");
 
         button.setPseudoClass(Selector.PseudoClass.HOVER, true);
         frame();
@@ -188,7 +188,7 @@ class MotionGoldenTest {
 
         clock.advance(60);
         var arrived = background(renderer.render(tree), 1);
-        assertEquals(0xFF4C566A, arrived, "nord3, --gb-button-bg-hover");
+        assertEquals(0xFF5A667C, arrived, "--gb-button-bg-hover");
 
         assertNotEquals(resting, midway, "and halfway is neither end");
         assertNotEquals(arrived, midway);

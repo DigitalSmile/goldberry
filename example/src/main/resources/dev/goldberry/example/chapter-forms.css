@@ -10,10 +10,9 @@
   flex-shrink: 0;
 }
 
-/* A narrower label column than the 120 the toolkit defaults to, because a card is
-   one column of a wall. The token moves every field in the form at once. */
+/* Keep the required marker on the same line as Palantír at 150% text. */
 #signup {
-  --gb-field-label-width: 72px;
+  --gb-field-label-width: 96px;
 }
 
 /* A colour picker's swatch and the caption that says what it holds. */

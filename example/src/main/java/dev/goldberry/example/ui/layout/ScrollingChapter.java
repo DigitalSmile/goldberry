@@ -29,7 +29,7 @@ public record ScrollingChapter(GalleryContext context) implements Widget.Statele
     /// Narrower than a wall's usual column, so the three viewports sit side by
     /// side beside the sidebar: stacked, they would be taller than the window,
     /// and this screen has no viewport of its own to scroll them in.
-    static final int COLUMN_WIDTH = 300;
+    static final int COLUMN_WIDTH = 272;
 
     @Override
     public Widget build(BuildContext buildContext) {

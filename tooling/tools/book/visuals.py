@@ -86,7 +86,7 @@ ALT = {
     "step": ("One step marked 1, Account, with Who you are under it", "A reachable step with a description."),
     "wizard": ("A wizard on its Payment page: the indicator shows Account done and Review upcoming, and the page reads Nothing to pay", "The second of three pages, chosen by the bound step."),
     "page": ("A wizard page titled Payment reading Nothing to pay", "One page on its own."),
-    "dialog": ("A dialog titled Unsaved changes over a dimmed page, with Don't save, Keep editing and a highlighted Discard", "Three roles: neutral, dismissive and affirmative."),
+    "dialog": ("A dialog titled Unsaved changes over a dimmed page, with Cancel, Discard and a highlighted Save", "Save accepts Enter. Cancel keeps the draft open."),
     "popover": ("A small card reading Saved a moment ago with an Undo button", "A card with text and a ghost button."),
     "message": ("Three banners: a warning about a session ending with a Stay signed in button, a red one that could not save with a dismiss cross, and a green Saved", "Warning, danger with a dismiss, and success."),
     "hud": ("A small dark readout showing dashes for frames per second and paint time", "At rest, before a frame has been measured."),

@@ -69,12 +69,17 @@ public record Typography(
 
     /// Inter 400 upright at 15/20 — `body`, the design system's default UI text.
     ///
-    /// Deliberately the *specified* default rather than something neutral: a
-    /// window with no stylesheet at all should read as the design system, because
-    /// the alternative is a toolkit whose out-of-the-box text is a size nobody
-    /// chose.
+    /// The initial line is a ratio so a size-only declaration keeps the same
+    /// proportions. Use [#resolvedLineHeight()] for the distance in pixels.
     public static final Typography INITIAL = new Typography(
-            "Inter", 15, REGULAR, BundledFont.Style.UPRIGHT, 20, Lettering.NONE, FontVariation.NONE, FontFeatures.NONE);
+            "Inter",
+            15,
+            REGULAR,
+            BundledFont.Style.UPRIGHT,
+            -20.0 / 15,
+            Lettering.NONE,
+            FontVariation.NONE,
+            FontFeatures.NONE);
 
     /// Written out so that the parameters taking null for a default can say so.
     ///

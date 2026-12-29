@@ -25,6 +25,7 @@ import dev.goldberry.css.Theme;
 import dev.goldberry.css.cascade.CascadeLayer;
 import dev.goldberry.css.cascade.StyleResolver;
 import dev.goldberry.css.contrast.Contrast;
+import dev.goldberry.css.select.Selector.PseudoClass;
 import dev.goldberry.css.value.CssLength;
 import dev.goldberry.input.hit.HitTest;
 import dev.goldberry.paint.BoxPainter;
@@ -41,82 +42,10 @@ import dev.goldberry.widgets.controls.button.Button;
 import dev.goldberry.widgets.core.Column;
 import dev.goldberry.widgets.text.Text;
 
-/// The text contrast floor, measured on the **painted frame** rather than on the
-/// cascade — the check [ContrastTest] says it cannot be, because a translucent
-/// fill has a ratio only once something has been composited under it.
-///
-/// ## What the cascade cannot answer
-///
-/// [ContrastTest] resolves a `background` and a `color` and divides. That works
-/// for every opaque pair in the system and for nothing else, and it says so in
-/// four separate places: `button.ghost` is left out because its fill is
-/// `transparent`, `--gb-selection` is left out because it is a wash, a segment's
-/// hover and press are left out for the same reason, and `button.link` is
-/// measured as ink alone because the variant itself cannot be swept. Each of
-/// those exclusions is correct and each is a hole: a translucent fill *does* have
-/// a contrast ratio, it just does not have **one** — it has as many as there are
-/// things it can be composited over.
-///
-/// The exclusions are also load-bearing rather than fussy. `Contrast.ratio`
-/// ignores alpha, so measuring `transparent` would score it as **black** and hand
-/// `button.ghost` a passing 4.5:1 it has not got — a check pretending to a
-/// guarantee, which is worse than the absence of one.
-///
-/// So this renders. A real widget tree, the real base stylesheet, the real theme,
-/// the real rasterizer, and then [TestFrames.Target#pixel] — and the number that
-/// comes back has already had the compositing done to it by the thing that will
-/// do it on a user's screen. Nothing here reimplements `src-over`, which is the
-/// other way this could have been written and the way that would have been wrong:
-/// a hand-rolled `over(argb, backdrop)` is a second opinion about blending, and
-/// the first opinion is the one that ships.
-///
-/// ## The backdrop list, and why it is finite
-///
-/// "A ghost button on any surface" is how `controls.css` describes the variant,
-/// and a check over *any* surface is a check nobody can satisfy: an application
-/// may paint a photograph behind a toolbar, and no token the toolkit ships can be
-/// held responsible for it. What the toolkit **can** be held to is the surfaces it
-/// paints itself, and there are five of them — [#BACKDROPS] — every one a
-/// `--gb-surface*` or `--gb-bg` declaration in the shipped base stylesheet.
-///
-/// That list is pinned rather than counted, and [#theSurfacesAreTheOnesTheThemesDeclare]
-/// is what keeps it honest: a theme that declares a sixth surface token fails
-/// that test until the sweep covers it. An application's own backdrop is the
-/// application's own business, and `Contrast.ratio` is public for exactly that.
-///
-/// Each backdrop is a **stack** and not a token, which is the second thing the
-/// cascade could not do: `--gb-surface-sunken` is `rgba(0, 0, 0, 0.22)` on the
-/// dark theme and `rgba(0, 0, 0, 0.07)` on the light one, so a text field's fill
-/// is itself a wash over whatever holds the field. Resolving it gives a colour
-/// with an alpha channel and no answer; painting it gives a pixel — `#3b4252`
-/// becomes `#2e3440` on the dark theme and `#ffffff` becomes `#ededed` on the
-/// light one, and neither number is written down anywhere.
-///
-/// ## What the first run found, which was nothing — and what that cost
-///
-/// Forty pairs, and every one of them clears 4.5:1. The four exclusions
-/// [ContrastTest] carries were **correct to make and correct to leave**: the
-/// colours behind them were fine, and there was simply no way to say so.
-///
-/// Two margins are worth writing down, because "passes" is not the same as
-/// "comfortable" and a ramp that moves later should know what it is standing on:
-///
-/// - `button.ghost:active` on the dark theme's `--gb-surface-2` and
-///   `--gb-surface-raised` is **4.79:1**, the tightest pair here. Both surfaces
-///   are `--nord2`, so a pressed ghost button in a card, a dialog or a toast is
-///   0.29 above the floor.
-/// - `--gb-selection` on the same two is **5.41:1**. `controls.css` says of it
-///   that "the label under it does not need a foreground of its own the way a
-///   segment's does on its opaque pill" — a claim that had never been measured,
-///   and is now true by 0.91 rather than by assertion.
-///
-/// The first draft of this file **did** report three failures, and they were its
-/// own: `INSET` sampled three pixels into an unpadded row and took a bite out of
-/// the `A`, which reads as ink-over-fill and moved `--gb-selection` on
-/// `--gb-surface` from 5.92:1 to 4.14:1. A pixel test that samples the wrong pixel
-/// is more confident and more wrong than the cascade test it replaces, so the
-/// flat-region guard in [#shoot] is not tidiness — it is the thing that makes the
-/// rest of this file believable.
+/// Sample the composited background of each button state and the row selection
+/// wash across the five stock backdrops. [ContrastTest] covers opaque pairs.
+/// Use resolved ink because glyph edges mix it with the background.
+/// [#shoot] checks neighbouring pixels to guard against sampling the label.
 class BackdropContrastTest {
 
     private static final int WIDTH = 200;
@@ -124,10 +53,7 @@ class BackdropContrastTest {
 
     /// Where inside a probe's rectangle the fill is sampled.
     ///
-    /// Three pixels in from the leading edge at the vertical centre: inside the
-    /// rounded corner at the box's widest point, and well before the label, which
-    /// starts after the button's 12px of padding. A corner sample would land on the
-    /// antialiasing of the radius and measure a colour nothing is drawn in.
+    /// Sample the widest row of the rounded box, clear of the border and centred label.
     private static final int INSET = 3;
 
     @BeforeEach
@@ -159,35 +85,32 @@ class BackdropContrastTest {
             new Backdrop("--gb-surface-raised", "var(--gb-bg)", "var(--gb-surface-raised)"),
             new Backdrop("--gb-surface-sunken", "var(--gb-surface)", "var(--gb-surface-sunken)"));
 
-    /// One thing to draw over a backdrop, and the rule that puts it in the state
-    /// being measured.
-    ///
-    /// The states are **forced with an application rule** rather than driven
-    /// through the router, which is [ContrastTest]'s choice and for its reason:
-    /// what is under test is a colour pair, not the route that reaches it. What
-    /// is *not* faked is the compositing — the rule names the same token the
-    /// toolkit's own `button.ghost:hover` names, and the rasterizer does the rest.
-    private record Probe(String name, Widget widget, String css) {}
+    /// Drive the stock cascade before first paint so transitions start in their settled state.
+    private record Probe(String name, Widget widget, String css, PseudoClass... states) {
+        ElementTree mount(Widget scene) {
+            var tree = new ElementTree(scene);
+            var element = probeElement(tree.root());
+            for (var state : states) {
+                element.setPseudoClass(state, true);
+            }
+            return tree;
+        }
+    }
 
     private static List<Probe> probes() {
-        var ghost = new Button("Save").styled("ghost").id("probe");
-        return List.of(
-                new Probe("button.ghost", ghost, ""),
-                new Probe("button.ghost:hover", ghost, "#probe { background: var(--gb-overlay-hover) }"),
-                new Probe("button.ghost:active", ghost, "#probe { background: var(--gb-overlay-active) }"),
-                // A selection is `--gb-selection` across the full row, which `list-row`,
-                // `tree-row` and a chosen `option` all paint and which keeps
-                // `--gb-text` on top of it in every one of them. A plain box
-                // wearing the same two declarations is the pair those three rows
-                // produce, without needing a model to put rows in.
-                new Probe(
-                        "--gb-selection",
-                        new Column(List.of(new Text("Aa")), id("probe")),
-                        // A `list` row is 32 high (26 compact) with 12px of padding
-                        // each side. The padding is the row's own metric and it is also what
-                        // keeps `INSET` off the glyphs -- see `sampleOf`.
-                        "#probe { background: var(--gb-selection); color: var(--gb-text);"
-                                + " height: 32px; padding: 0 12px; justify-content: center }"));
+        var probes = new ArrayList<Probe>();
+        for (var variant : List.of("ghost", "link", "outlined primary", "outlined danger")) {
+            var button = new Button("Save").styled(variant.split(" ")).id("probe");
+            probes.add(new Probe(variant, button, ""));
+            probes.add(new Probe(variant + ":hover", button, "", PseudoClass.HOVER));
+            probes.add(new Probe(variant + ":active", button, "", PseudoClass.HOVER, PseudoClass.ACTIVE));
+        }
+        probes.add(new Probe(
+                "--gb-selection",
+                new Column(List.of(new Text("Aa")), id("probe")),
+                "#probe { background: var(--gb-selection); color: var(--gb-text);"
+                        + " height: 32px; padding: 0 12px; justify-content: center }"));
+        return probes;
     }
 
     /// What one render of one probe over one backdrop produced.
@@ -215,12 +138,13 @@ class BackdropContrastTest {
         // same frame would composite a translucent wash over itself -- which is
         // precisely the quantity being measured, doubled. The layout is a pure
         // function of the tree and the size, so the two agree by construction.
-        var rect = rectangleOf(renderer, scene);
+        var rect = rectangleOf(renderer, probe.mount(scene));
+        var tree = probe.mount(scene);
         var target = TestFrames.of(WIDTH, HEIGHT, 1.0f);
         int plate;
         int fill;
         try {
-            BoxPainter.paint(target.frame(), renderer.render(new ElementTree(scene)));
+            BoxPainter.paint(target.frame(), renderer.render(tree));
         } finally {
             target.end();
         }
@@ -245,15 +169,14 @@ class BackdropContrastTest {
                         + " the fill rather than on the fill. Move INSET, or give the probe the"
                         + " padding its real rule has.");
 
-        return new Shot(plate, fill, inkOf(sheets, scene));
+        return new Shot(plate, fill, inkOf(sheets, tree));
     }
 
     /// Where `#probe` was laid out.
     ///
     /// A layout pass of its own, painting nothing — [RenderTree#update] settles
     /// Yoga and [HitTest#capture] reads the rectangles off it.
-    private static HitTest.Region rectangleOf(WidgetRenderer renderer, Widget scene) {
-        var tree = new ElementTree(scene);
+    private static HitTest.Region rectangleOf(WidgetRenderer renderer, ElementTree tree) {
         var target = TestFrames.of(WIDTH, HEIGHT, 1.0f);
         try (var render = RenderTree.create()) {
             render.update(target.frame(), renderer.render(tree));
@@ -290,19 +213,15 @@ class BackdropContrastTest {
     /// frame was the *backdrop*, and that is what comes off the pixels. Reading
     /// the ink out of the frame instead would mean sampling the inside of a glyph,
     /// which at 13px is a handful of pixels that are all partly the backdrop.
-    private static int inkOf(List<Stylesheet> sheets, Widget scene) {
-        var probe = probeElement(new ElementTree(scene).root());
+    private static int inkOf(List<Stylesheet> sheets, ElementTree tree) {
+        var probe = probeElement(tree.root());
         var style = ComputedStyle.of(new StyleResolver(sheets).resolve(probe), CssLength.Context.DEFAULT);
         var ink = style.color();
         assertTrue(Contrast.isOpaque(ink), "this sweep assumes opaque ink, and " + name(ink) + " is not");
         return ink;
     }
 
-    /// **The guarantee this test exists to make.** A ghost button's label, and a
-    /// selected row's, over the pixel actually behind it.
-    ///
-    /// Forty measurements: five surfaces × four probes × two themes, and every one
-    /// of them is a pair no check in the repo could previously express.
+    /// Compare the actual composited fill with the ink from the same mounted element.
     @Test
     @DisplayName("every translucent fill leaves its label above 4.5:1, on every surface the toolkit paints")
     void everyLabelIsLegibleOverWhatIsBehindIt() {
@@ -361,7 +280,7 @@ class BackdropContrastTest {
 
         for (var theme : List.of(Theme.NORD_DARK, Theme.NORD_LIGHT)) {
             for (var probe : probes()) {
-                if (probe.css().isEmpty()) {
+                if (probe.css().isEmpty() && probe.states().length == 0) {
                     // A resting ghost is `transparent` by design: it is *meant* to
                     // be indistinguishable from its surface, which is what the
                     // variant is for. Its label is what carries it, and the sweep

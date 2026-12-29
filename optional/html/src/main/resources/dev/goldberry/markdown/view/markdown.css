@@ -151,6 +151,9 @@
    padding round a word, which nobody would trace back to a list of stylesheets.
    One class more, and the question does not arise. */
 .markdown button.md-link, .markdown button.md-wikilink {
+  white-space: normal;
+  text-overflow: clip;
+  line-clamp: none;
   height: auto;
   padding: 0;
   align-self: baseline;

@@ -107,8 +107,8 @@ final class TokenCards {
         return new ShowcaseCard(
                         "design-spacing",
                         "The 4 px ramp",
-                        "Every gap, padding and margin is one of eleven values on a 4 px base, and nothing off it."
-                                + " Padding is 8 or 12, related controls 8 apart, groups 16, the window's margin 16.",
+                        "Leave 8 px between related controls and 16 between groups. Inside a control,"
+                                + " optical spacing can differ. A button leaves 6 px between icon and label.",
                         DocLink.to(CHAPTER, "spacing"))
                 .of(new Column(bars, Attributes.NONE.id("spacing-ramp")));
     }

@@ -42,10 +42,9 @@ import dev.goldberry.paint.overflow.Overrun;
 /// - **A box that was placed rather than flowed.** An absolute child is put
 ///   where its insets say — a tab's underline is pinned across the bottom of its
 ///   header and a popover's arrow hangs off its panel.
-/// - **Three more, and they are geometric rather than structural**, so they live
-///   in [dev.goldberry.paint.overflow.Overrun#between]
-///   where both rectangles are: a container with no size, a child that starts
-///   outside its container, and a pixel or two.
+/// - **A protruding decoration.** A leaf painted solely by its background and
+///   border can straddle an edge, as a slider thumb does on its groove.
+/// - [Overrun#between] also ignores zero-size anchors and pixel rounding.
 final class OverflowWatch {
 
     /// The two names an overrun is first measured with, before it is known
@@ -82,9 +81,18 @@ final class OverflowWatch {
             if (childBox == null || childBox.position() == Position.ABSOLUTE) {
                 continue;
             }
+            var bounds = child.layout();
+            if ((bounds.left() < 0 || bounds.top() < 0)
+                    && child.children().isEmpty()
+                    && childBox.text() == null
+                    && childBox.icon() == null
+                    && childBox.mark() == null
+                    && childBox.painting() == null) {
+                continue;
+            }
             // Measured unnamed first: a name is a string built per child, and
             // nearly every child fits.
-            var overrun = Overrun.between(UNNAMED, UNNAMED, container, child.layout());
+            var overrun = Overrun.between(UNNAMED, UNNAMED, container, bounds);
             if (overrun != null) {
                 sink.accept(new Overrun(name(box), name(childBox), overrun.overrunX(), overrun.overrunY()));
             }

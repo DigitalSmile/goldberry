@@ -21,6 +21,7 @@ import dev.goldberry.widget.semantics.Role;
 import dev.goldberry.widget.semantics.Semantics;
 import dev.goldberry.widget.style.Paints;
 import dev.goldberry.widget.style.Styled;
+import dev.goldberry.widgets.form.parts.ControlLine;
 
 /// The closed half of a [Select]: what is on screen when the list is not.
 ///
@@ -299,9 +300,7 @@ record SelectField(
 
     @Override
     public Box render(ComputedStyle style, List<Box> boxes, Context context) {
-        // A row, and the stylesheet says so: the value grows, the chevron does
-        // not, and both are metrics that live in `controls.css`.
-        return Box.of().style(style).children(boxes.toArray(Box[]::new));
+        return ControlLine.box(style, context.font(style)).children(boxes.toArray(Box[]::new));
     }
 
     private void toggle() {

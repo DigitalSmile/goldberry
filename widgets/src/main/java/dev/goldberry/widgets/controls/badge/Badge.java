@@ -16,6 +16,7 @@ import dev.goldberry.widget.attr.Attributes;
 import dev.goldberry.widget.attr.Bindable;
 import dev.goldberry.widget.style.Paints;
 import dev.goldberry.widget.style.Styled;
+import dev.goldberry.widgets.form.parts.ControlLine;
 import dev.goldberry.widgets.markup.Markup;
 import dev.goldberry.widgets.markup.Wiring;
 import dev.goldberry.widgets.text.Text;
@@ -122,17 +123,13 @@ public record Badge(String text, @Nullable Observable<?> source, Attributes attr
 
     @Override
     public Box render(ComputedStyle style, List<Box> children, Context context) {
-        // The text is a **child box** and not text on the chip's own box, which
-        // is [dev.goldberry.widgets.controls.button.Button]'s split and here it buys the one thing a
-        // pill needs: a box
-        // that measures its own text is a measured leaf, and Yoga sizes a
-        // measured node to its content, so the chip could not be given the
-        // 20px height that makes `border-radius: 10px` a full radius. With the
-        // text as a child, `align-items: center` centres it in a height the
-        // stylesheet pins -- and it is still **one styled element**, because the
-        // paragraph is built from the chip's own `style` rather than from a
-        // second widget's (`SliderValue` takes the other branch, and says why).
-        return Box.of().style(style).children(Box.text(context.paragraph(style, resolved()), style.color()));
+        var label = context.paragraph(style, resolved());
+        var box = ControlLine.box(style, label.font());
+        // Keep the one-digit minimum square as the caption grows.
+        if (!box.height().equals(style.height()) && style.limits().minWidth().equals(style.height())) {
+            box = box.limits(style.limits().minWidth(box.height()));
+        }
+        return box.children(Box.text(label, style.color(), style.textFlow()));
     }
 
     /// Builds a `badge` from markup.

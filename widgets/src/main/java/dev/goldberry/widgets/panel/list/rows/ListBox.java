@@ -56,6 +56,9 @@ public record ListBox(
         Attributes attributes)
         implements Widget.Leaf, Styled, Paints, Handles, dev.goldberry.input.handler.Located {
 
+    /// A nested list's reconciliation key and row focus prefix. Its owner keeps the CSS id.
+    public record RowScope(String prefix) {}
+
     @Override
     public String cssType() {
         return "list";

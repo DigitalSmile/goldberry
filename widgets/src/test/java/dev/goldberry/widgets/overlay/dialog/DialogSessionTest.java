@@ -127,6 +127,40 @@ class DialogSessionTest {
     }
 
     @Test
+    void initialFocusDoesNotStealEnterFromTheDefault() {
+        try (var session = open()) {
+            session.click("remove");
+            session.advance(Duration.ofMillis(300));
+            session.key(Key.ENTER);
+            session.advance(Duration.ofMillis(300));
+            assertEquals("deleted", answer.get());
+        }
+    }
+
+    @Test
+    void destructiveActionNeedsExplicitActivation() {
+        try (var session = open()) {
+            Dialogs.show(
+                    session.host(),
+                    new Dialog(
+                            "Remove?",
+                            new DialogAction("Delete", DialogAction.Role.DESTRUCTIVE, () -> answer.set("deleted"))));
+            session.advance(Duration.ofMillis(300)).key(Key.ENTER).advance(Duration.ofMillis(300));
+            assertNull(answer.get());
+            assertEquals(1, session.overlays().size());
+        }
+    }
+
+    @Test
+    void tabFocusOverridesTheDefault() {
+        try (var session = open()) {
+            session.click("remove").advance(Duration.ofMillis(300));
+            session.key(Key.TAB).key(Key.TAB).key(Key.ENTER).advance(Duration.ofMillis(300));
+            assertEquals("kept", answer.get());
+        }
+    }
+
+    @Test
     @DisplayName("is answered by Escape, which is the dismissive button")
     void answeredByEscape() {
         try (var session = open()) {

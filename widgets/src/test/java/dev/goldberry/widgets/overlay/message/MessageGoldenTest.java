@@ -1,6 +1,7 @@
 package dev.goldberry.widgets.overlay.message;
 
 import static dev.goldberry.widgets.TestAttributes.id;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -18,6 +19,8 @@ import dev.goldberry.golden.GoldenImage;
 import dev.goldberry.input.event.PointerEvent;
 import dev.goldberry.motion.Clock;
 import dev.goldberry.paint.BoxPainter;
+import dev.goldberry.paint.tree.RenderTree;
+import dev.goldberry.render.model.DisplayScale;
 import dev.goldberry.widget.ElementTree;
 import dev.goldberry.widget.Widget;
 import dev.goldberry.widget.WidgetRenderer;
@@ -49,6 +52,8 @@ class MessageGoldenTest {
         clock = Clock.virtual();
     }
 
+    private static final int WIDTH = 420;
+    private static final int HEIGHT = 292;
     private static final String SCENE = """
             #scene { padding: 16px; gap: 12px; background: var(--gb-bg); width: 420px }
             """;
@@ -83,7 +88,7 @@ class MessageGoldenTest {
     /// This is not golden-test bookkeeping: it is the arrangement the entrance
     /// animation forces on anything that paints a single frame, and it is worth seeing
     /// written down before `toast` and `dialog` inherit it.
-    private void paintSettled(String name, Theme theme, int width, int height) {
+    private void paintSettled(String name, Theme theme) {
         var tree = new ElementTree(banners());
         var renderer = rendererFor(theme);
 
@@ -99,13 +104,20 @@ class MessageGoldenTest {
         // clock-driven animation in the toolkit, not something about banners.
         renderer.render(tree);
         assertFalse(renderer.isAnimating(), "a banner that has been on screen for 200ms is still asking for frames");
-        GoldenImage.assertMatches(name, width, height, 1.0f, frame -> BoxPainter.paint(frame, settled));
+        // A short frame flex-shrinks the banners and rounds their borders differently at each scale.
+        try (var render = RenderTree.create()) {
+            for (float scale : List.of(1f, 2f)) {
+                var size = render.measure(settled, new DisplayScale(scale), WIDTH, Float.NaN);
+                assertEquals(HEIGHT, size.height(), "the fixture must fit all four banners at their natural height");
+            }
+        }
+        GoldenImage.assertMatches(name, WIDTH, HEIGHT, 1.0f, frame -> BoxPainter.paint(frame, settled));
     }
 
     @Test
     @DisplayName("the four kinds, dark")
     void dark() {
-        paintSettled("message-dark", Theme.NORD_DARK, 420, 260);
+        paintSettled("message-dark", Theme.NORD_DARK);
     }
 
     /// Both themes, because the tint and the border are the two things a theme
@@ -114,7 +126,7 @@ class MessageGoldenTest {
     @Test
     @DisplayName("the four kinds, light")
     void light() {
-        paintSettled("message-light", Theme.NORD_LIGHT, 420, 260);
+        paintSettled("message-light", Theme.NORD_LIGHT);
     }
 
     /// The exit, a fast fade of `opacity`, caught in the middle.
@@ -149,7 +161,7 @@ class MessageGoldenTest {
         var midway = renderer.render(tree);
         assertTrue(renderer.isAnimating(), "the banner is not fading");
 
-        GoldenImage.assertMatches("message-departing", 420, 260, 1.0f, frame -> BoxPainter.paint(frame, midway));
+        GoldenImage.assertMatches("message-departing", WIDTH, HEIGHT, 1.0f, frame -> BoxPainter.paint(frame, midway));
     }
 
     /// The entrance: `opacity` and a 2px rise over the `base` duration. A
@@ -169,6 +181,6 @@ class MessageGoldenTest {
         clock.advance(80);
         var midway = renderer.render(tree);
 
-        GoldenImage.assertMatches("message-arriving", 420, 260, 1.0f, frame -> BoxPainter.paint(frame, midway));
+        GoldenImage.assertMatches("message-arriving", WIDTH, HEIGHT, 1.0f, frame -> BoxPainter.paint(frame, midway));
     }
 }

@@ -48,6 +48,9 @@ public record DiagnosticsChapter(GalleryContext context) implements Widget.State
             }
         }
         var cards = new ArrayList<Widget>();
+        // Lead with timings. The two short readings can round to the same height and swap the columns below them.
+        cards.add(take(byId, "diagnostics-startup"));
+        cards.add(take(byId, "diagnostics-frames"));
         cards.add(new ShowcaseCard(
                         "diagnostics-logback",
                         "A logback configuration",
@@ -56,8 +59,6 @@ public record DiagnosticsChapter(GalleryContext context) implements Widget.State
                                 + " and a line per frame. Here is what this run lets through.",
                         DocLink.to(LOGGING, "a-logback-configuration"))
                 .of(new LoggerLevels("logback-levels", List.of("dev.goldberry", "dev.goldberry.example"))));
-        cards.add(take(byId, "diagnostics-startup"));
-        cards.add(take(byId, "diagnostics-frames"));
         cards.add(new ShowcaseCard(
                         "diagnostics-native",
                         "The platform's own libraries",

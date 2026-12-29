@@ -17,11 +17,15 @@ import org.junit.jupiter.api.Test;
 import dev.goldberry.RendererRequirement;
 import dev.goldberry.assets.BundledFont;
 import dev.goldberry.css.value.Transform;
+import dev.goldberry.input.hit.HitTest;
 import dev.goldberry.layout.Align;
 import dev.goldberry.layout.FlexDirection;
+import dev.goldberry.layout.Insets;
 import dev.goldberry.layout.Length;
+import dev.goldberry.layout.Position;
 import dev.goldberry.layout.Wrap;
 import dev.goldberry.paint.Box;
+import dev.goldberry.paint.BoxEdges;
 import dev.goldberry.paint.BoxPainter;
 import dev.goldberry.paint.TestFrames;
 import dev.goldberry.render.model.LogicalRect;
@@ -68,6 +72,82 @@ class RenderTreeTest {
 
     private static Box sized(float width, float height) {
         return Box.filled(0xFF00FF00).size(Length.points(width), Length.points(height));
+    }
+
+    @Test
+    void baselineFollowsTheFirstLineInsideAWrapperWhenTheRowChangesAlignment() {
+        try (var large = Font.bundled(BundledFont.UI, 30);
+                var tree = RenderTree.create()) {
+            var number = Box.text(Paragraph.of(large, "48\n52"), 0xFFFFFFFF)
+                    .padding(Insets.symmetric(Length.percent(5), Length.points(0)));
+            var label = Box.text(Paragraph.of(font, "ms"), 0xFFFFFFFF);
+            var unit = Box.of()
+                    .alignItems(Align.CENTER)
+                    .children(sized(16, 16), Box.of().children(label));
+            var editor = sized(72, 32)
+                    .alignItems(Align.CENTER)
+                    .children(sized(1, 16).position(Position.ABSOLUTE), label.position(Position.ABSOLUTE));
+            var row = Box.of().direction(FlexDirection.ROW).children(number, unit, editor);
+            tree.update(target.frame(), row.alignItems(Align.CENTER));
+            tree.update(target.frame(), row.alignItems(Align.BASELINE));
+            var baselines = new ArrayList<Double>();
+            tree.forEachPlacedBox(placed -> {
+                var text = placed.box().text();
+                if (text != null) {
+                    var rect = placed.layout();
+                    var inset = BoxEdges.content(placed.box(), rect.width(), rect.height());
+                    baselines.add(
+                            rect.top() + inset.top() + text.paragraph().font().ascent());
+                }
+            });
+            assertEquals(3, baselines.size());
+            assertEquals(baselines.getFirst(), baselines.get(1), 1, "wrapped label after an icon");
+            assertEquals(baselines.getFirst(), baselines.getLast(), 1, "absolute value beside a caret");
+        }
+    }
+
+    @Test
+    void aFixedContainerMovesItsChildWhenPercentagePaddingChanges() {
+        var container = Box.of()
+                .size(Length.points(130), Length.points(100))
+                .padding(Length.percent(10))
+                .children(sized(20, 20));
+        var parent = Box.of().children(container);
+        try (var tree = RenderTree.create()) {
+            for (var width : List.of(150, 200, 150)) {
+                tree.update(target.frame(), Box.of().children(parent.size(Length.points(width), Length.points(120))));
+                var inset = width / 10f;
+                assertEquals(LogicalRect.of(inset, inset, 20, 20), layouts(tree).getLast());
+            }
+        }
+    }
+
+    @Test
+    void percentagePaddingUsesTheContainingWidthForPaintAndHitsAcrossResizes() {
+        var label = Box.text(Paragraph.of(font, "Check repository"), 0xFFFFFFFF)
+                .size(Length.points(130), Length.points(100))
+                .padding(Length.percent(10));
+        try (var tree = RenderTree.create()) {
+            var parent = Box.of().children(label);
+            tree.update(target.frame(), Box.of().children(parent.size(Length.points(150), Length.points(120))));
+            assertEquals(
+                    LogicalRect.of(15, 15, 100, 70),
+                    HitTest.capture(tree).getLast().content());
+
+            tree.update(target.frame(), Box.of().children(parent.size(Length.points(200), Length.points(120))));
+            assertEquals(
+                    LogicalRect.of(20, 20, 90, 60),
+                    HitTest.capture(tree).getLast().content());
+            tree.paint(target.frame());
+        }
+        target.end();
+        var expected = TestFrames.of(200, 200, 1.0f);
+        try {
+            BoxPainter.paint(expected.frame(), Box.of().children(label.padding(Length.points(20))));
+        } finally {
+            expected.end();
+        }
+        assertEquals(expected.buffer().pixels(), target.buffer().pixels());
     }
 
     @Nested

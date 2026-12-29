@@ -79,7 +79,9 @@ class MasonrySettleTest {
     private static List<Widget> prose(int count) {
         var kids = new ArrayList<Widget>(count);
         for (var i = 0; i < count; i++) {
-            kids.add(new Card(List.of(new Text("prose ".repeat(4 + i * 9), Attributes.NONE)), id("c" + i)));
+            // The first two cards tie at full width. Only the first wraps in a half-width column.
+            var words = i == 0 ? 14 : i + 3;
+            kids.add(new Card(List.of(new Text("prose ".repeat(words), Attributes.NONE)), id("c" + i)));
         }
         return kids;
     }
@@ -108,7 +110,7 @@ class MasonrySettleTest {
         @Test
         @DisplayName("a responsive wall of prose reflows twice and then holds still")
         void aWallOfProseSettles() {
-            var wall = new Masonry(prose(6), Masonry.UNSET, 320, id("wall"));
+            var wall = new Masonry(prose(7), Masonry.UNSET, 320, id("wall"));
             var shell = new Column(List.of(wall), id("shell"));
 
             try (var settled = Settled.of(shell, sheets("#shell { width: 800px }"), 900, 900)) {

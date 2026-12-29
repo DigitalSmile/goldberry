@@ -61,7 +61,7 @@ public record ApplicationChapter(GalleryContext context) implements Widget.State
     static final String INFLATE_SOURCE = """
             column {
               text "Typed at run time"
-              row {
+              row class="toolbar" {
                 button press="app.click" "March a league"
                 badge bind="app.clicks" "0"
               }
@@ -70,7 +70,7 @@ public record ApplicationChapter(GalleryContext context) implements Widget.State
     /// What the syntax preview starts with.
     static final String SYNTAX_SOURCE = """
             // a node: name, arguments, properties, children
-            row {
+            row class="toolbar" {
               /- text "a slashdash takes this out"
               checkbox checked=#true "Keywords are #true"
               text "two lines" \\

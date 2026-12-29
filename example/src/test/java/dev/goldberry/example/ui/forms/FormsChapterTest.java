@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
@@ -22,8 +23,13 @@ import dev.goldberry.example.docs.CardShape;
 import dev.goldberry.input.key.Key;
 import dev.goldberry.offscreen.Offscreen;
 import dev.goldberry.offscreen.Session;
+import dev.goldberry.paint.BoxPainter;
+import dev.goldberry.paint.TestFrames;
+import dev.goldberry.render.model.LogicalRect;
 import dev.goldberry.text.font.Fonts;
 import dev.goldberry.widget.Element;
+import dev.goldberry.widget.ElementTree;
+import dev.goldberry.widget.WidgetRenderer;
 import dev.goldberry.widgets.form.textinput.TextInput;
 import dev.goldberry.widgets.panel.card.Card;
 import dev.goldberry.widgets.text.Text;
@@ -153,6 +159,34 @@ class FormsChapterTest {
 
             assertEquals("2 things to put right", text(session, "signup-status"));
         });
+    }
+
+    @Test
+    void largerTextKeepsTheHeadingLinkCentredAndRequiredMarkersOnTheirLine() {
+        var tree = new ElementTree(scene.root("forms"));
+        var renderer = new WidgetRenderer(scene.stylesheets(Theme.NORD_DARK), fonts).textScale(1.5);
+        var target = TestFrames.of(1200, 900, 1);
+        var boxes = new HashMap<String, LogicalRect>();
+        try {
+            BoxPainter.forEachBox(target.frame(), renderer.render(tree), (box, area) -> {
+                if (box.owner() instanceof Element element) {
+                    if ("section-header".equals(element.type())) {
+                        boxes.put("title", area);
+                    } else if (element.classes().contains("screen-docs")) {
+                        boxes.put("docs", area);
+                    } else if ("field-label".equals(element.type()) && box.text() != null) {
+                        boxes.put(box.text().paragraph().text(), area);
+                    }
+                }
+            });
+        } finally {
+            tree.unmount();
+            target.end();
+        }
+        var title = boxes.get("title");
+        var docs = boxes.get("docs");
+        assertEquals(title.top() + title.height() / 2, docs.top() + docs.height() / 2, 1);
+        assertEquals(boxes.get("Name *").height(), boxes.get("Palantír *").height(), 1);
     }
 
     private static String text(Session session, String id) {

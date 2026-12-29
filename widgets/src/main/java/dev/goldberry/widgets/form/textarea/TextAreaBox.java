@@ -50,6 +50,7 @@ import dev.goldberry.widgets.core.scroll.ScrollBar;
 import dev.goldberry.widgets.form.Carets;
 import dev.goldberry.widgets.form.parts.Caret;
 import dev.goldberry.widgets.form.parts.Composing;
+import dev.goldberry.widgets.form.parts.EditorClasses;
 import dev.goldberry.widgets.form.parts.Highlight;
 import dev.goldberry.widgets.form.parts.SpellingError;
 import dev.goldberry.widgets.form.parts.Underline;
@@ -242,7 +243,7 @@ record TextAreaBox(
 
     @Override
     public Set<String> classes() {
-        return attributes.classes();
+        return EditorClasses.of(attributes.classes(), readOnly);
     }
 
     @Override

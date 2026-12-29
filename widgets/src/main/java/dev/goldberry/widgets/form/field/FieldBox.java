@@ -8,11 +8,13 @@ import org.jspecify.annotations.Nullable;
 
 import dev.goldberry.css.ComputedStyle;
 import dev.goldberry.input.handler.Handles;
+import dev.goldberry.layout.FlexDirection;
 import dev.goldberry.paint.Box;
 import dev.goldberry.widget.Widget;
 import dev.goldberry.widget.attr.Attributes;
 import dev.goldberry.widget.style.Paints;
 import dev.goldberry.widget.style.Styled;
+import dev.goldberry.widgets.form.parts.FieldLine;
 
 /// The node a stylesheet calls `field`, and the one told when focus leaves.
 ///
@@ -105,10 +107,12 @@ record FieldBox(
 
     @Override
     public Box render(ComputedStyle style, List<Box> children, Context context) {
-        // Nothing but the cascade decides this node's shape. A consistent label
-        // column, or stacked labels via a class, is two flex directions and
-        // one class, which is a stylesheet's job entirely -- and making it one
-        // here would be the widget overriding what a document asked for.
-        return Box.of().style(style).children(children.toArray(Box[]::new));
+        var parts = children.toArray(Box[]::new);
+        if (style.direction() == FlexDirection.ROW
+                && parts.length == 2
+                && !parts[1].children().isEmpty()) {
+            parts[0] = FieldLine.align(parts[0], parts[1].children().getFirst(), context.font(style));
+        }
+        return Box.of().style(style).children(parts);
     }
 }

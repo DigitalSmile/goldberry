@@ -755,6 +755,7 @@ YGNodeRemoveAllChildren
 YGNodeGetChildCount
 YGNodeSetMeasureFunc
 YGNodeHasMeasureFunc
+YGNodeSetBaselineFunc
 YGNodeMarkDirty
 YGNodeIsDirty
 YGNodeGetHasNewLayout

@@ -231,7 +231,7 @@ pressable.nav-section {
   flex-direction: row;
   align-items: center;
   gap: 6px;
-  height: 32px;
+  min-height: 32px;
   margin-top: 12px;
   padding: 0 8px;
   border-radius: 6px;
@@ -327,7 +327,7 @@ text.crumb {
   padding: 2px 6px;
 }
 
-/* Previous and Next: quiet text buttons at the far end. */
+/* Notes and sections are optional. */
 pressable.page-step {
   flex-direction: row;
   align-items: center;
@@ -346,15 +346,15 @@ pressable.page-step:hover {
 
 /* --- on this page -------------------------------------------------------------- */
 
-/* One line of chips under the page head, scrolling sideways when the screen has
-   more cards than fit. A definite height and no growing: it is chrome. */
+/* Keep the section list below the page head and leave room for the content. */
 scroll.jump-bar {
   flex-grow: 0;
   flex-shrink: 0;
-  height: 40px;
+  max-height: 144px;
 }
 
 row.jump-row {
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
   padding: 0 32px 6px 32px;
@@ -375,7 +375,7 @@ pressable.jump-chip {
   flex-direction: row;
   align-items: center;
   flex-shrink: 0;
-  height: 28px;
+  min-height: 28px;
   padding: 0 12px;
   border-radius: 14px;
   color: var(--gb-text-muted);

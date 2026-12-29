@@ -115,8 +115,8 @@ record TableHead(
         }
 
         @Override
-        public String id() {
-            return column.key();
+        public @Nullable String id() {
+            return column.headerId();
         }
 
         @Override

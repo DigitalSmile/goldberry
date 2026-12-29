@@ -1,0 +1,11 @@
+column class="journey-access" {
+  text class="card-title" "Access"
+  form class="horizontal" {
+    field label="Notebook" {
+      text-input id="journey-book" value="The Red Book" read-only=#true
+    }
+    field label="Sharing" {
+      text-input id="journey-share" value="Unavailable offline" disabled=#true
+    }
+  }
+}

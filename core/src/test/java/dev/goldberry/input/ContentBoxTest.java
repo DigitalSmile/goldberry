@@ -193,20 +193,17 @@ class ContentBoxTest {
         }
 
         @Test
-        @DisplayName("a percentage padding resolves per axis, exactly as the painter's does")
+        @DisplayName("percentage padding uses the containing width for both pointer axes")
         void percentagePadding() {
             show(Box.of().size(Length.points(100), Length.points(60)).padding(Insets.all(Length.percent(10))));
 
             router.pointerMoved(30, 30);
 
-            // **Each axis against its own dimension**: 10% of the 100 wide on the
-            // left, 10% of the 60 tall on the top. CSS resolves all four against
-            // the containing block's *width*, so this diverges — but it is
-            // `BoxPainter.paintCanvas`'s own arithmetic, reached through the same
-            // `Length.resolve`, and what matters here is that input and paint
-            // agree. They cannot drift, because there is one implementation.
-            assertEquals(20, widget.last.content().x(), 0.01);
-            assertEquals(24, widget.last.content().y(), 0.01);
+            // 10% of the 200px window reserves 20px on each edge of the 100×60 box.
+            assertEquals(10, widget.last.content().x(), 0.01);
+            assertEquals(10, widget.last.content().y(), 0.01);
+            assertEquals(60, widget.last.content().width(), 0.01);
+            assertEquals(20, widget.last.content().height(), 0.01);
         }
 
         @Test

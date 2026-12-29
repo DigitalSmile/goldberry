@@ -22,6 +22,7 @@ import dev.goldberry.input.handler.Handles;
 import dev.goldberry.kdl.KdlParser;
 import dev.goldberry.layout.Align;
 import dev.goldberry.layout.Length;
+import dev.goldberry.text.flow.TextAlign;
 import dev.goldberry.widget.ElementTree;
 import dev.goldberry.widget.Widget;
 import dev.goldberry.widget.attr.Attributes;
@@ -97,14 +98,10 @@ class BadgeTest {
         assertEquals(Length.points(20), style.height());
         assertEquals(Length.points(4), style.padding().left());
         assertEquals(Length.points(4), style.padding().right());
-        assertEquals(
-                Length.points(0),
-                style.padding().top(),
-                "no vertical padding: the height is pinned and centring does the rest");
-        assertEquals(
-                Corners.all(10),
-                style.decoration().corners(),
-                "a fully rounded corner on a 20px box, spelled the way toggle-track spells it");
+        assertEquals(Length.points(2), style.padding().top());
+        assertEquals(TextAlign.CENTER, style.textFlow().textAlign());
+        assertEquals(Corners.all(10), style.decoration().corners().fittedTo(20, 20));
+        assertEquals(12, style.decoration().corners().fittedTo(32, 24).topLeft(), 1e-9);
         assertEquals(13, style.typography().size(), 1e-9, "the `caption` type size");
         assertEquals(Align.CENTER, style.alignItems());
     }

@@ -141,7 +141,7 @@ public final class WidgetRenderer {
                 Objects.requireNonNull(lengths, "lengths"),
                 () -> FontMeasures.of(fonts).face(Typography.INITIAL.family(), Typography.INITIAL.weight()));
         this.lengthsBelowRoot = this.lengths;
-        this.paintContext = context(style -> fonts.of(style.typography().scaled(textScale)));
+        this.paintContext = context(style -> fonts.forLine(style.typography().scaled(textScale)));
         // The faces the sheets ship, added before anything is shaped with them.
         for (var sheet : stylesheets) {
             for (var face : sheet.fontFaces()) {

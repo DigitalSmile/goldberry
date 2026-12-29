@@ -16,20 +16,25 @@ import dev.goldberry.widgets.text.Text;
 /// The slim row above a screen: Back and Forward, and where the screen is.
 ///
 /// ```text
-/// ←  →   Home › Controls › Buttons                 Previous · Next
+/// ←  →   Home › Controls › Buttons              Show notes · Sections
 /// ```
 ///
-/// The trail's first step goes Home; the section is a label, because a section
-/// is a heading in the sidebar rather than a page. Previous and Next walk the
-/// sidebar's order, as `Ctrl+PgUp` and `Ctrl+PgDn` do.
+/// The trail starts at Home. `Ctrl+PgUp` and `Ctrl+PgDn` still walk the
+/// sidebar's order. The buttons reveal the examples' notes and links or
+/// the list of sections on a longer page.
 ///
 /// Read more: [Navigation](https://goldberry.dev/docs/components/navigation.html#breadcrumbs).
 ///
 /// @param screen   the screen showing
 /// @param back     whether Back would go anywhere
 /// @param forward  whether Forward would go anywhere
+/// @param cards    how many examples are on this screen
+/// @param notes    whether example notes are showing
+/// @param sections whether the jump bar is open on longer screens
 /// @param actions  what the row's buttons ask for
-public record PageHead(String screen, boolean back, boolean forward, Moves actions) implements Widget.Stateless {
+public record PageHead(
+        String screen, boolean back, boolean forward, int cards, boolean notes, boolean sections, Moves actions)
+        implements Widget.Stateless {
 
     /// The row's id.
     public static final String ID = "page-head";
@@ -38,10 +43,10 @@ public record PageHead(String screen, boolean back, boolean forward, Moves actio
     ///
     /// @param back     the screen before
     /// @param forward  the screen Back left
-    /// @param previous the screen above in the sidebar
-    /// @param next     the screen below in the sidebar
+    /// @param notes    toggle the examples' notes
+    /// @param sections toggle the jump bar
     /// @param home     Home
-    public record Moves(Runnable back, Runnable forward, Runnable previous, Runnable next, Runnable home) {}
+    public record Moves(Runnable back, Runnable forward, Runnable notes, Runnable sections, Runnable home) {}
 
     @Override
     public Widget build(BuildContext context) {
@@ -52,9 +57,11 @@ public record PageHead(String screen, boolean back, boolean forward, Moves actio
                 .disabled(!forward));
         children.addAll(trail());
         children.add(new Spacer());
-        if (Gallery.has(screen)) {
-            children.add(step("previous-screen", "Previous", "Previous screen (Ctrl+PgUp)", actions.previous()));
-            children.add(step("next-screen", "Next", "Next screen (Ctrl+PgDn)", actions.next()));
+        if (cards > 0) {
+            children.add(step("page-notes", notes ? "Hide notes" : "Show notes", actions.notes()));
+        }
+        if (cards >= JumpBar.FEWEST) {
+            children.add(step("page-sections", sections ? "Hide sections" : "Sections", actions.sections()));
         }
         return new Row(children, Attributes.NONE.id(ID));
     }
@@ -77,12 +84,12 @@ public record PageHead(String screen, boolean back, boolean forward, Moves actio
                 new Text(tab.title(), Attributes.NONE.classes("crumb", "current")));
     }
 
-    private static Widget step(String id, String label, String name, Runnable onPress) {
+    private static Widget step(String id, String label, Runnable onPress) {
         return new Pressable(
-                name,
+                label,
                 onPress,
                 false,
                 List.of(new Text(label)),
-                Attributes.NONE.id(id).classes("page-step").tooltip(name));
+                Attributes.NONE.id(id).classes("page-step"));
     }
 }

@@ -40,6 +40,7 @@ public final class ShowcaseStyles {
             "windows",
             "diagnostics",
             "application",
+            "journey",
             "lookalike",
             "shell",
             "search",

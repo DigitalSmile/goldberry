@@ -80,7 +80,7 @@ import dev.goldberry.widgets.markup.Wiring;
 ///                  reads
 /// @param onDismiss what the user asked to take away, or null for a chip with no
 ///                  × at all
-/// @param disabled  drawn and hit-tested as always, but neither pressable nor
+/// @param disabled  dimmed and neither pressable nor
 ///                  dismissable — [dev.goldberry.widgets.controls.button.Button]'s
 ///                  rule and its reason
 /// @param attributes `id` and `class`, exactly as on every other widget

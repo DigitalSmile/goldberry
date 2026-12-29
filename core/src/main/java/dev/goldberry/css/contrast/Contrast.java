@@ -22,15 +22,10 @@ package dev.goldberry.css.contrast;
 /// Read more: [The design system](https://goldberry.dev/docs/guide/design-system.html#colour).
 public final class Contrast {
 
-    /// The floor for text below 20px, which is all the text in the catalog:
-    /// `caption` is 11px and `body` is 13.
+    /// Normal text. The stock theme checks every text rank against this floor.
     public static final double TEXT_FLOOR = 4.5;
 
-    /// The floor for anything that is **not** text — a glyph, a border, an
-    /// indicator. Lower because a shape is not read letter by letter, and it is
-    /// still a floor: a warning triangle nobody can see defeats the rule that
-    /// forbids colour as the only carrier of meaning, since that rule assumes the
-    /// thing carrying it is visible.
+    /// Marks and boundaries needed to identify a control or its state.
     public static final double NON_TEXT_FLOOR = 3.0;
 
     private Contrast() {}

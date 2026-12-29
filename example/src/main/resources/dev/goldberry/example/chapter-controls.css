@@ -14,8 +14,13 @@
   flex-shrink: 0;
 }
 
+/* Keep the floating button above the window's status bar. */
+button#float-button {
+  margin-bottom: 32px;
+}
+
 /* The count of leagues: the one number on the Buttons screen. */
-#leagues {
+text#leagues {
   color: var(--gb-text);
   font-size: var(--gb-font-title);
   line-height: var(--gb-line-title);

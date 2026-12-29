@@ -26,6 +26,7 @@ import dev.goldberry.widget.ElementTree;
 import dev.goldberry.widgets.TestHost;
 import dev.goldberry.widgets.Widgets;
 import dev.goldberry.widgets.controls.button.Button;
+import dev.goldberry.widgets.overlay.dialog.DialogAction.Emphasis;
 import dev.goldberry.widgets.overlay.dialog.DialogAction.Role;
 import dev.goldberry.widgets.panel.Described;
 import dev.goldberry.widgets.text.Text;
@@ -186,6 +187,40 @@ class DialogTest {
     @Nested
     @DisplayName("the two keys")
     class Keys {
+
+        @Test
+        void defaultIsIndependentOfRoleAndEmphasis() {
+            var save = new DialogAction("Save", Role.AFFIRMATIVE, Emphasis.QUIET, false, () -> pressed.add("save"));
+            var later = new DialogAction("Later", Role.NEUTRAL, Emphasis.SECONDARY, true, () -> pressed.add("later"));
+            var tree = open(save, later, action("Discard", Role.DESTRUCTIVE));
+            var buttons = Described.of(tree, Button.class);
+            assertTrue(buttons.getFirst().classes().isEmpty());
+            assertTrue(buttons.get(1).classes().containsAll(List.of("danger", "outlined")));
+            assertTrue(buttons.getLast().classes().contains("ghost"));
+            Described.first(tree, DialogPanel.class).onKey(press(Key.ENTER));
+            host.tick();
+            assertEquals(List.of("later"), pressed);
+            assertThrows(IllegalArgumentException.class, () -> open(later, action("OK", Role.AFFIRMATIVE)));
+        }
+
+        @Test
+        void markupCanDisableEnterAndKeepDestructiveEmphasis() {
+            var widget = Widgets.inflater(ActionRegistry.strict())
+                    .inflate(KdlParser.parse("""
+                    dialog {
+                        action role="affirmative" default=#false "Apply"
+                        action role="destructive" emphasis="primary" "Delete"
+                    }
+                    """).getFirst());
+            var dialog = assertInstanceOf(Dialog.class, widget);
+            assertTrue(dialog.actions().stream().noneMatch(DialogAction::defaultAction));
+            assertEquals(Emphasis.PRIMARY, dialog.actions().getLast().emphasis());
+            assertThrows(
+                    IllegalArgumentException.class,
+                    () -> Widgets.inflater(ActionRegistry.strict())
+                            .inflate(KdlParser.parse("action default=\"oops\" \"Save\"")
+                                    .getFirst()));
+        }
 
         @Test
         @DisplayName("Escape presses the dismissive button and Enter the affirmative")

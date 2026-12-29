@@ -11,13 +11,16 @@ import dev.goldberry.css.Border;
 import dev.goldberry.css.image.StyleImages;
 import dev.goldberry.css.value.Affine;
 import dev.goldberry.image.scalable.ScalableRasters;
+import dev.goldberry.layout.Align;
 import dev.goldberry.layout.Insets;
 import dev.goldberry.layout.Length;
+import dev.goldberry.layout.Position;
 import dev.goldberry.natives.yoga.YogaConfig;
 import dev.goldberry.natives.yoga.YogaNode;
 import dev.goldberry.natives.yoga.style.Edge;
 import dev.goldberry.natives.yoga.style.Gutter;
 import dev.goldberry.paint.Box;
+import dev.goldberry.paint.BoxEdges;
 import dev.goldberry.paint.BoxPainter;
 import dev.goldberry.paint.Frame;
 import dev.goldberry.paint.Layer;
@@ -27,6 +30,7 @@ import dev.goldberry.render.DamageRect;
 import dev.goldberry.render.model.DisplayScale;
 import dev.goldberry.render.model.LogicalRect;
 import dev.goldberry.render.model.PhysicalSize;
+import dev.goldberry.text.Paragraph;
 import dev.goldberry.text.flow.TextFlow;
 
 /// One visual node, kept between frames — a node of the retained render tree,
@@ -77,6 +81,13 @@ public final class RenderObject implements AutoCloseable {
     /// The comparison target for every guard below. Null until the first
     /// [#apply], which is what makes the first frame set everything.
     private @Nullable Box applied;
+
+    /// Only percentage padding needs a second box. Keep the declaration for the next diff.
+    private @Nullable Box resolved;
+    private boolean containsPercentagePadding;
+
+    /// A baseline row may ask for the first text leaf inside an otherwise ordinary wrapper.
+    private boolean baseline;
 
     /// What this subtree draws, in this node's own coordinates — see [#ink()].
     ///
@@ -154,7 +165,61 @@ public final class RenderObject implements AutoCloseable {
     /// [#box()] for a walk over a tree that has been laid out, where every
     /// object has had [#update] apply a box to it.
     Box appliedBox() {
-        return Objects.requireNonNull(applied, "a render object is walked only after update() has applied a box");
+        return resolved != null
+                ? resolved
+                : Objects.requireNonNull(applied, "a render object is walked only after update() has applied a box");
+    }
+
+    private Box resolvePadding(Box box) {
+        var padding = box.padding();
+        if (padding.top() instanceof Length.Percent
+                || padding.right() instanceof Length.Percent
+                || padding.bottom() instanceof Length.Percent
+                || padding.left() instanceof Length.Percent) {
+            return box.padding(new Insets(
+                    Length.points(node.layoutPadding(Edge.TOP)),
+                    Length.points(node.layoutPadding(Edge.RIGHT)),
+                    Length.points(node.layoutPadding(Edge.BOTTOM)),
+                    Length.points(node.layoutPadding(Edge.LEFT))));
+        }
+        return box;
+    }
+
+    /// Yoga caches a fixed-size node by its own constraints, excluding the
+    /// containing width used to resolve percentage padding.
+    void refreshPadding() {
+        if (!containsPercentagePadding) {
+            return;
+        }
+        if (resolved != null && applied != null && !node.isDirty()) {
+            if (leaf) {
+                node.markDirty();
+            } else {
+                // Yoga only allows manual invalidation on measured leaves.
+                var padding = applied.padding();
+                if (padding.top() instanceof Length.Percent) {
+                    refresh(Edge.TOP, padding.top(), resolved.padding().top());
+                } else if (padding.right() instanceof Length.Percent) {
+                    refresh(Edge.RIGHT, padding.right(), resolved.padding().right());
+                } else if (padding.bottom() instanceof Length.Percent) {
+                    refresh(Edge.BOTTOM, padding.bottom(), resolved.padding().bottom());
+                } else if (padding.left() instanceof Length.Percent) {
+                    refresh(Edge.LEFT, padding.left(), resolved.padding().left());
+                }
+            }
+        }
+        for (var child : children) {
+            child.refreshPadding();
+        }
+    }
+
+    private void refresh(Edge edge, Length declaration, Length previous) {
+        node.setPadding(edge, Yoga.length(previous));
+        node.setPadding(edge, Yoga.length(declaration));
+    }
+
+    boolean containsPercentagePadding() {
+        return containsPercentagePadding;
     }
 
     /// Whether this object can take `box` without being rebuilt.
@@ -230,6 +295,16 @@ public final class RenderObject implements AutoCloseable {
         var before = placed;
         placed = Yoga.rect(node.layout());
         var layout = placed;
+        if (applied != null) {
+            var current = resolvePadding(applied);
+            // A fixed-size leaf can keep its rectangle while its containing block changes width.
+            if (current != applied && (resolved == null || !resolved.padding().equals(current.padding()))) {
+                selfChanged = true;
+                contentChanged = true;
+                changed = true;
+            }
+            resolved = current == applied ? null : current;
+        }
         // **Nothing in this subtree can have moved**, so the ink measured for it
         // last frame is still the ink, and the `placed` rectangles under it are
         // still where Yoga put them -- they are relative to *this* node, and this
@@ -260,9 +335,11 @@ public final class RenderObject implements AutoCloseable {
                 clipHoldsGpu = false;
             }
         }
-        var union = applied == null ? Ink.NONE : BoxInk.of(applied, layout.width(), layout.height());
+        var union = applied == null ? Ink.NONE : BoxInk.of(appliedBox(), layout.width(), layout.height());
+        containsPercentagePadding = resolved != null;
         for (var child : children) {
             union = union.union(child.settle());
+            containsPercentagePadding |= child.containsPercentagePadding;
         }
         if (applied != null) {
             // A `filter` blurs or shadows the whole subtree, so it reaches past
@@ -289,7 +366,7 @@ public final class RenderObject implements AutoCloseable {
             return shifted;
         }
         return shifted.mappedBy(RenderTree.compose(
-                Affine.IDENTITY, applied, layout.left(), layout.top(), layout.width(), layout.height(), flip));
+                Affine.IDENTITY, appliedBox(), layout.left(), layout.top(), layout.width(), layout.height(), flip));
     }
 
     /// The move layout animation draws this box with, in its own coordinates:
@@ -328,7 +405,7 @@ public final class RenderObject implements AutoCloseable {
     /// every frame and Yoga's layout cache would never hit once — which is the
     /// same amount of work as throwing the tree away, with the memory management
     /// of keeping it.
-    void apply(Box box, Insets inset) {
+    private void apply(Box box, Insets inset, boolean needsBaseline) {
         var previous = applied;
         applied = box;
 
@@ -466,7 +543,8 @@ public final class RenderObject implements AutoCloseable {
             node.setPosition(Edge.LEFT, Yoga.length(inset.left()));
         }
 
-        applyMeasure(box);
+        applyMeasure(box, needsBaseline);
+        baseline = needsBaseline;
     }
 
     /// Attaches, keeps or replaces the measure function.
@@ -475,18 +553,18 @@ public final class RenderObject implements AutoCloseable {
     /// same instance as last frame's measures the same way, so the callback
     /// already bound is correct and rebinding it would cost an `Arena` and a
     /// native stub to arrive at the same behaviour.
-    private void applyMeasure(Box box) {
+    private void applyMeasure(Box box, boolean needsBaseline) {
         var text = box.text();
         if (text == null) {
-            if (measured != null) {
-                node.setMeasureFunction(null);
+            if (measured != null || needsBaseline != baseline) {
+                node.setMeasureFunction(null, needsBaseline ? this::firstBaseline : null);
                 measured = null;
             }
             return;
         }
         var paragraph = text.paragraph();
         var flow = text.flow();
-        if (measured == paragraph && flow.equals(measuredFlow)) {
+        if (measured == paragraph && flow.equals(measuredFlow) && baseline == needsBaseline) {
             return;
         }
         // A different paragraph: different text, a different font, or the cache
@@ -494,7 +572,8 @@ public final class RenderObject implements AutoCloseable {
         // rule** -- `white-space` is what decides whether the callback takes the
         // width Yoga offers or reports its own, so a restyle that changes it has
         // to rebind even though the text did not change.
-        node.setMeasureFunction(Yoga.measure(paragraph.measureFunction(flow)));
+        node.setMeasureFunction(
+                Yoga.measure(paragraph.measureFunction(flow)), needsBaseline ? this::firstBaseline : null);
         // And then say so, because **Yoga does not dirty a node when its measure
         // function is replaced**. It dirties on a style change, and the text is
         // not a style — from Yoga's point of view nothing about this node
@@ -509,6 +588,52 @@ public final class RenderObject implements AutoCloseable {
         node.markDirty();
         measured = paragraph;
         measuredFlow = flow;
+    }
+
+    /// Yoga supplies the border box. The first line starts inside the same edges the painter uses.
+    private double firstBaseline(double width, double height) {
+        var position = textBaseline(width, height);
+        return Double.isFinite(position) ? position : height;
+    }
+
+    private double textBaseline(double width, double height) {
+        var box = resolvePadding(Objects.requireNonNull(applied));
+        var text = box.text();
+        if (text == null) {
+            RenderObject absolute = null;
+            for (var child : children) {
+                if (Objects.requireNonNull(child.applied).position() == Position.ABSOLUTE) {
+                    if (absolute == null && child.leaf && box.alignItems() == Align.CENTER) {
+                        absolute = child;
+                    }
+                } else if (child.leaf || !child.children.isEmpty()) {
+                    var first = child.baselineInParent(box, height);
+                    if (Double.isFinite(first)) {
+                        return first;
+                    }
+                }
+            }
+            // Single-line editors position the value alongside the caret and selection.
+            return absolute == null ? Double.NaN : absolute.baselineInParent(box, height);
+        }
+        var edges = BoxEdges.content(box, width, height);
+        var available = text.flow().wraps() && Double.isFinite(width)
+                ? Math.max(0, width - edges.horizontal())
+                : Paragraph.UNCONSTRAINED;
+        var paragraph = text.paragraph();
+        var first = paragraph.layout(available, text.flow()).lines().getFirst();
+        return edges.top() + paragraph.ascentOf(first);
+    }
+
+    private double baselineInParent(Box parent, double height) {
+        var layout = node.layout();
+        double top = layout.top();
+        // During measurement Yoga may ask before it has placed the child.
+        if (!Float.isFinite(layout.height()) && parent.alignItems() == Align.CENTER && leaf) {
+            var text = Objects.requireNonNull(Objects.requireNonNull(applied).text());
+            top = (height - text.paragraph().font().lineHeight()) / 2;
+        }
+        return top + textBaseline(layout.width(), layout.height());
     }
 
     /// Replaces this object's children with `next`, reusing what it can.
@@ -545,7 +670,8 @@ public final class RenderObject implements AutoCloseable {
         return sorted;
     }
 
-    boolean reconcileChildren(List<Box> next, Box parent, YogaConfig config, ShrinkToFit shrink, LayoutMotion motion) {
+    private boolean reconcileChildren(
+            List<Box> next, Box parent, YogaConfig config, ShrinkToFit shrink, LayoutMotion motion) {
         var changed = false;
 
         for (var i = 0; i < next.size(); i++) {
@@ -795,7 +921,7 @@ public final class RenderObject implements AutoCloseable {
 
     /// This object brought up to date with `box`, children and all.
     ///
-    /// @param parent the box this one is a child of, or null for the root: its
+    /// @param parent the parent, or null for the root. Its
     ///               padding box is this box's containing block ([ContainingBlock])
     ///               and its direction decides [ShrinkToFit]
     /// @param shrink told of every box [ShrinkToFit] applies to that this pass
@@ -853,7 +979,9 @@ public final class RenderObject implements AutoCloseable {
         if (box.transform().viewTransition() != null) {
             motion.named();
         }
-        apply(box, inset);
+        var needsBaseline = box.alignSelf() == Align.BASELINE
+                || (parent != null && parent.alignItems() == Align.BASELINE && box.alignSelf() == Align.AUTO);
+        apply(box, inset, needsBaseline);
         if (!box.children().isEmpty() || !children.isEmpty()) {
             // This box's own padding box is the containing block for every
             // absolutely positioned child of it.

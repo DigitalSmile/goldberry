@@ -39,18 +39,8 @@
      lightens, because nord10 on nord0 does not carry enough contrast. */
   --gb-bg: var(--nord0);
   --gb-surface: var(--nord1);
-  /* **A step, not a direction.** Lighter than `--gb-surface` here and *darker*
-     than it on the light theme, which is why three widgets that read this
-     meaning "raised" were each wrong on one theme only. Say
-     `--gb-surface-raised` or `--gb-surface-sunken` when the direction is the
-     point; this is for a second plate that is merely *distinct* from the one
-     under it.
-
-     It stays because five things want exactly that and none of them wants a
-     direction: a default `badge`, a `scrollbar` on hover, a `group-box-title`
-     band, a `skeleton-bar` and a collapsed `split-divider`.
-     `ThemeTest` asserts the two directions it takes, so the trap is a fact
-     rather than a comment. */
+  /* The second surface steps in opposite directions in the two themes.
+     Raised, sunken and control fills each have their own roles. */
   --gb-surface-2: var(--nord2);
   --gb-text: var(--nord6);
   --gb-text-muted: var(--nord4);
@@ -60,17 +50,7 @@
   --gb-scrim: rgba(0, 0, 0, 0.55);
   --gb-border: var(--nord3);
 
-  /* The edge of something raised — `card`, and whatever else says "above the
-     page". Not a palette entry but an **alpha over whatever is
-     underneath**, which is the only way to say "lighter than its own surface"
-     in a subset with no colour functions, and which therefore stays right on a
-     card sitting on a page, on a panel, or on another card.
-
-     A **light** rim on a dark theme: a raised thing catches the light.
-
-     It exists because `--gb-surface-2` alone is eight levels away from
-     `--gb-surface` on this ramp, and eight levels is not an elevation anybody
-     can see. */
+  /* The stronger rim separates floating surfaces from their backdrop. */
   --gb-border-strong: rgba(255, 255, 255, 0.20);
 
   /* The design system's elevation, as three whole `box-shadow` values.
@@ -91,7 +71,7 @@
      theme's.
 
      Three, where the elevation ladder names two shadowed levels: `-1` is its "raised"
-     (menus, cards, popovers), `-2` its "overlay" (dialogs, over the veil), and
+     (interactive lift, popovers), `-2` its "overlay" (dialogs, over the veil), and
      `-3` is above both — a thing the pointer is dragging, which has left the
      surface entirely and wants to look like it. */
   --gb-elevation-1: 0 2px 8px rgba(0, 0, 0, 0.44);
@@ -270,9 +250,18 @@
      because only a theme knows what a hover looks like on its own background.
      An application overriding a component token restyles every button without
      touching a rule. */
-  --gb-button-bg: var(--nord2);
-  --gb-button-bg-hover: var(--nord3);
-  --gb-button-bg-active: var(--nord1);
+  /* Filled controls stay distinct even on the raised surface. */
+  --gb-control-bg: #535f75;
+  --gb-control-bg-hover: #5a667c;
+  --gb-control-bg-active: #48556d;
+  --gb-field-border: #99a3b6;
+  --gb-accent-text: #a3d0dd;
+  --gb-ink-hover: #00000020;
+  --gb-ink-active: #00000038;
+
+  --gb-button-bg: var(--gb-control-bg);
+  --gb-button-bg-hover: var(--gb-control-bg-hover);
+  --gb-button-bg-active: var(--gb-control-bg-active);
   --gb-button-text: var(--nord6);
 
   /* Unchanged, and it is the one filled variant on this theme that never had a
@@ -296,35 +285,9 @@
   --gb-button-danger-bg-active: #83353c;
   --gb-button-danger-text: var(--nord6);
 
-  /* `button.link` — a button that reads as a link. Its fill is
-     transparent and its hover is the overlay wash, like `button.ghost`, so the
-     only colour it needs is its text.
+  --gb-button-link-text: var(--gb-accent-text);
 
-     **Not `--gb-accent`, and the measurement is the reason.** The accent is
-     #88c0d0 and it clears the 4.5:1 text floor on `--gb-bg` (6.24) and `--gb-surface`
-     (5.03) and **fails on `--gb-surface-2` at 4.31** — which is the surface a
-     card inside a card paints, and exactly where a link in a caption would sit.
-     One step lighter clears all three: 7.51, 6.05 and 5.19. It is an invented
-     value rather than a Nord one, on `--gb-checkbox-border`'s terms — the ramp
-     is what the rule asks for, and the palette does not happen to have a rung
-     there. */
-  --gb-button-link-text: #a3d0dd;
-
-  /* The glyph's own surface, and it takes **the button's ramp** -- nord2 at
-     rest, nord3 hovered, nord1 pressed -- rather than a ramp of its own.
-
-     It was nord1, which is `--gb-surface`: the exact colour of the panel a
-     control normally sits on, so an unchecked glyph was invisible in the one
-     place it is most often put. "One step up from the window" was measured
-     against `--gb-bg` and forgot that almost nothing sits directly on the
-     window. Starting a step higher gives it somewhere to go in both directions
-     and reuses the ramp the states rule's "one surface step" is already defined by, instead
-     of inventing a second one that has to be kept in step by hand.
-
-     Checked fills with the accent, and the mark is drawn in the darkest thing
-     the palette has -- nord8 is a light frost blue, so a white tick on it would
-     not carry the 4.5:1 text floor. A press darkens it to nord9, the next step down the
-     frost ramp. */
+  /* Unchecked controls rely on their edge. A checked mark uses dark ink on frost. */
   --gb-checkbox-bg: var(--nord2);
   /* The edge that makes an unchecked box findable, and the first token in this
      file that exists **because a measurement said so**.
@@ -385,37 +348,12 @@
   --gb-radio-dot: transparent;
   --gb-radio-dot-checked: var(--nord0);
 
-  /* The switch (its metrics row: track 36x20, thumb 16, travel 16). The pill takes the
-     button's ramp for the reason the checkbox gives -- an unchecked control whose
-     rest colour is `--gb-surface` is invisible on the panel it normally sits on
-     -- and the on state takes the accent ramp `button.primary` and the checkbox
-     already share.
-
-     **The on pill is nord10 and not the accent**, which is the one place a
-     control here departs from the shared accent ramp, and it is the switch's
-     geometry that forces it. A checkbox's tick is drawn *inside* its fill and
-     surrounded by it on every side; a thumb is a 16px disc with **2px of pill**
-     between it and the window, and 2px of an antialiased edge is not enough
-     separation for two similar tones. On nord8 -- a light frost blue -- the
-     thumb has to be dark to be seen, every dark in this palette is near
-     `--gb-bg`, and the result read as a hole punched through the switch rather
-     than a disc sitting in it. nord10 is the same frost family, is what the
-     light theme already uses for its primary, and is dark enough that the thumb
-     can be the *same* near-white in both states.
-
-     So both thumb tokens hold nord6 here. Two tokens because a theme may need
-     two -- nord-light does -- not because this one does; identical values are
-     the Nord answer, not the mechanism, exactly as the radio's block says of the
-     checkbox's. Found by looking at the golden image, which is the only thing
-     that could have. */
-  --gb-toggle-track-bg: var(--nord2);
-  --gb-toggle-track-bg-hover: var(--nord3);
-  --gb-toggle-track-bg-active: var(--nord1);
+  /* The thumb stays legible on every step of the track. */
+  --gb-toggle-track-bg: var(--gb-control-bg);
+  --gb-toggle-track-bg-hover: var(--gb-control-bg-hover);
+  --gb-toggle-track-bg-active: var(--gb-control-bg-active);
   --gb-toggle-track-bg-checked: var(--nord10);
-  /* Hover lightens, as everything on this theme does: nord9 is literally the
-     next step up the frost ramp. The press darkens nord10 by the same amount the
-     primary button's does. */
-  --gb-toggle-track-bg-checked-hover: var(--nord9);
+  --gb-toggle-track-bg-checked-hover: #688bb4;
   --gb-toggle-track-bg-checked-active: #52719a;
   --gb-toggle-thumb-bg: var(--nord6);
   --gb-toggle-thumb-bg-checked: var(--nord6);
@@ -494,18 +432,8 @@
      stroke rather than 4.5:1 of text, and this clears it on the whole ramp. */
   --gb-knob-pointer: var(--gb-text);
 
-  /* Segmented. The bar is a plate, one
-     step up from the window and one up from a panel, so the control reads as a
-     control on `--gb-bg` and on `--gb-surface` alike -- the same `--nord2` every
-     other well in this file takes, for the same reason.
-
-     The selected segment is the accent **fill** rather than `--gb-accent`,
-     because it carries text: `--nord6` on `--nord8` is 1.9:1 and `--nord0` on it
-     is 12.6:1, so the pairing follows the fill and not the theme.
-     There is no hover or press ramp for it: what a pointer does to a segment is
-     a wash from `--gb-overlay-*`, because an opaque fill would paint over the
-     pill that travelled there. */
-  --gb-segmented-bg: var(--nord2);
+  /* The selected segment carries text. Its fill and ink move together. */
+  --gb-segmented-bg: var(--gb-control-bg);
   --gb-segmented-text: var(--gb-text);
   --gb-segmented-selected-bg: var(--gb-accent-fill);
   --gb-segmented-selected-text: var(--nord0);
@@ -527,7 +455,7 @@
      value is that palette entry taken down in lightness until it clears the
      floor, and it is written beside the entry it came from so the derivation
      stays visible -- the same convention `--gb-button-primary-bg-hover` uses. */
-  --gb-badge-bg: var(--gb-surface-2);
+  --gb-badge-bg: var(--gb-control-bg);
   --gb-badge-text: var(--gb-text);
 
   --gb-badge-accent-bg: var(--gb-accent-fill);

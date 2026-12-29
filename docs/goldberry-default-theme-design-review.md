@@ -5,6 +5,26 @@
 **Executed/source baseline:** [a823be98c4e33a923db04ed56c55e77e7c494f88][revision]\
 **Current master checked:** [8286043f0d2b9855d4676ccbc47d5a1abbafcf87][current-revision]. The six intervening commits do not change the reviewed theme, widget, renderer, typography or relevant Showcase files. The native experiments use matching baseline binaries, not a claimed rebuild of the latest commit.
 
+## Implementation
+
+The review below records the original baseline. The 29 December implementation
+keeps Nord and the bundled typefaces. [ADR-0866](snapshot/adr/0866-stock-controls-preserve-independent-state-cues.md)
+records the decisions, [the guide](snapshot/guide/default-theme.md) shows
+the new workflows, and [verification](verification.md#default-theme-acceptance)
+records the checks and their limits.
+
+The [text alignment follow-up](verification.md#text-alignment) covers
+line spacing, the first baseline, narrow and enlarged controls, composition
+and selection in editors, and percentage padding. [ADR-0867](snapshot/adr/0867-layout-and-paint-share-the-text-line.md)
+records the shared metrics and native callback contract.
+
+| Stage | Findings | Evidence |
+|---|---|---|
+| 1. Correctness | F2–4, F7, F10–13 | Constrained labels and overrun regressions, explicit header IDs, checked and selected state tests |
+| 2. Component contracts | F1, F5–6, F14–16 | [Design system](design-system.md), field ink comparisons, routed dialog and chart tests |
+| 3. Hierarchy | F8–9 | [Journey planner](snapshot/guide/default-theme.md#journey-planner), visible cards without resting shadows, optional notes and section navigation |
+| 4. Acceptance | F10 and the combined cases | [Surface and workflow renders](verification.md#default-theme-acceptance) |
+
 ## Executive assessment
 
 **Yes, some of the unpolished appearance comes from widget implementation defects. The larger cause is that Goldberry does not yet consistently preserve its design rules when components, parent surfaces, interaction states and user settings combine.** Nord is a useful foundation; replacing the palette or fonts would leave the most consequential defects in place.

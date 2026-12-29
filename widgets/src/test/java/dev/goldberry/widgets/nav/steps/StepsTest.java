@@ -15,6 +15,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
+import dev.goldberry.RendererRequirement;
 import dev.goldberry.bind.Property;
 import dev.goldberry.bind.registry.ActionRegistry;
 import dev.goldberry.css.ComputedStyle;
@@ -30,12 +31,18 @@ import dev.goldberry.input.key.Key;
 import dev.goldberry.input.key.Modifiers;
 import dev.goldberry.kdl.KdlParser;
 import dev.goldberry.kdl.KdlSyntaxException;
+import dev.goldberry.layout.Align;
+import dev.goldberry.paint.tree.RenderTree;
+import dev.goldberry.render.model.DisplayScale;
+import dev.goldberry.render.model.LogicalRect;
 import dev.goldberry.widget.Element;
 import dev.goldberry.widget.ElementTree;
 import dev.goldberry.widget.Widget;
+import dev.goldberry.widget.WidgetRenderer;
 import dev.goldberry.widget.semantics.Role;
 import dev.goldberry.widgets.Controls;
 import dev.goldberry.widgets.Widgets;
+import dev.goldberry.widgets.controls.TestFont;
 import dev.goldberry.widgets.nav.steps.parts.StepConnector;
 import dev.goldberry.widgets.nav.steps.parts.StepMarker;
 
@@ -102,6 +109,49 @@ class StepsTest {
             assertEquals(
                     List.of("step-label"),
                     body.children().stream().map(Element::type).toList());
+            var resolver = new StyleResolver(Controls.stylesheets(Theme.NORD_DARK));
+            var label = ComputedStyle.of(resolver.resolve(body.children().getFirst()), CssLength.Context.DEFAULT);
+            assertEquals(Align.CENTER, label.alignItems(), "centre the label vertically beside the disc");
+        }
+
+        @Test
+        void enlargedLabelsMarkersAndConnectorsStayCentred() {
+            RendererRequirement.enforce();
+            var renderer = new WidgetRenderer(Controls.stylesheets(Theme.NORD_DARK), TestFont.get()).textScale(1.5);
+            for (var direction : Steps.Direction.values()) {
+                var markers = new ArrayList<LogicalRect>();
+                var connectors = new ArrayList<LogicalRect>();
+                var labels = new ArrayList<LogicalRect>();
+                try (var render = RenderTree.create()) {
+                    var root = renderer.render(new ElementTree(three(1).direction(direction)));
+                    render.measure(root, new DisplayScale(1), 720, Float.NaN);
+                    render.forEachPlacedBox(placed -> {
+                        if (placed.box().owner() instanceof Element element) {
+                            switch (element.type()) {
+                                case "step-marker" -> markers.add(placed.layout());
+                                case "step-label" -> labels.add(placed.layout());
+                                case "step-connector" -> connectors.add(placed.layout());
+                            }
+                        }
+                    });
+                }
+                assertEquals(3, markers.size());
+                assertEquals(2, connectors.size());
+                for (int i = 0; i < markers.size(); i++) {
+                    var marker = markers.get(i);
+                    var label = labels.get(i);
+                    assertEquals(label.top() + label.height() / 2, marker.top() + marker.height() / 2, 0.5);
+                    assertEquals(marker.width(), marker.height());
+                }
+                var marker = markers.getFirst();
+                for (var connector : connectors) {
+                    if (direction == Steps.Direction.VERTICAL) {
+                        assertEquals(marker.left() + marker.width() / 2, connector.left() + connector.width() / 2, 0.5);
+                    } else {
+                        assertEquals(marker.top() + marker.height() / 2, connector.top() + connector.height() / 2, 0.5);
+                    }
+                }
+            }
         }
 
         @Test

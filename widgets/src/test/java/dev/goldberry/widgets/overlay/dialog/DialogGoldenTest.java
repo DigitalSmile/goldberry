@@ -80,9 +80,9 @@ class DialogGoldenTest {
                                 "Unsaved changes",
                                 List.of(
                                         new Text("Your draft has not been saved. Discarding it cannot be" + " undone."),
-                                        new DialogAction("Don't save", Role.NEUTRAL, () -> {}),
-                                        new DialogAction("Keep editing", Role.DISMISSIVE, () -> {}),
-                                        new DialogAction("Discard", Role.AFFIRMATIVE, () -> {})),
+                                        new DialogAction("Discard", Role.DESTRUCTIVE, () -> {}),
+                                        new DialogAction("Cancel", Role.DISMISSIVE, () -> {}),
+                                        new DialogAction("Save", Role.AFFIRMATIVE, () -> {})),
                                 Attributes.NONE.id("unsaved"))),
                 Attributes.NONE.id("window"));
     }

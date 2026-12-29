@@ -74,6 +74,8 @@ public final class Font implements AutoCloseable {
     private final ShapingBuffer text;
 
     private final double size;
+    private final double lineHeight;
+    private final double halfLeading;
     private final int unitsPerEm;
 
     private boolean closed;
@@ -100,7 +102,7 @@ public final class Font implements AutoCloseable {
 
     private @Nullable ShapedRun hyphen;
 
-    private Font(FontFace face, boolean ownsFace, double size) {
+    private Font(FontFace face, boolean ownsFace, double size, double requestedHeight) {
         this.face = face;
         this.ownsFace = ownsFace;
         this.size = size;
@@ -120,6 +122,9 @@ public final class Font implements AutoCloseable {
             throw e;
         }
         try {
+            var natural = painter.lineHeight();
+            this.lineHeight = requestedHeight == 0 ? natural : requestedHeight;
+            this.halfLeading = (lineHeight - natural) / 2;
             this.text = ShapingBuffer.create();
         } catch (RuntimeException | Error e) {
             painter.close();
@@ -138,9 +143,13 @@ public final class Font implements AutoCloseable {
     /// @param face the typeface, which is not closed by [#close()]
     /// @param size the em size, in logical units
     public static Font on(FontFace face, double size) {
+        return on(face, size, 0);
+    }
+
+    static Font on(FontFace face, double size, double lineHeight) {
         Objects.requireNonNull(face, "face");
         requireUsableSize(size);
-        return new Font(face, false, size);
+        return new Font(face, false, size, lineHeight);
     }
 
     /// Loads a font from the bytes of a font file, parsing a face of its own.
@@ -154,7 +163,7 @@ public final class Font implements AutoCloseable {
     public static Font of(byte[] data, double size) {
         Objects.requireNonNull(data, "data");
         requireUsableSize(size);
-        return new Font(FontFace.of("<bytes>", data), true, size);
+        return new Font(FontFace.of("<bytes>", data), true, size, 0);
     }
 
     /// One of the faces bundled in `goldberry-core`, at one size.
@@ -165,7 +174,7 @@ public final class Font implements AutoCloseable {
     public static Font bundled(BundledFont font, double size) {
         Objects.requireNonNull(font, "font");
         requireUsableSize(size);
-        return new Font(FontFace.bundled(font), true, size);
+        return new Font(FontFace.bundled(font), true, size, 0);
     }
 
     /// The typeface this font draws with, shared with every other size over it.
@@ -463,17 +472,18 @@ public final class Font implements AutoCloseable {
         return unitsPerEm;
     }
 
-    /// How far above the baseline this font reaches, as a positive number of
-    /// logical units.
+    /// Distance from the line top to its baseline. A styled line shares any
+    /// extra space (or shortage) equally above and below the glyphs.
     public double ascent() {
         requireUsable();
-        return painter.ascent();
+        return painter.ascent() + halfLeading;
     }
 
-    /// How far below the baseline it reaches, also positive.
+    /// Descent including half the leading. A tightly spaced CSS line can
+    /// end above the natural bottom of the glyphs.
     public double descent() {
         requireUsable();
-        return painter.descent();
+        return painter.descent() + halfLeading;
     }
 
     /// The height of a lower-case `x`, in logical units, or zero when the face
@@ -483,9 +493,16 @@ public final class Font implements AutoCloseable {
         return painter.xHeight();
     }
 
-    /// The distance from one baseline to the next, as the font itself specifies
-    /// it, not a `line-height` a style may impose on top.
+    /// The distance between baselines, in logical pixels. Fonts from
+    /// [Fonts#forLine] use the resolved CSS line height.
     public double lineHeight() {
+        requireUsable();
+        return lineHeight;
+    }
+
+    /// The face's line height at this size, before CSS leading. Controls can
+    /// reserve space for a large face even when the line spacing is tight.
+    public double naturalLineHeight() {
         requireUsable();
         return painter.lineHeight();
     }

@@ -1,6 +1,5 @@
 // The Diagnostics screen's cards that markup can write: three readings the
-// window already publishes, bound like any other value. The screen puts them in
-// the chapter's order among the cards built in Java.
+// window already publishes, bound like any other value.
 masonry {
 
   card id="diagnostics-startup" class="wall-card" {

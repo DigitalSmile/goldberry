@@ -203,7 +203,11 @@ class DensityTest {
     // ---------------------------------------------------------------- helpers
 
     private static Length heightOf(String type, Density density) {
-        return styleOf(type, density).height();
+        var style = styleOf(type, density);
+        return switch (type) {
+            case "checkbox", "radio", "toggle" -> style.limits().minHeight();
+            default -> style.height();
+        };
     }
 
     /// The style the cascade resolves for a bare node of `type`, against the

@@ -74,3 +74,27 @@
   ranges. Overflow now raises `ArithmeticException`. Write captures to a
   directory that supports atomic replacement. Submit a GPU command buffer
   once it holds a swapchain texture. Cancelling it raises `IllegalStateException`.
+
+- The font-book renderer now applies CSS `line-height`. Review explicit
+  heights and set a matching line height when overriding the font size.
+  The initial line height is now a ratio. Read
+  `Typography.INITIAL.resolvedLineHeight()` for the pixel value.
+  Allow rows to grow for larger labels. Percentage padding uses the
+  containing width on all edges during paint and hit testing. Review any
+  workarounds based on a child's own size. Update the desktop classifier
+  with the Java libraries for measured text baselines.
+
+- Table column keys no longer become header CSS IDs. For an intentional
+  `#name` selector, set `column.headerId("name")`. Style the body with
+  `table#people list`. The inner list no longer repeats the table ID.
+  Existing `Column` constructors work. Add the trailing `headerId`
+  component to record patterns.
+- Handle `DESTRUCTIVE` in exhaustive switches over `DialogAction.Role`.
+  Add `emphasis` and `defaultAction` after `role` in record patterns.
+  Existing constructors and omitted KDL attributes keep the role defaults.
+  Initial focus in the action bar now routes Enter to the default. Tab
+  still lets the user activate an individual button.
+- Stock action labels now ellipsize on one line. Add `class="multiline"`
+  for a wrapping action. Leave room for text fields to grow at larger
+  text scales. Review overrides for neutral fills, field borders and
+  accent text, and set `box-shadow` explicitly for permanently raised cards.

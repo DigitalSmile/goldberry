@@ -117,18 +117,18 @@ class MarkupPreviewTest {
     @Test
     @DisplayName("starts each card's editor where its card says")
     void startingDocuments() {
+        var column = assertInstanceOf(
+                Column.class,
+                assertInstanceOf(MarkupPreview.Inflated.class, preview.inflate(ApplicationChapter.INFLATE_SOURCE))
+                        .widget());
+        var syntax = assertInstanceOf(
+                Row.class,
+                assertInstanceOf(MarkupPreview.Inflated.class, preview.inflate(ApplicationChapter.SYNTAX_SOURCE))
+                        .widget());
+        var actions = assertInstanceOf(Row.class, column.children().getLast());
         assertAll(
-                () -> assertInstanceOf(
-                        Column.class,
-                        assertInstanceOf(
-                                        MarkupPreview.Inflated.class,
-                                        preview.inflate(ApplicationChapter.INFLATE_SOURCE))
-                                .widget()),
-                () -> assertInstanceOf(
-                        Row.class,
-                        assertInstanceOf(
-                                        MarkupPreview.Inflated.class, preview.inflate(ApplicationChapter.SYNTAX_SOURCE))
-                                .widget()),
+                () -> assertTrue(actions.classes().contains("toolbar")),
+                () -> assertTrue(syntax.classes().contains("toolbar")),
                 () -> assertTrue(refusal(ApplicationChapter.STRICT_SOURCE).contains("app.clik")),
                 () -> assertTrue(refusal(ApplicationChapter.PATH_SOURCE).contains("!app.light")));
     }

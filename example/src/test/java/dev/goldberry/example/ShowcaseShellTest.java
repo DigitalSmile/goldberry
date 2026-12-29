@@ -118,6 +118,7 @@ class ShowcaseShellTest {
                         "input",
                         "diagnostics",
                         "application",
+                        "journey",
                         "lookalike"),
                 Screen.GALLERY);
         assertEquals("rich-input", Screen.GALLERY.get(9), "Ctrl+0 is the tenth screen");

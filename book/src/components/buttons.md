@@ -11,12 +11,12 @@ button's box around it.
 
 A `button` is a label, an icon, or both, with one action behind it.
 
-<div class="gb-shot"><img class="gb-light" src="../images/button-light.webp" width="395" alt="Five buttons in a row: Save, New with a plus icon in the accent, Delete in red, Later greyed out, and What is this? as a link"><img class="gb-dark" src="../images/button-dark.webp" width="395" alt="Five buttons in a row: Save, New with a plus icon in the accent, Delete in red, Later greyed out, and What is this? as a link"><p>The five variants. Each is a class, not a constructor argument.</p></div>
+<div class="gb-shot"><img class="gb-light" src="../images/button-light.webp" width="427" alt="Five buttons in a row: Save, New with a plus icon in the accent, Delete in red, Later greyed out, and What is this? as a link"><img class="gb-dark" src="../images/button-dark.webp" width="427" alt="Five buttons in a row: Save, New with a plus icon in the accent, Delete in red, Later greyed out, and What is this? as a link"><p>The five variants. Each is a class, not a constructor argument.</p></div>
 
 <div class="gb-tabs">
 
 ```kdl
-row {
+row class="button-samples" {
   button press="app.save" "Save"
   button class="primary" icon="plus" press="app.create" "New"
   button class="danger" press="app.delete" "Delete"
@@ -34,7 +34,7 @@ new Row(
         new Button("Delete", actions::delete).styled("danger"),
         new Button("Later").styled("ghost").disabled(true),
         new Button("What is this?", actions::help).styled("link")
-);
+).styled("button-samples");
 ```
 
 </div>
@@ -155,7 +155,7 @@ None.
 A `chip` is a badge you can press: a filter that is on or off, a tag you can
 take off, a token in a recipient row.
 
-<div class="gb-shot"><img class="gb-light" src="../images/chip-light.webp" width="292" alt="Four chips: Unread filled because it is selected, Live outlined with a green dot, java with a tag icon and a dismiss cross, and Sealed greyed out"><img class="gb-dark" src="../images/chip-dark.webp" width="292" alt="Four chips: Unread filled because it is selected, Live outlined with a green dot, java with a tag icon and a dismiss cross, and Sealed greyed out"><p>A selected chip, an outlined one with a dot, one with an icon and a dismiss, and a disabled one.</p></div>
+<div class="gb-shot"><img class="gb-light" src="../images/chip-light.webp" width="288" alt="Four chips: Unread filled because it is selected, Live outlined with a green dot, java with a tag icon and a dismiss cross, and Sealed greyed out"><img class="gb-dark" src="../images/chip-dark.webp" width="288" alt="Four chips: Unread filled because it is selected, Live outlined with a green dot, java with a tag icon and a dismiss cross, and Sealed greyed out"><p>A selected chip, an outlined one with a dot, one with an icon and a dismiss, and a disabled one.</p></div>
 
 <div class="gb-tabs">
 

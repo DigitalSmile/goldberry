@@ -159,6 +159,9 @@
  * floor because it is still a `button` somebody wrote.
  */
 .html button.html-a {
+  white-space: normal;
+  text-overflow: clip;
+  line-clamp: none;
   height: auto;
   padding: 0;
   /* The words of the label sit on the paragraph's baseline like their neighbours

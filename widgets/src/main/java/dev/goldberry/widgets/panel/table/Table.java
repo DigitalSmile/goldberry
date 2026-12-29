@@ -25,6 +25,7 @@ import dev.goldberry.widgets.markup.Markup;
 import dev.goldberry.widgets.markup.Wiring;
 import dev.goldberry.widgets.panel.list.ListView;
 import dev.goldberry.widgets.panel.list.Selection;
+import dev.goldberry.widgets.panel.list.rows.ListBox;
 
 /// A list with columns: one row per item, a header per column, and a sort and
 /// a selection the application holds.
@@ -79,6 +80,10 @@ import dev.goldberry.widgets.panel.list.Selection;
 /// A header and the cells under it are sized by one piece of code, which is what
 /// guarantees they line up; and both lists are `columns().size()` long, so there
 /// is no way to draw four headers over five cells.
+///
+/// The table owns its CSS id. Use `table#people list` for its body and
+/// `table#people table-header` for its headers. [Column#headerId] gives a
+/// particular header its own name. Rows keep focus names such as `people-sam`.
 ///
 /// @param <T>        the row's item type
 /// @param items      the model, in the order it is drawn — already sorted
@@ -224,6 +229,7 @@ public record Table<T>(
                 Edge.TOP,
                 0,
                 Attributes.NONE));
+        var id = attributes.id();
         var rows = new ListView<>(
                 items,
                 identity,
@@ -235,10 +241,7 @@ public record Table<T>(
                 selection,
                 rowHeight,
                 false,
-                // The list keeps the table's id so a row's focus name is scoped
-                // by it, exactly as a bare list's is: two tables over the same
-                // items would otherwise answer to each other's `Home`.
-                attributes.id() == null ? Attributes.NONE : Attributes.NONE.id(attributes.id()));
+                id == null ? Attributes.NONE : Attributes.NONE.key(new ListBox.RowScope(id)));
         parts.add(rows);
         return List.copyOf(parts);
     }

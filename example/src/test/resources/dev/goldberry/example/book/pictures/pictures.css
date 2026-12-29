@@ -10,6 +10,10 @@
   padding: 16px;
 }
 
+#gb-picture .button-samples {
+  gap: 8px;
+}
+
 /* A chart takes the room it is given (showcase.css), and here it is given this. */
 #gb-picture line-chart,
 #gb-picture bar-chart,

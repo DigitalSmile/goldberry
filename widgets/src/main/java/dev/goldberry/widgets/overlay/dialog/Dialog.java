@@ -19,8 +19,9 @@ import dev.goldberry.widgets.markup.Wiring;
 /// ```kdl
 /// dialog id="unsaved" title="Unsaved changes" {
 ///     text "Your draft has not been saved."
-///     action role="dismissive" press="app.stay" "Keep editing"
-///     action role="affirmative" press="app.discard" "Discard"
+///     action role="dismissive" press="app.stay" "Cancel"
+///     action role="destructive" press="app.discard" "Discard"
+///     action role="affirmative" press="app.save" "Save"
 /// }
 /// ```
 ///
@@ -69,13 +70,10 @@ import dev.goldberry.widgets.markup.Wiring;
 ///
 /// ## Two keys, and where they are handled
 ///
-/// `Esc` presses the dismissive button and `Enter` the affirmative one. Both are
-/// handled on the **bubble** phase rather than on capture, which is a decision
-/// and not an accident: a control inside a dialog that means something by a key
-/// keeps it by consuming it, so `Enter` in a `text-area` inserts a line and
-/// `Esc` in an open `select` closes the list. A dialog that swallowed either on
-/// capture would break the control it contains, and the control is the reason
-/// the dialog is open.
+/// `Esc` presses the dismissive button and `Enter` the default action, if any.
+/// A field in the body gets first refusal. For instance, `Enter` in a `text-area`
+/// inserts a line. The action bar routes Enter to the default on initial focus.
+/// After Tab moves to an action, Enter invokes the focused button.
 ///
 /// A press on the scrim is the same event as `Esc`: both mean "the dismissive
 /// one". A dialog with no dismissive action and no × is not dismissible by
@@ -122,23 +120,19 @@ public record Dialog(
         // Blank and absent are the same: a title bar with one space in it is a
         // rule across the top of a panel and nothing above it.
         title = title == null || title.isBlank() ? null : title;
+        var defaults = 0;
         var affirmative = 0;
         var dismissive = 0;
         for (var child : children) {
             if (child instanceof DialogAction action) {
+                defaults += action.defaultAction() ? 1 : 0;
                 affirmative += action.role() == DialogAction.Role.AFFIRMATIVE ? 1 : 0;
                 dismissive += action.role() == DialogAction.Role.DISMISSIVE ? 1 : 0;
             }
         }
-        // Refused at construction, where every other document error is refused,
-        // rather than on the frame a key is pressed. Two default buttons is a
-        // dialog where `Enter` is a coin toss, and there is no answer this widget
-        // could pick that would not be a guess about what the author meant.
-        if (affirmative > 1 || dismissive > 1) {
+        if (defaults > 1 || affirmative > 1 || dismissive > 1) {
             throw new IllegalArgumentException(
-                    "a dialog has at most one affirmative and one dismissive action, and this"
-                            + " one has " + affirmative + " and " + dismissive
-                            + ". Enter and Escape each press exactly one button.");
+                    "A dialog accepts at most one affirmative action, one dismissive action and one Enter default.");
         }
         this.title = title;
         this.children = children;

@@ -7,8 +7,10 @@ import java.lang.foreign.MemorySegment;
 import java.lang.foreign.ValueLayout;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
-import java.lang.invoke.MethodType;
 import java.util.Objects;
+import java.util.function.DoubleBinaryOperator;
+
+import org.jspecify.annotations.Nullable;
 
 import dev.goldberry.natives.Upcalls;
 import dev.goldberry.natives.layout.Layouts;
@@ -64,24 +66,34 @@ public final class MeasureCallback implements AutoCloseable {
             ValueLayout.JAVA_FLOAT,
             ValueLayout.JAVA_INT));
 
-    private static final MethodHandle INVOKE = invokeHandle();
+    /// `float YGBaselineFunc(YGNodeConstRef, float width, float height)`.
+    private static final FunctionDescriptor BASELINE = Upcalls.describe(FunctionDescriptor.of(
+            ValueLayout.JAVA_FLOAT, ValueLayout.ADDRESS, ValueLayout.JAVA_FLOAT, ValueLayout.JAVA_FLOAT));
+
+    private static final MethodHandle INVOKE = invokeHandle("invoke", DESCRIPTOR);
+    private static final MethodHandle BASELINE_INVOKE = invokeHandle("baseline", BASELINE);
 
     private static final long WIDTH_OFFSET = Layouts.YG_SIZE.offsetOf("width");
     private static final long HEIGHT_OFFSET = Layouts.YG_SIZE.offsetOf("height");
 
-    private final MeasureFunction function;
+    private final @Nullable MeasureFunction function;
     private final Arena arena;
     private final MemorySegment result;
     private final MemorySegment stub;
+    private final MemorySegment baselineStub;
+    private final @Nullable DoubleBinaryOperator baseline;
 
     private Throwable failure;
 
-    private MeasureCallback(MeasureFunction function) {
+    MeasureCallback(@Nullable MeasureFunction function, @Nullable DoubleBinaryOperator baseline) {
         this.function = function;
+        this.baseline = baseline;
         this.arena = Arena.ofConfined();
         try {
-            this.result = arena.allocate(Layouts.YG_SIZE.layout());
-            this.stub = upcallStub(INVOKE.bindTo(this), arena);
+            this.result = function == null ? MemorySegment.NULL : arena.allocate(Layouts.YG_SIZE.layout());
+            this.stub = function == null ? MemorySegment.NULL : upcallStub(INVOKE.bindTo(this), DESCRIPTOR, arena);
+            this.baselineStub =
+                    baseline == null ? MemorySegment.NULL : upcallStub(BASELINE_INVOKE.bindTo(this), BASELINE, arena);
         } catch (RuntimeException | Error e) {
             arena.close();
             throw e;
@@ -92,7 +104,7 @@ public final class MeasureCallback implements AutoCloseable {
     ///
     /// The result is confined to the calling thread and must be closed.
     public static MeasureCallback of(MeasureFunction function) {
-        return new MeasureCallback(Objects.requireNonNull(function, "function"));
+        return new MeasureCallback(Objects.requireNonNull(function, "function"), null);
     }
 
     /// Rethrows whatever the measure function threw, if anything, and clears it.
@@ -145,13 +157,33 @@ public final class MeasureCallback implements AutoCloseable {
         return stub;
     }
 
+    MemorySegment baselinePointer() {
+        return baselineStub;
+    }
+
+    private float baseline(MemorySegment node, float width, float height) {
+        try {
+            var value = (float) Objects.requireNonNull(baseline).applyAsDouble(width, height);
+            if (!Float.isFinite(value)) {
+                throw new IllegalArgumentException("non-finite baseline " + value);
+            }
+            return value;
+        } catch (Throwable t) {
+            if (failure == null) {
+                failure = t;
+            }
+            return height;
+        }
+    }
+
     /// The upcall target. Called by native code, so it must not throw.
     ///
     /// The `node` pointer is ignored — a callback belongs to one node already,
     /// and passing the address on would leak a raw segment out of the module.
     private MemorySegment invoke(MemorySegment node, float width, int widthMode, float height, int heightMode) {
         try {
-            var measured = function.measure(width, MeasureMode.of(widthMode), height, MeasureMode.of(heightMode));
+            var measured = Objects.requireNonNull(function)
+                    .measure(width, MeasureMode.of(widthMode), height, MeasureMode.of(heightMode));
             result.set(ValueLayout.JAVA_FLOAT, WIDTH_OFFSET, measured.width());
             result.set(ValueLayout.JAVA_FLOAT, HEIGHT_OFFSET, measured.height());
         } catch (Throwable t) {
@@ -169,23 +201,13 @@ public final class MeasureCallback implements AutoCloseable {
     // descriptor must match YGMeasureFunc exactly -- the obligation a hand-written
     // binding accepts, and the one the measure probe's round-trip test discharges.
     @SuppressWarnings("restricted")
-    private static MemorySegment upcallStub(MethodHandle target, Arena arena) {
-        return LINKER.upcallStub(target, DESCRIPTOR, arena);
+    private static MemorySegment upcallStub(MethodHandle target, FunctionDescriptor shape, Arena arena) {
+        return LINKER.upcallStub(target, shape, arena);
     }
 
-    private static MethodHandle invokeHandle() {
+    private static MethodHandle invokeHandle(String method, FunctionDescriptor shape) {
         try {
-            return MethodHandles.lookup()
-                    .findVirtual(
-                            MeasureCallback.class,
-                            "invoke",
-                            MethodType.methodType(
-                                    MemorySegment.class,
-                                    MemorySegment.class,
-                                    float.class,
-                                    int.class,
-                                    float.class,
-                                    int.class));
+            return MethodHandles.lookup().findVirtual(MeasureCallback.class, method, shape.toMethodType());
         } catch (ReflectiveOperationException e) {
             throw new ExceptionInInitializerError(e);
         }

@@ -6,6 +6,7 @@ import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
 
 import dev.goldberry.widget.Widget;
+import dev.goldberry.widgets.text.Text;
 
 /// One column of a [Table]: a key, a header, a width and a cell-factory.
 ///
@@ -29,13 +30,14 @@ import dev.goldberry.widget.Widget;
 /// of buttons.
 ///
 /// @param <T>     the row's item type
-/// @param key     what names this column — its CSS `id`, and what a sort reports
+/// @param key     the column identity reported by sorting and resizing
 /// @param header  the words at the top; empty for a column that has none
 /// @param cell    what an item looks like in this column
 /// @param width   logical pixels when [#fixed] is set, otherwise a flex weight
 /// @param fixed   whether [#width] is a size or a share
 /// @param sortable whether clicking the header asks for a sort
 /// @param resizable whether the header has a grip that asks for a new width
+/// @param headerId the header's CSS id, or null for an unnamed header
 ///
 /// Read more: [Collections](https://goldberry.dev/docs/components/collections.html#table).
 public record Column<T>(
@@ -45,7 +47,8 @@ public record Column<T>(
         double width,
         boolean fixed,
         boolean sortable,
-        boolean resizable) {
+        boolean resizable,
+        @Nullable String headerId) {
 
     /// Written out so that the parameters taking null for a default can say so.
     public Column(
@@ -55,7 +58,8 @@ public record Column<T>(
             double width,
             boolean fixed,
             boolean sortable,
-            boolean resizable) {
+            boolean resizable,
+            @Nullable String headerId) {
         Objects.requireNonNull(key, "key");
         Objects.requireNonNull(cell, "cell");
         header = header == null ? "" : header;
@@ -70,6 +74,25 @@ public record Column<T>(
         this.fixed = fixed;
         this.sortable = sortable;
         this.resizable = resizable;
+        this.headerId = headerId;
+    }
+
+    /// A column whose header can be styled as `table-header` without a CSS id.
+    public Column(
+            String key,
+            @Nullable String header,
+            Function<T, Widget> cell,
+            double width,
+            boolean fixed,
+            boolean sortable,
+            boolean resizable) {
+        this(key, header, cell, width, fixed, sortable, resizable, null);
+    }
+
+    /// Names just this header for CSS and focus lookup. Use `headerId(key)` to
+    /// address a header by its column key, or null to remove the name.
+    public Column<T> headerId(@Nullable String id) {
+        return new Column<>(key, header, cell, width, fixed, sortable, resizable, id);
     }
 
     /// A column of text, sharing the width equally with its neighbours.
@@ -77,8 +100,7 @@ public record Column<T>(
     /// The common case, and the one a caller would otherwise write three times: a
     /// column whose cells are the item's own words.
     public static <T> Column<T> of(String key, String header, Function<T, String> text) {
-        return new Column<>(
-                key, header, item -> new dev.goldberry.widgets.text.Text(text.apply(item)), 1, false, false, false);
+        return new Column<>(key, header, item -> new Text(text.apply(item)), 1, false, false, false);
     }
 
     /// A column whose cells are whatever `cell` returns: any widget as a cell.
@@ -92,7 +114,7 @@ public record Column<T>(
     /// make it grow with the window, and a date is the same width in a wide table
     /// as in a narrow one.
     public Column<T> fixed(double pixels) {
-        return new Column<>(key, header, cell, pixels, true, sortable, resizable);
+        return new Column<>(key, header, cell, pixels, true, sortable, resizable, headerId);
     }
 
     /// This column taking `share` of what the fixed columns left.
@@ -100,7 +122,7 @@ public record Column<T>(
     /// Relative to the other weighted columns, exactly as `flex-grow` is: two
     /// columns of 1 and 3 split the space one part to three.
     public Column<T> weight(double share) {
-        return new Column<>(key, header, cell, share, false, sortable, resizable);
+        return new Column<>(key, header, cell, share, false, sortable, resizable, headerId);
     }
 
     /// This column's header asking for a sort when it is clicked.
@@ -112,7 +134,7 @@ public record Column<T>(
     /// because a record's accessor already has that name — which is the same
     /// reason [Table#selection] and `tree`'s `checkable` take theirs.
     public Column<T> sortable(boolean value) {
-        return new Column<>(key, header, cell, width, fixed, value, resizable);
+        return new Column<>(key, header, cell, width, fixed, value, resizable, headerId);
     }
 
     /// This column's header carrying a grip at its trailing edge that asks for a
@@ -123,6 +145,6 @@ public record Column<T>(
     /// in pixels, and a weighted column that is dragged is a column the
     /// application makes [#fixed] at that width.
     public Column<T> resizable(boolean value) {
-        return new Column<>(key, header, cell, width, fixed, sortable, value);
+        return new Column<>(key, header, cell, width, fixed, sortable, value, headerId);
     }
 }

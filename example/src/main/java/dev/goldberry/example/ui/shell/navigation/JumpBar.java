@@ -14,15 +14,14 @@ import dev.goldberry.widgets.core.scroll.Scroll;
 import dev.goldberry.widgets.core.scroll.ScrollAxis;
 import dev.goldberry.widgets.text.Text;
 
-/// One line of the showing screen's cards, by title: **On this page**.
+/// The current screen's cards, by title.
 ///
 /// ```text
 /// On this page  (Buttons, every variant) (Badges) (Shapes) (Chips) …
 /// ```
 ///
-/// A press scrolls the card to the top and rings it. The line scrolls sideways
-/// when there are more cards than fit, so it never takes more than one line
-/// from the screen under it.
+/// A press scrolls the card to the top and rings it. The titles wrap and
+/// the list scrolls vertically when they need more room.
 ///
 /// Read more: [Scroll](https://goldberry.dev/docs/layout/scroll.html).
 ///
@@ -33,8 +32,8 @@ public record JumpBar(List<IndexedCard> cards, Consumer<String> jump) implements
     /// The bar's id.
     public static final String ID = "jump-bar";
 
-    /// The fewest cards worth a bar: one card is the whole screen.
-    public static final int FEWEST = 2;
+    /// A short page can be scanned directly.
+    public static final int FEWEST = 6;
 
     public JumpBar {
         cards = List.copyOf(cards);
@@ -59,7 +58,7 @@ public record JumpBar(List<IndexedCard> cards, Consumer<String> jump) implements
         }
         return new Scroll(
                 List.of(new Row(chips, Attributes.NONE.classes("jump-row"))),
-                ScrollAxis.HORIZONTAL,
+                ScrollAxis.VERTICAL,
                 Attributes.NONE.id(ID).classes("jump-bar").name("On this page"));
     }
 }

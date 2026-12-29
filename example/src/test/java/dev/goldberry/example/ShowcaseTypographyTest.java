@@ -152,6 +152,6 @@ class ShowcaseTypographyTest {
         // Small is the toolkit's own scale, and its body is Medium's: Medium
         // reads looser, on a taller line, rather than larger.
         assertEquals(List.of(TOOLKIT_BODY, BODY, 17.0), sizes);
-        assertEquals(List.of(Typography.INITIAL.lineHeight(), 22.0, 26.0), lines);
+        assertEquals(List.of(Typography.INITIAL.resolvedLineHeight(), 22.0, 26.0), lines);
     }
 }

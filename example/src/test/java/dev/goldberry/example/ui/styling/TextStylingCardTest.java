@@ -32,6 +32,7 @@ import dev.goldberry.widget.WidgetRenderer;
 import dev.goldberry.widgets.Controls;
 import dev.goldberry.widgets.controls.checkbox.Checkbox;
 import dev.goldberry.widgets.controls.segmented.Segmented;
+import dev.goldberry.widgets.core.Column;
 import dev.goldberry.widgets.form.textarea.TextArea;
 import dev.goldberry.widgets.text.Text;
 
@@ -59,7 +60,7 @@ class TextStylingCardTest {
     @BeforeEach
     void setUp() {
         RendererRequirement.enforce();
-        tree = new ElementTree(new TextStylingCard());
+        tree = new ElementTree(new Column(new TextStylingCard()).id("root"));
         render();
     }
 

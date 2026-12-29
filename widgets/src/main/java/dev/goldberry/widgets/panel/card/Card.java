@@ -16,7 +16,7 @@ import dev.goldberry.widget.style.Styled;
 import dev.goldberry.widgets.markup.Markup;
 import dev.goldberry.widgets.markup.Wiring;
 
-/// A raised surface: a `panel` whose stylesheet says it sits above the page.
+/// A contained group of related content.
 ///
 /// ```kdl
 /// card {
@@ -29,26 +29,9 @@ import dev.goldberry.widgets.markup.Wiring;
 /// new Card(new Text("Disk usage"), new Text("72% of 500 GB"));
 /// ```
 ///
-/// ## The elevation is an edge and a shadow
-///
-/// A card is raised two ways at once. It has a `box-shadow` at the design
-/// system's first elevation level, from the `--gb-elevation-1/-2/-3` tokens that
-/// both themes define, and it has an edge: a brighter surface and a stronger
-/// border than the page it sits on. `class="interactive"` lifts it to level 2
-/// under the pointer, with the blur and the offset animating along with the
-/// alpha.
-///
-/// Both are there on purpose. A shadow says "this is nearer" by darkening what
-/// is underneath; a border and a lift in tone say it by contrast. A card sitting
-/// on *another* card is sitting on its own colour, where the shadow says almost
-/// nothing and the edge says it exactly, which is why the Panels screen puts a
-/// card inside a card.
-///
-/// ## Everything else about it is `panel`'s
-///
-/// A card owns no axis, no padding of its own and no content; it is a `panel`
-/// whose stylesheet rules say "raised". Nothing here reads `class="interactive"`,
-/// because a class is the stylesheet's business.
+/// The stock stylesheet uses a quiet edge and no resting shadow. For a card
+/// with a click handler, `class="interactive"` adds an accent edge and a level
+/// one shadow on hover. The class alone adds no behavior.
 ///
 /// A card carries no title: that is `group-box`'s. It has no accessible name of
 /// its own either, which would arrive with the accessibility bridge along with

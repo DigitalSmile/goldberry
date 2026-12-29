@@ -25,6 +25,8 @@ import dev.goldberry.widgets.TestHost;
 import dev.goldberry.widgets.panel.Described;
 import dev.goldberry.widgets.panel.list.ListView;
 import dev.goldberry.widgets.panel.list.Selection;
+import dev.goldberry.widgets.panel.list.rows.ListBox;
+import dev.goldberry.widgets.panel.list.rows.ListRow;
 import dev.goldberry.widgets.text.Text;
 
 /// `table` — a list with columns.
@@ -97,6 +99,21 @@ class TableTest {
         @DisplayName("a header per column, in the order they were given")
         void headerPerColumn() {
             assertEquals(List.of("name", "age"), headers(tree(table())));
+        }
+
+        @Test
+        void explicitHeaderIdIsIndependentOfSortKey() {
+            var name = Column.<Person>of("name", "Name", Person::name)
+                    .headerId("person-name")
+                    .weight(2)
+                    .fixed(128)
+                    .resizable(true)
+                    .sortable(true);
+            var widget = new Table<>(PEOPLE, Person::id, List.of(name)).sorted(null, sorts::add);
+            var header = header(tree(widget), "name");
+            assertEquals("person-name", header.id());
+            click(header);
+            assertEquals(List.of(Sort.by("name")), sorts);
         }
 
         @Test
@@ -346,9 +363,14 @@ class TableTest {
         }
 
         @Test
-        @DisplayName("the list keeps the table's id, so two tables do not share focus names")
-        void theListIsScopedByTheTableId() {
-            assertEquals("people", list(table().id("people")).attributes().id());
+        @DisplayName("only the table owns its CSS id, and only the rows use it as a focus prefix")
+        void privateIdentities() {
+            var tree = tree(table().id("people"));
+            assertNull(Described.of(tree, ListBox.class).getFirst().id());
+            assertEquals(
+                    "people-fro", Described.of(tree, ListRow.class).getFirst().id());
+            assertEquals("name", header(tree, "name").key());
+            assertNull(header(tree, "name").id());
         }
 
         @Test

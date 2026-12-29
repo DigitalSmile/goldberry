@@ -2,6 +2,8 @@ package dev.goldberry.widgets.form.textinput;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 
 import org.jspecify.annotations.Nullable;
@@ -15,11 +17,13 @@ import dev.goldberry.input.handler.ContextMenuOwner;
 import dev.goldberry.input.handler.Handles;
 import dev.goldberry.input.handler.Measured;
 import dev.goldberry.input.hit.Extent;
+import dev.goldberry.layout.Align;
 import dev.goldberry.layout.Insets;
 import dev.goldberry.layout.Length;
+import dev.goldberry.layout.Overflow;
 import dev.goldberry.layout.Position;
 import dev.goldberry.paint.Box;
-import dev.goldberry.paint.tree.ContainingBlock;
+import dev.goldberry.paint.BoxEdges;
 import dev.goldberry.render.Cursor;
 import dev.goldberry.render.model.LogicalRect;
 import dev.goldberry.text.Paragraph;
@@ -36,8 +40,11 @@ import dev.goldberry.widget.semantics.Role;
 import dev.goldberry.widget.semantics.Semantics;
 import dev.goldberry.widget.style.Paints;
 import dev.goldberry.widget.style.Styled;
+import dev.goldberry.widgets.form.Carets;
 import dev.goldberry.widgets.form.parts.Caret;
 import dev.goldberry.widgets.form.parts.Composing;
+import dev.goldberry.widgets.form.parts.ControlLine;
+import dev.goldberry.widgets.form.parts.EditorClasses;
 import dev.goldberry.widgets.form.parts.Highlight;
 import dev.goldberry.widgets.form.parts.SpellingError;
 import dev.goldberry.widgets.form.parts.Underline;
@@ -67,10 +74,8 @@ import dev.goldberry.widgets.form.spelling.SpellingInk;
 /// clause** rather than a selection, because a composition replaces the selection
 /// when it commits and every platform's input method collapses it.
 ///
-/// All three children are **absolutely positioned by this node**, because where
-/// they go is a measurement rather than a layout: a caret's x is the width of the
-/// text before it, and only [Paints.Context#paragraph] can say what that is. Yoga
-/// is told where they are; it is not asked.
+/// The value's shaped paragraph places all four parts. The caret, selection
+/// and composition follow its font even when a rule styles `text-value` directly.
 ///
 /// ## The scroll offset is computed here and remembered above
 ///
@@ -128,7 +133,7 @@ record TextField(
     /// only to anchor a popover, so [dev.goldberry.input.handler.Located]'s
     /// rule that a widget told where it is must not move itself holds trivially.
     @Override
-    public void located(dev.goldberry.render.model.LogicalRect self, dev.goldberry.render.model.LogicalRect clip) {
+    public void located(LogicalRect self, LogicalRect clip) {
         editor.located(self, clip);
     }
 
@@ -144,7 +149,7 @@ record TextField(
 
     @Override
     public Set<String> classes() {
-        return attributes.classes();
+        return EditorClasses.of(attributes.classes(), readOnly);
     }
 
     @Override
@@ -164,7 +169,12 @@ record TextField(
 
     @Override
     public void measured(Extent bounds, Extent part) {
-        editor.measured(bounds);
+        editor.measured(bounds, null);
+    }
+
+    @Override
+    public void measured(Extent bounds, Extent part, LogicalRect content) {
+        editor.measured(bounds, content);
     }
 
     @Override
@@ -323,12 +333,12 @@ record TextField(
     /// Where this field's caret is, so the platform can place a candidate window
     /// beside it rather than over it.
     @Override
-    public java.util.Optional<dev.goldberry.render.model.LogicalRect> caretArea() {
+    public Optional<LogicalRect> caretArea() {
         return editor.caretArea();
     }
 
     @Override
-    public double caretOffsetIn(dev.goldberry.render.model.LogicalRect area) {
+    public double caretOffsetIn(LogicalRect area) {
         return editor.caretOffset();
     }
 
@@ -341,7 +351,7 @@ record TextField(
                 // clause: there is no selection to draw, because a composition
                 // replaces one when it commits.
                 new Highlight(focused && (composing.hasClause() || (!composing.isActive() && edit.hasSelection()))),
-                new Value(display, placeholder),
+                display.isEmpty() ? Value.carrier(false) : new Value(display, placeholder),
                 new Caret(focused && caretShown && !edit.hasSelection()),
                 new Underline(focused && composing.isActive()));
         // How a misspelled word looks, only while the field checks: a field that
@@ -372,36 +382,25 @@ record TextField(
 
     @Override
     public Box render(ComputedStyle style, List<Box> children, Context context) {
-        var paragraph = context.paragraph(style, display);
+        // An empty field still needs the value's font and alignment for the caret.
+        var ink = Objects.requireNonNull(children.get(1).text());
+        var paragraph = ink.paragraph();
         var length = display.length();
 
-        // Stashed for the pointer, which arrives outside a render pass and cannot
-        // shape anything for itself. The same move `scroll` makes with the clock:
-        // render is the only place a widget is handed what it needs to measure.
-        // From the field's outer edge to its text: the border, then the padding.
-        var border = style.decoration().border();
-        var padding = padding(style.padding().left()) + border.left().width();
+        var field = ControlLine.box(style, paragraph.font());
+        var relative = field.padding().left() instanceof Length.Percent
+                || field.padding().right() instanceof Length.Percent;
         // Read once and used three times: the caret's box, the room the scroll
         // offset must leave for it, and nothing else. A caret three pixels wide
         // whose field reserved one would be clipped at the end of the text.
-        var caretWidth =
-                context.length(dev.goldberry.widgets.form.Carets.WIDTH_TOKEN, dev.goldberry.widgets.form.Carets.WIDTH);
-        // The alignment goes down with the paragraph, because the editor places the
-        // caret and the highlight from it and the `Value` beside them draws from the
-        // same resolved style.
+        var caretWidth = context.length(Carets.WIDTH_TOKEN, Carets.WIDTH);
         var offset = editor.laidOut(
                 paragraph,
-                padding,
-                padding(style.padding().right()) + border.right().width(),
+                relative ? null : BoxEdges.content(field, 0, 0),
                 caretWidth,
-                style.lineAlign());
-
-        // Every part is measured from the start of the text, which is the
-        // content box, and an absolutely positioned child is placed against the
-        // padding box, inside the border and outside the padding. So each `left`
-        // goes through `ContainingBlock.inContentBox`, which adds the field's own
-        // padding: without it the first character would be drawn under the left
-        // padding, where the field's clip hides it.
+                ink.flow().textAlign());
+        // A fixed inset starts just inside the border. A percentage uses the in-flow content box below.
+        var origin = (relative ? 0 : Length.resolve(field.padding().left(), 0)) - offset;
 
         // A line tall, and centred by the field's `align-items` like the text is —
         // **not** pinned top and bottom. A caret that filled a 32-point control
@@ -414,7 +413,7 @@ record TextField(
         // it has to follow the text: a field at a larger `font-size` has a taller
         // line, and a CSS height that disagreed would be wrong at every size but
         // one.
-        var line = Length.points((float) paragraph.font().lineHeight());
+        var line = Length.points((float) ControlLine.height(paragraph.font()));
 
         // The highlight covers the selection, or the clause an input method is
         // converting when there is one -- never both, because there is never
@@ -429,10 +428,7 @@ record TextField(
         var wash = Highlight.hull(washed, at(paragraph, washStart, length));
         var selection = Highlight.over(children.get(0), washed, line)
                 .position(Position.ABSOLUTE)
-                .inset(inContent(
-                        new Insets(Length.UNDEFINED, Length.UNDEFINED, Length.UNDEFINED, Length.points((float)
-                                (wash.left() - offset))),
-                        style))
+                .inset(left(origin + wash.left()))
                 .size(Length.points((float) wash.width()), line);
 
         // Only the left edge is pinned. An absolute box with no top or bottom is
@@ -441,41 +437,38 @@ record TextField(
         // way of saying that rather than two. All three children are placed the
         // same way, and the two that are not text take their height from the line
         // rather than from the control.
-        var value = spelled(children.get(1), children.size() > 4 ? children.get(4) : null, style)
-                .position(Position.ABSOLUTE)
-                .inset(inContent(
-                        new Insets(
-                                Length.UNDEFINED, Length.UNDEFINED, Length.UNDEFINED, Length.points((float) -offset)),
-                        style));
+        var value = children.get(1);
+        // The empty paragraph gives a baseline-aligned row the same anchor before the first edit.
+        if (!display.isEmpty()) {
+            value = spelled(value, children.size() > 4 ? children.get(4) : null, style);
+        }
+        value = value.position(Position.ABSOLUTE).inset(left(origin));
 
         var caret = children.get(2)
                 .position(Position.ABSOLUTE)
-                .inset(inContent(
-                        new Insets(Length.UNDEFINED, Length.UNDEFINED, Length.UNDEFINED, Length.points((float)
-                                (paragraph.caretX(0, length, clamp(edit.caret(), length)) - offset))),
-                        style))
+                .inset(left(origin + paragraph.caretX(0, length, clamp(edit.caret(), length))))
                 .size(Length.points((float) caretWidth), line);
 
-        // The rule under the composition, sitting on the bottom of the line
-        // rather than filling it: `bottom` is pinned instead of nothing, so the
-        // field's `align-items` still decides where the line is and this sits at
-        // the foot of it.
-        // One rule under the whole composition, which an input method writes in
-        // one script and so in one direction.
         var composed = Highlight.hull(
                 paragraph.stretchesOf(0, length, clamp(composing.start(), length), clamp(composing.end(), length)),
                 at(paragraph, composing.start(), length));
-        var underline = children.get(3)
-                .position(Position.ABSOLUTE)
-                .inset(inContent(
-                        new Insets(Length.UNDEFINED, Length.UNDEFINED, Length.UNDEFINED, Length.points((float)
-                                (composed.left() - offset))),
-                        style))
-                .size(Length.points((float) composed.width()), Length.points((float) Underline.THICKNESS));
+        var width = Length.points((float) composed.width());
+        var underline = children.get(3).size(width, Length.points((float) Underline.THICKNESS));
+        if (composing.isActive()) {
+            // Centre the same line as the caret, with the rule at the foot of that line.
+            underline = Box.of().size(width, line).alignItems(Align.FLEX_END).children(underline);
+        }
+        underline = underline.position(Position.ABSOLUTE).inset(left(origin + composed.left()));
 
-        return Box.of()
-                .style(style)
-                .children(selection, value, caret, underline)
+        var parts = new Box[] {selection, value, caret, underline};
+        if (relative) {
+            // Yoga knows the containing width before the first measurement reaches the editor.
+            var content = Box.of().grow(1).alignSelf(Align.STRETCH).alignItems(field.alignItems());
+            field = field.children(content.children(parts));
+        } else {
+            field = field.children(parts);
+        }
+        return field
                 // The I-beam over the whole field and not only over the text:
                 // the padding is part of the field, clicking it puts the caret
                 // somewhere, and a pointer that changed shape over the gap would
@@ -484,25 +477,11 @@ record TextField(
                 // Read by Yoga for sizing and by the painter as a clip.
                 // Without it a field would draw its text over the
                 // control beside it the moment the text outgrew the box.
-                .overflow(dev.goldberry.layout.Overflow.HIDDEN);
+                .overflow(Overflow.HIDDEN);
     }
 
-    /// `inset`, measured from the start of the text, as the inset that places
-    /// a part there: the field's padding added, less its border, which the
-    /// containing block adds back.
-    private static Insets inContent(Insets inset, ComputedStyle style) {
-        return ContainingBlock.inContentBox(
-                inset, style.padding(), style.decoration().border());
-    }
-
-    /// One edge of the field's padding in logical pixels, or 0 when the style
-    /// gives none in points.
-    ///
-    /// A percentage padding on a text field is not something a theme asks for and not
-    /// something this can resolve without the width Yoga has not computed yet, so
-    /// it reads as zero rather than as a guess.
-    private static double padding(Length edge) {
-        return edge instanceof Length.Points points ? points.value() : 0;
+    private static Insets left(double x) {
+        return new Insets(Length.UNDEFINED, Length.UNDEFINED, Length.UNDEFINED, Length.points((float) x));
     }
 
     /// No stretch, at the caret before `offset`: where an empty highlight or

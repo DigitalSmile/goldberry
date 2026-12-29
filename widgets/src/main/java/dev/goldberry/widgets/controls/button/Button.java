@@ -1,5 +1,7 @@
 package dev.goldberry.widgets.controls.button;
 
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -13,8 +15,9 @@ import dev.goldberry.input.event.PointerEvent;
 import dev.goldberry.input.handler.Handles;
 import dev.goldberry.input.key.Key;
 import dev.goldberry.kdl.KdlNode;
+import dev.goldberry.layout.Length;
 import dev.goldberry.paint.Box;
-import dev.goldberry.text.flow.TextFlow;
+import dev.goldberry.text.Paragraph;
 import dev.goldberry.widget.Widget;
 import dev.goldberry.widget.attr.Attributed;
 import dev.goldberry.widget.attr.Attributes;
@@ -22,10 +25,15 @@ import dev.goldberry.widget.semantics.Role;
 import dev.goldberry.widget.semantics.Semantics;
 import dev.goldberry.widget.style.Paints;
 import dev.goldberry.widget.style.Styled;
+import dev.goldberry.widgets.form.parts.ControlLine;
 import dev.goldberry.widgets.markup.Markup;
 import dev.goldberry.widgets.markup.Wiring;
 
 /// A label, an icon, or both, with one action behind it.
+///
+/// The stock stylesheet keeps the label on one line, ending it with an ellipsis
+/// if space runs out. The full label remains the accessible name. Use
+/// `class="multiline"` for an action that wraps and grows in height.
 ///
 /// ```kdl
 /// button press="app.save" "Save"
@@ -141,7 +149,7 @@ public record Button(
         if (!label.isEmpty() || icon == null || written.contains(SQUARE) || written.contains(CIRCLE)) {
             return written;
         }
-        var classes = new java.util.HashSet<>(written);
+        var classes = new HashSet<>(written);
         classes.add(CIRCLE);
         return Set.copyOf(classes);
     }
@@ -214,17 +222,26 @@ public record Button(
         // children out, so a button that held its own text could not also hold
         // an icon. The gap between them is the stylesheet's -- 6 points, per the
         // design system.
-        var content = new java.util.ArrayList<Box>(2);
+        var content = new ArrayList<Box>(2);
         if (icon != null) {
-            content.add(Box.icon(icon, style.color()));
+            content.add(Box.icon(icon, style.color()).shrink(0));
         }
-        if (!label.isEmpty()) {
-            // A document link borrows this shaped label for its paragraph. It
-            // needs the link's discretionary breaks, including inline overrides.
-            var flow = TextFlow.NORMAL.hyphens(style.typography().lettering().hyphens());
-            content.add(Box.text(context.paragraph(style, label), style.color(), flow));
+        if (label.isEmpty()) {
+            return Box.of().style(style).children(content.getFirst());
         }
-        return Box.of().style(style).children(content.toArray(Box[]::new));
+        var flow = style.textFlow();
+        var paragraph = context.paragraph(style, label);
+        var text = Box.text(paragraph, style.color(), flow);
+        if (flow.wraps()) {
+            // Keep the full wrap width at paint, but keep a short label beside its icon.
+            text = text.grow(1);
+            if (icon != null) {
+                var width = paragraph.layout(Paragraph.UNCONSTRAINED, flow).width();
+                text = text.limits(text.limits().maxWidth(Length.points((float) Math.ceil(width))));
+            }
+        }
+        content.add(text);
+        return ControlLine.box(style, paragraph.font()).children(content.toArray(Box[]::new));
     }
 
     /// Runs the action, unless disabled.

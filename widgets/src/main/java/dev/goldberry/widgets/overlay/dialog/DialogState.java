@@ -2,6 +2,8 @@ package dev.goldberry.widgets.overlay.dialog;
 
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashSet;
 import java.util.List;
 
 import org.jspecify.annotations.Nullable;
@@ -165,27 +167,29 @@ final class DialogState extends State<Dialog> {
     /// the order the document wrote them.
     private static List<DialogAction> ordered(List<DialogAction> actions) {
         return actions.stream()
-                .sorted(java.util.Comparator.comparingInt(action -> switch (action.role()) {
+                .sorted(Comparator.comparingInt(action -> switch (action.role()) {
                     case NEUTRAL -> 0;
                     case DISMISSIVE -> 1;
-                    case AFFIRMATIVE -> 2;
+                    case DESTRUCTIVE -> 2;
+                    case AFFIRMATIVE -> 3;
                 }))
                 .toList();
     }
 
-    /// One action as a real [Button], with the class its role implies and its
-    /// handler wrapped so the panel closes first.
-    ///
-    /// The class is written **here** rather than by the author, which is the
-    /// point of the role being a value: an affirmative button looks like the
-    /// affirmative button in every dialog in the application, and nothing has to
-    /// remember to say `class="primary"`.
     private Widget button(DialogAction action) {
-        var classes = new java.util.LinkedHashSet<>(action.attributes().classes());
-        switch (action.role()) {
-            case AFFIRMATIVE -> classes.add("primary");
-            case NEUTRAL -> classes.add("ghost");
-            case DISMISSIVE -> {}
+        var classes = new LinkedHashSet<>(action.attributes().classes());
+        boolean destructive = action.role() == DialogAction.Role.DESTRUCTIVE;
+        if (destructive) {
+            classes.add("danger");
+        }
+        switch (action.emphasis()) {
+            case PRIMARY -> {
+                if (!destructive) classes.add("primary");
+            }
+            case SECONDARY -> {
+                if (destructive) classes.add("outlined");
+            }
+            case QUIET -> classes.add("ghost");
         }
         return new Button(action.label(), () -> close(action.onPress()))
                 .withAttributes(action.attributes().classes(classes.toArray(String[]::new)));
@@ -214,9 +218,12 @@ final class DialogState extends State<Dialog> {
         close(null);
     }
 
-    /// `Enter`, which presses the affirmative button if there is one.
+    /// `Enter`, which presses the default button if there is one.
     private void confirm() {
-        var action = widget().actionFor(DialogAction.Role.AFFIRMATIVE);
+        var action = widget().actions().stream()
+                .filter(DialogAction::defaultAction)
+                .findFirst()
+                .orElse(null);
         if (action != null) {
             close(action.onPress());
         }

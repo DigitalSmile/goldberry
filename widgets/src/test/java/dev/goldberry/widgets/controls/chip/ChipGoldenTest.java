@@ -63,7 +63,7 @@ class ChipGoldenTest {
         paint(
                 "chip-selection-dark",
                 Theme.NORD_DARK,
-                300,
+                360,
                 48,
                 new Row(
                         List.of(
@@ -106,7 +106,7 @@ class ChipGoldenTest {
         paint(
                 "chip-variants-light",
                 Theme.NORD_LIGHT,
-                450,
+                510,
                 48,
                 new Row(
                         List.of(

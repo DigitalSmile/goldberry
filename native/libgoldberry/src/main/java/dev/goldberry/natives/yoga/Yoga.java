@@ -176,6 +176,10 @@ final class Yoga {
         return nodeCalls.nodeHasMeasureFunc().call(node);
     }
 
+    void nodeBaselineFunc(MemorySegment node, MemorySegment stub) {
+        nodeCalls.nodeSetBaselineFunc().call(node, stub);
+    }
+
     void nodeMarkDirty(MemorySegment node) {
         nodeCalls.nodeMarkDirty().call(node);
     }

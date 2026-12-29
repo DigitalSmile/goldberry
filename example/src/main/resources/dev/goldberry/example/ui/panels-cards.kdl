@@ -29,7 +29,7 @@ masonry id="panels-document" min-column-width=360 {
       spacer
       link class="card-docs" href="https://goldberry.dev/docs/components/panels.html#card" "Docs"
     }
-    text class="card-summary" "A card is a raised surface: a shadow and a stronger edge. With the interactive class it lifts under the pointer. Point at the third one."
+    text class="card-summary" "A panel or card groups related content. Point at the third surface to see the interactive card lift."
     row id="surfaces" {
       panel class="surface-demo" {
         text class="caption" "panel"
@@ -37,7 +37,7 @@ masonry id="panels-document" min-column-width=360 {
       }
       card class="surface-demo" {
         text class="caption" "card"
-        text "A shadow and an edge."
+        text "A quiet edge."
       }
       card id="interactive-card" class="surface-demo interactive" {
         text class="caption" "card.interactive"

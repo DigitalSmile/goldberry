@@ -42,7 +42,7 @@ import dev.goldberry.text.font.sfnt.VariationAxes;
 /// launcher opens one and hands it to the renderer.
 ///
 /// The book caches at two levels: faces by [Face] (a [BundledFont] or a
-/// [FontSource]), and fonts by face and size. A face is size-independent
+/// [FontSource]), and fonts by face, settings, size and requested line height. A face is size-independent
 /// because the shaper is never scaled, so a second size over an open face costs
 /// microseconds and no second copy of the file. Nothing is opened until
 /// something asks for it, so an application that never draws code text never
@@ -118,7 +118,8 @@ public final class Fonts implements AutoCloseable {
     /// A font: a face, the axes it is pinned at (none for the face as it is),
     /// a size, and the OpenType features it shapes with (none for the face's
     /// defaults).
-    private record Key(Face face, List<Instancer.Axis> axes, long size, List<FontFeatures.Setting> features) {}
+    private record Key(
+            Face face, List<Instancer.Axis> axes, long size, List<FontFeatures.Setting> features, long lineHeight) {}
 
     /// A variable face pinned at `axes`, which is a face of its own.
     private record Instance(Face face, List<Instancer.Axis> axes) {}
@@ -337,6 +338,17 @@ public final class Fonts implements AutoCloseable {
     /// The OpenType features `font-variant-numeric` and `font-feature-settings`
     /// ask for make a font of their own over the same face, shaped with them.
     public Font of(Typography typography) {
+        return resolve(typography, 0);
+    }
+
+    /// Returns a font whose line spacing and baseline follow the scaled CSS
+    /// typography. [#of(Typography)] keeps the natural metrics for direct
+    /// drawing. Both fonts belong to this book.
+    public Font forLine(Typography typography) {
+        return resolve(typography, Math.max(1, Math.round(typography.resolvedLineHeight() * SIZE_QUANTUM)));
+    }
+
+    private Font resolve(Typography typography, long lineHeight) {
         requireUsable();
         Objects.requireNonNull(typography, "typography");
         Face face = typography.face();
@@ -349,7 +361,8 @@ public final class Fonts implements AutoCloseable {
                 variable,
                 axesFor(variable, typography),
                 typography.size(),
-                typography.features().resolved());
+                typography.features().resolved(),
+                lineHeight);
     }
 
     /// `face`, or a variable face of its family and style whose `wght` axis
@@ -436,14 +449,11 @@ public final class Fonts implements AutoCloseable {
     }
 
     private Font fontOf(Face face, double size) {
-        return fontOf(face, List.of(), size);
+        return fontOf(face, List.of(), size, List.of(), 0);
     }
 
-    private Font fontOf(Face face, List<Instancer.Axis> axes, double size) {
-        return fontOf(face, axes, size, List.of());
-    }
-
-    private Font fontOf(Face face, List<Instancer.Axis> axes, double size, List<FontFeatures.Setting> features) {
+    private Font fontOf(
+            Face face, List<Instancer.Axis> axes, double size, List<FontFeatures.Setting> features, long lineHeight) {
         requireUsable();
         Objects.requireNonNull(face, "face");
         if (!Double.isFinite(size) || size <= 0) {
@@ -451,7 +461,7 @@ public final class Fonts implements AutoCloseable {
         }
         var usable = usable(face);
         var quantized = Math.round(size * SIZE_QUANTUM);
-        var key = new Key(usable, usable == face ? axes : List.of(), quantized, features);
+        var key = new Key(usable, usable == face ? axes : List.of(), quantized, features, lineHeight);
         var held = fonts.get(key);
         if (held != null) {
             return held;
@@ -462,7 +472,7 @@ public final class Fonts implements AutoCloseable {
         // promises nothing about. Hence the get-then-put rather than the compute
         // this used to be.
         var sibling = usable == BundledFont.EMOJI ? null : emojiAt(quantized);
-        var font = Font.on(faceFor(usable, key.axes()), quantized / SIZE_QUANTUM)
+        var font = Font.on(faceFor(usable, key.axes()), quantized / SIZE_QUANTUM, lineHeight / SIZE_QUANTUM)
                 .emoji(sibling)
                 .features(features);
         if (!fallbackFamilies.isEmpty() && usable != BundledFont.EMOJI) {
@@ -576,7 +586,7 @@ public final class Fonts implements AutoCloseable {
         if (!BundledAssets.hasEmojiFont()) {
             return null;
         }
-        var key = new Key(BundledFont.EMOJI, List.of(), quantized, List.of());
+        var key = new Key(BundledFont.EMOJI, List.of(), quantized, List.of(), 0);
         var held = fonts.get(key);
         if (held != null) {
             return held;

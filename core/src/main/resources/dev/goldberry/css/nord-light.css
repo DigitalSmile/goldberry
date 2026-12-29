@@ -44,18 +44,8 @@
   /* Semantic tokens: what widgets actually consume. */
   --gb-bg: var(--nord6);
   --gb-surface: #ffffff;
-  /* **A step, not a direction.** Darker than `--gb-surface` here and *lighter*
-     than it on the dark theme, which is why three widgets that read this
-     meaning "raised" were each wrong on one theme only. Say
-     `--gb-surface-raised` or `--gb-surface-sunken` when the direction is the
-     point; this is for a second plate that is merely *distinct* from the one
-     under it.
-
-     It stays because five things want exactly that and none of them wants a
-     direction: a default `badge`, a `scrollbar` on hover, a `group-box-title`
-     band, a `skeleton-bar` and a collapsed `split-divider`.
-     `ThemeTest` asserts the two directions it takes, so the trap is a fact
-     rather than a comment. */
+  /* The second surface steps in opposite directions in the two themes.
+     Raised, sunken and control fills each have their own roles. */
   --gb-surface-2: var(--nord5);
   --gb-text: var(--nord0);
   --gb-text-muted: var(--nord3);
@@ -65,18 +55,7 @@
   --gb-scrim: rgba(0, 0, 0, 0.40);
   --gb-border: var(--nord4);
 
-  /* The edge of something raised — `card`, and whatever else says "above the
-     page". Not a palette entry but an **alpha over whatever is
-     underneath**, which is the only way to say "lighter than its own surface"
-     in a subset with no colour functions, and which therefore stays right on a
-     card sitting on a page, on a panel, or on another card.
-
-     A **dark** rim on a light theme, which is the same statement upside down:
-     a raised thing casts into what is under it.
-
-     It exists because `--gb-surface-2` alone is eight levels away from
-     `--gb-surface` on this ramp, and eight levels is not an elevation anybody
-     can see. */
+  /* The stronger rim separates floating surfaces from their backdrop. */
   --gb-border-strong: rgba(0, 0, 0, 0.16);
 
   /* The design system's elevation, as three whole `box-shadow` values.
@@ -98,7 +77,7 @@
      nord-0 is a rounding error.
 
      Three, where the elevation ladder names two shadowed levels: `-1` is its "raised"
-     (menus, cards, popovers), `-2` its "overlay" (dialogs, over the veil), and
+     (interactive lift, popovers), `-2` its "overlay" (dialogs, over the veil), and
      `-3` is above both — a thing the pointer is dragging, which has left the
      surface entirely and wants to look like it. */
   --gb-elevation-1: 0 2px 8px rgba(0, 0, 0, 0.16);
@@ -205,18 +184,14 @@
   --gb-warning-line: #9e721b;
   --gb-danger-line: var(--gb-danger-fill);
 
-  /* The hue at a lightness you can **write words** with — see nord-dark for the
-     whole argument. Three derived and one aliasing again, and again
-     it is the red that already carries: `--gb-danger-line` is `--gb-danger-fill`,
-     derived for words in the first place, and it clears the text floor on all
-     three surfaces with room to spare. */
+  /* Text on neutral surfaces, including danger ink on a pressed outline. */
   /* --nord9 at 42% lightness: 4.57:1 on --gb-surface-2, where --gb-info-line is 3.54:1. */
   --gb-info-text: #476b90;
   /* --nord14 at 34% lightness: 4.62:1 on --gb-surface-2, where --gb-success-line is 3.62:1. */
   --gb-success-text: #556f3f;
   /* --nord13 at 31% lightness: 4.62:1 on --gb-surface-2, where --gb-warning-line is 3.54:1. */
   --gb-warning-text: #866117;
-  --gb-danger-text: var(--gb-danger-line);
+  --gb-danger-text: #923b45;
 
   /* --- chart series ---------------------------------------------------------
      Eight slots, assigned in order and never cycled: a ninth series folds into
@@ -289,9 +264,18 @@
      theme's business rather than the base layer's. The hover here *darkens*
      where the dark theme's lightens, which is the whole reason these are two
      files and not one shared rule. */
-  --gb-button-bg: var(--nord5);
-  --gb-button-bg-hover: var(--nord4);
-  --gb-button-bg-active: #ccd3df;
+  /* Filled controls stay distinct even on the raised surface. */
+  --gb-control-bg: #d5ddea;
+  --gb-control-bg-hover: #c9d3e2;
+  --gb-control-bg-active: #bdc9dc;
+  --gb-field-border: #727d8e;
+  --gb-accent-text: #375678;
+  --gb-ink-hover: #45638712;
+  --gb-ink-active: #45638724;
+
+  --gb-button-bg: var(--gb-control-bg);
+  --gb-button-bg-hover: var(--gb-control-bg-hover);
+  --gb-button-bg-active: var(--gb-control-bg-active);
   --gb-button-text: var(--nord0);
 
   /* **The whole ramp moved down two steps.** It was `--nord10` at rest, and
@@ -314,36 +298,9 @@
   --gb-button-danger-bg-active: #83353c;
   --gb-button-danger-text: var(--nord6);
 
-  /* `button.link` — a button that reads as a link. Transparent fill
-     and the overlay wash on hover, like `button.ghost`, so its text is the only
-     colour it needs.
+  --gb-button-link-text: var(--gb-accent-text);
 
-     **`--gb-accent` fails the text floor on every surface this theme paints**: #5c7ea8 is
-     3.64:1 on `--gb-bg`, 4.20 on `--gb-surface` and 3.45 on `--gb-surface-2`,
-     against a floor of 4.5. That is not a surprise — the light accent is chosen
-     as a *fill* that carries white text, and this asks it to be text on a light
-     surface, which is the opposite job.
-
-     So it is `--gb-accent-fill`, the two-steps-darker value derived for
-     `button.primary`, used here as ink rather than as a fill: 5.38, 6.20 and
-     5.09. The same colour doing both jobs is the Nord answer rather than a
-     coincidence — a fill dark enough to carry white text is dark enough to be
-     read on white. */
-  --gb-button-link-text: var(--gb-accent-fill);
-
-  /* The button's ramp, exactly as on the dark theme and for the same reason:
-     the glyph was `#ffffff`, which is `--gb-surface`, so an unchecked box was
-     invisible on the white panel a control normally sits on. A white well is the
-     conventional light-theme look and it is the one that cannot be seen on a
-     card, so the ramp wins.
-
-     nord5 at rest, nord4 hovered, and the same darkened step the button presses
-     to. On the nord6 window nord5 is a subtle step and the nord4 border is what
-     carries the edge; on a white surface it is unmistakable.
-
-     The checked fill is nord10 -- a dark enough blue that the tick is drawn in
-     nord6 and clears 4.5:1, the mirror of the dark theme's choice and the reason
-     both are tokens rather than one shared value. */
+  /* Use the edge to define the unchecked control on a light surface. */
   --gb-checkbox-bg: var(--nord5);
   /* The dark theme's token and the same measurement -- see `nord-dark.css` for
      why this is not `--gb-border`. The gap in the palette is the same gap read
@@ -387,35 +344,17 @@
   --gb-radio-dot: transparent;
   --gb-radio-dot-checked: var(--nord6);
 
-  /* The switch. The button's ramp off, the accent's on -- see nord-dark for why
-     the thumb is two tokens and not one.
-
-     The two themes reach opposite answers here, which is the whole reason these
-     are tokens: on dark the thumb goes light-on-grey to dark-on-accent, and on
-     light it goes dark-on-grey to light-on-accent, because nord10 is a dark
-     enough blue that a pale thumb is the legible one. That is the same mirror
-     the checkbox's mark already makes (nord0 on dark, nord6 on light).
-
-     It also means a light theme's off switch has a *dark* thumb, which is not
-     what iOS looks like. Contrast is what decides it: a white thumb on nord5 is
-     1.4:1 and cannot be seen, and looking conventional is not one of the
-     principles.
-
-     The checked thumb is `#ffffff` rather than nord6 for the reason nord-dark's
-     block gives from the other end: nord6 is this theme's `--gb-bg`, and a thumb
-     the colour of the window reads as a hole rather than as a disc. White is a
-     step past the window in the direction the palette does not otherwise go,
-     which is exactly what is wanted 2px from it. */
-  --gb-toggle-track-bg: var(--nord5);
-  --gb-toggle-track-bg-hover: var(--nord4);
-  --gb-toggle-track-bg-active: #ccd3df;
+  /* The thumb stays legible on every step of the track. */
+  --gb-toggle-track-bg: var(--gb-control-bg);
+  --gb-toggle-track-bg-hover: var(--gb-control-bg-hover);
+  --gb-toggle-track-bg-active: var(--gb-control-bg-active);
   --gb-toggle-track-bg-checked: var(--gb-accent);
   --gb-toggle-track-bg-checked-hover: var(--gb-accent-bg-hover);
   --gb-toggle-track-bg-checked-active: var(--gb-accent-bg-active);
   --gb-toggle-thumb-bg: var(--nord3);
   --gb-toggle-thumb-bg-checked: #ffffff;
 
-  /* The slider. The groove is nord4 -- a step *down* from the button's nord5 --
+  /* The slider. The groove is nord4 -- a step *down* from nord5 --
      for the reason nord-dark's block gives: a groove is cut into the surface
      rather than sitting on it.
 
@@ -480,16 +419,8 @@
      stroke rather than 4.5:1 of text, and this clears it on the whole ramp. */
   --gb-knob-pointer: var(--gb-text);
 
-  /* Segmented. `--nord5` for the plate,
-     which is the same step `button` and `checkbox` rest on here: a subtle well
-     on the `--nord6` window and unmistakable on a white card.
-
-     The selected segment is `--gb-accent-fill` -- `--nord10` taken down until it
-     carries `--nord6`, which is the pairing the fill chooses and ContrastTest
-     checks. It has no hover or press ramp: what a pointer does to a segment is
-     a wash from `--gb-overlay-*`, so the pill's colour is one value on each
-     theme rather than three. */
-  --gb-segmented-bg: var(--nord5);
+  /* The selected segment carries text. Its fill and ink move together. */
+  --gb-segmented-bg: var(--gb-control-bg);
   --gb-segmented-text: var(--gb-text);
   --gb-segmented-selected-bg: var(--gb-accent-fill);
   --gb-segmented-selected-text: var(--nord6);
@@ -504,7 +435,7 @@
      `--gb-danger` fails on both themes and takes the same derived red, while
      `--gb-accent` is `--nord10` here rather than `--nord8` and is the one that
      needs taking down. Checked in CI by ContrastTest. */
-  --gb-badge-bg: var(--gb-surface-2);
+  --gb-badge-bg: var(--gb-control-bg);
   --gb-badge-text: var(--gb-text);
 
   --gb-badge-accent-bg: var(--gb-accent-fill);

@@ -7,6 +7,8 @@ import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
 import dev.goldberry.css.ComputedStyle;
+import dev.goldberry.layout.Insets;
+import dev.goldberry.layout.Length;
 import dev.goldberry.paint.Box;
 import dev.goldberry.widget.Widget;
 import dev.goldberry.widget.attr.Attributes;
@@ -14,6 +16,7 @@ import dev.goldberry.widget.semantics.Role;
 import dev.goldberry.widget.semantics.Semantics;
 import dev.goldberry.widget.style.Paints;
 import dev.goldberry.widget.style.Styled;
+import dev.goldberry.widgets.nav.steps.parts.StepConnector;
 
 /// What a [Steps] draws: the row, or the column.
 ///
@@ -67,7 +70,43 @@ record StepList(List<Widget> children, Steps.Direction direction, Attributes att
 
     @Override
     public Box render(ComputedStyle style, List<Box> boxes, Context context) {
-        return Box.of().style(style).children(boxes.toArray(Box[]::new));
+        var parts = boxes.toArray(Box[]::new);
+        var line = (float) Math.ceil(context.font(style).lineHeight());
+        // Keep the disc and the preceding connector on the first line, above any description.
+        for (int i = 0; i < parts.length && parts.length == children.size(); i++) {
+            var step = parts[i];
+            if (!(children.get(i) instanceof Step) || step.children().size() != 2) {
+                continue;
+            }
+            var marker = step.children().getFirst();
+            if (marker.height() instanceof Length.Points(var diameter) && line > diameter) {
+                var size = Length.points(line);
+                parts[i] =
+                        step.children(marker.size(size, size), step.children().getLast());
+                if (i > 0 && children.get(i - 1) instanceof StepConnector) {
+                    var connector = parts[i - 1];
+                    var margin = connector.margin();
+                    var extra = (line - diameter) / 2;
+                    parts[i - 1] = connector.margin(
+                            direction == Steps.Direction.VERTICAL
+                                    ? new Insets(
+                                            margin.top(),
+                                            margin.right(),
+                                            margin.bottom(),
+                                            shifted(margin.left(), extra))
+                                    : new Insets(
+                                            shifted(margin.top(), extra),
+                                            margin.right(),
+                                            margin.bottom(),
+                                            margin.left()));
+                }
+            }
+        }
+        return Box.of().style(style).children(parts);
+    }
+
+    private static Length shifted(Length inset, float extra) {
+        return inset instanceof Length.Points(var offset) ? Length.points(offset + extra) : inset;
     }
 
     /// [Role#GROUP] — a list with the current item marked is what this is, and

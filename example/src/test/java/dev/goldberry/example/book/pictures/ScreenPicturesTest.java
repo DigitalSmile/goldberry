@@ -1,6 +1,7 @@
 package dev.goldberry.example.book.pictures;
 
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.List;
 import java.util.stream.Stream;
 
@@ -84,6 +85,42 @@ class ScreenPicturesTest {
         if (scene != null) {
             scene.close();
         }
+    }
+
+    @TestFactory
+    Stream<DynamicTest> journeyWorkflows() {
+        return Stream.of(Shade.values())
+                .flatMap(shade -> Stream.of("company", "settings", "journal")
+                        .map(page -> DynamicTest.dynamicTest(page + "-" + shade.suffix(), () -> {
+                            var file = Path.of(
+                                    "..",
+                                    "docs",
+                                    "snapshot",
+                                    "images",
+                                    "journey-" + page + "-" + shade.suffix() + ".webp");
+                            GoldenImage.assertMatchesAtOneScale(file, 1200, 900, 1, (size, scale) -> {
+                                try (var session = Offscreen.of(size)
+                                        .scale(scale)
+                                        .stylesheets(scene.stylesheets(shade.theme()))
+                                        .fonts(fonts)
+                                        .session(scene.root("journey"))) {
+                                    switch (page) {
+                                        case "settings" ->
+                                            session.click("journey-settings").click("journey-save");
+                                        case "journal" -> {
+                                            session.click("journey-journal");
+                                            session.focus("journal-entry");
+                                            session.type(" We leave at dawn.");
+                                            session.click("journal-review");
+                                        }
+                                        case "company" ->
+                                            session.click("company-filter").type("shire");
+                                    }
+                                    return session.advance(Duration.ofMillis(500))
+                                            .frame();
+                                }
+                            });
+                        })));
     }
 
     @TestFactory

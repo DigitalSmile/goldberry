@@ -39,7 +39,7 @@ text.styling-code {
 }
 
 column.styling-swatch {
-  width: 96px;
+  min-width: 96px;
   gap: 4px;
   align-items: center;
 }
@@ -776,7 +776,7 @@ column.probe-result {
 /* Narrower than an alias swatch: a palette name is short, and Aurora's five
    fit on one line. */
 #design-palette column.styling-swatch {
-  width: 60px;
+  min-width: 60px;
 }
 
 #design-palette panel.styling-plate {

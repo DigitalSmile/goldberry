@@ -132,9 +132,8 @@ final class TimePickerState extends State<TimePicker> implements PickerField.Pic
     /// A wheel turned, or `Enter` was pressed on one.
     ///
     /// It writes text into the field, which is how the two halves stay in step.
-    /// The popover stays **open**, unlike a calendar's: a time is three wheels and
-    /// closing after the first would make the minutes unreachable. `Enter` and a
-    /// press outside are what close it, which is what every wheel picker does.
+    /// The popover stays open so the user can change the minutes after the
+    /// hour. `Escape` or a press outside dismisses it.
     private void turned(LocalTime time) {
         var shown = widget().resolvedFormat().format(time);
         if (shown.equals(text)) {
@@ -169,7 +168,7 @@ final class TimePickerState extends State<TimePicker> implements PickerField.Pic
             LOG.trace("this platform has no popup windows, so a time-picker cannot open its wheels");
             return false;
         }
-        setState(() -> wheels = opened.get().lightDismiss(true).takesFocus(false));
+        setState(() -> wheels = opened.get().lightDismiss(true));
         return true;
     }
 

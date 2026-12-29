@@ -418,7 +418,7 @@ class ThemeTest {
             var body = rank(theme, "body");
 
             assertEquals(Typography.INITIAL.size(), body.size(), 1e-9);
-            assertEquals(Typography.INITIAL.lineHeight(), body.resolvedLineHeight(), 1e-9);
+            assertEquals(Typography.INITIAL.resolvedLineHeight(), body.resolvedLineHeight(), 1e-9);
         }
     }
 }

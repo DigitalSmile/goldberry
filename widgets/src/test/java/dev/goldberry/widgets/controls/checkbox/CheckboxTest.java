@@ -331,7 +331,7 @@ class CheckboxTest {
             // target is at least 32x32 even when the visual is smaller -- the
             // checkbox is the design system's own example of that pair of numbers.
             var control = style("checkbox");
-            assertEquals(Length.points(32), control.height());
+            assertEquals(Length.points(32), control.limits().minHeight());
             assertEquals(Length.points(8), control.gap());
 
             var glyph = style("check-indicator");
