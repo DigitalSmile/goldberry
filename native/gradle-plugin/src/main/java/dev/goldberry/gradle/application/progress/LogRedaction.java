@@ -44,7 +44,7 @@ public final class LogRedaction {
     public static void checkArguments(List<String> arguments) {
         for (var argument : arguments) {
             if (!line(argument).equals(argument)) {
-                throw new GradleException("Remove credentials, signed URLs and controls from goldberry.nativeImageArgs. "
+                throw new GradleException("Remove credentials, signed URLs and controls from goldberry.compiler.nativeImageArgs. "
                         + "Gradle can print the compiler command.");
             }
         }

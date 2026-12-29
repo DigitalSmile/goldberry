@@ -45,99 +45,6 @@ def versionResource = tasks.register('pluginVersion') {
 }
 sourceSets.main.resources.srcDir(versionResource)
 
-// The selected CE JDK compiles the private builder and its image substitutions.
-tasks.named('processResources') {
-    into('dev/goldberry/gradle/application/cross') {
-        from('../cross/UnixBuilder.java', '../cross/WindowsHostBuilder.java', '../cross/WindowsHostBuilderTest.java',
-                '../cross/WindowsHostProviders.java', '../cross/UnixFeature.java',
-                '../linux-cross/LinuxBuilder.java', '../linux-cross/WindowsLinuxCompiler.java',
-                '../linux-cross/LinuxProviders.java', '../linux-cross/LinuxX64Providers.java',
-                '../linux-cross/MacLinuxBuilder.java', '../linux-cross/MacLinuxProviders.java')
-        into('mac-linux') {
-            from('../linux-cross/macos', '../macos-cross/host/FileDispatcherImpl.java')
-        }
-        from('../windows-cross') {
-            include 'WindowsBuilder.java', 'WindowsBuilderTest.java', 'WindowsProviders.java',
-                    'WindowsFeature.java', 'WindowsObject.java', 'WindowsImage.java'
-        }
-        from('../macos-cross') {
-            into 'darwin'
-            include 'cross.py', 'compatibility.py', 'linux_link.py', 'linked.py', 'image_drift.py',
-                    'macho.py', 'gradle_build.py', 'DarwinBuilder.java', 'DarwinProviders.java',
-                    'DarwinRuntimeAudit.java', 'DarwinProviderAudit.java', 'host/*.java', 'target-files.txt'
-        }
-    }
-}
-
-// Javadoc otherwise treats the embedded GraalVM builder sources as plugin sources.
-tasks.named('javadoc', Javadoc) {
-    classpath = sourceSets.main.output.classesDirs + sourceSets.main.compileClasspath
-}
-
-// Only the CI producer needs JDK 25. Keep it and the CAP probe out of the published plugin.
-sourceSets {
-    manifest {
-        resources.srcDir('../macos-cross')
-        resources.include('target-files.txt')
-    }
-}
-tasks.named('compileManifestJava', JavaCompile) {
-    options.release = javaVersion
-}
-[
-    crossReleases: 'Lists published GraalVM CE 25+ releases and their desktop archive digests.',
-    crossManifest: 'Measures this GraalVM CE platform.',
-    crossCatalog: 'Assembles the candidate manifests for every measured release and platform.',
-    publishCrossCatalog: 'Publishes the verified candidate ZIP to GitHub Container Registry.',
-    stageCrossCatalog: 'Uploads a qualified signed ZIP by digest without moving a registry tag.',
-    verifyCrossCatalog: 'Checks a staged signed digest and its stable history without publishing.',
-    promoteCrossCatalog: 'Verifies and promotes the signed toolchain catalog to the stable tag.'
-].each { action, summary ->
-    tasks.register(action, JavaExec) {
-        def signed = [stageCrossCatalog: 'stage', verifyCrossCatalog: 'verify', promoteCrossCatalog: 'stable'][action]
-        def publish = action == 'publishCrossCatalog' || signed != null
-        group = publish ? 'publishing' : 'distribution'
-        description = summary
-        classpath = sourceSets.manifest.runtimeClasspath
-        def directory = layout.buildDirectory.dir('toolchains').get()
-        if (publish) {
-            mainClass = 'dev.goldberry.gradle.application.cross.PublishCatalog'
-            if (signed != null) {
-                workingDir = rootProject.projectDir
-                args directory.file('signed/goldberry-toolchains.zip').asFile, signed
-            } else {
-                args directory.file('goldberry-toolchains.zip').asFile
-            }
-        } else {
-            mainClass = 'dev.goldberry.gradle.application.cross.Manifests'
-            args action, directory.asFile, providers.gradleProperty('goldberry.targets').getOrElse('')
-        }
-        executable = ProcessHandle.current().info().command().orElseThrow()
-        def needsGitHub = action != 'crossCatalog' &&
-                !(action == 'crossManifest' && providers.environmentVariable('GOLDBERRY_CE_RELEASE').present)
-        if (needsGitHub && gradle.startParameter.offline) {
-            doFirst {
-                throw new GradleException("${action} requires access to GitHub. Run without --offline.")
-            }
-        }
-    }
-}
-
-[
-    QualifyCatalog: 'Matches reviewed target reports to the measured candidate before offline signing.',
-    SignCatalog: 'Signs the reviewed routes in a local candidate and verifies the resulting catalog offline.'
-].each { producer, summary ->
-    tasks.register(producer == 'QualifyCatalog' ? 'qualifyCrossCatalog' : 'signCrossCatalog', JavaExec) {
-        group = 'distribution'
-        description = summary
-        classpath = sourceSets.manifest.runtimeClasspath
-        mainClass = "dev.goldberry.gradle.application.cross.${producer}"
-        workingDir = rootProject.projectDir
-        args layout.buildDirectory.dir('toolchains').get().asFile
-        executable = ProcessHandle.current().info().command().orElseThrow()
-    }
-}
-
 // A release and its rehearsal use the same per-platform files as the Maven classifiers.
 def staticInputs = providers.gradleProperty('goldberry.staticArtifactsDir')
 def releases = layout.buildDirectory.dir('native-release')
@@ -177,9 +84,6 @@ if (staticInputs.isPresent()) {
 }
 
 dependencies {
-    manifestImplementation sourceSets.main.output
-    manifestImplementation gradleApi()
-    testImplementation sourceSets.manifest.output
     testImplementation gradleTestKit()
     // Only the compatibility tests supply GraalVM's plugin. Consumers choose their own plugin classpath.
     testRuntimeOnly catalog.findLibrary('native-build-tools').get()
@@ -193,7 +97,6 @@ tasks.named('test') {
     testLogging { exceptionFormat = 'full' }
     def pluginJar = tasks.named('jar', Jar).flatMap { it.archiveFile }
     inputs.file(pluginJar).withPathSensitivity(PathSensitivity.NONE)
-    inputs.file('../cross/fixture.gradle').withPathSensitivity(PathSensitivity.RELATIVE)
     systemProperty 'goldberry.consumer.pluginJar', pluginJar.get().asFile.absolutePath
     if (staticInputs.isPresent()) {
         inputs.dir(releases).withPathSensitivity(PathSensitivity.RELATIVE)

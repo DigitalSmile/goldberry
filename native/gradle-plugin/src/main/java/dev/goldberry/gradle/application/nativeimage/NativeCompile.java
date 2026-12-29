@@ -1,6 +1,5 @@
 package dev.goldberry.gradle.application.nativeimage;
 
-import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.util.ArrayList;
@@ -34,15 +33,12 @@ import org.gradle.process.ExecOperations;
 import org.gradle.work.DisableCachingByDefault;
 
 import dev.goldberry.gradle.application.archive.ArchiveFiles;
-import dev.goldberry.gradle.application.cross.CrossBuilder;
-import dev.goldberry.gradle.application.cross.CrossCompile;
-import dev.goldberry.gradle.application.cross.LinuxCross;
 import dev.goldberry.gradle.application.progress.BuildProgress;
 import dev.goldberry.gradle.application.progress.LogRedaction;
 import dev.goldberry.gradle.application.progress.ReportingTask;
 import dev.goldberry.gradle.application.progress.ToolCancellation;
 
-/// Builds an executable with the selected target's embedded, adjacent or statically linked libraries.
+/// Builds an executable with the host's embedded, adjacent or statically linked libraries.
 @DisableCachingByDefault(because = "Native Image uses the host toolchain and linker")
 public abstract class NativeCompile extends DefaultTask implements ReportingTask {
     private static final String METADATA_DIRECTORIES = "-H:ConfigurationFileDirectories=";
@@ -103,22 +99,6 @@ public abstract class NativeCompile extends DefaultTask implements ReportingTask
 
     @Internal
     public abstract DirectoryProperty getGraalvmHome();
-
-    /// The prepared target measurements. Absent for every native host build.
-    @Optional
-    @InputFile
-    @PathSensitive(PathSensitivity.NONE)
-    public abstract RegularFileProperty getCrossAbi();
-
-    /// The target's Linux C toolchain checked on each Mac or Windows cross-build.
-    @Internal
-    public abstract DirectoryProperty getLinuxSysroot();
-
-    @Optional @InputFile @PathSensitive(PathSensitivity.NONE)
-    public abstract RegularFileProperty getWindowsCrt();
-
-    @Optional @InputFile @PathSensitive(PathSensitivity.NONE)
-    public abstract RegularFileProperty getWindowsSdk();
 
     @InputFiles
     @PathSensitive(PathSensitivity.ABSOLUTE)
@@ -199,42 +179,15 @@ public abstract class NativeCompile extends DefaultTask implements ReportingTask
             });
         }
         args.add(METADATA_DIRECTORIES + getGeneratedMetadata().get().getAsFile().getAbsolutePath());
-        var cross = getCrossAbi().isPresent();
-        if (cross) {
-            CrossCompile.checkTargetLibraries(getTarget().get(), getNativeClassifiers());
-            if (!getTarget().get().startsWith("linux-")) {
-                try {
-                    CrossBuilder.link(this, args, output);
-                    progress.exitCode(0);
-                    return;
-                } catch (InterruptedException interrupted) {
-                    Thread.currentThread().interrupt();
-                    progress.cancelled();
-                    throw new BuildCancelledException("Cross-compilation cancelled.");
-                }
-            }
-        }
         var outputName = output.toString();
-        args.addAll(List.of("-o", getTarget().get().equals("windows-x64")
+        args.addAll(List.of("-o", getWindows().get()
                 ? outputName.substring(0, outputName.length() - 4) : outputName));
-        var workspace = getTemporaryDir().toPath().resolve(getTarget().get());
-        var compiler = cross ? LinuxCross.configure(getGraalvmHome().get().getAsFile().toPath(), getTarget().get(),
-                getCrossAbi().get().getAsFile().toPath().getParent(),
-                workspace, getWorkingDirectory().get().getAsFile(), args,
-                getLinuxSysroot().getAsFile().map(File::toPath).getOrNull())
-                : tool.executable();
         var stdout = new NativeImageOutput(progress);
         var stderr = new NativeImageOutput(progress);
         int exit;
         try (stdout; stderr) {
             exit = getProcesses().exec(process -> {
-                process.executable(compiler);
-                if (cross) {
-                    LinuxCross.prepareEnvironment(process.getEnvironment());
-                    var privateHome = workspace.resolve("host").toString();
-                    process.environment("JAVA_HOME", privateHome);
-                    process.environment("GRAALVM_HOME", privateHome);
-                }
+                process.executable(tool.executable());
                 process.workingDir(getWorkingDirectory().get().getAsFile());
                 process.args(args);
                 process.setStandardOutput(stdout);
@@ -246,7 +199,7 @@ public abstract class NativeCompile extends DefaultTask implements ReportingTask
                 progress.cancelled();
                 throw new BuildCancelledException("Native Image compilation cancelled.");
             }
-            throw new GradleException("Cannot run Native Image. Check goldberry.graalvmHome and the host toolchain.");
+            throw new GradleException("Cannot run Native Image. Check goldberry.compiler.graalvmHome and the host toolchain.");
         }
         checkExit(progress, exit, stderr.error() != null ? stderr.error() : stdout.error());
         if (!Files.isRegularFile(output)) {

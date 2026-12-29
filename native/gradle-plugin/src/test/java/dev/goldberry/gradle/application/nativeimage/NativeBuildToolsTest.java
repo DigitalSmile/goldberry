@@ -42,7 +42,7 @@ class NativeBuildToolsTest {
         assertTrue(compile.getDependsOn().contains("weaveModels"));
         assertTrue(nativeTests.getDependsOn().containsAll(List.of("weaveModels", "weaveTestModels")));
         assertTrue(tasks.getNames().containsAll(List.of("nativeTest", "distZip", "run")));
-        assertTrue(tasks.getNames().containsAll(List.of("goldberryCrossCheck", "goldberryCrossPrepare")));
+        assertFalse(tasks.getNames().stream().anyMatch(name -> name.startsWith("goldberryCross")));
         assertFalse(tasks.getNames().contains("goldberryNativeApplicationJar"));
         assertFalse(tasks.getNames().contains("nativeDistribution"));
     }

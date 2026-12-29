@@ -99,6 +99,9 @@ Never substitute another release or silently switch linkage.
 
 ### 2. Select native linkage
 
+Set `nativeLinkage` inside the optional `goldberry.compiler` block.
+[Compiler settings checks](verification.md#gradle-compiler-settings)
+
 | `nativeLinkage` | What the plugin ships | How Goldberry loads it |
 |---|---|---|
 | `embedded` | Current executable with classifier resources | Extract a shared library on first use. Keep this default during qualification. |
@@ -138,11 +141,14 @@ For signing, follow the [platform settings](snapshot/goldberry-gradle-plugin.md#
 
 ```groovy
 goldberry {
-    nativeLinkage = 'static'
-    nativeResources = ['images/**', 'fonts/**']
-    resources {
-        mode = 'hybrid'
-        external = ['images/**', 'themes/**']
+    compiler {
+        type = "graalvm"
+        nativeLinkage = 'static'
+        nativeResources = ['images/**', 'fonts/**']
+        resources {
+            mode = 'hybrid'
+            external = ['images/**', 'themes/**']
+        }
     }
     packaging {
         name = 'Counter'
@@ -267,5 +273,3 @@ Share the counter fixture, checked wrapper and task contract with the
 [IDE wizard and run configurations](ide-plugin-plan.md#4-generate-a-runnable-project-and-launch-both-targets).
 Track target availability and publication in
 [Verification](verification.md#gradle-application-and-ide-plugin-acceptance).
-The [cross-compilation plan](cross-compilation.md) covers local builds
-for other desktops and the [host and target matrix](cross-compilation.md#host-and-target-matrix).

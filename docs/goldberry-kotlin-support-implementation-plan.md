@@ -320,7 +320,7 @@ application {
 
 This preferred template follows the current development plugin profile: apply Gradle's `application` explicitly; `dev.goldberry.application` applies the weaving integration and selects the matching BOM. Its modular launch profile requires `module-info.java`, `mainModule`, and `mainClass`. The delivered template needs exact repositories/staged artifacts and a verified mixed-language module descriptor. The compatibility-only sample may omit `goldberry-kotlin` when it uses only the Java API. [G16]
 
-Use the current plugin's `goldberry.graalvmHome`, `nativeImageArgs`, resource and native-linkage settings where needed. Its native tasks stage model weaving independently; setting `goldberry.nativeImage=true` is not required merely to build the staged executable. Do not apply the external Native Build Tools plugin alongside this profile without a designed compatibility layer: both own native task names. [G15]
+Set `graalvmHome`, `nativeImageArgs`, resources and native linkage under `goldberry.compiler`. Native tasks stage model weaving independently of `goldberry.compiler.nativeImage`. Follow the [task ownership rules](snapshot/goldberry-gradle-plugin.md#choose-the-native-task-owner) when applying Native Build Tools. [G15]
 
 The older saved application-plugin plan proposed keeping `graalvmNative` authoritative. Preserve its toolchain and workspace requirements while using the application plugin as the integration baseline. An external Native Build Tools profile would need separate integration and tests for the shared weaving tasks. [P02]
 

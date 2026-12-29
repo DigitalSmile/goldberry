@@ -111,7 +111,7 @@ class StageNativeLibrariesTest {
                     id 'dev.goldberry.application'
                 }
                 goldberry {
-                    targets = ["windows-x64"]
+                    compiler { targets = ["windows-x64"] }
                     nativeLibraries {
                         runtime('codec') {
                             if (providers.gradleProperty('windowsOnly').isPresent()) onlyOn('windows-x64')

@@ -54,7 +54,7 @@ class WeavingTasksTest {
         assertTrue(dependsOn(project.getTasks().getByName("testClasses"), "weaveTestCatalog"));
 
         var image = project(new File(directory, "image"));
-        image.getExtensions().getByType(GoldberryWeaveExtension.class).getNativeImage().set(true);
+        image.getExtensions().getByType(GoldberryWeaveExtension.class).getCompiler().getNativeImage().set(true);
         assertTrue(dependsOn(image.getTasks().getByName("classes"), "weaveModels"));
     }
 

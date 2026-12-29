@@ -45,11 +45,11 @@ public abstract class ResolveNativeLibraries extends DefaultTask implements Repo
         var path = host ? "goldberry/host-libraries/" : "goldberry/native-libraries/";
         return project.getTasks().register(taskName, ResolveNativeLibraries.class, task -> {
             if (host) {
-                var mode = project.getExtensions().getByType(GoldberryWeaveExtension.class).getNativeLinkage();
+                var mode = project.getExtensions().getByType(GoldberryWeaveExtension.class).getCompiler().getNativeLinkage();
                 task.getLinkage().set(target.zip(mode, (id, linkage) -> {
                     if (id.equals("windows-x64") && linkage.equals("static")) {
                         throw new GradleException("Static Goldberry linkage on windows-x64 needs MSVC-compatible "
-                                + "archives. Set goldberry.nativeLinkage to 'embedded' or 'dynamic'.");
+                                + "archives. Set goldberry.compiler.nativeLinkage to 'embedded' or 'dynamic'.");
                     }
                     return linkage;
                 }));

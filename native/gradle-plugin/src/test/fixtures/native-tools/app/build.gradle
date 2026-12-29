@@ -5,7 +5,7 @@ plugins {
 }
 
 application { mainClass = 'example.Main' }
-goldberry { targets { linuxX64() } }
+goldberry { compiler { targets = ['linux-x64'] } }
 graalvmNative {
     binaries {
         main { imageName.set('qualified') }

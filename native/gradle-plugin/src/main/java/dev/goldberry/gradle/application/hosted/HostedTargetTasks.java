@@ -61,11 +61,11 @@ public final class HostedTargetTasks {
                 if (packages) {
                     return local.get() ? "nativeVerify" : List.of();
                 }
-                if (!extension.getNativeLinkage().get().equals("embedded")) {
-                    throw new GradleException("goldberryBuildTargets requires goldberry.nativeLinkage = 'embedded'. "
+                if (!extension.getCompiler().getNativeLinkage().get().equals("embedded")) {
+                    throw new GradleException("goldberryBuildTargets requires goldberry.compiler.nativeLinkage = 'embedded'. "
                             + "Use nativeCompile for a local dynamic or static build.");
                 }
-                if (!extension.getResources().getMode().get().equals("embedded")) {
+                if (!extension.getCompiler().getResources().getMode().get().equals("embedded")) {
                     throw new GradleException("goldberryBuildTargets collects only the executable. "
                             + "Use nativeCompile for external or hybrid resources.");
                 }
@@ -81,7 +81,7 @@ public final class HostedTargetTasks {
                 var application = project.getExtensions().getByType(JavaApplication.class);
                 task.getApplicationName().set(project.getProviders().provider(application::getApplicationName));
                 task.getIdentifier().set(extension.getPackaging().getIdentifier());
-                task.getNativeLinkage().set(extension.getNativeLinkage());
+                task.getNativeLinkage().set(extension.getCompiler().getNativeLinkage());
                 var linux = extension.getPackaging().getLinux();
                 task.getSigningKey().set(linux.getSigning().flatMap(sign ->
                         sign ? linux.getSigningKey().orElse("") : null));

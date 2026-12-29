@@ -26,6 +26,7 @@ import org.gradle.jvm.toolchain.JavaToolchainService;
 import org.gradle.process.CommandLineArgumentProvider;
 
 import dev.goldberry.gradle.GoldberryPluginVersion;
+import dev.goldberry.gradle.application.nativeimage.CompilerOptions;
 
 /// Catalogue and model tasks configured by the Goldberry application plugin
 /// for both applications and libraries. They use the project's Java toolchain.
@@ -33,7 +34,7 @@ import dev.goldberry.gradle.GoldberryPluginVersion;
 /// `weaveCatalog` and `weaveTestCatalog` register `@Markup` widgets before
 /// `classes` and `testClasses` respectively. `weaveModels` and `weaveTestModels`
 /// process `@Bind` and `@Action`. Run the model tasks directly or enable
-/// [GoldberryWeaveExtension#getNativeImage()] to add them to the lifecycle.
+/// [CompilerOptions#getNativeImage()] to add them to the lifecycle.
 ///
 /// Read more: [Ahead-of-time binding](https://goldberry.dev/docs/ahead-of-time-binding.html).
 public final class WeavingTasks {
@@ -51,7 +52,7 @@ public final class WeavingTasks {
     public static void configure(Project project) {
         project.getPluginManager().apply(JavaPlugin.class);
         var extension = project.getExtensions().create(GoldberryWeaveExtension.NAME, GoldberryWeaveExtension.class);
-        extension.getNativeImage().convention(project.getProviders()
+        var nativeImage = extension.getCompiler().getNativeImage().convention(project.getProviders()
                 .gradleProperty("goldberry.nativeImage")
                 .map(value -> value.isEmpty() || Boolean.parseBoolean(value))
                 .orElse(false));
@@ -94,7 +95,7 @@ public final class WeavingTasks {
             var lifecycle = main ? JavaPlugin.CLASSES_TASK_NAME : "testClasses";
             tasks.named(lifecycle).configure(task -> {
                 task.dependsOn(catalog);
-                task.dependsOn(extension.getNativeImage().map(on -> on ? List.of(models) : List.of()));
+                task.dependsOn(nativeImage.map(on -> on ? List.of(models) : List.of()));
             });
             if (main) {
                 // The jar packages woven classes when both are in the graph.

@@ -1,20 +1,21 @@
 package dev.goldberry.gradle.weave;
 
 import org.gradle.api.Action;
-import org.gradle.api.file.DirectoryProperty;
-import org.gradle.api.provider.ListProperty;
 import org.gradle.api.provider.Property;
 import org.gradle.api.tasks.Nested;
 
 import dev.goldberry.gradle.application.library.dsl.RuntimeLibraries;
-import dev.goldberry.gradle.application.nativeimage.NativeResourceOptions;
+import dev.goldberry.gradle.application.nativeimage.CompilerOptions;
 import dev.goldberry.gradle.application.packaging.NativePackagingOptions;
 
-/// Configures Goldberry weaving through the `goldberry` block.
+/// Configures the Goldberry application plugin through the `goldberry` block.
 ///
 /// ```groovy
 /// goldberry {
-///     nativeImage = true
+///     compiler {
+///         type = "graalvm"
+///         nativeImage = true
+///     }
 /// }
 /// ```
 ///
@@ -24,14 +25,14 @@ public abstract class GoldberryWeaveExtension {
     /// The extension name in a build script.
     public static final String NAME = "goldberry";
 
-    /// Whether the Java class lifecycle runs model weaving. Defaults to false
-    /// unless `-Pgoldberry.nativeImage=true` is set. Catalogue weaving runs
-    /// independently of this setting.
-    public abstract Property<Boolean> getNativeImage();
+    /// Native compiler settings. The default compiler is GraalVM.
+    @Nested
+    public abstract CompilerOptions getCompiler();
 
-    /// Destinations for JVM distributions and native builds when the application plugin is applied.
-    /// Defaults to the host target. `-Pgoldberry.targets` overrides this list.
-    public abstract ListProperty<String> getTargets();
+    /// Configures the compiler for applications or library weaving.
+    public void compiler(Action<? super CompilerOptions> configure) {
+        configure.execute(getCompiler());
+    }
 
     /// Application runtime libraries for local builds.
     @Nested
@@ -40,29 +41,6 @@ public abstract class GoldberryWeaveExtension {
     /// Declares runtime library sources by target.
     public void nativeLibraries(Action<? super RuntimeLibraries> configure) {
         configure.execute(getNativeLibraries());
-    }
-
-    /// GraalVM for JDK 25. Defaults to `GRAALVM_HOME` or a detected Gradle toolchain.
-    public abstract DirectoryProperty getGraalvmHome();
-
-    /// Additional arguments for `native-image`, with one list element per argument.
-    public abstract ListProperty<String> getNativeImageArgs();
-
-    /// Host native builds embed the classifier libraries by default (`embedded`).
-    /// Set `dynamic` to install verified libraries beside the executable or
-    /// `static` to link verified archives into the executable on Linux and macOS.
-    public abstract Property<String> getNativeLinkage();
-
-    /// Extra resource globs for the application module in a native image.
-    public abstract ListProperty<String> getNativeResources();
-
-    /// Placement of application assets for the host executable.
-    @Nested
-    public abstract NativeResourceOptions getResources();
-
-    /// Configures application resource placement independently of native linkage.
-    public void resources(Action<? super NativeResourceOptions> configure) {
-        configure.execute(getResources());
     }
 
     /// Application identity and installer settings for native packages.

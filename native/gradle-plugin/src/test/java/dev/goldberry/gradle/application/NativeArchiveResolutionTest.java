@@ -58,9 +58,11 @@ class NativeArchiveResolutionTest {
                     mainClass = 'demo.Main'
                 }
                 goldberry {
-                    nativeLinkage = '%s'
-                    graalvmHome = layout.projectDirectory.dir('tools')
-                    targets = ['windows-x64']
+                    compiler {
+                        nativeLinkage = '%s'
+                        graalvmHome = layout.projectDirectory.dir('tools')
+                        targets = ['windows-x64']
+                    }
                 }
                 tasks.named('goldberryNativeResourceMetadata') { applicationJar = file('woven.jar') }
                 tasks.named('nativeCompile') { modulePath.setFrom(files('woven.jar')) }
@@ -136,7 +138,7 @@ class NativeArchiveResolutionTest {
         Files.writeString(project.resolve("settings.gradle"), "rootProject.name = 'windows'");
         Files.writeString(project.resolve("build.gradle"), """
                 plugins { id 'dev.goldberry.application' }
-                goldberry { nativeLinkage = 'static' }
+                goldberry { compiler { nativeLinkage = 'static' } }
                 dev.goldberry.gradle.application.archive.ResolveNativeLibraries.register(project,
                     providers.provider { 'windows-x64' }, providers.provider { ['core'] }, '2026.4', true)
                 """);

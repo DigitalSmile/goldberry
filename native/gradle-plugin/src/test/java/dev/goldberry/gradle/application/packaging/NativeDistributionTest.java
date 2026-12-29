@@ -179,7 +179,7 @@ class NativeDistributionTest {
     void rejectsPrivateCompilerArgumentsWithoutLoggingThem() throws IOException {
         application("gradle");
         Files.writeString(project.resolve("build.gradle"),
-                "goldberry.nativeImageArgs.add('-Dtoken=private-fixture-value')\n", APPEND);
+                "goldberry.compiler.nativeImageArgs.add('-Dtoken=private-fixture-value')\n", APPEND);
         var failure = runner("nativeCompile", "--info").buildAndFail();
         assertEquals("failed", report(failure).get(":nativeCompile/native-compile"));
         assertFalse(Files.exists(project.resolve("build/native/nativeCompile/counter")));
@@ -314,9 +314,12 @@ class NativeDistributionTest {
                     mainClass.set("demo.Main")
                 }
                 goldberry {
-                    graalvmHome.set(layout.projectDirectory.dir("tools"))
-                    nativeLinkage = "dynamic"
-                    resources { mode = providers.gradleProperty("placement").getOrElse("external") }
+                    compiler {
+                        type = "graalvm"
+                        graalvmHome.set(layout.projectDirectory.dir("tools"))
+                        nativeLinkage = "dynamic"
+                        resources { mode = providers.gradleProperty("placement").getOrElse("external") }
+                    }
                     packaging {
                         name = "Counter"
                         identifier = providers.gradleProperty("packageId").getOrElse("org.example.counter")

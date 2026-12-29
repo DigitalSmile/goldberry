@@ -105,10 +105,13 @@ class PublishedApplicationPluginTest {
 
                 application { mainClass = 'com.example.hello.NativeSmoke' }
                 goldberry {
-                    graalvmHome.fileValue(file(providers.gradleProperty('fixtureGraalvmHome').get()))
-                    nativeResources = ['com/example/hello/native-smoke.txt']
-                    nativeImageArgs = ['-Ob', '--parallelism=4', '-J-Xmx4g',
-                        '-H:ConfigurationFileDirectories=' + file('native-configuration')]
+                    compiler {
+                        type = "graalvm"
+                        graalvmHome.fileValue(file(providers.gradleProperty('fixtureGraalvmHome').get()))
+                        nativeResources = ['com/example/hello/native-smoke.txt']
+                        nativeImageArgs = ['-Ob', '--parallelism=4', '-J-Xmx4g',
+                            '-H:ConfigurationFileDirectories=' + file('native-configuration')]
+                    }
                 }
                 """, StandardOpenOption.APPEND);
 
@@ -160,7 +163,7 @@ class PublishedApplicationPluginTest {
         Files.writeString(project.resolve("build.gradle"), """
 
                 goldberry {
-                    graalvmHome.set(layout.projectDirectory.dir('unused-graalvm'))
+                    compiler { graalvmHome.set(layout.projectDirectory.dir('unused-graalvm')) }
                     githubToken.set(providers.provider {
                         throw new GradleException('GitHub token queried for a local build')
                     })
@@ -206,7 +209,7 @@ class PublishedApplicationPluginTest {
         var host = hostClassifier();
         Files.writeString(project.resolve("build.gradle"), """
 
-                goldberry { targets = ['%s'] }
+                goldberry { compiler { targets = ['%s'] } }
                 tasks.named('nativeCompile') { throw new GradleException('Local compile was configured') }
                 """.formatted(host), StandardOpenOption.APPEND);
         var result = consume(project, "--dry-run", "-Pgoldberry.targets=" + offHostClassifier(host),
@@ -221,7 +224,7 @@ class PublishedApplicationPluginTest {
         stageCounter(project, "gradle");
         Files.writeString(project.resolve("build.gradle"), """
 
-                goldberry { graalvmHome.set(layout.projectDirectory.dir('unused-graalvm')) }
+                goldberry { compiler { graalvmHome.set(layout.projectDirectory.dir('unused-graalvm')) } }
                 """, StandardOpenOption.APPEND);
         var revision = commitFixture(project);
         Files.writeString(project.resolve("src/main/resources/com/example/hello/hello.css"), "\n/* local edit */\n",
@@ -250,7 +253,7 @@ class PublishedApplicationPluginTest {
         var build = script.equals("gradle") ? """
                 plugins { id 'dev.goldberry.application' version '%s' }
                 java { toolchain { languageVersion = JavaLanguageVersion.of(25) } }
-                goldberry { nativeImage = true }
+                goldberry { compiler { nativeImage = true } }
 
                 assert !plugins.hasPlugin('application')
                 assert !tasks.names.contains('nativeCompile')
@@ -262,7 +265,7 @@ class PublishedApplicationPluginTest {
                 """ : """
                 plugins { id("dev.goldberry.application") version "%s" }
                 java { toolchain { languageVersion = JavaLanguageVersion.of(25) } }
-                goldberry { nativeImage = true }
+                goldberry { compiler { nativeImage = true } }
 
                 check(!plugins.hasPlugin("application"))
                 check("nativeCompile" !in tasks.names)
@@ -313,7 +316,7 @@ class PublishedApplicationPluginTest {
         stageCounter(project, "gradle");
         Files.writeString(project.resolve("build.gradle"), """
 
-                goldberry { targets = ['linux-x64', 'macos-aarch64'] }
+                goldberry { compiler { targets = ['linux-x64', 'macos-aarch64'] } }
                 application { applicationDefaultJvmArgs = ['-Dportable.user=with space'] }
                 """, StandardOpenOption.APPEND);
         var result = consumePortable(project, "--configuration-cache", "distZip", "distTar", "installDist").build();
@@ -382,7 +385,7 @@ class PublishedApplicationPluginTest {
         var build = project.resolve("build.gradle.kts");
         Files.writeString(build, """
 
-                goldberry { targets = listOf("linux-x64", "macos-aarch64") }
+                goldberry { compiler { targets = listOf("linux-x64", "macos-aarch64") } }
                 dependencies {
                     implementation("dev.goldberry:goldberry-camera")
                     implementation("dev.goldberry:goldberry-vector")

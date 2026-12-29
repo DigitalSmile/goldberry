@@ -15,6 +15,14 @@
   Remove any `weaverVersion` assignment from `goldberry { }` when upgrading.
   Use the plugin version in `plugins { }` to select the matching release.
 
+- Move `targets`, `nativeImage`, `graalvmHome`, `nativeImageArgs`,
+  `nativeLinkage`, `nativeResources` and `resources { }` into
+  `goldberry { compiler { ... } }`. The block is optional and defaults to
+  `type = "graalvm"`. Keep `packaging`, `nativeLibraries` and GitHub settings
+  directly under `goldberry`. Replace experimental `goldberryCross*` tasks
+  with `nativeCompile` on each destination or configure hosted builds.
+  The `-Pgoldberry.targets` and `-Pgoldberry.nativeImage` flags still work.
+
 - The default date picker requires a full year. For markup `change` handlers,
   parse nonblank single dates with
   `DateFormat.of(Locale.getDefault(Locale.Category.FORMAT)).formatter()`.

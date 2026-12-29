@@ -3,7 +3,6 @@ package dev.goldberry.gradle.application.progress;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.time.Clock;
-import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -30,7 +29,6 @@ import org.gradle.tooling.events.task.TaskFinishEvent;
 import org.gradle.tooling.events.task.TaskSkippedResult;
 import org.gradle.tooling.events.task.TaskSuccessResult;
 
-import dev.goldberry.gradle.application.HostTarget;
 import dev.goldberry.gradle.application.progress.BuildProgress.Step;
 
 /// One application build's reports. The service is recreated on configuration-cache reuse.
@@ -77,9 +75,8 @@ public abstract class NativeBuildReport implements BuildService<NativeBuildRepor
             task.getBuildReport().set(report);
         });
         // These tasks have no in-action progress. Gradle supplies their terminal outcome.
-        var names = new ArrayList<>(List.of("goldberryNativeApplicationJar", "goldberryNativeResourceMetadata",
-                "nativeImageMetadata", "nativeRun", "goldberryPrepareTargetBuild", "goldberryPreparePackageTargets"));
-        for (var target : HostTarget.values()) names.add("goldberryCrossResourceMetadata" + target.taskSuffix());
+        var names = List.of("goldberryNativeApplicationJar", "goldberryNativeResourceMetadata",
+                "nativeImageMetadata", "nativeRun", "goldberryPrepareTargetBuild", "goldberryPreparePackageTargets");
         for (var name : names) {
             project.getTasks().named(name).configure(task -> {
                 task.usesService(report);
@@ -155,21 +152,6 @@ public abstract class NativeBuildReport implements BuildService<NativeBuildRepor
     }
 
     TaskStep taskStep(String name) {
-        // Gradle can finish a task without running its action. The suffix still identifies its one target.
-        if (name.startsWith("goldberryCross")) {
-            for (var target : HostTarget.values()) {
-                var suffix = target.taskSuffix();
-                if (!name.endsWith(suffix)) continue;
-                var targets = List.of(target.classifier());
-                return switch (name.substring(0, name.length() - suffix.length())) {
-                    case "goldberryCrossResourceMetadata" -> new TaskStep(Step.METADATA, targets);
-                    case "goldberryCrossNativeImage" -> new TaskStep(Step.COMPILE, targets);
-                    case "goldberryCrossCompile" -> new TaskStep(Step.DISTRIBUTE, targets);
-                    default -> null;
-                };
-            }
-            return null;
-        }
         var step = switch (name) {
             case "goldberryResolveNativeLibraries", "goldberryResolveHostLibraries" -> Step.RESOLVE;
             case "goldberryNativeApplicationJar" -> Step.WEAVE;

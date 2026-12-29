@@ -445,91 +445,11 @@ class PublishWorkflowsTest {
     @Test
     @DisplayName("exactly one workflow publishes to Maven Central")
     void oneCentralPublisher() {
-        for (var name : new String[]{"linux.yml", "macos.yml", "windows.yml", "showcase.yml", "toolchains.yml",
+        for (var name : new String[]{"linux.yml", "macos.yml", "windows.yml", "showcase.yml",
                 "snapshot.yml", "release.yml", "nightly.yml", "benchmarks.yml", "codeql.yml", "qodana.yml"}) {
             assertFalse(Repository.workflow(name).contains("publishToMavenCentral"),
                     name + " publishes to Central; only publish.yml may");
         }
-    }
-
-    @ParameterizedTest(name = "{0} measures on {1}")
-    @CsvSource({"linux-x64, ubuntu-24.04", "linux-aarch64, ubuntu-24.04-arm",
-            "macos-aarch64, macos-15", "windows-x64, windows-2022"})
-    void toolchainMeasurementsUseNativeRunners(String target, String runner) {
-        var workflow = Repository.workflow("toolchains.yml");
-        assertTrue(workflow.contains("runs-on: ${{ matrix.runner }}"));
-        var pair = Pattern.compile("(?m)target: " + target + "\\s+runner: " + Pattern.quote(runner) + "$");
-        assertTrue(pair.matcher(workflow).find(), target);
-    }
-
-    @Test
-    void nightlyToolchainsReuseMeasurementsAndRequireAllPlatforms() {
-        var workflow = Repository.workflow("toolchains.yml");
-        assertTrue(Pattern.compile("schedule:\\s+- cron:").matcher(workflow).find());
-        var jobs = workflow.split("\n  (?:measure|catalog|publish):\n");
-        assertEquals(4, jobs.length);
-        for (var job : jobs) {
-            assertTrue(job.contains("uses: graalvm/setup-graalvm@"));
-            assertFalse(job.contains("uses: actions/setup-java@"));
-            assertEquals(1, job.lines().filter(line -> line.strip().equals("distribution: graalvm-community")).count());
-        }
-        var discover = jobs[0];
-        assertTrue(discover.contains("\ndefaults:\n  run:\n    shell: bash\n"),
-                "PowerShell splits dotted Gradle properties on the Windows runner");
-        assertTrue(discover.contains(":crossReleases"));
-        assertTrue(discover.contains("steps.discover.outputs.releases"));
-        var measure = jobs[1];
-        var matrices = measure.split("\n  measure-macos:\n");
-        assertEquals(2, matrices.length);
-        for (var matrix : matrices) {
-            assertTrue(matrix.contains("needs: discover"));
-            assertTrue(matrix.contains("fromJSON(needs.discover.outputs.releases)"));
-            assertTrue(matrix.contains("fail-fast: false"));
-        }
-        assertTrue(matrices[0].contains("target: [linux-x64, linux-aarch64, windows-x64]"));
-        assertTrue(matrices[0].contains("steps: &measurements"));
-        assertTrue(matrices[1].contains("target: [macos-aarch64]"));
-        assertTrue(matrices[1].contains("max-parallel: 1\n"));
-        assertTrue(matrices[1].contains("steps: *measurements"));
-        assertTrue(measure.contains("version: ${{ matrix.release.version }}"));
-        assertTrue(measure.contains("java-version: ${{ matrix.release.java }}"));
-        assertTrue(measure.contains("toJSON(matrix.release)"));
-        assertFalse(measure.contains("25i-latest"));
-        for (var bootstrap : new String[]{discover, jobs[2], jobs[3]}) {
-            var version = Pattern.compile("java-version: ['\"]?(\\d+)").matcher(bootstrap);
-            assertTrue(version.find() && Integer.parseInt(version.group(1)) >= 25);
-        }
-        var steps = Pattern.compile("\n +- ").splitAsStream(measure).toList();
-        var cache = steps.stream().filter(step -> step.contains("uses: actions/cache@")).findFirst().orElseThrow();
-        assertTrue(cache.contains("id: measurements"));
-        var key = cache.lines().map(String::strip).filter(line -> line.startsWith("key:")).findFirst().orElseThrow();
-        assertTrue(key.contains("matrix.target") && key.contains("steps.fingerprint.outputs.key"), key);
-        assertTrue(key.contains("matrix.release.tag") && key.contains("matrix.release.assets[matrix.target].sha256"), key);
-        assertTrue(key.contains("matrix.target == 'macos-aarch64' && hashFiles('native/macos-cross/target-files.txt')"), key);
-        assertFalse(key.contains("github.sha") || key.contains("github.run_"), key);
-        var probes = steps.stream().filter(step -> step.contains(":crossManifest")).toList();
-        assertEquals(1, probes.size());
-        assertTrue(probes.getFirst().contains("if: steps.measurements.outputs.cache-hit != 'true'"));
-        assertTrue(steps.stream().anyMatch(step -> step.contains("uses: actions/upload-artifact@")
-                && step.contains("matrix.target") && !step.contains("cache-hit")));
-        assertTrue(measure.contains("name: ${{ matrix.release.tag }}-${{ matrix.target }}"));
-        var catalog = jobs[2];
-        assertTrue(catalog.contains("needs: [discover, measure, measure-macos]"));
-        assertTrue(catalog.contains("GOLDBERRY_CE_RELEASES: ${{ needs.discover.outputs.releases }}"));
-        var download = catalog.indexOf("uses: actions/download-artifact@");
-        assertTrue(download >= 0 && download < catalog.indexOf(":crossCatalog"));
-        assertTrue(catalog.contains("archive: false"));
-        assertFalse(discover.contains("packages: write") || measure.contains("packages: write") || catalog.contains("packages: write"));
-        var publish = jobs[3];
-        assertTrue(publish.contains("needs: catalog"));
-        assertTrue(publish.contains("github.repository == 'DigitalSmile/goldberry'"));
-        assertTrue(publish.contains("github.ref_type == 'branch'"));
-        assertTrue(publish.contains("github.ref_name == github.event.repository.default_branch"));
-        assertTrue(publish.contains("packages: write"));
-        assertTrue(publish.contains("name: goldberry-toolchains.zip"));
-        assertTrue(publish.contains("skip-decompress: true"));
-        assertTrue(publish.contains(":publishCrossCatalog"));
-        assertFalse(workflow.contains("continue-on-error: true"));
     }
 
     @Test

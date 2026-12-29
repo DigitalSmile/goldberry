@@ -2,145 +2,18 @@
 
 The implementation lives in [native/gradle-plugin](../native/gradle-plugin/).
 The [plugin plan](gradle-plugin-plan.md) covers host and hosted builds.
-The [cross-compilation plan](cross-compilation.md) covers foreign native targets.
 [Verification](verification.md#native-distribution-acceptance) covers the
 repeatable checks. See the [earlier run logs](https://github.com/DigitalSmile/goldberry/blob/30d2dcda385f8f119d1071e19d00bc693f9c0dc6/docs/verification.md)
 for local rehearsals and CI investigations through `30d2dcda`.
 
 ## Application tooling
 
-### 2026-12-22 · Cross-compilation qualification
+### 2026-12-29 · Compiler settings
 
-- [x] Exercise the three-target graph offline from a path with spaces.
-  Check configuration-cache reuse and transfer separate dependency manifests.
-- [x] Build the [Showcase](../native/cross/showcase/README.md) with its
-  optional libraries and require the requested desktop presentation path.
-- [x] Validate paired comparisons and reviewed supplemental data before
-  offline signing. Separate immutable staging from anonymous verification
-  and the protected stable update. [Procedure](catalog-qualification.md)
-- [ ] Collect the remaining hosted and OS-specific evidence.
-  [Results and open checks](verification.md#cross-compilation-qualification)
-
-### 2026-12-22 · Linux ARM64 host and destination checks
-
-- [x] Select Windows x64 and macOS ARM64 alongside Linux x64 on Linux
-  ARM64. Generate both objects with Linux ARM64 CE, link on a Mac and
-  exercise the [relocated Counters](verification.md#linux-arm64-host-and-end-to-end-ci).
-- [x] Add a [manual end-to-end workflow](../native/cross/e2e/README.md)
-  for selected directions and target controls.
-- [x] Run the hosted Linux ARM64 row and review each destination report.
-  All three links passed. The Linux x64 job missed a flat download
-  and the [recovered binary](verification.md#hosted-cross-compilation-e2e)
-  passed under QEMU.
-- [x] Repeat the matrix with the corrected plugin and verifier. Both
-  Linux destinations ran the [previously missed Counters](verification.md#windows-host-provider-discovery).
-
-### 2026-12-22 · Windows x64 host
-
-- [x] Wire both Linux targets and macOS ARM64 to the Windows host.
-  Select executable names by target, probe the required tools and use
-  response files for long paths. Check the shared builder against the
-  Windows and destination JMODs.
-  [ADR-0837](snapshot/adr/0837-the-windows-builder-retains-its-host-runtime.md) ·
-  [Verification](verification.md#windows-x64-host)
-- [x] Reproduce the Windows builder's [SunMSCAPI registration](verification.md#windows-host-provider-discovery)
-  and verify the target provider order before analysis.
-- [x] Repeat the individual Windows builds and shared Mac comparison on
-  [Actions](verification.md#apple-silicon-e2e-allocation).
-
-### 2026-12-21 · Apple Silicon to Windows x64
-
-- [x] Check the Mac COFF link, build the Windows probe and a minimal main,
-  then build Counter for Windows x64 and both Linux targets together.
-  [ADR-0836](snapshot/adr/0836-the-windows-object-writer-uses-the-target-cpu.md) ·
-  [Verification](verification.md#apple-silicon-to-windows-x64)
-- [x] Run the Mac-built Windows main, probe and Counter under Wine with
-  a [Unicode file control](verification.md#apple-silicon-to-windows-x64).
-- [ ] Compare the [Mac-built Windows binaries](verification.md#apple-silicon-to-windows-x64)
-  with native controls on Windows x64.
-
-### 2026-12-21 · Apple Silicon to Linux
-
-- [x] Select the target sysroot, JDK modules, file flags and foreign linker
-  on the Mac. Build [Linux ARM64](verification.md#apple-silicon-to-linux-arm64)
-  and [Linux x64](verification.md#apple-silicon-to-linux-x64) Counters together
-  and run each in its own guest. [ADR-0835](snapshot/adr/0835-the-mac-to-linux-link-check-is-independent-of-native-image.md)
-- [ ] Compare the same executables with native controls on each Linux desktop.
-  [Open checks](verification.md#apple-silicon-to-linux-x64)
-
-### 2026-12-21 · Multi-target cross-compilation
-
-- [x] Select all requested cross tasks after the DSL is configured,
-  share preparation and weaving, and isolate target metadata, compilers,
-  outputs and progress. [ADR-0834](snapshot/adr/0834-cross-compilation-shares-inputs-and-isolates-targets.md) ·
-  [Verification](verification.md#multi-target-cross-compilation)
-
-### 2026-12-21 · Signed catalog updates
-
-- [x] Merge passing reports, protect withdrawals and promote verified
-  ZIPs on a loopback registry. Refresh one snapshot per signer and
-  replay the selected digest offline. [Verification](verification.md#signed-catalog-updates)
-- [ ] Collect the [complete evidence](cross-compilation.md#moving-catalog)
-  from real target jobs, distribute a production verification key and
-  run an authorized live promotion and recovery.
-
-### 2026-12-21 · Windows and macOS Gradle targets
-
-- [x] Use the application's woven JAR, metadata and target libraries to
-  build a Windows x64 PE or macOS ARM64 Mach-O executable on Linux x64.
-  [ADR-0832](snapshot/adr/0832-gradle-links-windows-and-macos-executables-on-linux.md) ·
-  [Verification](verification.md#gradle-windows-and-macos-cross-builds)
-- [x] The user confirmed both [Gradle distributions](verification.md#gradle-windows-and-macos-cross-builds) worked.
-- [ ] Compare hash-identified runs with native builds and record the OS
-  versions and individual checks. [Checks](verification.md#gradle-windows-and-macos-cross-builds)
-
-### 2026-12-21 · Windows build without Docker
-
-- [x] Rebuild the standalone probe and woven Counter, link with Linux
-  LLD and smoke-test directly under Wine. Record the separate Windows
-  confirmation. [Instructions](../native/windows-cross/README.md#build-on-linux-without-docker)
-  · [Verification](verification.md#windows-link-without-docker)
-
-### 2026-12-20 · Cross-compilation inputs
-
-- [x] Replace the virtual machine backend with host checks and explicit
-  candidate preparation. Measure the four platforms independently in
-  [nightly CI](../.github/workflows/toolchains.yml).
-  [Decision](snapshot/adr/0828-nightly-ce-measurements-are-candidates.md) ·
-  [Verification](verification.md#nightly-ce-manifests)
-- [x] Publish a single ZIP to GHCR and verify its anonymous retrieval
-  before moving `nightly`. The plugin fetches candidates by ZIP hash.
-  [First public upload and offline replay](verification.md#nightly-ce-manifests)
-- [x] Discover all published CE 25+ releases, verify the complete matrix
-  before publication and preserve older single-release pins.
-  [All 36 manifests and offline selection verified](verification.md#nightly-ce-manifests)
-- [x] Sign a pinned catalog offline and verify approved directions, expiry,
-  revision history and withdrawals. [ADR-0829](snapshot/adr/0829-signed-catalogs-qualify-individual-build-directions.md)
-  · [Verification](verification.md#signed-catalogs-and-linux-control)
-- [x] Add the Linux x64 native control to `goldberryCrossCompile`.
-  [Usage](snapshot/goldberry-gradle-plugin.md#build-the-linux-x64-control)
-  · [Verification](verification.md#signed-catalogs-and-linux-control)
-- [x] Cross-compile the embedded Linux ARM64 Counter from x64 and run the
-  probe and offscreen application under QEMU.
-  [ADR-0830](snapshot/adr/0830-linux-arm64-cross-builds-use-a-private-host-jdk.md)
-  · [Verification](verification.md#linux-arm64-cross-build)
-- [x] Select the x64 target on a Linux ARM64 compiler host. Verify the
-  reverse patches and measurements, build with an emulated ARM64 JVM
-  and run the relocated Counter on x64. [Verification](verification.md#linux-x64-cross-build)
-- [x] Produce checked Windows x64 COFF objects from Linux x64 in the
-  [standalone prototype](../native/windows-cross/README.md).
-  [ADR-0831](snapshot/adr/0831-the-linux-windows-build-stops-at-a-checked-coff-object.md)
-  · [Verification](verification.md#windows-x64-objects)
-- [x] Prepare the [Windows check kit](verification.md#windows-link-and-control-kit)
-  and run the two Windows JVM checks under Wine.
-- [x] Include [SunMSCAPI and Win64 error capture](verification.md#windows-provider-and-call-state)
-  in both objects. Reject objects missing the provider or Winsock symbols.
-- [x] [Link and smoke-test Windows executables under Wine](verification.md#windows-msvc-link-under-wine)
-  with MSVC and LLD. Reject an unwoven Counter before image analysis.
-- [ ] Link the [Windows objects](verification.md#windows-link-and-control-kit)
-  on a Windows runner and compare both programs to native controls.
-- [ ] Qualify both Linux directions against native controls on hardware and
-  verify [automatic promotion and recovery](cross-compilation.md#automatic-updates).
+- [x] Group targets, model weaving and GraalVM options under the optional
+  [`goldberry.compiler` block](snapshot/goldberry-gradle-plugin.md#optional-native-settings).
+  Keep GraalVM compilation on the host and use matching runners for other
+  desktops. [Verification](verification.md#gradle-compiler-settings)
 
 ### 2026-12-17 · Local runtime libraries
 

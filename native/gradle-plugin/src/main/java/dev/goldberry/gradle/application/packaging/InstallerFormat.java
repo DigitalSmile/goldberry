@@ -55,7 +55,7 @@ public enum InstallerFormat {
             throw new GradleException("Set goldberry.packaging." + platform + ".formats to ['" + extension() + "'].");
         }
         if (this == DMG && settings.getSigning().get() && linkage.equals("embedded")) {
-            throw new GradleException("Signed macOS applications require goldberry.nativeLinkage = 'dynamic' or 'static' "
+            throw new GradleException("Signed macOS applications require goldberry.compiler.nativeLinkage = 'dynamic' or 'static' "
                     + "so that the signing tools can sign all native code.");
         }
     }

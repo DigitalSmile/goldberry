@@ -146,7 +146,13 @@ The plugin generates widget catalogues during `classes` and `testClasses`.
 For applications, `nativeCompile` and `nativeImageMetadata` prepare a woven
 application JAR automatically. Ordinary JVM builds bind models at run time.
 
-Set `goldberry.nativeImage` to `true` to weave models during `classes` and
+The `compiler` block is optional. Its only supported `type` is `"graalvm"`,
+the default. Put [compiler options](#optional-native-settings) and
+[targets](#packaging-settings) inside `goldberry.compiler`. Keep
+`nativeLibraries`, `packaging` and GitHub workflow settings directly
+inside `goldberry`.
+
+Set `goldberry.compiler.nativeImage` to `true` to weave models during `classes` and
 `testClasses` too. It defaults to `false`. For one build, pass
 `-Pgoldberry.nativeImage=true`. An explicit DSL value takes precedence.
 [Library setup](#use-weaving-in-a-library) ·
@@ -172,15 +178,18 @@ leaves automatic classifier selection to the launch and packaging tasks.
 
 ### Packaging settings
 
-Set `goldberry.targets` to the destinations the distribution should support.
-It defaults to the current host. The `run` and test classpaths use the host
-regardless of the distribution targets.
+Set `goldberry.compiler.targets` to the destinations for JVM distributions
+and [hosted builds](#configure-hosted-builds). The list defaults to the
+current host. Override it for one build with `-Pgoldberry.targets`.
+The `run`, `test` and `nativeCompile` tasks always use the current host.
 
 **Groovy · `build.gradle`**
 
 ```groovy
 goldberry {
-    targets = ['linux-x64', 'windows-x64', 'macos-aarch64']
+    compiler {
+        targets = ['linux-x64', 'windows-x64', 'macos-aarch64']
+    }
 }
 ```
 
@@ -188,7 +197,9 @@ goldberry {
 
 ```kotlin
 goldberry {
-    targets = listOf("linux-x64", "windows-x64", "macos-aarch64")
+    compiler {
+        targets = listOf("linux-x64", "windows-x64", "macos-aarch64")
+    }
 }
 ```
 
@@ -297,430 +308,6 @@ Tools owns the native tasks, copy the staged contents beside its binary.
 The helper throws `IOException` for an unknown name, incompatible descriptor
 or missing required file.
 
-## Prepare cross-compilation inputs
-
-Run `goldberryCrossCheck` to check the local tools without downloading
-anything. Select a GraalVM Community Edition JDK 25 or newer through
-`goldberry.graalvmHome` or `GRAALVM_HOME`. Otherwise the check uses
-the JDK running Gradle. An invalid selection fails without falling back.
-
-```sh
-./gradlew goldberryCrossCheck -Pgoldberry.targets=linux-aarch64,macos-aarch64
-```
-
-The check runs the host's Java tools. For a native target or the other
-Linux architecture on Linux, it links a small C program and inspects
-the executable header. Apple Silicon and Windows x64 targeting Linux check the headers,
-link inputs and resulting ELF for each requested architecture.
-Both Linux hosts and Windows x64 targeting macOS ARM64 check the
-Darwin options of `ld64.lld` and the Python version. For Windows x64
-from Linux or Apple Silicon it checks `cp`, `lld-link` and the
-[two Microsoft archives](#cross-compile-for-windows-x64). The Mac
-also compiles and links a Windows probe. No foreign executable runs.
-
-Copy the SHA-256 of `goldberry-toolchains.zip` from the summary of a
-trusted **Nightly toolchain manifests** run into `CATALOG_SHA256`.
-Use the ZIP digest shown in the summary. The registry also displays
-a separate digest for its OCI manifest.
-
-The catalog covers multiple CE releases. The plugin selects the installed
-host's exact GraalVM version and checks the Java version and JDK, compiler
-and SubstrateVM revisions for each target. If a release is missing, the
-error lists the available versions. Set `GRAALVM_HOME` to another matching
-installation or pin a catalog containing your release. Older single-release
-catalog pins remain valid with the corresponding host compiler.
-
-```sh
-./gradlew goldberryCrossPrepare -Pgoldberry.targets=windows-x64 \
-    -Pgoldberry.crossCatalogSha256="$CATALOG_SHA256"
-```
-
-The plugin downloads the pinned catalog from
-`ghcr.io/digitalsmile/goldberry-toolchains:sha256-<digest>` using anonymous
-registry access. No Docker installation or GitHub credentials are needed.
-To use a downloaded Actions artifact or a mirror, also set
-`-Pgoldberry.crossCatalog=<path-or-https-url>`. Relative paths start at
-the project directory. The same ZIP pin applies to every source.
-
-Preparation checks the host and caches the verified
-catalog and requested foreign CE archives under
-`GRADLE_USER_HOME/caches/goldberry/toolchains/<sha256>/`. The host target
-uses the installed JDK. Preparing just the Windows JDK on Linux works
-without the Microsoft archives or LLD. Repeat with `--offline` to require local inputs.
-On Windows x64, preparation can fetch the Unix inputs before you install
-the target linkers or set up sysroots.
-An offline miss names the cache entry to populate.
-
-Read `manifest.json`, `abi.zip` and the selected release tag and local JDK or archive path in
-`inputs.json` under `build/goldberry/cross/<target>/`.
-Preparation ends before compiling or uploading an application.
-For foreign executables, select [one or more destinations](#build-several-targets-together)
-with `goldberryCrossCompile` or use a [configured runner](#configure-hosted-builds).
-
-### Verify a signed catalog
-
-To pin a signed ZIP, supply the ZIP digest and the signer's Ed25519 public
-key in X.509 DER format. Get the key from a trusted source independent
-of the download. The nightly catalog uses the candidate format and
-cannot pass this check.
-
-```sh
-./gradlew goldberryCrossPrepare --offline -Pgoldberry.targets=linux-x64 \
-    -Pgoldberry.crossCatalog=approved/goldberry-toolchains.zip \
-    -Pgoldberry.crossCatalogSha256="$SIGNED_ZIP_SHA256" \
-    -Pgoldberry.crossCatalogKey=approved/public.der
-```
-
-The plugin checks the signature, expiry and evidence for the requested
-direction and installed CE release on each invocation. A newer signed
-catalog can withdraw a combination even if the requested build then
-fails. The last accepted catalog for each public key lives under
-`GRADLE_USER_HOME/goldberry/catalogs/`. Keep this directory when clearing
-download caches. A new Gradle user home has no record of earlier
-withdrawals. Use the current approved pin when setting up a machine.
-
-### Follow signed catalog updates
-
-Once the publisher has made a signed `stable` catalog available, you can
-opt in by supplying just the trusted public key. Verify the key through
-an independent channel and keep the DER file in a reviewed location.
-For a project-wide choice, set `goldberry.crossCatalogKey=approved/public.der`
-in `gradle.properties`. Relative paths start at the project directory.
-
-```sh
-./gradlew goldberryCrossPrepare -Pgoldberry.targets=linux-x64 \
-    -Pgoldberry.crossCatalogKey=approved/public.der
-```
-
-Use the same setting with `goldberryCrossCompile`. Omit both
-`goldberry.crossCatalogSha256` and `goldberry.crossCatalog` to follow
-`ghcr.io/digitalsmile/goldberry-toolchains:stable`. Custom sources
-require a digest. A digest always selects a fixed ZIP.
-
-The plugin checks for updates at task execution, once every 24 hours
-or sooner if the catalog expires. Use `--refresh-dependencies` to
-check immediately. All requested targets use the same verified ZIP.
-The log shows its revision and SHA-256. Copy that digest into
-`goldberry.crossCatalogSha256` and keep the public key setting to repeat
-an approved build while the revision is current and valid.
-
-With `--offline`, a moving selection requires a previously verified,
-unexpired `stable` download for this key and cached target archives.
-A temporary connection or service failure can reuse that download with
-a warning. A missing tag, rejected credentials, bad signature, changed
-payload or rollback stops the build. A newer explicit pin supersedes
-the cached decision. Refresh online before following `stable` again.
-
-### Build several targets together
-
-On Linux x64, `goldberryCrossCompile` accepts any combination of the four
-desktop targets. For example, to build all three foreign executables
-with the same GraalVM CE 25i6 installation, set up the
-[Linux ARM64 compiler](#cross-compile-for-linux-arm64), [Windows import libraries](#cross-compile-for-windows-x64)
-and [Apple Silicon tools](#cross-compile-for-macos-arm64), then run
-
-```sh
-./gradlew goldberryCrossCompile --continue \
-    -Pgoldberry.targets=linux-aarch64,windows-x64,macos-aarch64 \
-    -Pgoldberry.crossCatalogSha256="$CATALOG_SHA256" \
-    -Pgoldberry.windowsCrt="$CRT" -Pgoldberry.windowsSdk="$SDK"
-```
-
-Add `linux-x64` to include a local control. Omit the Windows properties
-when Windows is absent. The command-line list overrides `goldberry.targets`
-in the build script. Repeated IDs select one build. On Linux ARM64,
-use the [x64 cross compiler](#cross-compile-for-linux-x64) and the same
-Windows and Mac inputs as on Linux x64. For all three foreign targets run
-
-```sh
-./gradlew goldberryCrossCompile --max-workers=1 \
-    -Pgoldberry.targets=linux-x64,windows-x64,macos-aarch64 \
-    -Pgoldberry.crossCatalogSha256="$CATALOG_SHA256" \
-    -Pgoldberry.windowsCrt="$CRT" -Pgoldberry.windowsSdk="$SDK"
-```
-
-Use `nativeCompile` for a Linux ARM64 executable on that host.
-On Apple Silicon, combine
-[Linux ARM64](#cross-compile-for-linux-arm64-on-apple-silicon),
-[Linux x64](#cross-compile-for-linux-x64-on-apple-silicon) and
-[Windows x64](#cross-compile-for-windows-x64) in any order. Supply
-a sysroot for each selected Linux architecture and both Microsoft
-archives if you select Windows. On [Windows x64](#cross-compile-on-windows-x64),
-combine either or both Linux targets with macOS ARM64.
-
-For all three foreign targets on Apple Silicon, run
-
-```sh
-./gradlew goldberryCrossCompile --max-workers=1 \
-    -Pgoldberry.targets=windows-x64,linux-x64,linux-aarch64 \
-    -Pgoldberry.linuxArm64Sysroot="$ARM64_SYSROOT" \
-    -Pgoldberry.linuxX64Sysroot="$X64_SYSROOT" \
-    -Pgoldberry.windowsCrt="$CRT" -Pgoldberry.windowsSdk="$SDK" \
-    -Pgoldberry.crossCatalogSha256="$CATALOG_SHA256"
-```
-
-The plugin checks the selected tools and prepares one catalog snapshot.
-All targets share the woven application and its resources. Each compiler
-gets its own native libraries, reachability metadata and working directory.
-Use embedded linkage without application-supplied `nativeLibraries`
-whenever the list includes a foreign target.
-
-For cross-built images, the desktop and Vector bindings create their
-foreign call handles on the destination. This keeps the compiler's
-calling convention out of the executable. Use the same toolkit version
-for Java modules and native classifiers. In particular, the Media JAR
-must register both 32-bit and 64-bit C `long` arguments for VPX when
-you build for Windows and Unix.
-
-The task names `goldberryCrossResourceMetadata`, `goldberryCrossNativeImage`
-and `goldberryCrossCompile` now group the selected tasks. If a build script
-reads a typed task output, append the target suffix `LinuxX64`,
-`LinuxAarch64`, `WindowsX64` or `MacosAarch64`. For example, the
-Windows distribution task is `goldberryCrossCompileWindowsX64`.
-Include that target in `goldberry.targets` even when invoking it directly.
-
-Gradle can run multiple Native Image processes at once. Use
-`--max-workers=1` to run them serially on a memory-constrained builder.
-With `--continue`, Gradle can finish independent targets after a compiler
-or linker failure. The build still fails and a failed shared prerequisite
-blocks every task that needs it.
-
-For each successful target, move its entire
-`build/goldberry/cross/<target>/distribution/` directory to the destination.
-The adjacent `result.json` identifies the selected catalog, platform
-manifest, ABI and executable by SHA-256. Check the current build's
-target logs for failures. Other targets' files can remain from earlier
-builds. A successful link still needs a run on the destination.
-
-### Cross-compile on Windows x64
-
-Use Windows x64 GraalVM Community Edition 25i6 (25.6.5.1) in an x64
-Developer PowerShell with `cl.exe` on `PATH`. The Windows Native Image
-driver checks the Visual C++ environment at startup. The experimental
-Unix targets use LLVM for linking. Use `nativeCompile` for a Windows
-executable.
-
-| Target | Tools and inputs |
-|---|---|
-| `linux-x64` | Windows `tar.exe` (bsdtar), `clang.exe`, `ld.lld.exe`, `llvm-readelf.exe` and `goldberry.linuxX64Sysroot` |
-| `linux-aarch64` | The same tools and `goldberry.linuxArm64Sysroot` |
-| `macos-aarch64` | Python 3.10 or newer as `python.exe` and LLVM's Darwin linker `ld64.lld.exe` |
-
-Put the selected tools on `PATH`. Each Linux sysroot needs glibc
-headers and libraries, GCC startup objects and zlib for its CPU.
-The [Windows sysroot helper](../../native/linux-cross/README.md#build-for-linux-on-windows-x64)
-can prepare both directories without creating symbolic links.
-
-Set `CATALOG_SHA256` to the [trusted candidate digest](#prepare-cross-compilation-inputs).
-In the application project, select the targets and their input directories.
-Omit both the target ID and its sysroot argument for an unwanted Linux build.
-
-```powershell
-$targets = @(
-    '-Pgoldberry.targets=linux-x64,linux-aarch64,macos-aarch64'
-    '-Pgoldberry.linuxX64Sysroot=C:\Goldberry SDKs\linux-x64'
-    '-Pgoldberry.linuxArm64Sysroot=C:\Goldberry SDKs\linux-arm64'
-)
-.\gradlew.bat goldberryCrossCheck @targets
-.\gradlew.bat goldberryCrossCompile --max-workers=1 @targets "-Pgoldberry.crossCatalogSha256=$env:CATALOG_SHA256"
-```
-
-Copy the [distribution](#build-several-targets-together) to each Unix
-machine. The executable uses the application name without an added
-`.exe`. Set its execute bit with `chmod +x` if the transfer did not
-preserve it. Test the [macOS executable](#cross-compile-for-macos-arm64)
-on an Apple Silicon Mac.
-
-### Build the Linux x64 control
-
-On a Linux x64 machine with the Goldberry plugin owning the native tasks,
-build a reference executable with the installed GraalVM CE and host
-compiler. Use a candidate pin or the signed catalog settings above.
-
-```sh
-./gradlew goldberryCrossCompile -Pgoldberry.targets=linux-x64 \
-    -Pgoldberry.crossCatalogSha256="$CATALOG_SHA256"
-```
-
-The task runs preparation, weaves the application and stages its resources
-and native libraries. Move the entire `build/goldberry/cross/linux-x64/distribution/`
-directory together. The adjacent `result.json` records the catalog,
-manifest and executable digests. A `linked` result means the executable
-passed the target format checks. Run your application tests separately.
-For a native ARM64 control on Linux
-ARM64 use `nativeCompile`.
-The task never sends the application to a remote builder.
-
-### Cross-compile for Linux ARM64 on Apple Silicon
-
-On macOS ARM64, select the Mac GraalVM CE 25.6.5.1 JDK with
-`GRAALVM_HOME`. Use embedded linkage and the Linux ARM64 classifier.
-Application-supplied `nativeLibraries` are unsupported on this route.
-Install Apple Command Line Tools, put LLVM's `ld.lld` and `llvm-readelf`
-on `PATH` and select a Linux ARM64 sysroot containing glibc, GCC startup
-objects and the zlib headers and shared library. Use a directory local
-to the build machine. Relative paths resolve from the application project.
-
-```sh
-./gradlew goldberryCrossCheck -Pgoldberry.targets=linux-aarch64 \
-    -Pgoldberry.linuxArm64Sysroot="$SYSROOT"
-./gradlew goldberryCrossCompile -Pgoldberry.targets=linux-aarch64 \
-    -Pgoldberry.linuxArm64Sysroot="$SYSROOT" \
-    -Pgoldberry.crossCatalogSha256="$CATALOG_SHA256"
-```
-
-The check inspects the linked ELF without running it. It rejects headers
-and library inputs from the Mac SDK. Preparing the target JDK with
-`goldberryCrossPrepare` does not require this sysroot. The full build
-repeats the check, uses the Linux JDK as data and compiles with a
-private copy of the Mac JDK. Transfer the entire
-`build/goldberry/cross/linux-aarch64/distribution/` to Linux ARM64
-for testing. The adjacent `result.json` describes the linked file.
-
-### Cross-compile for Linux x64 on Apple Silicon
-
-Set `GRAALVM_HOME` to the Mac GraalVM CE 25.6.5.1 JDK. Install Apple
-Command Line Tools and put LLVM's `ld.lld` and `llvm-readelf` on `PATH`.
-Use embedded linkage without application-supplied `nativeLibraries`.
-Set `X64_SYSROOT` to a Linux x86-64 sysroot with glibc, GCC startup
-objects, zlib headers and shared libraries. The plugin resolves relative
-paths from the application project.
-
-```sh
-./gradlew goldberryCrossCheck -Pgoldberry.targets=linux-x64 \
-    -Pgoldberry.linuxX64Sysroot="$X64_SYSROOT"
-./gradlew goldberryCrossCompile -Pgoldberry.targets=linux-x64 \
-    -Pgoldberry.linuxX64Sysroot="$X64_SYSROOT" \
-    -Pgoldberry.crossCatalogSha256="$CATALOG_SHA256"
-```
-
-The Mac compiler uses the Linux x64 JDK as data and selects the System V
-x86-64 calling convention. Check `build/goldberry/cross/linux-x64/result.json`
-for the loader, shared libraries and executable digest. Move the adjacent
-`distribution/` directory to Linux x64 for testing.
-
-To build both Linux executables, supply a sysroot for each architecture.
-Gradle checks both before compiling the application. Preparing the JDKs
-alone with `goldberryCrossPrepare` requires neither sysroot.
-
-```sh
-./gradlew goldberryCrossCompile -Pgoldberry.targets=linux-x64,linux-aarch64 \
-    -Pgoldberry.linuxX64Sysroot="$X64_SYSROOT" \
-    -Pgoldberry.linuxArm64Sysroot="$ARM64_SYSROOT" \
-    -Pgoldberry.crossCatalogSha256="$CATALOG_SHA256"
-```
-
-### Cross-compile for Linux ARM64
-
-On Linux x64, use GraalVM Community Edition 25.6.5.1 (25i6), a GNU
-`aarch64-linux-gnu-gcc` on `PATH` with its ARM64 glibc sysroot and
-target zlib development files, plus `cp`, `tar` and `readelf`.
-Use embedded linkage and the ARM64 Goldberry classifier. The experimental
-route excludes application-supplied `nativeLibraries`, static linkage
-and dynamic linkage. The ARM64 JDK is downloaded as data.
-
-```sh
-./gradlew goldberryCrossCheck -Pgoldberry.targets=linux-aarch64
-./gradlew goldberryCrossCompile -Pgoldberry.targets=linux-aarch64 \
-    -Pgoldberry.crossCatalogSha256="$CATALOG_SHA256"
-```
-
-Use the same pin with `--offline` once the catalog, target JDK and project
-dependencies are cached. Leave target, CPU, compiler and ABI options to
-the plugin. It builds with a private copy of the host JDK and checks the
-generated C against the ARM64 measurements. No system JDK is modified.
-The ARM64 image rebuilds on every invocation because the external
-compiler and sysroot can change in place.
-
-Move `build/goldberry/cross/linux-aarch64/distribution/` to the ARM64
-machine. Inspect the interpreter, direct shared libraries and highest
-glibc version referenced by the executable in the adjacent `result.json`.
-The application's other libraries can impose additional requirements.
-Run your tests on the destination. The hardware and page-size range
-of this experimental route still need verification.
-
-### Cross-compile for Linux x64
-
-On Linux ARM64, select the installed Linux ARM64 GraalVM CE 25.6.5.1
-JDK with `GRAALVM_HOME`. Put `x86_64-linux-gnu-gcc` on `PATH` with
-the x64 glibc sysroot and target zlib. Install `cp`, `tar` and
-`readelf` on the host. This experimental route has the same embedded
-linkage and library restrictions as the ARM64 target.
-
-```sh
-./gradlew goldberryCrossCheck -Pgoldberry.targets=linux-x64
-./gradlew goldberryCrossCompile -Pgoldberry.targets=linux-x64 \
-    -Pgoldberry.crossCatalogSha256="$CATALOG_SHA256"
-```
-
-The host determines which compiler runs. On ARM64 this command
-uses the x64 CE archive as data. On x64 the same target selects the
-native control. Check `host` and `target` in
-`build/goldberry/cross/linux-x64/result.json` before comparing outputs.
-Move `distribution/` to an x64 Linux system and test it there. A signed
-approval for the opposite direction cannot authorize this route.
-
-### Cross-compile for Windows x64
-
-On Linux x64, Linux ARM64 or Apple Silicon, set `GRAALVM_HOME` to the host's
-GraalVM CE 25.6.5.1 (25i6) JDK. Use embedded linkage without
-application-supplied `nativeLibraries`. Put `cp` and LLVM's `lld-link`
-on `PATH`. On macOS, install Apple Command Line Tools for `xcrun`
-and Clang. A case-insensitive APFS build directory works. LLVM 21.1.8
-was tested.
-
-Set `CRT` and `SDK` to the downloaded [Visual Studio 2022 x64 CRT VSIX](https://download.visualstudio.microsoft.com/download/pr/67cf767c-5e71-47c2-a54a-cd5631e28942/9135b03c0df53c7a0aa9bef7230a1c2ff4263a0ee7baa7e419d034f484f6bb56/Microsoft.VC.14.44.17.14.CRT.x64.Store.base.vsix)
-and [Windows SDK x64 NuGet package 10.0.26100.9457](https://api.nuget.org/v3-flatcontainer/microsoft.windows.sdk.cpp.x64/10.0.26100.9457/microsoft.windows.sdk.cpp.x64.10.0.26100.9457.nupkg).
-The plugin checks their SHA-256 digests and extracts import libraries
-into its private build directory. Keep these archives local.
-
-```sh
-./gradlew goldberryCrossCompile -Pgoldberry.targets=windows-x64 \
-    -Pgoldberry.windowsCrt="$CRT" -Pgoldberry.windowsSdk="$SDK" \
-    -Pgoldberry.crossCatalogSha256="$CATALOG_SHA256"
-```
-
-To check just the tools and libraries, replace `goldberryCrossCompile`
-with `goldberryCrossCheck`. On Apple Silicon, Clang produces a small
-x86-64 COFF object and LLD links it against the Microsoft imports.
-`goldberryCrossPrepare` can fetch the Windows JDK without these tools
-or archives.
-
-The build uses the Windows JDK as data, checks the application's COFF
-object, links on the host and inspects the PE executable. Applications
-requiring additional native imports can fail these checks. A signed
-catalog must authorize the selected host and target together. Move
-`build/goldberry/cross/windows-x64/distribution/` to a Windows x64
-machine with the x64 Visual C++ runtime. Run the application's `.exe`
-there. The executable has no Authenticode signature.
-
-### Cross-compile for macOS ARM64
-
-For a [Windows x64 host](#cross-compile-on-windows-x64), use the
-PowerShell instructions above. On Linux x64 or ARM64 use the host's
-GraalVM CE 25i6 and the same embedded linkage
-restrictions. Put Python 3.10 or newer (`python3`) and LLVM's
-`ld64.lld` on `PATH`. This route uses the matching Apple Silicon JDK
-and its measured ABI. No Apple SDK is required on Linux.
-
-```sh
-./gradlew goldberryCrossCheck -Pgoldberry.targets=macos-aarch64
-./gradlew goldberryCrossCompile -Pgoldberry.targets=macos-aarch64 \
-    -Pgoldberry.crossCatalogSha256="$CATALOG_SHA256"
-```
-
-The plugin checks the target providers and ARM64 code, links the
-Mach-O executable and verifies its ad hoc signature. Move
-`build/goldberry/cross/macos-aarch64/distribution/` to an Apple Silicon
-Mac with macOS 14 or newer. Preserve the executable permission.
-The output is a command-line executable. App bundling, Developer ID
-signing and notarization are separate steps.
-
-Both builds use a private copy of the host JDK. The adjacent
-`result.json` records the executable name, SHA-256 and `linked` status.
-Use `--offline` after caching the inputs. Test the staged files on
-their target platform before distributing them.
-
 ## Native builds
 
 The host executable tasks build the application for the current OS and CPU.
@@ -754,8 +341,11 @@ For GraalVM tasks, stage the desktop libraries beside the executable.
 
 ### Optional native settings
 
-| `goldberry` property | Type | Default and behavior |
+| `goldberry.compiler` property | Type | Default and behavior |
 |---|---|---|
+| `type` | String | `graalvm` builds a native executable for the current OS and CPU. |
+| `targets` | List of strings | Current host. Selects destinations for [JVM distributions](#packaging-settings), native archives and [hosted builds](#configure-hosted-builds). |
+| `nativeImage` | Boolean | `false`. Enable [model weaving](#goldberry-settings) during `classes` and `testClasses`. |
 | `graalvmHome` | Directory | Unset. Native tasks check an explicit directory, `GRAALVM_HOME`, then a detected GraalVM for JDK 25. Set a project-relative directory with `layout.projectDirectory.dir(...)` or an absolute path with `graalvmHome.fileValue(file(...))`. |
 | `nativeImageArgs` | List of strings | Empty. Additional Native Image compiler arguments, with one list element per argument. |
 | `nativeLinkage` | String | `embedded` by default. Use `dynamic` for adjacent libraries or `static` to link the selected Goldberry libraries into the host executable. |
@@ -770,9 +360,12 @@ The executable tasks schedule the weaving they need.
 
 ```groovy
 goldberry {
-    graalvmHome = layout.projectDirectory.dir('tools/graalvm-25')
-    nativeImageArgs = ['-Ob']
-    nativeResources = ['com/example/hello/images/**']
+    compiler {
+        type = "graalvm"
+        graalvmHome = layout.projectDirectory.dir('tools/graalvm-25')
+        nativeImageArgs = ['-Ob']
+        nativeResources = ['com/example/hello/images/**']
+    }
 }
 ```
 
@@ -780,9 +373,12 @@ goldberry {
 
 ```kotlin
 goldberry {
-    graalvmHome = layout.projectDirectory.dir("tools/graalvm-25")
-    nativeImageArgs = listOf("-Ob")
-    nativeResources = listOf("com/example/hello/images/**")
+    compiler {
+        type = "graalvm"
+        graalvmHome = layout.projectDirectory.dir("tools/graalvm-25")
+        nativeImageArgs = listOf("-Ob")
+        nativeResources = listOf("com/example/hello/images/**")
+    }
 }
 ```
 
@@ -916,8 +512,8 @@ These settings add the corresponding privacy descriptions and enable the
 matching entitlements for signed builds.
 
 For Developer ID signing, choose `nativeLinkage = "dynamic"` or
-`"static"` in `goldberry`. This lets the plugin sign each private library
-before signing the application with Hardened Runtime and JIT access.
+`"static"` in `goldberry.compiler`. This lets the plugin sign each private
+library before signing the application with Hardened Runtime and JIT access.
 Put these settings inside `packaging.macos` in either DSL.
 
 ```kotlin
@@ -989,10 +585,12 @@ its fonts separately. Change `mode` to `"external"` and remove the
 
 ```groovy
 goldberry {
-    nativeResources = ['com/example/hello/theme/images/**', 'com/example/hello/theme/fonts/**']
-    resources {
-        mode = 'hybrid'
-        external = ['com/example/hello/theme/**']
+    compiler {
+        nativeResources = ['com/example/hello/theme/images/**', 'com/example/hello/theme/fonts/**']
+        resources {
+            mode = 'hybrid'
+            external = ['com/example/hello/theme/**']
+        }
     }
 }
 ```
@@ -1001,10 +599,12 @@ goldberry {
 
 ```kotlin
 goldberry {
-    nativeResources = listOf("com/example/hello/theme/images/**", "com/example/hello/theme/fonts/**")
-    resources {
-        mode = "hybrid"
-        external = listOf("com/example/hello/theme/**")
+    compiler {
+        nativeResources = listOf("com/example/hello/theme/images/**", "com/example/hello/theme/fonts/**")
+        resources {
+            mode = "hybrid"
+            external = listOf("com/example/hello/theme/**")
+        }
     }
 }
 ```
@@ -1046,12 +646,14 @@ Set this property in either a Groovy or Kotlin build.
 
 ```kotlin
 goldberry {
-    nativeLinkage = "dynamic"
+    compiler {
+        nativeLinkage = "dynamic"
+    }
 }
 ```
 
 Run `nativeCompile` or `nativeRun`. The plugin selects the host archive
-even if `goldberry.targets` specifies another platform. In a snapshot
+even if `goldberry.compiler.targets` specifies another platform. In a snapshot
 build, supply the [local ZIP and checksum settings](#verify-a-local-native-archive)
 on the same command. A numbered plugin can use its
 [release archive](#resolve-a-release-archive).
@@ -1069,7 +671,9 @@ Set `nativeLinkage` in either Groovy or Kotlin.
 
 ```kotlin
 goldberry {
-    nativeLinkage = "static"
+    compiler {
+        nativeLinkage = "static"
+    }
 }
 ```
 
@@ -1375,7 +979,9 @@ dependencies {
 }
 
 goldberry {
-    nativeImage = true
+    compiler {
+        nativeImage = true
+    }
 }
 ```
 
@@ -1400,6 +1006,8 @@ dependencies {
 }
 
 goldberry {
-    nativeImage = true
+    compiler {
+        nativeImage = true
+    }
 }
 ```

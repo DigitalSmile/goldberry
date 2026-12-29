@@ -29,7 +29,6 @@ import org.gradle.jvm.toolchain.JavaLanguageVersion;
 
 import dev.goldberry.gradle.GoldberryPluginVersion;
 import dev.goldberry.gradle.application.archive.ResolveNativeLibraries;
-import dev.goldberry.gradle.application.cross.CrossInputs;
 import dev.goldberry.gradle.application.hosted.HostedTargetTasks;
 import dev.goldberry.gradle.application.library.StageNativeLibraries;
 import dev.goldberry.gradle.application.nativeimage.NativeApplicationTasks;
@@ -54,10 +53,18 @@ public final class GoldberryApplicationPlugin implements Plugin<Project> {
     @Override
     public void apply(Project project) {
         WeavingTasks.configure(project);
-        project.getPluginManager().withPlugin("application", ignored -> configureApplication(project));
+        var extension = project.getExtensions().getByType(GoldberryWeaveExtension.class);
+        var type = extension.getCompiler().getType().convention("graalvm");
+        project.afterEvaluate(ignored -> {
+            type.finalizeValue();
+            if (!type.get().equals("graalvm")) {
+                throw new GradleException("Unsupported goldberry.compiler.type '" + type.get() + "'. Use 'graalvm'.");
+            }
+        });
+        project.getPluginManager().withPlugin("application", ignored -> configureApplication(project, extension));
     }
 
-    private void configureApplication(Project project) {
+    private void configureApplication(Project project, GoldberryWeaveExtension extension) {
         var version = GoldberryPluginVersion.current();
         var java = project.getExtensions().getByType(JavaPluginExtension.class);
         java.getToolchain().getLanguageVersion().convention(JavaLanguageVersion.of(25));
@@ -77,7 +84,6 @@ public final class GoldberryApplicationPlugin implements Plugin<Project> {
         // Keep this graph free of plugin-selected classifiers: distributions can resolve without the host's jars.
         var libraries = runtime.getIncoming().getResolutionResult().getRootComponent().map(NativeLibraries::from);
         var hostNatives = nativeClassifiers(project, "goldberryHostNatives", host.map(List::of), libraries, version);
-        var extension = project.getExtensions().getByType(GoldberryWeaveExtension.class);
         var hostClassifier = host.map(HostTarget::classifier);
         var local = StageNativeLibraries.register(project, extension.getNativeLibraries(), host);
         var rootArgument = local.map(dir -> List.of("-Dgoldberry.native.root=" + dir.getAsFile().getAbsolutePath()))
@@ -102,10 +108,10 @@ public final class GoldberryApplicationPlugin implements Plugin<Project> {
         configurations.named(JavaPlugin.TEST_RUNTIME_CLASSPATH_CONFIGURATION_NAME).configure(configuration ->
                 configuration.extendsFrom(hostNatives));
 
-        extension.getTargets().convention(host.map(target -> List.of(target.classifier())));
+        var configuredTargets = extension.getCompiler().getTargets().convention(hostClassifier.map(List::of));
         var distributionTargets = properties.gradleProperty("goldberry.targets")
                 .map(value -> List.of(value.split(",", -1)))
-                .orElse(extension.getTargets()).map(HostTarget::parseTargets);
+                .orElse(configuredTargets).map(HostTarget::parseTargets);
         var distributionNatives = nativeClassifiers(project, "goldberryDistributionNatives", distributionTargets,
                 libraries, version);
         project.getExtensions().getByType(DistributionContainer.class).named("main").configure(distribution ->
@@ -116,7 +122,6 @@ public final class GoldberryApplicationPlugin implements Plugin<Project> {
         PortableStartScripts.configure(project, application, distributionClasspath,
                 libraries.map(NativeLibraries::nativeAccessArguments));
         var classifiers = distributionTargets.map(targets -> targets.stream().map(HostTarget::classifier).toList());
-        CrossInputs.register(project, extension, hostClassifier, classifiers);
         if (NativeBuildTools.ownsNativeTasks(project)) {
             // Host packaging and collection consume Goldberry's typed compiler outputs.
             return;
@@ -136,7 +141,7 @@ public final class GoldberryApplicationPlugin implements Plugin<Project> {
         var hostLibraries = ResolveNativeLibraries.register(project, hostClassifier,
                 archiveModules(runtime, hostClassifier, html), version, true);
         var nativeCompile = NativeApplicationTasks.configure(project, application, extension, jar, runtime, hostNatives,
-                distributionNatives, hostClassifier, classifiers, libraries.map(NativeLibraries::nativeAccessArguments),
+                hostClassifier, libraries.map(NativeLibraries::nativeAccessArguments),
                 launchArguments, hostLibraries, local);
         HostedTargetTasks.configure(project, extension, hostClassifier, classifiers, nativeCompile);
         NativeBuildReport.register(project, events, hostClassifier, classifiers);

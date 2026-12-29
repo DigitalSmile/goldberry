@@ -16,6 +16,7 @@ import java.util.List;
 
 import org.gradle.api.GradleException;
 import org.gradle.testfixtures.ProjectBuilder;
+import org.gradle.testkit.runner.GradleRunner;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -36,7 +37,9 @@ class NativeApplicationTasksTest {
         assertTrue(project.getTasks().getNames().containsAll(packaging));
         assertInstanceOf(NativeCompile.class, project.getTasks().getByName("nativeCompile"));
         var extension = project.getExtensions().getByType(GoldberryWeaveExtension.class);
-        assertEquals("embedded", extension.getNativeLinkage().get());
+        assertEquals("graalvm", extension.getCompiler().getType().get());
+        assertEquals("embedded", extension.getCompiler().getNativeLinkage().get());
+        assertFalse(project.getTasks().getNames().stream().anyMatch(name -> name.startsWith("goldberryCross")));
         assertEquals(List.of("deb"), extension.getPackaging().getLinux().getFormats().get());
         assertEquals(List.of("msi"), extension.getPackaging().getWindows().getFormats().get());
         assertEquals(List.of("dmg"), extension.getPackaging().getMacos().getFormats().get());
@@ -53,6 +56,19 @@ class NativeApplicationTasksTest {
         assertTrue(run.getTaskDependencies().getDependencies(run).stream()
                 .anyMatch(task -> task.getName().equals("nativeCompile")));
         assertTrue(project.getTasks().getNames().contains("nativeImageMetadata"));
+    }
+
+    @Test
+    void rejectsUnavailableCompilerDuringConfiguration(@TempDir Path project) throws IOException {
+        Files.writeString(project.resolve("settings.gradle"), "rootProject.name = 'demo'");
+        Files.writeString(project.resolve("build.gradle"), """
+                plugins { id 'application'; id 'dev.goldberry.application' }
+                goldberry { compiler { type = 'internal' } }
+                """);
+        var result = GradleRunner.create().withProjectDir(project.toFile()).withPluginClasspath()
+                .withArguments("--offline", "help").buildAndFail();
+        assertTrue(result.getOutput().contains("Unsupported goldberry.compiler.type 'internal'. Use 'graalvm'."),
+                result::getOutput);
     }
 
     @Test

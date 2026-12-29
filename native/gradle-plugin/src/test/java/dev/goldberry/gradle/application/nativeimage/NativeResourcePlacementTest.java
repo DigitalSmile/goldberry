@@ -46,7 +46,7 @@ class NativeResourcePlacementTest {
         Files.writeString(project.resolve("build.gradle"), """
                 plugins { id 'application'; id 'dev.goldberry.application' }
                 application { mainModule = 'demo' }
-                goldberry { resources { mode = providers.gradleProperty("mode").getOrElse("embedded") } }
+                goldberry { compiler { resources { mode = providers.gradleProperty("mode").getOrElse("embedded") } } }
                 """);
         var executable = Files.createDirectories(project.resolve("build/native/nativeCompile")).resolve("resources");
         Files.writeString(executable, "binary");
@@ -65,7 +65,7 @@ class NativeResourcePlacementTest {
         Files.writeString(project.resolve("settings.gradle"), "rootProject.name = 'consumer'");
         Files.writeString(project.resolve("build.gradle"), """
                 plugins { id 'application'; id 'dev.goldberry.application' }
-                goldberry { resources { mode = 'external' } }
+                goldberry { compiler { resources { mode = 'external' } } }
                 """);
         var result = GradleRunner.create().withProjectDir(project.toFile()).withPluginClasspath()
                 .withArguments("--offline", "--dry-run", "goldberryBuildTargets").buildAndFail();
@@ -95,9 +95,11 @@ class NativeResourcePlacementTest {
                     mainClass.set("demo.Main")
                 }
                 goldberry {
-                    graalvmHome.set(layout.projectDirectory.dir("tools"))
-                    nativeResources = %s
-                    %s
+                    compiler {
+                        graalvmHome.set(layout.projectDirectory.dir("tools"))
+                        nativeResources = %s
+                        %s
+                    }
                 }
                 """;
         var type = kotlin ? "::class.java" : "";

@@ -36,7 +36,7 @@ checks the woven classes and runtime registrations in an executable built
 from the same project sources.
 
 For the [static host check](../../../../../../docs/snapshot/goldberry-gradle-plugin.md#link-goldberry-into-the-executable),
-add `goldberry { nativeLinkage = "static" }` to either build script.
+add `compiler { nativeLinkage = "static" }` inside `goldberry` in either build script.
 For a snapshot, pass `-Pgoldberry.nativeArchives=<directory>` and
 `-Pgoldberry.nativeChecksums=<trusted-file>` alongside the usual version
 and repository. Run `nativeRun --args=--smoke`, copy only the executable to
@@ -46,8 +46,8 @@ before `--smoke` to check that the counter works without extraction.
 
 For a [hybrid build](../../../../../../docs/snapshot/goldberry-gradle-plugin.md#choose-where-application-resources-live),
 add `resources { mode = "hybrid"; external = ["**/hello.css"] }` to the
-Groovy `goldberry` block. In Kotlin use `listOf("**/hello.css")` for the
-list. Copy `resources/` alongside the executable and repeat the smoke
+Groovy `goldberry.compiler` block. In Kotlin use `listOf("**/hello.css")`
+for the list. Copy `resources/` alongside the executable and repeat the smoke
 check. Edit a comment in the source CSS, then run `nativeCompile` again.
 `goldberryStageNativeResources` should replace the CSS and `nativeCompile`
 should be up to date. The KDL stays in the image.

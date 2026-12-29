@@ -31,7 +31,7 @@ final class GraalVm {
             }
         }
         throw new GradleException("No GraalVM for JDK 25 with native-image at " + home
-                + ". Set goldberry.graalvmHome or GRAALVM_HOME to a GraalVM JDK 25 installation.");
+                + ". Set goldberry.compiler.graalvmHome or GRAALVM_HOME to a GraalVM JDK 25 installation.");
     }
 
     static List<String> moduleArguments(FileCollection modulePath, String module, String mainClass) {

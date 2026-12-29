@@ -27,7 +27,7 @@ public final class BuildProgress implements AutoCloseable {
         RESOLVE("resolve-native-libraries", "Resolve native libraries",
                 "Check the selected archive and its trusted SHA-256 manifest."),
         STAGE("stage-native-resources", "Stage application resources",
-                "Check goldberry.resources and the paths in the application JAR."),
+                "Check goldberry.compiler.resources and the paths in the application JAR."),
         COMPILE("native-compile", "Build native executable",
                 "Check GraalVM for JDK 25, host linker dependencies and Native Image diagnostics."),
         DISTRIBUTE("native-distribution", "Stage native distribution",
