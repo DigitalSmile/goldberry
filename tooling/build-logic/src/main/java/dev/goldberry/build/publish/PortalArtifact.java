@@ -21,6 +21,7 @@ import java.util.regex.Pattern;
 /// Read more: [Cutting a release](https://goldberry.dev/docs/contributing/releasing.html#cutting-a-release).
 public final class PortalArtifact {
     private static final String IMPLEMENTATION = "dev.goldberry.gradle.application.GoldberryApplicationPlugin";
+    private static final String WEAVER = "dev.goldberry.weaver.WeaverMain";
     private static final String PLUGINS = "META-INF/gradle-plugins/";
     private static final String DESCRIPTOR = PLUGINS + "dev.goldberry.application.properties";
     private static final String ROOT = "dev/goldberry/gradle/";
@@ -52,14 +53,16 @@ public final class PortalArtifact {
                 throw new IOException("Expected the application implementation and configuration cache support in "
                         + DESCRIPTOR);
             }
-            var name = IMPLEMENTATION.replace('.', '/');
-            try {
-                var model = ClassFile.of().parse(read(jar, name + ".class"));
-                if (!name.equals(model.thisClass().asInternalName())) {
-                    throw new IOException("Wrong implementation class for " + IMPLEMENTATION);
+            for (var entryPoint : List.of(IMPLEMENTATION, WEAVER)) {
+                var name = entryPoint.replace('.', '/');
+                try {
+                    var model = ClassFile.of().parse(read(jar, name + ".class"));
+                    if (!name.equals(model.thisClass().asInternalName()) || model.majorVersion() != ClassFile.JAVA_25_VERSION) {
+                        throw new IOException("Expected a Java 25 class for " + entryPoint);
+                    }
+                } catch (IllegalArgumentException malformed) {
+                    throw new IOException("Invalid class for " + entryPoint, malformed);
                 }
-            } catch (IllegalArgumentException malformed) {
-                throw new IOException("Invalid implementation class for " + IMPLEMENTATION, malformed);
             }
             var pins = read(jar, ROOT + "application/archive/SHA256SUMS");
             if (!Arrays.equals(pins, Files.readAllBytes(checksums))) {

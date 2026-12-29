@@ -44,13 +44,7 @@ public sealed interface PublishedModule
          * by the BOM, and added by an application that wants it. Its project
          * lives under {@code :optional}.
          */
-        OPTIONAL,
-        /**
-         * A build-time tool: versioned by the BOM, and no dependency of
-         * {@code goldberry} at all, because it never reaches an application's
-         * run time -- the weaver.
-         */
-        TOOL
+        OPTIONAL
     }
 
     /// A module with code in it and an independently named Maven artifact.

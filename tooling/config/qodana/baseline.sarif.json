@@ -2312,13 +2312,13 @@
             {
               "physicalLocation": {
                 "artifactLocation": {
-                  "uri": "native/weaver/src/main/java/dev/goldberry/weaver/WeaverMain.java",
+                  "uri": "native/gradle-plugin/src/main/java/dev/goldberry/weaver/WeaverMain.java",
                   "uriBaseId": "SRCROOT"
                 },
                 "region": {
-                  "startLine": 109,
+                  "startLine": 115,
                   "startColumn": 24,
-                  "charOffset": 4418,
+                  "charOffset": 4465,
                   "charLength": 9,
                   "snippet": {
                     "text": "weaveTree"
@@ -2326,9 +2326,9 @@
                   "sourceLanguage": "JAVA"
                 },
                 "contextRegion": {
-                  "startLine": 107,
+                  "startLine": 113,
                   "startColumn": 1,
-                  "charOffset": 4304,
+                  "charOffset": 4351,
                   "charLength": 225,
                   "snippet": {
                     "text": "    ///\n    /// @throws WeaveException if any `@Model` below it is one the toolkit refuses\n    public static void weaveTree(Path root, List<String> woven) throws IOException {\n        weaveTree(root, woven, true, true);\n    }"
@@ -2338,7 +2338,7 @@
               },
               "logicalLocations": [
                 {
-                  "fullyQualifiedName": "goldberry.native.weaver.main",
+                  "fullyQualifiedName": "goldberry.native.gradle-plugin.main",
                   "kind": "module"
                 }
               ]
@@ -3623,13 +3623,13 @@
             {
               "physicalLocation": {
                 "artifactLocation": {
-                  "uri": "native/weaver/src/main/java/dev/goldberry/weaver/CatalogWeaver.java",
+                  "uri": "native/gradle-plugin/src/main/java/dev/goldberry/weaver/CatalogWeaver.java",
                   "uriBaseId": "SRCROOT"
                 },
                 "region": {
-                  "startLine": 284,
+                  "startLine": 318,
                   "startColumn": 19,
-                  "charOffset": 14190,
+                  "charOffset": 15881,
                   "charLength": 15,
                   "snippet": {
                     "text": "annotationValue"
@@ -3637,9 +3637,9 @@
                   "sourceLanguage": "JAVA"
                 },
                 "contextRegion": {
-                  "startLine": 282,
+                  "startLine": 316,
                   "startColumn": 1,
-                  "charOffset": 14060,
+                  "charOffset": 15751,
                   "charLength": 277,
                   "snippet": {
                     "text": "    /// read one the same way -- and out of the same two attributes, whichever the\n    /// retention put it in.\n    static String annotationValue(java.lang.classfile.AttributedElement member, ClassDesc wanted) {\n        return ModelWeaver.annotationValue(member, wanted);\n    }"
@@ -3649,7 +3649,7 @@
               },
               "logicalLocations": [
                 {
-                  "fullyQualifiedName": "goldberry.native.weaver.main",
+                  "fullyQualifiedName": "goldberry.native.gradle-plugin.main",
                   "kind": "module"
                 }
               ]

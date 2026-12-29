@@ -26,14 +26,8 @@ public final class PublishedModules {
     /// The group of the implementation artifacts. Gradle markers use their plugin IDs.
     public static final String GROUP = "dev.goldberry";
 
-    /**
-     * Everything, in dependency order. {@code :tooling:assets} is a build-time tool of
-     * this repository's own and {@code :example} is the showcase, which ships as
-     * a native image on a GitHub Release instead. {@code :native:weaver} is a build-time
-     * tool too, but an application's: its widgets need a catalog, and a native
-     * image needs its models woven, so it ships, with the Gradle plugin that runs
-     * it.
-     */
+    /// Publications in dependency order. The Gradle plugin includes the weaver.
+    /// The BOM and umbrella cover only application libraries.
     public static final List<PublishedModule> ALL = List.of(
             new Library(":common", Inclusion.REQUIRED),
             new Library(":native:libgoldberry", Inclusion.REQUIRED, "goldberry-natives"),
@@ -56,9 +50,6 @@ public final class PublishedModules {
             // SVG: ThorVG in a library of its own, whose natives ride as
             // `natives-<target>` classifiers, as the media library's do.
             new Library(":optional:vector", Inclusion.OPTIONAL),
-            // What an application's build runs over its compiled classes, and the
-            // plugin that runs it: in the BOM, and in no application's run time.
-            new Library(":native:weaver", Inclusion.TOOL),
             new GradlePlugin(":native:gradle-plugin", Set.of("dev.goldberry.application")),
             new Bom(),
             new Umbrella());

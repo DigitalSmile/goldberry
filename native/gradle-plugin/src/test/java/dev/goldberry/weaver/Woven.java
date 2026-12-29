@@ -9,8 +9,7 @@ import java.util.Map;
 
 /// Weaves a class that is already on the test classpath, and loads the result.
 ///
-/// `:weaver` deliberately does not apply `goldberry.weave` to itself, so the
-/// models under `models/` are compiled exactly as an author wrote them. A test
+/// The Gradle plugin project leaves the fixtures under `models/` unwoven. A test
 /// reads those bytes back, weaves them, and defines the result in a loader of its
 /// own — which is what lets one test hold both the raw class and the woven one
 /// and compare them.

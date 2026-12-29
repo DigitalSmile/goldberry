@@ -1,5 +1,8 @@
 # Goldberry counter
 
+Use Gradle 9.1.0 or newer, a daemon JVM of 25 or newer and a JDK 25
+toolchain. Check the Gradle version and daemon JVM with `./gradlew --version`.
+
 Copy `src`, `gradle.properties` and either the Groovy or Kotlin build and
 settings scripts into a fresh project. Copy the toolkit's Gradle wrapper
 (`gradlew`, `gradlew.bat` and `gradle/wrapper/`) beside them. Supply the version
@@ -25,8 +28,8 @@ when using a numbered release from Maven Central.
 
 To rehearse the Gradle Plugin Portal separately, add
 `-Pgoldberry.pluginRepository=<portal-repository>`. This selects the
-repository for the application marker and plugin JAR. The toolkit,
-weaver and native classifiers still come from `goldberry.repository`.
+repository for the application marker and plugin JAR, which contains
+the weaver. The toolkit and native classifiers come from `goldberry.repository`.
 By default the plugin uses that same repository.
 
 With GraalVM for JDK 25 and the platform compiler installed, use

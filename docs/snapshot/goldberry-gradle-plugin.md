@@ -5,7 +5,14 @@ plugin includes widget catalogue generation and ahead-of-time model
 binding. Desktop applications also apply Gradle's built-in `application`
 plugin for JVM launches, distributions and host executables.
 
-The Maven artifact is `dev.goldberry:goldberry-gradle-plugin`.
+Use Gradle 9.1.0 or newer. Run the Gradle daemon on JDK 25 or newer.
+Check the daemon JVM with `./gradlew --version`. In an IDE, check the
+Gradle JVM setting too. The project toolchain defaults to JDK 25 for
+both applications and libraries. Changing `java.toolchain` alone leaves
+the daemon JVM unchanged.
+
+The Maven artifact `dev.goldberry:goldberry-gradle-plugin` includes the
+weaver. Applying the plugin registers the weaving tasks automatically.
 
 > [!NOTE]
 > JVM launches, portable distributions and host executable tasks are available
@@ -20,10 +27,9 @@ The Maven artifact is `dev.goldberry:goldberry-gradle-plugin`.
 ## Set up the counter project
 
 Use the Gradle wrapper and the Java module, main class and resources from
-the first Java application guide. The plugin release selects the weaver
-version. With both plugins applied, Goldberry defaults the Java toolchain
-to 25 and adds the BOM at the same release. Declare the `goldberry` library
-in your dependencies.
+the first Java application guide. With both plugins applied, Goldberry
+adds the BOM at the same release. Declare the `goldberry` library in
+your dependencies.
 [Counter fixture](../../native/gradle-plugin/src/test/fixtures/counter/README.md) ·
 [First Java application](../../book/src/getting-started/first-java-application.md)
 
@@ -31,7 +37,7 @@ For a numbered release listed on the Gradle Plugin Portal, Gradle's
 default plugin repositories resolve `dev.goldberry.application`. If you
 set `pluginManagement.repositories` explicitly, include
 `gradlePluginPortal()`. Keep `mavenCentral()` in the project repositories
-for the toolkit, native classifiers and build tools.
+for the toolkit and native classifiers.
 
 For a local build, use the isolated repository in `pluginManagement` to
 resolve the plugin marker and in the project build for the libraries.
@@ -948,9 +954,8 @@ workflow. On a filesystem without POSIX permissions, extract
 
 Use the same `pluginManagement` repositories and apply
 `dev.goldberry.application` in the library project. Leave out Gradle's
-`application` plugin. Set the library's Java toolchain and Goldberry
-dependency version explicitly. The plugin runs the matching weaver on
-that toolchain.
+`application` plugin. Set the Goldberry dependency version explicitly.
+The plugin runs its built-in weaver on the project's Java toolchain.
 
 The examples below enable model weaving for a library that ships
 models for a native image. For a library that only declares `@Markup` widgets,
@@ -968,10 +973,6 @@ plugins {
 repositories {
     maven { url = uri('/path/to/goldberry-maven') }
     mavenCentral()
-}
-
-java {
-    toolchain { languageVersion = JavaLanguageVersion.of(25) }
 }
 
 dependencies {
@@ -995,10 +996,6 @@ plugins {
 repositories {
     maven { url = uri("/path/to/goldberry-maven") }
     mavenCentral()
-}
-
-java {
-    toolchain { languageVersion = JavaLanguageVersion.of(25) }
 }
 
 dependencies {

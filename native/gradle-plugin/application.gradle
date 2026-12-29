@@ -1,3 +1,12 @@
+import org.gradle.api.attributes.plugin.GradlePluginApiVersion
+
+['apiElements', 'runtimeElements'].each { name ->
+    configurations.named(name) {
+        attributes.attribute(GradlePluginApiVersion.GRADLE_PLUGIN_API_VERSION_ATTRIBUTE,
+                objects.named(GradlePluginApiVersion, '9.1.0'))
+    }
+}
+
 gradlePlugin {
     website = 'https://github.com/DigitalSmile/goldberry/tree/master/native/gradle-plugin'
     vcsUrl = 'https://github.com/DigitalSmile/goldberry.git'

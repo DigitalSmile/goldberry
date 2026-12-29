@@ -95,7 +95,7 @@ This is a responsibility diagram, not a proposed replacement for the current run
 | Shared widget descriptors | Types, defaults, child roles, events, factory mappings, source ownership | Shared tooling contract, reused by other planned tooling |
 | Application plugin and weaver | Kotlin output discovery and coherent bytecode transformation | Reuse the weaving tasks in `dev.goldberry.application` |
 
-Physical paths should follow the development tree's optional/tooling conventions. The currently inspected weaving projects are `:native:weaver` and `:native:gradle-plugin`; do not copy older flat paths from the public architecture page. [G01][G07]
+Physical paths should follow the development tree's optional/tooling conventions. The weaver and its Gradle tasks now live in [`:native:gradle-plugin`](../native/gradle-plugin/README.md). Use Gradle 9.1.0 or newer with a daemon JVM of 25 or newer.
 
 Keep optional content extensions in the corresponding optional Kotlin integration or extension package. The base Kotlin DSL must not cause an application to load media, web, GPU, or other optional native dependencies merely because those widgets exist in Goldberry.
 

@@ -3,6 +3,8 @@ import dev.goldberry.build.release.NativeReleaseArchives
 plugins {
     id 'java-gradle-plugin'
     alias(libs.plugins.plugin.compatibility)
+    id 'goldberry.test-coverage'
+    id 'goldberry.benchmarks'
     id 'goldberry.publish'
 }
 
@@ -17,21 +19,25 @@ java {
     }
 }
 
-// Compiled for 17, not for the toolkit's own floor. The plugin runs inside the
-// APPLICATION's Gradle daemon, which runs on whatever JVM the application's
-// Gradle was started with -- 17 is the oldest Gradle 9 accepts. The weaver
-// itself runs on the application's toolchain, in a JVM of its own.
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
-    options.release = 17
+    options.release = javaVersion
     options.compilerArgs << '-Xlint:all,-serial' << '-Werror'
+}
+
+tasks.named('compileTestJava', JavaCompile) {
+    // The weaver tests check that method parameter names survive rewriting.
+    options.compilerArgs << '-parameters'
+}
+
+tasks.named('jar', Jar) {
+    manifest.attributes('Main-Class': 'dev.goldberry.weaver.WeaverMain')
 }
 
 // Both repositories use the same application plugin declaration.
 apply from: 'application.gradle'
 
-// The weaver the plugin adds by default is the one released with it: the
-// version is written into the jar rather than asked of the application.
+// Select the application dependencies from the plugin's packaged release.
 def versionResource = tasks.register('pluginVersion') {
     def out = layout.buildDirectory.dir('generated/plugin-version')
     def text = project.version.toString()
@@ -84,6 +90,7 @@ if (staticInputs.isPresent()) {
 }
 
 dependencies {
+    testImplementation project(':core')
     testImplementation gradleTestKit()
     // Only the compatibility tests supply GraalVM's plugin. Consumers choose their own plugin classpath.
     testRuntimeOnly catalog.findLibrary('native-build-tools').get()

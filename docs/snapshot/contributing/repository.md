@@ -11,8 +11,7 @@ parent groups the bindings and native-image tooling.
 | Gradle project | Artifact or plugin ID | What it holds |
 |---|---|---|
 | `:native:libgoldberry` | `goldberry-natives`, plus platform classifiers | FFM bindings and the CMake build that produces `libgoldberry` |
-| `:native:weaver` | `goldberry-weaver` | Catalog generation and ahead-of-time binding |
-| `:native:gradle-plugin` | `dev.goldberry.application` | Widget catalogues and model binding for applications and libraries, plus desktop launch and packaging tasks for applications |
+| `:native:gradle-plugin` | `goldberry-gradle-plugin`, plugin ID `dev.goldberry.application` | Class-file weaver for widget catalogues and model binding, plus desktop launch and packaging tasks for applications |
 
 Build the native library with `./gradlew :native:libgoldberry:cmakeBuild`.
 The `:optional` parent groups the opt-in libraries, each with its own

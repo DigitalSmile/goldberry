@@ -20,11 +20,11 @@ import java.nio.file.Files;
 import java.util.LinkedHashMap;
 import java.util.List;
 
-/// One JaCoCo report for the Java libraries, the weaver and the Showcase.
+/// One JaCoCo report for the Java libraries, application plugin and Showcase.
 /// Generated native bindings have their own layout and ABI checks.
 public final class BindingCoverage {
     public static final List<String> PROJECTS = List.of(
-            ":common", ":core", ":widgets", ":native:weaver", ":example",
+            ":common", ":core", ":widgets", ":native:gradle-plugin", ":example",
             ":optional:camera", ":optional:emoji", ":optional:gpu", ":optional:html",
             ":optional:math", ":optional:media", ":optional:mic", ":optional:plot",
             ":optional:spell", ":optional:vector");

@@ -68,7 +68,6 @@ class PublishedModulesTest {
     @DisplayName("the native projects use nested Gradle paths and retain their published identities")
     void nativeProjectIdentities() {
         var libgoldberry = PublishedModules.requireProjectPath(":native:libgoldberry");
-        var weaver = PublishedModules.requireProjectPath(":native:weaver");
         var plugin = assertInstanceOf(
                 GradlePlugin.class, PublishedModules.requireProjectPath(":native:gradle-plugin"));
         var moduleInfo = Repository.read("native/libgoldberry/src/main/java/module-info.java");
@@ -77,14 +76,13 @@ class PublishedModulesTest {
                 () -> assertEquals(PublishedModules.require("libgoldberry"), libgoldberry),
                 () -> assertEquals("goldberry-natives", libgoldberry.artifactId()),
                 () -> assertTrue(moduleInfo.contains("module dev.goldberry.natives {")),
-                () -> assertEquals(PublishedModules.require("weaver"), weaver),
-                () -> assertEquals("goldberry-weaver", weaver.artifactId()),
+                () -> assertFalse(PublishedModules.isPublished("weaver")),
                 () -> assertEquals(PublishedModules.require("gradle-plugin"), plugin),
                 () -> assertEquals("goldberry-gradle-plugin", plugin.artifactId()),
                 () -> assertThrows(IllegalArgumentException.class,
                         () -> PublishedModules.requireProjectPath(":natives")),
                 () -> assertThrows(IllegalArgumentException.class,
-                        () -> PublishedModules.requireProjectPath(":weaver")),
+                        () -> PublishedModules.requireProjectPath(":native:weaver")),
                 () -> assertThrows(IllegalArgumentException.class,
                         () -> PublishedModules.requireProjectPath(":gradle-plugin")));
     }
@@ -141,7 +139,7 @@ class PublishedModulesTest {
     }
 
     @Test
-    @DisplayName("prefixes a library's artifact id, publishes the weaver and its plugin, and refuses this build's own tools")
+    @DisplayName("prefixes a library's artifact id and refuses this build's own tools")
     void artifactIds() {
         assertAll(
                 () -> assertEquals("goldberry-core", PublishedModules.artifactId("core")),
@@ -202,19 +200,11 @@ class PublishedModulesTest {
         }
 
         @Test
-        @DisplayName("every library is required, optional or a tool -- the BOM pins all three")
+        @DisplayName("the BOM pins required and optional libraries")
         void librariesPartition() {
             assertEquals(PublishedModules.libraries().size(),
                     PublishedModules.libraries(Inclusion.REQUIRED).size()
-                            + PublishedModules.libraries(Inclusion.OPTIONAL).size()
-                            + PublishedModules.libraries(Inclusion.TOOL).size());
-        }
-
-        @Test
-        @DisplayName("leaves the weaver out: a build tool reaches no application's run time")
-        void leavesTheToolsOut() {
-            assertEquals(List.of("weaver"),
-                    PublishedModules.libraries(Inclusion.TOOL).stream().map(Library::project).toList());
+                            + PublishedModules.libraries(Inclusion.OPTIONAL).size());
         }
 
         @Test

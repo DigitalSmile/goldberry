@@ -26,6 +26,7 @@ import org.gradle.api.tasks.bundling.Jar;
 import org.gradle.api.tasks.testing.Test;
 import org.gradle.build.event.BuildEventsListenerRegistry;
 import org.gradle.jvm.toolchain.JavaLanguageVersion;
+import org.gradle.util.GradleVersion;
 
 import dev.goldberry.gradle.GoldberryPluginVersion;
 import dev.goldberry.gradle.application.archive.ResolveNativeLibraries;
@@ -38,6 +39,7 @@ import dev.goldberry.gradle.weave.GoldberryWeaveExtension;
 import dev.goldberry.gradle.weave.WeavingTasks;
 
 /// Configures Goldberry weaving and extends Gradle's modular application launch.
+/// Requires Gradle 9.1.0 or later running on JDK 25 or later.
 /// Projects that also apply Gradle's `application` plugin get the matching BOM,
 /// native libraries for local launches and the selected distribution targets.
 ///
@@ -52,7 +54,12 @@ public final class GoldberryApplicationPlugin implements Plugin<Project> {
 
     @Override
     public void apply(Project project) {
+        if (GradleVersion.current().compareTo(GradleVersion.version("9.1.0")) < 0) {
+            throw new GradleException("dev.goldberry.application requires Gradle 9.1.0 or newer running on JDK 25 or newer.");
+        }
         WeavingTasks.configure(project);
+        var java = project.getExtensions().getByType(JavaPluginExtension.class);
+        java.getToolchain().getLanguageVersion().convention(JavaLanguageVersion.of(25));
         var extension = project.getExtensions().getByType(GoldberryWeaveExtension.class);
         var type = extension.getCompiler().getType().convention("graalvm");
         project.afterEvaluate(ignored -> {
@@ -66,8 +73,6 @@ public final class GoldberryApplicationPlugin implements Plugin<Project> {
 
     private void configureApplication(Project project, GoldberryWeaveExtension extension) {
         var version = GoldberryPluginVersion.current();
-        var java = project.getExtensions().getByType(JavaPluginExtension.class);
-        java.getToolchain().getLanguageVersion().convention(JavaLanguageVersion.of(25));
 
         var dependencies = project.getDependencies();
         dependencies.add(JavaPlugin.IMPLEMENTATION_CONFIGURATION_NAME,

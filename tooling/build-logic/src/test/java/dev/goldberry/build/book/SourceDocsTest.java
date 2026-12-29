@@ -168,7 +168,7 @@ class SourceDocsTest {
                         sourcePaths.containsAll(List.of(
                                 "native/libgoldberry/build.gradle",
                                 "native/libgoldberry/src/main/java/module-info.java",
-                                "native/weaver/build.gradle",
+                                "native/gradle-plugin/src/main/java/dev/goldberry/weaver/WeaverMain.java",
                                 "native/gradle-plugin/build.gradle")),
                         "the walk does not reach native project scripts and sources"),
                 () -> assertTrue(

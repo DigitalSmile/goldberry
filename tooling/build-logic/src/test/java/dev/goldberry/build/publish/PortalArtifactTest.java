@@ -25,6 +25,7 @@ class PortalArtifactTest {
     private static final String ID = "META-INF/gradle-plugins/dev.goldberry.application.properties";
     private static final String CLASS = "dev.goldberry.gradle.application.GoldberryApplicationPlugin";
     private static final String BINARY = CLASS.replace('.', '/') + ".class";
+    private static final String WEAVER = "dev/goldberry/weaver/WeaverMain.class";
     private static final String VERSION = "dev/goldberry/gradle/version.txt";
     private static final String SUMS = "dev/goldberry/gradle/application/archive/SHA256SUMS";
     private static final String DESCRIPTOR = "implementation-class=" + CLASS
@@ -49,7 +50,7 @@ class PortalArtifactTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {VERSION, ID, "dev/goldberry/gradle/application/GoldberryApplicationPlugin.class", SUMS})
+    @ValueSource(strings = {VERSION, ID, "dev/goldberry/gradle/application/GoldberryApplicationPlugin.class", WEAVER, SUMS})
     void identifiesMissingEntries(String missing) {
         var entries = plugin(RELEASE);
         entries.remove(missing);
@@ -85,6 +86,15 @@ class PortalArtifactTest {
         assertThrows(IOException.class, () -> verify(entries, RELEASE, pins(RELEASE)));
     }
 
+    @Test
+    void rejectsAnOlderWeaver() {
+        var entries = plugin(RELEASE);
+        entries.put(WEAVER, ClassFile.of().build(ClassDesc.of("dev.goldberry.weaver.WeaverMain"),
+                builder -> builder.withVersion(ClassFile.JAVA_17_VERSION, 0)));
+        var error = assertThrows(IOException.class, () -> verify(entries, RELEASE, pins(RELEASE)));
+        assertTrue(error.getMessage().contains("Java 25"));
+    }
+
     @ParameterizedTest
     @MethodSource("invalidPins")
     void rejectsInvalidManifestEvenWhenBothCopiesAgree(String pins) {
@@ -118,6 +128,7 @@ class PortalArtifactTest {
         entries.put(VERSION, (version + "\n").getBytes(UTF_8));
         entries.put(ID, DESCRIPTOR.getBytes(UTF_8));
         entries.put(BINARY, ClassFile.of().build(ClassDesc.of(CLASS), _ -> {}));
+        entries.put(WEAVER, ClassFile.of().build(ClassDesc.of("dev.goldberry.weaver.WeaverMain"), _ -> {}));
         entries.put(SUMS, pins(version).getBytes(UTF_8));
         return entries;
     }

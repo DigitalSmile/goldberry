@@ -44,8 +44,8 @@ goldberry_line=$(sed -n 's/^goldberryVersion=//p' gradle.properties)
 
 | What | Where | When |
 |---|---|---|
-| `goldberry-{common,natives,core,widgets,html,emoji,gpu,media,vector,camera,mic,spell,weaver}`, `goldberry-bom`, `goldberry` — `-SNAPSHOT` | `https://central.sonatype.com/repository/maven-snapshots/` | qualifying pushes to `main` or `master`, and manual dispatch (`snapshot.yml`) |
-| `goldberry-gradle-plugin` and the `dev.goldberry.application` marker — `-SNAPSHOT` | Central snapshots, with the matching toolkit and weaver | the same Snapshot workflow |
+| `goldberry-{common,natives,core,widgets,html,emoji,gpu,media,vector,camera,mic,spell}`, `goldberry-bom`, `goldberry` — `-SNAPSHOT` | `https://central.sonatype.com/repository/maven-snapshots/` | qualifying pushes to `main` or `master`, and manual dispatch (`snapshot.yml`) |
+| `goldberry-gradle-plugin` including the weaver and the `dev.goldberry.application` marker — `-SNAPSHOT` | Central snapshots, with the matching toolkit | the same Snapshot workflow |
 | Released libraries, BOM, umbrella, `goldberry-gradle-plugin` and its application marker | Maven Central | a `v*` tag (`release.yml`) |
 | `dev.goldberry.application` and the released plugin JARs | Gradle Plugin Portal | Manual [tag dispatch](#gradle-plugin-portal) after Central and the GitHub Release are public |
 | `goldberry-natives` classifiers `linux-x64`, `linux-aarch64`, `macos-aarch64`, `windows-x64` | beside `goldberry-natives` | with it |
@@ -70,10 +70,13 @@ umbrella POM.
 The `:native:gradle-plugin` project stages
 `dev.goldberry:goldberry-gradle-plugin` with one `dev.goldberry.application`
 marker. Rehearse in fresh repositories so artifacts from older local
-builds cannot affect plugin resolution. Check the marker POM, the single
-plugin descriptor, sources and Javadoc. In clean Groovy and Kotlin
-consumers, verify that applications launch and libraries weave models.
+builds cannot affect plugin resolution. Check the marker POM, Java 25
+metadata, single plugin descriptor, `WeaverMain` entry point, sources and
+Javadoc. Verify that the BOM and deployment omit `goldberry-weaver`.
+In clean Groovy and Kotlin consumers on Gradle 9.1.0 or newer with a JDK 25
+daemon, verify that applications launch and libraries weave models.
 The standalone weaving ID must fail to resolve at the new version.
+[One plugin JAR](verification.md#single-plugin-jar) ·
 [Plugin acceptance](verification.md#gradle-application-and-ide-plugin-acceptance)
 
 After the Snapshot workflow uploads the candidate, run the

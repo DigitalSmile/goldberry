@@ -2,6 +2,7 @@ package dev.goldberry.gradle.weave;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.net.URL;
 import java.nio.file.Files;
 import java.util.List;
 import java.util.Locale;
@@ -10,8 +11,6 @@ import java.util.Map;
 import org.gradle.api.Action;
 import org.gradle.api.Project;
 import org.gradle.api.Task;
-import org.gradle.api.artifacts.Configuration;
-import org.gradle.api.artifacts.ExternalModuleDependency;
 import org.gradle.api.file.Directory;
 import org.gradle.api.file.RegularFile;
 import org.gradle.api.plugins.JavaPlugin;
@@ -25,8 +24,8 @@ import org.gradle.api.tasks.compile.JavaCompile;
 import org.gradle.jvm.toolchain.JavaToolchainService;
 import org.gradle.process.CommandLineArgumentProvider;
 
-import dev.goldberry.gradle.GoldberryPluginVersion;
 import dev.goldberry.gradle.application.nativeimage.CompilerOptions;
+import dev.goldberry.weaver.WeaverMain;
 
 /// Catalogue and model tasks configured by the Goldberry application plugin
 /// for both applications and libraries. They use the project's Java toolchain.
@@ -40,13 +39,11 @@ import dev.goldberry.gradle.application.nativeimage.CompilerOptions;
 public final class WeavingTasks {
     private WeavingTasks() {}
 
-    /// The configuration the weaver is resolved through.
-    public static final String CONFIGURATION = "goldberryWeaver";
-
-    private static final String WEAVER = "dev.goldberry:goldberry-weaver";
+    /// The plugin JAR, or the classes directory when Gradle loads the plugin from sources.
+    public static final URL WEAVER = WeaverMain.class.getProtectionDomain().getCodeSource().getLocation();
 
     /// The weaver's entry point.
-    static final String MAIN_CLASS = "dev.goldberry.weaver.WeaverMain";
+    static final String MAIN_CLASS = WeaverMain.class.getName();
 
     /// Registers the Goldberry extension and the main and test source set tasks.
     public static void configure(Project project) {
@@ -57,16 +54,6 @@ public final class WeavingTasks {
                 .map(value -> value.isEmpty() || Boolean.parseBoolean(value))
                 .orElse(false));
 
-        var weaver = project.getConfigurations().create(CONFIGURATION, configuration -> {
-            configuration.setCanBeConsumed(false);
-            configuration.setCanBeResolved(true);
-            configuration.setDescription("The Goldberry weaver, run over this module's compiled classes.");
-        });
-        var version = GoldberryPluginVersion.current();
-        var dependency = (ExternalModuleDependency) project.getDependencies().create(WEAVER + ":" + version);
-        dependency.version(constraint -> constraint.strictly(version));
-        weaver.getDependencies().add(dependency);
-
         var tasks = project.getTasks();
         var sets = Map.of(
                 SourceSet.MAIN_SOURCE_SET_NAME, JavaPlugin.COMPILE_JAVA_TASK_NAME,
@@ -76,7 +63,6 @@ public final class WeavingTasks {
             var compile = sets.get(set);
             var catalog = register(
                     project,
-                    weaver,
                     main ? "weaveCatalog" : "weaveTestCatalog",
                     set,
                     compile,
@@ -84,7 +70,6 @@ public final class WeavingTasks {
                     "Collects the @Markup widgets into a WidgetCatalog and declares it");
             var models = register(
                     project,
-                    weaver,
                     main ? "weaveModels" : "weaveTestModels",
                     set,
                     compile,
@@ -107,7 +92,6 @@ public final class WeavingTasks {
     /// One weaving task over a compiled source set, running the half `flag` names.
     private static TaskProvider<JavaExec> register(
             Project project,
-            Configuration weaver,
             String name,
             String set,
             String compileTask,
@@ -126,7 +110,7 @@ public final class WeavingTasks {
             // compiled against: regenerating a stack map frame resolves the
             // author's own types.
             task.setClasspath(project.files(
-                    weaver, classes, java.getSourceSets().named(set).map(SourceSet::getCompileClasspath)));
+                    WEAVER, classes, java.getSourceSets().named(set).map(SourceSet::getCompileClasspath)));
             task.getMainClass().set(MAIN_CLASS);
             task.getArgumentProviders().add((CommandLineArgumentProvider) () -> List.of(
                     flag, classes.get().getAsFile().getAbsolutePath()));

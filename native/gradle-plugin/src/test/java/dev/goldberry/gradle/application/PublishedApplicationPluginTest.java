@@ -13,6 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.File;
 import java.io.IOException;
+import java.lang.classfile.ClassFile;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -56,13 +57,25 @@ class PublishedApplicationPluginTest {
     @ValueSource(strings = { "gradle", "gradle.kts" })
     void counterRunsFromPublishedArtifacts(String script, @TempDir Path project) throws IOException {
         stageCounter(project, script);
-        var result = consume(project, "--configuration-cache", "run", "--args=--smoke", "test").build();
+        var tasks = new String[]{"--configuration-cache", "goldberryNativeApplicationJar", "run", "--args=--smoke", "test"};
+        var result = consume(project, tasks).build();
         assertCounterRuns(result);
+        succeeds(result, ":goldberryNativeApplicationJar");
+        assertFalse(counterIsWoven(project.resolve("build/libs/hello.jar")));
+        assertTrue(counterIsWoven(project.resolve("build/goldberry/native-application/hello.jar")));
 
         if (script.equals("gradle")) {
-            var repeated = consume(project, "--configuration-cache", "run", "--args=--smoke", "test").build();
+            var repeated = consume(project, tasks).build();
             assertTrue(repeated.getOutput().contains("Reusing configuration cache"), repeated::getOutput);
             assertTrue(repeated.getOutput().contains("Goldberry counter smoke passed"), repeated::getOutput);
+        }
+    }
+
+    private static boolean counterIsWoven(Path jar) throws IOException {
+        try (var archive = new ZipFile(jar.toFile());
+                var input = archive.getInputStream(archive.getEntry("com/example/hello/Counter.class"))) {
+            return ClassFile.of().parse(input.readAllBytes()).interfaces().stream()
+                    .anyMatch(type -> type.asInternalName().equals("dev/goldberry/bind/runtime/BoundModel"));
         }
     }
 
@@ -252,31 +265,23 @@ class PublishedApplicationPluginTest {
     void applicationPluginWeavesLibraries(String script, @TempDir Path project) throws IOException {
         var build = script.equals("gradle") ? """
                 plugins { id 'dev.goldberry.application' version '%s' }
-                java { toolchain { languageVersion = JavaLanguageVersion.of(25) } }
                 goldberry { compiler { nativeImage = true } }
 
                 assert !plugins.hasPlugin('application')
                 assert !tasks.names.contains('nativeCompile')
                 assert configurations.runtimeClasspath.allDependencies.empty
-                def weaver = configurations.goldberryWeaver.incoming.resolutionResult
-                assert weaver.allComponents.any {
-                    it.moduleVersion.toString() == 'dev.goldberry:goldberry-weaver:%s'
-                }
+                assert !configurations.names.contains('goldberryWeaver')
                 """ : """
                 plugins { id("dev.goldberry.application") version "%s" }
-                java { toolchain { languageVersion = JavaLanguageVersion.of(25) } }
                 goldberry { compiler { nativeImage = true } }
 
                 check(!plugins.hasPlugin("application"))
                 check("nativeCompile" !in tasks.names)
                 check(configurations.runtimeClasspath.get().allDependencies.isEmpty())
-                val weaver = configurations.getByName("goldberryWeaver").incoming.resolutionResult
-                check(weaver.allComponents.any {
-                    it.moduleVersion.toString() == "dev.goldberry:goldberry-weaver:%s"
-                })
+                check("goldberryWeaver" !in configurations.names)
                 """;
         stageSettings(project, script);
-        Files.writeString(project.resolve("build." + script), build.formatted(version(), version()));
+        Files.writeString(project.resolve("build." + script), build.formatted(version()));
         var java = Files.createDirectories(project.resolve("src/main/java"));
         Files.writeString(java.resolve("Simple.java"), "public class Simple {}");
         var result = consume(project, "classes").build();

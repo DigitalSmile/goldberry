@@ -286,7 +286,7 @@ class PublishWorkflowsTest {
         var text = Repository.workflow("publish.yml");
         assertAll(
                 () -> assertTrue(text.contains("**/build/libs/goldberry-*.jar")),
-                () -> assertTrue(text.contains("native/weaver/build/libs/weaver-*.jar")),
+                () -> assertFalse(text.contains("native/weaver/")),
                 () -> assertTrue(text.contains("native/gradle-plugin/build/libs/gradle-plugin-*.jar")),
                 () -> assertTrue(text.contains("optional/media/build/media-natives-jars/goldberry-media-natives-*.jar")),
                 () -> assertTrue(text.contains("optional/vector/build/vector-natives-jars/goldberry-vector-natives-*.jar")),

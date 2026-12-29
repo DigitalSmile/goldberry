@@ -27,7 +27,7 @@ repositories {
 }
 
 java {
-    targetCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_25
     withSourcesJar()
     withJavadocJar()
 }
@@ -64,7 +64,7 @@ def base = "${implementation}-${release}"
 def pins = layout.projectDirectory.file(providers.gradleProperty('goldberry.nativeChecksums'))
 def verify = tasks.register('verifyPortalArtifacts') {
     group = 'verification'
-    description = 'Checks the application descriptor, plugin version and native archive checksums.'
+    description = 'Checks the application plugin, bundled weaver, version and native archive checksums.'
     inputs.files(stage)
     inputs.file(pins)
     doLast {

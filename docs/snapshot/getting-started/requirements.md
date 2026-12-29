@@ -12,3 +12,10 @@ If your application needs a web view, check `WebViews.isAvailable()`
 on the destination and open a local page as part of installation
 testing. The availability check loads the library. Opening a page
 also exercises the engine's helper processes.
+
+## To use the Gradle plugin
+
+Use Gradle 9.1.0 or newer with a daemon running on JDK 25 or newer.
+Set the Gradle JVM in your IDE as well. The project toolchain controls
+Java compilation and weaving. Use JDK 25 for that toolchain. The
+[application plugin](../goldberry-gradle-plugin.md) includes the weaver.

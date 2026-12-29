@@ -4,12 +4,12 @@ Use this small Linux x64 project to test task ownership, model weaving,
 Wrapper compatibility and configuration-cache reuse. The root application
 keeps Goldberry's native tasks. The `app` project applies GraalVM Native
 Build Tools first and selects its own executable name. Both projects load
-the same Goldberry plugin JAR.
+the same Goldberry plugin JAR with its built-in weaver.
 
 Set `JAVA_HOME` and `GRAALVM_HOME` to GraalVM Community 25.4.4.1.1.
 Install the platform compiler and set `repository` to an absolute path to a
 [local Maven repository](../../../../../../docs/releasing.md#rehearsing-locally)
-with the matching Goldberry BOM and weaver. Run from the Goldberry root.
+with the matching Goldberry BOM. Run from the Goldberry root.
 
 ```sh
 ./gradlew -Pgoldberry.skipNative=true :native:gradle-plugin:jar

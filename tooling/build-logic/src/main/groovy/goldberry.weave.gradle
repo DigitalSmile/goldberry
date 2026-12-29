@@ -27,10 +27,7 @@ import org.gradle.api.artifacts.VersionCatalogsExtension
 //   ./gradlew :example:weaveModels
 //   ./gradlew build -Pgoldberry.nativeImage=true
 //
-// Both run as a separate JVM rather than inside the Gradle daemon because the
-// weaver needs the class-file API of the *toolchain* -- the daemon's JVM is
-// whatever launched Gradle, and pinning the build to it would make the toolkit's
-// Java floor a property of how somebody started their build.
+// Run the bundled weaver with the module's classpath in a separate JVM.
 // ============================================================================
 
 def catalog = extensions.getByType(VersionCatalogsExtension).named('libs')
@@ -51,7 +48,7 @@ configurations {
 }
 
 dependencies {
-    goldberryWeaver project(':native:weaver')
+    goldberryWeaver(project(':native:gradle-plugin')) { transitive = false }
 }
 
 // Both source sets, because a test that declares its own @Model -- a benchmark

@@ -11,9 +11,16 @@
   Projects that also apply Gradle's `application` plugin get desktop
   launch and packaging tasks. Review custom launch arguments and native
   task names before upgrading those projects.
-  The plugin resolves the weaver from the selected plugin release.
-  Remove any `weaverVersion` assignment from `goldberry { }` when upgrading.
-  Use the plugin version in `plugins { }` to select the matching release.
+  Use Gradle 9.1.0 or newer. Set the Gradle daemon JVM to JDK 25 or newer,
+  including in your IDE. Keep a JDK 25 toolchain for the project.
+  The plugin JAR includes the weaver. Remove `weaverVersion`, any
+  `goldberryWeaver` dependency and any manually registered weaving tasks.
+
+- Maven and command-line builds that used `dev.goldberry:goldberry-weaver`
+  should use `dev.goldberry:goldberry-gradle-plugin` at the matching explicit
+  version. The BOM supplies no version for the plugin. The main class
+  remains `dev.goldberry.weaver.WeaverMain`. Keep it on the build classpath
+  only.
 
 - Move `targets`, `nativeImage`, `graalvmHome`, `nativeImageArgs`,
   `nativeLinkage`, `nativeResources` and `resources { }` into

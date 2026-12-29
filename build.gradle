@@ -155,7 +155,7 @@ tasks.register('blessGoldens') {
     group = 'verification'
     description = 'Rewrites every golden image in the project from what the code draws.'
     // Only the modules that *have* the task. `blessGoldens` is registered by the
-    // conventions plugin, and `:tooling:assets`, `:native:weaver` and `:tooling:bom` do not apply it --
+    // conventions plugin, and `:tooling:assets`, `:native:gradle-plugin` and `:tooling:bom` do not apply it --
     // naming their task by string made `./gradlew blessGoldens` fail with
     // "Task with name 'blessGoldens' not found in project ':tooling:assets'", which is
     // the one command the guide tells a contributor to run after a deliberate

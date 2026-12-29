@@ -35,8 +35,8 @@ import org.junit.jupiter.api.io.TempDir;
 /// asserted to publish the same paths, the same names, the same values and the
 /// same notifications in the same order.
 ///
-/// `:weaver` does not apply `goldberry.weave` to itself, so the classes under
-/// `models/` are raw as javac left them and [Woven] produces the other side.
+/// The plugin project keeps javac's output under `models/` intact and
+/// [Woven] produces the other side.
 @DisplayName("a model bound at run time and the same model woven")
 class RuntimeAgreesWithWovenTest {
 

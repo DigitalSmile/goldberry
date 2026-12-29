@@ -8,8 +8,7 @@ import dev.goldberry.bind.Property;
 /// A model written the way an application writes one: plain fields, plain
 /// methods, and not one mention of a binding.
 ///
-/// Compiled unwoven — `:weaver` deliberately does not apply `goldberry.weave` to
-/// itself — so a test weaves it and watches what changed.
+/// The plugin project leaves this fixture unwoven so tests can observe each change.
 @Model
 public final class Counter {
 

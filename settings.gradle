@@ -45,8 +45,7 @@ rootProject.name = 'goldberry'
 //             which is what lets :native:libgoldberry and :core both use it
 //   :native   groups the native library and ahead-of-time build tools
 //   :native:libgoldberry  FFM bindings and the CMake superbuild
-//   :native:weaver       widget catalogs and ahead-of-time model bindings
-//   :native:gradle-plugin  the published Gradle plugin that runs the weaver
+//   :native:gradle-plugin  the application plugin and its build-time weaver
 //   :core     widgets, style, layout, text, paint, backend SPI
 //   :widgets  the widget catalog, charts included
 //   :optional groups the opt-in libraries below
@@ -100,7 +99,7 @@ rootProject.name = 'goldberry'
 //
 // :example is the showcase. It is a subproject rather than a separate build so
 // that Gradle and every IDE see it. It is not published either.
-// :native:weaver runs over compiled classes at build time. It collects a
+// The weaver in :native:gradle-plugin runs over compiled classes. It collects a
 // module's @Markup widgets into a WidgetCatalog and declares it, which every build needs
 // because nothing finds annotated classes at run time; and it rewires
 // a model's @Bind fields into bindings and writes the @Action call sites, which
@@ -125,6 +124,5 @@ include ':common',
         ':tooling:bom',
         ':tooling:toolkit',
         ':tooling:assets',
-        ':native:weaver',
         ':native:gradle-plugin',
         ':example'

@@ -54,7 +54,7 @@ import org.junit.jupiter.api.Test;
 /// Plus what generating one costs, since it lands on first use rather than at
 /// start-up and a hitch in the first frame is worse than a cost in every one.
 ///
-/// A benchmark: `./gradlew :native:weaver:benchmark` runs it, and `check` only compiles it.
+/// Run with `./gradlew :native:gradle-plugin:benchmark`. The `check` task only compiles it.
 @DisplayName("reflect, specialize, or generate")
 class BindingCodegenBenchmark {
 

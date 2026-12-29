@@ -2,7 +2,6 @@ package dev.goldberry.gradle.weave;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.File;
@@ -10,14 +9,15 @@ import java.util.List;
 
 import org.gradle.api.Project;
 import org.gradle.api.Task;
-import org.gradle.api.artifacts.ExternalModuleDependency;
+import org.gradle.api.plugins.JavaPluginExtension;
 import org.gradle.api.tasks.JavaExec;
 import org.gradle.testfixtures.ProjectBuilder;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import dev.goldberry.gradle.GoldberryPluginVersion;
+import dev.goldberry.gradle.application.GoldberryApplicationPlugin;
+import dev.goldberry.weaver.WeaverMain;
 
 @DisplayName("weaving through the Goldberry application plugin")
 class WeavingTasksTest {
@@ -39,7 +39,9 @@ class WeavingTasksTest {
         var project = project(directory);
         for (var name : List.of("weaveCatalog", "weaveTestCatalog", "weaveModels", "weaveTestModels")) {
             var task = (JavaExec) project.getTasks().getByName(name);
-            assertEquals(WeavingTasks.MAIN_CLASS, task.getMainClass().get(), name);
+            assertEquals(WeaverMain.class.getName(), task.getMainClass().get(), name);
+            assertEquals(project.file(GoldberryApplicationPlugin.class.getProtectionDomain().getCodeSource().getLocation()),
+                    task.getClasspath().iterator().next(), name);
             assertEquals("build", task.getGroup());
         }
     }
@@ -59,13 +61,11 @@ class WeavingTasksTest {
     }
 
     @Test
-    @DisplayName("the application plugin requires the weaver released with it")
-    void weaverVersion(@TempDir File directory) {
-        var configuration = project(directory).getConfigurations().getByName(WeavingTasks.CONFIGURATION);
-        var dependency = assertInstanceOf(ExternalModuleDependency.class,
-                configuration.getIncoming().getDependencies().iterator().next());
-        assertEquals("dev.goldberry", dependency.getGroup());
-        assertEquals("goldberry-weaver", dependency.getName());
-        assertEquals(GoldberryPluginVersion.current(), dependency.getVersionConstraint().getStrictVersion());
+    @DisplayName("libraries default to JDK 25 and need no separate weaver dependency")
+    void libraryDefaults(@TempDir File directory) {
+        var project = project(directory);
+        var java = project.getExtensions().getByType(JavaPluginExtension.class);
+        assertEquals(25, java.getToolchain().getLanguageVersion().get().asInt());
+        assertFalse(project.getConfigurations().getNames().contains("goldberryWeaver"));
     }
 }

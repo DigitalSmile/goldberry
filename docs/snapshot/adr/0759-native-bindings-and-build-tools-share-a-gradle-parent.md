@@ -1,6 +1,7 @@
 # ADR-0759: Native bindings and build tools share a Gradle parent
 
 - **Status:** Accepted
+- **Weaver project and publication superseded by** [ADR-0865](0865-the-gradle-plugin-contains-the-weaver.md)
 - **Date:** 2026-12-05
 - **Relates to** the [native project map](../../ARCHITECTURE.md#native-projects)
 

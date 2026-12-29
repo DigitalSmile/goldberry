@@ -15,8 +15,7 @@ plugins {
     id 'pmd'
     id 'com.github.spotbugs'
     // `src/benchmark/java` and the `benchmark` task: compiled by `check`, run
-    // only by name. A plugin of its own because :native:weaver, which is plain `java`,
-    // has benchmarks too.
+    // only by name. The Gradle plugin also has weaver benchmarks.
     id 'goldberry.benchmarks'
 }
 
@@ -435,12 +434,7 @@ tasks.register('pitest', JavaExec) {
                 'dev.goldberry.bind.*',
                 'dev.goldberry.text.*',
                 'dev.goldberry.widgets.data.*',
-                // No `weaver.*`: :native:weaver is a build-time tool on plain `java`
-                // rather than these conventions, so it has no pitest
-                // task for the entry to reach. It is still covered -- by
-                // `check`, like everything else; what it does not get
-                // is mutation testing, which would need this plugin applied to a
-                // module that deliberately avoids it.
+                // The Gradle plugin runs the weaver tests outside these conventions.
             ].join(','),
             '--targetTests', 'dev.goldberry.*',
             // **Only `src/main` is mutable.** Tests live in the same packages as

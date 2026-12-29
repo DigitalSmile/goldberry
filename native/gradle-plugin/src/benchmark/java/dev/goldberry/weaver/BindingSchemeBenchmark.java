@@ -34,7 +34,7 @@ import org.junit.jupiter.api.TestMethodOrder;
 /// timing: a threshold on shared hardware fails for reasons that have nothing to
 /// do with the code, and this repository does not optimise against a number it
 /// has not taken. Run with
-/// `./gradlew :native:weaver:benchmark`.
+/// `./gradlew :native:gradle-plugin:benchmark`.
 ///
 /// ## Where the two differ, and where they cannot
 ///

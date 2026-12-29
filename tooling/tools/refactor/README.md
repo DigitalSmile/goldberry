@@ -33,7 +33,7 @@ comments, since a file that moved a package deeper is one `../` further from
 - **Package names written as strings.** `ModelWeaver` and `CatalogWeaver` build
   `ClassDesc`s from text; the tool rewrites those literals when they are fully
   qualified, but a name assembled from a prefix constant is invisible to it.
-  `WrittenNamesTest` in `:native:weaver` is what catches that.
+  `WrittenNamesTest` in `:native:gradle-plugin` is what catches that.
 - **Judgement.** It will happily move a class whose callers need its
   package-private members, and the compiler will then tell you. That error is
   the useful part: either the boundary is real and the member should be public

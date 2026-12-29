@@ -70,5 +70,5 @@ exclude:
       - optional/html/src/benchmark
       - optional/media/src/benchmark
       - native/libgoldberry/src/benchmark
-      - native/weaver/src/benchmark
+      - native/gradle-plugin/src/benchmark
       - widgets/src/benchmark

@@ -64,7 +64,7 @@ public final class NativeApplicationTasks {
             task.setGroup("build");
             task.setDescription("Stages the application jar with models woven for Native Image.");
             task.getApplicationJar().set(jar.flatMap(Jar::getArchiveFile));
-            task.getWeaver().from(project.getConfigurations().named(WeavingTasks.CONFIGURATION));
+            task.getWeaver().from(WeavingTasks.WEAVER);
             task.getCompileClasspath().from(java.getSourceSets().named(SourceSet.MAIN_SOURCE_SET_NAME)
                     .map(SourceSet::getCompileClasspath));
             task.getJavaLauncher().set(toolchains.launcherFor(java.getToolchain()));

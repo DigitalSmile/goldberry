@@ -1078,7 +1078,7 @@ public final class ModelWeaver {
     /// The two attribute mappers this needs, named once.
     ///
     /// All five annotations are `RUNTIME`-retained: `@Model` and `@Actions` so
-    /// that [dev.goldberry.bind.runtime.Models] can tell an annotated
+    /// that `dev.goldberry.bind.runtime.Models` can tell an annotated
     /// class from an ordinary one, and `@Bind` and `@Action` because a jar that
     /// was never woven binds from them reflectively. This reads the
     /// class file, where the distinction is only which attribute an annotation

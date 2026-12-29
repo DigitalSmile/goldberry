@@ -8,7 +8,9 @@ building a native image. Application projects also apply Gradle's
 
 ## Start with the counter
 
-Use JDK 25 and the [counter project](src/test/fixtures/counter/README.md).
+Use Gradle 9.1.0 or newer and run its daemon on JDK 25 or newer.
+Check the daemon JVM with `./gradlew --version`. Set your IDE's Gradle JVM
+too. Use a JDK 25 toolchain for the [counter project](src/test/fixtures/counter/README.md).
 It includes Groovy and Kotlin build scripts, a KDL view, styles and a
 test that clicks the button and checks the updated label.
 
@@ -40,6 +42,14 @@ to exercise it offscreen. Use `./gradlew distZip` for a JVM distribution.
 With GraalVM for JDK 25 and a host linker, use `./gradlew nativeCompile`
 for an executable. Run `./gradlew nativeVerify` with the host installer
 tools to build and verify a package.
+
+## Run the weaver
+
+The plugin JAR includes the weaver. Applying `dev.goldberry.application`
+registers catalogue and model tasks for both main and test classes.
+For builds outside Gradle, run `dev.goldberry.weaver.WeaverMain` from
+`dev.goldberry:goldberry-gradle-plugin`. See the
+[command-line examples](../../docs/snapshot/ahead-of-time-binding.md#any-other-build).
 
 ## Configure the compiler
 

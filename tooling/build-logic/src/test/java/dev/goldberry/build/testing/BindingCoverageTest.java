@@ -24,10 +24,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class BindingCoverageTest {
     @Test
-    void coversPublishedJavaLibrariesAndShowcase() {
+    void coversPublishedJavaLibrariesPluginAndShowcase() {
         var expected = new HashSet<String>();
         PublishedModules.libraries().stream().map(PublishedModule::projectPath).forEach(expected::add);
         expected.remove(":native:libgoldberry");
+        expected.add(":native:gradle-plugin");
         expected.add(":example");
         assertEquals(expected, Set.copyOf(BindingCoverage.PROJECTS));
         assertEquals(expected.size(), BindingCoverage.PROJECTS.size());

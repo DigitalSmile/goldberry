@@ -40,18 +40,19 @@ modules that use them.
 
 ### Native projects
 
-The `:native` Gradle project groups three children under `native/`.
+The `:native` Gradle project groups two children under `native/`.
 
 | Gradle project | Role | Published identity |
 |---|---|---|
 | `:native:libgoldberry` | FFM bindings and the CMake build of the desktop and raster libraries | `dev.goldberry:goldberry-natives`, platform classifiers and the `dev.goldberry.natives` JPMS module |
-| `:native:weaver` | Bytecode generation for widget catalogs and ahead-of-time model binding | `dev.goldberry:goldberry-weaver` |
-| `:native:gradle-plugin` | Catalogue generation, model weaving, desktop launches and packaging | `dev.goldberry.application` plugin ID |
+| `:native:gradle-plugin` | Catalogue generation, model weaving, desktop launches and packaging | `dev.goldberry:goldberry-gradle-plugin`, plugin ID `dev.goldberry.application` |
 
-Core and native-backed widgets depend on the bindings project. Goldberry's
-build invokes the weaver from a dedicated build configuration. The published
-plugin resolves the weaver by Maven coordinate in application builds.
-[ADR-0759](snapshot/adr/0759-native-bindings-and-build-tools-share-a-gradle-parent.md)
+Core and native-backed widgets depend on the bindings project. The plugin
+JAR contains the weaver. Gradle 9.1.0 or newer loads the plugin in a
+JDK 25 or newer daemon. The weaving tasks launch a separate process on the
+project toolchain with the project's compiled classes and compile classpath.
+[ADR-0759](snapshot/adr/0759-native-bindings-and-build-tools-share-a-gradle-parent.md) ·
+[ADR-0865](snapshot/adr/0865-the-gradle-plugin-contains-the-weaver.md)
 
 The SDL bindings group their FFM downcall holders in packages ending in
 `.calls`. Native-image initializes the unbound descriptors at build time and
@@ -241,8 +242,8 @@ classpath tests can miss. [Testing runbook](testing.md) · [Verification](verifi
 ## 15. Distribution
 
 Artifacts use Maven group `dev.goldberry`. Gradle publishes the BOM, required
-libraries, optional modules, native classifier jars, the weaver and the
-Gradle plugin. The BOM pins versions and the umbrella brings the base
+libraries, optional modules, native classifier jars and the Gradle plugin
+with its application marker. The BOM pins versions and the umbrella brings the base
 runtime dependencies. Consumer builds choose classifiers for their
 deployment targets. Native images of the Showcase are GitHub Release assets.
 [Release runbook](releasing.md)

@@ -11,12 +11,9 @@ import org.junit.jupiter.api.Test;
 
 /// Every class name this weaver *writes* still names a class.
 ///
-/// The weaver does not import the toolkit types it weaves against — it emits
-/// their descriptors into somebody else's class file, so they are `ClassDesc`
-/// constants built from strings. `native/weaver/build.gradle` says the dependency on
-/// `:core` is there because "the weaver names them; a string would be a name
-/// nothing checks", and that was true of the *annotations* and false of these:
-/// nothing checked them at all.
+/// The weaver emits toolkit types as `ClassDesc` constants built from strings.
+/// Only the tests depend on `:core`, so javac cannot check those names when
+/// compiling the plugin.
 ///
 /// When `BoundModel`, `FieldListeners`, `BindingRegistry` and `ActionRegistry`
 /// moved into packages of their own, every one of those names was written here as
@@ -24,9 +21,7 @@ import org.junit.jupiter.api.Test;
 /// have failed at class-load time, months later, with a `NoClassDefFoundError`
 /// naming a package that no longer exists.
 ///
-/// So: reflect over the weaver's own constants and resolve each one. Nothing is
-/// listed by hand, which is the point — a constant added tomorrow is checked
-/// tomorrow.
+/// Resolve each constant by reflection to cover new names automatically.
 @DisplayName("the names the weaver writes")
 class WrittenNamesTest {
 

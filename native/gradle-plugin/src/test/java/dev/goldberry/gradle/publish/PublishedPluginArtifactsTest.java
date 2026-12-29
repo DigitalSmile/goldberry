@@ -12,6 +12,8 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
+import java.util.jar.Attributes;
+import java.util.jar.JarFile;
 import java.util.zip.ZipFile;
 
 import javax.xml.parsers.DocumentBuilderFactory;
@@ -34,6 +36,7 @@ class PublishedPluginArtifactsTest {
     private static final String ARTIFACT = "goldberry-gradle-plugin";
     private static final String APPLICATION = "dev.goldberry.application";
     private static final String APPLICATION_CLASS = "dev.goldberry.gradle.application.GoldberryApplicationPlugin";
+    private static final String WEAVER = "dev.goldberry.weaver.WeaverMain";
     private static final String REMOVED_PLUGIN = "dev.goldberry.weave";
     private static final String PORTAL_REPOSITORY = "goldberry.consumer.portalRepository";
 
@@ -45,7 +48,7 @@ class PublishedPluginArtifactsTest {
 
     @Test
     @EnabledIfSystemProperty(named = PORTAL_REPOSITORY, matches = ".+")
-    void portalPublishesOnlyTheApplicationMarkerWithTheSameJava17Plugin()
+    void portalPublishesOnlyTheApplicationMarkerWithTheSameJava25Plugin()
             throws IOException, ParserConfigurationException, SAXException, XPathExpressionException {
         var central = Path.of(System.getProperty("goldberry.consumer.repository"));
         var portal = Path.of(System.getProperty(PORTAL_REPOSITORY));
@@ -60,7 +63,7 @@ class PublishedPluginArtifactsTest {
         }
     }
 
-    private static void assertJava17Metadata(Path repository, String version) {
+    private static void assertPluginRequirements(Path repository, String version) {
         var metadata = (Map<?, ?>) new JsonSlurper().parse(
                 artifact(repository, GROUP, ARTIFACT, version, ".module").toFile());
         var variants = (List<?>) metadata.get("variants");
@@ -68,7 +71,8 @@ class PublishedPluginArtifactsTest {
             var variant = variants.stream().map(item -> (Map<?, ?>) item)
                     .filter(item -> name.equals(item.get("name"))).findFirst().orElseThrow();
             var attributes = (Map<?, ?>) variant.get("attributes");
-            assertEquals(17, attributes.get("org.gradle.jvm.version"), name);
+            assertEquals(25, attributes.get("org.gradle.jvm.version"), name);
+            assertEquals("9.1.0", attributes.get("org.gradle.plugin.api-version"), name);
         }
     }
 
@@ -91,10 +95,11 @@ class PublishedPluginArtifactsTest {
         assertCoordinates(xpath, pom, "/project/dependencies/dependency", GROUP, ARTIFACT, version);
         var implementationPom = parser.parse(artifact(repository, GROUP, ARTIFACT, version, ".pom").toFile());
         assertCoordinates(xpath, implementationPom, "/project", GROUP, ARTIFACT, version);
-        assertJava17Metadata(repository, version);
+        assertEquals("0", xpath.evaluate("count(/project/dependencies/dependency[artifactId='goldberry-weaver'])",
+                implementationPom));
+        assertPluginRequirements(repository, version);
 
-        var classPath = APPLICATION_CLASS.replace('.', '/');
-        try (var jar = new ZipFile(artifact(repository, GROUP, ARTIFACT, version, ".jar").toFile())) {
+        try (var jar = new JarFile(artifact(repository, GROUP, ARTIFACT, version, ".jar").toFile())) {
             assertNull(jar.getEntry("META-INF/gradle-plugins/" + REMOVED_PLUGIN + ".properties"));
             var descriptor = jar.getEntry("META-INF/gradle-plugins/" + APPLICATION + ".properties");
             assertNotNull(descriptor, "Missing descriptor for " + APPLICATION);
@@ -104,10 +109,16 @@ class PublishedPluginArtifactsTest {
             }
             assertEquals(APPLICATION_CLASS, properties.getProperty("implementation-class"));
             assertEquals("DECLARED_SUPPORTED", properties.getProperty("compatibility.feature.configuration-cache"));
-            assertNotNull(jar.getEntry(classPath + ".class"), APPLICATION_CLASS);
+            assertEquals(WEAVER, jar.getManifest().getMainAttributes().getValue(Attributes.Name.MAIN_CLASS));
+            for (var entryPoint : List.of(APPLICATION_CLASS, WEAVER)) {
+                var classPath = entryPoint.replace('.', '/');
+                assertNotNull(jar.getEntry(classPath + ".class"), entryPoint);
+                assertContains(artifact(repository, GROUP, ARTIFACT, version, "-sources.jar"), classPath + ".java");
+                assertContains(artifact(repository, GROUP, ARTIFACT, version, "-javadoc.jar"), classPath + ".html");
+            }
             for (var type : jar.stream().filter(entry -> entry.getName().endsWith(".class")).toList()) {
                 try (var bytes = jar.getInputStream(type)) {
-                    assertEquals(JavaVersion.VERSION_17, JavaVersion.forClass(bytes.readNBytes(8)), type::getName);
+                    assertEquals(JavaVersion.VERSION_25, JavaVersion.forClass(bytes.readNBytes(8)), type::getName);
                 }
             }
             var packagedVersion = jar.getEntry("dev/goldberry/gradle/version.txt");
@@ -116,8 +127,6 @@ class PublishedPluginArtifactsTest {
                 assertEquals(version, new String(entry.readAllBytes(), UTF_8).trim());
             }
         }
-        assertContains(artifact(repository, GROUP, ARTIFACT, version, "-sources.jar"), classPath + ".java");
-        assertContains(artifact(repository, GROUP, ARTIFACT, version, "-javadoc.jar"), classPath + ".html");
     }
 
     private static Path artifact(Path repository, String group, String name, String version, String suffix) {

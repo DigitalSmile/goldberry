@@ -18,15 +18,15 @@ import java.util.Set;
 
 /// Weaves a directory of compiled classes, in place.
 ///
-/// What the `goldberry.weave` Gradle tasks run, between `compileJava` and `jar`.
-/// A plain `main` rather than a Gradle plugin class, so the weaver is a program
-/// with an argument and an exit code — runnable from any build, from a script,
-/// and from a terminal when somebody wants to see what it did to one class.
+/// The Goldberry application plugin runs this entry point between
+/// `compileJava` and `jar`. Other build tools can run the same plugin JAR
+/// directly with JDK 25. Set `plugin` to the path of the downloaded
+/// `goldberry-gradle-plugin` JAR.
 ///
 /// ```
-/// java -jar goldberry-weaver.jar build/classes/java/main
-/// java -jar goldberry-weaver.jar --catalog build/classes/java/main
-/// java -jar goldberry-weaver.jar --models  build/classes/java/main
+/// java -jar "$plugin" build/classes/java/main
+/// java -jar "$plugin" --catalog build/classes/java/main
+/// java -jar "$plugin" --models  build/classes/java/main
 /// ```
 ///
 /// ## Two halves, and they are wanted at different times

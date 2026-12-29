@@ -20,9 +20,10 @@ applications and libraries. Both use the same catalogue and model weaving.
 Projects opt into launch and packaging conventions by applying Gradle's
 built-in `application` plugin, whose extension owns the entry point.
 The marker resolves `dev.goldberry:goldberry-gradle-plugin`. Its entry
-point registers the weaving tasks directly. Keep `goldberry-weaver`
-as a separate tool that runs on the project's Java toolchain. Application
-builds align the BOM and native classifiers with it. This updates the
+point registers the weaving tasks directly. Run the
+[bundled weaver](0865-the-gradle-plugin-contains-the-weaver.md) on the
+project's Java toolchain. Application builds align the BOM and native
+classifiers with the plugin release. This updates the
 version-selection rule in [ADR-0685](../../../book/src/adr/0685-the-weaver-is-published-with-a-gradle-plugin-that-runs-it.md).
 
 The application conventions select native artifacts for each task. JVM runs

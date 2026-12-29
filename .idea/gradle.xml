@@ -25,7 +25,6 @@
             <option value="$PROJECT_DIR$/native" />
             <option value="$PROJECT_DIR$/native/gradle-plugin" />
             <option value="$PROJECT_DIR$/native/libgoldberry" />
-            <option value="$PROJECT_DIR$/native/weaver" />
             <option value="$PROJECT_DIR$/optional" />
             <option value="$PROJECT_DIR$/optional/camera" />
             <option value="$PROJECT_DIR$/optional/emoji" />

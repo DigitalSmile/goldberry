@@ -50,9 +50,10 @@ checks a separate plugin repository with the exact Central JARs.
    Follow the [release runbook](releasing.md#cutting-a-release).
 3. For both snapshot and release, resolve `dev.goldberry.application`
    from fresh Gradle user homes in Groovy and Kotlin builds. Run the
-   counter outside the checkout. Verify that the toolkit, classifiers
-   and weaver match the plugin release and that libraries can weave
-   models without registering desktop tasks.
+   counter outside the checkout. Verify the [single plugin JAR](verification.md#single-plugin-jar)
+   with Gradle 9.1.0 and JDK 25. Check that the toolkit and classifiers
+   match the plugin release and that libraries can weave models without
+   registering desktop tasks or resolving a separate weaver.
 4. After Central and the GitHub Release are public, follow the
    [Plugin Portal procedure](releasing.md#gradle-plugin-portal) for
    `dev.goldberry.application`. Verify resolution after approval.

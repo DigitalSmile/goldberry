@@ -6,8 +6,8 @@
 
 ## Context
 
-The Goldberry application plugin selects a matching toolkit BOM, native
-classifiers and build tools. The plugin JAR also pins the native release
+The Goldberry application plugin selects a matching toolkit BOM and native
+classifiers. The plugin JAR also pins the native release
 ZIPs. Gradle's default plugin resolver looks in the Plugin Portal. Maven
 Central hosts the application dependencies and the existing Gradle plugin
 publications. A Central deployment may wait for approval after CI finishes.
@@ -21,8 +21,8 @@ Gradle plugin descriptor during Portal verification.
 Run a separate publishing build on explicit dispatch against a release
 tag. Resolve the implementation, sources and Javadoc directly from Central
 at the version selected by the tag and checkout. Use those three files for
-the outgoing Java variants. Preserve the Java 17 daemon baseline. Check
-the implementation class, descriptor, embedded version and the seven
+the outgoing Java variants. Preserve the [Java 25 daemon baseline](0865-the-gradle-plugin-contains-the-weaver.md).
+Check the implementation class, weaver, descriptor, embedded version and the seven
 native archive pins against the public GitHub Release. Test the application
 using the released toolkit before providing Portal credentials.
 

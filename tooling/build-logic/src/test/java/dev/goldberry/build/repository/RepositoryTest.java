@@ -53,7 +53,6 @@ class RepositoryTest {
                 root.resolve("core"),
                 root.resolve("optional/media"),
                 root.resolve("native/libgoldberry"),
-                root.resolve("native/weaver"),
                 root.resolve("native/gradle-plugin"),
                 root.resolve("tooling/assets"),
                 root.resolve("tooling/bom"),

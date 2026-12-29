@@ -11,7 +11,7 @@ public final class GoldberryPluginVersion {
     private GoldberryPluginVersion() {
     }
 
-    /// Reads the packaged release used for the weaver and application dependencies.
+    /// Reads the packaged release used to select application dependencies.
     public static String current() {
         try (InputStream in = GoldberryPluginVersion.class.getResourceAsStream("version.txt")) {
             if (in == null) {

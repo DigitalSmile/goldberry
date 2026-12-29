@@ -8,6 +8,12 @@ for local rehearsals and CI investigations through `30d2dcda`.
 
 ## Application tooling
 
+### 2026-12-29 · One plugin JAR
+
+- [x] Package the weaver and its command-line entry point in
+  `goldberry-gradle-plugin`. Require Gradle 9.1.0 or newer with a JDK 25
+  or newer daemon. [Verification](verification.md#single-plugin-jar)
+
 ### 2026-12-29 · Compiler settings
 
 - [x] Group targets, model weaving and GraalVM options under the optional
@@ -243,7 +249,6 @@ contents each have a 512 MiB limit.
 
 - [x] Configure both repositories to publish only `dev.goldberry.application`.
   Register catalogue generation and model weaving inside that plugin.
-  Keep `goldberry-weaver` as the versioned build tool.
 - [x] Check both repositories for a single descriptor and the absence
   of a separate weaving marker. Test library builds in both DSLs.
   [Verification](verification.md#single-gradle-plugin-marker)
