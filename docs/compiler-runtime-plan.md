@@ -1,6 +1,7 @@
 # Native runtime kernel plan
 
 [Compiler plan](compiler-plan.md) · [Build and run](../compiler/runtime/README.md) ·
+[Independent compiler reuse](compiler-reuse.md) ·
 [ABI decision](snapshot/adr/0894-link-native-services-through-a-small-c-abi.md) ·
 [Evidence](verification.md#native-runtime-kernel)
 
@@ -51,6 +52,30 @@ with a heap, the current root frame, Java arguments and a result slot.
 Use private helper symbols. Check version, layout, argument widths and
 alignment in both C and LLVM before exposing the entry. A mismatched
 runtime must fail the link. Never silently substitute one mode for another.
+
+## Native calls
+
+Separate the signature from the address. The compiler knows the signature
+for a declared function even when a library is selected at startup.
+Use the target ABI to generate the following [LLVM calls](https://releases.llvm.org/21.1.0/docs/LangRef.html#call-instruction).
+
+| Known at build time | Generated path |
+|---|---|
+| Signature and linked symbol | Call the external symbol directly. |
+| Signature only | Resolve the symbol once per library lifetime. Call the cached pointer with its exact lowered function type. Invalidate it before unloading. |
+| A finite set of signatures | Emit one typed adapter per required ABI shape. Select the adapter at binding time and reject an unknown descriptor. |
+| Callback with user data | Emit a native entry for its signature and pass a stable context handle. Attach foreign threads and contain failures at the boundary. A callback without a context argument needs a separate lifetime and identity design. |
+| Known variadic argument list | Apply the platform's default promotions and variadic ABI rules or use a fixed C wrapper. |
+
+Do not introduce a libffi dependency. A genuinely unknown signature needs
+a separate design decision. The current plan diagnoses it. Do not guess
+the calling convention or cast an incompatible pointer.
+
+Use [ForeignSurface](../native/libgoldberry/src/main/java/dev/goldberry/natives/metadata/ForeignSurface.java)
+and the generated descriptors to check coverage. Include layout,
+calling convention, variadic boundary and options in the binding key.
+Keep segment bounds, lifetime, thread and root checks on all paths.
+[Local call comparison](verification.md#native-call-options)
 
 ## Implementation sequence
 
@@ -159,6 +184,12 @@ a callback survives collection, and repeated launch and shutdown leave no
 live handles or workers. Continue with the [application tests](compiler-plan.md#boundary-for-standalone-applications).
 
 ## Reuse decisions and release checks
+
+The [independent compiler](snapshot/adr/0895-goldberry-owns-java-execution.md)
+owns managed execution. Keep the current precise collector through R1.
+The [LLVM probe](verification.md#independent-compiler-reuse) exercised
+nested frames under optimization. Emitting those frames from WALA and
+testing live references through Java exceptions remain open.
 
 [LLVM's GC support](https://releases.llvm.org/21.1.0/docs/GarbageCollection.html)
 provides compiler mechanisms. The runtime still needs a collector.

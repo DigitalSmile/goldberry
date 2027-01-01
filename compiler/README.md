@@ -6,6 +6,9 @@ The emitter maps those values and control-flow edges to LLVM 21.
 The object has no dependency on a JVM or a Goldberry runtime.
 
 [Implementation plan](../docs/compiler-plan.md) ·
+[Java SE 25 versus LLVM 21 and effort estimates](../docs/compiler-semantics.md) ·
+[Compiler target](../docs/compiler-plan.md#target-boundary) ·
+[Independent compiler reuse](../docs/compiler-reuse.md) ·
 [Native runtime plan](../docs/compiler-runtime-plan.md) ·
 [Production kernel checks](../docs/verification.md#production-kernel-baseline)
 
@@ -51,3 +54,16 @@ library calls remain outside the subset.
 Run `./gradlew -Pgoldberry.skipNative=true :compiler:build`. Set
 `LLVM_LIBRARY` to include emission tests. The Linux x64 execution test
 also needs `cc`. [Verification](../docs/verification.md#wala-compiler)
+
+## Survey JDK dependencies
+
+With JDK 25 run `./gradlew -Pgoldberry.skipNative=true :compiler:surveyJdk`.
+The optional task reads the full Java SE reference image in the build JDK,
+including modules outside the compiler target. On success
+`build/reports/jdk/` under this module contains `natives.tsv` (native
+declarations) and `bodies.tsv` (invocation counts, resolved native
+declarations and bootstrap owners per method). Each site contributes
+one occurrence, including repeats. No LLVM library is needed.
+Use the reports to identify candidates for native services. They do
+not establish application reachability or successful compilation.
+[Survey results](../docs/verification.md#independent-compiler-reuse)

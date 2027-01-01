@@ -14,6 +14,18 @@ capabilities and [Verification](verification.md) for outstanding checks.
 - [Publish roots and allocate from LLVM](compiler-runtime-plan.md#r1-first-allocation-from-llvm).
   Exercise the [first managed call](compiler-plan.md#first-managed-call)
   under forced collection. [Runtime checks](verification.md#native-runtime-kernel)
+- [Close application reachability](compiler-changes.md#f-input-and-verification).
+  Account for the counter commands and Showcase startup callbacks missing
+  from the [first entry walks](verification.md#semantic-inventory) before
+  estimating the two smoke tests.
+- Integrate [target library bodies](compiler-reuse.md#which-services-to-implement-first)
+  with the application graph, including initialization and explicit
+  native services. Use the [JDK survey](verification.md#independent-compiler-reuse)
+  to prioritize array copy, clone and class mirrors. Keep dynamically
+  supplied classes open under [L12](compiler-changes.md#l-loading-linking-and-initialization).
+- Lower [known foreign signatures](compiler-runtime-plan.md#native-calls)
+  to LLVM calls and qualify callbacks, aggregates and platform calling
+  conventions. [Linux x64 comparison](verification.md#native-call-options)
 
 ## Downstream gaps
 
@@ -115,6 +127,19 @@ integration is on hold.
 [ADR-0440](../book/src/adr/0440-the-accessibility-bridge-is-on-hold-and-the-semantics-tree-stays.md)
 
 ## Answered
+
+- **Independent compiler reuse.** [ADR-0895](snapshot/adr/0895-goldberry-owns-java-execution.md)
+  records the [target scope](compiler-plan.md#target-boundary). [All 122 active items](compiler-reuse.md)
+  have a reuse recommendation. [Survey and native probes](verification.md#independent-compiler-reuse)
+
+- **Calling LLVM from a Java host.** HotSpot and GraalVM Native Image
+  called the same scalar object on Linux x64. The direct binding worked
+  after moving the executable. [Host probes](verification.md#compiler-host-reuse)
+
+- **Java SE 25 versus LLVM 21.** The [comparison](compiler-semantics.md)
+  separates the [implementation checklist](compiler-changes.md) from
+  [instruction, metadata and API coverage](compiler-jvm.md).
+  [Inventory checks and graph survey](verification.md#semantic-inventory)
 
 - **Native runtime kernel.** The [linked C17 host](verification.md#native-runtime-kernel)
   runs a WALA object on a libuv worker. Native tests exercise collection

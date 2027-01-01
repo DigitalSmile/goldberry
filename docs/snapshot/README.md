@@ -477,6 +477,10 @@ records its original fragments and destinations.
 80. Move [ADR-0894](adr/0894-link-native-services-through-a-small-c-abi.md)
     to `book/src/adr/` after ADR-0893. Index it under build, testing
     and release and adjust the runtime plan and verification links.
+81. Move [ADR-0895](adr/0895-goldberry-owns-java-execution.md) to
+    `book/src/adr/` after ADR-0894. Index it under build, testing and
+    release. Adjust the reuse and verification links and retain the
+    reverse links from ADR-0893 and ADR-0894.
 
 When staging a new widget, include its guide heading, catalogue row and a
 working example. Place upgrade steps in `changelog-breaking-changes.md`.

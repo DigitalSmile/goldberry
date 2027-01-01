@@ -3,6 +3,7 @@
 ## Status
 
 Accepted on 2027-01-01. Extends [direct WALA emission](0893-emit-llvm-directly-from-wala-ssa.md).
+Extended by [independent Java execution](0895-goldberry-owns-java-execution.md).
 
 ## Context
 
@@ -37,5 +38,11 @@ before it can use the heap. Shared Java heaps, threads and callbacks
 require additional coordination. The current ABI disallows overlapping
 launches and sharing objects between workers.
 
+An application with an existing Java runtime can also call the scalar
+object directly. The caller owns its result slot and translates status
+codes. This boundary leaves object lifetime and exceptions on the Java
+side. It provides no shared managed object representation.
+
 [Runtime plan](../../compiler-runtime-plan.md) ·
+[Host comparison](../../verification.md#compiler-host-reuse) ·
 [Verification](../../verification.md#native-runtime-kernel)

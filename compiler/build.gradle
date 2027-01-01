@@ -17,6 +17,7 @@ tasks.withType(JavaCompile).configureEach {
 dependencies {
     implementation libs.wala
     compileOnly libs.jetbrains.annotations
+    testCompileOnly libs.jetbrains.annotations
     testImplementation platform(libs.junit.bom)
     testImplementation libs.junit.jupiter
     testRuntimeOnly libs.junit.platform.launcher
@@ -30,8 +31,18 @@ tasks.register('walaOnlyCompile', JavaExec) {
     jvmArgs '--enable-native-access=ALL-UNNAMED'
 }
 
+tasks.register('surveyJdk', JavaExec) {
+    description = 'Surveys Java SE method bodies and native declarations with WALA.'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.goldberry.compiler.wala.JdkSurvey'
+    maxHeapSize = '2560m'
+    args layout.buildDirectory.dir('reports/jdk').get().asFile
+}
+
 tasks.named('test') {
     useJUnitPlatform()
+    inputs.files(rootProject.files('docs/compiler-semantics.md', 'docs/compiler-changes.md',
+            'docs/compiler-jvm.md', 'docs/compiler-reuse.md'))
     def llvm = providers.environmentVariable('LLVM_LIBRARY')
     if (llvm.isPresent()) {
         inputs.file(llvm.get())

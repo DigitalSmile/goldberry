@@ -21,8 +21,18 @@ decisions.
 - **WALA compiler.** The [compiler](../compiler/README.md) emits integer
   kernels as native objects with a caller-owned result slot. Lottie scaling
   matched Java on [all 65,536 pairs](verification.md#production-kernel-baseline).
-  The [implementation plan](compiler-plan.md) starts with initializer
-  discovery for the QR encoder's lookup tables. The optional
+  The [Java SE 25 and LLVM 21 comparison](compiler-semantics.md)
+  identifies 55 compiler changes and 44 runtime changes in scope. The
+  [coverage tables](compiler-jvm.md) include all JVM opcodes and Java SE modules.
+  [ADR-0895](snapshot/adr/0895-goldberry-owns-java-execution.md) assigns
+  Java execution to Goldberry. The [reuse assessment](compiler-reuse.md)
+  covers all 122 active items. [Typed native calls](verification.md#native-call-options)
+  worked without libffi or JDK native libraries in a Linux x64 probe.
+  The [JDK survey](verification.md#independent-compiler-reuse)
+  analyzed 147,268 bodies and four selected JDK methods emitted native objects.
+  [Entry walks](verification.md#semantic-inventory) missed both counter
+  actions and the Showcase startup callbacks. The [next step](compiler-plan.md#1-find-the-required-initializers)
+  is initializer discovery for the QR encoder's lookup tables. The optional
   [C17 runtime](../compiler/runtime/README.md) runs scalar code on a
   libuv worker. Its worker-local collector has [native tests](verification.md#native-runtime-kernel).
   [Allocating from LLVM](compiler-plan.md#first-managed-call) remains open.

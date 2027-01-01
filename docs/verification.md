@@ -110,6 +110,437 @@ comparison and execution on other targets remain open.
 All four Java QR tests and 502 build-logic tests passed without skips.
 The compiler build, Javadoc, Markdown and licence checks passed.
 
+#### Semantic inventory
+
+2027-01-01, Linux x64, Temurin 25.0.5.1+2, WALA 1.9.0 and LLVM 21.1.
+The [work estimates](compiler-semantics.md) use the compiler and C ABI
+at `ba85e1e29`. Use the [compiler environment](../compiler/README.md#compile-a-kernel)
+with a private Gradle cache.
+
+```bash
+opts=(--offline --max-workers=2 -Pgoldberry.skipNative=true)
+./gradlew "${opts[@]}" :compiler:test --rerun :core:classes :example:classes
+./gradlew "${opts[@]}" :compiler:test --rerun :core:test --tests '*GaloisFieldTest' --rerun
+./gradlew "${opts[@]}" :compiler:build :compiler:javadoc :checkMarkdown :checkLicenses
+```
+
+All eight compiler tests (including LLVM execution) and four Java QR
+tests passed without skips. The compiler build, Javadoc, Markdown and
+licence checks passed. [SemanticInventoryTest](../compiler/src/test/java/dev/goldberry/compiler/wala/SemanticInventoryTest.java)
+checks the [coverage tables](compiler-jvm.md) against WALA's visitor
+and the JDK 25 class-file API. It also checks the [list of changes](compiler-changes.md)
+against the work estimates. Support classifications come from reviewing
+[the emitter](../compiler/src/main/java/dev/goldberry/compiler/llvm/WalaLlvm.java),
+[integer operations](../compiler/src/main/java/dev/goldberry/compiler/llvm/JavaIntegers.java)
+and [runtime ABI](../compiler/runtime/include/gb_runtime.h).
+These checks do not prove implementation or Java SE conformance.
+
+**Specification counts.** Compared the 201 ordinary JDK enum names and
+bytes plus the `wide` prefix with [JVMS chapter 7](https://docs.oracle.com/javase/specs/jvms/se25/html/jvms-7.html).
+All matched. The 12 prefixed forms share one opcode. The three reserved
+bytes stay out of the count. The tables include 17 constant tags, 30
+standard attributes, six additional JDK attribute names and all 23 WALA
+visitor families.
+
+An independent check of the tables found 139 distinct checklist IDs
+including ten retained cases and three optional interfaces. All opcode
+and metadata references resolve. Verified the local documentation links,
+recomputed the opcode group sizes, compared every module row against a
+second census and ran `git diff --check`. All passed. The duration
+ranges in the report are estimates. No implementation times were measured.
+
+**Module census.** To reproduce the [module totals](compiler-jvm.md#java-se-modules),
+save the following as `Census.java` and run `"$JAVA_HOME/bin/java" Census.java`.
+Each row gives the module, class files, methods, methods with code,
+native declarations and classes that own native declarations. The
+counts depend on the JDK implementation, build and operating system.
+
+```java
+import java.io.IOException;
+import java.lang.classfile.ClassFile;
+import java.lang.module.ModuleFinder;
+import java.lang.reflect.AccessFlag;
+
+void main() throws IOException {
+    var modules = ModuleFinder.ofSystem();
+    var api = modules.find("java.se").orElseThrow().descriptor();
+    var parser = ClassFile.of();
+    for (var dependency : api.requires().stream().sorted().toList()) {
+        var name = dependency.name();
+        int classes = 0, methods = 0, natives = 0, owners = 0, bodies = 0;
+        try (var reader = modules.find(name).orElseThrow().open(); var files = reader.list()) {
+            for (var path : files.filter(p -> p.endsWith(".class") && !p.equals("module-info.class")).toList()) {
+                try (var stream = reader.open(path).orElseThrow()) {
+                    var model = parser.parse(stream.readAllBytes());
+                    classes++;
+                    int count = 0;
+                    for (var method : model.methods()) {
+                        methods++;
+                        if (method.flags().has(AccessFlag.NATIVE)) count++;
+                        if (method.code().isPresent()) bodies++;
+                    }
+                    if (count > 0) owners++;
+                    natives += count;
+                }
+            }
+        }
+        System.out.printf("%s %d %d %d %d %d%n", name, classes, methods, bodies, natives, owners);
+    }
+}
+```
+
+Across the 20 modules required by `java.se`, the local image had
+17,285 class files, 160,969 methods, 147,268 bodies and 1,425 native
+declarations in 259 classes. The census reads class metadata without
+loading those classes. Reachability and provider selection remain open.
+
+**Graph survey.** A temporary JDK 25 probe used the same `java.base`
+scope and application-only `CHACallGraph` as [WalaMain](../compiler/src/main/java/dev/goldberry/compiler/wala/WalaMain.java).
+It requested each entry directly by method reference so the two Java
+`main` methods could be measured without the CLI's signature and recursion
+checks. Starting at `graph.getNodes(reference)`, traverse successors once
+with `DFS.iterateDiscoverTime`. For each node visit `IR.iterateAllInstructions()`,
+including phis, catch values and Pi nodes. Count each visitor callback
+once per instruction. For QR add the declaring class's initializer by
+reference because the entry walk omits it.
+
+| Input | Methods counted | SSA instructions | Families | Current result |
+|---|---:|---:|---:|---|
+| [Example.run and Base.mix](../compiler/src/test/java/dev/goldberry/compiler/wala/WalaMainTest.java) | 2 | 31 | 8 | Linked and executed in the existing FFM test. |
+| [Read.run](compiler-plan.md#1-find-the-required-initializers) | 1 | 6 | 6 | Static read rejected at bytecode offset 9. |
+| [GaloisField.multiply and initializer](../core/src/main/java/dev/goldberry/image/qr/encoding/GaloisField.java) | 2 | 39 | 10 | Class initialization rejected. |
+| [KeepAlive.run and helper](compiler-plan.md#first-managed-call) | 2 | 11 | 6 | Array allocation rejected at offset 1. |
+| [Counter main](../native/gradle-plugin/src/test/fixtures/counter/src/main/java/com/example/hello/Hello.java) | 11,635 | 120,713 | 22 | Two action methods missing from the graph. |
+| [Showcase main](../example/src/main/java/dev/goldberry/example/Showcase.java) | 3,104 | 16,509 | 22 | Two startup callbacks outside the entry walk. |
+
+Compiled the two plan snippets and the QR source with `javac --release 25`.
+The three expected rejections left no output directory. The two QR bodies
+contained seven static reads, two static writes, two allocations, four
+array loads, three array stores and one void return. The managed helper
+case keeps the first array live across the call at bytecode offset 10.
+
+For the applications use the following class directories. The counter
+uses the original fixture sources before model weaving. No dependency
+JARs, additional JDK modules or explicit service roots were supplied to
+the application loader.
+
+```bash
+work=$(mktemp -d)
+shared=({common,core,widgets,native/libgoldberry}/build/classes/java/main)
+fixture=native/gradle-plugin/src/test/fixtures/counter/src/main/java/com/example/hello
+"$JAVA_HOME/bin/javac" --release 25 -d "$work/hello" -cp "$(IFS=:; echo "${shared[*]}")" \
+    "$fixture"/{Hello,Counter}.java
+counter=("$work/hello" "${shared[@]}")
+showcase=(example/build/classes/java/main "${shared[@]}" optional/*/build/classes/java/main)
+```
+
+Count dynamic invokes first. For other invokes group by the size of
+`graph.getPossibleTargets(node, call.getCallSite())`. Both walks found
+every visitor family except Pi. Counts were stable on repeat.
+
+| Entry | All invoke sites | Dynamic | Zero application targets | One | Multiple |
+|---|---:|---:|---:|---:|---:|
+| Counter | 42,312 | 4,091 | 15,641 | 22,008 | 572 |
+| Showcase | 6,156 | 2,094 | 2,070 | 1,913 | 79 |
+
+Zero includes ordinary JDK calls excluded by scope. Dynamic sites used
+lambda, string concatenation, record and switch bootstraps. The counter
+walk also reached `Widgets.catalogs → ServiceLoader.load` and
+`MeasureCallback.upcallStub → Linker.upcallStub`. The Showcase walk
+reached `SingleInstance.<init> → Thread.ofVirtual`.
+
+The [KDL actions](../native/gradle-plugin/src/test/fixtures/counter/src/main/resources/com/example/hello/hello.kdl)
+name [Counter.Commands.press and reset](../native/gradle-plugin/src/test/fixtures/counter/src/main/java/com/example/hello/Counter.java).
+Both had declarations and zero graph nodes. `Showcase.start` and
+`ShowcaseSmoke.start` each had one node outside the walk. Class hierarchy
+analysis can also include alternatives that never execute. These counts
+cannot rank application complexity or establish smoke coverage. Woven
+inputs, complete callback and JDK coverage, generated QR and managed
+execution, and other target runs remain open.
+
+#### Independent compiler reuse
+
+2027-01-01 on Linux x64, Temurin 25.0.5.1+2, WALA 1.9.0, LLVM 21.1.
+[ADR-0895](snapshot/adr/0895-goldberry-owns-java-execution.md) ·
+[All reuse decisions](compiler-reuse.md). The baseline is `ba85e1e29`.
+The scope is the independent compiler. The [host comparison](#compiler-host-reuse)
+remains separate.
+
+**JDK survey.** Use a JDK 25 with the Java SE modules. No LLVM setup is
+required. The [opt-in task](../compiler/src/test/java/dev/goldberry/compiler/wala/JdkSurvey.java)
+reports original method descriptors, preserving multiple calls to one
+target. It reads classes from the local JDK, without running JDK method
+bodies as part of the target program.
+
+```bash
+opts=(--offline --max-workers=2 -Pgoldberry.skipNative=true)
+./gradlew "${opts[@]}" :compiler:surveyJdk
+reports=compiler/build/reports/jdk
+wc -l "$reports"/{bodies,natives}.tsv
+awk -F '\t' 'NR>1 {print $5}' "$reports/bodies.tsv" | tr ' ' '\n' | \
+    sed '/^$/d' | sort | uniq -c | sort -rn | head
+awk -F '\t' 'NR>1 {print $6}' "$reports/bodies.tsv" | tr ' ' '\n' | \
+    sed '/^$/d' | sort | uniq -c | sort -rn
+readelf -d "$JAVA_HOME/lib/libjava.so" | grep NEEDED
+nm -D --undefined-only "$JAVA_HOME/lib/libjava.so" | grep -c ' JVM_'
+```
+
+An initial standalone scan and the Gradle task agreed on every body,
+native declaration and per-method invoke count. Across 20 modules, all
+147,268 bodies yielded IR, def-use and type-inference results. Of these,
+25,593 had no invoke, 7,123 had a call resolving to a native declaration
+and 6,225 had an invokedynamic site. The latter groups intersected in
+632 bodies. There were 9,743 native sites with 1,275 distinct target
+signatures, 9,969 dynamic sites and 1,425 native declarations in the
+image. See [service ranking](compiler-reuse.md#which-services-to-implement-first).
+The TSV files each have one header line. Unknown receiver implementations
+and runtime reachability are outside this count.
+
+The installed `libjava.so` imported 153 `JVM_*` symbols and needed
+`libjvm.so`. The native network, ZIP, AWT and management libraries also
+listed `libjvm.so`. The NIO library needed `libjava.so` and `libnet.so`.
+These observations apply to the inspected Temurin image only.
+
+**JDK bodies through the emitter.** A temporary JDK 25 probe added
+`java.base` to a WALA Java scope, resolved each original static `(II)I`
+method on the primordial loader and initialized a separate
+`CHACallGraph(hierarchy, false)` from that method. It checked the sole
+entry by reference before passing the graph to the existing
+[WalaLlvm.emit](../compiler/src/main/java/dev/goldberry/compiler/llvm/WalaLlvm.java)
+with `x86_64-linux-gnu`. No class was rewritten. The probe set aside
+`Integer.rotateLeft` because its owner needs initialization. The application
+CLI still rejects JDK calls.
+
+Linked each object using `cc -shared -nostdlib -Wl,-z,defs` and verified
+that `nm -u` listed no imports. JDK 25 FFM called each result with a
+sentinel slot. The Java oracle used `privateLookupIn` with
+`--add-opens java.base/<package>=ALL-UNNAMED` for `java.util`,
+`java.lang` and `sun.util.calendar` in the test process only.
+
+| Methods | Inputs | Outcome |
+|---|---|---|
+| `ArrayDeque.inc`, `ArrayDeque.dec`, `ThreadLocal$ThreadLocalMap.nextIndex` | All indices 0 through length − 1 for lengths 1–256 | 32,896 matches each |
+| `sun.util.calendar.CalendarUtils.floorDivide` | −128 through 127 and both int limits, divided by 1–256 | 66,048 matches |
+| Same division helper | −17, 0 and 42 divided by zero | Java threw, status 2 left the sentinel unchanged |
+
+Built the [existing C runtime](../compiler/runtime/README.md) with Zig
+0.15.2 and the pinned rpmalloc 2.0.1 and libuv 1.53.0 archives. With
+`division` pointing to the emitted division object and `archives` to the
+two verified downloads, ran the following.
+
+```bash
+work=$(mktemp -d)
+cmake -S compiler/runtime -B "$work/native" -G Ninja -DCMAKE_BUILD_TYPE=Release \
+    -DKERNEL_OBJECT="$division" -DRPMALLOC_URL="$archives/rpmalloc-tag.tar.gz" \
+    -DLIBUV_URL="$archives/libuv-tag.tar.gz"
+cmake --build "$work/native" --parallel 2
+ctest --test-dir "$work/native" --output-on-failure
+"$work/native/gb_run" -17 5
+readelf -d "$work/native/gb_run" | grep NEEDED
+```
+
+CTest passed. The worker returned −4 and needed only libc. With
+`100 0` it exited with status 2 and empty stdout. A temporary C17 test
+linked that object with system libffi 3.5.2 via `cc -std=c17 -O2
+-Wall -Wextra -Werror` and `-lffi`. Both `ffi_call` and a closure
+prepared by `ffi_prep_closure_loc` preserved the result and status
+on success and failure. The closure was a C callback.
+
+**Optimized LLVM to C heap.** A temporary handwritten LLVM module used
+`LLVMParseIRInContext`, the target machine layout, verification on both
+sides of `default<O3>` and object emission. A parent frame held one
+reference to a four-byte payload containing 42. A non-inlined helper
+linked an empty child frame, allocated an unrooted object and forced
+collection. Exactly one object died. The parent retrieved 42, cleared
+its root and collected exactly one more object. A 4,096-byte budget
+passed, and a zero budget left the result untouched. This tests the ABI
+in isolation. No WALA root generation is claimed.
+
+The same module passed NaN, infinity, truncation and overflow checks
+with `llvm.fptosi.sat.i32.f64`, unsigned multiply and add overflow,
+negative and zero-divisor floating remainder, signed zero and overlapping
+copies in both directions. `nm -u` showed `fmod`, `memmove` and three
+`gb_rt_v1_*` imports. Object emission passed for x64 and ARM64 Linux
+GNU and musl, Windows x64 and macOS ARM64. Only Linux x64 GNU executed.
+
+**Repository checks.** With `LLVM_LIBRARY` set as in the compiler README,
+ran the following using the same Gradle options.
+
+```bash
+./gradlew "${opts[@]}" :compiler:test --rerun :compiler:build :compiler:javadoc \
+    :checkMarkdown :checkLicenses
+git diff --check
+```
+
+All ten compiler tests passed without skips, including duplicate native
+sites, bootstrap separation and coverage of the original 126 open IDs. Build,
+Javadoc, Markdown, licence and whitespace checks passed. Full JDK
+execution, class initialization, generated managed frames, shared heaps,
+late class loading, real Java callbacks, provider distribution and the
+remaining hardware runs are open.
+
+#### Native call options
+
+2027-01-01, Linux x64 GNU, LLVM 21.1, GCC 15.2 and libffi 3.5.2.
+[Target scope](compiler-plan.md#target-boundary) ·
+[Proposed lowering](compiler-runtime-plan.md#native-calls).
+The original Java SE census remains a reference. The current scope
+removes F06, H07, P11 and P12, leaving 122 items. For service priorities,
+rerun the [survey](#independent-compiler-reuse) and restrict the input to
+`java.base` callers.
+
+```bash
+report=compiler/build/reports/jdk/bodies.tsv
+for column in 5 6; do
+    awk -F '\t' -v col="$column" '$1=="java.base" {print $col}' "$report" \
+        | tr ' ' '\n' | sed '/^$/d' | sort | uniq -c | sort -rn | head
+done
+```
+
+This gives 5,090 native sites, 632 distinct native targets and 2,347
+dynamic sites. Counts describe declarations and call sites, not a list
+of libraries to link. Deduplicating the complete JSON records in the
+existing generated foreign metadata for libgoldberry, Media and Vector
+gave 228 downcall and 33 upcall descriptors. Two downcalls specified
+`firstVariadicArg`. This inventory does not prove every possible descriptor
+is known at build time.
+
+**Temporary comparison.** Three callers used the same shared object from
+the division probe above. A handwritten LLVM module emitted a direct
+symbol call and a typed call through a pointer looked up once with
+`dlsym`. Both used the same `i32 (i32, i32, ptr)` signature. The third
+caller used `ffi_call` with its call interface and argument pointers
+prepared before timing. Used LLVM `default<O3>`, C17 `-O3` and no LTO.
+The loop consumed status and result. In each batch it divided inputs
+0 through 1,999,999 by 5 and checked the sum 399,999,000,000.
+
+| Call path | Median ns per iteration | Observed range |
+|---|---:|---:|
+| Linked symbol | 3.86 | 3.75–4.13 |
+| Cached address, known type | 3.90 | 3.73–4.36 |
+| Prepared libffi | 43.82 | 42.60–45.09 |
+
+Pinned the process with `taskset -c 3` on an i7-4790K. Used
+`CLOCK_MONOTONIC_RAW`, three warm-up rounds and 15 measured rounds,
+rotating the order. The numbers include loop and target work. They
+do not estimate end-to-end performance or include managed transitions.
+
+Separate assertions without libffi covered direct, cached and context
+callback paths, both status outcomes and two variadic shapes with zero
+or one trailing int. `objdump -dr` showed a linked jump and register
+jumps. `readelf -d` showed only the test kernel and libc. This was an
+ABI probe. Compiler-generated foreign adapters, real callback lifetimes,
+other ABIs and application performance remain open.
+
+#### Compiler host reuse
+
+2027-01-01, Linux x64, Temurin 25.0.5.1+2, GraalVM CE 25.4.4.1.1,
+WALA 1.9.0 and LLVM 21.1. Temporary Java callers tested the
+[reuse options](compiler-semantics.md#reuse-options) against the
+[existing test kernel](../compiler/src/test/java/dev/goldberry/compiler/wala/WalaMainTest.java).
+No application build settings changed.
+
+| Caller | Result |
+|---|---|
+| HotSpot and a `jlink --add-modules java.base` runtime | FFM library lookup and downcall passed in both. The reduced runtime only covers this fixture. |
+| Native Image with a shared library | The same FFM caller passed with the downcall descriptor registered at build time. |
+| Native Image with the object linked into the executable | A direct binding passed from an empty directory with a cleared environment. `readelf -d` showed only `libc.so.6` under NEEDED. |
+
+Each variant ran a virtual thread, iterated over records, obtained 7 for
+`(5, 4)`, caught a Java exception translated from status 2 for `(1, 0)`
+with the result still 123, then obtained 5 for `(-1, 4)`. The host
+handled the Java behavior. The kernel received no Java object.
+A separate JDK 25 `ClassFile.verify` probe accepted the two fixture
+classes and the FFM caller and record, and rejected a generated int
+method containing a void return at offset zero.
+
+**Reproduce the direct link.** Set `JAVA_HOME` and `LLVM_LIBRARY` as in
+the [compiler README](../compiler/README.md) and `GRAALVM_HOME` to
+GraalVM for JDK 25. Run from the repository root.
+
+```bash
+work=$(mktemp -d)
+entry='dev.goldberry.compiler.wala.WalaMainTest$Example.run(II)I'
+./gradlew --offline --max-workers=2 -Pgoldberry.skipNative=true \
+    :compiler:testClasses :compiler:walaOnlyCompile \
+    --args="x86_64-linux-gnu $entry compiler/build/classes/java/test $work/object"
+```
+
+Save this self-check as `$work/StaticHost.java`. The binding follows
+[StaticLink](../native/gradle-plugin/src/main/java/dev/goldberry/gradle/application/nativeimage/StaticLink.java).
+In the first probe, exporting the symbol with a linker flag still left
+`defaultLookup()` unable to find it. Direct binding fixed lookup.
+[StackValue](https://www.graalvm.org/sdk/javadoc/org/graalvm/nativeimage/StackValue.html)
+failed on a virtual thread. An arena keeps the slot valid for the call.
+
+```java
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+
+import java.lang.foreign.Arena;
+import java.util.List;
+import java.util.concurrent.Executors;
+
+import org.graalvm.nativeimage.c.function.CFunction;
+import org.graalvm.nativeimage.c.type.CIntPointer;
+import org.graalvm.word.WordFactory;
+
+public class StaticHost {
+    @CFunction("kernel")
+    private static native int kernel(int x, int y, CIntPointer result);
+
+    record Call(int x, int y, int expected) {}
+
+    static String check() {
+        if (!Thread.currentThread().isVirtual()) throw new AssertionError();
+        try (var arena = Arena.ofConfined()) {
+            var result = arena.allocate(JAVA_INT);
+            int successes = 0, failures = 0;
+            for (var c : List.of(new Call(5, 4, 7), new Call(1, 0, 123), new Call(-1, 4, 5))) {
+                result.set(JAVA_INT, 0, 123);
+                int status = kernel(c.x(), c.y(), WordFactory.pointer(result.address()));
+                if (result.get(JAVA_INT, 0) != c.expected()) throw new AssertionError(c);
+                try {
+                    if (status == 2) throw new ArithmeticException();
+                    if (status != 0 || c.y() == 0) throw new AssertionError(status);
+                    successes++;
+                } catch (ArithmeticException e) {
+                    if (c.y() != 0) throw e;
+                    failures++;
+                }
+            }
+            return "success=" + successes + " caught=" + failures;
+        }
+    }
+
+    public static void main(String[] args) throws Exception {
+        try (var pool = Executors.newVirtualThreadPerTaskExecutor()) {
+            System.out.println(pool.submit(StaticHost::check).get());
+        }
+    }
+}
+```
+
+```bash
+cd "$work"
+"$GRAALVM_HOME/bin/javac" --add-modules org.graalvm.nativeimage -d static-classes StaticHost.java
+"$GRAALVM_HOME/bin/native-image" -Ob --parallelism=3 -J-Xmx3g -cp static-classes \
+    -H:+UnlockExperimentalVMOptions "-H:NativeLinkerOption=$PWD/object/kernel.o" \
+    -H:-UnlockExperimentalVMOptions -o static-host StaticHost
+mkdir moved
+cp static-host moved/
+cd moved
+readelf -d static-host
+env -i ./static-host
+```
+
+Expect `success=2 caught=1`. For the shared variant, link the same
+`object/kernel.o` with `cc -shared -nostdlib -Wl,-z,defs`, use the
+[FFM test](../compiler/src/test/java/dev/goldberry/compiler/wala/WalaMainTest.java)
+descriptor and [register](https://www.graalvm.org/jdk25/reference-manual/native-image/native-code-interoperability/ffm-api/)
+a downcall returning `int` with parameters `int`, `int`, `void*`.
+The actual counter, other targets, managed reference transfer and
+arbitrary class loading were outside this probe.
+
 ### Native runtime kernel
 
 2027-01-01 on Linux x64 with Temurin 25.0.5.1+2, WALA 1.9.0, LLVM 21.1,

@@ -15,11 +15,44 @@ Match all 65,536 pairs of byte values. The method already fits the
 loops and array access in one small program.
 
 [Build and ABI](../compiler/README.md) ·
+[Java SE 25 versus LLVM 21](compiler-semantics.md) ·
+[Independent compiler reuse](compiler-reuse.md) ·
 [Native runtime plan](compiler-runtime-plan.md) ·
 [Architecture decision](snapshot/adr/0893-emit-llvm-directly-from-wala-ssa.md) ·
 [Baseline and checks](verification.md#production-kernel-baseline)
 
+## Target boundary
+
+The independent compiler targets modern Java for Goldberry. Exclude
+`java.desktop` (including AWT and Swing), desktop data transfer, legacy
+subroutine bytecode and verification, finalizers, Java object serialization
+and RMI. JNI compatibility and VM tooling bridges remain outside the
+target. Goldberry's own native UI, explicit resource lifetimes and modern
+foreign calls stay in scope. The full Java SE tables are reference
+material. They do not define the target's supported API.
+
+Use the JDK at build time for tools and Java method bodies. **Do not
+link the target against JDK native libraries.** A reachable `native`
+declaration has no Java body to compile. Assign its behavior to an LLVM
+operation, a Goldberry service or an explicit platform provider. For
+example, use checked overlap-safe copies for compatible primitive
+`System.arraycopy` calls, Goldberry type metadata for `Object.getClass`
+and a runtime clock for `System.nanoTime`. Report unimplemented reachable
+operations with the caller and target. Check transitive imports too.
+[Native calls](compiler-runtime-plan.md#native-calls) ·
+[Verification](verification.md#native-call-options)
+
 ## Architecture
+
+Goldberry owns all Java execution in the target program. The build
+JDK supplies tools and the target JDK supplies class bodies. The
+[library experiments](verification.md#independent-compiler-reuse)
+exercise that separation. [ADR-0895](snapshot/adr/0895-goldberry-owns-java-execution.md)
+
+The [implementation checklist](compiler-changes.md) covers the full
+specification comparison. The milestones below exercise selected parts.
+The [coverage tables](compiler-jvm.md) map the input formats and WALA
+operations to the checklist. [Survey results](verification.md#semantic-inventory)
 
 ```text
 JDK 25 class files or JAR
@@ -206,7 +239,10 @@ managed arrays.
    arrays and that declaring `$VALUES` and `$values()` in application code
    has no effect on the compiler.
 7. **Application feasibility.** Run WALA from the original counter and
-   Showcase entry points. For each missing service, record a concrete
+   Showcase entry points. The [first survey](verification.md#semantic-inventory)
+   missed the counter commands and the Showcase startup callbacks in
+   the entry walks. Close these paths before sizing either application.
+   For each missing service, record a concrete
    call path, target and diagnostic. Cover exceptions, memory management,
    threads, dynamic linkage, resources and FFM. Report graph coverage
    separately from code that has executed successfully.
