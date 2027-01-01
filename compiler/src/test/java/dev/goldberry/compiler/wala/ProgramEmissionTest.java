@@ -35,6 +35,48 @@ class ProgramEmissionTest {
         return (int) (total ^ (total >>> 32));
     }
 
+    static int copy(int shift, int length) {
+        int[] values = {1, 2, 3, 4};
+        byte[] bytes = {-1, -2, -3, -4};
+        byte[] result = new byte[4];
+        int from = shift < 0 ? -shift : 0;
+        int to = shift < 0 ? 0 : shift;
+        System.arraycopy(shift == 5 ? null : values, from, shift == 6 ? null : values, to, length);
+        System.arraycopy(bytes, to, bytes, from, length);
+        System.arraycopy(bytes, 0, result, 0, length);
+        int hash = 0;
+        for (int i = 0; i < 4; i++) hash = hash * 31 + values[i] * 10 + result[i];
+        return hash;
+    }
+
+    @Test
+    @EnabledOnOs(value = OS.LINUX, architectures = "amd64")
+    @EnabledIfEnvironmentVariable(named = "LLVM_LIBRARY", matches = ".+")
+    void copiesPrimitiveRangesWithoutRuntimeImports(@TempDir Path work) throws Throwable {
+        var owner = ProgramEmissionTest.class;
+        var classes = Path.of(owner.getProtectionDomain().getCodeSource().getLocation().toURI());
+        WalaMain.main(new String[]{"x86_64-linux-gnu", owner.getName() + ".copy(II)I",
+                classes.toString(), work.resolve("out").toString()});
+        try (var arena = Arena.ofConfined()) {
+            var kernel = WalaMainTest.link(arena, work);
+            var result = arena.allocate(JAVA_INT);
+            for (int shift : List.of(Integer.MIN_VALUE, -4, -1, 0, 1, 4, 5, 6, Integer.MAX_VALUE)) {
+                for (int length : List.of(-1, 0, 1, 3, 4, Integer.MAX_VALUE)) {
+                    result.set(JAVA_INT, 0, 123);
+                    int status = (int) kernel.invokeExact(shift, length, result);
+                    try {
+                        int expected = copy(shift, length);
+                        assertEquals(0, status);
+                        assertEquals(expected, result.get(JAVA_INT, 0));
+                    } catch (NullPointerException | IndexOutOfBoundsException failure) {
+                        assertEquals(failure instanceof NullPointerException ? 6 : 3, status);
+                        assertEquals(123, result.get(JAVA_INT, 0));
+                    }
+                }
+            }
+        }
+    }
+
     @Test
     @EnabledOnOs(value = OS.LINUX, architectures = "amd64")
     @EnabledIfEnvironmentVariable(named = "LLVM_LIBRARY", matches = ".+")

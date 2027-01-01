@@ -3,7 +3,9 @@ package dev.goldberry.compiler.wala.analysis;
 import java.util.HashSet;
 import java.util.Set;
 
+import com.ibm.wala.analysis.typeInference.TypeInference;
 import com.ibm.wala.ipa.callgraph.CGNode;
+import com.ibm.wala.ssa.SSAArrayReferenceInstruction;
 import com.ibm.wala.ssa.SSAArrayStoreInstruction;
 import com.ibm.wala.ssa.SSACheckCastInstruction;
 import com.ibm.wala.ssa.SSAGetInstruction;
@@ -31,6 +33,15 @@ public final class HeapAnalysis {
         return type == TypeReference.IntArray || type == TypeReference.ByteArray;
     }
 
+    /// {@return whether the call names the static `System.arraycopy` service}
+    ///
+    /// @param call invocation being analyzed
+    public static boolean arrayCopy(SSAInvokeInstruction call) {
+        var target = call.getDeclaredTarget();
+        return call.isStatic() && target.getDeclaringClass().getName().equals(TypeReference.JavaLangSystem.getName())
+                && target.getSelector().toString().equals("arraycopy(Ljava/lang/Object;ILjava/lang/Object;II)V");
+    }
+
     /// Chooses one representation for the whole graph, including helpers and initializers.
     ///
     /// @param program the selected entry and all methods needed to execute it
@@ -45,15 +56,24 @@ public final class HeapAnalysis {
             if (ir == null) continue;
             var symbols = ir.getSymbolTable();
             var cfg = ir.getControlFlowGraph();
+            TypeInference types = null;
             for (var op : ir.getInstructions()) {
                 if (op instanceof SSAThrowInstruction || op instanceof SSAInstanceofInstruction
                         || op instanceof SSACheckCastInstruction
+                        || op instanceof SSAArrayReferenceInstruction access && !access.typeIsPrimitive()
                         || op instanceof SSAInvokeInstruction call && !call.isStatic())
                     return true;
                 if (op instanceof SSAPutInstruction put && writesSharedState(program, node, put)) return true;
                 if (op instanceof SSAArrayStoreInstruction store
                         && !writable(program, node, store.getArrayRef(), new HashSet<>()))
                     return true;
+                if (op instanceof SSAInvokeInstruction call && arrayCopy(call)) {
+                    if (types == null) types = TypeInference.make(ir, false);
+                    var source = types.getType(call.getUse(0)).getTypeReference();
+                    int destination = call.getUse(2);
+                    if (!scalarArray(source) || source != types.getType(destination).getTypeReference()
+                            || !writable(program, node, destination, new HashSet<>())) return true;
+                }
                 if (!(op instanceof SSANewInstruction allocation)) continue;
                 if (!scalarArray(allocation.getConcreteType())) return true;
                 int size = allocation.getUse(0);

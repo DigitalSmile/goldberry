@@ -93,9 +93,11 @@ for the compiled scalar ABI.
 
 ### R1. First allocation from LLVM
 
-Implemented for one-dimensional `int[]`. [ManagedHeap](../compiler/src/main/java/dev/goldberry/compiler/llvm/runtime/ManagedHeap.java)
-emits `gb_rt_v1_alloc(heap, roots, 0, bytes)`. It rejects negative
-lengths before widening to 64 bits for the length word and elements.
+Implemented for [one-dimensional arrays](../compiler/README.md#copying-and-cloning-arrays).
+[ManagedArrays](../compiler/src/main/java/dev/goldberry/compiler/llvm/runtime/ManagedArrays.java)
+binds `gb_rt_v1_alloc_array(heap, roots, length, component)`. The emitter
+rejects negative lengths. The runtime widens to 64 bits for the length
+word and elements, then checks the heap budget.
 The compiler accesses the payload through `gb_rt_v1_data`. The root
 slots hold object headers. Every method frame starts with a zero count
 and links to its caller. The compiler publishes each live set before
@@ -103,7 +105,8 @@ the next potential collection.
 
 The [link test](../compiler/runtime/test/link.sh) checks the imports,
 missing-provider failure, managed execution and independent QR linkage.
-[Results and remaining checks](verification.md#qr-and-managed-arrays)
+[First managed arrays](verification.md#qr-and-managed-arrays) ·
+[Array copy and clone](verification.md#array-copy-and-clone)
 
 ### R2. Root lifetime, exceptions and class state
 

@@ -37,14 +37,15 @@ acceptance checks](compiler-changes.md).
   into packages by responsibility. [Compare objects for all six targets](verification.md#compiler-emission-refactor).
 - [x] Resolve target JDK bodies and initializers from application calls,
   starting with [`Integer.rotateLeft`](verification.md#static-jdk-calls) (F09, D02).
-- [ ] **Next** · Implement [array copy and clone](compiler-reuse.md#which-services-to-implement-first)
-  with checked reference copies and overlap handling (A13, H02).
-- [ ] Provide class mirrors for runtime type queries (Y01).
+- [x] Implement [array copy and clone](verification.md#array-copy-and-clone)
+  with checked reference copies and overlap handling (A13, array part of H02).
+- [ ] **Next** · Provide class mirrors for runtime type queries (Y01).
 - [ ] Implement narrow primitive storage and call boundaries (N08).
 - [ ] Add Java floating-point arithmetic, comparisons and conversions (N09–N15).
 - [ ] Generalize layouts, constructors, casts and virtual and interface calls
   beyond throwable classes (A01–A07, D03–D05).
 - [ ] Support general reference arrays, checked stores and multidimensional allocation (A08–A12).
+- [ ] Implement identity hashes and fieldwise cloning for non-array objects (H02).
 - [ ] Compile QR `Level` and verify each `values()` result is independent.
 - [ ] Verify class inputs and stack maps, support module paths and multi-release
   JARs, and enforce access rules (F01–F05, L01–L07).
@@ -174,7 +175,7 @@ directly through the existing LLVM binding.
 |---|---|---|
 | Integer operands and conversion types | Preserve wrapping, shift distance, narrowing and division failure. | Emit LLVM arithmetic and a status edge. No heap import. |
 | A resolved static access | Identify the declaring type, first active use and storage lifetime. | Call the initializer on the required edge. Use isolated storage when proven safe, otherwise require managed class state. |
-| Allocation, array length, loads and stores | Establish element type, checked size, lifetime, null and bounds behavior. | Use bounded local storage when proven safe. Otherwise call `gb_rt_v1_alloc` with the live root chain and use the object's scalar or reference area. |
+| Allocation, array length, loads and stores | Establish element type, checked size, lifetime, null and bounds behavior. | Use bounded local storage when proven safe. Otherwise call `gb_rt_v1_alloc_array` with live roots and the component code. [Copies and clones](../compiler/runtime/README.md#copy-and-clone-services) preserve the actual array kind. |
 | A call site and its possible targets | Establish dispatch, access, failure and whether the call may collect or block. | Use a direct helper when unambiguous. Preserve a dynamic receiver check otherwise. Publish live references before an allocating call. Reject unknown targets. |
 | A throw or exceptional edge | Resolve catch order and the values visible at the throwing instruction. | Keep the pending throwable rooted. Branch to the matching handler or propagate failure without writing a result. |
 | A native or foreign operation | Establish the exact signature, ownership and effects in the target ABI. | Use a tested service binding. Reject missing symbols or an incompatible ABI before execution. |

@@ -48,8 +48,15 @@ public final class MemoryAccess {
     }
 
     public void store(SSAArrayStoreInstruction store) {
-        if (!store.typeIsPrimitive()) throw new IllegalArgumentException("Unsupported reference array store");
         var value = method.values.get(store.getValue());
+        if (!store.typeIsPrimitive()) {
+            if (method.permanent(store.getValue()))
+                throw new IllegalArgumentException("Cannot store text or class tokens in managed arrays");
+            var status = method.module.arrays.store(method.values.get(store.getArrayRef()),
+                    method.values.get(store.getIndex()), value);
+            failures.check(store, status, 6, 3, 12);
+            return;
+        }
         if (store.getElementType() == TypeReference.Byte)
             value = method.module.integers.convert(TypeReference.Byte, value);
         llvm.store(value, element(store));
@@ -81,12 +88,19 @@ public final class MemoryAccess {
     public MemorySegment allocate(SSANewInstruction allocation) {
         method.publish(allocation);
         if (managed == null) return storage.allocate(method.state, method.node, allocation);
-        int kind = storage.types.status(allocation.getConcreteType());
-        if (kind == 0)
-            return managed.allocate(method.function, method.heap, method.frame, method.values.get(allocation.getUse(0)),
-                    status -> failures.fail(allocation, status));
-        classes.onUse(storage.types.type(kind), allocation);
-        var object = method.module.exceptions.create(method.heap, method.frame, kind, method.trace());
+        var type = allocation.getConcreteType();
+        MemorySegment object;
+        if (type.isArrayType()) {
+            var length = method.values.get(allocation.getUse(0));
+            llvm.require(method.function, llvm.compare("sge", length, llvm.zero(llvm.i32)),
+                    () -> failures.fail(allocation, 4));
+            object = llvm.call(method.module.arrays.allocate, method.heap, method.frame, length,
+                    llvm.constant(llvm.i32, storage.arrayTypes.component(type)));
+        } else {
+            int kind = storage.types.status(type);
+            classes.onUse(storage.types.type(kind), allocation);
+            object = method.module.exceptions.create(method.heap, method.frame, kind, method.trace());
+        }
         llvm.require(method.function, llvm.compare("ne", object, llvm.zero(llvm.ptr)),
                 () -> failures.fail(allocation, 5));
         return object;

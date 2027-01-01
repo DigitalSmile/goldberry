@@ -1,4 +1,4 @@
-#include "gb_runtime.h"
+#include "gb_throwable.h"
 #include "check.h"
 
 #include <uv.h>
@@ -117,6 +117,71 @@ static int32_t exhausted(gb_heap *heap, void *argument) {
     return 0;
 }
 
+static int32_t accepts_null_pointer(int32_t component, int32_t kind) {
+    return component == 4 && kind == GB_NULL_REFERENCE;
+}
+
+static int32_t arrays(gb_heap *heap, void *argument) {
+    (void)argument;
+    CHECK(!gb_rt_v1_alloc_array(heap, NULL, -1, GB_ARRAY_INT));
+    CHECK(!gb_rt_v1_alloc_array(heap, NULL, INT32_MAX, GB_ARRAY_BYTE));
+    CHECK(!gb_rt_v1_alloc_array(heap, NULL, 1, 0));
+    CHECK(!gb_rt_v1_alloc_array(heap, NULL, 1, -3));
+    gb_object *ints = gb_rt_v1_alloc_array(heap, NULL, 3, GB_ARRAY_INT);
+    gb_object *bytes = gb_rt_v1_alloc_array(heap, NULL, 0, GB_ARRAY_BYTE);
+    CHECK(ints && bytes);
+    int32_t *words = gb_rt_v1_data(ints);
+    words[1] = 7;
+    words[2] = 8;
+    CHECK(gb_rt_v1_arraycopy(ints, 0, ints, 1, 2, NULL) == GB_SUCCESS);
+    CHECK(words[0] == 3 && words[1] == 7 && words[2] == 7 && words[3] == 8);
+    CHECK(gb_rt_v1_arraycopy(ints, 1, ints, 0, INT32_MAX, NULL) == GB_ARRAY_BOUNDS);
+    CHECK(gb_rt_v1_arraycopy(ints, 0, bytes, 0, 0, NULL) == GB_APPLICATION_EXCEPTION);
+    CHECK(gb_rt_v1_arraycopy(bytes, 0, bytes, 0, 0, NULL) == GB_SUCCESS);
+
+    gb_trace trace = {NULL, "Sample", "run", NULL, 7};
+    gb_object *error = gb_rt_v1_failure(heap, NULL, GB_ARRAY_BOUNDS, "Bounds", &trace);
+    gb_object *other = gb_rt_v1_exception(heap, NULL, GB_NULL_REFERENCE);
+    CHECK(error && other && !gb_rt_v1_array_type(error) && !gb_rt_v1_array_clone(heap, NULL, error));
+    CHECK(gb_rt_v1_arraycopy(error, -1, NULL, 0, 0, NULL) == GB_NULL_REFERENCE);
+    CHECK(gb_rt_v1_arraycopy(error, -1, error, 0, 0, NULL) == GB_APPLICATION_EXCEPTION);
+    CHECK(gb_rt_v1_suppress(heap, NULL, error, other) == GB_SUCCESS);
+    gb_object *suppressed = gb_rt_v1_suppressed_array(heap, NULL, error);
+    gb_object *stack = gb_rt_v1_stack_array(heap, NULL, error);
+    CHECK(gb_rt_v1_array_type(suppressed) == GB_ARRAY_THROWABLE);
+    CHECK(gb_rt_v1_array_type(stack) == GB_ARRAY_STACK_ELEMENT);
+    gb_object *objects = gb_rt_v1_alloc_array(heap, NULL, 2, GB_ARRAY_OBJECT);
+    gb_object *checked = gb_rt_v1_alloc_array(heap, NULL, 2, 4);
+    CHECK(objects && checked);
+    CHECK(gb_rt_v1_arraycopy(suppressed, 0, objects, 0, 1, NULL) == GB_SUCCESS);
+    CHECK(gb_rt_v1_arraycopy(stack, 0, objects, 1, 1, NULL) == GB_SUCCESS);
+    CHECK(gb_rt_v1_arraycopy(objects, 0, checked, 0, 2, accepts_null_pointer) == GB_APPLICATION_EXCEPTION);
+    CHECK(*gb_rt_v1_slot(checked, 0) == other && !*gb_rt_v1_slot(checked, 1));
+    CHECK(gb_rt_v1_array_store(checked, -1, error, accepts_null_pointer) == GB_ARRAY_BOUNDS);
+    CHECK(gb_rt_v1_array_store(checked, 0, error, accepts_null_pointer) == GB_APPLICATION_EXCEPTION);
+    CHECK(*gb_rt_v1_slot(checked, 0) == other);
+    CHECK(gb_rt_v1_arraycopy(objects, 0, stack, 0, 1, NULL) == GB_APPLICATION_EXCEPTION);
+    CHECK(gb_rt_v1_arraycopy(objects, 1, stack, 0, 1, NULL) == GB_SUCCESS);
+    return 0;
+}
+
+static int32_t clone_under_pressure(gb_heap *heap, void *argument) {
+    (void)argument;
+    gb_object *child = gb_rt_v1_exception(heap, NULL, GB_NULL_REFERENCE);
+    gb_object *source = gb_rt_v1_alloc_array(heap, NULL, 1, GB_ARRAY_THROWABLE);
+    CHECK(child && source && gb_rt_v1_array_store(source, 0, child, NULL) == GB_SUCCESS);
+    // Only reclaiming the scratch object leaves room for the clone alongside its source and child.
+    CHECK(gb_rt_v1_alloc(heap, NULL, 0, 0));
+    gb_object *copy = gb_rt_v1_array_clone(heap, NULL, source);
+    CHECK(copy && source != copy && *gb_rt_v1_slot(copy, 0) == child);
+    CHECK(gb_rt_v1_array_store(source, 0, NULL, NULL) == GB_SUCCESS);
+    const gb_frame roots = {NULL, &copy, 1};
+    CHECK(gb_rt_v1_collect(heap, &roots) == 1);
+    CHECK(gb_rt_v1_kind(*gb_rt_v1_slot(copy, 0)) == GB_NULL_REFERENCE);
+    CHECK(gb_rt_v1_collect(heap, NULL) == 2);
+    return 0;
+}
+
 static int32_t deep_chain(gb_heap *heap, void *argument) {
     (void)argument;
     gb_object *head = NULL;
@@ -170,6 +235,8 @@ int main(void) {
     CHECK(gb_rt_v1_run(deep_chain, NULL, 1024 * 1024) == 0);
     CHECK(gb_rt_v1_run(exceptions, NULL, 128) == 0);
     CHECK(gb_rt_v1_run(exhausted, NULL, 0) == 0);
+    CHECK(gb_rt_v1_run(arrays, NULL, 4096) == 0);
+    CHECK(gb_rt_v1_run(clone_under_pressure, NULL, 160) == 0);
     for (int i = 0; i < 3; ++i) {
         CHECK(gb_rt_v1_application(share_state, NULL, 256) == 0);
         CHECK(gb_rt_v1_run(class_state, NULL, 256) == 0);

@@ -26,6 +26,17 @@ class ProgramTest {
         static int value = 7;
     }
 
+    static class SharedDestination {
+        static final int[] SHARED = {1};
+        static Throwable[] missing;
+        static int read(int x, int y) { return missing[x] == null ? x : y; }
+        static int copy(int x, int y) {
+            int[] destination = x == 0 ? SHARED : new int[1];
+            System.arraycopy(new int[]{y}, 0, destination, 0, 1);
+            return SHARED[0];
+        }
+    }
+
     static class ArraysInHelpers {
         static int atLimit(int x, int y) { return (new int[2047])[x] + lookup(y); }
         static int overLimit(int x, int y) { return (new int[2048])[x] + lookup(y); }
@@ -127,6 +138,13 @@ class ProgramTest {
     void keepsTheEntryInTheApplication() {
         var error = assertThrows(IllegalArgumentException.class, () -> program("java.lang.Integer.rotateLeft"));
         assertTrue(error.getMessage().contains("Missing static application entry"), error::getMessage);
+    }
+
+    @Test
+    void keepsOnlyProvenPrivatePrimitiveCopiesIndependent() throws Exception {
+        assertFalse(HeapAnalysis.requiresHeap(program(ProgramEmissionTest.class.getName() + ".copy")));
+        assertTrue(HeapAnalysis.requiresHeap(program(SharedDestination.class.getName() + ".copy")));
+        assertTrue(HeapAnalysis.requiresHeap(program(SharedDestination.class.getName() + ".read")));
     }
 
     @Test

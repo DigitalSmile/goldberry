@@ -10,6 +10,7 @@ import dev.goldberry.compiler.llvm.ir.Llvm;
 import dev.goldberry.compiler.llvm.method.ExceptionFlow;
 import dev.goldberry.compiler.llvm.method.MethodFrame;
 import dev.goldberry.compiler.wala.Program;
+import dev.goldberry.compiler.wala.analysis.HeapAnalysis;
 import dev.goldberry.compiler.wala.exceptions.ThrowableTypes;
 import dev.goldberry.compiler.wala.input.ProtectedFields;
 
@@ -67,7 +68,8 @@ public final class Calls {
         if (!Program.accessible(owner, caller, callee.isPublic(), callee.isPrivate()))
             throw new IllegalArgumentException("Inaccessible call " + callee.getSignature());
         if (callee.isNative()) {
-            llvm.store(library.nativeCall(call, callee), method.callResult);
+            if (HeapAnalysis.arrayCopy(call)) library.arrayCopy(call);
+            else llvm.store(library.nativeCall(call, callee), method.callResult);
             return;
         }
         method.invoke(target, call, status -> {

@@ -17,6 +17,7 @@ import com.ibm.wala.types.TypeReference;
 import dev.goldberry.compiler.llvm.ir.Llvm;
 import dev.goldberry.compiler.llvm.runtime.ManagedHeap;
 import dev.goldberry.compiler.wala.Program;
+import dev.goldberry.compiler.wala.analysis.ArrayTypes;
 import dev.goldberry.compiler.wala.analysis.HeapAnalysis;
 import dev.goldberry.compiler.wala.analysis.LiveReferences;
 import dev.goldberry.compiler.wala.exceptions.ThrowableTypes;
@@ -37,6 +38,7 @@ public final class KernelStorage {
     private final int prepared;
     public final ManagedHeap heap;
     public final ThrowableTypes types;
+    public final ArrayTypes arrayTypes;
 
     private record Site(CGNode method, int value) {}
 
@@ -44,6 +46,7 @@ public final class KernelStorage {
         this.llvm = llvm;
         this.program = program;
         types = new ThrowableTypes(program);
+        arrayTypes = new ArrayTypes(program, types);
         heap = HeapAnalysis.requiresHeap(program) ? new ManagedHeap(llvm) : null;
         for (var node : program.nodes()) {
             var method = node.getMethod();
@@ -56,7 +59,7 @@ public final class KernelStorage {
                     switch (op) {
                         case SSAFieldAccessInstruction access -> field(node, access);
                         case SSANewInstruction allocation -> {
-                            if (!HeapAnalysis.scalarArray(allocation.getConcreteType())
+                            if (!arrayTypes.supports(allocation.getConcreteType())
                                     && types.status(allocation.getConcreteType()) == 0)
                                 throw new IllegalArgumentException("Unsupported allocation " + allocation.getConcreteType());
                             if (heap == null && method.isClinit()) {
@@ -120,12 +123,10 @@ public final class KernelStorage {
     }
 
     boolean reference(TypeReference type) {
-        return HeapAnalysis.scalarArray(type) || types.isThrowable(type)
-                || switch (type.getName().toString()) {
-                    case "Ljava/lang/Class", "Ljava/lang/String", "Ljava/lang/StackTraceElement", "[Ljava/lang/StackTraceElement",
-                            "[Ljava/lang/Throwable" -> true;
-                    default -> false;
-                };
+        return arrayTypes.supports(type) || types.isThrowable(type)
+                || type.getName().equals(TypeReference.JavaLangClass.getName())
+                || type.getName().equals(TypeReference.JavaLangString.getName())
+                || type.getName().equals(TypeReference.JavaLangStackTraceElement.getName());
     }
 
     public MemorySegment prepare() {

@@ -10,6 +10,7 @@ import com.ibm.wala.types.TypeReference;
 
 import dev.goldberry.compiler.llvm.ir.JavaIntegers;
 import dev.goldberry.compiler.llvm.ir.Llvm;
+import dev.goldberry.compiler.llvm.runtime.ManagedArrays;
 import dev.goldberry.compiler.llvm.runtime.Throwables;
 import dev.goldberry.compiler.wala.Program;
 
@@ -25,6 +26,7 @@ public final class KernelModule {
     public final JavaIntegers integers;
     public final KernelStorage storage;
     public final Throwables exceptions;
+    public final ManagedArrays arrays;
     private final Map<CGNode, MemorySegment> functions = new LinkedHashMap<>();
 
     public KernelModule(Llvm llvm, Program program) {
@@ -32,6 +34,7 @@ public final class KernelModule {
         this.program = program;
         integers = new JavaIntegers(llvm);
         storage = new KernelStorage(llvm, program);
+        arrays = storage.heap == null ? null : new ManagedArrays(llvm, storage.arrayTypes, storage.types);
         exceptions = new Throwables(llvm, storage.heap, storage.types);
         for (var node : program.nodes()) declare(node);
     }

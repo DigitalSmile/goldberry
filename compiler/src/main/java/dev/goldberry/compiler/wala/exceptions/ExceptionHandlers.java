@@ -136,6 +136,8 @@ public final class ExceptionHandlers {
         var source = cfg.getBlockForInstruction(op.iIndex());
         if (source.getLastInstructionIndex() != op.iIndex()) return null;
         if (cfg.getExceptionalSuccessors(source).contains(handler)) return source;
+        // Constructing a cast or array failure can exhaust the heap even when WALA omits that edge.
+        if (!(op instanceof SSAInvokeInstruction) && independent(handler)) return source;
         // Shrike omits custom initialization errors on new. The next call sees the same locals
         // only when it is the allocation's constructor and no local was assigned on the way.
         if (!(op instanceof SSANewInstruction allocation)) return null;
@@ -154,5 +156,20 @@ public final class ExceptionHandlers {
             throw new IllegalArgumentException("Cannot read locals for " + node.getMethod(), error);
         }
         return constructor;
+    }
+
+    private boolean independent(ISSABasicBlock handler) {
+        if (handler.iteratePhis().hasNext() || cfg.getSuccNodeCount(handler) != 1
+                || !cfg.getSuccNodes(handler).next().isExitBlock()) return false;
+        var symbols = node.getIR().getSymbolTable();
+        for (var op : handler) {
+            for (int i = 0; i < op.getNumberOfUses(); i++) {
+                int value = op.getUse(i);
+                if (symbols.isConstant(value)) continue;
+                var def = node.getDU().getDef(value);
+                if (def == null || node.getIR().getBasicBlockForInstruction(def) != handler) return false;
+            }
+        }
+        return true;
     }
 }

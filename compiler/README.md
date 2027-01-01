@@ -58,7 +58,7 @@ and leaves the caller's result unchanged.
 ## Supported inputs
 
 The entry takes two ints and returns an int. Helpers can pass and return
-`int`, `long`, `byte[]`, `int[]` and supported throwable references. They can also
+`int`, `long`, supported arrays and throwable references. They can also
 return `void`. Supported operations include integer
 arithmetic, shifts, bit operations, narrowing conversions, comparisons,
 branches, switches and loops. Java calls must be acyclic and
@@ -66,7 +66,7 @@ resolved. Instance methods are supported on throwable subclasses.
 Volatile fields, general objects, synchronization and arbitrary library
 calls remain unsupported.
 
-All arrays have checked indexing. Both array kinds use one 32-bit word
+All arrays have checked indexing. Both `int[]` and `byte[]` use one 32-bit word
 for the length and one per element. Byte stores narrow to eight bits
 and reads return signed values. Constant lengths outside loops use
 bounded storage up to 16 KiB across all allocation sites, including
@@ -76,6 +76,27 @@ and array-returning helpers select the worker heap for the whole kernel.
 Before each potential collection, generated code publishes only the
 references needed on normal and exceptional paths.
 [Lifetime tests](../docs/verification.md#managed-reference-lifetimes)
+
+### Copying and cloning arrays
+
+`System.arraycopy` handles overlapping ranges in either direction.
+The direct entry remains available for bounded copies between matching
+primitive kinds when the compiler proves the destination is private.
+Other copies and array `clone()` use the [worker](runtime/README.md#managed-arrays).
+
+The worker also supports arrays of throwable classes, `StackTraceElement[]`
+and `Object[]` containing managed references. A clone has a new identity
+and the same runtime component type as its source. It shares the referenced
+children. Stores check the actual component type even through a wider
+variable. A checked copy stops at the first incompatible element and
+throws `ArrayStoreException`, leaving the successful prefix in place.
+Null, primitive kind and range failures leave the destination unchanged.
+
+String literals and primitive class tokens have no managed object header
+and cannot occupy traced slots. General object cloning, other primitive
+array kinds and multidimensional allocation remain outside the subset.
+[Execution examples](src/test/java/dev/goldberry/compiler/runtime/ArrayCopies.java) ·
+[Hardware checks](../docs/verification.md#array-copy-and-clone)
 
 ### Static JDK calls
 

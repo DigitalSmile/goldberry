@@ -63,7 +63,7 @@ check_run 3 "" -1 1
 compile dev.goldberry.compiler.runtime.KeepAlive.run "$classes" managed
 object="$work/managed/kernel.o"
 nm -u "$object" > "$work/imports"
-grep -E '_?gb_rt_v1_alloc$' "$work/imports"
+grep -E '_?gb_rt_v1_alloc_array$' "$work/imports"
 grep -E '_?gb_rt_v1_data$' "$work/imports"
 if [[ $target == *-linux-* ]]; then
     cc -shared -nostdlib -Wl,-z,defs "$work/scalar/kernel.o" -o "$work/scalar.so"
@@ -72,7 +72,7 @@ if [[ $target == *-linux-* ]]; then
         echo "Managed object linked without its runtime" >&2
         exit 1
     fi
-    grep 'gb_rt_v1_alloc' "$work/link.log"
+    grep 'gb_rt_v1_alloc_array' "$work/link.log"
 fi
 build managed "$@"
 cmake --build "$work/build" --target keep_alive_test
@@ -105,6 +105,13 @@ compile 'dev.goldberry.compiler.runtime.ArrayLifetime$Table.read' "$classes" tab
 build table "$@"
 check_run 0 50 1048576 7
 check_run 5 "" 3145728 7
+
+compile dev.goldberry.compiler.runtime.ArrayCopies.run "$classes" copies
+build copies "$@"
+cmake --build "$work/build" --target array_copies_test
+"$work/build/array_copies_test"
+check_run 12 "" 12 1
+grep -F 'java.lang.ArrayStoreException' "$work/stderr"
 
 compile dev.goldberry.compiler.runtime.WorkerState.run "$classes" state
 build state "$@"

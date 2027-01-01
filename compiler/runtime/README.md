@@ -76,6 +76,27 @@ when the allocation site is reused. [Lifetime tests](../src/test/java/dev/goldbe
 also replace a large array after its last read, swap two live arrays
 and keep a static table reachable across collection.
 
+### Copy and clone services
+
+Rebuild the runtime when linking newly compiled managed arrays. The
+[array services](include/gb_runtime.h) use `gb_rt_v1_alloc_array` to
+record a length and component code. The existing `gb_rt_v1_alloc` remains
+available for raw payloads. Reference arrays have a traced slot for
+each element. The first scalar word holds the immutable length.
+Only managed object headers and null may enter reference slots.
+
+`gb_rt_v1_arraycopy` and `gb_rt_v1_array_store` cannot collect.
+The compiled module supplies a synchronous `gb_accepts` predicate for
+throwable subtypes. A failed store returns `GB_APPLICATION_EXCEPTION`
+and the generated code raises `ArrayStoreException`. The
+[worker test](test/array_copies_test.c) checks the copied prefix and
+the untouched result slot on an uncaught failure.
+
+`gb_rt_v1_array_clone` roots the source during allocation. It copies the
+slots and scalar payload into a fresh object. It returns null on exhaustion
+or a non-array argument. Generated code checks the receiver for null
+before calling this service.
+
 ## Embedding contract
 
 Link the CMake target `gb_runtime` to include its static dependencies.

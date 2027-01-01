@@ -12,15 +12,15 @@ import com.ibm.wala.types.TypeReference;
 
 import dev.goldberry.compiler.wala.Program;
 
-/// Concrete throwable types reachable in one compiled program. Values 2 through 11
-/// are native failure codes. Further identifiers are private to the program.
+/// Concrete throwable types reachable in one compiled program. Values 2 through 12
+/// identify built-in failures. The public entry folds all other failures into status 12.
 public final class ThrowableTypes {
     private static final List<TypeReference> BUILTINS = List.of(
             TypeReference.JavaLangArithmeticException, TypeReference.JavaLangArrayIndexOutOfBoundsException,
             TypeReference.JavaLangNegativeArraySizeException, TypeReference.JavaLangOutOfMemoryError,
             TypeReference.JavaLangNullPointerException, TypeReference.JavaLangExceptionInInitializerError,
             javaType("NoClassDefFoundError"), javaType("IllegalArgumentException"),
-            javaType("IllegalStateException"), javaType("ClassCastException"));
+            javaType("IllegalStateException"), javaType("ClassCastException"), TypeReference.JavaLangArrayStoreException);
 
     private final IClassHierarchy hierarchy;
     private final List<IClass> types = new ArrayList<>();

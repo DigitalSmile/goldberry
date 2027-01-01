@@ -31,7 +31,7 @@ public final class MethodFrame {
     public final MemorySegment callResult;
     private final MemorySegment resultType;
     private final MemorySegment output;
-    final LiveReferences roots;
+    private final LiveReferences roots;
     private MemorySegment trace;
 
     public MethodFrame(KernelModule module, CGNode node, MemorySegment function, SsaValues values) {
@@ -75,6 +75,10 @@ public final class MethodFrame {
 
     public void publish(SSAInstruction op) {
         if (roots != null) module.storage.heap.publish(frame, roots.across(op), values::get);
+    }
+
+    public boolean permanent(int number) {
+        return roots.permanent(number);
     }
 
     public boolean text(int number) {

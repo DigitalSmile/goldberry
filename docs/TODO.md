@@ -16,9 +16,9 @@ Track completed and open milestones in the [delivery checklist](compiler-plan.md
   Account for the counter commands and Showcase startup callbacks missing
   from the [first entry walks](verification.md#semantic-inventory) before
   estimating the two smoke tests.
-- Implement [array copy and clone](compiler-reuse.md#which-services-to-implement-first)
-  with overlap and reference checks. Extend [static JDK calls](verification.md#static-jdk-calls)
-  to more library bodies and services, including general class mirrors.
+- Provide class mirrors for runtime type queries. Extend
+  [array support](verification.md#array-copy-and-clone) to other element
+  kinds and multiple dimensions. Cover non-array cloning and identity hashes.
   Track dynamically supplied classes under
   [L12](compiler-changes.md#l-loading-linking-and-initialization).
 - Lower [known foreign signatures](compiler-runtime-plan.md#native-calls)
@@ -126,6 +126,9 @@ integration is on hold.
 
 ## Answered
 
+- **Array copy and clone.** [ADR-0899](snapshot/adr/0899-arrays-retain-their-component-type.md)
+  covers primitive overlap, checked reference copies and shallow clones.
+  [Hardware checks](verification.md#array-copy-and-clone)
 - **Static JDK calls.** [ADR-0895](snapshot/adr/0895-goldberry-owns-java-execution.md)
   covers Java bodies, declaring initializers and native leaves.
   [Six hardware targets](verification.md#static-jdk-calls) ran the

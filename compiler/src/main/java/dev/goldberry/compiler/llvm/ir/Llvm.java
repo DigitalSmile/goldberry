@@ -48,6 +48,7 @@ public final class Llvm implements AutoCloseable {
     private final MemorySegment module;
     private final MemorySegment builder;
     private MemorySegment memset;
+    private final MemorySegment i1;
     final MemorySegment i16;
 
     /// Type handles for instructions in this context only.
@@ -100,6 +101,7 @@ public final class Llvm implements AutoCloseable {
             invoke("LLVMSetTarget", null, module, triple);
             invoke("LLVMSetModuleDataLayout", null, module, layout);
             builder = ref("LLVMCreateBuilderInContext", context);
+            i1 = ref("LLVMInt1TypeInContext", context);
             i8 = ref("LLVMInt8TypeInContext", context);
             i16 = ref("LLVMInt16TypeInContext", context);
             i32 = ref("LLVMInt32TypeInContext", context);
@@ -223,6 +225,12 @@ public final class Llvm implements AutoCloseable {
         return ref("LLVMBuildICmp", builder, 32 + index, left, right, empty);
     }
 
+    public MemorySegment oneOf(MemorySegment value, int[] codes) {
+        var match = zero(i1);
+        for (int code : codes) match = binary("or", match, compare("eq", value, constant(i32, code)));
+        return match;
+    }
+
     public MemorySegment cast(String op, MemorySegment value, MemorySegment type) {
         String fn = switch (op) {
             case "trunc" -> "LLVMBuildTrunc";
@@ -269,12 +277,15 @@ public final class Llvm implements AutoCloseable {
         ref("LLVMBuildStore", builder, value, pointer);
     }
 
+    public void storeVolatile(MemorySegment value, MemorySegment pointer) {
+        invoke("LLVMSetVolatile", null, ref("LLVMBuildStore", builder, value, pointer), 1);
+    }
+
     /// Force an inline fill so a standalone kernel never imports libc's memset.
     ///
     /// @param pointer start of the writable region
     /// @param bytes constant number of bytes to zero
     public void clear(MemorySegment pointer, long bytes) {
-        var i1 = ref("LLVMInt1TypeInContext", context);
         if (memset == null)
             memset = function("llvm.memset.inline.p0.i64", voidType, ptr, i8, i64, i1);
         // LLVM 21 can merge adjacent nonvolatile fills into an ordinary libc memset at O3.

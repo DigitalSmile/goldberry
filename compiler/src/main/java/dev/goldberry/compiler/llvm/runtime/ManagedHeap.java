@@ -1,7 +1,6 @@
 package dev.goldberry.compiler.llvm.runtime;
 
 import java.lang.foreign.MemorySegment;
-import java.util.function.IntConsumer;
 import java.util.function.IntFunction;
 
 import dev.goldberry.compiler.llvm.ir.Llvm;
@@ -13,7 +12,6 @@ import dev.goldberry.compiler.llvm.ir.Llvm;
 public final class ManagedHeap {
     private final Llvm llvm;
     private final MemorySegment frameType;
-    private final MemorySegment alloc;
     private final MemorySegment state;
     private final MemorySegment slot;
     private final MemorySegment data;
@@ -27,7 +25,6 @@ public final class ManagedHeap {
                 || llvm.size(frameType) != 24 || llvm.alignment(frameType) != 8
                 || llvm.offset(frameType, 0) != 0 || llvm.offset(frameType, 1) != 8 || llvm.offset(frameType, 2) != 16)
             throw new IllegalArgumentException("Target layout is incompatible with gb_frame v1");
-        alloc = llvm.function("gb_rt_v1_alloc", llvm.ptr, llvm.ptr, llvm.ptr, llvm.i64, llvm.i64);
         state = llvm.function("gb_rt_v1_state", llvm.ptr, llvm.ptr, llvm.ptr, llvm.i64, llvm.i64);
         slot = llvm.function("gb_rt_v1_slot", llvm.ptr, llvm.ptr, llvm.i64);
         data = llvm.function("gb_rt_v1_data", llvm.ptr, llvm.ptr);
@@ -88,27 +85,7 @@ public final class ManagedHeap {
         return llvm.call(slot, object, index);
     }
 
-    /// Emits a checked allocation for a Java int array.
-    ///
-    /// @param function enclosing LLVM function
-    /// @param heap current application heap
-    /// @param frame roots live across the allocation
-    /// @param length signed Java element count
-    /// @param failure emits the negative length or exhaustion path
-    /// @return the array header on success
-    public MemorySegment allocate(MemorySegment function, MemorySegment heap, MemorySegment frame, MemorySegment length,
-                           IntConsumer failure) {
-        llvm.require(function, llvm.compare("sge", length, llvm.zero(llvm.i32)), () -> failure.accept(4));
-        // Widen first so the length word and all Integer.MAX_VALUE elements fit in size_t.
-        var words = llvm.binary("add", llvm.cast("zext", length, llvm.i64), llvm.constant(llvm.i64, 1));
-        var bytes = llvm.binary("mul", words, llvm.constant(llvm.i64, Integer.BYTES));
-        var object = llvm.call(alloc, heap, frame, llvm.zero(llvm.i64), bytes);
-        llvm.require(function, llvm.compare("ne", object, llvm.zero(llvm.ptr)), () -> failure.accept(5));
-        llvm.store(length, data(object));
-        return object;
-    }
-
-    /// {@return the scalar payload, starting with the length word for an int array}
+    /// {@return the scalar payload, starting with the length word for an array}
     ///
     /// @param object live object header
     public MemorySegment data(MemorySegment object) {

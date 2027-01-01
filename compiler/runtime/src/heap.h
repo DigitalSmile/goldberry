@@ -5,6 +5,8 @@
 
 #include <stdbool.h>
 
+enum { GB_PLAIN, GB_THROWABLE, GB_LEGACY_EXCEPTION, GB_STACK_ELEMENT, GB_ARRAY };
+
 // The reference slots immediately follow this header. Scalar bytes follow the slots.
 struct gb_object {
     gb_object *next;
@@ -12,9 +14,15 @@ struct gb_object {
     size_t references;
     size_t size;
     bool marked;
-    bool throwable;
-    int32_t emergency_status;
+    uint8_t shape;
+    union {
+        int32_t emergency_status;
+        int32_t component;
+    };
 };
+
+_Static_assert(sizeof(gb_object) == 40 && _Alignof(gb_object) == 8, "64-bit object header");
+_Static_assert(offsetof(gb_object, shape) == 33 && offsetof(gb_object, component) == 36, "object tag offsets");
 
 struct gb_heap {
     // Self-contained kernels use this prefix for diagnostics without importing heap services.

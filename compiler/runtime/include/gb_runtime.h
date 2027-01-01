@@ -59,4 +59,27 @@ gb_object **gb_rt_v1_slot(gb_object *object, size_t index);
 // The caller may use exactly the requested number of scalar bytes while the object is live.
 void *gb_rt_v1_data(gb_object *object);
 
+enum gb_array_component {
+    GB_ARRAY_INT = -1,
+    GB_ARRAY_BYTE = -2,
+    GB_ARRAY_THROWABLE = 1,
+    GB_ARRAY_STACK_ELEMENT = 2,
+    GB_ARRAY_OBJECT = 3
+};
+
+// Components >= 4 identify program-specific throwable subtypes. The predicate cannot collect.
+typedef int32_t (*gb_accepts)(int32_t component, int32_t throwable_kind);
+
+// The first scalar word is the immutable length. Each element occupies one signed
+// int32_t word or one traced slot. Allocation and shallow clone may collect.
+gb_object *gb_rt_v1_alloc_array(gb_heap *heap, const gb_frame *roots, int32_t length, int32_t component);
+int32_t gb_rt_v1_array_type(gb_object *object);
+gb_object *gb_rt_v1_array_clone(gb_heap *heap, const gb_frame *roots, gb_object *array);
+
+// Only managed object headers or NULL are valid references. Neither operation collects.
+// GB_APPLICATION_EXCEPTION means ArrayStoreException. A checked copy keeps its successful prefix.
+int32_t gb_rt_v1_array_store(gb_object *array, int32_t index, gb_object *value, gb_accepts accepts);
+int32_t gb_rt_v1_arraycopy(gb_object *src, int32_t src_pos, gb_object *dst, int32_t dst_pos,
+                          int32_t length, gb_accepts accepts);
+
 #endif

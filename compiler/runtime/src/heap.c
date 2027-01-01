@@ -94,6 +94,7 @@ gb_object *gb_rt_v1_exception(gb_heap *heap, const gb_frame *roots, int32_t stat
     if (status < GB_DIVIDE_BY_ZERO || status > GB_NO_CLASS_DEF_FOUND) return NULL;
     gb_object *exception = gb_rt_v1_alloc(heap, roots, 0, sizeof(status));
     if (!exception) return &heap->emergency;
+    exception->shape = GB_LEGACY_EXCEPTION;
     *(int32_t *)gb_rt_v1_data(exception) = status;
     return exception;
 }

@@ -40,6 +40,9 @@ decisions.
   analyzed 147,268 bodies. [Static calls into `java.base`](verification.md#static-jdk-calls)
   now include declaring initializers. All six targets matched HotSpot
   for 65,536 rotations each and preserved primitive class identity across workers.
+  [Array copies and clones](verification.md#array-copy-and-clone) passed
+  on the same hardware, including overlap, partial reference copies
+  and collection during cloning.
   [Entry walks](verification.md#semantic-inventory) missed both counter
   actions and the Showcase startup callbacks. [Root liveness](verification.md#managed-reference-lifetimes)
   covers normal and exceptional paths. [Custom exceptions, stack traces

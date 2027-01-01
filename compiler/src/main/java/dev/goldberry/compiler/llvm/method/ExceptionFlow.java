@@ -67,18 +67,13 @@ public final class ExceptionFlow {
                     () -> fail(op, code));
     }
 
-    private MemorySegment matches(MemorySegment status, TypeReference type) {
-        var match = llvm.compare("eq", status, llvm.constant(llvm.i32, -1));
-        for (int code : storage.types.matching(type))
-            match = llvm.binary("or", match, llvm.compare("eq", status, llvm.constant(llvm.i32, code)));
-        return match;
-    }
-
     public MemorySegment instance(int number, TypeReference type, boolean nullMatches) {
-        if (!storage.types.isThrowable(type)) throw new IllegalArgumentException("Unsupported type test " + type);
         var object = method.values.get(number);
-        var status = method.roots.permanent(number) ? llvm.zero(llvm.i32) : llvm.call(exceptions.kind, object);
-        var matched = matches(status, type);
+        boolean array = storage.arrayTypes.supports(type);
+        if (!array && !storage.types.isThrowable(type)) throw new IllegalArgumentException("Unsupported type test " + type);
+        var kind = array ? method.module.arrays.component : exceptions.kind;
+        var status = method.permanent(number) ? llvm.zero(llvm.i32) : llvm.call(kind, object);
+        var matched = llvm.oneOf(status, array ? storage.arrayTypes.matching(type) : storage.types.matching(type));
         return nullMatches ? llvm.binary("or", matched, llvm.compare("eq", object, llvm.zero(llvm.ptr))) : matched;
     }
 
@@ -98,7 +93,7 @@ public final class ExceptionFlow {
     public void propagateInitializerFailure(MemorySegment status, Consumer<MemorySegment> failure) {
         if (managed != null) {
             // Errors propagate unchanged. A non-Error becomes ExceptionInInitializerError.
-            llvm.require(method.function, matches(status, TypeReference.JavaLangError), () -> {
+            llvm.require(method.function, llvm.oneOf(status, storage.types.matching(TypeReference.JavaLangError)), () -> {
                 var cause = llvm.load(llvm.ptr, method.pending);
                 var wrapped = implicit(7);
                 llvm.call(exceptions.setCause, llvm.load(llvm.ptr, method.pending), cause);

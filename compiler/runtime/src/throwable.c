@@ -27,7 +27,7 @@ _Static_assert(offsetof(throwable, kind) == 0 && offsetof(throwable, stack) == 3
 
 // The reserved OutOfMemoryError and legacy exceptions carry only a status word.
 static throwable *details(gb_object *object) {
-    return object && object->throwable ? gb_rt_v1_data(object) : NULL;
+    return object && object->shape == GB_THROWABLE ? gb_rt_v1_data(object) : NULL;
 }
 
 gb_object *gb_rt_v1_throwable(gb_heap *heap, const gb_frame *roots, int32_t kind, const char *class_name,
@@ -44,7 +44,7 @@ gb_object *gb_rt_v1_throwable(gb_heap *heap, const gb_frame *roots, int32_t kind
     if (extra_bytes > SIZE_MAX - header) return NULL;
     gb_object *object = gb_rt_v1_alloc(heap, roots, GB_THROWABLE_REFS + extra_refs, header + extra_bytes);
     if (!object) return NULL;
-    object->throwable = true;
+    object->shape = GB_THROWABLE;
     throwable *error = details(object);
     error->kind = kind;
     error->depth = depth;
@@ -71,6 +71,7 @@ void *gb_rt_v1_fields(gb_object *object) {
 int32_t gb_rt_v1_kind(gb_object *object) {
     if (!object) return 0;
     if (!object->size) return object->emergency_status;
+    if (object->shape == GB_LEGACY_EXCEPTION) return *(int32_t *)gb_rt_v1_data(object);
     throwable *error = details(object);
     return error ? error->kind : 0;
 }
@@ -78,8 +79,7 @@ int32_t gb_rt_v1_kind(gb_object *object) {
 const char *gb_rt_v1_class_name(gb_object *object) {
     throwable *error = details(object);
     if (error) return error->class_name;
-    if (!object || (object->size && object->size != sizeof(gb_object) + sizeof(int32_t))) return NULL;
-    switch (*(int32_t *)gb_rt_v1_data(object)) {
+    switch (gb_rt_v1_kind(object)) {
         case GB_DIVIDE_BY_ZERO: return "java.lang.ArithmeticException";
         case GB_ARRAY_BOUNDS: return "java.lang.ArrayIndexOutOfBoundsException";
         case GB_NEGATIVE_LENGTH: return "java.lang.NegativeArraySizeException";
@@ -232,12 +232,12 @@ gb_object *gb_rt_v1_stack_array(gb_heap *heap, const gb_frame *roots, gb_object 
     int32_t depth = gb_rt_v1_depth(object);
     gb_object *live[] = {object, NULL};
     const gb_frame frame = {roots, live, 2};
-    live[1] = gb_rt_v1_alloc(heap, &frame, (size_t)depth, sizeof(depth));
+    live[1] = gb_rt_v1_alloc_array(heap, &frame, depth, GB_ARRAY_STACK_ELEMENT);
     if (!live[1]) return NULL;
-    *(int32_t *)gb_rt_v1_data(live[1]) = depth;
     for (int32_t i = 0; i < depth; ++i) {
         gb_object *element = gb_rt_v1_alloc(heap, &frame, 0, sizeof(gb_trace));
         if (!element) return NULL;
+        element->shape = GB_STACK_ELEMENT;
         *(gb_trace *)gb_rt_v1_data(element) = *at(object, i);
         *gb_rt_v1_slot(live[1], (size_t)i) = element;
     }
@@ -247,9 +247,8 @@ gb_object *gb_rt_v1_stack_array(gb_heap *heap, const gb_frame *roots, gb_object 
 gb_object *gb_rt_v1_suppressed_array(gb_heap *heap, const gb_frame *roots, gb_object *object) {
     int32_t count = gb_rt_v1_suppressed_count(object);
     const gb_frame frame = {roots, &object, 1};
-    gb_object *array = gb_rt_v1_alloc(heap, &frame, (size_t)count, sizeof(count));
+    gb_object *array = gb_rt_v1_alloc_array(heap, &frame, count, GB_ARRAY_THROWABLE);
     if (!array) return NULL;
-    *(int32_t *)gb_rt_v1_data(array) = count;
     if (count) memcpy(gb_rt_v1_slot(array, 0), gb_rt_v1_slot(*gb_rt_v1_slot(object, SUPPRESSED), 0),
                       (size_t)count * sizeof(gb_object *));
     return array;

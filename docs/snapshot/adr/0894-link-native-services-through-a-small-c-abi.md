@@ -3,8 +3,9 @@
 ## Status
 
 Accepted on 2027-01-01. Extends [direct WALA emission](0893-emit-llvm-directly-from-wala-ssa.md).
-Extended by [independent Java execution](0895-goldberry-owns-java-execution.md)
-and [kernel state](0896-kernels-own-their-initialization-state.md).
+Extended by [independent Java execution](0895-goldberry-owns-java-execution.md),
+[kernel state](0896-kernels-own-their-initialization-state.md)
+and [array services](0899-arrays-retain-their-component-type.md).
 
 ## Context
 

@@ -20,6 +20,65 @@ notes. Keep reusable procedures here.
 
 ### WALA compiler
 
+#### Array copy and clone
+
+2027-01-01, Linux x64, Temurin 25.0.5.1+2, WALA 1.9.0, LLVM 21.1
+and Zig 0.15.2. [Delivery checklist](compiler-plan.md#delivery-checklist) ·
+[Supported arrays](../compiler/README.md#copying-and-cloning-arrays) ·
+[ADR-0899](snapshot/adr/0899-arrays-retain-their-component-type.md)
+
+Used the [compiler environment](../compiler/README.md#compile-a-kernel)
+and the local [pinned archives](../compiler/runtime/README.md#build-and-run).
+
+```bash
+opts=(--offline --max-workers=2 -Pgoldberry.skipNative=true)
+env -u LLVM_LIBRARY ./gradlew "${opts[@]}" :compiler:test --rerun
+./gradlew "${opts[@]}" --continue :compiler:test --rerun :compiler:build :compiler:javadoc :core:classes
+bash compiler/runtime/test/link.sh \
+    -DRPMALLOC_URL="$archives/rpmalloc-tag.tar.gz" \
+    -DLIBUV_URL="$archives/libuv-tag.tar.gz"
+./gradlew "${opts[@]}" :checkMarkdown :checkLicenses
+git diff --check
+```
+
+All 58 compiler tests passed with LLVM. Without it, 41 passed and 17
+emission tests skipped. Build, Javadoc, Markdown, licence, whitespace and
+native link checks passed. [Lottie scaling](#production-kernel-baseline)
+and QR multiplication each matched HotSpot on all 65,536 input pairs.
+On Linux x64 the direct class file and managed fixture JAR produced
+objects identical to their directory builds. The direct object also
+linked with `cc -shared -nostdlib -Wl,-z,defs`. Recompiled the C runtime,
+throwable and array tests with `zig cc -std=c17 -O1 -fsanitize=undefined
+-fsanitize-trap=undefined`. All three passed.
+
+**Hardware.** Emitted two objects per target with `WalaLlvm.emit` and
+rebuilt [the C17 runtime](#native-runtime-kernel) for each target.
+Linked [ProgramEmissionTest.copy](../compiler/src/test/java/dev/goldberry/compiler/wala/ProgramEmissionTest.java)
+to a temporary C17 driver using `zig cc -target`. The HotSpot oracle used
+shifts −5 through 6 and both int limits, with lengths −1 through 5 and
+both limits. It checked the returned status and result slot, including
+the sentinel on failures. All six direct objects had no undefined symbols.
+Used `-DKERNEL_OBJECT` with [ArrayCopies.run](../compiler/src/test/java/dev/goldberry/compiler/runtime/ArrayCopies.java)
+to link the [worker driver](../compiler/runtime/test/array_copies_test.c).
+
+| Hardware | Targets | Direct cases per target | Worker cases per target | Runtime and throwable tests |
+|---|---|---|---|---|
+| Local Linux x64 | GNU, musl | 126 passed | 29 passed | Passed |
+| Linux ARM64 over SSH | GNU, musl | 126 passed | 29 passed | Passed |
+| macOS ARM64 over SSH | Apple | 126 passed | 29 passed | Passed |
+| Windows x64 over SSH | MinGW | 126 passed | 29 passed | Passed |
+
+No emulation was used. Checks covered overlap in both directions,
+null and kind precedence, overflow, zero-length copies, subtype checks
+after widening and cloning, and the exact prefix visible after a failed
+copy. An uncaught `ArrayStoreException` returned 12 and preserved the
+result slot. Under 16 KiB, cloning 1,536 ints collected scratch storage
+and retained the source. Cloning 2,048 ints caught `OutOfMemoryError`.
+[Handler tests](../compiler/src/test/java/dev/goldberry/compiler/wala/ExceptionHandlersTest.java)
+covered a missing exceptional edge with a self-contained handler and
+rejected one that needed a changed local. Other array kinds and
+[non-array cloning](TODO.md#wala-compiler) remain open.
+
 #### Static JDK calls
 
 2027-01-01, Linux x64, Temurin 25.0.5.1+2, WALA 1.9.0, LLVM 21.1

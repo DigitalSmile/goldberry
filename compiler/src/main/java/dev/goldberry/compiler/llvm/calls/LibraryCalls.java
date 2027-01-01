@@ -27,6 +27,13 @@ final class LibraryCalls {
     }
 
     MemorySegment nativeCall(SSAInvokeInstruction call, IMethod target) {
+        if (call.getDeclaredTarget().getDeclaringClass().isArrayType()
+                && target.getSelector().toString().equals("clone()Ljava/lang/Object;")) {
+            var source = method.values.get(call.getReceiver());
+            var copy = llvm.call(method.module.arrays.cloneArray, method.heap, method.frame, source);
+            llvm.require(method.function, llvm.compare("ne", copy, llvm.zero(llvm.ptr)), () -> failures.fail(call, 5));
+            return copy;
+        }
         var caller = method.node.getMethod();
         if (target.getDeclaringClass().getReference() == TypeReference.JavaLangClass
                 && target.getSelector().toString().equals("getPrimitiveClass(Ljava/lang/String;)Ljava/lang/Class;")
@@ -36,6 +43,26 @@ final class LibraryCalls {
             if (symbols.isStringConstant(name)) return llvm.primitiveClass(symbols.getStringValue(name));
         }
         throw new IllegalArgumentException("Unsupported native call " + target.getSignature());
+    }
+
+    void arrayCopy(SSAInvokeInstruction call) {
+        if (method.module.arrays == null) {
+            PrimitiveCopy.emit(method, failures, call);
+            return;
+        }
+        var values = method.values;
+        var source = values.get(call.getUse(0));
+        var target = values.get(call.getUse(2));
+        // Permanent strings and class tokens have no heap header.
+        if (method.permanent(call.getUse(0)) || method.permanent(call.getUse(2))) {
+            failures.requireNonNull(call, source);
+            failures.requireNonNull(call, target);
+            failures.check(call, llvm.constant(llvm.i32, 12), 12);
+            return;
+        }
+        var status = method.module.arrays.copy(source, values.get(call.getUse(1)), target,
+                values.get(call.getUse(3)), values.get(call.getUse(4)));
+        failures.check(call, status, 6, 12, 3);
     }
 
     MemorySegment emit(SSAInvokeInstruction call, MemorySegment receiver) {

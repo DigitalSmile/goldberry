@@ -13,6 +13,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 import com.ibm.wala.ipa.callgraph.CGNode;
+import com.ibm.wala.ssa.SSAArrayLoadInstruction;
 import com.ibm.wala.ssa.SSABinaryOpInstruction;
 import com.ibm.wala.ssa.SSAGetInstruction;
 import com.ibm.wala.ssa.SSAInstruction;
@@ -75,6 +76,24 @@ class ExceptionHandlersTest {
         }
 
         static int[] allocate(int n) { return new int[n]; }
+
+        static int independent(int x, int y) {
+            var source = new int[x];
+            try {
+                return source.clone()[y];
+            } catch (OutOfMemoryError _) {
+                return -1;
+            }
+        }
+
+        static int dependent(int x, int y) {
+            var source = new int[x];
+            try {
+                return source.clone()[++y];
+            } catch (OutOfMemoryError _) {
+                return y;
+            }
+        }
 
         static int replace(int x, int y) {
             var a = new int[x];
@@ -165,6 +184,17 @@ class ExceptionHandlersTest {
 
     private static <T extends SSAInstruction> List<T> operations(CGNode node, Class<T> type) {
         return Arrays.stream(node.getIR().getInstructions()).filter(type::isInstance).map(type::cast).toList();
+    }
+
+    @Test
+    void usesAMissingArrayFailureEdgeOnlyWhenTheHandlerNeedsNoIncomingLocals() throws Exception {
+        var independent = entry("independent");
+        var load = operations(independent, SSAArrayLoadInstruction.class).getFirst();
+        var handlers = new ExceptionHandlers(independent);
+        assertTrue(handlers.handler(load, 5).isCatchBlock());
+        var dependent = entry("dependent");
+        var changed = operations(dependent, SSAArrayLoadInstruction.class).getFirst();
+        assertThrows(IllegalArgumentException.class, () -> new ExceptionHandlers(dependent).handler(changed, 5));
     }
 
     @Test
