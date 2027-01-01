@@ -12,8 +12,8 @@ import com.ibm.wala.classLoader.IClass;
 import com.ibm.wala.classLoader.IField;
 import com.ibm.wala.classLoader.IMethod;
 import com.ibm.wala.classLoader.ShrikeClass;
-import com.ibm.wala.types.TypeReference;
 
+import dev.goldberry.compiler.llvm.ir.JavaIntegers;
 import dev.goldberry.compiler.llvm.ir.Llvm;
 import dev.goldberry.compiler.wala.Program;
 import dev.goldberry.compiler.wala.analysis.LiveReferences;
@@ -153,10 +153,7 @@ public final class Throwables {
                         indices.put(field, references++);
                     } else {
                         indices.put(field, scalars.size());
-                        if (t == TypeReference.Int) scalars.add(llvm.i32);
-                        else if (t == TypeReference.Long) scalars.add(llvm.i64);
-                        else if (t.isReferenceType()) scalars.add(llvm.ptr);
-                        else throw new IllegalArgumentException("Unsupported throwable field " + field);
+                        scalars.add(t.isReferenceType() ? llvm.ptr : JavaIntegers.storageType(llvm, t));
                     }
                 }
             }

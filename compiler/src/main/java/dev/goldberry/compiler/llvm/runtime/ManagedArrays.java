@@ -15,13 +15,15 @@ public final class ManagedArrays {
     private final MemorySegment accepts;
     private final MemorySegment copy;
     private final MemorySegment store;
-    public final MemorySegment allocate, component, cloneArray;
+    private final MemorySegment allocate, allocateNarrow;
+    public final MemorySegment component, cloneArray;
 
     public ManagedArrays(Llvm llvm, ArrayTypes arrays, ThrowableTypes types) {
         this.llvm = llvm;
         var ptr = llvm.ptr;
         var i32 = llvm.i32;
         allocate = llvm.function("gb_rt_alloc_array", ptr, ptr, ptr, i32, i32);
+        allocateNarrow = llvm.function("gb_rt_alloc_narrow_array", ptr, ptr, ptr, i32, i32);
         component = llvm.function("gb_rt_array_type", i32, ptr);
         cloneArray = llvm.function("gb_rt_array_clone", ptr, ptr, ptr, ptr);
         copy = llvm.function("gb_rt_arraycopy", i32, ptr, i32, ptr, i32, i32, ptr);
@@ -45,6 +47,11 @@ public final class ManagedArrays {
         }
         llvm.position(rejected);
         llvm.ret(llvm.zero(i32));
+    }
+
+    public MemorySegment allocate(MemorySegment heap, MemorySegment frame, MemorySegment length, int code) {
+        // The original ABI 1 allocator rejects codes below byte (-2).
+        return llvm.call(code < -2 ? allocateNarrow : allocate, heap, frame, length, llvm.constant(llvm.i32, code));
     }
 
     public MemorySegment copy(MemorySegment source, MemorySegment from, MemorySegment target,

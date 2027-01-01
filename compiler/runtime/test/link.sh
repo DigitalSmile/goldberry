@@ -129,6 +129,11 @@ build mirrors "$@"
 cmake --build "$work/build" --target class_mirrors_test
 "$work/build/class_mirrors_test"
 
+compile dev.goldberry.compiler.runtime.NarrowValues.run "$classes" narrow
+build narrow "$@"
+cmake --build "$work/build" --target narrow_values_test
+"$work/build/narrow_values_test"
+
 compile dev.goldberry.compiler.runtime.WorkerState.run "$classes" state
 build state "$@"
 cmake --build "$work/build" --target state_test

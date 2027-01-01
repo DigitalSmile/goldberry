@@ -14,6 +14,7 @@ import com.ibm.wala.ssa.SSANewInstruction;
 import com.ibm.wala.ssa.SSAPutInstruction;
 import com.ibm.wala.types.TypeReference;
 
+import dev.goldberry.compiler.llvm.ir.JavaIntegers;
 import dev.goldberry.compiler.llvm.ir.Llvm;
 import dev.goldberry.compiler.llvm.runtime.ManagedHeap;
 import dev.goldberry.compiler.wala.Program;
@@ -114,11 +115,10 @@ public final class KernelStorage {
         }
         fields.computeIfAbsent(field, key -> {
             var type = key.getFieldTypeReference();
-            if (type != TypeReference.Int && type != TypeReference.Long && !reference(type))
+            if (type.isReferenceType() && !reference(type))
                 throw new IllegalArgumentException("Unsupported static field " + key);
             register(owner);
-            if (type == TypeReference.Int) return add(llvm.i32);
-            if (type == TypeReference.Long) return add(llvm.i64);
+            if (type.isPrimitiveType()) return add(JavaIntegers.storageType(llvm, type));
             return heap == null || !LiveReferences.managed(type) ? add(llvm.ptr) : references++;
         });
     }

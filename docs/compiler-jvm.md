@@ -6,6 +6,7 @@
 
 The classifications describe the `ba85e1e29` baseline. Later work on
 [static initialization, arrays and generated roots](verification.md#qr-and-managed-arrays)
+and [narrow primitive values](verification.md#narrow-primitive-values)
 covers a subset of those operations.
 
 ## All JVM instructions

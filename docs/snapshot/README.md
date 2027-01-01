@@ -497,6 +497,9 @@ records its original fragments and destinations.
     to `book/src/adr/` after ADR-0899. Index it under build, testing and
     release. Update the compiler and verification links and keep the
     reverse link from ADR-0895.
+87. Move [ADR-0901](adr/0901-narrow-values-use-int-operands.md)
+    to `book/src/adr/` after ADR-0900. Index it under build, testing and
+    release. Adjust the compiler and verification links.
 
 When staging a new widget, include its guide heading, catalogue row and a
 working example. Place upgrade steps in `changelog-breaking-changes.md`.

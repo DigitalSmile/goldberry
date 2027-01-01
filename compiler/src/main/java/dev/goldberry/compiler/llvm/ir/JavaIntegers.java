@@ -21,17 +21,42 @@ public final class JavaIntegers {
     }
 
     public MemorySegment type(TypeReference type) {
+        // Even a narrow Java parameter receives the caller's full int operand.
+        return narrow(type) ? llvm.i32 : storageType(llvm, type);
+    }
+
+    public static MemorySegment storageType(Llvm llvm, TypeReference type) {
+        if (type == TypeReference.Boolean) return llvm.i1;
+        if (type == TypeReference.Byte) return llvm.i8;
+        if (type == TypeReference.Char || type == TypeReference.Short) return llvm.i16;
         if (type == TypeReference.Int) return llvm.i32;
         if (type == TypeReference.Long) return llvm.i64;
         throw new IllegalArgumentException("Unsupported integer type " + type);
     }
 
+    private static boolean narrow(TypeReference type) {
+        return type == TypeReference.Boolean || type == TypeReference.Byte
+                || type == TypeReference.Short || type == TypeReference.Char;
+    }
+
+    public MemorySegment stored(TypeReference type, MemorySegment value) {
+        return narrow(type) ? llvm.cast("trunc", value, storageType(llvm, type)) : value;
+    }
+
+    public MemorySegment loaded(TypeReference type, MemorySegment value) {
+        if (!narrow(type)) return value;
+        boolean unsigned = type == TypeReference.Char || type == TypeReference.Boolean;
+        return llvm.cast(unsigned ? "zext" : "sext", value, llvm.i32);
+    }
+
+    public MemorySegment normalize(TypeReference type, MemorySegment value) {
+        return loaded(type, stored(type, value));
+    }
+
     public MemorySegment convert(TypeReference to, MemorySegment value) {
         if (to == TypeReference.Long) return llvm.cast("sext", value, llvm.i64);
         if (to == TypeReference.Int) return llvm.cast("trunc", value, llvm.i32);
-        if (to == TypeReference.Char) return llvm.cast("zext", llvm.cast("trunc", value, llvm.i16), llvm.i32);
-        if (to == TypeReference.Byte || to == TypeReference.Short)
-            return llvm.cast("sext", llvm.cast("trunc", value, to == TypeReference.Byte ? llvm.i8 : llvm.i16), llvm.i32);
+        if (narrow(to)) return normalize(to, value);
         throw new IllegalArgumentException("Unsupported conversion to " + to);
     }
 

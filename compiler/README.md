@@ -60,7 +60,7 @@ Recompile objects that imported `gb_rt_v1_*` and link them with the
 ## Supported inputs
 
 The entry takes two ints and returns an int. Helpers can pass and return
-`int`, `long`, supported arrays, throwable references and class mirrors. They can also
+integral values, booleans, supported arrays, throwable references and class mirrors. They can also
 return `void`. Supported operations include integer
 arithmetic, shifts, bit operations, narrowing conversions, comparisons,
 branches, switches and loops. Java calls must be acyclic and
@@ -68,9 +68,9 @@ resolved. Instance methods are supported on throwable subclasses.
 Volatile fields, general objects, synchronization and arbitrary library
 calls remain unsupported.
 
-All arrays have checked indexing. Both `int[]` and `byte[]` use one 32-bit word
-for the length and one per element. Byte stores narrow to eight bits
-and reads return signed values. Constant lengths outside loops use
+All arrays have checked indexing. Arrays of `int`, `byte`, `short`, `char`
+and `boolean` use one 32-bit word for the length and one per element.
+Constant lengths outside loops use
 bounded storage up to 16 KiB across all allocation sites, including
 the lengths, when the kernel is self-contained.
 Dynamic or negative lengths, allocations inside loops, larger totals
@@ -78,6 +78,25 @@ and array-returning helpers select the worker heap for the whole kernel.
 Before each potential collection, generated code publishes only the
 references needed on normal and exceptional paths.
 [Lifetime tests](../docs/verification.md#managed-reference-lifetimes)
+
+### Narrow primitive values
+
+Java helpers receive `byte`, `short`, `char` and `boolean` arguments as
+32-bit operands. Field stores, array stores and declared narrow returns
+apply the following rules. They also apply to integral field constants.
+
+| Declared type | Bits retained | Value used in expressions |
+|---|---|---|
+| `byte` | Low 8 | Signed |
+| `short` | Low 16 | Signed |
+| `char` | Low 16 | Unsigned |
+| `boolean` | Low 1 | 0 or 1 |
+
+For example, a bytecode store of 2 in a boolean array reads back as 0.
+This applies to both bounded and managed arrays. Rebuild the C runtime
+before linking managed code that allocates boolean, short or char arrays.
+[Worker example](src/test/java/dev/goldberry/compiler/runtime/NarrowValues.java) ·
+[Hardware checks](../docs/verification.md#narrow-primitive-values)
 
 ### Copying and cloning arrays
 

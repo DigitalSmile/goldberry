@@ -30,7 +30,7 @@ public final class HeapAnalysis {
     ///
     /// @param type declared array type
     public static boolean scalarArray(TypeReference type) {
-        return type == TypeReference.IntArray || type == TypeReference.ByteArray;
+        return type != null && ArrayTypes.SCALARS.contains(type);
     }
 
     /// {@return whether the call names the static `System.arraycopy` service}

@@ -80,7 +80,8 @@ if(KERNEL_OBJECT)
     target_compile_options(gb_run PRIVATE -Wall -Wextra -Werror)
 
     if(BUILD_TESTING)
-        foreach(fixture IN ITEMS keep_alive_test state_test details_test array_copies_test class_mirrors_test)
+        foreach(fixture IN ITEMS keep_alive_test state_test details_test array_copies_test class_mirrors_test
+                narrow_values_test)
             add_executable(${fixture} EXCLUDE_FROM_ALL "test/${fixture}.c" "${KERNEL_OBJECT}")
             target_link_libraries(${fixture} PRIVATE gb_runtime)
             target_compile_options(${fixture} PRIVATE -Wall -Wextra -Werror)

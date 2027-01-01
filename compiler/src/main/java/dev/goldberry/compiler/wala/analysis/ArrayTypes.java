@@ -14,6 +14,10 @@ import dev.goldberry.compiler.wala.exceptions.ThrowableTypes;
 /// Concrete array components in one program. The runtime reserves negative
 /// codes for primitives and the first three positive codes for built-in references.
 public final class ArrayTypes {
+    // Negative one-based indices match the primitive component codes in the runtime.
+    static final List<TypeReference> SCALARS = List.of(TypeReference.IntArray, TypeReference.ByteArray,
+            TypeReference.BooleanArray, TypeReference.ShortArray, TypeReference.CharArray);
+
     private final IClassHierarchy hierarchy;
     private final ThrowableTypes types;
     private final List<TypeReference> components = new ArrayList<>(List.of(
@@ -52,8 +56,8 @@ public final class ArrayTypes {
     ///
     /// @param type allocated array type
     public int component(TypeReference type) {
-        if (type == TypeReference.IntArray) return -1;
-        if (type == TypeReference.ByteArray) return -2;
+        int scalar = SCALARS.indexOf(type);
+        if (scalar >= 0) return -1 - scalar;
         var element = hierarchy.lookupClass(type.getArrayElementType());
         int code = components.indexOf(element.getReference()) + 1;
         if (code == 0) throw new IllegalArgumentException("Unknown array component " + type);
@@ -67,7 +71,7 @@ public final class ArrayTypes {
 
     /// {@return the concrete array types identified by runtime component codes}
     public List<TypeReference> concrete() {
-        var result = new ArrayList<>(List.of(TypeReference.IntArray, TypeReference.ByteArray));
+        var result = new ArrayList<>(SCALARS);
         for (var component : components) result.add(component.getArrayTypeForElementType());
         return result;
     }

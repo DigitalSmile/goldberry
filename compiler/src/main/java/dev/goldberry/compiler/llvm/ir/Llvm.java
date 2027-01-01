@@ -47,8 +47,7 @@ public final class Llvm implements AutoCloseable {
     private final MemorySegment module;
     private final MemorySegment builder;
     private MemorySegment memset;
-    private final MemorySegment i1;
-    final MemorySegment i16;
+    final MemorySegment i1, i16;
 
     /// Type handles for instructions in this context only.
     public final MemorySegment i8, i32, i64, ptr, voidType;

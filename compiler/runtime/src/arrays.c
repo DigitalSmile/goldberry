@@ -2,8 +2,8 @@
 
 #include <string.h>
 
-gb_object *gb_rt_alloc_array(gb_heap *heap, const gb_frame *roots, int32_t length, int32_t component) {
-    if (length < 0 || component < GB_ARRAY_BYTE || !component) return NULL;
+static gb_object *allocate(gb_heap *heap, const gb_frame *roots, int32_t length, int32_t component) {
+    if (length < 0) return NULL;
     size_t slots = component > 0 ? (size_t)length : 0;
     size_t words = component < 0 ? (size_t)length + 1 : 1;
     gb_object *array = gb_rt_alloc(heap, roots, slots, words * sizeof(int32_t));
@@ -12,6 +12,16 @@ gb_object *gb_rt_alloc_array(gb_heap *heap, const gb_frame *roots, int32_t lengt
     array->component = component;
     *(int32_t *)gb_rt_data(array) = length;
     return array;
+}
+
+gb_object *gb_rt_alloc_array(gb_heap *heap, const gb_frame *roots, int32_t length, int32_t component) {
+    if (component < GB_ARRAY_BYTE || !component) return NULL;
+    return allocate(heap, roots, length, component);
+}
+
+gb_object *gb_rt_alloc_narrow_array(gb_heap *heap, const gb_frame *roots, int32_t length, int32_t component) {
+    if (component < GB_ARRAY_CHAR || component > GB_ARRAY_BOOLEAN) return NULL;
+    return allocate(heap, roots, length, component);
 }
 
 int32_t gb_rt_array_type(gb_object *object) {
@@ -23,7 +33,7 @@ gb_object *gb_rt_array_clone(gb_heap *heap, const gb_frame *roots, gb_object *ar
     if (!component) return NULL;
     const gb_frame frame = {roots, &array, 1};
     int32_t length = *(int32_t *)gb_rt_data(array);
-    gb_object *clone = gb_rt_alloc_array(heap, &frame, length, component);
+    gb_object *clone = allocate(heap, &frame, length, component);
     // Copy the traced slots and scalar payload, leaving the new collector header intact.
     if (clone) memcpy(clone + 1, array + 1, array->size - sizeof(*array));
     return clone;

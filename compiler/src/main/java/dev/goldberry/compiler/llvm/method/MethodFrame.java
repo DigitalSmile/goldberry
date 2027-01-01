@@ -114,7 +114,7 @@ public final class MethodFrame {
         if (!result.returnsVoid()) {
             var value = values.get(result.getResult());
             if (!llvm.typeOf(value).equals(resultType)) throw new IllegalArgumentException("Wrong result width");
-            llvm.store(value, output);
+            llvm.store(module.integers.normalize(node.getMethod().getReturnType(), value), output);
         }
         llvm.ret(llvm.constant(llvm.i32, 0));
     }

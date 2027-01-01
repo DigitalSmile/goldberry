@@ -100,9 +100,13 @@ and keep a static table reachable across collection.
 ### Copy and clone services
 
 Rebuild the runtime when linking newly compiled managed arrays. The
-[array services](include/gb_runtime.h) use `gb_rt_alloc_array` to
-record a length and component code. The existing `gb_rt_alloc` remains
-available for raw payloads. Reference arrays have a traced slot for
+[array services](include/gb_runtime.h) use `gb_rt_alloc_array` for
+`int[]`, `byte[]` and reference arrays. Boolean, short and char arrays
+require `gb_rt_alloc_narrow_array`. An older ABI 1 provider rejects
+this import at link time. Both allocators record a length and a distinct
+component code, so even a zero-length copy between different primitive
+kinds fails. The existing `gb_rt_alloc` remains available for raw
+payloads. Reference arrays have a traced slot for
 each element. The first scalar word holds the immutable length.
 Only managed object headers and null may enter reference slots.
 
@@ -246,9 +250,10 @@ under collection pressure and on an exhausted heap.
 
 The CLI adapter calls `gb_managed_v1(heap, parent, x, y, result)` with a
 16 MiB budget and a null parent. A native caller with live references
-must pass its current frame. The generated code stores each `int[]` or
-`byte[]` length in the first 32-bit word of the scalar payload, followed
-by one word per element. Bytes are sign-extended.
+must pass its current frame. The generated code stores each primitive
+array's length in the first 32-bit word of the scalar payload, followed
+by one word per element. [Narrow values](../README.md#narrow-primitive-values)
+occupy those words after sign extension or zero extension.
 [Class mirrors](../README.md#class-mirrors), module and loader references
 have permanent addresses in the compiled module. Keep them in scalar
 storage outside the root chain. The generated code uses the existing

@@ -198,10 +198,11 @@ public record Program(CallGraph graph, CGNode entry, List<CGNode> nodes) {
     /// Reads the declaring class file without executing its initializer.
     ///
     /// @param field resolved field
-    /// @return the int or long `ConstantValue`, if present
+    /// @return the raw integral `ConstantValue` before conversion to its field width, if present
     public static OptionalLong constantValue(IField field) {
         var type = field.getFieldTypeReference();
-        if (type != TypeReference.Int && type != TypeReference.Long) return OptionalLong.empty();
+        if (!type.isPrimitiveType() || type == TypeReference.Float || type == TypeReference.Double)
+            return OptionalLong.empty();
         if (!(field.getDeclaringClass() instanceof ShrikeClass owner))
             throw new IllegalArgumentException("Missing class file for " + field);
         var model = ClassFile.of().parse(owner.getReader().getBytes());

@@ -126,7 +126,20 @@ static int32_t arrays(gb_heap *heap, void *argument) {
     CHECK(!gb_rt_alloc_array(heap, NULL, -1, GB_ARRAY_INT));
     CHECK(!gb_rt_alloc_array(heap, NULL, INT32_MAX, GB_ARRAY_BYTE));
     CHECK(!gb_rt_alloc_array(heap, NULL, 1, 0));
-    CHECK(!gb_rt_alloc_array(heap, NULL, 1, -3));
+    CHECK(!gb_rt_alloc_array(heap, NULL, 1, GB_ARRAY_BOOLEAN));
+    CHECK(!gb_rt_alloc_narrow_array(heap, NULL, 1, GB_ARRAY_BYTE));
+    CHECK(!gb_rt_alloc_narrow_array(heap, NULL, 1, GB_ARRAY_CHAR - 1));
+    CHECK(!gb_rt_alloc_narrow_array(heap, NULL, -1, GB_ARRAY_SHORT));
+    for (int32_t kind = GB_ARRAY_CHAR; kind <= GB_ARRAY_BOOLEAN; ++kind) {
+        gb_object *array = gb_rt_alloc_narrow_array(heap, NULL, 2, kind);
+        CHECK(array && gb_rt_array_type(array) == kind);
+        int32_t *data = gb_rt_data(array);
+        CHECK(data[0] == 2 && data[1] == 0 && data[2] == 0);
+        data[2] = 1;
+        gb_object *clone = gb_rt_array_clone(heap, NULL, array);
+        CHECK(clone && gb_rt_array_type(clone) == kind && ((int32_t *)gb_rt_data(clone))[2] == 1);
+        gb_rt_collect(heap, NULL);
+    }
     gb_object *ints = gb_rt_alloc_array(heap, NULL, 3, GB_ARRAY_INT);
     gb_object *bytes = gb_rt_alloc_array(heap, NULL, 0, GB_ARRAY_BYTE);
     CHECK(ints && bytes);

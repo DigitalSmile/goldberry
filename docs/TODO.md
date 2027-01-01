@@ -16,10 +16,11 @@ Track completed and open milestones in the [delivery checklist](compiler-plan.md
   Account for the counter commands and Showcase startup callbacks missing
   from the [first entry walks](verification.md#semantic-inventory) before
   estimating the two smoke tests.
-- Preserve byte, short, char and boolean values at storage and call
-  boundaries ([N08](compiler-changes.md#n-numeric-and-boolean-values)). Extend
-  [array support](verification.md#array-copy-and-clone) to other element
-  kinds and multiple dimensions. Cover non-array cloning and identity hashes.
+- Implement floating-point arithmetic, comparisons and conversions
+  ([N09–N15](compiler-changes.md#n-numeric-and-boolean-values)). Extend
+  [array support](verification.md#narrow-primitive-values) to the remaining
+  primitive kinds, general references and multiple dimensions.
+  Cover non-array cloning and identity hashes.
   Track dynamically supplied classes under
   [L12](compiler-changes.md#l-loading-linking-and-initialization).
 - [Lower Java FFM downcalls](compiler-runtime-plan.md#automatic-ffm-downcalls)
@@ -130,6 +131,10 @@ integration is on hold.
 
 ## Answered
 
+- **Narrow primitive values.** [ADR-0901](snapshot/adr/0901-narrow-values-use-int-operands.md)
+  covers field and array stores, Java argument passing and declared
+  narrow returns. [Raw bytecode and worker checks](verification.md#narrow-primitive-values)
+  passed on all six targets.
 - **Class mirrors.** [ADR-0900](snapshot/adr/0900-class-mirrors-belong-to-the-compiled-module.md)
   covers canonical identity, names, loaders and modules for the compiled
   types. [All six targets](verification.md#class-mirrors) passed the

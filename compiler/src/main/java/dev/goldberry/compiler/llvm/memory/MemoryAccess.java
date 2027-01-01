@@ -2,6 +2,7 @@ package dev.goldberry.compiler.llvm.memory;
 
 import java.lang.foreign.MemorySegment;
 
+import com.ibm.wala.analysis.typeInference.TypeInference;
 import com.ibm.wala.classLoader.IField;
 import com.ibm.wala.ssa.SSAArrayLengthInstruction;
 import com.ibm.wala.ssa.SSAArrayLoadInstruction;
@@ -14,12 +15,14 @@ import com.ibm.wala.ssa.SSANewInstruction;
 import com.ibm.wala.ssa.SSAPutInstruction;
 import com.ibm.wala.types.TypeReference;
 
+import dev.goldberry.compiler.llvm.ir.JavaIntegers;
 import dev.goldberry.compiler.llvm.ir.Llvm;
 import dev.goldberry.compiler.llvm.method.ExceptionFlow;
 import dev.goldberry.compiler.llvm.method.MethodFrame;
 import dev.goldberry.compiler.llvm.module.KernelStorage;
 import dev.goldberry.compiler.llvm.runtime.ManagedHeap;
 import dev.goldberry.compiler.wala.Program;
+import dev.goldberry.compiler.wala.analysis.HeapAnalysis;
 import dev.goldberry.compiler.wala.analysis.LiveReferences;
 
 /// Resolves field storage and emits object allocation and checked array operations.
@@ -32,6 +35,7 @@ public final class MemoryAccess {
     private final Llvm llvm;
     private final KernelStorage storage;
     private final ManagedHeap managed;
+    private TypeInference types;
 
     public MemoryAccess(MethodFrame method, ExceptionFlow failures, ClassInitialization classes) {
         this.method = method;
@@ -60,22 +64,30 @@ public final class MemoryAccess {
             failures.check(store, status, 6, 3, 12);
             return;
         }
-        if (store.getElementType() == TypeReference.Byte)
-            value = method.module.integers.convert(TypeReference.Byte, value);
-        llvm.store(value, element(store));
+        var type = store.getElementType();
+        // WALA represents both boolean and byte stores as bastore.
+        if (type == TypeReference.Byte) {
+            if (types == null) types = TypeInference.make(method.node.getIR(), false);
+            if (types.getType(store.getArrayRef()).getTypeReference() == TypeReference.BooleanArray)
+                type = TypeReference.Boolean;
+        }
+        llvm.store(method.module.integers.normalize(type, value), element(store));
     }
 
     public MemorySegment load(SSAGetInstruction get) {
         var field = method.module.program.field(get);
         var primitive = Program.primitiveMirror(get, field);
         if (primitive != null) return method.module.mirrors.primitive(primitive);
-        return llvm.load(method.module.type(get.getDeclaredFieldType()), fieldAddress(get, field));
+        var type = get.getDeclaredFieldType();
+        var layout = type.isReferenceType() ? method.module.type(type) : JavaIntegers.storageType(llvm, type);
+        return method.module.integers.loaded(type, llvm.load(layout, fieldAddress(get, field)));
     }
 
     public void store(SSAPutInstruction put) {
         if (managed != null && LiveReferences.managed(put.getDeclaredFieldType()) && method.permanent(put.getVal()))
             throw new IllegalArgumentException("Cannot store text or metadata in traced fields");
-        llvm.store(method.values.get(put.getVal()), fieldAddress(put, method.module.program.field(put)));
+        var value = method.module.integers.stored(put.getDeclaredFieldType(), method.values.get(put.getVal()));
+        llvm.store(value, fieldAddress(put, method.module.program.field(put)));
     }
 
     private MemorySegment fieldAddress(SSAFieldAccessInstruction access, IField field) {
@@ -100,8 +112,7 @@ public final class MemoryAccess {
             var length = method.values.get(allocation.getUse(0));
             llvm.require(method.function, llvm.compare("sge", length, llvm.zero(llvm.i32)),
                     () -> failures.fail(allocation, 4));
-            object = llvm.call(method.module.arrays.allocate, method.heap, method.frame, length,
-                    llvm.constant(llvm.i32, storage.arrayTypes.component(type)));
+            object = method.module.arrays.allocate(method.heap, method.frame, length, storage.arrayTypes.component(type));
         } else {
             int kind = storage.types.status(type);
             classes.onUse(storage.types.type(kind), allocation);
@@ -119,8 +130,7 @@ public final class MemoryAccess {
     }
 
     private MemorySegment element(SSAArrayReferenceInstruction access) {
-        if (access.typeIsPrimitive() && access.getElementType() != TypeReference.Int
-                && access.getElementType() != TypeReference.Byte)
+        if (access.typeIsPrimitive() && !HeapAnalysis.scalarArray(access.getElementType().getArrayTypeForElementType()))
             throw new IllegalArgumentException("Unsupported array element " + access.getElementType());
         var data = data(access, access.getArrayRef());
         var index = method.values.get(access.getIndex());

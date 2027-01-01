@@ -41,8 +41,8 @@ acceptance checks](compiler-changes.md).
   with checked reference copies and overlap handling (A13, array part of H02).
 - [x] Provide [class mirrors for runtime type queries](verification.md#class-mirrors)
   for the application and `java.base` (Y01).
-- [ ] **Next** · Implement narrow primitive storage and call boundaries (N08).
-- [ ] Add Java floating-point arithmetic, comparisons and conversions (N09–N15).
+- [x] Implement [narrow primitive storage and call boundaries](verification.md#narrow-primitive-values) (N08).
+- [ ] **Next** · Add Java floating-point arithmetic, comparisons and conversions (N09–N15).
 - [ ] [Lower Java FFM downcalls automatically](compiler-runtime-plan.md#automatic-ffm-downcalls)
   from reachable bindings to linked symbols in Goldberry and other libraries
   or to typed, cached function pointers (M10–M11, P05–P06).
@@ -182,7 +182,7 @@ directly through the existing LLVM binding.
 |---|---|---|
 | Integer operands and conversion types | Preserve wrapping, shift distance, narrowing and division failure. | Emit LLVM arithmetic and a status edge. No heap import. |
 | A resolved static access | Identify the declaring type, first active use and storage lifetime. | Call the initializer on the required edge. Use isolated storage when proven safe, otherwise require managed class state. |
-| Allocation, array length, loads and stores | Establish element type, checked size, lifetime, null and bounds behavior. | Use bounded local storage when proven safe. Otherwise call `gb_rt_alloc_array` with live roots and the component code. [Copies and clones](../compiler/runtime/README.md#copy-and-clone-services) preserve the actual array kind. |
+| Allocation, array length, loads and stores | Establish element type, checked size, lifetime, null and bounds behavior. | Use bounded local storage when proven safe. Otherwise pass live roots and the component code to the [array allocator](../compiler/runtime/README.md#copy-and-clone-services). Copies and clones preserve the actual array kind. |
 | A call site and its possible targets | Establish dispatch, access, failure and whether the call may collect or block. | Use a direct helper when unambiguous. Preserve a dynamic receiver check otherwise. Publish live references before an allocating call. Reject unknown targets. |
 | A throw or exceptional edge | Resolve catch order and the values visible at the throwing instruction. | Keep the pending throwable rooted. Branch to the matching handler or propagate failure without writing a result. |
 | A native or foreign operation | Establish the exact signature, ownership and effects in the target ABI. | Use a tested service binding. Reject missing symbols or an incompatible ABI before execution. |
@@ -246,8 +246,8 @@ rethrowing a failure from a previous worker.
 4. **Library calls and numeric types.** [Static JDK calls](verification.md#static-jdk-calls)
    cover `Example.library`, `Integer.rotateLeft` and its declaring class
    initializer. Extend the same graph to additional library bodies as
-   their dependencies become available. Add primitive widths and floating
-   point as callers require them, testing shift distances, signed zero,
+   their dependencies become available. [Narrow integers and booleans](verification.md#narrow-primitive-values)
+   retain int computation width. Add floating point, testing signed zero,
    NaN and conversion limits.
 5. **Objects and dispatch.** Start with bounded, non-escaping instances.
    Use WALA declarations for inherited layouts and

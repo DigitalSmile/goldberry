@@ -70,6 +70,9 @@ void *gb_rt_data(gb_object *object);
 enum gb_array_component {
     GB_ARRAY_INT = -1,
     GB_ARRAY_BYTE = -2,
+    GB_ARRAY_BOOLEAN = -3,
+    GB_ARRAY_SHORT = -4,
+    GB_ARRAY_CHAR = -5,
     GB_ARRAY_THROWABLE = 1,
     GB_ARRAY_STACK_ELEMENT = 2,
     GB_ARRAY_OBJECT = 3
@@ -81,6 +84,8 @@ typedef int32_t (*gb_accepts)(int32_t component, int32_t throwable_kind);
 // The first scalar word is the immutable length. Each element occupies one signed
 // int32_t word or one traced slot. Allocation and shallow clone may collect.
 gb_object *gb_rt_alloc_array(gb_heap *heap, const gb_frame *roots, int32_t length, int32_t component);
+// Boolean, short and char require this symbol so older providers fail at link time.
+gb_object *gb_rt_alloc_narrow_array(gb_heap *heap, const gb_frame *roots, int32_t length, int32_t component);
 int32_t gb_rt_array_type(gb_object *object);
 gb_object *gb_rt_array_clone(gb_heap *heap, const gb_frame *roots, gb_object *array);
 
