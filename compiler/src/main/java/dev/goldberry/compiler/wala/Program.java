@@ -24,13 +24,16 @@ import com.ibm.wala.ssa.SSAInvokeInstruction;
 import com.ibm.wala.types.TypeReference;
 import com.ibm.wala.util.graph.traverse.DFS;
 
+import dev.goldberry.compiler.wala.foreign.ForeignBindings;
+
 /// The selected kernel and the Java methods needed to execute it.
 /// Keep the underlying class files or JAR open through object emission.
 ///
 /// @param graph resolved calls, including native leaves
 /// @param entry the resolved method selected by the caller
 /// @param nodes reachable Java bodies, including required class initializers and their helpers
-public record Program(CallGraph graph, CGNode entry, List<CGNode> nodes) {
+/// @param foreign bindings proved from reachable Java calls
+public record Program(CallGraph graph, CGNode entry, List<CGNode> nodes, ForeignBindings foreign) {
     /// {@return whether the application supplies this class}
     ///
     /// @param type resolved class
@@ -175,6 +178,8 @@ public record Program(CallGraph graph, CGNode entry, List<CGNode> nodes) {
                 var owner = node.getMethod().getDeclaringClass();
                 if (owner != type && cyclic(owner, checked, active)) return true;
                 for (var op : node.getIR().getInstructions()) {
+                    var binding = foreign.site(node, op);
+                    if (binding != null && binding.initialize() == null) continue;
                     if (op instanceof SSAFieldAccessInstruction access && access.isStatic()) {
                         var field = field(access);
                         if (primitiveMirror(access, field) != null) continue;

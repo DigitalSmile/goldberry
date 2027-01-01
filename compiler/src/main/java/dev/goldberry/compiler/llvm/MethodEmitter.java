@@ -72,6 +72,13 @@ final class MethodEmitter {
         for (var op : block) {
             try {
                 if (op.iIndex() >= 0) method.line(flow.bytecodeOffset(op.iIndex()));
+                var binding = method.module.program.foreign().site(method.node, op);
+                if (binding != null) {
+                    method.publish(op);
+                    if (binding.initialize() != null) classes.onUse(binding.initialize(), op);
+                    method.module.foreign.emit(method, failures, op, binding);
+                    continue;
+                }
                 switch (op) {
                     case SSAPhiInstruction _, SSAGotoInstruction _ -> {}
                     case SSAGetCaughtExceptionInstruction caught -> failures.caught(caught);

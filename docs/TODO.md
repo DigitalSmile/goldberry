@@ -24,9 +24,11 @@ Track completed and open milestones in the [delivery checklist](compiler-plan.md
   Cover non-array cloning and identity hashes.
   Track dynamically supplied classes under
   [L12](compiler-changes.md#l-loading-linking-and-initialization).
-- [Lower Java FFM downcalls](compiler-runtime-plan.md#automatic-ffm-downcalls)
-  to linked symbols or cached typed pointers. Reproduce the
-  [Goldberry and libpng probe](verification.md#direct-ffm-probe) from Java bytecode.
+- Extend [scalar FFM downcalls](verification.md#automatic-ffm-downcalls)
+  to data segments with bounds, alignment, mutability, byte order,
+  lifetime and thread checks. Add shared arenas and linker options.
+- Generalize [objects and dispatch](compiler-plan.md#expansion-after-the-qr-kernel)
+  beyond throwable classes.
 - Qualify [adapters and callbacks](compiler-runtime-plan.md#native-calls),
   aggregates and platform calling conventions.
   [Linux x64 comparison](verification.md#native-call-options)
@@ -132,6 +134,10 @@ integration is on hold.
 
 ## Answered
 
+- **Automatic FFM downcalls.** [ADR-0903](snapshot/adr/0903-foreign-calls-keep-their-java-signature-and-library-lifetime.md)
+  covers fixed scalar calls, linking and per-arena symbol caching.
+  [Hardware checks](verification.md#automatic-ffm-downcalls) used real
+  Goldberry and libpng libraries on the published targets and fixtures on musl.
 - **Floating-point values.** [ADR-0902](snapshot/adr/0902-java-controls-the-floating-point-environment.md)
   covers precision, rounding, NaN payloads and math imports.
   [Direct and managed runs](verification.md#floating-point-values)

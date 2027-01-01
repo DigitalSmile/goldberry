@@ -20,6 +20,83 @@ notes. Keep reusable procedures here.
 
 ### WALA compiler
 
+#### Automatic FFM downcalls
+
+2027-01-01, Linux x64, Temurin 25.0.5.1+2, WALA 1.9.0, LLVM 21.1
+and Zig 0.15.2. [Delivery checklist](compiler-plan.md#compiler-and-libraries) ·
+[Supported calls](../compiler/README.md#foreign-downcalls) ·
+[ADR-0903](snapshot/adr/0903-foreign-calls-keep-their-java-signature-and-library-lifetime.md)
+
+Used the [compiler environment](../compiler/README.md#compile-a-kernel),
+a private Gradle cache and [local source archives](../compiler/runtime/README.md#build-and-run).
+
+```bash
+opts=(--offline --max-workers=2 -Pgoldberry.skipNative=true)
+./gradlew "${opts[@]}" --continue :compiler:test --rerun :compiler:build :compiler:javadoc :core:classes
+env -u LLVM_LIBRARY ./gradlew "${opts[@]}" :compiler:test --rerun
+bash compiler/runtime/test/link.sh \
+    -DRPMALLOC_URL="$archives/rpmalloc-tag.tar.gz" \
+    -DLIBUV_URL="$archives/libuv-tag.tar.gz"
+./gradlew "${opts[@]}" :checkMarkdown :checkLicenses
+git diff --check
+```
+
+All 76 tests passed with LLVM. Without LLVM, 50 passed and 26 emission
+tests skipped. Build, Javadoc, native linking, Markdown, licence and
+whitespace checks passed. Lottie
+scaling and QR multiplication each matched 65,536 HotSpot results.
+Linux x64 class-file and JAR objects matched their directory builds
+byte for byte. The [compiler tests](../compiler/src/test/java/dev/goldberry/compiler/wala/ForeignCallsTest.java)
+checked the generated holder index and descriptor coverage, optional
+fallback, live roots and a C function with int, long, float and double
+parameters. Thirteen invalid cases failed before output creation,
+including incompatible carriers, incomplete layouts, unsupported options,
+unknown symbol names, hidden side effects, expired arenas and segment
+reads. Segment access is rejected as unsupported. These cases do not
+establish general bounds and alignment checks.
+
+**Hardware.** Compiled [ForeignCalls](../compiler/src/test/java/dev/goldberry/compiler/runtime/ForeignCalls.java)
+with the original `ShimCalls` and `Downcalls` classes. Emitted `run(II)I`
+with the default link path and with `--runtime-lookup`, then
+`confined(II)I` with `--runtime-lookup`. The [link suite](../compiler/runtime/test/link.sh)
+reproduces the three paths using local C fixtures. For the
+[six target builds](#native-runtime-kernel), linked a C17 caller against
+the target libraries for direct calls. Linked the [runtime driver](../compiler/runtime/test/foreign_calls_test.c)
+to the other objects using the runtime's CMake link settings. Ran locally
+and over SSH without emulation.
+
+The C and JDK 25 FFM oracles and all three generated forms agreed.
+The columns give the ABI version, layout count and libpng version number.
+
+| Hardware | Target | Libraries | ABI | Layouts | PNG |
+|---|---|---|---:|---:|---:|
+| Local Linux x64 | GNU | Goldberry and libpng | 30 | 968 | 10657 |
+| Linux ARM64 over SSH | GNU | Goldberry and libpng | 30 | 968 | 10643 |
+| macOS ARM64 over SSH | Apple | Goldberry and libpng | 30 | 968 | 10658 |
+| Windows x64 over SSH | MinGW | Goldberry and libpng | 30 | 968 | 10639 |
+| Local Linux x64 | musl | Test libraries | 71 | 3 | 50123 |
+| Linux ARM64 over SSH | musl | Test libraries | 71 | 3 | 50123 |
+
+The two dynamic musl executables used libc-independent shared fixtures.
+The matching GNU-hosted JDK on each CPU opened the same files. Production
+musl libraries remain unverified.
+
+`nm -u`, `objdump` and `otool` showed five imports and three direct call
+destinations. The two extra imports come from the other holders constructed
+by `ShimCalls.bind`. Omitting libpng failed every direct link on
+`png_access_version_number`. Runtime objects used indirect calls on x64
+and ARM64 and imported no target libraries or JDK services.
+
+Each runtime form ran six calls across two workers in each of two
+applications. Global mode resolved five symbols per application. Confined
+mode closed the arena after each call and resolved 30 per application.
+Substituting the wrong library returned status 12 on all targets, kept
+the result unchanged and left no confined scope open.
+[Loader tests](../compiler/runtime/test/libraries_test.c) covered missing
+libraries, cached misses, thread ownership, stale tokens and reload.
+Address, leak and undefined-behavior sanitizer checks passed on Linux x64.
+On musl, closing invalidates addresses but the loader retains the native globals.
+
 #### Floating-point values
 
 2027-01-01, Linux x64, Temurin 25.0.5.1+2, WALA 1.9.0, LLVM 21.1
@@ -86,8 +163,8 @@ Windows run returned NaN for `StrictMath.fma(d, d, -1.0)` with
 with the ordinary link command. Linux x64 used `fma` and `fmaf`. ARM64
 used fused instructions. All six objects referenced `fmod` and `fmodf`.
 Imports checked with `nm -u`, `readelf -d`, `otool -L` and `objdump -p`
-contained no JDK libraries. Floating arrays and [automatic FFM
-downcalls](compiler-runtime-plan.md#automatic-ffm-downcalls) remain open.
+contained no JDK libraries. Floating arrays remain open.
+[Scalar downcalls](#automatic-ffm-downcalls) followed.
 
 #### Compiler memory management
 
@@ -314,8 +391,8 @@ Linked a C17 driver with `cc -std=c17 check.c probe.o -L"$lib" -Wl,-rpath,"$lib"
 
 `nm -u probe.o` listed those three symbols. `readelf -d direct` showed
 only libgoldberry, libpng and libc as direct dependencies. This probe
-supplied symbols and signatures by hand. [Automatic FFM downcalls](compiler-runtime-plan.md#automatic-ffm-downcalls)
-from Java bytecode, library lifetime checks and other targets remain open.
+supplied symbols and signatures by hand. [Automatic FFM downcalls](#automatic-ffm-downcalls)
+now cover Java bytecode, library lifetimes and the six hardware targets.
 
 #### Array copy and clone
 

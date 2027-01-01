@@ -11,6 +11,7 @@ import com.ibm.wala.types.ClassLoaderReference;
 import com.ibm.wala.types.TypeReference;
 
 import dev.goldberry.compiler.wala.Program;
+import dev.goldberry.compiler.wala.foreign.ForeignBindings;
 
 /// Concrete throwable types reachable in one compiled program. Values 2 through 12
 /// identify built-in failures. The public entry folds all other failures into status 12.
@@ -30,6 +31,10 @@ public final class ThrowableTypes {
     /// @param program selected application and analysis roots
     public ThrowableTypes(Program program) {
         this(program.graph().getClassHierarchy());
+        if (!program.foreign().isEmpty()) {
+            types.add(hierarchy.lookupClass(ForeignBindings.MISSING_SYMBOL));
+            types.add(hierarchy.lookupClass(ForeignBindings.LINK_ERROR));
+        }
         for (var node : program.nodes()) {
             var ir = node.getIR();
             if (ir == null) continue;

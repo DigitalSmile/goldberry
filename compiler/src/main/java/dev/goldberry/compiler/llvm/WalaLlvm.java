@@ -23,8 +23,20 @@ public final class WalaLlvm {
     /// @param output new directory for `kernel.o`
     /// @throws IOException if the output cannot be written
     public static void emit(Program program, Path library, String target, Path output) throws IOException {
+        emit(program, library, target, output, false);
+    }
+
+    /// Emits linked calls by default. Runtime lookup binds symbols on the worker within their arena.
+    ///
+    /// @param program selected application and reachable bindings
+    /// @param library LLVM 21 shared library
+    /// @param target destination architecture and platform
+    /// @param output new directory for `kernel.o`
+    /// @param runtimeLookup resolve foreign symbols with the runtime loader
+    /// @throws IOException if the output cannot be written
+    public static void emit(Program program, Path library, String target, Path output, boolean runtimeLookup) throws IOException {
         try (var llvm = new Llvm(library, target)) {
-            var module = new KernelModule(llvm, program);
+            var module = new KernelModule(llvm, program, runtimeLookup);
             for (var node : program.nodes()) new MethodEmitter(module, node, module.function(node)).emit();
             module.mirrors.emitQueries();
             export(module);

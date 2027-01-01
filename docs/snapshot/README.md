@@ -504,6 +504,10 @@ records its original fragments and destinations.
     to `book/src/adr/` after ADR-0901. Index it under build, testing and
     release. Adjust the compiler and verification links and keep the
     reverse link from ADR-0900.
+89. Move [ADR-0903](adr/0903-foreign-calls-keep-their-java-signature-and-library-lifetime.md)
+    to `book/src/adr/` after ADR-0902. Index it under build, testing and
+    release. Update the compiler and verification links and preserve the
+    reverse link from ADR-0895.
 
 When staging a new widget, include its guide heading, catalogue row and a
 working example. Place upgrade steps in `changelog-breaking-changes.md`.

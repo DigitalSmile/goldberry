@@ -14,7 +14,7 @@ esac
 
 compile() {
     ./gradlew --offline -Pgoldberry.skipNative=true :compiler:testClasses :compiler:walaOnlyCompile \
-        --args="$target $1(II)I '$2' '$work/$3'"
+        --args="$target $1(II)I '$2' '$work/$3'${4:+ $4}"
 }
 
 build() {
@@ -155,3 +155,35 @@ grep -F 'ThrowableDetails$Failure: invalid record' "$work/stderr"
 grep -E 'ThrowableDetails\.fail\(ThrowableDetails.java:[1-9][0-9]*\)' "$work/stderr"
 grep -F 'Suppressed: java.lang.IllegalStateException: cleanup failed' "$work/stderr"
 grep -F 'Caused by: java.lang.IllegalArgumentException: invalid input' "$work/stderr"
+
+foreign=dev.goldberry.compiler.runtime.ForeignCalls
+compile "$foreign.run" "$classes" linked
+driver=(cc -std=c17 -Wall -Wextra -Werror compiler/runtime/test/foreign_link_test.c
+        "$work/linked/kernel.o" -o "$work/linked/driver")
+if "${driver[@]}" >"$work/unresolved.log" 2>&1; then
+    echo "Linked foreign calls without their required libraries" >&2
+    exit 1
+fi
+# Binding also requires both ShimCalls exports that the fixture never invokes.
+for symbol in goldberry_abi_version goldberry_layout_count goldberry_layout_table \
+        goldberry_prefer_gtk_backend png_access_version_number; do
+    grep -F "$symbol" "$work/unresolved.log"
+done
+
+shared=-shared
+if [[ $target == *-macos ]]; then shared=-dynamiclib; fi
+for library in goldberry png; do
+    cc -std=c17 -fPIC "$shared" "compiler/runtime/test/${library}_fixture.c" -o "$work/$library.so"
+done
+libraries=("$work/goldberry.so" "$work/png.so")
+"${driver[@]}" "${libraries[@]}"
+"$work/linked/driver"
+
+for method in run confined; do
+    compile "$foreign.$method" "$classes" "$method" --runtime-lookup
+    build "$method" "$@"
+    cmake --build "$work/build" --target foreign_calls_test
+    args=("${libraries[@]}" 71 3 50123)
+    if [[ $method == confined ]]; then args+=(confined); fi
+    "$work/build/foreign_calls_test" "${args[@]}"
+done

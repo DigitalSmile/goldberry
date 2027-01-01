@@ -1,14 +1,10 @@
 #include "heap.h"
 
 #include <assert.h>
-#include <stdatomic.h>
 #include <rpmalloc.h>
 #include <uv.h>
 
-struct gb_application {
-    gb_heap heap;
-    atomic_flag busy;
-};
+_Thread_local gb_heap *gb_current_heap;
 
 static void report(gb_heap *heap, const gb_frame *roots, int32_t kind, const char *name, const gb_trace *trace) {
     heap->last = kind ? gb_rt_throwable(heap, roots, kind, name, trace, 0, 0) : NULL;
@@ -26,7 +22,10 @@ typedef struct {
 static void worker(void *data) {
     launch *job = data;
     rpmalloc_thread_initialize();
+    gb_current_heap = job->heap;
     job->status = job->entry(job->heap, job->argument);
+    gb_current_heap = NULL;
+    gb_close_scopes(job->heap);
     gb_rt_collect(job->heap, NULL);
     rpmalloc_thread_finalize();
     uv_sem_post(&job->finished);
@@ -41,6 +40,7 @@ static int32_t start(gb_application *application, void *data) {
         uv_thread_t thread;
         status = uv_thread_create(&thread, worker, job);
         if (status == 0) {
+            application->started = true;
             // Even if join fails, the worker must have released the stack-owned job.
             uv_sem_wait(&job->finished);
             status = uv_thread_join(&thread);
@@ -84,6 +84,7 @@ int32_t gb_rt_application(gb_main main, void *argument, size_t heap_bytes) {
         application.heap.messages = NULL;
         gb_rt_collect(&application.heap, NULL);
         assert(!application.heap.objects && !application.heap.used);
+        gb_close_libraries(&application.heap);
         rpmalloc_finalize();
     }
     atomic_flag_clear(&active);

@@ -3,6 +3,7 @@
 
 #include "gb_throwable.h"
 
+#include <stdatomic.h>
 #include <stdbool.h>
 
 enum { GB_PLAIN, GB_THROWABLE, GB_LEGACY_EXCEPTION, GB_STACK_ELEMENT, GB_ARRAY };
@@ -35,8 +36,22 @@ struct gb_heap {
     gb_object emergency;
     size_t used;
     size_t limit;
+    struct gb_library *libraries;
+    struct gb_scope *scopes;
+    size_t lookups;
+    char lookup_error[512];
 };
 
 _Static_assert(offsetof(gb_heap, abi) == 0 && offsetof(gb_heap, report) == 8, "scalar reporter ABI");
+
+struct gb_application {
+    gb_heap heap;
+    atomic_flag busy;
+    bool started;
+};
+
+extern _Thread_local gb_heap *gb_current_heap;
+void gb_close_scopes(gb_heap *heap);
+void gb_close_libraries(gb_heap *heap);
 
 #endif

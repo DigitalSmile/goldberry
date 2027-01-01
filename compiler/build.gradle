@@ -9,8 +9,11 @@ def javaVersion = libs.versions.java.get() as int
 java.toolchain.languageVersion = JavaLanguageVersion.of(javaVersion)
 
 // Exercise the production bytecode without taking a dependency on the desktop toolkit.
+def nativeBindings = project(':native:libgoldberry')
 tasks.named('compileTestJava') {
     source rootProject.file('core/src/main/java/dev/goldberry/image/qr/encoding/GaloisField.java')
+    source nativeBindings.file('src/main/java/dev/goldberry/natives/Downcalls.java')
+    source nativeBindings.file('src/main/java/dev/goldberry/natives/calls/ShimCalls.java')
 }
 
 tasks.withType(JavaCompile).configureEach {
@@ -26,6 +29,10 @@ dependencies {
     testImplementation platform(libs.junit.bom)
     testImplementation libs.junit.jupiter
     testRuntimeOnly libs.junit.platform.launcher
+    testRuntimeOnly files(nativeBindings.layout.buildDirectory.dir('generated/foreign-holders'))
+            .builtBy(':native:libgoldberry:indexForeignHolders')
+    testRuntimeOnly files(nativeBindings.layout.buildDirectory.dir('generated/foreign-metadata'))
+            .builtBy(':native:libgoldberry:foreignMetadata')
 }
 
 tasks.register('walaOnlyCompile', JavaExec) {

@@ -44,12 +44,14 @@ acceptance checks](compiler-changes.md).
 - [x] Implement [narrow primitive storage and call boundaries](verification.md#narrow-primitive-values) (N08).
 - [x] Add [floating-point arithmetic, comparisons and conversions](verification.md#floating-point-values)
   including raw bit transport, fused operations and rounding control (N09–N15).
-- [ ] **Next** · [Lower Java FFM downcalls automatically](compiler-runtime-plan.md#automatic-ffm-downcalls)
-  from reachable bindings to linked symbols in Goldberry and other libraries
-  or to typed, cached function pointers (M10–M11, P05–P06).
-  Start with the [direct FFM probe](verification.md#direct-ffm-probe).
-- [ ] Generalize layouts, constructors, casts and virtual and interface calls
+- [x] Lower [fixed scalar FFM downcalls](verification.md#automatic-ffm-downcalls)
+  from Java bytecode to linked symbols or typed pointers cached per
+  library lifetime. [Scope and remaining work](compiler-runtime-plan.md#automatic-ffm-downcalls)
+  (M10–M11, P05–P06).
+- [ ] **Next** · Generalize layouts, constructors, casts and virtual and interface calls
   beyond throwable classes (A01–A07, D03–D05).
+- [ ] Extend FFM to data segments, memory access checks, non-scalar
+  carriers and additional arena and linker options (M10–M11, P05–P06).
 - [ ] Support general reference arrays, checked stores and multidimensional allocation (A08–A12).
 - [ ] Implement identity hashes and fieldwise cloning for non-array objects (H02).
 - [ ] Compile QR `Level` and verify each `values()` result is independent.
@@ -154,12 +156,13 @@ live under `dev.goldberry.compiler`.
 | [`wala.input`](../compiler/src/main/java/dev/goldberry/compiler/wala/input/ProtectedFields.java) | Preserve exceptional control flow for protected static accesses and distinct NaN payloads in WALA's analysis copy. |
 | [`wala.analysis`](../compiler/src/main/java/dev/goldberry/compiler/wala/analysis/HeapAnalysis.java) | Select storage for the graph and identify [live roots](../compiler/src/main/java/dev/goldberry/compiler/wala/analysis/LiveReferences.java) at each collection point. |
 | [`wala.exceptions`](../compiler/src/main/java/dev/goldberry/compiler/wala/exceptions/ExceptionHandlers.java) | Identify concrete throwable classes and select the matching Java handler and predecessor. |
+| [`wala.foreign`](../compiler/src/main/java/dev/goldberry/compiler/wala/foreign/BindingAnalysis.java) | Trace symbols, libraries, lifetimes and constant descriptors through reachable FFM bindings. |
 | [`llvm.ir`](../compiler/src/main/java/dev/goldberry/compiler/llvm/ir/Llvm.java) | Own LLVM 21 bindings, [numeric operations](../compiler/src/main/java/dev/goldberry/compiler/llvm/ir/JavaNumbers.java), verification and optimization. |
 | [`llvm.runtime`](../compiler/src/main/java/dev/goldberry/compiler/llvm/runtime/ManagedHeap.java) | Emit heap, root frame and [throwable services](../compiler/src/main/java/dev/goldberry/compiler/llvm/runtime/Throwables.java) against the [C17 ABI](../compiler/runtime/include/gb_runtime.h). |
 | [`llvm.module`](../compiler/src/main/java/dev/goldberry/compiler/llvm/module/KernelModule.java) | Declare helpers, emit [class mirrors](../compiler/src/main/java/dev/goldberry/compiler/llvm/module/ClassMirrors.java) and lay out [class state and bounded storage](../compiler/src/main/java/dev/goldberry/compiler/llvm/module/KernelStorage.java) once per module. |
 | [`llvm.method`](../compiler/src/main/java/dev/goldberry/compiler/llvm/method/MethodFrame.java) | Bind [SSA values](../compiler/src/main/java/dev/goldberry/compiler/llvm/method/SsaValues.java), manage the activation and connect [normal](../compiler/src/main/java/dev/goldberry/compiler/llvm/method/ControlFlow.java) and [exceptional](../compiler/src/main/java/dev/goldberry/compiler/llvm/method/ExceptionFlow.java) edges. |
 | [`llvm.memory`](../compiler/src/main/java/dev/goldberry/compiler/llvm/memory/MemoryAccess.java) | Guard [first use](../compiler/src/main/java/dev/goldberry/compiler/llvm/memory/ClassInitialization.java), allocate objects and emit checked field and array accesses. |
-| [`llvm.calls`](../compiler/src/main/java/dev/goldberry/compiler/llvm/calls/Calls.java) | Dispatch application calls, throwable overrides and supported [library calls](../compiler/src/main/java/dev/goldberry/compiler/llvm/calls/LibraryCalls.java). |
+| [`llvm.calls`](../compiler/src/main/java/dev/goldberry/compiler/llvm/calls/Calls.java) | Dispatch application calls, throwable overrides, [library calls](../compiler/src/main/java/dev/goldberry/compiler/llvm/calls/LibraryCalls.java) and [FFM downcalls](../compiler/src/main/java/dev/goldberry/compiler/llvm/calls/ForeignCalls.java). |
 
 **Review rule.** Every new lowering must explain the Java behavior it
 preserves and work for unrelated classes with that behavior. Reject patches

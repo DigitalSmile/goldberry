@@ -43,12 +43,12 @@ public final class KernelStorage {
 
     private record Site(CGNode method, int value) {}
 
-    KernelStorage(Llvm llvm, Program program) {
+    KernelStorage(Llvm llvm, Program program, boolean runtimeLookup) {
         this.llvm = llvm;
         this.program = program;
         types = new ThrowableTypes(program);
         arrayTypes = new ArrayTypes(program, types);
-        heap = HeapAnalysis.requiresHeap(program) ? new ManagedHeap(llvm) : null;
+        heap = runtimeLookup || HeapAnalysis.requiresHeap(program) ? new ManagedHeap(llvm) : null;
         for (var node : program.nodes()) {
             var method = node.getMethod();
             if ((!method.isStatic() && !types.isThrowable(method.getDeclaringClass().getReference()))
@@ -57,6 +57,7 @@ public final class KernelStorage {
             if (method.isStatic() || method.isInit()) register(method.getDeclaringClass());
             for (var op : node.getIR().getInstructions()) {
                 try {
+                    if (program.foreign().site(node, op) != null) continue;
                     switch (op) {
                         case SSAFieldAccessInstruction access -> field(node, access);
                         case SSANewInstruction allocation -> {

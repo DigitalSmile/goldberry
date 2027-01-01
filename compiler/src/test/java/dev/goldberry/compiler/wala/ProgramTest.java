@@ -226,10 +226,10 @@ class ProgramTest {
     }
 
     @Test
-    void acceptsOnlyTheFourCompilerInputs() {
+    void rejectsUnknownLookupOptions() {
         var error = assertThrows(IllegalArgumentException.class,
                 () -> WalaMain.main(new String[]{"target", "entry", "input", "output", "--other"}));
-        assertEquals("Expected TARGET OWNER.METHOD(II)I INPUT NEW_DIRECTORY", error.getMessage());
+        assertEquals("Expected TARGET OWNER.METHOD(II)I INPUT NEW_DIRECTORY [--runtime-lookup]", error.getMessage());
     }
 
     @Test

@@ -57,6 +57,37 @@ Rebuild the C runtime and hosts, regenerate managed objects and relink.
 No compatibility aliases are provided for the old service names.
 [Compatibility checks](../../docs/verification.md#runtime-abi-guard)
 
+## Foreign libraries
+
+An object compiled with [runtime lookup](../README.md#foreign-downcalls)
+uses the additional ABI 1 services in [gb_foreign.h](include/gb_foreign.h).
+Rebuild the runtime before linking these objects. The loader uses libuv.
+On musl, link a dynamic executable with a matching dynamic loader.
+
+Register trusted file paths in the application callback, before calling
+`gb_rt_call`. For the [test entry](../src/test/java/dev/goldberry/compiler/runtime/ForeignCalls.java),
+the two names are `goldberry` and `png`. Check each registration result.
+
+```c
+int32_t status = gb_rt_library(application, "goldberry", goldberry_path);
+if (status != GB_SUCCESS) return status;
+status = gb_rt_library(application, "png", png_path);
+if (status != GB_SUCCESS) return status;
+```
+
+The application copies both strings. Unmapped names go to the platform
+loader. An application keeps global libraries open across workers.
+Confined lookups belong to their creating worker and close with the arena.
+Worker exit closes outstanding confined scopes. The loader invalidates
+addresses before releasing each handle, including on failure. A platform
+may retain the mapped image and its global data after close.
+
+Use `gb_rt_lookup_error(heap)` on the worker to inspect the last loader
+diagnostic before the next operation. The text is borrowed. The
+[worker driver](test/foreign_calls_test.c) uses `gb_rt_lookup_count` to
+check the number of distinct symbol resolutions, including misses.
+[Hardware results](../../docs/verification.md#automatic-ffm-downcalls)
+
 ## Managed arrays
 
 This example uses

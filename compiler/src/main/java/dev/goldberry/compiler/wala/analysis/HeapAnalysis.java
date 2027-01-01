@@ -58,6 +58,7 @@ public final class HeapAnalysis {
             var cfg = ir.getControlFlowGraph();
             TypeInference types = null;
             for (var op : ir.getInstructions()) {
+                if (program.foreign().site(node, op) != null) continue;
                 if (op instanceof SSAThrowInstruction || op instanceof SSAInstanceofInstruction
                         || op instanceof SSACheckCastInstruction
                         || op instanceof SSAArrayReferenceInstruction access && !access.typeIsPrimitive()

@@ -74,6 +74,15 @@ the calling convention or cast an incompatible pointer.
 
 ### Automatic FFM downcalls
 
+**Implemented for fixed scalar signatures.** Both paths passed the
+[Java, C and hardware comparisons](verification.md#automatic-ffm-downcalls).
+The [compiler](../compiler/README.md#foreign-downcalls) supports bound and
+unbound handles. [Runtime lookup](../compiler/runtime/README.md#foreign-libraries)
+uses one cache per application or confined arena.
+[ADR-0903](snapshot/adr/0903-foreign-calls-keep-their-java-signature-and-library-lifetime.md)
+describes this boundary. General segment reads and writes, pointer
+carriers, aggregates, shared arenas and linker options remain open.
+
 Start at a reachable Java call. Follow WALA values from `invokeExact`
 to the downcall handle, its `FunctionDescriptor`, linker options and
 target address. Reuse the holder index and generated descriptors from

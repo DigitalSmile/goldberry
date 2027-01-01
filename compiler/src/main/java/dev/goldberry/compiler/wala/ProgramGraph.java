@@ -28,10 +28,13 @@ import com.ibm.wala.types.TypeReference;
 import com.ibm.wala.util.CancelException;
 import com.ibm.wala.util.graph.Acyclic;
 
+import dev.goldberry.compiler.wala.foreign.ForeignBindings;
+
 /// Follows Java calls and active uses separately. Native declarations are leaves
 /// and the runtime supplies the bodies of library instance methods.
 final class ProgramGraph {
     private final IClassHierarchy hierarchy;
+    private final AnalysisCacheImpl cache = new AnalysisCacheImpl();
     private final ExplicitCallGraph graph;
     private final Set<IClass> classes = new HashSet<>();
     private final Set<CGNode> nodes = new LinkedHashSet<>();
@@ -39,7 +42,6 @@ final class ProgramGraph {
 
     ProgramGraph(IClassHierarchy hierarchy) throws CancelException {
         this.hierarchy = hierarchy;
-        var cache = new AnalysisCacheImpl();
         var options = new AnalysisOptions();
         graph = new ExplicitCallGraph(JavaLanguage.get().getFakeRootMethod(hierarchy, cache), options, cache);
         graph.setInterpreter(new ContextInsensitiveSSAInterpreter(options, cache));
@@ -52,14 +54,21 @@ final class ProgramGraph {
     }
 
     Program discover(IMethod method) throws CancelException {
+        var foreign = new ForeignBindings();
         var entry = body(method);
         graph.registerEntrypoint(entry);
         root(graph.getFakeRootNode(), entry);
         while (!pending.isEmpty()) {
             var node = pending.remove();
+            foreign.analyze(node, cache);
             if (node.getMethod().isStatic()) require(node.getMethod().getDeclaringClass());
             TypeInference types = null;
             for (var op : node.getIR().getInstructions()) {
+                var binding = foreign.site(node, op);
+                if (binding != null) {
+                    if (binding.initialize() != null) require(binding.initialize());
+                    continue;
+                }
                 if (op instanceof SSAInvokeInstruction call && !(op instanceof SSAInvokeDynamicInstruction)) {
                     if (call.isDispatch()) {
                         // Class is final. Its inherited Object methods cannot reach application overrides.
@@ -88,7 +97,7 @@ final class ProgramGraph {
             if ((root == entry || root.getMethod().isClinit()) && !Acyclic.isAcyclic(graph, root))
                 throw new IllegalArgumentException("Recursive calls in " + root.getMethod().getSignature());
         }
-        return new Program(graph, entry, List.copyOf(nodes));
+        return new Program(graph, entry, List.copyOf(nodes), foreign);
     }
 
     private void connect(CGNode caller, SSAInvokeInstruction call, IMethod target) throws CancelException {

@@ -31,6 +31,7 @@ import java.util.Map;
 public final class Llvm implements AutoCloseable {
     private static final Linker LINKER = Linker.nativeLinker();
     private static final int LLVM_INTERNAL_LINKAGE = 8;
+    private static final int LLVM_EXTERNAL_WEAK_LINKAGE = 12;
     private static final int LLVM_RETURN_STATUS_ACTION = 2;
     private static final int LLVM_RELOC_PIC = 2;
     private static final int LLVM_OBJECT_FILE = 1;
@@ -358,6 +359,22 @@ public final class Llvm implements AutoCloseable {
     public MemorySegment call(MemorySegment function, MemorySegment... arguments) {
         var type = ref("LLVMGlobalGetValueType", function);
         return ref("LLVMBuildCall2", builder, type, function, array(arguments), arguments.length, empty);
+    }
+
+    public MemorySegment external(String name, boolean optional, MemorySegment result, MemorySegment... parameters) {
+        if (!((MemorySegment) invoke("LLVMGetNamedFunction", ADDRESS, module, arena.allocateFrom(name))).equals(NULL))
+            throw new IllegalArgumentException("Foreign symbol conflicts with module declaration " + name);
+        var external = function(name, result, parameters);
+        if (optional) invoke("LLVMSetLinkage", null, external, LLVM_EXTERNAL_WEAK_LINKAGE);
+        return external;
+    }
+
+    public MemorySegment foreignCall(MemorySegment result, MemorySegment address, MemorySegment... arguments) {
+        var parameters = Arrays.stream(arguments).map(this::typeOf).toArray(MemorySegment[]::new);
+        var type = ref("LLVMFunctionType", result, array(parameters), parameters.length, 0);
+        var call = ref("LLVMBuildCall2", builder, type, address, array(arguments), arguments.length, empty);
+        invoke("LLVMAddCallSiteAttribute", null, call, -1, attribute("nobuiltin"));
+        return call;
     }
 
     public void callReporter(MemorySegment reporter, MemorySegment... arguments) {

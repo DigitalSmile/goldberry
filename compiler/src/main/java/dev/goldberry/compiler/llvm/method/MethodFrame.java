@@ -56,7 +56,7 @@ public final class MethodFrame {
         // Each call loads its result before the next call. Allocate once, outside all loops.
         callResult = llvm.stackSlot(llvm.i64);
         var managed = module.storage.heap;
-        roots = managed == null ? null : new LiveReferences(node);
+        roots = managed == null ? null : new LiveReferences(node, module.program.foreign());
         frame = managed == null ? parent : managed.frame(parent, roots.capacity());
         if (managed != null) managed.publish(frame, roots.atEntry(), values::get);
     }

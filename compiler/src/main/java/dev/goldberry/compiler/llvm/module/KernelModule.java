@@ -8,6 +8,7 @@ import java.util.Map;
 import com.ibm.wala.ipa.callgraph.CGNode;
 import com.ibm.wala.types.TypeReference;
 
+import dev.goldberry.compiler.llvm.calls.ForeignCalls;
 import dev.goldberry.compiler.llvm.ir.JavaNumbers;
 import dev.goldberry.compiler.llvm.ir.Llvm;
 import dev.goldberry.compiler.llvm.runtime.ManagedArrays;
@@ -28,17 +29,20 @@ public final class KernelModule {
     public final Throwables exceptions;
     public final ManagedArrays arrays;
     public final ClassMirrors mirrors;
+    public final ForeignCalls foreign;
     private final Map<CGNode, MemorySegment> functions = new LinkedHashMap<>();
 
-    public KernelModule(Llvm llvm, Program program) {
+    public KernelModule(Llvm llvm, Program program, boolean runtimeLookup) {
         this.llvm = llvm;
         this.program = program;
         numbers = new JavaNumbers(llvm);
-        storage = new KernelStorage(llvm, program);
+        runtimeLookup &= !program.foreign().isEmpty();
+        storage = new KernelStorage(llvm, program, runtimeLookup);
         arrays = storage.heap == null ? null : new ManagedArrays(llvm, storage.arrayTypes, storage.types);
         exceptions = new Throwables(llvm, storage.heap, storage.types);
         mirrors = new ClassMirrors(this);
         for (var node : program.nodes()) declare(node);
+        foreign = new ForeignCalls(this, runtimeLookup);
     }
 
     private void declare(CGNode node) {

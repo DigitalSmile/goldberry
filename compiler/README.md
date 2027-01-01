@@ -79,6 +79,59 @@ Before each potential collection, generated code publishes only the
 references needed on normal and exceptional paths.
 [Lifetime tests](../docs/verification.md#managed-reference-lifetimes)
 
+### Foreign downcalls
+
+The compiler follows JDK 25 `MethodHandle.invokeExact` calls to their
+linker, descriptor, symbol and library. It reads the reachable bytecode
+without loading the target library on the build machine. This example
+returns libpng's version through the usual two-int entry.
+
+```java
+import java.lang.foreign.Arena;
+import java.lang.foreign.FunctionDescriptor;
+import java.lang.foreign.Linker;
+import java.lang.foreign.SymbolLookup;
+import java.lang.foreign.ValueLayout;
+
+class Version {
+    static int run(int x, int y) throws Throwable {
+        var png = SymbolLookup.libraryLookup("libpng16.so.16", Arena.global());
+        var version = Linker.nativeLinker().downcallHandle(
+                png.findOrThrow("png_access_version_number"),
+                FunctionDescriptor.of(ValueLayout.JAVA_INT));
+        return (int) version.invokeExact();
+    }
+}
+```
+
+Compile `Version.run(II)I` as in [Compile a kernel](#compile-a-kernel).
+By default, link the resulting object with the libraries providing its
+symbols. On Linux, place `-lpng16` after `kernel.o` in the link command.
+The linker must be able to resolve every required export, including
+addresses acquired by a holder whose call method is never reached.
+For symbols with the same name in different libraries use runtime lookup.
+
+Append `--runtime-lookup` after the output directory to select a library
+on the target. Link this object to the [worker and loader](runtime/README.md#foreign-libraries).
+The host may map a literal library name to a trusted file before the first
+worker starts. The runtime caches each symbol for the lifetime of its
+global or confined arena.
+
+Use fixed default-ABI descriptors with `JAVA_INT`, `JAVA_LONG`,
+`JAVA_FLOAT`, `JAVA_DOUBLE` and optional void returns. The descriptor
+must match the actual C function. The compiler checks the Java carriers
+against that descriptor. Unbound handles take the symbol's
+`MemorySegment` first. Supported inputs include literal names, a
+single literal passed to `Path.of`, static final handles, optional
+lookups and the [Goldberry holder pattern](src/test/java/dev/goldberry/compiler/runtime/ForeignCalls.java).
+Include the referenced holder classes and `Downcalls` in the input.
+
+An address can identify a function. General segment data access,
+pointer arguments and results, structs, variadic calls, linker options,
+callbacks and runtime-computed signatures remain unsupported. Unknown
+or unsafe bindings stop compilation before object creation.
+[Checks and limitations](../docs/verification.md#automatic-ffm-downcalls)
+
 ### Narrow primitive values
 
 Java helpers receive `byte`, `short`, `char` and `boolean` arguments as

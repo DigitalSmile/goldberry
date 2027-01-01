@@ -27,8 +27,10 @@ decisions.
   [managed entry](../compiler/runtime/README.md#managed-arrays) allocates
   arrays on an application heap and publishes references to the collector.
   [One ABI guard](verification.md#runtime-abi-guard) now protects runtime
-  imports on all six targets. [Automatic FFM downcalls](compiler-runtime-plan.md#automatic-ffm-downcalls)
-  are planned separately from the [direct call probe](verification.md#direct-ffm-probe).
+  imports on all six targets. [Automatic scalar FFM downcalls](verification.md#automatic-ffm-downcalls)
+  passed with linked symbols and runtime lookup in both global and
+  confined arenas. The four published targets used Goldberry and libpng.
+  Both musl targets used test libraries.
   [QR multiplication and forced collection](verification.md#qr-and-managed-arrays)
   passed on Linux x64 and ARM64 with GNU and musl, macOS ARM64 and Windows x64.
   QR and Lottie scaling each matched Java for all 65,536 byte pairs.
@@ -51,8 +53,8 @@ decisions.
   [Narrow primitive storage and calls](verification.md#narrow-primitive-values)
   matched HotSpot on the same targets. [Floating-point arithmetic and
   conversions](verification.md#floating-point-values) matched 2,720 results
-  per target in each of four caller rounding modes. [Automatic FFM
-  downcalls](compiler-plan.md#compiler-and-libraries) are next.
+  per target in each of four caller rounding modes. [Objects and
+  dispatch](compiler-plan.md#compiler-and-libraries) are next.
   [Entry walks](verification.md#semantic-inventory) missed both counter
   actions and the Showcase startup callbacks. [Root liveness](verification.md#managed-reference-lifetimes)
   covers normal and exceptional paths. [Custom exceptions, stack traces

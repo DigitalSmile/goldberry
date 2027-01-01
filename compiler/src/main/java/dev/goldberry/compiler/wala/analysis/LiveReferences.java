@@ -30,6 +30,8 @@ import com.ibm.wala.types.TypeName;
 import com.ibm.wala.types.TypeReference;
 import com.ibm.wala.util.graph.traverse.DFS;
 
+import dev.goldberry.compiler.wala.foreign.ForeignBindings;
+
 /// The SSA references to keep alive when a managed operation or its failure can collect.
 public final class LiveReferences {
     private static final Set<TypeName> PERMANENT = Set.of(TypeReference.JavaLangString.getName(),
@@ -44,9 +46,17 @@ public final class LiveReferences {
     ///
     /// @param node application method
     public LiveReferences(CGNode node) {
+        this(node, new ForeignBindings());
+    }
+
+    /// Excludes binding metadata and native addresses from the roots.
+    ///
+    /// @param node application method
+    /// @param foreign resolved foreign bindings
+    public LiveReferences(CGNode node, ForeignBindings foreign) {
         var ir = node.getIR();
         var cfg = ir.getControlFlowGraph();
-        var references = references(node);
+        var references = references(node, foreign);
         var order = toList(DFS.iterateFinishTime(cfg));
         var afterPhis = new BitSet[cfg.getMaxNumber() + 1];
         Arrays.setAll(afterPhis, _ -> new BitSet());
@@ -110,7 +120,7 @@ public final class LiveReferences {
         return live;
     }
 
-    private BitSet references(CGNode node) {
+    private BitSet references(CGNode node, ForeignBindings foreign) {
         var ir = node.getIR();
         var references = new BitSet();
         for (int i = 1; i <= ir.getSymbolTable().getMaxValueNumber(); i++)
@@ -120,6 +130,7 @@ public final class LiveReferences {
             if (type.isReferenceType()) values(type, references).set(ir.getParameter(i));
         }
         for (var op : make(ir.iterateAllInstructions())) {
+            if (foreign.site(node, op) != null) continue;
             switch (op) {
                 case SSANewInstruction _, SSAGetCaughtExceptionInstruction _ -> references.set(op.getDef());
                 case SSAArrayLoadInstruction load when managed(load.getElementType()) -> references.set(load.getDef());

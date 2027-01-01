@@ -104,8 +104,15 @@ public final class ExceptionFlow {
     }
 
     public void fail(SSAInstruction op, int status) {
+        fail(op, status, null);
+    }
+
+    public void fail(SSAInstruction op, int status, String message) {
         method.publish(op);
-        dispatch(op, implicit(status), status, 5);
+        var raised = implicit(status);
+        if (message != null && managed != null)
+            llvm.call(exceptions.setMessage, llvm.load(llvm.ptr, method.pending), llvm.literal(message));
+        dispatch(op, raised, status, 5);
     }
 
     public void initializationFailed(SSAInstruction op, MemorySegment status) {

@@ -25,17 +25,18 @@ public final class WalaMain {
 
     /// Compiles one application entry to a native object.
     ///
-    /// @param args target, qualified `Owner.method(II)I`, input and a fresh output directory
+    /// @param args target, qualified `Owner.method(II)I`, input, a fresh output directory and optional `--runtime-lookup`
     /// @throws IOException if the input cannot be read or the output cannot be written
     public static void main(String[] args) throws IOException {
-        if (args.length != 4)
-            throw new IllegalArgumentException("Expected TARGET OWNER.METHOD(II)I INPUT NEW_DIRECTORY");
+        boolean runtimeLookup = args.length == 5 && args[4].equals("--runtime-lookup");
+        if (args.length != 4 && !runtimeLookup)
+            throw new IllegalArgumentException("Expected TARGET OWNER.METHOD(II)I INPUT NEW_DIRECTORY [--runtime-lookup]");
         var input = Path.of(args[2]);
         try (var jar = Files.isRegularFile(input) && args[2].endsWith(".jar") ? new JarFile(input.toFile()) : null) {
             var program = graph(input, jar, args[1]);
             var library = System.getenv("LLVM_LIBRARY");
             if (library == null || library.isBlank()) throw new IllegalArgumentException("Set LLVM_LIBRARY to LLVM 21");
-            WalaLlvm.emit(program, Path.of(library), args[0], Path.of(args[3]));
+            WalaLlvm.emit(program, Path.of(library), args[0], Path.of(args[3]), runtimeLookup);
         }
     }
 

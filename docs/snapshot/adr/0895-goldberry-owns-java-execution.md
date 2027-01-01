@@ -5,7 +5,8 @@
 Accepted on 2027-01-01 for the independent compiler. Extends
 [direct WALA emission](0893-emit-llvm-directly-from-wala-ssa.md) and
 [the native service ABI](0894-link-native-services-through-a-small-c-abi.md).
-Extended by [class mirrors](0900-class-mirrors-belong-to-the-compiled-module.md).
+Extended by [class mirrors](0900-class-mirrors-belong-to-the-compiled-module.md)
+and [foreign downcalls](0903-foreign-calls-keep-their-java-signature-and-library-lifetime.md).
 
 ## Context
 
