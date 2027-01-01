@@ -104,6 +104,9 @@ integration is on hold.
 
 ## Answered
 
+- **Native integer kernels.** WALA supplies the call graph and SSA.
+  LLVM emits an object that [links without runtime libraries](verification.md#wala-compiler).
+
 - **Text alignment.** The [shared line metrics](snapshot/adr/0867-layout-and-paint-share-the-text-line.md)
   align numbers and units, controls and editor feedback. The label,
   wrapping, scaling, percentage padding and Showcase regressions are in

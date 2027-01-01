@@ -10,6 +10,8 @@ nativeBuildTools = "1.1.21"
 # ArchUnit asserts the module graph and the native boundary -- rules that were
 # prose until something enforced them.
 archunit = "1.5.1"
+wala = "1.9.0"
+jetbrainsAnnotations = "13.0"
 # The property tests use the jqwik API and JUnit engine. The aggregate
 # artifact also downloads the unused web and time extensions.
 jqwik = "1.10.2"
@@ -172,6 +174,8 @@ junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher
 native-build-tools = { module = "org.graalvm.buildtools:native-gradle-plugin", version.ref = "nativeBuildTools" }
 
 archunit-junit6 = { module = "com.tngtech.archunit:archunit-junit6", version.ref = "archunit" }
+wala = { module = "com.ibm.wala:com.ibm.wala.core", version.ref = "wala" }
+jetbrains-annotations = { module = "org.jetbrains:annotations", version.ref = "jetbrainsAnnotations" }
 errorprone-core = { module = "com.google.errorprone:error_prone_core", version.ref = "errorproneCore" }
 nullaway = { module = "com.uber.nullaway:nullaway", version.ref = "nullaway" }
 jspecify = { module = "org.jspecify:jspecify", version.ref = "jspecify" }

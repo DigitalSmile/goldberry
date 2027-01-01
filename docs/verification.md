@@ -18,6 +18,37 @@ notes. Keep reusable procedures here.
 
 ## Open verification
 
+### WALA compiler
+
+2027-01-01 on Linux x64 with Temurin 25.0.5.1+2, WALA 1.9.0 and LLVM 21.1.
+Set `JAVA_HOME` and `LLVM_LIBRARY` as described in the
+[compiler README](../compiler/README.md). [ADR-0893](snapshot/adr/0893-emit-llvm-directly-from-wala-ssa.md)
+
+```bash
+./gradlew --offline --max-workers=2 -Pgoldberry.skipNative=true :compiler:build :compiler:javadoc
+```
+
+All four tests passed. The execution test linked `kernel.o` with
+`cc -shared -nostdlib -Wl,-z,defs` and called it through JDK 25 FFM.
+All 36 pairs matched Java. A zero divisor in a helper returned 2 and
+left the caller's result unchanged. The graph tests cover inherited
+static calls, recursion and unsupported operations.
+
+An independent arithmetic JAR matched all 10,000 HotSpot pairs using
+the Linux x64 library. No undefined symbols or dynamic library dependencies
+remained. Object emission passed for x64 and ARM64 Linux with GNU and musl,
+ARM64 macOS and x64 Windows. Execution on the other platforms remains open.
+
+The first repository check reported missing package descriptions.
+After adding both, 502 build-logic tests, 20 platform integration tests,
+Javadoc, Markdown and licence checks passed.
+
+```bash
+./gradlew --offline --max-workers=2 -Pgoldberry.skipNative=true \
+    :build-logic:test :native:libgoldberry:test --tests '*PlatformIntegrationBuildTest' \
+    :checkMarkdown :checkLicenses
+```
+
 ### CI on e74b30b8
 
 2026-12-26, Linux x64, Temurin 25, Gradle 9.9.3 with a private cache.

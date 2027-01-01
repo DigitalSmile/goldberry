@@ -25,6 +25,6 @@ runtime library declarations and hosted credentials stay at the top level.
 Build scripts that set compiler options must [move them into the block](../changelog-breaking-changes.md).
 The existing Gradle property overrides still work. A build for a different
 platform needs a runner there. The plugin no longer ships a patched builder
-or consumes a toolchain catalog. The standalone compiler remains independent.
+or consumes a toolchain catalog.
 
 [Verification](../../verification.md#gradle-compiler-settings)

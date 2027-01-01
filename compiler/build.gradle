@@ -1,0 +1,45 @@
+plugins {
+    id 'java'
+}
+
+description = 'JDK 25 integer kernels from WALA SSA to LLVM'
+group = 'dev.goldberry'
+
+def javaVersion = libs.versions.java.get() as int
+java.toolchain.languageVersion = JavaLanguageVersion.of(javaVersion)
+
+tasks.withType(JavaCompile).configureEach {
+    options.release = javaVersion
+    options.encoding = 'UTF-8'
+    options.compilerArgs.addAll(['-Xlint:all,-serial', '-Werror'])
+}
+
+dependencies {
+    implementation libs.wala
+    compileOnly libs.jetbrains.annotations
+    testImplementation platform(libs.junit.bom)
+    testImplementation libs.junit.jupiter
+    testRuntimeOnly libs.junit.platform.launcher
+}
+
+tasks.register('walaOnlyCompile', JavaExec) {
+    description = 'Compiles a static integer kernel from the WALA call graph to an LLVM object.'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'dev.goldberry.compiler.wala.WalaMain'
+    workingDir rootDir
+    jvmArgs '--enable-native-access=ALL-UNNAMED'
+}
+
+tasks.named('test') {
+    useJUnitPlatform()
+    def llvm = providers.environmentVariable('LLVM_LIBRARY')
+    if (llvm.isPresent()) {
+        inputs.file(llvm.get())
+        jvmArgs '--enable-native-access=ALL-UNNAMED'
+    }
+}
+
+tasks.named('jar') {
+    from(rootProject.file('LICENSE')) { into 'META-INF' }
+    from(file('NOTICE')) { into 'META-INF' }
+}

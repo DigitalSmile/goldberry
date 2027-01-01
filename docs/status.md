@@ -18,6 +18,10 @@ decisions.
 
 ## Current development
 
+- **WALA compiler.** The [compiler](../compiler/README.md) emits integer
+  kernels as native objects with a caller-owned result slot.
+  [Native checks](verification.md#wala-compiler)
+
 - **Text alignment.** The font-book renderer uses the scaled CSS line
   for layout and drawing. [ADR-0867](snapshot/adr/0867-layout-and-paint-share-the-text-line.md)
   covers mixed-size baselines, control height and percentage padding.
