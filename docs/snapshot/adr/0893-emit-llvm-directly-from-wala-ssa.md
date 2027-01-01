@@ -21,6 +21,18 @@ using WALA's predecessor order. Keep Java-specific behavior close to the
 operations that need it. For example, the shifted operand determines the
 result width even when the distance is an int.
 
+Keep storage selection in the WALA analysis so it can run without
+loading LLVM. Declare functions once per module. Each method owns its
+SSA values, block queue, roots and result slot. Normal branches and
+exception handlers use the same edge construction so both supply phi
+inputs from the actual LLVM predecessor after any inserted checks.
+
+Keep the LLVM instruction builders independent of the module, method
+and call emitters. Module declarations supply the same helper signature
+to each call site. Package boundaries follow the lifetimes of the
+objects they manage. Only the command and emission entry points need
+to coordinate the whole pipeline.
+
 Use WALA methods, instructions, edges and value numbers to carry facts
 about declaration ownership, initialization, failures and live references.
 Keep the exported entry distinct from any extra analysis roots. Finding

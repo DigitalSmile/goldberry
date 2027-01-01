@@ -22,6 +22,10 @@ import com.ibm.wala.ssa.SSAInstruction;
 import com.ibm.wala.ssa.SSAInvokeInstruction;
 import com.ibm.wala.ssa.SSANewInstruction;
 
+import dev.goldberry.compiler.wala.analysis.LiveReferences;
+import dev.goldberry.compiler.wala.exceptions.ExceptionHandlers;
+import dev.goldberry.compiler.wala.input.ProtectedFields;
+
 class ProtectedFieldsTest {
     static class Owner {
         static long value = 1;

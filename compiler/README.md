@@ -7,12 +7,20 @@ The compiler selects storage from the reachable Java code. Every object
 supports the same native worker entry. Self-contained kernels also link
 directly without a JVM or a Goldberry runtime.
 
-[Implementation plan](../docs/compiler-plan.md) ·
+[Delivery checklist](../docs/compiler-plan.md#delivery-checklist) ·
+[Compiler responsibilities](../docs/compiler-plan.md#compiler-responsibilities) ·
 [Java SE 25 versus LLVM 21 and effort estimates](../docs/compiler-semantics.md) ·
 [Compiler target](../docs/compiler-plan.md#target-boundary) ·
 [Independent compiler reuse](../docs/compiler-reuse.md) ·
 [Native runtime plan](../docs/compiler-runtime-plan.md) ·
 [Production kernel checks](../docs/verification.md#qr-and-managed-arrays)
+
+The compiler entry points remain `wala.WalaMain` and `llvm.WalaLlvm.emit`
+under `dev.goldberry.compiler`. The [package map](../docs/compiler-plan.md#compiler-responsibilities)
+lists the internal analysis and emission classes. Code importing WALA
+helpers directly should use `wala.input` for protected fields,
+`wala.analysis` for storage and liveness, and `wala.exceptions` for
+handler selection and throwable types.
 
 ## Compile a kernel
 

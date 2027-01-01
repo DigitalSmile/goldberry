@@ -18,7 +18,11 @@ decisions.
 
 ## Current development
 
-- **WALA compiler.** The [compiler](../compiler/README.md) emits independent
+- **WALA compiler.** The [delivery checklist](compiler-plan.md#delivery-checklist)
+  tracks compiler, runtime and application milestones. The
+  [package map](compiler-plan.md#compiler-responsibilities) covers WALA
+  analysis and LLVM emission. All 60 [comparison objects](verification.md#compiler-emission-refactor)
+  matched byte for byte. The [compiler](../compiler/README.md) emits independent
   kernels with static initialization and bounded `int[]` tables. The
   [managed entry](../compiler/runtime/README.md#managed-arrays) allocates
   arrays on an application heap and publishes references to the collector.

@@ -1,0 +1,59 @@
+package dev.goldberry.compiler.wala;
+
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import java.lang.foreign.Arena;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
+import org.junit.jupiter.api.io.TempDir;
+
+import dev.goldberry.compiler.llvm.WalaLlvm;
+
+class ProgramEmissionTest {
+    static class Rates {
+        static final long BASE = scale(7);
+
+        static long scale(int n) { return (1L << 32) + n; }
+        static long divide(long value, int divisor) { return (value + BASE) / divisor; }
+    }
+
+    static int run(int count, int step) {
+        long total = 1;
+        for (int i = 0; i < count; i++)
+            total += (i & 1) == 0 ? Rates.divide(total, step - i) : Rates.BASE;
+        return (int) (total ^ (total >>> 32));
+    }
+
+    @Test
+    @EnabledOnOs(value = OS.LINUX, architectures = "amd64")
+    @EnabledIfEnvironmentVariable(named = "LLVM_LIBRARY", matches = ".+")
+    void emitsIndependentKernelsFromOneGraphAndPropagatesLateHelperFailures(@TempDir Path work) throws Throwable {
+        var owner = ProgramEmissionTest.class;
+        var classes = Path.of(owner.getProtectionDomain().getCodeSource().getLocation().toURI());
+        var program = WalaMain.graph(classes, null, owner.getName() + ".run(II)I");
+        var llvm = Path.of(System.getenv("LLVM_LIBRARY"));
+        for (var target : List.of("x86_64-linux-gnu", "x86_64-linux-musl")) {
+            var directory = Files.createDirectory(work.resolve(target));
+            WalaLlvm.emit(program, llvm, target, directory.resolve("out"));
+            try (var arena = Arena.ofConfined()) {
+                var kernel = WalaMainTest.link(arena, directory);
+                var result = arena.allocate(JAVA_INT);
+                for (int count : List.of(0, 1, 2, 5)) {
+                    assertEquals(0, (int) kernel.invokeExact(count, 1, result));
+                    assertEquals(run(count, 1), result.get(JAVA_INT, 0));
+                }
+                // The first division succeeds. The third iteration must leave the caller's result intact.
+                result.set(JAVA_INT, 0, 123);
+                assertEquals(2, (int) kernel.invokeExact(3, 2, result));
+                assertEquals(123, result.get(JAVA_INT, 0));
+            }
+        }
+    }
+}

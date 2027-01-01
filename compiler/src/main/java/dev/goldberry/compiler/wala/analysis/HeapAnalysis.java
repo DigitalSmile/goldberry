@@ -1,0 +1,87 @@
+package dev.goldberry.compiler.wala.analysis;
+
+import java.util.HashSet;
+import java.util.Set;
+
+import com.ibm.wala.ipa.callgraph.CGNode;
+import com.ibm.wala.ssa.SSAArrayStoreInstruction;
+import com.ibm.wala.ssa.SSACheckCastInstruction;
+import com.ibm.wala.ssa.SSAGetInstruction;
+import com.ibm.wala.ssa.SSAInstanceofInstruction;
+import com.ibm.wala.ssa.SSAInvokeInstruction;
+import com.ibm.wala.ssa.SSANewInstruction;
+import com.ibm.wala.ssa.SSAPhiInstruction;
+import com.ibm.wala.ssa.SSAPutInstruction;
+import com.ibm.wala.ssa.SSAThrowInstruction;
+import com.ibm.wala.types.TypeReference;
+import com.ibm.wala.util.graph.traverse.DFS;
+
+import dev.goldberry.compiler.wala.Program;
+
+/// Determines whether the reachable methods need a managed heap or can share bounded storage.
+public final class HeapAnalysis {
+    private static final int MAX_ARRAY_BYTES = 16 * 1024;
+
+    private HeapAnalysis() {}
+
+    /// Chooses one representation for the whole graph, including helpers and initializers.
+    ///
+    /// @param program the selected entry and all methods needed to execute it
+    /// @return whether any reachable operation requires managed storage
+    public static boolean requiresHeap(Program program) {
+        long bytes = 0;
+        for (var node : program.nodes()) {
+            var method = node.getMethod();
+            if (!method.isStatic() || method.hasExceptionHandler() || method.getReturnType().isReferenceType())
+                return true;
+            var ir = node.getIR();
+            if (ir == null) continue;
+            var symbols = ir.getSymbolTable();
+            var cfg = ir.getControlFlowGraph();
+            for (var op : ir.getInstructions()) {
+                if (op instanceof SSAThrowInstruction || op instanceof SSAInstanceofInstruction
+                        || op instanceof SSACheckCastInstruction
+                        || op instanceof SSAInvokeInstruction call && !call.isStatic())
+                    return true;
+                if (op instanceof SSAPutInstruction put && writesSharedState(program, node, put)) return true;
+                if (op instanceof SSAArrayStoreInstruction store
+                        && !writable(program, node, store.getArrayRef(), new HashSet<>()))
+                    return true;
+                if (!(op instanceof SSANewInstruction allocation)) continue;
+                if (allocation.getConcreteType() != TypeReference.IntArray) return true;
+                int size = allocation.getUse(0);
+                if (!symbols.isIntegerConstant(size)) return true;
+                int length = symbols.getIntValue(size);
+                bytes += (length + 1L) * Integer.BYTES;
+                if (length < 0 || bytes > MAX_ARRAY_BYTES) return true;
+                var block = cfg.getBlockForInstruction(allocation.iIndex());
+                if (DFS.getReachableNodes(cfg, cfg.getNormalSuccessors(block)).contains(block)) return true;
+            }
+        }
+        return program.hasInitializationCycle();
+    }
+
+    private static boolean writesSharedState(Program program, CGNode node, SSAPutInstruction put) {
+        var method = node.getMethod();
+        if (!method.isClinit() || program.field(put).getDeclaringClass() != method.getDeclaringClass()) return true;
+        var type = put.getDeclaredFieldType();
+        return type.isClassType()
+                || type == TypeReference.IntArray && !writable(program, node, put.getVal(), new HashSet<>());
+    }
+
+    // A phi is writable only when every path leads to fresh storage or this initializer's own table.
+    private static boolean writable(Program program, CGNode node, int value, Set<Integer> seen) {
+        if (!seen.add(value) || node.getIR().getSymbolTable().isNullConstant(value)) return true;
+        return switch (node.getDU().getDef(value)) {
+            case SSANewInstruction _ -> true;
+            case SSAGetInstruction get -> node.getMethod().isClinit()
+                    && program.field(get).getDeclaringClass() == node.getMethod().getDeclaringClass();
+            case SSAPhiInstruction phi -> {
+                for (int i = 0; i < phi.getNumberOfUses(); i++)
+                    if (!writable(program, node, phi.getUse(i), seen)) yield false;
+                yield true;
+            }
+            case null, default -> false;
+        };
+    }
+}

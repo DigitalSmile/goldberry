@@ -1,4 +1,4 @@
-package dev.goldberry.compiler.wala;
+package dev.goldberry.compiler.wala.input;
 
 import static com.ibm.wala.util.collections.Iterator2Iterable.make;
 import static java.lang.classfile.ClassFile.ACC_PRIVATE;
@@ -63,7 +63,12 @@ public final class ProtectedFields {
                 && view.accessors.contains(method.getName().toString());
     }
 
-    static Module analyze(Module input) throws IOException {
+    /// Prepares WALA's view of protected field accesses without modifying the class files.
+    ///
+    /// @param input application classes to analyze
+    /// @return a module that borrows unchanged entries from the input
+    /// @throws IOException if a class cannot be read
+    public static Module analyze(Module input) throws IOException {
         var file = ClassFile.of(ClassFile.StackMapsOption.DROP_STACK_MAPS);
         var entries = new ArrayList<ModuleEntry>();
         var protectedClasses = new HashMap<ModuleEntry, ClassModel>();

@@ -1,6 +1,6 @@
 # Native runtime kernel plan
 
-[Compiler plan](compiler-plan.md) · [Build and run](../compiler/runtime/README.md) ·
+[Delivery checklist](compiler-plan.md#delivery-checklist) · [Build and run](../compiler/runtime/README.md) ·
 [Independent compiler reuse](compiler-reuse.md) ·
 [ABI decision](snapshot/adr/0894-link-native-services-through-a-small-c-abi.md) ·
 [Evidence](verification.md#native-runtime-kernel)
@@ -93,7 +93,7 @@ for the compiled scalar ABI.
 
 ### R1. First allocation from LLVM
 
-Implemented for one-dimensional `int[]`. [ManagedHeap](../compiler/src/main/java/dev/goldberry/compiler/llvm/ManagedHeap.java)
+Implemented for one-dimensional `int[]`. [ManagedHeap](../compiler/src/main/java/dev/goldberry/compiler/llvm/runtime/ManagedHeap.java)
 emits `gb_rt_v1_alloc(heap, roots, 0, bytes)`. It rejects negative
 lengths before widening to 64 bits for the length word and elements.
 The compiler accesses the payload through `gb_rt_v1_data`. The root
@@ -107,7 +107,7 @@ missing-provider failure, managed execution and independent QR linkage.
 
 ### R2. Root lifetime, exceptions and class state
 
-[LiveReferences](../compiler/src/main/java/dev/goldberry/compiler/wala/LiveReferences.java)
+[LiveReferences](../compiler/src/main/java/dev/goldberry/compiler/wala/analysis/LiveReferences.java)
 follows WALA def-use chains to find array aliases. It computes liveness
 backwards to a fixed point, substituting the corresponding phi inputs
 on each incoming edge. Each frame exposes only its live prefix.
@@ -115,11 +115,11 @@ Array results pass through the caller's slot without an intervening
 collection. Managed static fields are roots until the application exits.
 [Lifetime checks](verification.md#managed-reference-lifetimes)
 
-[ExceptionHandlers](../compiler/src/main/java/dev/goldberry/compiler/wala/ExceptionHandlers.java)
+[ExceptionHandlers](../compiler/src/main/java/dev/goldberry/compiler/wala/exceptions/ExceptionHandlers.java)
 checks the original handler ranges in order. Generated code routes the
 status to the selected block and hands the pending reference to the
 catch instruction. Liveness includes exceptional predecessors.
-[ProtectedFields](../compiler/src/main/java/dev/goldberry/compiler/wala/ProtectedFields.java)
+[ProtectedFields](../compiler/src/main/java/dev/goldberry/compiler/wala/input/ProtectedFields.java)
 makes potentially throwing static accesses visible to WALA without
 changing the input files. Custom classes carry their actual fields,
 message, cause, suppressed failures and a snapshot of Java frames.

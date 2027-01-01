@@ -20,6 +20,62 @@ notes. Keep reusable procedures here.
 
 ### WALA compiler
 
+#### Compiler emission refactor
+
+2027-01-01, Linux x64, Temurin 25.0.5.1+2, WALA 1.9.0 and LLVM 21.1.
+[Compiler responsibilities](compiler-plan.md#compiler-responsibilities) ·
+[ADR-0893](snapshot/adr/0893-emit-llvm-directly-from-wala-ssa.md)
+
+Compared the compiler at `a7b9f9119` with the refactored emitter.
+A temporary JDK 25 harness built a WALA graph for each entry below
+and passed it to `WalaLlvm.emit` for each target. Both compilers used
+the same fixture bytecode and LLVM library. All 60 pairs of `kernel.o`
+files were byte-for-byte identical. Repeated the comparison after the
+package moves using the Gradle-built compiler. The new imports in
+`ProtectedFieldsTest` shifted its source lines by four. Compiling that
+same updated fixture with both emitters confirmed the six differences
+seen with mismatched debug metadata disappeared.
+
+- The ten entries were `WalaMainTest.Example.run`, `GaloisField.multiply`,
+  `KeepAlive.run`, `ArrayLifetime.replace`, `ArrayLifetime.swap`,
+  `ArrayLifetime.Table.read`, `WorkerState.run`, `ThrowableDetails.run`,
+  `ProtectedFieldsTest.Sample.run` and `WalaMainTest.Ordered.run`.
+- Targets were Linux x64 and ARM64 with GNU and musl, macOS ARM64 and
+  Windows x64. This comparison covered object emission on Linux x64.
+  Native execution for this refactor ran locally. The earlier
+  [hardware checks](#throwables-and-application-state) remain the
+  execution record for the other machines.
+
+The checks used the [compiler environment](../compiler/README.md#compile-a-kernel)
+and [pinned native inputs](../compiler/runtime/README.md#build-and-run).
+
+```bash
+opts=(--offline --max-workers=2 -Pgoldberry.skipNative=true)
+env -u LLVM_LIBRARY ./gradlew "${opts[@]}" :compiler:test --rerun
+./gradlew "${opts[@]}" :compiler:test --rerun :compiler:build :compiler:javadoc
+./gradlew "${opts[@]}" --continue :compiler:build :compiler:javadoc \
+    :build-logic:test --rerun :checkMarkdown :checkLicenses
+jdeps -verbose:package -filter:none compiler/build/libs/compiler.jar
+bash compiler/runtime/test/link.sh \
+    -DRPMALLOC_URL="$archives/rpmalloc-tag.tar.gz" \
+    -DLIBUV_URL="$archives/libuv-tag.tar.gz"
+```
+
+All 44 compiler tests passed with LLVM. Without LLVM, 32 passed and
+the 12 emission tests skipped as intended. All 502 build-logic tests,
+Markdown, licence and whitespace checks passed.
+[Heap analysis](../compiler/src/test/java/dev/goldberry/compiler/wala/ProgramTest.java)
+now checks the combined 16 KiB limit across helpers without LLVM.
+[Program emission](../compiler/src/test/java/dev/goldberry/compiler/wala/ProgramEmissionTest.java)
+linked two outputs from the same graph and checked that a late helper
+failure preserved the caller's result. The native link suite, Javadoc
+and [Lottie comparison](#production-kernel-baseline) passed. QR and Lottie
+each matched HotSpot on 65,536 input pairs.
+The package dependency report shows that neither the LLVM instruction
+builders nor runtime bindings depend on the method or call emitters.
+
+#### First integer kernels
+
 The [QR and managed array checks](#qr-and-managed-arrays) supersede the
 initialization and hardware gaps in the following baseline.
 
@@ -360,7 +416,7 @@ checks the [coverage tables](compiler-jvm.md) against WALA's visitor
 and the JDK 25 class-file API. It also checks the [list of changes](compiler-changes.md)
 against the work estimates. Support classifications come from reviewing
 [the emitter](../compiler/src/main/java/dev/goldberry/compiler/llvm/WalaLlvm.java),
-[integer operations](../compiler/src/main/java/dev/goldberry/compiler/llvm/JavaIntegers.java)
+[integer operations](../compiler/src/main/java/dev/goldberry/compiler/llvm/ir/JavaIntegers.java)
 and [runtime ABI](../compiler/runtime/include/gb_runtime.h).
 These checks do not prove implementation or Java SE conformance.
 

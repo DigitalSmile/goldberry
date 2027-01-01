@@ -1,4 +1,4 @@
-package dev.goldberry.compiler.llvm;
+package dev.goldberry.compiler.llvm.runtime;
 
 import java.lang.classfile.Attributes;
 import java.lang.classfile.ClassFile;
@@ -14,13 +14,16 @@ import com.ibm.wala.classLoader.IMethod;
 import com.ibm.wala.classLoader.ShrikeClass;
 import com.ibm.wala.types.TypeReference;
 
-import dev.goldberry.compiler.wala.LiveReferences;
+import dev.goldberry.compiler.llvm.ir.Llvm;
 import dev.goldberry.compiler.wala.Program;
-import dev.goldberry.compiler.wala.ThrowableTypes;
+import dev.goldberry.compiler.wala.analysis.LiveReferences;
+import dev.goldberry.compiler.wala.exceptions.ThrowableTypes;
 
 /// Emits the native throwable ABI, including immutable source metadata and
 /// the application fields following the two runtime-owned reference slots.
-final class Throwables {
+///
+/// @hidden
+public final class Throwables {
     private static final int RESERVED = 2;
     private final Llvm llvm;
     private final ManagedHeap heap;
@@ -28,12 +31,12 @@ final class Throwables {
     private final Map<IClass, Layout> layouts = new HashMap<>();
     private final MemorySegment traceType;
     private final MemorySegment construct, failure, fields;
-    final MemorySegment pending, message, setMessage, cause, setCause, initCause, fromCause, suppress;
-    final MemorySegment stackArray, suppressedArray, length, equals, kind, init;
+    public final MemorySegment pending, message, setMessage, cause, setCause, initCause, fromCause, suppress;
+    public final MemorySegment stackArray, suppressedArray, length, equals, kind, init;
 
     private record Layout(MemorySegment scalars, int references, Map<IField, Integer> indices) {}
 
-    Throwables(Llvm llvm, ManagedHeap heap, ThrowableTypes types) {
+    public Throwables(Llvm llvm, ManagedHeap heap, ThrowableTypes types) {
         this.llvm = llvm;
         this.heap = heap;
         this.types = types;
@@ -66,7 +69,7 @@ final class Throwables {
         return llvm.literal(type.getName().toString().substring(1).replace('/', '.'));
     }
 
-    MemorySegment enter(IMethod method, MemorySegment caller) {
+    public MemorySegment enter(IMethod method, MemorySegment caller) {
         var owner = (ShrikeClass) method.getDeclaringClass();
         var source = ClassFile.of().parse(owner.getReader().getBytes()).findAttribute(Attributes.sourceFile())
                 .map(attr -> attr.sourceFile().stringValue()).orElse(null);
@@ -79,11 +82,11 @@ final class Throwables {
         return trace;
     }
 
-    void line(MemorySegment trace, int line) {
+    public void line(MemorySegment trace, int line) {
         llvm.store(llvm.constant(llvm.i32, line), llvm.field(traceType, trace, 4));
     }
 
-    MemorySegment stackElement(MemorySegment object, String selector) {
+    public MemorySegment stackElement(MemorySegment object, String selector) {
         int field = switch (selector) {
             case "getClassName()Ljava/lang/String;" -> 1;
             case "getMethodName()Ljava/lang/String;" -> 2;
@@ -94,12 +97,18 @@ final class Throwables {
         return llvm.load(field == 4 ? llvm.i32 : llvm.ptr, llvm.field(traceType, heap.data(object), field));
     }
 
-    MemorySegment implicit(MemorySegment worker, MemorySegment frame, int code, MemorySegment trace) {
+    public MemorySegment implicit(MemorySegment worker, MemorySegment frame, int code, MemorySegment trace) {
         return llvm.call(failure, worker, frame, llvm.constant(llvm.i32, code), className(types.type(code)), trace);
     }
 
     /// A null heap is a direct caller. Older workers have no reporter and still receive the status.
-    void report(MemorySegment function, MemorySegment worker, MemorySegment parent, int code, MemorySegment trace) {
+    ///
+    /// @param function enclosing LLVM function
+    /// @param worker heap carrying the optional diagnostic callback
+    /// @param parent caller's root frame
+    /// @param code failure status, or zero to clear the previous failure
+    /// @param trace Java frame chain to snapshot
+    public void report(MemorySegment function, MemorySegment worker, MemorySegment parent, int code, MemorySegment trace) {
         var done = llvm.block(function, "reported");
         var check = llvm.block(function, "worker");
         var report = llvm.block(function, "report");
@@ -114,14 +123,14 @@ final class Throwables {
         llvm.position(done);
     }
 
-    MemorySegment create(MemorySegment worker, MemorySegment frame, int code, MemorySegment trace) {
+    public MemorySegment create(MemorySegment worker, MemorySegment frame, int code, MemorySegment trace) {
         var type = types.type(code);
         var layout = layout(type);
         return llvm.call(construct, worker, frame, llvm.constant(llvm.i32, code), className(type), trace,
                 llvm.constant(llvm.i64, layout.references()), llvm.constant(llvm.i64, llvm.size(layout.scalars())));
     }
 
-    MemorySegment address(MemorySegment receiver, IField field) {
+    public MemorySegment address(MemorySegment receiver, IField field) {
         var layout = layout(field.getDeclaringClass());
         int index = layout.indices().get(field);
         if (LiveReferences.managed(field.getFieldTypeReference())) return heap.slot(receiver, RESERVED + index);

@@ -5,6 +5,8 @@ capabilities and [Verification](verification.md) for outstanding checks.
 
 ## WALA compiler
 
+Track completed and open milestones in the [delivery checklist](compiler-plan.md#delivery-checklist).
+
 - Coordinate [concurrent heap access](compiler-runtime-plan.md#r3-java-threads-and-a-shared-heap)
   before admitting overlapping workers. Extend throwable text to general
   managed strings, handle explicitly replaced traces and cover missing
@@ -124,6 +126,9 @@ integration is on hold.
 
 ## Answered
 
+- **Compiler organization.** The [package map](compiler-plan.md#compiler-responsibilities)
+  separates input preparation, analysis, module setup and method emission.
+  [Comparison and tests](verification.md#compiler-emission-refactor)
 - **Application state and throwable objects.** [ADR-0898](snapshot/adr/0898-applications-own-state-and-java-failures.md)
   covers successive workers, custom checked and unchecked exceptions,
   traces, messages, causes and suppression. Protected static reads and

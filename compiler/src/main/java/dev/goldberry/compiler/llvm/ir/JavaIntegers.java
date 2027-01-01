@@ -1,4 +1,4 @@
-package dev.goldberry.compiler.llvm;
+package dev.goldberry.compiler.llvm.ir;
 
 import java.lang.foreign.MemorySegment;
 import java.util.function.IntConsumer;
@@ -11,20 +11,22 @@ import com.ibm.wala.shrike.shrikeBT.IShiftInstruction;
 import com.ibm.wala.types.TypeReference;
 
 /// Java integer rules that differ from LLVM's native arithmetic. One instance per module.
-final class JavaIntegers {
+///
+/// @hidden
+public final class JavaIntegers {
     private final Llvm llvm;
 
-    JavaIntegers(Llvm llvm) {
+    public JavaIntegers(Llvm llvm) {
         this.llvm = llvm;
     }
 
-    MemorySegment type(TypeReference type) {
+    public MemorySegment type(TypeReference type) {
         if (type == TypeReference.Int) return llvm.i32;
         if (type == TypeReference.Long) return llvm.i64;
         throw new IllegalArgumentException("Unsupported integer type " + type);
     }
 
-    MemorySegment convert(TypeReference to, MemorySegment value) {
+    public MemorySegment convert(TypeReference to, MemorySegment value) {
         if (to == TypeReference.Long) return llvm.cast("sext", value, llvm.i64);
         if (to == TypeReference.Int) return llvm.cast("trunc", value, llvm.i32);
         if (to == TypeReference.Char) return llvm.cast("zext", llvm.cast("trunc", value, llvm.i16), llvm.i32);
@@ -33,8 +35,16 @@ final class JavaIntegers {
         throw new IllegalArgumentException("Unsupported conversion to " + to);
     }
 
-    MemorySegment binary(MemorySegment function, IBinaryOpInstruction.IOperator op, MemorySegment left,
-                         MemorySegment right, IntConsumer failure) {
+    /// Emits Java shifts and arithmetic. The failure handler terminates the divide-by-zero path.
+    ///
+    /// @param function enclosing LLVM function
+    /// @param op WALA integer operator
+    /// @param left operand that determines the result width
+    /// @param right second operand, an int for shift distances
+    /// @param failure emitter for the Java failure status
+    /// @return the result on the normal path
+    public MemorySegment binary(MemorySegment function, IBinaryOpInstruction.IOperator op, MemorySegment left,
+                                MemorySegment right, IntConsumer failure) {
         var type = llvm.typeOf(left);
         if (op instanceof IShiftInstruction.Operator shift) {
             // The shift count is always an int, even when the shifted value is a long.
@@ -59,14 +69,14 @@ final class JavaIntegers {
         return llvm.binary(op.toString(), left, right);
     }
 
-    MemorySegment compare(IComparisonInstruction.Operator op, MemorySegment left, MemorySegment right) {
+    public MemorySegment compare(IComparisonInstruction.Operator op, MemorySegment left, MemorySegment right) {
         if (op != IComparisonInstruction.Operator.CMP) throw new IllegalArgumentException("Unsupported comparison " + op);
         var less = llvm.compare("slt", left, right);
         var greater = llvm.compare("sgt", left, right);
         return llvm.binary("sub", llvm.cast("zext", greater, llvm.i32), llvm.cast("zext", less, llvm.i32));
     }
 
-    MemorySegment condition(IConditionalBranchInstruction.IOperator op, MemorySegment left, MemorySegment right) {
+    public MemorySegment condition(IConditionalBranchInstruction.IOperator op, MemorySegment left, MemorySegment right) {
         var predicate = op.toString();
         return llvm.compare(predicate.equals("eq") || predicate.equals("ne") ? predicate : "s" + predicate, left, right);
     }

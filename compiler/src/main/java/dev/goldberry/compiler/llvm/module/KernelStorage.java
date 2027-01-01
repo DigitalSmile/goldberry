@@ -1,38 +1,31 @@
-package dev.goldberry.compiler.llvm;
+package dev.goldberry.compiler.llvm.module;
 
 import java.lang.foreign.MemorySegment;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.Set;
 
 import com.ibm.wala.classLoader.IClass;
 import com.ibm.wala.classLoader.IField;
 import com.ibm.wala.ipa.callgraph.CGNode;
-import com.ibm.wala.ssa.SSAArrayStoreInstruction;
 import com.ibm.wala.ssa.SSAFieldAccessInstruction;
-import com.ibm.wala.ssa.SSAGetInstruction;
 import com.ibm.wala.ssa.SSAInstruction;
-import com.ibm.wala.ssa.SSAInvokeInstruction;
-import com.ibm.wala.ssa.SSAInstanceofInstruction;
-import com.ibm.wala.ssa.SSACheckCastInstruction;
 import com.ibm.wala.ssa.SSANewInstruction;
-import com.ibm.wala.ssa.SSAPhiInstruction;
 import com.ibm.wala.ssa.SSAPutInstruction;
-import com.ibm.wala.ssa.SSAThrowInstruction;
 import com.ibm.wala.types.TypeReference;
-import com.ibm.wala.util.graph.traverse.DFS;
 
-import dev.goldberry.compiler.wala.LiveReferences;
+import dev.goldberry.compiler.llvm.ir.Llvm;
+import dev.goldberry.compiler.llvm.runtime.ManagedHeap;
 import dev.goldberry.compiler.wala.Program;
-import dev.goldberry.compiler.wala.ThrowableTypes;
+import dev.goldberry.compiler.wala.analysis.HeapAnalysis;
+import dev.goldberry.compiler.wala.analysis.LiveReferences;
+import dev.goldberry.compiler.wala.exceptions.ThrowableTypes;
 
 /// Layout of a kernel's class state. The worker traces reference fields
 /// separately from the scalar payload. Independent kernels use stack storage.
-final class KernelStorage {
-    private static final int MAX_ARRAY_BYTES = 16 * 1024;
-
+///
+/// @hidden
+public final class KernelStorage {
     private final Llvm llvm;
     private final Program program;
     private final Map<IClass, Integer> started = new LinkedHashMap<>();
@@ -42,8 +35,8 @@ final class KernelStorage {
     private final MemorySegment layout;
     private int references;
     private final int prepared;
-    final ManagedHeap heap;
-    final ThrowableTypes types;
+    public final ManagedHeap heap;
+    public final ThrowableTypes types;
 
     private record Site(CGNode method, int value) {}
 
@@ -51,7 +44,7 @@ final class KernelStorage {
         this.llvm = llvm;
         this.program = program;
         types = new ThrowableTypes(program);
-        heap = needsHeap() ? new ManagedHeap(llvm) : null;
+        heap = HeapAnalysis.requiresHeap(program) ? new ManagedHeap(llvm) : null;
         for (var node : program.nodes()) {
             var method = node.getMethod();
             if ((!method.isStatic() && !types.isThrowable(method.getDeclaringClass().getReference()))
@@ -82,7 +75,7 @@ final class KernelStorage {
         layout = llvm.structType(members.toArray(MemorySegment[]::new));
     }
 
-    static IllegalArgumentException unsupported(CGNode node, SSAInstruction op, IllegalArgumentException error) {
+    public static IllegalArgumentException unsupported(CGNode node, SSAInstruction op, IllegalArgumentException error) {
         var cfg = node.getIR().getControlFlowGraph();
         return new IllegalArgumentException(node.getMethod().getSignature() + " at bytecode "
                 + cfg.getProgramCounter(op.iIndex()) + ": " + error.getMessage(), error);
@@ -135,58 +128,7 @@ final class KernelStorage {
                 };
     }
 
-    // A phi is writable only when every path leads to fresh storage or this initializer's own table.
-    private boolean writable(CGNode node, int value, Set<Integer> seen) {
-        if (!seen.add(value) || node.getIR().getSymbolTable().isNullConstant(value)) return true;
-        return switch (node.getDU().getDef(value)) {
-            case SSANewInstruction _ -> true;
-            case SSAGetInstruction get -> node.getMethod().isClinit()
-                    && program.field(get).getDeclaringClass() == node.getMethod().getDeclaringClass();
-            case SSAPhiInstruction phi -> {
-                for (int i = 0; i < phi.getNumberOfUses(); i++)
-                    if (!writable(node, phi.getUse(i), seen)) yield false;
-                yield true;
-            }
-            case null, default -> false;
-        };
-    }
-
-    // Select one representation across helpers and phi edges before laying out any fields.
-    private boolean needsHeap() {
-        long bytes = 0;
-        for (var node : program.nodes()) {
-            var method = node.getMethod();
-            if (!method.isStatic() || method.hasExceptionHandler() || method.getReturnType().isReferenceType()) return true;
-            var ir = node.getIR();
-            if (ir == null) continue;
-            var symbols = ir.getSymbolTable();
-            var cfg = ir.getControlFlowGraph();
-            for (var op : ir.getInstructions()) {
-                if (op instanceof SSAThrowInstruction || op instanceof SSAInstanceofInstruction
-                        || op instanceof SSACheckCastInstruction || op instanceof SSAInvokeInstruction call && !call.isStatic())
-                    return true;
-                if (op instanceof SSAPutInstruction put && (!method.isClinit()
-                        || program.field(put).getDeclaringClass() != method.getDeclaringClass()
-                        || put.getDeclaredFieldType().isClassType()
-                        || put.getDeclaredFieldType() == TypeReference.IntArray && !writable(node, put.getVal(), new HashSet<>())))
-                    return true;
-                if (op instanceof SSAArrayStoreInstruction store && !writable(node, store.getArrayRef(), new HashSet<>()))
-                    return true;
-                if (!(op instanceof SSANewInstruction allocation)) continue;
-                if (allocation.getConcreteType() != TypeReference.IntArray) return true;
-                int size = allocation.getUse(0);
-                if (!symbols.isIntegerConstant(size)) return true;
-                int length = symbols.getIntValue(size);
-                bytes += (length + 1L) * Integer.BYTES;
-                if (length < 0 || bytes > MAX_ARRAY_BYTES) return true;
-                var block = cfg.getBlockForInstruction(allocation.iIndex());
-                if (DFS.getReachableNodes(cfg, cfg.getNormalSuccessors(block)).contains(block)) return true;
-            }
-        }
-        return program.hasInitializationCycle();
-    }
-
-    MemorySegment prepare() {
+    public MemorySegment prepare() {
         if (members.isEmpty()) return llvm.zero(llvm.ptr);
         var state = llvm.stackSlot(layout);
         started.forEach((_, index) -> llvm.store(llvm.zero(llvm.i8), llvm.field(layout, state, index)));
@@ -199,7 +141,7 @@ final class KernelStorage {
         return state;
     }
 
-    MemorySegment attach(MemorySegment function, MemorySegment worker, MemorySegment parent) {
+    public MemorySegment attach(MemorySegment function, MemorySegment worker, MemorySegment parent) {
         if (prepared < 0) return llvm.zero(llvm.ptr);
         var state = heap.state(worker, parent, references, llvm.size(layout));
         llvm.require(function, llvm.compare("ne", state, llvm.zero(llvm.ptr)), 5);
@@ -217,19 +159,19 @@ final class KernelStorage {
         return state;
     }
 
-    MemorySegment flag(MemorySegment state, IClass owner) {
+    public MemorySegment flag(MemorySegment state, IClass owner) {
         var index = started.get(owner);
         return index == null ? null : llvm.field(layout, heap == null ? state : heap.data(state), index);
     }
 
-    MemorySegment address(MemorySegment state, IField field) {
+    public MemorySegment address(MemorySegment state, IField field) {
         int index = fields.get(field);
         if (heap == null) return llvm.field(layout, state, index);
         if (LiveReferences.managed(field.getFieldTypeReference())) return heap.slot(state, index);
         return llvm.field(layout, heap.data(state), index);
     }
 
-    MemorySegment allocate(MemorySegment state, CGNode node, SSANewInstruction allocation) {
+    public MemorySegment allocate(MemorySegment state, CGNode node, SSANewInstruction allocation) {
         int length = node.getIR().getSymbolTable().getIntValue(allocation.getUse(0));
         var array = node.getMethod().isClinit()
                 ? llvm.field(layout, state, arrays.get(new Site(node, allocation.getDef())))

@@ -1,4 +1,4 @@
-package dev.goldberry.compiler.llvm;
+package dev.goldberry.compiler.llvm.ir;
 
 import static java.lang.foreign.MemorySegment.NULL;
 import static java.lang.foreign.ValueLayout.ADDRESS;
@@ -24,8 +24,10 @@ import java.util.Map;
 
 /// One thread-confined LLVM 21 context, module and builder. All native handles
 /// returned by this class are borrowed and expire when the module is closed.
+///
+/// @hidden
 @SuppressWarnings("restricted")
-final class Llvm implements AutoCloseable {
+public final class Llvm implements AutoCloseable {
     private static final Linker LINKER = Linker.nativeLinker();
     private static final int LLVM_INTERNAL_LINKAGE = 8;
     private static final int LLVM_RETURN_STATUS_ACTION = 2;
@@ -45,7 +47,10 @@ final class Llvm implements AutoCloseable {
     private final MemorySegment module;
     private final MemorySegment builder;
     private MemorySegment memset;
-    final MemorySegment i8, i16, i32, i64, ptr, voidType;
+    final MemorySegment i16;
+
+    /// Type handles for instructions in this context only.
+    public final MemorySegment i8, i32, i64, ptr, voidType;
 
     private static String triple(String target) {
         return switch (target) {
@@ -63,7 +68,11 @@ final class Llvm implements AutoCloseable {
         return target.startsWith("x86_64") ? "x86-64" : "generic";
     }
 
-    Llvm(Path library, String target) {
+    /// Opens the LLVM library and selects the target data layout for this module.
+    ///
+    /// @param library path to LLVM 21
+    /// @param target supported architecture and platform name
+    public Llvm(Path library, String target) {
         try {
             String name = triple(target);
             symbols = SymbolLookup.libraryLookup(library.toAbsolutePath(), arena);
@@ -102,13 +111,16 @@ final class Llvm implements AutoCloseable {
         }
     }
 
-    MemorySegment function(String name, MemorySegment result, MemorySegment... parameters) {
+    public MemorySegment function(String name, MemorySegment result, MemorySegment... parameters) {
         var type = ref("LLVMFunctionType", result, array(parameters), parameters.length, 0);
         return ref("LLVMAddFunction", module, arena.allocateFrom(name), type);
     }
 
     /// Immutable UTF-8 storage in the generated object. Reserve zero for the C terminator.
-    MemorySegment literal(String value) {
+    ///
+    /// @param value text to intern in this module, or null
+    /// @return a constant pointer, null for a null value
+    public MemorySegment literal(String value) {
         if (value == null) return zero(ptr);
         return literals.computeIfAbsent(value, text -> {
             var bytes = text.getBytes(StandardCharsets.UTF_8);
@@ -125,55 +137,55 @@ final class Llvm implements AutoCloseable {
         });
     }
 
-    MemorySegment param(MemorySegment function, int index) {
+    public MemorySegment param(MemorySegment function, int index) {
         return ref("LLVMGetParam", function, index);
     }
 
-    MemorySegment typeOf(MemorySegment value) {
+    public MemorySegment typeOf(MemorySegment value) {
         return ref("LLVMTypeOf", value);
     }
 
-    MemorySegment arrayType(MemorySegment element, int length) {
+    public MemorySegment arrayType(MemorySegment element, int length) {
         return ref("LLVMArrayType2", element, (long) length);
     }
 
-    MemorySegment structType(MemorySegment... fields) {
+    public MemorySegment structType(MemorySegment... fields) {
         return ref("LLVMStructTypeInContext", context, array(fields), fields.length, 0);
     }
 
-    long size(MemorySegment type) {
+    public long size(MemorySegment type) {
         return (long) invoke("LLVMABISizeOfType", JAVA_LONG, layout, type);
     }
 
-    int alignment(MemorySegment type) {
+    public int alignment(MemorySegment type) {
         return (int) invoke("LLVMABIAlignmentOfType", JAVA_INT, layout, type);
     }
 
-    long offset(MemorySegment type, int field) {
+    public long offset(MemorySegment type, int field) {
         return (long) invoke("LLVMOffsetOfElement", JAVA_LONG, layout, type, field);
     }
 
-    MemorySegment block(MemorySegment function, String name) {
+    public MemorySegment block(MemorySegment function, String name) {
         return ref("LLVMAppendBasicBlockInContext", context, function, arena.allocateFrom(name));
     }
 
-    void position(MemorySegment block) {
+    public void position(MemorySegment block) {
         invoke("LLVMPositionBuilderAtEnd", null, builder, block);
     }
 
-    MemorySegment insertionBlock() {
+    public MemorySegment insertionBlock() {
         return ref("LLVMGetInsertBlock", builder);
     }
 
-    MemorySegment phi(MemorySegment type) {
+    public MemorySegment phi(MemorySegment type) {
         return ref("LLVMBuildPhi", builder, type, empty);
     }
 
-    void incoming(MemorySegment phi, MemorySegment value, MemorySegment block) {
+    public void incoming(MemorySegment phi, MemorySegment value, MemorySegment block) {
         invoke("LLVMAddIncoming", null, phi, arena.allocateFrom(ADDRESS, value), arena.allocateFrom(ADDRESS, block), 1);
     }
 
-    MemorySegment binary(String op, MemorySegment left, MemorySegment right) {
+    public MemorySegment binary(String op, MemorySegment left, MemorySegment right) {
         String fn = switch (op) {
             case "add" -> "Add";
             case "sub" -> "Sub";
@@ -191,13 +203,13 @@ final class Llvm implements AutoCloseable {
         return ref("LLVMBuild" + fn, builder, left, right, empty);
     }
 
-    MemorySegment compare(String op, MemorySegment left, MemorySegment right) {
+    public MemorySegment compare(String op, MemorySegment left, MemorySegment right) {
         int index = PREDICATES.indexOf(op);
         if (index < 0) throw new IllegalArgumentException("unsupported LLVM comparison " + op);
         return ref("LLVMBuildICmp", builder, 32 + index, left, right, empty);
     }
 
-    MemorySegment cast(String op, MemorySegment value, MemorySegment type) {
+    public MemorySegment cast(String op, MemorySegment value, MemorySegment type) {
         String fn = switch (op) {
             case "trunc" -> "LLVMBuildTrunc";
             case "sext" -> "LLVMBuildSExt";
@@ -207,44 +219,47 @@ final class Llvm implements AutoCloseable {
         return ref(fn, builder, value, type, empty);
     }
 
-    MemorySegment select(MemorySegment condition, MemorySegment yes, MemorySegment no) {
+    public MemorySegment select(MemorySegment condition, MemorySegment yes, MemorySegment no) {
         return ref("LLVMBuildSelect", builder, condition, yes, no, empty);
     }
 
-    MemorySegment constant(MemorySegment type, long bits) {
+    public MemorySegment constant(MemorySegment type, long bits) {
         return ref("LLVMConstInt", type, bits, 0);
     }
 
-    MemorySegment zero(MemorySegment type) {
+    public MemorySegment zero(MemorySegment type) {
         return ref("LLVMConstNull", type);
     }
 
-    void internal(MemorySegment symbol) {
+    public void internal(MemorySegment symbol) {
         invoke("LLVMSetLinkage", null, symbol, LLVM_INTERNAL_LINKAGE);
     }
 
-    MemorySegment stackSlot(MemorySegment type) {
+    public MemorySegment stackSlot(MemorySegment type) {
         return ref("LLVMBuildAlloca", builder, type, empty);
     }
 
-    MemorySegment address(MemorySegment elementType, MemorySegment base, MemorySegment index) {
+    public MemorySegment address(MemorySegment elementType, MemorySegment base, MemorySegment index) {
         return ref("LLVMBuildGEP2", builder, elementType, base, array(index), 1, empty);
     }
 
-    MemorySegment field(MemorySegment structType, MemorySegment base, int index) {
+    public MemorySegment field(MemorySegment structType, MemorySegment base, int index) {
         return ref("LLVMBuildStructGEP2", builder, structType, base, index, empty);
     }
 
-    MemorySegment load(MemorySegment type, MemorySegment pointer) {
+    public MemorySegment load(MemorySegment type, MemorySegment pointer) {
         return ref("LLVMBuildLoad2", builder, type, pointer, empty);
     }
 
-    void store(MemorySegment value, MemorySegment pointer) {
+    public void store(MemorySegment value, MemorySegment pointer) {
         ref("LLVMBuildStore", builder, value, pointer);
     }
 
     /// Force an inline fill so a standalone kernel never imports libc's memset.
-    void clear(MemorySegment pointer, long bytes) {
+    ///
+    /// @param pointer start of the writable region
+    /// @param bytes constant number of bytes to zero
+    public void clear(MemorySegment pointer, long bytes) {
         var i1 = ref("LLVMInt1TypeInContext", context);
         if (memset == null)
             memset = function("llvm.memset.inline.p0.i64", voidType, ptr, i8, i64, i1);
@@ -252,35 +267,39 @@ final class Llvm implements AutoCloseable {
         call(memset, pointer, zero(i8), constant(i64, bytes), constant(i1, 1));
     }
 
-    MemorySegment call(MemorySegment function, MemorySegment... arguments) {
+    public MemorySegment call(MemorySegment function, MemorySegment... arguments) {
         var type = ref("LLVMGlobalGetValueType", function);
         return ref("LLVMBuildCall2", builder, type, function, array(arguments), arguments.length, empty);
     }
 
-    void callReporter(MemorySegment reporter, MemorySegment... arguments) {
+    public void callReporter(MemorySegment reporter, MemorySegment... arguments) {
         var parameters = array(ptr, ptr, i32, ptr, ptr);
         var type = ref("LLVMFunctionType", voidType, parameters, 5, 0);
         ref("LLVMBuildCall2", builder, type, reporter, array(arguments), arguments.length, empty);
     }
 
-    void ret(MemorySegment value) {
+    public void ret(MemorySegment value) {
         ref("LLVMBuildRet", builder, value);
     }
 
-    void branch(MemorySegment block) {
+    public void branch(MemorySegment block) {
         ref("LLVMBuildBr", builder, block);
     }
 
-    void branch(MemorySegment condition, MemorySegment yes, MemorySegment no) {
+    public void branch(MemorySegment condition, MemorySegment yes, MemorySegment no) {
         ref("LLVMBuildCondBr", builder, condition, yes, no);
     }
 
-    void require(MemorySegment function, MemorySegment condition, int failureStatus) {
+    public void require(MemorySegment function, MemorySegment condition, int failureStatus) {
         require(function, condition, () -> ret(constant(i32, failureStatus)));
     }
 
     /// The failure emitter must terminate its path. Continue building in the success block.
-    void require(MemorySegment function, MemorySegment condition, Runnable fail) {
+    ///
+    /// @param function enclosing LLVM function
+    /// @param condition true on the success edge
+    /// @param fail emits the false edge
+    public void require(MemorySegment function, MemorySegment condition, Runnable fail) {
         var success = block(function, "ok");
         var failure = block(function, "failed");
         branch(condition, success, failure);
@@ -289,15 +308,19 @@ final class Llvm implements AutoCloseable {
         position(success);
     }
 
-    MemorySegment switchOn(MemorySegment value, MemorySegment fallback, int cases) {
+    public MemorySegment switchOn(MemorySegment value, MemorySegment fallback, int cases) {
         return ref("LLVMBuildSwitch", builder, value, fallback, cases);
     }
 
-    void addCase(MemorySegment instruction, MemorySegment value, MemorySegment block) {
+    public void addCase(MemorySegment instruction, MemorySegment value, MemorySegment block) {
         invoke("LLVMAddCase", null, instruction, value, block);
     }
 
-    void emit(Path object) throws IOException {
+    /// Verifies and optimizes the module, then writes a new object file.
+    ///
+    /// @param object destination that must not already exist
+    /// @throws IOException if the file cannot be created or written
+    public void emit(Path object) throws IOException {
         check("LLVMVerifyModule", module, LLVM_RETURN_STATUS_ACTION);
         optimize();
         check("LLVMVerifyModule", module, LLVM_RETURN_STATUS_ACTION);

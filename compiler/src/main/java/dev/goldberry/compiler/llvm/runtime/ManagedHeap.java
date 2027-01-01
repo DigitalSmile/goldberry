@@ -1,12 +1,16 @@
-package dev.goldberry.compiler.llvm;
+package dev.goldberry.compiler.llvm.runtime;
 
 import java.lang.foreign.MemorySegment;
 import java.util.function.IntConsumer;
 import java.util.function.IntFunction;
 
+import dev.goldberry.compiler.llvm.ir.Llvm;
+
 /// Emits worker-local root frames and managed runtime calls for one LLVM module.
 /// Only object headers belong in roots. The runtime owns the zeroed scalar payload.
-final class ManagedHeap {
+///
+/// @hidden
+public final class ManagedHeap {
     private final Llvm llvm;
     private final MemorySegment frameType;
     private final MemorySegment alloc;
@@ -14,7 +18,7 @@ final class ManagedHeap {
     private final MemorySegment slot;
     private final MemorySegment data;
 
-    ManagedHeap(Llvm llvm) {
+    public ManagedHeap(Llvm llvm) {
         this.llvm = llvm;
         frameType = llvm.structType(llvm.ptr, llvm.ptr, llvm.i64);
         if (llvm.size(llvm.ptr) != 8 || llvm.alignment(llvm.ptr) != 8
@@ -30,12 +34,16 @@ final class ManagedHeap {
     }
 
     /// Reserves space for the largest live set in this activation.
-    MemorySegment frame(MemorySegment parent, int capacity) {
+    ///
+    /// @param parent caller's frame
+    /// @param capacity maximum number of simultaneously live references
+    /// @return an initially empty root frame
+    public MemorySegment frame(MemorySegment parent, int capacity) {
         var slots = capacity == 0 ? llvm.zero(llvm.ptr) : llvm.stackSlot(llvm.arrayType(llvm.ptr, capacity));
         return frame(parent, slots, 0);
     }
 
-    MemorySegment frame(MemorySegment parent, MemorySegment slots, int count) {
+    public MemorySegment frame(MemorySegment parent, MemorySegment slots, int count) {
         var frame = llvm.stackSlot(frameType);
         llvm.store(parent, llvm.field(frameType, frame, 0));
         llvm.store(slots, llvm.field(frameType, frame, 1));
@@ -44,7 +52,11 @@ final class ManagedHeap {
     }
 
     /// The non-moving collector scans exactly this prefix while the worker is inside the call.
-    void publish(MemorySegment frame, int[] live, IntFunction<MemorySegment> value) {
+    ///
+    /// @param frame current activation's frame
+    /// @param live SSA numbers of references to retain
+    /// @param value resolves a number to its object header
+    public void publish(MemorySegment frame, int[] live, IntFunction<MemorySegment> value) {
         if (live.length != 0) {
             var slots = llvm.load(llvm.ptr, llvm.field(frameType, frame, 1));
             for (int i = 0; i < live.length; i++)
@@ -53,22 +65,38 @@ final class ManagedHeap {
         llvm.store(llvm.constant(llvm.i64, live.length), llvm.field(frameType, frame, 2));
     }
 
-    /// Requests the worker's state object with traced references and untraced scalar storage.
-    MemorySegment state(MemorySegment heap, MemorySegment parent, int references, long bytes) {
+    /// Requests the application's state object with traced references and untraced scalar storage.
+    ///
+    /// @param heap current application heap
+    /// @param parent caller roots to preserve during allocation
+    /// @param references number of traced fields
+    /// @param bytes size of the scalar payload
+    /// @return the state pointer, null on allocation or layout failure
+    public MemorySegment state(MemorySegment heap, MemorySegment parent, int references, long bytes) {
         return llvm.call(state, heap, parent, llvm.constant(llvm.i64, references), llvm.constant(llvm.i64, bytes));
     }
 
-    /// Returns the address of a traced reference slot.
-    MemorySegment slot(MemorySegment object, int index) {
+    /// {@return the address of a traced reference slot}
+    ///
+    /// @param object owning object header
+    /// @param index zero-based field index
+    public MemorySegment slot(MemorySegment object, int index) {
         return slot(object, llvm.constant(llvm.i64, index));
     }
 
-    MemorySegment slot(MemorySegment object, MemorySegment index) {
+    public MemorySegment slot(MemorySegment object, MemorySegment index) {
         return llvm.call(slot, object, index);
     }
 
-    /// Returns the object header on success. Both failures follow the instruction's exceptional edges.
-    MemorySegment allocate(MemorySegment function, MemorySegment heap, MemorySegment frame, MemorySegment length,
+    /// Emits a checked allocation for a Java int array.
+    ///
+    /// @param function enclosing LLVM function
+    /// @param heap current application heap
+    /// @param frame roots live across the allocation
+    /// @param length signed Java element count
+    /// @param failure emits the negative length or exhaustion path
+    /// @return the array header on success
+    public MemorySegment allocate(MemorySegment function, MemorySegment heap, MemorySegment frame, MemorySegment length,
                            IntConsumer failure) {
         llvm.require(function, llvm.compare("sge", length, llvm.zero(llvm.i32)), () -> failure.accept(4));
         // Widen first so the length word and all Integer.MAX_VALUE elements fit in size_t.
@@ -80,8 +108,10 @@ final class ManagedHeap {
         return object;
     }
 
-    /// Returns the scalar payload. An int array starts with its length word.
-    MemorySegment data(MemorySegment object) {
+    /// {@return the scalar payload, starting with the length word for an int array}
+    ///
+    /// @param object live object header
+    public MemorySegment data(MemorySegment object) {
         return llvm.call(data, object);
     }
 }

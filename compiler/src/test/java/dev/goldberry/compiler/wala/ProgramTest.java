@@ -1,6 +1,7 @@
 package dev.goldberry.compiler.wala;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -18,9 +19,17 @@ import com.ibm.wala.ssa.SSAFieldAccessInstruction;
 import com.ibm.wala.ssa.SSAInvokeInstruction;
 import com.ibm.wala.types.FieldReference;
 
+import dev.goldberry.compiler.wala.analysis.HeapAnalysis;
+
 class ProgramTest {
     static class Seed {
         static int value = 7;
+    }
+
+    static class ArraysInHelpers {
+        static int atLimit(int x, int y) { return (new int[2047])[x] + lookup(y); }
+        static int overLimit(int x, int y) { return (new int[2048])[x] + lookup(y); }
+        static int lookup(int index) { return (new int[2047])[index]; }
     }
 
     static class Bias {
@@ -93,6 +102,13 @@ class ProgramTest {
     private static Program program(String entry) throws Exception {
         var classes = Path.of(ProgramTest.class.getProtectionDomain().getCodeSource().getLocation().toURI());
         return WalaMain.graph(classes, null, entry + "(II)I");
+    }
+
+    @Test
+    void countsArrayLengthWordsAcrossHelpersBeforeSelectingStorage() throws Exception {
+        var owner = ArraysInHelpers.class.getName();
+        assertFalse(HeapAnalysis.requiresHeap(program(owner + ".atLimit")));
+        assertTrue(HeapAnalysis.requiresHeap(program(owner + ".overLimit")));
     }
 
     @Test

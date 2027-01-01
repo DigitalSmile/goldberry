@@ -9,15 +9,81 @@ keeps references alive across a collecting call. Both passed on
 [all six targets](verification.md#qr-and-managed-arrays).
 
 The worker also supports [application state and custom exceptions](verification.md#throwables-and-application-state).
-Next, extend the application graph to [selected JDK methods](#expansion-after-the-qr-kernel)
-and generalize the object model.
 
+[Delivery checklist](#delivery-checklist) ·
 [Build and ABI](../compiler/README.md) ·
 [Java SE 25 versus LLVM 21](compiler-semantics.md) ·
 [Independent compiler reuse](compiler-reuse.md) ·
 [Native runtime plan](compiler-runtime-plan.md) ·
 [Architecture decision](snapshot/adr/0893-emit-llvm-directly-from-wala-ssa.md) ·
 [Baseline and checks](verification.md#production-kernel-baseline)
+
+## Delivery checklist
+
+Check an item when its named cases pass and link the result in
+[Verification](verification.md#wala-compiler). Record remaining cases as
+separate open items. The IDs refer to the [original requirements and
+acceptance checks](compiler-changes.md).
+
+### Compiler and libraries
+
+- [x] Compile static integer kernels from class files, directories and JARs.
+  [Compare Lottie scaling with HotSpot](verification.md#production-kernel-baseline).
+- [x] Discover initializers, run them on first use and compile bounded `int[]`
+  tables. [Verify every QR product](verification.md#qr-and-managed-arrays).
+- [x] [Survey JDK bodies and native dependencies](verification.md#independent-compiler-reuse)
+  and emit selected methods in isolation.
+- [x] Group [heap analysis and LLVM emission](#compiler-responsibilities)
+  into packages by responsibility. [Compare objects for all six targets](verification.md#compiler-emission-refactor).
+- [ ] **Next** · Resolve target JDK bodies and initializers from application
+  calls, starting with [`Integer.rotateLeft`](#expansion-after-the-qr-kernel) (F09, D02).
+- [ ] Implement [array copy and clone](compiler-reuse.md#which-services-to-implement-first)
+  with checked reference copies and overlap handling (A13, H02).
+- [ ] Provide class mirrors for runtime type queries (Y01).
+- [ ] Implement narrow primitive storage and call boundaries (N08).
+- [ ] Add Java floating-point arithmetic, comparisons and conversions (N09–N15).
+- [ ] Generalize layouts, constructors, casts and virtual and interface calls
+  beyond throwable classes (A01–A07, D03–D05).
+- [ ] Support general reference arrays, checked stores and multidimensional allocation (A08–A12).
+- [ ] Compile QR `Level` and verify each `values()` result is independent.
+- [ ] Verify class inputs and stack maps, support module paths and multi-release
+  JARs, and enforce access rules (F01–F05, L01–L07).
+- [ ] Link dynamic calls and captured lambdas, expose reflection metadata
+  and accept classes supplied at runtime (D06, Y03–Y10, L12).
+
+### Runtime
+
+- [x] R0 · [Run a kernel on a C17 worker](verification.md#native-runtime-kernel)
+  with a bounded heap and precise collection.
+- [x] R1 · Allocate dynamic `int[]` values from LLVM and keep a caller's array
+  alive [through collection in a helper](verification.md#qr-and-managed-arrays).
+- [x] R2 · [Retire dead roots](verification.md#managed-reference-lifetimes)
+  and preserve live locals through [catch and finally](verification.md#worker-state-and-exception-handling).
+- [x] R2 · Preserve [custom exceptions](verification.md#throwables-and-application-state),
+  causes, suppressed failures and Java frames. Handle protected static reads and writes.
+- [ ] R2 · Recover missing handler edges when constructor arguments change locals (D10).
+- [ ] R2 · Support explicitly replaced stack traces (H09).
+- [ ] R2 · Manage general Java strings and their lifetimes (Y02).
+- [x] R3 · Share [class state and initialization failures](verification.md#throwables-and-application-state)
+  across successive workers in one application.
+- [ ] R3 · [Allow concurrent workers](compiler-runtime-plan.md#r3-java-threads-and-a-shared-heap)
+  with coordinated collection, monitors, interrupts and Java memory ordering (H04, M04–M09, T01–T06, T08).
+- [x] R4 · [Probe typed calls and callbacks on Linux x64](verification.md#native-call-options).
+- [ ] R4 · Generate [foreign calls](compiler-runtime-plan.md#native-calls) and callbacks.
+  Verify aggregates, lifetimes and calling conventions on each target (M10–M11, P05–P06).
+- [ ] R4 · Run timers and cancellable file reads, then [drain I/O and shut down](compiler-runtime-plan.md#r4-io-ffm-and-shutdown)
+  without leaking handles or workers.
+
+### Standalone applications
+
+- [x] [Walk the counter and Showcase entry graphs](verification.md#semantic-inventory)
+  and identify missing actions and callbacks.
+- [ ] Reach the woven counter commands and Showcase startup callbacks.
+  Resolve resources, providers and native dependencies (F08, Y12, P02).
+- [ ] Launch a [Java `main(String[])`](#boundary-for-standalone-applications)
+  without a JVM. Compare arguments, output, uncaught failures and exit status with HotSpot (T09–T10).
+- [ ] Run the counter smoke test on Linux x64, including both actions.
+- [ ] Run the Showcase CPU smoke test on Linux x64 and verify startup and shutdown.
 
 ## Target boundary
 
@@ -61,13 +127,26 @@ JDK 25 class files or JAR
                → zig cc + C17 host + runtime services → executable
 ```
 
-| Responsibility | Implementation boundary |
+### Compiler responsibilities
+
+The command line stays at `dev.goldberry.compiler.wala.WalaMain`.
+[WalaLlvm.emit](../compiler/src/main/java/dev/goldberry/compiler/llvm/WalaLlvm.java)
+builds one module and exports its entry points. [MethodEmitter](../compiler/src/main/java/dev/goldberry/compiler/llvm/MethodEmitter.java)
+routes each WALA instruction to the relevant operation. These packages
+live under `dev.goldberry.compiler`.
+
+| Package | Responsibility |
 |---|---|
-| Discover code and resolve members | [WalaMain](../compiler/src/main/java/dev/goldberry/compiler/wala/WalaMain.java) uses WALA's hierarchy and graph. Keep the selected entry separate from methods needed for analysis. |
-| Preserve Java behavior | Use [WALA SSA and DefUse](https://github.com/wala/WALA/wiki/Intermediate-Representation-%28IR%29) for operand origins and uses. Apply rules such as shift widths, failure propagation and initialization order once per operation family. [JavaIntegers](../compiler/src/main/java/dev/goldberry/compiler/llvm/JavaIntegers.java) is the current example. |
-| Emit machine code | [WalaLlvm](../compiler/src/main/java/dev/goldberry/compiler/llvm/WalaLlvm.java) maps WALA values and blocks directly to LLVM. [Llvm](../compiler/src/main/java/dev/goldberry/compiler/llvm/Llvm.java) owns the LLVM 21 FFM calls. Leave optimization and target instruction selection to LLVM. |
-| Link and run | Keep `kernel.o` independently linkable. Preserve the two int inputs and caller-owned result slot. Status 0 writes a result. Status 2 reports division or remainder by zero. Every failure leaves the slot untouched. |
-| Supply managed services | [C17 runtime](../compiler/runtime/include/gb_runtime.h) owns heap storage, collection and worker lifetimes. A managed object imports the versioned symbols it needs. |
+| [`wala`](../compiler/src/main/java/dev/goldberry/compiler/wala/Program.java) | Select the entry, discover required initializers and resolve declarations. |
+| [`wala.input`](../compiler/src/main/java/dev/goldberry/compiler/wala/input/ProtectedFields.java) | Preserve exceptional control flow for protected static accesses in WALA's analysis copy. |
+| [`wala.analysis`](../compiler/src/main/java/dev/goldberry/compiler/wala/analysis/HeapAnalysis.java) | Select storage for the graph and identify [live roots](../compiler/src/main/java/dev/goldberry/compiler/wala/analysis/LiveReferences.java) at each collection point. |
+| [`wala.exceptions`](../compiler/src/main/java/dev/goldberry/compiler/wala/exceptions/ExceptionHandlers.java) | Identify concrete throwable classes and select the matching Java handler and predecessor. |
+| [`llvm.ir`](../compiler/src/main/java/dev/goldberry/compiler/llvm/ir/Llvm.java) | Own LLVM 21 bindings, [integer operations](../compiler/src/main/java/dev/goldberry/compiler/llvm/ir/JavaIntegers.java), verification and optimization. |
+| [`llvm.runtime`](../compiler/src/main/java/dev/goldberry/compiler/llvm/runtime/ManagedHeap.java) | Emit heap, root frame and [throwable services](../compiler/src/main/java/dev/goldberry/compiler/llvm/runtime/Throwables.java) against the [C17 ABI](../compiler/runtime/include/gb_runtime.h). |
+| [`llvm.module`](../compiler/src/main/java/dev/goldberry/compiler/llvm/module/KernelModule.java) | Declare helpers and lay out [class state and bounded storage](../compiler/src/main/java/dev/goldberry/compiler/llvm/module/KernelStorage.java) once per module. |
+| [`llvm.method`](../compiler/src/main/java/dev/goldberry/compiler/llvm/method/MethodFrame.java) | Bind [SSA values](../compiler/src/main/java/dev/goldberry/compiler/llvm/method/SsaValues.java), manage the activation and connect [normal](../compiler/src/main/java/dev/goldberry/compiler/llvm/method/ControlFlow.java) and [exceptional](../compiler/src/main/java/dev/goldberry/compiler/llvm/method/ExceptionFlow.java) edges. |
+| [`llvm.memory`](../compiler/src/main/java/dev/goldberry/compiler/llvm/memory/MemoryAccess.java) | Guard [first use](../compiler/src/main/java/dev/goldberry/compiler/llvm/memory/ClassInitialization.java), allocate objects and emit checked field and array accesses. |
+| [`llvm.calls`](../compiler/src/main/java/dev/goldberry/compiler/llvm/calls/Calls.java) | Dispatch application calls, throwable overrides and supported [library calls](../compiler/src/main/java/dev/goldberry/compiler/llvm/calls/LibraryCalls.java). |
 
 **Review rule.** Every new lowering must explain the Java behavior it
 preserves and work for unrelated classes with that behavior. Reject patches
@@ -118,7 +197,7 @@ from the graph because a field read was the only active use.
 
 ### 2. Execute scalar initialization
 
-[KernelStorage](../compiler/src/main/java/dev/goldberry/compiler/llvm/KernelStorage.java)
+[KernelStorage](../compiler/src/main/java/dev/goldberry/compiler/llvm/module/KernelStorage.java)
 allocates fields and guards per independent invocation or per managed
 application. The class-file API reads
 constant values. The generated code marks a class started before its

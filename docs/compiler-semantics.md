@@ -57,7 +57,7 @@ because [Java SE 25 makes them optional](https://docs.oracle.com/en/java/javase/
 The post-WALA work is **W, N, A, D and M**. Objects and arrays, calls
 and exceptions, and coordination with the runtime account for **39 of
 the 55**. I found no need to patch LLVM itself. Goldberry needs additional
-bindings in [Llvm](../compiler/src/main/java/dev/goldberry/compiler/llvm/Llvm.java)
+bindings in [Llvm](../compiler/src/main/java/dev/goldberry/compiler/llvm/ir/Llvm.java)
 to express these decisions through existing LLVM facilities.
 
 Three compiler items are specific to this project. W06 guards WALA's

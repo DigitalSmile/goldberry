@@ -1,4 +1,4 @@
-package dev.goldberry.compiler.wala;
+package dev.goldberry.compiler.wala.analysis;
 
 import static com.ibm.wala.util.collections.Iterator2Collection.toList;
 import static com.ibm.wala.util.collections.Iterator2Iterable.make;

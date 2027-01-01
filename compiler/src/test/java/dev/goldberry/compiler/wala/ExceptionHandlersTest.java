@@ -24,6 +24,10 @@ import com.ibm.wala.ssa.SSAThrowInstruction;
 import com.ibm.wala.types.ClassLoaderReference;
 import com.ibm.wala.types.TypeReference;
 
+import dev.goldberry.compiler.wala.analysis.LiveReferences;
+import dev.goldberry.compiler.wala.exceptions.ExceptionHandlers;
+import dev.goldberry.compiler.wala.exceptions.ThrowableTypes;
+
 class ExceptionHandlersTest {
     static class Broken {
         static int value = Sample.divide(1, 0);

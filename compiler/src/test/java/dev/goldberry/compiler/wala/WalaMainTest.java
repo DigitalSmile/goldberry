@@ -194,8 +194,12 @@ class WalaMainTest {
         assertTrue(Files.size(work.resolve("out/kernel.o")) > 0);
     }
 
-    @SuppressWarnings("restricted")
     private MethodHandle link(Arena arena) throws Exception {
+        return link(arena, work);
+    }
+
+    @SuppressWarnings("restricted")
+    static MethodHandle link(Arena arena, Path work) throws Exception {
         var object = work.resolve("out/kernel.o");
         var library = work.resolve("kernel.so");
         var linker = new ProcessBuilder("cc", "-shared", "-nostdlib", "-Wl,-z,defs", object.toString(),

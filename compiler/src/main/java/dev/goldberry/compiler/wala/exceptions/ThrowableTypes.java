@@ -1,4 +1,4 @@
-package dev.goldberry.compiler.wala;
+package dev.goldberry.compiler.wala.exceptions;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -9,6 +9,8 @@ import com.ibm.wala.ipa.cha.IClassHierarchy;
 import com.ibm.wala.ssa.SSANewInstruction;
 import com.ibm.wala.types.ClassLoaderReference;
 import com.ibm.wala.types.TypeReference;
+
+import dev.goldberry.compiler.wala.Program;
 
 /// Concrete throwable types reachable in one compiled program. Values 2 through 11
 /// are native failure codes. Further identifiers are private to the program.

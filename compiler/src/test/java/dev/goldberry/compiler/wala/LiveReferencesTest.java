@@ -16,6 +16,8 @@ import com.ibm.wala.ssa.SSAInstruction;
 import com.ibm.wala.ssa.SSAInvokeInstruction;
 import com.ibm.wala.ssa.SSANewInstruction;
 
+import dev.goldberry.compiler.wala.analysis.LiveReferences;
+
 class LiveReferencesTest {
     static class Tables {
         static final int[] VALUES = new int[1];
