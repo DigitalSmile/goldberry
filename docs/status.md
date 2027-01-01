@@ -18,9 +18,13 @@ decisions.
 
 ## Current development
 
-- **WALA compiler.** The [compiler](../compiler/README.md) emits integer
-  kernels as native objects with a caller-owned result slot. Lottie scaling
-  matched Java on [all 65,536 pairs](verification.md#production-kernel-baseline).
+- **WALA compiler.** The [compiler](../compiler/README.md) emits independent
+  kernels with static initialization and bounded `int[]` tables. The
+  [managed entry](../compiler/runtime/README.md#managed-arrays) allocates
+  arrays on a worker heap and publishes references to the collector.
+  [QR multiplication and forced collection](verification.md#qr-and-managed-arrays)
+  passed on Linux x64 and ARM64 with GNU and musl, macOS ARM64 and Windows x64.
+  QR and Lottie scaling each matched Java for all 65,536 byte pairs.
   The [Java SE 25 and LLVM 21 comparison](compiler-semantics.md)
   identifies 55 compiler changes and 44 runtime changes in scope. The
   [coverage tables](compiler-jvm.md) include all JVM opcodes and Java SE modules.
@@ -31,11 +35,8 @@ decisions.
   The [JDK survey](verification.md#independent-compiler-reuse)
   analyzed 147,268 bodies and four selected JDK methods emitted native objects.
   [Entry walks](verification.md#semantic-inventory) missed both counter
-  actions and the Showcase startup callbacks. The [next step](compiler-plan.md#1-find-the-required-initializers)
-  is initializer discovery for the QR encoder's lookup tables. The optional
-  [C17 runtime](../compiler/runtime/README.md) runs scalar code on a
-  libuv worker. Its worker-local collector has [native tests](verification.md#native-runtime-kernel).
-  [Allocating from LLVM](compiler-plan.md#first-managed-call) remains open.
+  actions and the Showcase startup callbacks. [Root liveness and exceptions](compiler-runtime-plan.md#r2-root-lifetime-exceptions-and-class-state)
+  and [library calls](compiler-plan.md#expansion-after-the-qr-kernel) remain open.
 
 - **Text alignment.** The font-book renderer uses the scaled CSS line
   for layout and drawing. [ADR-0867](snapshot/adr/0867-layout-and-paint-share-the-text-line.md)

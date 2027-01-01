@@ -3,8 +3,9 @@
 ## Status
 
 Accepted on 2027-01-01.
-Extended by [the optional native runtime](0894-link-native-services-through-a-small-c-abi.md)
-and [independent Java execution](0895-goldberry-owns-java-execution.md).
+Extended by [the optional native runtime](0894-link-native-services-through-a-small-c-abi.md),
+[independent Java execution](0895-goldberry-owns-java-execution.md)
+and [kernel state](0896-kernels-own-their-initialization-state.md).
 
 ## Context
 

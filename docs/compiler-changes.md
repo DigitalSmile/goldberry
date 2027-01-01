@@ -3,6 +3,10 @@
 [Scope, totals and estimates](compiler-semantics.md) · [Opcode and metadata map](compiler-jvm.md) ·
 [Evidence](verification.md#semantic-inventory)
 
+The classifications describe the `ba85e1e29` baseline. Later work on
+[static initialization, arrays and generated roots](verification.md#qr-and-managed-arrays)
+covers a subset of those operations.
+
 One ID represents a behavior with a distinct check. A row names its
 primary owner. For example, **M02** publishes live references in the
 generated code and **H03** traces them in the runtime. A backend can

@@ -4,6 +4,10 @@
 [Implementation IDs](compiler-changes.md) ·
 [Verification](verification.md#semantic-inventory)
 
+The classifications describe the `ba85e1e29` baseline. Later work on
+[static initialization, arrays and generated roots](verification.md#qr-and-managed-arrays)
+covers a subset of those operations.
+
 ## All JVM instructions
 
 The [JVMS opcode table](https://docs.oracle.com/javase/specs/jvms/se25/html/jvms-7.html)

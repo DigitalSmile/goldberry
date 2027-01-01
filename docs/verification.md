@@ -20,6 +20,9 @@ notes. Keep reusable procedures here.
 
 ### WALA compiler
 
+The [QR and managed array checks](#qr-and-managed-arrays) supersede the
+initialization and hardware gaps in the following baseline.
+
 2027-01-01 on Linux x64 with Temurin 25.0.5.1+2, WALA 1.9.0 and LLVM 21.1.
 Set `JAVA_HOME` and `LLVM_LIBRARY` as described in the
 [compiler README](../compiler/README.md). [ADR-0893](snapshot/adr/0893-emit-llvm-directly-from-wala-ssa.md)
@@ -74,8 +77,7 @@ to call `kernel`. For every channel and factor in 0–255, it reset the
 result to −1, required status 0 and compared the result with the Java
 method. All 65,536 pairs matched.
 
-The following probe is expected to fail until static initialization
-and arrays are supported.
+The following probe failed at the baseline revision.
 
 ```bash
 mkdir "$work/qr"
@@ -98,8 +100,7 @@ one method in each case.
 | [`Read.run`](compiler-plan.md#1-find-the-required-initializers) | No node for `Bias.<clinit>`. | The entry, initializer and `Bias.twice` had IR. WALA reported two entrypoints. |
 
 The second walk started from nodes found by method reference in a fresh
-application-only `CHACallGraph`. Neither initializer was executed. Native QR
-comparison and execution on other targets remain open.
+application-only `CHACallGraph`. Neither initializer was executed in that probe.
 
 ```bash
 ./gradlew "${opts[@]}" :core:test --tests '*GaloisFieldTest' --rerun
@@ -109,6 +110,84 @@ comparison and execution on other targets remain open.
 
 All four Java QR tests and 502 build-logic tests passed without skips.
 The compiler build, Javadoc, Markdown and licence checks passed.
+
+#### QR and managed arrays
+
+2027-01-01, working tree based on `30ef1eb2b`. Linux x64, Temurin
+25.0.5.1+2, WALA 1.9.0, LLVM 21.1, Zig 0.15.2, CMake 4.2.3 and Ninja.
+Use a populated Gradle cache and the [compiler environment](../compiler/README.md#compile-a-kernel).
+The archive paths below point to the [pinned downloads](../compiler/runtime/README.md#build-and-run).
+[ADR-0896](snapshot/adr/0896-kernels-own-their-initialization-state.md)
+
+```bash
+opts=(--offline --max-workers=2 -Pgoldberry.skipNative=true)
+./gradlew "${opts[@]}" :core:test --tests '*GaloisFieldTest' --rerun :core:classes
+env -u LLVM_LIBRARY ./gradlew "${opts[@]}" :compiler:test --rerun
+./gradlew "${opts[@]}" :compiler:build :compiler:javadoc
+./gradlew "${opts[@]}" --continue :compiler:test --rerun :compiler:build :compiler:javadoc \
+    :build-logic:test --rerun :checkMarkdown :checkLicenses
+bash compiler/runtime/test/link.sh \
+    -DRPMALLOC_URL="$archives/rpmalloc-tag.tar.gz" \
+    -DLIBUV_URL="$archives/libuv-tag.tar.gz"
+```
+
+All four core QR tests and 26 compiler tests passed with LLVM enabled.
+Without LLVM, 16 tests passed and the ten emission tests skipped as intended.
+All 502 build-logic tests, Javadoc, Markdown and licence checks passed.
+The compiler tests cover class, directory and JAR inputs. They include
+field-only discovery, inherited declarations, ordered initialization,
+reentry without a local initializer, deferred failure on a skipped
+branch, reference aliases, bounds and null checks. The compiler rejects
+ambiguous inherited declarations, missing interfaces, cyclic lazy
+initialization, mutation and escaping arrays. Repeated, dynamic and
+oversized allocations select the worker heap automatically.
+A repeated compilation preserved the existing output directory.
+
+The unmodified QR method matched HotSpot for all 65,536 byte pairs
+through JDK FFM. Repeating the Lottie comparison from the
+[baseline](#production-kernel-baseline) also matched all 65,536 pairs.
+Both independent objects linked with `cc -shared -nostdlib -Wl,-z,defs`.
+The optimized managed object imported only `gb_rt_v1_alloc` and
+`gb_rt_v1_data` on Linux x64. `objdump -d` showed root publication
+between allocations and `nm -u` showed the two imports. The missing
+provider link failed as expected.
+
+The [link script](../compiler/runtime/test/link.sh) passed on Linux x64.
+Its loop case allocated 32 MiB under a 16 MiB budget and returned 44
+for `32 12`. With no iterations it returned status 6. The
+[C test](../compiler/runtime/test/keep_alive_test.c) forced collection on the
+second allocation under a 160-byte budget. A native parent and both
+arrays survived, and collection after return freed exactly three objects.
+Failures in either allocation preserved the result sentinel, including
+the request for `Integer.MAX_VALUE` elements. The same test passed
+with the C host sources and test rebuilt using `zig cc -std=c17 -O1
+-fsanitize=undefined -fsanitize-trap=undefined`
+and linked to the optimized managed object and release archives.
+
+**Hardware runs.** Emitted both objects on Linux x64 for each target.
+Used the [cross-build options](#native-runtime-kernel) with `kernel.o`
+in the CMake build directory for each program. Built the separate
+`keep_alive_test` target with the KeepAlive object. Linked
+[qr_test.c](../compiler/runtime/test/qr_test.c) directly
+with the QR object using `zig cc -target "$target" -std=c17 -O2`.
+Ran the native binaries locally and over SSH. All worker runs used the same
+`gb_managed_v1` entry without any runtime selection options.
+
+| Hardware | Targets | Standalone QR | Worker QR and managed execution | Forced collection |
+|---|---|---|---|---|
+| Linux x64 | GNU and musl | Passed | Passed | Passed |
+| Linux ARM64 | GNU and musl | Passed | Passed | Passed |
+| macOS ARM64 | Apple | Passed | Passed | Passed |
+| Windows x64 | MinGW | Passed | Passed | Passed |
+
+The standalone test compared all 65,536 pairs with an independent
+shift-and-reduce implementation. The QR worker returned 29 for `128 2`
+and 0 for `0 256`. Both `1 256` and `-1 1` returned status 3.
+The managed worker returned 14 and 7 for `1 7` and `2 7`. Lengths 0,
+−1 and 2,147,483,647 returned statuses 3, 4 and 5 respectively.
+No emulation was used. The remote runs exercised target binaries only.
+The build JVM and LLVM library ran on Linux x64. Root retirement,
+managed statics and exception handling remain [open](compiler-runtime-plan.md#r2-root-lifetime-exceptions-and-class-state).
 
 #### Semantic inventory
 
@@ -591,10 +670,9 @@ headers and imports prevented those links.
 | Linux ARM64, GNU and musl | Same checks passed under QEMU with a glibc 2.28 sysroot for GNU. |
 | macOS ARM64 and Windows x64 | Both the test executable and host linked. No execution on those systems. |
 
-The existing scalar tests still link without runtime libraries. The
-collector currently has C coverage. Generated root frames, Java object
-allocation, shared heaps, Java thread semantics and physical runs on the
-other platforms remain open.
+The [subsequent managed checks](#qr-and-managed-arrays) cover generated
+frames, primitive array allocation and physical runs on all six targets.
+Shared heaps and Java thread semantics remain open.
 
 ### CI on e74b30b8
 

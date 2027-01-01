@@ -3,6 +3,12 @@
 #include <stdbool.h>
 #include <rpmalloc.h>
 
+_Static_assert(sizeof(void *) == 8 && sizeof(size_t) == 8 && sizeof(int32_t) == 4, "64-bit kernel ABI");
+_Static_assert(_Alignof(void *) == 8 && _Alignof(size_t) == 8 && _Alignof(int32_t) == 4, "kernel alignment");
+_Static_assert(sizeof(gb_frame) == 24 && _Alignof(gb_frame) == 8, "64-bit root frame");
+_Static_assert(offsetof(gb_frame, caller) == 0 && offsetof(gb_frame, slots) == 8
+               && offsetof(gb_frame, count) == 16, "root frame offsets");
+
 // The reference slots immediately follow this header. Scalar bytes follow the slots.
 struct gb_object {
     gb_object *next;

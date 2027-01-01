@@ -3,20 +3,15 @@ package dev.goldberry.compiler.wala;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.List;
 import java.util.jar.JarFile;
 
 import com.ibm.wala.classLoader.BinaryDirectoryTreeModule;
 import com.ibm.wala.ipa.callgraph.AnalysisScope;
-import com.ibm.wala.ipa.callgraph.CallGraph;
-import com.ibm.wala.ipa.callgraph.cha.CHACallGraph;
-import com.ibm.wala.ipa.callgraph.impl.DefaultEntrypoint;
 import com.ibm.wala.ipa.cha.ClassHierarchyException;
 import com.ibm.wala.ipa.cha.ClassHierarchyFactory;
 import com.ibm.wala.shrike.shrikeCT.InvalidClassFileException;
 import com.ibm.wala.types.MethodReference;
 import com.ibm.wala.util.CancelException;
-import com.ibm.wala.util.graph.Acyclic;
 
 import dev.goldberry.compiler.llvm.WalaLlvm;
 
@@ -33,14 +28,14 @@ public final class WalaMain {
             throw new IllegalArgumentException("Expected TARGET OWNER.METHOD(II)I INPUT NEW_DIRECTORY");
         var input = Path.of(args[2]);
         try (var jar = Files.isRegularFile(input) && args[2].endsWith(".jar") ? new JarFile(input.toFile()) : null) {
-            var graph = graph(input, jar, args[1]);
+            var program = graph(input, jar, args[1]);
             var library = System.getenv("LLVM_LIBRARY");
             if (library == null || library.isBlank()) throw new IllegalArgumentException("Set LLVM_LIBRARY to LLVM 21");
-            WalaLlvm.emit(graph, Path.of(library), args[0], Path.of(args[3]));
+            WalaLlvm.emit(program, Path.of(library), args[0], Path.of(args[3]));
         }
     }
 
-    static CallGraph graph(Path input, JarFile jar, String entry) throws IOException {
+    static Program graph(Path input, JarFile jar, String entry) throws IOException {
         int split = entry.lastIndexOf('.');
         int descriptor = entry.indexOf('(');
         if (split <= 0 || descriptor <= split + 1 || !entry.substring(descriptor).equals("(II)I"))
@@ -58,11 +53,7 @@ public final class WalaMain {
             var method = hierarchy.resolveMethod(reference);
             if (method == null || !method.isStatic() || !scope.isApplicationLoader(method.getDeclaringClass().getClassLoader()))
                 throw new IllegalArgumentException("Missing static application entry " + entry);
-            var graph = new CHACallGraph(hierarchy, true);
-            graph.init(List.of(new DefaultEntrypoint(method, hierarchy)));
-            var root = graph.getEntrypointNodes().iterator().next();
-            if (!Acyclic.isAcyclic(graph, root)) throw new IllegalArgumentException("Recursive calls in " + entry);
-            return graph;
+            return Program.discover(method);
         } catch (InvalidClassFileException | ClassHierarchyException | CancelException ex) {
             throw new IllegalArgumentException("Cannot build WALA graph for " + entry, ex);
         }

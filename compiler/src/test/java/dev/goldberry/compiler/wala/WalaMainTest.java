@@ -11,16 +11,25 @@ import java.lang.foreign.Arena;
 import java.lang.foreign.FunctionDescriptor;
 import java.lang.foreign.Linker;
 import java.lang.foreign.SymbolLookup;
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
+import java.util.jar.JarEntry;
+import java.util.jar.JarOutputStream;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
+
+import dev.goldberry.compiler.runtime.KeepAlive;
 
 class WalaMainTest {
     static class Base {
@@ -56,6 +65,68 @@ class WalaMainTest {
         static int run(int x, int y) { return x + y; }
     }
 
+    static class Parent {
+        static int seed = Ordered.read();
+    }
+
+    interface WithDefault {
+        int VALUE = Parent.seed + 1;
+        default int value() { return VALUE; }
+    }
+
+    static class Ordered extends Parent implements WithDefault {
+        static int read() { return 7; }
+        static int run(int x, int y) { return VALUE + seed + x + y; }
+    }
+
+    static class Table {
+        static int count;
+        static final int[] VALUES = new int[3];
+        static final long WIDE = initialize();
+        static long initialize() { return (long) (count + 7) << 32; }
+        static void check(int n) { int ignored = 1 / n; }
+        static {
+            count++;
+            check(count);
+            int[] alias = VALUES;
+            alias[1] = count + (int) (WIDE >>> 32);
+        }
+
+        static int run(int x, int y) {
+            int[] local = new int[2];
+            int[] values = y == 0 ? local : VALUES;
+            return values[x] + values.length + count + count;
+        }
+        static int change(int x, int y) { return count += x; }
+        static int mutate(int x, int y) {
+            int[] alias = x == 0 ? new int[1] : VALUES;
+            return alias[0] = y;
+        }
+    }
+
+    static class Allocations {
+        static int repeat(int x, int y) {
+            for (int i = 0; i < x; i++) y += (new int[2])[i];
+            return y;
+        }
+        static int huge(int x, int y) { return (new int[Integer.MAX_VALUE])[x]; }
+        static int[] escape(int x) { return new int[]{x}; }
+        static int returned(int x, int y) { return escape(x)[y]; }
+    }
+
+    static class Failing {
+        static int zero;
+        static int value = 7 / zero;
+    }
+
+    static class Lazy {
+        static int run(int x, int y) { return y == 0 ? x : Failing.value; }
+        static int missing(int x, int y) {
+            int[] array = x == 0 ? null : new int[1];
+            return array[y];
+        }
+    }
+
     @TempDir Path work;
 
     private static Path classes() throws Exception {
@@ -64,8 +135,9 @@ class WalaMainTest {
 
     @Test
     void resolvesInheritedStaticMethodsInTheCallGraph() throws Exception {
-        var graph = WalaMain.graph(classes(), null, Example.class.getName() + ".run(II)I");
-        var entry = graph.getEntrypointNodes().iterator().next();
+        var program = WalaMain.graph(classes(), null, Example.class.getName() + ".run(II)I");
+        var graph = program.graph();
+        var entry = program.entry();
         assertEquals(1, graph.getSuccNodeCount(entry));
         var target = graph.getSuccNodes(entry).next().getMethod();
         assertEquals(Base.class.getName() + ".mix(JI)I", target.getSignature());
@@ -85,7 +157,7 @@ class WalaMainTest {
 
     @Test
     @EnabledIfEnvironmentVariable(named = "LLVM_LIBRARY", matches = ".+")
-    void refusesUnresolvedLibraryCallsAndClassInitializationWithoutWritingOutput() {
+    void refusesUnresolvedLibraryCallsAndUnsupportedInitializersWithoutWritingOutput() {
         var error = assertThrows(IllegalArgumentException.class, () -> compile(Example.class.getName() + ".library"));
         assertTrue(error.getMessage().contains("library(II)I at bytecode") && error.getMessage().contains("rotateLeft"),
                 error::getMessage);
@@ -93,16 +165,12 @@ class WalaMainTest {
         assertTrue(field.getMessage().contains("level(II)I at bytecode") && field.getMessage().contains("HIGH"),
                 field::getMessage);
         var init = assertThrows(IllegalArgumentException.class, () -> compile(Child.class.getName() + ".run"));
-        assertTrue(init.getMessage().contains("class initialization"), init::getMessage);
+        assertTrue(init.getMessage().contains("Initialized.<clinit>()V at bytecode"), init::getMessage);
         assertFalse(Files.exists(work.resolve("out")));
     }
 
-    @Test
-    @EnabledOnOs(value = OS.LINUX, architectures = "amd64")
-    @EnabledIfEnvironmentVariable(named = "LLVM_LIBRARY", matches = ".+")
     @SuppressWarnings("restricted")
-    void linksWithoutRuntimeLibrariesAndPropagatesDivisionFailure() throws Throwable {
-        compile(Example.class.getName() + ".run");
+    private MethodHandle link(Arena arena) throws Exception {
         var object = work.resolve("out/kernel.o");
         var library = work.resolve("kernel.so");
         var linker = new ProcessBuilder("cc", "-shared", "-nostdlib", "-Wl,-z,defs", object.toString(),
@@ -112,10 +180,17 @@ class WalaMainTest {
             throw new AssertionError("Native linker hung");
         }
         assertEquals(0, linker.exitValue());
+        var symbol = SymbolLookup.libraryLookup(library, arena).findOrThrow("kernel");
+        return Linker.nativeLinker().downcallHandle(symbol, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_INT, ADDRESS));
+    }
+
+    @Test
+    @EnabledOnOs(value = OS.LINUX, architectures = "amd64")
+    @EnabledIfEnvironmentVariable(named = "LLVM_LIBRARY", matches = ".+")
+    void linksWithoutRuntimeLibrariesAndPropagatesDivisionFailure() throws Throwable {
+        compile(Example.class.getName() + ".run");
         try (var arena = Arena.ofConfined()) {
-            var symbol = SymbolLookup.libraryLookup(library, arena).findOrThrow("kernel");
-            var kernel = Linker.nativeLinker().downcallHandle(symbol,
-                    FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_INT, ADDRESS));
+            var kernel = link(arena);
             var result = arena.allocate(JAVA_INT);
             for (int x : List.of(Integer.MIN_VALUE, -1, 0, 1, 10, Integer.MAX_VALUE)) {
                 for (int y : List.of(-65, -1, 32, 63, 64, 65)) {
@@ -125,6 +200,149 @@ class WalaMainTest {
             }
             result.set(JAVA_INT, 0, 123);
             assertEquals(2, (int) kernel.invokeExact(1, 0, result));
+            assertEquals(123, result.get(JAVA_INT, 0));
+        }
+    }
+
+    @Test
+    @EnabledIfEnvironmentVariable(named = "LLVM_LIBRARY", matches = ".+")
+    void rejectsMutationAndEscapesBeforeCreatingOutput() {
+        for (var entry : List.of(Table.class.getName() + ".change", Table.class.getName() + ".mutate",
+                Allocations.class.getName() + ".returned")) {
+            var failure = assertThrows(IllegalArgumentException.class, () -> compile(entry));
+            assertTrue(failure.getMessage().contains(entry + "(II)I at bytecode"), failure::getMessage);
+        }
+        assertFalse(Files.exists(work.resolve("out")));
+    }
+
+    @Test
+    @EnabledIfEnvironmentVariable(named = "LLVM_LIBRARY", matches = ".+")
+    void selectsTheHeapForDynamicRepeatedAndOversizedArrays() throws Exception {
+        for (var entry : List.of(KeepAlive.class.getName() + ".run", Allocations.class.getName() + ".repeat",
+                Allocations.class.getName() + ".huge")) {
+            var out = work.resolve(entry);
+            String[] args = {"x86_64-linux-gnu", entry + "(II)I", classes().toString(), out.toString()};
+            WalaMain.main(args);
+            var object = Files.readAllBytes(out.resolve("kernel.o"));
+            assertTrue(new String(object, StandardCharsets.ISO_8859_1).contains("gb_rt_v1_alloc"));
+            assertThrows(FileAlreadyExistsException.class, () -> WalaMain.main(args));
+        }
+        assertEquals(14, KeepAlive.run(1, 7));
+        assertEquals(7, KeepAlive.run(2, 7));
+        assertThrows(NegativeArraySizeException.class, () -> KeepAlive.run(-1, 7));
+        assertThrows(ArrayIndexOutOfBoundsException.class, () -> KeepAlive.run(0, 7));
+    }
+
+    @Test
+    @EnabledOnOs(value = OS.LINUX, architectures = "amd64")
+    @EnabledIfEnvironmentVariable(named = "LLVM_LIBRARY", matches = ".+")
+    void matchesHotSpotForEveryQrProductFromTheOriginalClassFile() throws Throwable {
+        var owner = Class.forName("dev.goldberry.image.qr.encoding.GaloisField");
+        var reference = MethodHandles.privateLookupIn(owner, MethodHandles.lookup()).findStatic(owner, "multiply",
+                MethodType.methodType(int.class, int.class, int.class));
+        var input = classes().resolve(owner.getName().replace('.', '/') + ".class");
+        WalaMain.main(new String[]{"x86_64-linux-gnu", owner.getName() + ".multiply(II)I",
+                input.toString(), work.resolve("out").toString()});
+        try (var arena = Arena.ofConfined()) {
+            var kernel = link(arena);
+            var result = arena.allocate(JAVA_INT);
+            for (int x = 0; x < 256; x++) {
+                for (int y = 0; y < 256; y++) {
+                    result.set(JAVA_INT, 0, -1);
+                    assertEquals(0, (int) kernel.invokeExact(x, y, result));
+                    assertEquals((int) reference.invokeExact(x, y), result.get(JAVA_INT, 0));
+                }
+            }
+            assertEquals(0, (int) kernel.invokeExact(0, 256, result));
+            assertEquals(0, result.get(JAVA_INT, 0));
+            result.set(JAVA_INT, 0, 123);
+            assertEquals(3, (int) kernel.invokeExact(1, 256, result));
+            assertEquals(3, (int) kernel.invokeExact(-1, 1, result));
+            assertEquals(123, result.get(JAVA_INT, 0));
+        }
+    }
+
+    @Test
+    @EnabledOnOs(value = OS.LINUX, architectures = "amd64")
+    @EnabledIfEnvironmentVariable(named = "LLVM_LIBRARY", matches = ".+")
+    void resolvesInheritedFieldsAndInitializersFromAJar() throws Throwable {
+        var jar = work.resolve("read.jar");
+        try (var out = new JarOutputStream(Files.newOutputStream(jar))) {
+            for (var type : List.of(ProgramTest.Read.class, ProgramTest.Bias.class, ProgramTest.Seed.class,
+                    ProgramTest.Inherited.class)) {
+                var name = type.getName().replace('.', '/') + ".class";
+                out.putNextEntry(new JarEntry(name));
+                Files.copy(classes().resolve(name), out);
+                out.closeEntry();
+            }
+        }
+        WalaMain.main(new String[]{"x86_64-linux-gnu", ProgramTest.Read.class.getName() + ".run(II)I",
+                jar.toString(), work.resolve("out").toString()});
+        try (var arena = Arena.ofConfined()) {
+            var kernel = link(arena);
+            var result = arena.allocate(JAVA_INT);
+            for (int y : List.of(0, 1, 1, 0)) {
+                assertEquals(0, (int) kernel.invokeExact(5, y, result));
+                assertEquals(y == 0 ? 5 : 19, result.get(JAVA_INT, 0));
+            }
+        }
+    }
+
+    @Test
+    @EnabledOnOs(value = OS.LINUX, architectures = "amd64")
+    @EnabledIfEnvironmentVariable(named = "LLVM_LIBRARY", matches = ".+")
+    void initializesParentsInOrderEvenOnReentryWithoutALocalInitializer() throws Throwable {
+        compile(Ordered.class.getName() + ".run");
+        try (var arena = Arena.ofConfined()) {
+            var kernel = link(arena);
+            var result = arena.allocate(JAVA_INT);
+            assertEquals(0, (int) kernel.invokeExact(0, 0, result));
+            assertEquals(15, result.get(JAVA_INT, 0));
+        }
+    }
+
+    @Test
+    @EnabledOnOs(value = OS.LINUX, architectures = "amd64")
+    @EnabledIfEnvironmentVariable(named = "LLVM_LIBRARY", matches = ".+")
+    void initializesOnceAndPreservesZeroesAndAliasesAtJoins() throws Throwable {
+        compile(Table.class.getName() + ".run");
+        try (var arena = Arena.ofConfined()) {
+            var kernel = link(arena);
+            var result = arena.allocate(JAVA_INT);
+            for (int x : List.of(1, 0, 1)) {
+                for (int y : List.of(0, 1)) {
+                    assertEquals(0, (int) kernel.invokeExact(x, y, result));
+                    assertEquals(Table.run(x, y), result.get(JAVA_INT, 0));
+                }
+            }
+        }
+    }
+
+    @Test
+    @EnabledOnOs(value = OS.LINUX, architectures = "amd64")
+    @EnabledIfEnvironmentVariable(named = "LLVM_LIBRARY", matches = ".+")
+    void triggersInitializationOnlyOnActiveUse() throws Throwable {
+        compile(Lazy.class.getName() + ".run");
+        try (var arena = Arena.ofConfined()) {
+            var kernel = link(arena);
+            var result = arena.allocate(JAVA_INT);
+            assertEquals(0, (int) kernel.invokeExact(5, 0, result));
+            assertEquals(5, result.get(JAVA_INT, 0));
+            assertEquals(2, (int) kernel.invokeExact(5, 1, result));
+            assertEquals(5, result.get(JAVA_INT, 0));
+        }
+    }
+
+    @Test
+    @EnabledOnOs(value = OS.LINUX, architectures = "amd64")
+    @EnabledIfEnvironmentVariable(named = "LLVM_LIBRARY", matches = ".+")
+    void checksNullBeforeReadingLength() throws Throwable {
+        compile(Lazy.class.getName() + ".missing");
+        try (var arena = Arena.ofConfined()) {
+            var kernel = link(arena);
+            var result = arena.allocate(JAVA_INT);
+            result.set(JAVA_INT, 0, 123);
+            assertEquals(6, (int) kernel.invokeExact(0, -1, result));
             assertEquals(123, result.get(JAVA_INT, 0));
         }
     }

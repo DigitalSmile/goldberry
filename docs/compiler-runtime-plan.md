@@ -25,33 +25,31 @@ rpmalloc + libuv + C17 command entry ──────────────�
 The [native entry](../compiler/runtime/src/main.c) parses two signed
 integers. [The host](../compiler/runtime/src/worker.c) initializes
 rpmalloc, starts a dedicated libuv thread to run the callback and joins it.
-The callback calls the existing `kernel(x, y, result)`. The kernel can
-also run without this host. It currently has no managed references.
-The [heap tests](../compiler/runtime/test/runtime_test.c) exercise the
-collector from C. Generated Java code does not yet call it.
+The callback always calls the [worker entry](../compiler/runtime/README.md#managed-arrays). Generated
+code can now allocate, publish roots and survive collection in a helper.
+[Target checks](verification.md#qr-and-managed-arrays)
 
 ## Ownership and ABI
 
 The [C header](../compiler/runtime/include/gb_runtime.h) defines the
 implemented `gb_rt_v1_*` symbols. Keep the runtime a separate CMake target.
-Only a managed build should require these symbols in its generated object.
+Only programs that need heap storage import these symbols.
 
 | Resource | Owner and lifetime | Contract |
 |---|---|---|
 | Process allocator | One launch through worker termination | Build [rpmalloc](https://github.com/mjansson/rpmalloc) with libc overrides disabled. Each worker attaches and detaches its own allocator state. Finalize after the last join. |
 | Managed storage | One worker heap today | [The collector](../compiler/runtime/src/heap.c) owns every allocation. A reference slot holds a pointer to an object header. Scalar payloads are untraced. Never pass an interior pointer as a root. |
-| Root frames | Native callback today, generated method activation in R1 | Caller frame, reference slots and slot count. On the current 64-bit targets their offsets are 0, 8 and 16 bytes. The frame occupies 24 bytes. Match these offsets against the LLVM target data layout. |
+| Root frames | Native callback or generated method activation | Caller frame, reference slots and slot count. On the current 64-bit targets their offsets are 0, 8 and 16 bytes. The frame occupies 24 bytes. Match these offsets against the LLVM target data layout. |
 | Execution | The host owns its argument until `gb_rt_v1_run` returns | Negative values indicate host failure. A completed worker returns its callback status. Scalar status 0 commits the result, 2 reports integer division or remainder by zero. |
 | Native handles | Future I/O loop or owning native stack | Keep foreign handles and managed references in separate tables. Closing a handle must release its managed roots exactly once. |
 
-**Compiler boundary.** Keep `kernel` and its current ABI for independently
-linkable objects. For a managed build, introduce a separate versioned
-`gb_managed_v1` entry matching `gb_entry`. Start with a C adapter that
-owns the argument and result layout. The adapter calls generated helpers
-with a heap, the current root frame, Java arguments and a result slot.
-Use private helper symbols. Check version, layout, argument widths and
-alignment in both C and LLVM before exposing the entry. A mismatched
-runtime must fail the link. Never silently substitute one mode for another.
+**Compiler boundary.** Every object exports `gb_managed_v1(heap, parent, x, y, result)`.
+Self-contained kernels also expose `kernel(x, y, result)` for direct calls.
+The C adapter implements `gb_entry` and owns the argument block. The
+generated helpers have internal linkage. C static assertions and LLVM
+target data check pointer widths, field offsets, size and alignment.
+The managed allocation and payload calls require the versioned provider
+at link time. The compiler infers the required storage before emission.
 
 ## Native calls
 
@@ -95,29 +93,18 @@ for the compiled scalar ABI.
 
 ### R1. First allocation from LLVM
 
-1. Add the [managed test entry](compiler-plan.md#first-managed-call)
-   alongside the bounded [QR kernel](compiler-plan.md#3-compile-the-qr-tables).
-   Use a variable-length `int[]` whose elements are read after a helper
-   allocates a second array. Keep the existing scalar entry unchanged.
-2. Have WALA resolve the allocation type and uses. Use a conservative
-   first root map with a zeroed slot for each reference definition and
-   reference parameter in a method. Publish each result before the next
-   allocating call. Pass the parent frame into helpers, including through
-   loops and joins. Treat an unknown call as unsupported.
-3. Lower length validation, checked byte counts and bounds in the semantic
-   layer. Emit a call to `gb_rt_v1_alloc(heap, roots, 0, bytes)` for the
-   length and elements of a primitive array. Store its length before use.
-   A reference array instead needs one traced slot per element. Keep payload
-   access behind `gb_rt_v1_data` and reference access behind `gb_rt_v1_slot`.
-4. Carry failure through the existing status path without publishing
-   a partial result. Specify distinct failures for negative length, bounds
-   and exhausted storage. Test that a missing heap provider fails the link.
+Implemented for one-dimensional `int[]`. [ManagedHeap](../compiler/src/main/java/dev/goldberry/compiler/llvm/ManagedHeap.java)
+emits `gb_rt_v1_alloc(heap, roots, 0, bytes)`. It rejects negative
+lengths before widening to 64 bits for the length word and elements.
+The compiler accesses the payload through `gb_rt_v1_data`. The root
+slots hold object headers. Every frame starts with null slots and
+links to its caller. Parameters, allocations and reference phi results
+are published before any subsequent allocation. The conservative map
+can keep dead arrays until a slot is overwritten or its frame returns.
 
-**Pass when** the real emitted object imports the expected versioned
-symbols, matches HotSpot on valid arguments, survives forced collection
-inside the helper and preserves the output sentinel on failure. Inspect
-the optimized object as well as the source IR. A scalar control must
-still link with `-nostdlib -Wl,-z,defs`.
+The [link test](../compiler/runtime/test/link.sh) checks the imports,
+missing-provider failure, managed execution and independent QR linkage.
+[Results and remaining checks](verification.md#qr-and-managed-arrays)
 
 ### R2. Root lifetime, exceptions and class state
 
@@ -188,8 +175,8 @@ live handles or workers. Continue with the [application tests](compiler-plan.md#
 The [independent compiler](snapshot/adr/0895-goldberry-owns-java-execution.md)
 owns managed execution. Keep the current precise collector through R1.
 The [LLVM probe](verification.md#independent-compiler-reuse) exercised
-nested frames under optimization. Emitting those frames from WALA and
-testing live references through Java exceptions remain open.
+nested frames under optimization. The [WALA tests](verification.md#qr-and-managed-arrays) exercise generated frames.
+Live references through Java exceptions remain open.
 
 [LLVM's GC support](https://releases.llvm.org/21.1.0/docs/GarbageCollection.html)
 provides compiler mechanisms. The runtime still needs a collector.

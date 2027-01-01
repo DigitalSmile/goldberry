@@ -2,8 +2,9 @@
 
 This opt-in C17 library starts one worker with [libuv](https://docs.libuv.org/en/v1.x/threading.html)
 and manages a private heap using [rpmalloc](https://github.com/mjansson/rpmalloc).
-It builds outside the Java compiler JAR. A scalar `kernel.o` can still
-link directly into another program.
+It builds outside the Java compiler JAR. The compiler chooses storage
+from the reachable Java code. Every object exposes the same worker
+entry. Self-contained objects also support direct calls to `kernel`.
 
 ## Build and run
 
@@ -13,17 +14,18 @@ Put Zig 0.15.2, CMake 3.28 or newer and Ninja on `PATH`. Run from the
 repository root on Linux x64.
 
 ```bash
-cmake -S compiler/runtime -B "$work/native" -G Ninja \
-    -DCMAKE_BUILD_TYPE=Release -DKERNEL_OBJECT="$work/out/kernel.o"
-cmake --build "$work/native" --parallel 2
-ctest --test-dir "$work/native" --output-on-failure
-"$work/native/gb_run" 5 7
+cmake -S compiler/runtime -B "$work/out" -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build "$work/out" --parallel 2
+ctest --test-dir "$work/out" --output-on-failure
+"$work/out/gb_run" 5 7
 ```
 
-Expect `162`. CMake uses `zig cc -std=c17` for the runtime. With no
-`KERNEL_OBJECT` it builds the static library and tests alone. Match the
-object's architecture, OS and C ABI to the linker target. The build stages
-the dependency notices under `notices/` beside the executable.
+Expect `162`. CMake uses `zig cc -std=c17` for the runtime and picks up
+`kernel.o` in the build directory at configure time. The existing
+`KERNEL_OBJECT` file path can point to an object elsewhere. Without an
+object CMake builds the static library and tests alone. Match the object's
+architecture, OS and C ABI to the linker target. The build stages dependency
+notices under `notices/` beside the executable.
 
 The first configure fetches SHA-256-pinned source archives for
 [rpmalloc 2.0.1](https://github.com/mjansson/rpmalloc/tree/2.0.1)
@@ -32,10 +34,42 @@ For offline builds pass `-DRPMALLOC_URL=/absolute/path/rpmalloc.tar.gz`
 and `-DLIBUV_URL=/absolute/path/libuv.tar.gz` using the same archives as
 [the build](CMakeLists.txt). The hashes still apply.
 
-Run `bash compiler/runtime/test/link.sh` with a populated Gradle cache
-and `JAVA_HOME` and `LLVM_LIBRARY` set. The script accepts the same archive
-options. It compiles the Java test fixture through WALA, links it with
-the runtime and checks output, arithmetic failure and invalid arguments.
+## Managed arrays
+
+This example uses
+[`KeepAlive`](../src/test/java/dev/goldberry/compiler/runtime/KeepAlive.java),
+which reads its first array after a helper allocates a second one.
+
+```bash
+work=$(mktemp -d)
+entry='dev.goldberry.compiler.runtime.KeepAlive.run(II)I'
+./gradlew -Pgoldberry.skipNative=true :compiler:testClasses :compiler:walaOnlyCompile \
+    --args="x86_64-linux-gnu $entry compiler/build/classes/java/test $work/out"
+cmake -S compiler/runtime -B "$work/out" -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build "$work/out" --parallel 2
+cmake --build "$work/out" --target keep_alive_test
+ctest --test-dir "$work/out" --output-on-failure
+"$work/out/keep_alive_test"
+"$work/out/gb_run" 1 7
+"$work/out/gb_run" 2 7
+```
+
+Expect `14` and `7`. The [fixture test](test/keep_alive_test.c) limits the
+heap to 160 bytes so the helper must collect. It checks that
+both the caller's array and a native parent root survive, then reclaims all
+three objects. A separate call exhausts the heap inside the helper.
+
+Run `bash compiler/runtime/test/link.sh` with a populated Gradle cache,
+`JAVA_HOME` and `LLVM_LIBRARY` set, and `nm` and `cc` on `PATH`. The script
+accepts the same archive options. It compiles both fixtures and the QR
+encoder's original `GaloisField.multiply` through WALA. A
+[standalone C test](test/qr_test.c) compares all 65,536 byte pairs with
+shift-and-reduce multiplication, then checks short-circuit evaluation and
+the result sentinel on invalid indices. The script runs the QR kernel on
+the worker too. On Linux it verifies that both scalar objects link without
+a runtime and the managed object requires its heap provider. The final
+loop test allocates 32 MiB in a 16 MiB heap and checks that the first
+array survives when the allocation site is reused.
 
 ## Embedding contract
 
@@ -58,8 +92,22 @@ is reclaimed or the worker exits.
 The collector runs on allocation pressure and explicit requests. It
 marks live objects without moving them, frees unreachable cycles and
 returns the number of objects freed. Allocation returns null on invalid
-size or exhaustion. The CLI supplies a zero-byte heap to the current
-scalar entry. Managed Java allocation and Java thread semantics are
-[planned](../../docs/compiler-runtime-plan.md).
+size or exhaustion.
+
+The CLI adapter calls `gb_managed_v1(heap, parent, x, y, result)` with a
+16 MiB budget and a null parent. A native caller with live references must pass its current
+frame. The generated code stores each `int[]` length in the first 32-bit
+word of the scalar payload, followed by the elements. The result slot
+must be writable and aligned for `int32_t`. Only success writes to it.
+
+| Exit status | Meaning |
+|---|---|
+| 0 | Success, signed result on stdout |
+| 1 | Invalid arguments or host failure |
+| 2 | Division or remainder by zero |
+| 3 | Array index out of bounds |
+| 4 | Negative array length |
+| 5 | Allocation failed |
+| 6 | Null array reference |
 
 [Verification](../../docs/verification.md#native-runtime-kernel)

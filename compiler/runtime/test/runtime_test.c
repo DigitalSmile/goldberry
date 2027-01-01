@@ -1,14 +1,5 @@
 #include "gb_runtime.h"
-
-#include <stdio.h>
-
-_Static_assert(sizeof(void *) == 8 && sizeof(gb_frame) == 24, "64-bit root frame");
-_Static_assert(offsetof(gb_frame, caller) == 0 && offsetof(gb_frame, slots) == 8
-               && offsetof(gb_frame, count) == 16, "root frame offsets");
-
-#define CHECK(condition) do { if (!(condition)) { \
-    fprintf(stderr, "failed at line %d: %s\n", __LINE__, #condition); return 1; \
-} } while (0)
+#include "check.h"
 
 static _Thread_local int caller;
 

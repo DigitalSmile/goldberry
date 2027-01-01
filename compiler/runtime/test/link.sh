@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Link the same WALA fixture that the Java tests call through FFM.
+# Link scalar, QR and managed WALA objects to the native host.
 set -euo pipefail
 cd "$(dirname "$0")/../../.."
 work=$(mktemp -d)
@@ -12,13 +12,19 @@ case "$(uname -sm)" in
     *) echo "Unsupported test host" >&2; exit 1 ;;
 esac
 
-entry='dev.goldberry.compiler.wala.WalaMainTest$Example.run(II)I'
-./gradlew --offline -Pgoldberry.skipNative=true :compiler:testClasses :compiler:walaOnlyCompile \
-    --args="$target $entry compiler/build/classes/java/test '$work/out'"
-cmake -S compiler/runtime -B "$work/build" -G Ninja -DCMAKE_BUILD_TYPE=Release \
-    "$@" -DKERNEL_OBJECT="$work/out/kernel.o"
-cmake --build "$work/build" --parallel 2
-ctest --test-dir "$work/build" --no-tests=error --output-on-failure
+compile() {
+    ./gradlew --offline -Pgoldberry.skipNative=true :compiler:testClasses :compiler:walaOnlyCompile \
+        --args="$target $1(II)I '$2' '$work/$3'"
+}
+
+build() {
+    mkdir -p "$work/build"
+    cp "$work/$1/kernel.o" "$work/build/kernel.o"
+    shift
+    cmake -S compiler/runtime -B "$work/build" -G Ninja -DCMAKE_BUILD_TYPE=Release "$@"
+    cmake --build "$work/build" --parallel 2
+    ctest --test-dir "$work/build" --no-tests=error --output-on-failure
+}
 
 check_run() {
     local code=$1 output=$2 status=0
@@ -31,9 +37,51 @@ check_run() {
     fi
 }
 
+classes=compiler/build/classes/java/test
+compile 'dev.goldberry.compiler.wala.WalaMainTest$Example.run' "$classes" scalar
+build scalar "$@"
 check_run 0 7 5 4
 check_run 0 5 -1 4
 check_run 2 "" 1 0
 check_run 1 "" 2147483648 1
 check_run 1 "" 1x 1
 check_run 1 "" 1
+
+compile dev.goldberry.image.qr.encoding.GaloisField.multiply \
+    "$classes/dev/goldberry/image/qr/encoding/GaloisField.class" qr
+zig cc -std=c17 -O2 -Wall -Wextra -Werror compiler/runtime/test/qr_test.c "$work/qr/kernel.o" -o "$work/qr_test"
+"$work/qr_test"
+build qr "$@"
+check_run 0 29 128 2
+check_run 0 0 0 256
+check_run 3 "" 1 256
+check_run 3 "" -1 1
+
+compile dev.goldberry.compiler.runtime.KeepAlive.run "$classes" managed
+object="$work/managed/kernel.o"
+nm -u "$object" > "$work/imports"
+grep -E '_?gb_rt_v1_alloc$' "$work/imports"
+grep -E '_?gb_rt_v1_data$' "$work/imports"
+if [[ $target == *-linux-* ]]; then
+    cc -shared -nostdlib -Wl,-z,defs "$work/scalar/kernel.o" -o "$work/scalar.so"
+    cc -shared -nostdlib -Wl,-z,defs "$work/qr/kernel.o" -o "$work/qr.so"
+    if cc -shared -nostdlib -Wl,-z,defs "$object" -o "$work/missing.so" 2>"$work/link.log"; then
+        echo "Managed object linked without its runtime" >&2
+        exit 1
+    fi
+    grep 'gb_rt_v1_alloc' "$work/link.log"
+fi
+build managed "$@"
+cmake --build "$work/build" --target keep_alive_test
+"$work/build/keep_alive_test"
+check_run 0 14 1 7
+check_run 0 7 2 7
+check_run 3 "" 0 7
+check_run 4 "" -1 7
+check_run 5 "" 2147483647 7
+
+# Allocate 32 MiB under the CLI's 16 MiB budget. Only the first array must survive the loop.
+compile dev.goldberry.compiler.runtime.KeepAlive.loop "$classes" loop
+build loop "$@"
+check_run 0 44 32 12
+check_run 6 "" 0 12

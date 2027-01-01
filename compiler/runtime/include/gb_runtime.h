@@ -16,6 +16,18 @@ typedef struct gb_frame {
 
 typedef int32_t (*gb_entry)(gb_heap *heap, void *argument);
 
+enum gb_kernel_status {
+    GB_SUCCESS = 0,
+    GB_DIVIDE_BY_ZERO = 2,
+    GB_ARRAY_BOUNDS = 3,
+    GB_NEGATIVE_LENGTH = 4,
+    GB_ALLOCATION_FAILED = 5,
+    GB_NULL_REFERENCE = 6
+};
+
+// Defined by every compiled object. Only success writes to the caller's result slot.
+int32_t gb_managed_v1(gb_heap *heap, const gb_frame *parent, int32_t x, int32_t y, int32_t *result);
+
 // Synchronous, exclusive use of rpmalloc. Entry returns a nonnegative status. Host errors are negative.
 int32_t gb_rt_v1_run(gb_entry entry, void *argument, size_t heap_bytes);
 

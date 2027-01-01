@@ -6,16 +6,15 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-extern int32_t kernel(int32_t x, int32_t y, int32_t *result);
+enum { HEAP_BYTES = 16 * 1024 * 1024 };
 
 typedef struct {
     int32_t x, y, result;
 } arguments;
 
 static int32_t run(gb_heap *heap, void *data) {
-    (void)heap;
     arguments *args = data;
-    return kernel(args->x, args->y, &args->result);
+    return gb_managed_v1(heap, NULL, args->x, args->y, &args->result);
 }
 
 static bool parse(const char *text, int32_t *result) {
@@ -33,10 +32,10 @@ int main(int argc, char **argv) {
         fputs("Expected two signed 32-bit integers\n", stderr);
         return 1;
     }
-    int32_t status = gb_rt_v1_run(run, &args, 0);
-    if (status != 0) {
+    int32_t status = gb_rt_v1_run(run, &args, HEAP_BYTES);
+    if (status != GB_SUCCESS) {
         fprintf(stderr, "Kernel failed with status %" PRId32 "\n", status);
-        return status == 2 ? 2 : 1;
+        return status > 0 ? status : 1;
     }
     return printf("%" PRId32 "\n", args.result) < 0 ? 1 : 0;
 }

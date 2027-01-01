@@ -5,15 +5,9 @@ capabilities and [Verification](verification.md) for outstanding checks.
 
 ## WALA compiler
 
-- [Discover class initializers](compiler-plan.md#1-find-the-required-initializers)
-  reached through static fields and calls. Keep the exported method distinct
-  from analysis roots. [Graph probes](verification.md#production-kernel-baseline)
-- [Execute scalar initialization](compiler-plan.md#2-execute-scalar-initialization)
-  and [compile the QR tables](compiler-plan.md#3-compile-the-qr-tables).
-  Compare the original multiplication method with Java for all 65,536 pairs.
-- [Publish roots and allocate from LLVM](compiler-runtime-plan.md#r1-first-allocation-from-llvm).
-  Exercise the [first managed call](compiler-plan.md#first-managed-call)
-  under forced collection. [Runtime checks](verification.md#native-runtime-kernel)
+- [Retire roots at last use](compiler-runtime-plan.md#r2-root-lifetime-exceptions-and-class-state).
+  Preserve reference results, exceptions and application statics across collection.
+  [First managed checks](verification.md#qr-and-managed-arrays)
 - [Close application reachability](compiler-changes.md#f-input-and-verification).
   Account for the counter commands and Showcase startup callbacks missing
   from the [first entry walks](verification.md#semantic-inventory) before
@@ -127,6 +121,14 @@ integration is on hold.
 [ADR-0440](../book/src/adr/0440-the-accessibility-bridge-is-on-hold-and-the-semantics-tree-stays.md)
 
 ## Answered
+
+- **Static initialization and QR tables.** [Initializer discovery](compiler-plan.md#1-find-the-required-initializers)
+  keeps the exported entry separate from analysis roots. [Scalar initialization](compiler-plan.md#2-execute-scalar-initialization)
+  and [bounded arrays](compiler-plan.md#3-compile-the-qr-tables) matched every
+  QR product. [Native comparisons](verification.md#qr-and-managed-arrays)
+- **Managed allocation from LLVM.** [R1](compiler-runtime-plan.md#r1-first-allocation-from-llvm)
+  publishes generated frames and runs [KeepAlive](compiler-plan.md#first-managed-call)
+  under [forced collection on six targets](verification.md#qr-and-managed-arrays).
 
 - **Independent compiler reuse.** [ADR-0895](snapshot/adr/0895-goldberry-owns-java-execution.md)
   records the [target scope](compiler-plan.md#target-boundary). [All 122 active items](compiler-reuse.md)

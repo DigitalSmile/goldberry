@@ -2,17 +2,14 @@
 
 **Goal.** Compile trusted JDK 25 bytecode to native libraries and executables.
 WALA owns the frontend. Keep Java-specific code small by reusing the graph
-and emitting LLVM directly. The current compiler produces linkable
-integer kernels. An [optional C17 host](../compiler/runtime/README.md)
-can run one on a native worker. Managed Java code generation is the
-next [runtime integration](#first-managed-call).
+and emitting LLVM directly. The [QR kernel](#3-compile-the-qr-tables) links directly
+or with the [C17 host](../compiler/runtime/README.md). The first
+[managed program](#first-managed-call) allocates arrays from LLVM and
+keeps references alive across a collecting call. Both passed on
+[all six targets](verification.md#qr-and-managed-arrays).
 
-**Next deliverable.** Compile the unchanged QR encoder method
-[`GaloisField.multiply(int, int)`](../core/src/main/java/dev/goldberry/image/qr/encoding/GaloisField.java)
-and call it both directly and from the native worker without a JVM.
-Match all 65,536 pairs of byte values. The method already fits the
-`(II)I` entry signature. Its two lookup tables exercise static fields, initialization,
-loops and array access in one small program.
+**Next work.** Extend the application graph to [selected JDK methods](#expansion-after-the-qr-kernel)
+and implement [root retirement, exceptions and shared class state](compiler-runtime-plan.md#r2-root-lifetime-exceptions-and-class-state).
 
 [Build and ABI](../compiler/README.md) ·
 [Java SE 25 versus LLVM 21](compiler-semantics.md) ·
@@ -69,7 +66,7 @@ JDK 25 class files or JAR
 | Preserve Java behavior | Use [WALA SSA and DefUse](https://github.com/wala/WALA/wiki/Intermediate-Representation-%28IR%29) for operand origins and uses. Apply rules such as shift widths, failure propagation and initialization order once per operation family. [JavaIntegers](../compiler/src/main/java/dev/goldberry/compiler/llvm/JavaIntegers.java) is the current example. |
 | Emit machine code | [WalaLlvm](../compiler/src/main/java/dev/goldberry/compiler/llvm/WalaLlvm.java) maps WALA values and blocks directly to LLVM. [Llvm](../compiler/src/main/java/dev/goldberry/compiler/llvm/Llvm.java) owns the LLVM 21 FFM calls. Leave optimization and target instruction selection to LLVM. |
 | Link and run | Keep `kernel.o` independently linkable. Preserve the two int inputs and caller-owned result slot. Status 0 writes a result. Status 2 reports division or remainder by zero. Every failure leaves the slot untouched. |
-| Supply managed services | [C17 runtime](../compiler/runtime/include/gb_runtime.h) owns heap storage, collection and worker lifetimes. A managed object will import the versioned symbols it needs. |
+| Supply managed services | [C17 runtime](../compiler/runtime/include/gb_runtime.h) owns heap storage, collection and worker lifetimes. A managed object imports the versioned symbols it needs. |
 
 **Review rule.** Every new lowering must explain the Java behavior it
 preserves and work for unrelated classes with that behavior. Reject patches
@@ -102,122 +99,53 @@ directly through the existing LLVM binding.
 | A throw or exceptional edge | Resolve catch order and the values visible at the throwing instruction. | Keep the pending throwable rooted. Branch to the matching handler or propagate failure without writing a result. |
 | A native or foreign operation | Establish the exact signature, ownership and effects in the target ABI. | Use a tested service binding. Reject missing symbols or an incompatible ABI before execution. |
 
-Keep the scalar ABI stable. A proposed managed build will export
-`gb_managed_v1` separately and link the services required by reachable
-operations. The current host calls the scalar ABI. No Java object yet
-enters the C heap. [Native ownership and ABI](compiler-runtime-plan.md#ownership-and-abi)
+Keep the direct ABI for self-contained kernels. Every program uses the
+same [worker entry](compiler-runtime-plan.md#ownership-and-abi).
 
 ## First three changes
 
 ### 1. Find the required initializers
 
-Start in [WalaMainTest](../compiler/src/test/java/dev/goldberry/compiler/wala/WalaMainTest.java)
-with graph tests that run without LLVM. Include a field whose declaring
-class is reached only by reading the field.
-
-```java
-class Read {
-    static int run(int x, int y) { return y == 0 ? x : x + Bias.VALUE; }
-}
-class Bias {
-    static final int VALUE = twice(7);
-    static int twice(int n) { return n + n; }
-}
-```
-
-The [graph probe](verification.md#production-kernel-baseline) found two
-different gaps. WALA had the QR initializer outside the entry traversal.
-For `Read`, it resolved the field but had no graph node for `Bias.<clinit>`.
-
-1. Retain the requested entry by method reference. Stop selecting the first
-   element of `getEntrypointNodes()` in both the graph builder and emitter.
-2. Resolve static field and call targets through WALA. For each active use,
-   collect the declaring class's initializer and required parent and interface
-   initializers under [JVMS §5.5](https://docs.oracle.com/javase/specs/jvms/se25/html/jvms-5.html#jvms-5.5).
-3. Reuse initializer nodes already in the graph. For missing ones, rebuild
-   the WALA graph with the resolved methods as additional analysis roots.
-   Walk from the nodes for all required references. Repeat until the set
-   stops growing. Check recursion in newly discovered helpers too.
-
-**Pass when** both examples expose their initializer IR, `Bias.twice` is
-reachable, and an unrelated initializer stays out. Only the requested
-entry can become `kernel`. Keep the existing rejection at emission until
-the next change can execute the initializer correctly.
+[Program](../compiler/src/main/java/dev/goldberry/compiler/wala/Program.java)
+retains the selected method independently of WALA's analysis roots. It
+walks the entry and resolved initializers, reuses available nodes and
+adds a root only for a missing method. Each new walk checks helper
+recursion. The [graph tests](../compiler/src/test/java/dev/goldberry/compiler/wala/ProgramTest.java)
+cover both gaps from the [baseline](verification.md#production-kernel-baseline).
+One initializer was outside the entry traversal. The other was missing
+from the graph because a field read was the only active use.
 
 ### 2. Execute scalar initialization
 
-Lower void helpers and `<clinit>` through the existing SSA emitter.
-Resolve field storage by declaration. Prepare default and constant values.
-Run the original initializer on the target at first active use, including
-entry to a static method. Never run application code on the build JVM to
-obtain field values.
-
-Start with deterministic initialization where repeated calls cannot observe
-whether storage was reused. Keep the state private to each invocation and
-pass it to internal helpers. Initialize each required class at most once
-per invocation. On reentry, use the values already written. Reject observable
-cross-call mutation, synchronization and unsupported initialization failures.
-
-**Pass when** `Read.run(5, 0)` returns 5 and `Read.run(5, 1)` returns 19.
-Test parent ordering, inherited fields, a skipped branch, two reads and
-reentry through a helper. Check that the property-dependent parent in
-`WalaMainTest.Child` still prevents emission.
+[KernelStorage](../compiler/src/main/java/dev/goldberry/compiler/llvm/KernelStorage.java)
+allocates invocation-local fields and guards. The class-file API reads
+constant values. The generated code marks a class started before its
+parents and executes the original initializer on demand. This lets a
+helper observe the values already written on reentry. Unsupported
+initialization dependencies and writes outside the declaring initializer
+fail compilation. A failed operation returns its status to the caller.
+Remembering an erroneous class across calls requires application state.
 
 ### 3. Compile the QR tables
 
-Support fixed-size `int[]` allocations with bounded storage, zero filling,
-length, loads and stores. Use SSA to prove the lifetime and follow aliases.
-Reject escapes and unbounded allocation. A final array reference alone
-does not establish immutable contents. Check bounds before memory access.
-Document a distinct bounds failure status before enabling invalid inputs.
-
-**Pass when** the original `GaloisField.class` produces a library that links
-with `-nostdlib -Wl,-z,defs` on Linux x64. Compare all 256 × 256 inputs
-with HotSpot and the [independent QR tests](../core/src/test/java/dev/goldberry/image/qr/encoding/GaloisFieldTest.java).
-Check that `(0, 256)` returns zero through short-circuiting and that
-`(1, 256)` and `(-1, 1)` fail without writing the result. Repeat calls
-and run a separately linked native test executable with no JVM installed.
-Use `gb_run` as the second caller. The direct library must still work
-when the runtime archive is absent.
+The unchanged [GaloisField.multiply](../core/src/main/java/dev/goldberry/image/qr/encoding/GaloisField.java)
+uses two zero-filled tables of 512 and 256 ints. Their storage belongs to
+the invocation, so it survives return from the initializer. The compiler
+checks allocation sizes and loop membership and follows SSA aliases
+before allowing stores. Every index must pass an unsigned comparison
+against the length. The [native comparison](verification.md#qr-and-managed-arrays)
+covers all products, short circuits and failures.
 
 ## First managed call
 
-Develop this test alongside the bounded array work. It exercises the
-opposite call direction from the native host. A compiled method must ask
-the runtime for storage, then keep an array alive across a second allocation.
-
-```java
-class KeepAlive {
-    static int run(int n, int x) {
-        int[] first = new int[n];
-        first[0] = x;
-        int other = helper(n, x);
-        return first[0] + other;
-    }
-
-    static int helper(int n, int x) {
-        int[] second = new int[n];
-        second[n - 1] = x;
-        return second[0];
-    }
-}
-```
-
-1. In `dev.goldberry.compiler.wala`, resolve both methods and their
-   allocation sites. Record that the helper can collect. Use the control
-   flow and definitions to keep `first` live across the call.
-2. In `dev.goldberry.compiler.llvm`, emit a frame for each activation,
-   publish `first` and pass the frame to the helper. Use the checked
-   [managed allocation protocol](compiler-runtime-plan.md#r1-first-allocation-from-llvm).
-3. In the C test, force collection during the second allocation. Check
-   that `run(1, 7)` gives 14 and `run(2, 7)` gives 7. Test negative and
-   zero lengths, overflow and allocation failure with a sentinel result.
-   Verify the heap releases both arrays on return.
-
-This is a proposed test. Allocation and collection currently have C
-coverage only. Cross-check the Java reference, the optimized native
-program and the same program under forced collection before enabling
-managed arrays.
+[KeepAlive.run](../compiler/src/test/java/dev/goldberry/compiler/runtime/KeepAlive.java)
+retains the first array across a helper that allocates a second.
+[Generated root frames](compiler-runtime-plan.md#r1-first-allocation-from-llvm)
+keep both Java and native callers visible to the collector. The
+[forced collection test](../compiler/runtime/test/keep_alive_test.c) checks
+the result, failure statuses and reclaimed objects. A separate loop
+keeps its first array through repeated allocation at one site.
+[Execution results](verification.md#qr-and-managed-arrays)
 
 ## Expansion after the QR kernel
 

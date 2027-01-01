@@ -8,6 +8,11 @@ group = 'dev.goldberry'
 def javaVersion = libs.versions.java.get() as int
 java.toolchain.languageVersion = JavaLanguageVersion.of(javaVersion)
 
+// Exercise the production bytecode without taking a dependency on the desktop toolkit.
+tasks.named('compileTestJava') {
+    source rootProject.file('core/src/main/java/dev/goldberry/image/qr/encoding/GaloisField.java')
+}
+
 tasks.withType(JavaCompile).configureEach {
     options.release = javaVersion
     options.encoding = 'UTF-8'

@@ -1,0 +1,181 @@
+package dev.goldberry.compiler.wala;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.List;
+import java.util.OptionalLong;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+import org.junit.jupiter.api.Test;
+
+import com.ibm.wala.ssa.SSAFieldAccessInstruction;
+import com.ibm.wala.ssa.SSAInvokeInstruction;
+import com.ibm.wala.types.FieldReference;
+
+class ProgramTest {
+    static class Seed {
+        static int value = 7;
+    }
+
+    static class Bias {
+        static final int SMALL = -13;
+        static final long LARGE = 1L << 50;
+        static final int VALUE = twice(Seed.value);
+        static int twice(int n) { return n + n; }
+    }
+
+    static class Inherited extends Bias {
+        static int unused = 3;
+    }
+
+    static class Recursive {
+        static int value = recurse();
+        static int recurse() { return recurse(); }
+    }
+
+    static class Read {
+        static int run(int x, int y) { return y == 0 ? x : x + Inherited.VALUE; }
+        static int recursive(int x, int y) { return Recursive.value; }
+    }
+
+    interface Shared {
+        int VALUE = Bias.twice(2);
+        default int shared() { return VALUE; }
+    }
+
+    interface Left extends Shared {
+        int LEFT = Bias.twice(3);
+        default int left() { return LEFT; }
+        static int run(int x, int y) { return x + y; }
+    }
+
+    interface Right extends Shared {
+        int RIGHT = Bias.twice(4);
+        default int right() { return RIGHT; }
+    }
+
+    interface Passive {
+        int IGNORED = Recursive.value;
+        private static int hidden() { return IGNORED; }
+    }
+
+    interface PrivateMethod {
+        int VALUE = Bias.twice(5);
+        private int hidden() { return VALUE; }
+    }
+
+    static class Child extends Seed implements Left, Passive, PrivateMethod, Right {
+        static int run(int x, int y) { return x + y; }
+    }
+
+    static class Conflict extends Bias implements Shared {
+        static int run(int x, int y) { return x + y; }
+    }
+
+    static class One {
+        static int value = Two.value + 1;
+    }
+
+    static class Two {
+        static int value = One.value + 1;
+    }
+
+    static class Choice {
+        static int run(int x, int y) { return x == 0 ? One.value : Two.value; }
+    }
+
+    private static Program program(String entry) throws Exception {
+        var classes = Path.of(ProgramTest.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+        return WalaMain.graph(classes, null, entry + "(II)I");
+    }
+
+    @Test
+    void reusesTheInitializerOutsideTheRequestedEntryWalk() throws Exception {
+        var name = "dev.goldberry.image.qr.encoding.GaloisField";
+        var program = program(name + ".multiply");
+        var initializer = program.initializer(program.entry().getMethod().getDeclaringClass());
+        assertEquals(name + ".multiply(II)I", program.entry().getMethod().getSignature());
+        assertEquals(List.of(program.entry(), initializer), program.nodes());
+        assertNotNull(initializer.getIR());
+    }
+
+    @Test
+    void followsFieldOnlyUsesToTheDeclaringClassAndItsDependencies() throws Exception {
+        var program = program(Read.class.getName() + ".run");
+        assertEquals(Read.class.getName() + ".run(II)I", program.entry().getMethod().getSignature());
+        var signatures = program.nodes().stream().map(n -> n.getMethod().getSignature()).collect(Collectors.toSet());
+        assertEquals(Set.of(Read.class.getName() + ".run(II)I", Bias.class.getName() + ".<clinit>()V",
+                Bias.class.getName() + ".twice(I)I", Seed.class.getName() + ".<clinit>()V"), signatures);
+        var read = Arrays.stream(program.entry().getIR().getInstructions()).filter(SSAFieldAccessInstruction.class::isInstance)
+                .map(SSAFieldAccessInstruction.class::cast).findFirst().orElseThrow();
+        var field = program.field(read);
+        var owner = field.getDeclaringClass();
+        var initializer = program.initializer(owner);
+        var call = Arrays.stream(initializer.getIR().getInstructions()).filter(SSAInvokeInstruction.class::isInstance)
+                .map(SSAInvokeInstruction.class::cast).findFirst().orElseThrow();
+        assertEquals(Bias.class.getName() + ".twice(I)I", program.target(initializer, call).getMethod().getSignature());
+        for (var member : owner.getDeclaredStaticFields()) {
+            var expected = switch (member.getName().toString()) {
+                case "SMALL" -> OptionalLong.of(-13);
+                case "LARGE" -> OptionalLong.of(1L << 50);
+                default -> OptionalLong.empty();
+            };
+            assertEquals(expected, Program.constantValue(member));
+        }
+    }
+
+    @Test
+    void initializesTheSuperclassThenInterfacesWithConcreteInstanceMethods() throws Exception {
+        var program = program(Child.class.getName() + ".run");
+        var parents = Program.parents(program.entry().getMethod().getDeclaringClass());
+        assertEquals(List.of(Seed.class, Shared.class, Left.class, PrivateMethod.class, Right.class).stream()
+                        .map(c -> c.getName() + ".<clinit>()V").toList(),
+                parents.stream().map(c -> program.initializer(c).getMethod().getSignature()).toList());
+        assertTrue(Program.parents(parents.get(2)).isEmpty());
+    }
+
+    @Test
+    void checksRecursionThroughNewlyDiscoveredInitializers() {
+        var error = assertThrows(IllegalArgumentException.class, () -> program(Read.class.getName() + ".recursive"));
+        assertTrue(error.getMessage().contains("Recursive calls"), error::getMessage);
+    }
+
+    @Test
+    void acceptsOnlyTheFourCompilerInputs() {
+        var error = assertThrows(IllegalArgumentException.class,
+                () -> WalaMain.main(new String[]{"target", "entry", "input", "output", "--other"}));
+        assertEquals("Expected TARGET OWNER.METHOD(II)I INPUT NEW_DIRECTORY", error.getMessage());
+    }
+
+    @Test
+    void rejectsMissingAncestryEvenWhenTheInterfaceHasNoRequiredParents() throws Exception {
+        var classes = Path.of(Left.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+        var file = classes.resolve(Left.class.getName().replace('.', '/') + ".class");
+        var error = assertThrows(IllegalArgumentException.class, () ->
+                WalaMain.graph(file, null, Left.class.getName() + ".run(II)I"));
+        assertTrue(error.getMessage().contains("Missing superinterface"), error::getMessage);
+    }
+
+    @Test
+    void refusesABinaryReferenceWithConflictingInheritedDeclarations() throws Exception {
+        var program = program(Conflict.class.getName() + ".run");
+        var owner = program.entry().getMethod().getDeclaringClass();
+        var field = FieldReference.findOrCreate(owner.getReference().getClassLoader(), owner.getName().toString(), "VALUE", "I");
+        var read = owner.getClassLoader().getInstructionFactory().GetInstruction(0, 1, field);
+        var error = assertThrows(IllegalArgumentException.class, () -> program.field(read));
+        assertTrue(error.getMessage().contains("Ambiguous inherited field"), error::getMessage);
+    }
+
+    @Test
+    void rejectsInputDependentFirstUseOfCyclicInitializers() throws Exception {
+        var program = program(Choice.class.getName() + ".run");
+        var error = assertThrows(IllegalArgumentException.class, program::checkInitializationOrder);
+        assertTrue(error.getMessage().contains("Cyclic lazy initialization"), error::getMessage);
+    }
+}

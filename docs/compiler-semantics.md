@@ -19,7 +19,7 @@ of patches. I counted a rule once when it needs a distinct implementation
 decision and a test. One bounds check serves many instructions. One
 call instruction can require dispatch, initialization, exception handling
 and GC support. The same rule can be implemented in a shared helper.
-The count assumes the current [WALA frontend](../compiler/src/main/java/dev/goldberry/compiler/wala/WalaMain.java),
+The count uses the baseline [WALA frontend](../compiler/src/main/java/dev/goldberry/compiler/wala/WalaMain.java),
 [direct emitter](../compiler/src/main/java/dev/goldberry/compiler/llvm/WalaLlvm.java)
 and [C17 runtime](../compiler/runtime/include/gb_runtime.h) at `ba85e1e29`.
 
@@ -164,8 +164,8 @@ module can still compute the wrong Java result.
 The [WALA survey](verification.md#semantic-inventory) found 22 of 23
 visitor families in both application walks. It also missed actual
 callbacks. Neither a visitor count nor a graph traversal certifies a
-working application. The [current ABI](../compiler/README.md) handles
-a static scalar entry. Its worker and heap have [separate C evidence](verification.md#native-runtime-kernel).
+working application. The [current compiler](../compiler/README.md) handles
+static integer entries with [bounded or managed arrays](verification.md#qr-and-managed-arrays).
 
 ## Reuse options
 

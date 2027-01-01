@@ -3,14 +3,16 @@
 This JDK 25 tool compiles a static Java method to a native object.
 WALA reads the class hierarchy, resolves static calls and builds SSA.
 The emitter maps those values and control-flow edges to LLVM 21.
-The object has no dependency on a JVM or a Goldberry runtime.
+The compiler selects storage from the reachable Java code. Every object
+supports the same native worker entry. Self-contained kernels also link
+directly without a JVM or a Goldberry runtime.
 
 [Implementation plan](../docs/compiler-plan.md) ·
 [Java SE 25 versus LLVM 21 and effort estimates](../docs/compiler-semantics.md) ·
 [Compiler target](../docs/compiler-plan.md#target-boundary) ·
 [Independent compiler reuse](../docs/compiler-reuse.md) ·
 [Native runtime plan](../docs/compiler-runtime-plan.md) ·
-[Production kernel checks](../docs/verification.md#production-kernel-baseline)
+[Production kernel checks](../docs/verification.md#qr-and-managed-arrays)
 
 ## Compile a kernel
 
@@ -31,25 +33,39 @@ The input can be a trusted class file, directory or ordinary JAR.
 Use a fresh output directory. Link `kernel.o` with the calling program
 or expose it as a shared library as above.
 
-The exported function is `int32_t kernel(int32_t x, int32_t y, int32_t *result)`.
+The direct function is `int32_t kernel(int32_t x, int32_t y, int32_t *result)`.
 Supply a writable, aligned result slot. On success the function writes
-the result and returns 0. Division or remainder by zero returns 2 and
-leaves the slot unchanged, including when a helper fails.
+the result and returns 0. A failure leaves the slot unchanged, including
+when a helper or class initializer fails. Status 2 means division or
+remainder by zero, 3 means an invalid index and 6 means a null array.
 
 To produce a native executable with the same object, follow the
-[C17 runtime instructions](runtime/README.md#build-and-run). The host uses
-a libuv worker and a private rpmalloc heap. Generated code currently
-uses only the scalar entry.
+[C17 runtime instructions](runtime/README.md#build-and-run).
+The worker calls `gb_managed_v1(heap, parent, x, y, result)` for every
+kernel. Programs that need [managed arrays](runtime/README.md#managed-arrays)
+import the heap services and omit the direct entry. A negative length
+returns 4 and an allocation failure returns 5.
 
 ## Supported inputs
 
-The entry takes two ints and returns an int. Helpers can use int and
-long parameters and results. Supported operations include integer
+The entry takes two ints and returns an int. Helpers accept `int`, `long`
+and `int[]` and return `int`, `long` or `void`. Supported operations include integer
 arithmetic, shifts, bit operations, narrowing conversions, comparisons,
 branches, switches and loops. Calls must be static, acyclic and resolved
-in the application. Unsupported operations stop compilation. Fields,
-class initialization, objects, exception handlers, synchronization and
-library calls remain outside the subset.
+in the application. Each invocation has private static storage. The target
+runs initializers at first use, including required parents. It supports
+`int` and `long` fields written by their declaring initializer. Cyclic
+lazy dependencies, subsequent writes, volatile fields, instance methods,
+exception handlers, synchronization and library calls remain unsupported.
+
+All arrays have checked indexing. Constant lengths outside loops use
+bounded storage up to 16 KiB across all allocation sites, including
+one length word per array. Initializers may publish and fill their own
+tables. Other methods may read them and write to their own fresh arrays.
+Dynamic lengths, negative lengths, allocations inside loops or larger
+totals select the worker heap for the whole kernel. The compiler rejects
+array-valued statics in kernels requiring a heap. Returning an array
+remains unsupported.
 
 Run `./gradlew -Pgoldberry.skipNative=true :compiler:build`. Set
 `LLVM_LIBRARY` to include emission tests. The Linux x64 execution test

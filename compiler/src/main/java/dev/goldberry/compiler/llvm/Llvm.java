@@ -36,12 +36,13 @@ final class Llvm implements AutoCloseable {
     private final Arena arena = Arena.ofConfined();
     private final Map<String, MethodHandle> handles = new HashMap<>();
     private final SymbolLookup symbols;
-    private final MemorySegment triple;
-    private final MemorySegment cpu;
+    private final MemorySegment machine;
+    private final MemorySegment layout;
     private final MemorySegment empty;
     private final MemorySegment context;
     private final MemorySegment module;
     private final MemorySegment builder;
+    private MemorySegment memset;
     final MemorySegment i8, i16, i32, i64, ptr;
 
     private static String triple(String target) {
@@ -76,11 +77,16 @@ final class Llvm implements AutoCloseable {
                 }
             }
             empty = arena.allocateFrom("");
-            triple = arena.allocateFrom(name);
-            cpu = arena.allocateFrom(cpu(target));
+            var triple = arena.allocateFrom(name);
+            var architecture = arena.allocate(ADDRESS);
+            check("LLVMGetTargetFromTriple", triple, architecture);
+            machine = ref("LLVMCreateTargetMachine", architecture.get(ADDRESS, 0), triple, arena.allocateFrom(cpu(target)),
+                    empty, 3, LLVM_RELOC_PIC, 0);
+            layout = ref("LLVMCreateTargetDataLayout", machine);
             context = ref("LLVMContextCreate");
             module = ref("LLVMModuleCreateWithNameInContext", arena.allocateFrom("goldberry"), context);
             invoke("LLVMSetTarget", null, module, triple);
+            invoke("LLVMSetModuleDataLayout", null, module, layout);
             builder = ref("LLVMCreateBuilderInContext", context);
             i8 = ref("LLVMInt8TypeInContext", context);
             i16 = ref("LLVMInt16TypeInContext", context);
@@ -104,6 +110,26 @@ final class Llvm implements AutoCloseable {
 
     MemorySegment typeOf(MemorySegment value) {
         return ref("LLVMTypeOf", value);
+    }
+
+    MemorySegment arrayType(MemorySegment element, int length) {
+        return ref("LLVMArrayType2", element, (long) length);
+    }
+
+    MemorySegment structType(MemorySegment... fields) {
+        return ref("LLVMStructTypeInContext", context, array(fields), fields.length, 0);
+    }
+
+    long size(MemorySegment type) {
+        return (long) invoke("LLVMABISizeOfType", JAVA_LONG, layout, type);
+    }
+
+    int alignment(MemorySegment type) {
+        return (int) invoke("LLVMABIAlignmentOfType", JAVA_INT, layout, type);
+    }
+
+    long offset(MemorySegment type, int field) {
+        return (long) invoke("LLVMOffsetOfElement", JAVA_LONG, layout, type, field);
     }
 
     MemorySegment block(MemorySegment function, String name) {
@@ -168,6 +194,10 @@ final class Llvm implements AutoCloseable {
         return ref("LLVMConstInt", type, bits, 0);
     }
 
+    MemorySegment zero(MemorySegment type) {
+        return ref("LLVMConstNull", type);
+    }
+
     void internal(MemorySegment symbol) {
         invoke("LLVMSetLinkage", null, symbol, LLVM_INTERNAL_LINKAGE);
     }
@@ -176,12 +206,29 @@ final class Llvm implements AutoCloseable {
         return ref("LLVMBuildAlloca", builder, type, empty);
     }
 
+    MemorySegment address(MemorySegment elementType, MemorySegment base, MemorySegment index) {
+        return ref("LLVMBuildGEP2", builder, elementType, base, array(index), 1, empty);
+    }
+
+    MemorySegment field(MemorySegment structType, MemorySegment base, int index) {
+        return ref("LLVMBuildStructGEP2", builder, structType, base, index, empty);
+    }
+
     MemorySegment load(MemorySegment type, MemorySegment pointer) {
         return ref("LLVMBuildLoad2", builder, type, pointer, empty);
     }
 
     void store(MemorySegment value, MemorySegment pointer) {
         ref("LLVMBuildStore", builder, value, pointer);
+    }
+
+    /// Force an inline fill so a standalone kernel never imports libc's memset.
+    void clear(MemorySegment pointer, long bytes) {
+        var i1 = ref("LLVMInt1TypeInContext", context);
+        if (memset == null)
+            memset = function("llvm.memset.inline.p0.i64", ref("LLVMVoidTypeInContext", context), ptr, i8, i64, i1);
+        // LLVM 21 can merge adjacent nonvolatile fills into an ordinary libc memset at O3.
+        call(memset, pointer, zero(i8), constant(i64, bytes), constant(i1, 1));
     }
 
     MemorySegment call(MemorySegment function, MemorySegment... arguments) {
@@ -201,6 +248,15 @@ final class Llvm implements AutoCloseable {
         ref("LLVMBuildCondBr", builder, condition, yes, no);
     }
 
+    void require(MemorySegment function, MemorySegment condition, int failureStatus) {
+        var success = block(function, "ok");
+        var failure = block(function, "failed");
+        branch(condition, success, failure);
+        position(failure);
+        ret(constant(i32, failureStatus));
+        position(success);
+    }
+
     MemorySegment switchOn(MemorySegment value, MemorySegment fallback, int cases) {
         return ref("LLVMBuildSwitch", builder, value, fallback, cases);
     }
@@ -210,39 +266,25 @@ final class Llvm implements AutoCloseable {
     }
 
     void emit(Path object) throws IOException {
-        var target = arena.allocate(ADDRESS);
-        check("LLVMGetTargetFromTriple", triple, target);
-        var machine = ref("LLVMCreateTargetMachine", target.get(ADDRESS, 0), triple, cpu, empty,
-                3, LLVM_RELOC_PIC, 0);
+        check("LLVMVerifyModule", module, LLVM_RETURN_STATUS_ACTION);
+        optimize();
+        check("LLVMVerifyModule", module, LLVM_RETURN_STATUS_ACTION);
+        var error = arena.allocate(ADDRESS);
+        var result = arena.allocate(ADDRESS);
+        int status = (int) invoke("LLVMTargetMachineEmitToMemoryBuffer", JAVA_INT, machine, module,
+                LLVM_OBJECT_FILE, error, result);
+        checkStatus(status, error);
+        var buffer = result.get(ADDRESS, 0);
         try {
-            var layout = ref("LLVMCreateTargetDataLayout", machine);
-            try {
-                invoke("LLVMSetModuleDataLayout", null, module, layout);
-            } finally {
-                invoke("LLVMDisposeTargetData", null, layout);
-            }
-            check("LLVMVerifyModule", module, LLVM_RETURN_STATUS_ACTION);
-            optimize(machine);
-            check("LLVMVerifyModule", module, LLVM_RETURN_STATUS_ACTION);
-            var error = arena.allocate(ADDRESS);
-            var result = arena.allocate(ADDRESS);
-            int status = (int) invoke("LLVMTargetMachineEmitToMemoryBuffer", JAVA_INT, machine, module,
-                    LLVM_OBJECT_FILE, error, result);
-            checkStatus(status, error);
-            var buffer = result.get(ADDRESS, 0);
-            try {
-                long size = (long) invoke("LLVMGetBufferSize", JAVA_LONG, buffer);
-                var bytes = ref("LLVMGetBufferStart", buffer).reinterpret(size);
-                Files.write(object, bytes.toArray(JAVA_BYTE), CREATE_NEW);
-            } finally {
-                invoke("LLVMDisposeMemoryBuffer", null, buffer);
-            }
+            long size = (long) invoke("LLVMGetBufferSize", JAVA_LONG, buffer);
+            var bytes = ref("LLVMGetBufferStart", buffer).reinterpret(size);
+            Files.write(object, bytes.toArray(JAVA_BYTE), CREATE_NEW);
         } finally {
-            invoke("LLVMDisposeTargetMachine", null, machine);
+            invoke("LLVMDisposeMemoryBuffer", null, buffer);
         }
     }
 
-    private void optimize(MemorySegment machine) {
+    private void optimize() {
         var options = ref("LLVMCreatePassBuilderOptions");
         try {
             var error = (MemorySegment) invoke("LLVMRunPasses", ADDRESS, module,
@@ -324,6 +366,8 @@ final class Llvm implements AutoCloseable {
             if (builder != null) invoke("LLVMDisposeBuilder", null, builder);
             if (module != null) invoke("LLVMDisposeModule", null, module);
             if (context != null) invoke("LLVMContextDispose", null, context);
+            if (layout != null) invoke("LLVMDisposeTargetData", null, layout);
+            if (machine != null) invoke("LLVMDisposeTargetMachine", null, machine);
         } finally {
             arena.close();
         }

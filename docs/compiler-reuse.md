@@ -58,7 +58,7 @@ compiler time separately from runtime and test infrastructure work.
 | Can WALA consume the target JDK? | Across the 20 modules required by `java.se`, WALA 1.9.0 produced IR, def-use information and type-inference results for all 147,268 methods with Code attributes. | Reuse WALA. This tests one method at a time. Type precision, complete call graphs and successful lowering are separate questions. |
 | Can the existing emitter reuse actual JDK bodies? | Four unmodified JDK methods emitted through a temporary primordial-root graph. All 164,736 successful cases matched Java. Three zero divisors preserved the output. The C17 host ran one object without a JVM. | Retain the original bytecode. Extend root selection and initialization before admitting JDK calls in the CLI. These four methods were deliberately selected leaves. |
 | Can we link the JDK's native libraries unchanged? | The local `libjava.so` declares a dependency on `libjvm.so` and imports 153 `JVM_*` symbols. Even `libnio.so`, with zero such direct imports, needs `libjava.so`. | Resolve the full dependency chain before accepting an implementation. Bind required VM services explicitly. |
-| Can optimized LLVM use the current collector? | A handwritten IR probe published a parent root, collected inside a helper, recovered 42, dropped the root and reclaimed the object. A zero budget preserved the output sentinel. | Keep the existing collector through the first managed call. The Java emitter still needs root generation, exception paths and liveness. |
+| Can optimized LLVM use the current collector? | A handwritten IR probe published a parent root, collected inside a helper, recovered 42, dropped the root and reclaimed the object. A zero budget preserved the output sentinel. | Keep the existing collector through the first managed call. The Java emitter now [publishes roots](verification.md#qr-and-managed-arrays). Exception paths and liveness remain open. |
 | Can LLVM implement the numerical primitives? | Saturation, checked byte counts, overlapping copies and floating remainder passed optimized execution. The object imported `memmove` and `fmod`. | Check the actual imports. An intrinsic can introduce an external dependency even in a small method. |
 | Does a dynamic address require libffi? | The [native call probe](verification.md#native-call-options) passed with a cached function pointer, a callback with context and two concrete variadic shapes. | Generate typed calls ahead of time. Reject unknown signatures. Keep libffi as a benchmark comparison only. |
 
@@ -84,12 +84,11 @@ The first three cover **40.7%** of those sites. The same module contains
 separately, especially string concatenation. These are static sites,
 without execution weighting. [Reproduction](verification.md#native-call-options)
 
-1. **Establish the execution contract.** Resolve initializer roots and
-   declaring classes. Define a single type descriptor shared by allocation,
+1. **Establish the execution contract.** Extend the [initializer walk](compiler-plan.md#1-find-the-required-initializers)
+   to target libraries. Define a single type descriptor shared by allocation,
    class mirrors, assignability, dispatch and GC. Keep the scalar ABI intact.
-2. **Prove managed arrays and exceptional exits.** Generate the existing
-   [R1 example](compiler-plan.md#first-managed-call) from WALA. Force
-   collection inside a helper and check failure paths. Then implement
+2. **Prove managed arrays and exceptional exits.** Build on the
+   [forced collection test](verification.md#qr-and-managed-arrays). Implement
    primitive copy, checked reference copy, array clone and class queries.
 3. **Expand library reachability.** Compile an ordinary library call with
    its initialization dependencies. Bring up strings and captured lambdas.

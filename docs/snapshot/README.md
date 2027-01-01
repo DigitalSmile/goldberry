@@ -481,6 +481,9 @@ records its original fragments and destinations.
     `book/src/adr/` after ADR-0894. Index it under build, testing and
     release. Adjust the reuse and verification links and retain the
     reverse links from ADR-0893 and ADR-0894.
+82. Move [ADR-0896](adr/0896-kernels-own-their-initialization-state.md)
+    to `book/src/adr/` after ADR-0895. Index it under build, testing and
+    release. Retain the links from ADR-0893 and ADR-0894.
 
 When staging a new widget, include its guide heading, catalogue row and a
 working example. Place upgrade steps in `changelog-breaking-changes.md`.
