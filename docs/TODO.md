@@ -5,53 +5,6 @@ capabilities and [Verification](verification.md) for outstanding checks.
 
 ## Downstream gaps
 
-- **Cross-compilation E2E.** Run the [four profiles](../native/cross/e2e/README.md)
-  with both selectors set to `all` on the same revision and digest.
-  Verify the `macos-26` default and inspect each destination report.
-  Record physical GPU results separately from software Vulkan.
-  [Local checks](verification.md#cross-compilation-qualification) ·
-  [Hosted checks](verification.md#ci-on-e74b30b8)
-- **Cross-compilation.** Confirm [serial Mac measurements](verification.md#ci-on-e74b30b8)
-  complete and verify [a fully cached run](verification.md#nightly-ce-manifests)
-  leaves both registry tags unchanged. Qualify each foreign direction
-  against a native control. Collect complete reports on real runners,
-  distribute the production public key independently and rehearse live
-  promotion and recovery with one [publisher](cross-compilation.md#moving-catalog).
-  Provision reviewers for `toolchain-stable` and rehearse a reviewed
-  [signed digest](catalog-qualification.md#rehearse-and-promote) before promotion.
-  [Local checks](verification.md#signed-catalog-updates)
-- **Windows x64 host.** Build the three [Unix targets](cross-compilation.md#windows-x64-host)
-  from Windows CE 25i6 in a single Gradle run.
-  Repeat with cached inputs and a project path containing spaces.
-  Compare each relocated executable with its native control.
-  [Verification](verification.md#windows-x64-host)
-- **Windows x64 target.** Qualify [each linker](verification.md#windows-link-without-docker)
-  on clean Windows x64 systems. Compare the [Linux-built](verification.md#gradle-windows-and-macos-cross-builds)
-  and [Mac-built](verification.md#apple-silicon-to-windows-x64) Gradle Counters
-  with a native build. Check the system time zone against a native
-  Showcase control after the [Wine mapping diagnostic](verification.md#cross-compilation-qualification).
-  Record binary hashes, OS and runtime versions, DLL loading,
-  the Windows random source, foreign call state and visible button behavior.
-  [Plan](cross-compilation.md#windows-x64)
-- **Linux ARM64.** Run [the probe and Counter](verification.md#linux-arm64-cross-build)
-  on physical Linux ARM64. Compare to a native build and record the OS,
-  page size, glibc, CPU and visible actions. Run the [reverse build](verification.md#linux-x64-cross-build)
-  on the same ARM64 machine and compare its output with a native x64 build.
-  [Plan](cross-compilation.md#linux-arm64)
-- **Apple Silicon host.** Extend the [hosted Linux comparisons](verification.md#apple-silicon-e2e-allocation)
-  with visible window checks, page sizes, network interface selection
-  and application-specific dependencies on ARM64 and x64.
-- **Apple Silicon counter.** Compare the [multi-target Mac Counter](verification.md#multi-target-cross-compilation)
-  with the [local control](verification.md#apple-silicon-gradle-control).
-  Complete [version coverage](verification.md#apple-silicon-launch-retry)
-  on macOS 14 and a current release. Record the OS version and visible **Reset**
-  behavior. Check the JVM bundle and relocation of the separate
-  shared-image bundle. Continue auditing
-  provider and heap state beyond the tested operations. Run the new
-  [ABI export and preflight](verification.md#macos-toolchain-drift)
-  on a second matching CE JDK 25 pair. Compare virtual thread I/O,
-  network interface selection and native library loading with a Mac build.
-  [Verification](verification.md#apple-silicon-link-and-runtime-check)
 - **Gradle and IDE plugins.** Verify portable JVM distributions and host
   executables across the runner matrix. Verify collection from live hosted
   builders. Verify the application marker in clean snapshot and release
@@ -151,142 +104,41 @@ integration is on hold.
 
 ## Answered
 
-- **Cross-build prerequisites.** Windows fixture cleanup passed. The
-  published Media JAR registers both VPX widths and the hosted CE 25i6
-  Mac measurement includes `lib/libnet.dylib`.
-  [Evidence](verification.md#ci-on-e74b30b8)
-- **Qualification tooling.** Added per-target dependency comparisons,
-  cache replay, Showcase desktop and GPU checks, offline evidence assembly
-  and guarded catalog staging and promotion.
-  [Verification](verification.md#cross-compilation-qualification)
-- **Fourth hosted E2E run.** Recovered the cancelled Mac job and
-  reused all nine builds from Linux and Windows. Verified
-  all twelve routes and four controls, including all Windows-built
-  Counters and all three Mac uploads. [Results](verification.md#apple-silicon-e2e-allocation)
-- **Third hosted E2E run.** Reproduced the Windows-built Linux socket
-  failure and missing Mac poller evidence with the same initializer.
-  Moved TCP provider initialization to the Unix destination.
-  [Regression checks and local controls](verification.md#windows-host-tcp-hooks)
-- **Second hosted E2E run.** Reproduced the Windows-only JNI dependency
-  during Unix builds. Set provider order before analysis and grouped
-  Mac-origin builds and the Mac comparison after three runner
-  allocation failures.
-  [Reproduction and local controls](verification.md#windows-host-provider-discovery)
-- **First hosted E2E run.** Reviewed all jobs and annotations. Fixed
-  the single-download lookup, Homebrew linker recognition, Windows
-  Clang runtime selection and Windows-generated C header paths.
-  [Reproductions and checks](verification.md#hosted-cross-compilation-e2e)
-- **Linux ARM64 adapters.** Added [Windows and macOS targets](cross-compilation.md#linux-arm64-host)
-  and verified [both split builds](verification.md#linux-arm64-host-and-end-to-end-ci).
-- **Windows host setup.** Target selection, executable naming, long
-  argument lists, Linux sysroot preparation and the Windows JVM checks
-  for [all three Unix adapters](verification.md#windows-x64-host) are in
-  place. [Individual Windows builds](verification.md#apple-silicon-e2e-allocation)
-  passed on all three destinations.
-- **Apple Silicon to Windows x64.** Added a Mac COFF link check and
-  selected Windows providers. The main, probe and Counter
-  [passed under Wine](verification.md#apple-silicon-to-windows-x64).
-- **Apple Silicon to Linux x64.** The plugin built the x64 main and runtime
-  probe and both Linux Counters. All four [passed under QEMU](verification.md#apple-silicon-to-linux-x64).
+- **Text alignment.** The [shared line metrics](snapshot/adr/0867-layout-and-paint-share-the-text-line.md)
+  align numbers and units, controls and editor feedback. The label,
+  wrapping, scaling, percentage padding and Showcase regressions are in
+  [verification](verification.md#text-alignment).
+- **Default theme review.** Implemented [F1–F16](goldberry-default-theme-design-review.md#implementation)
+  across the two Nord themes, widgets and Showcase. Restored the stock
+  surface and border on Showcase cards.
+  [Acceptance evidence](verification.md#default-theme-acceptance)
+- **Linux desktop dependencies.** [Linux CI](verification.md#ci-matrix)
+  checks the glibc 2.28 ceiling for release libraries and exercises live
+  WebView pages with software rendering on x64 and ARM64.
+- **4K media benchmark.** [All five formats](verification.md#4k-media-frame-preparation)
+  passed after following the queue's conversion choice for I420A.
+  The [repository repeat](verification.md#repository-benchmark-repeat)
+  passed all 62 cases with the opt-in libraries.
+
+- **Media and Vector build inputs.** The [cache-switch test](verification.md#media-and-vector-build-inputs)
+  shows that a new dependency location triggers installation and a
+  repeated build remains up to date.
+
+- **Application and library lifetimes.** [ADR-0861](snapshot/adr/0861-application-migrations-preserve-jdk-behavior.md)
+  records the version encoding, seeded shuffle, logging stream, foreign
+  holder index, in-memory microphone playback, classifier extraction and
+  protection for edited or replaced [drag files](drag-out.md#file-lifetime).
+- **Linux source builds.** Documented how to make PipeWire development
+  headers visible to Gradle and CMake. [Checks](verification.md#linux-pipewire-headers)
+
+- **Gradle compiler settings.** Moved the native settings and target list
+  into the [optional compiler block](snapshot/goldberry-gradle-plugin.md#goldberry-settings).
+  Retired GraalVM cross-compilation, its catalog and qualification jobs.
+  [Verification](verification.md#gradle-compiler-settings) ·
+  [Previous results](https://github.com/DigitalSmile/goldberry/blob/ed13dab185d66495e76be9ad62dd2b453a148906/docs/verification.md#cross-compilation-qualification)
 - **Snapshot and Qodana on `fb7fa602`.** Keep generated Meson state out of
-  Media and Vector caches. Retain and release the catalog lock and check
-  directive and report membership with typed sets.
+  Media and Vector caches.
   [Local evidence and hosted follow-up](verification.md#snapshot-and-qodana-on-fb7fa602)
-- **Apple Silicon to Linux ARM64.** The plugin built a modular application
-  and Counter on the Mac. Both [ran in a Linux ARM64 guest](verification.md#apple-silicon-to-linux-arm64).
-- **Mac to Linux ARM64 linker.** The [C probe](verification.md#mac-to-linux-arm64-link-check)
-  linked with glibc and zlib. Gradle checks the sysroot inputs and the resulting ELF.
-- **Local Mac measurement.** The CE 25i6 [Gradle export](verification.md#apple-silicon-gradle-control)
-  verified all 26 JDK inputs, including `lib/libnet.dylib`. Hosted refresh remains open.
-- **Multi-target cross-compilation.** Select several local compiler
-  targets with `goldberry.targets` and keep their outputs separate.
-  [Verification](verification.md#multi-target-cross-compilation)
-- **Signed updates.** Added automatic report selection, verified
-  promotion and a daily consumer refresh with offline replay.
-  [Verification](verification.md#signed-catalog-updates)
-- **Windows and macOS Gradle targets.** Integrated both local linkers with
-  the woven application and target metadata. The user confirmed both
-  distributions worked. [Verification](verification.md#gradle-windows-and-macos-cross-builds)
-- **Windows build without Docker.** Documented the [direct Linux workflow](../native/windows-cross/README.md#build-on-linux-without-docker)
-  and recorded the [Windows confirmation and Linux replay](verification.md#windows-link-without-docker).
-- **Local Windows link.** Used an offline Docker image with MSVC, Wine
-  and the Windows SDK. Rebuilt Counter with the woven application JAR.
-  The native probes and offscreen checks passed in the isolated runtime.
-  [Verification](verification.md#windows-msvc-link-under-wine)
-- **Windows provider symbols.** Stage the target SunMSCAPI provider and
-  restore Winsock error capture. [Verification](verification.md#windows-provider-and-call-state)
-- **Windows link preparation.** Package the control inputs with both
-  objects and verify the PE inspector. Both JVM checks passed under Wine,
-  including the Windows DLLs. [Verification](verification.md#windows-link-and-control-kit)
-- **First Windows objects.** Generated AMD64 COFF on Linux x64 for the
-  probe and Counter. Checked target measurements, JNI symbols, resources,
-  relocations and unwind data. [Verification](verification.md#windows-x64-objects)
-- **Linux ARM64 to x64 adapter.** Select the x64 JDK archives, file flag
-  encodings, SysV FFM linker, native classifier and glibc loader. Both
-  patch directions and the x64 C query comparison passed. The x64
-  executable generated with the emulated ARM64 builder ran on Linux x64.
-  [Verification](verification.md#linux-x64-cross-build)
-- **First Linux ARM64 executable.** Linux x64 generated the ARM64 probe
-  and Counter. Both passed after relocation under QEMU. The negative
-  control exposed incorrect symlink handling with x64 file flags.
-  [Verification](verification.md#linux-arm64-cross-build)
-- **Apple Silicon launch retry.** The tester confirmed that all checks
-  passed and the application worked. [Verification](verification.md#apple-silicon-launch-retry)
-- **Sign and verify pinned catalogs.** Review individual build directions,
-  authenticate all measurements and evidence and persist accepted revisions
-  and withdrawals. [Verification](verification.md#signed-catalogs-and-linux-control)
-- **Linux x64 reference build.** `goldberryCrossCompile` reuses the host
-  build pipeline after checking the selected CE release and host tools.
-  [Verification](verification.md#signed-catalogs-and-linux-control)
-- **First nine-release catalog.** All 36 combinations passed. The plugin
-  downloaded the catalog anonymously and selected two releases offline.
-  [Verification](verification.md#nightly-ce-manifests)
-- **Legacy macOS measurements.** CE 25.0.0 through 25.0.2 can supply the
-  Darwin measurements in the POSIX file alone. The probe still checks the
-  required markers and query sets. [Verification](verification.md#nightly-ce-manifests)
-- **Multiple CE releases.** Discover every published CE 25+ release,
-  keep its measurements separate and select the host's exact release
-  from one ZIP. [Verification](verification.md#nightly-ce-manifests)
-- **Windows measurement and first public catalog.** Windows ran under Bash,
-  the other three targets reused measurements, and the plugin retrieved
-  the catalog anonymously and offline. [Verification](verification.md#nightly-ce-manifests)
-- **Prepare cross-compilation inputs.** Java and Gradle now collect CE
-  candidate manifests, check installed host tools and retrieve pinned
-  archives for selected targets. The nightly workflow and plugin share
-  the anonymous GHCR reader. [Verification](verification.md#nightly-ce-manifests)
-- **Check for host behavior locally.** The Counter build now rejects
-  incorrect append and truncate flags, Linux poller defaults and known
-  host provider implementations before handing off the object.
-  [Verification](verification.md#local-runtime-drift-inspection)
-- **Detect macOS toolchain drift before compiling.** Compared four Linux
-  compilers against one Mac export. Added source and generated C checks,
-  target file verification and a Darwin linker capability probe.
-  [Verification](verification.md#macos-toolchain-drift)
-- **Linux build and Apple Silicon execution.** Two LLVM links of the same
-  object produced identical signed executables. The Linux output passed
-  the Mac file and offscreen checks with its original signature. The user
-  confirmed the visible counter responded to a click.
-  [Verification](verification.md#linux-link-without-an-apple-sdk)
-- **Single-executable Mac link and runtime.** The Linux-generated object
-  linked on Apple Silicon with a 16 KiB-aligned heap. A relocated copy
-  passed the Darwin provider, file and offscreen counter checks. The
-  executable requires neither a separate Counter library nor a JVM.
-  [Verification](verification.md#apple-silicon-link-and-runtime-check)
-- **Measured Darwin executable object.** Linux x64 used the Apple Silicon
-  export and the pinned target JDK to produce `counter.o` with `_main`.
-  Inspection confirmed the corrected Darwin file flags and matched the
-  static JNI references to the target manifests.
-  [Verification](verification.md#measured-apple-silicon-executable-object)
-- **Offline Mac builds.** The counter build and Darwin ABI export select
-  a local GraalVM and report missing or incompatible compilers offline.
-  [Verification](verification.md#apple-silicon-counter-prototype)
-- **Darwin object generation on Linux.** An isolated GraalVM 25i6 builder
-  emitted the woven counter as an ARM64 Mach-O object using provisional
-  layout data. Inspection found the public entry, code, heap and relocations.
-  [Verification](verification.md#apple-silicon-counter-prototype)
-- **Apple Silicon native counter.** The user confirmed that the updated
-  kit worked on macOS after the GraalVM CE 25.0.2 `linkToNative` failure.
-  [Verification](verification.md#apple-silicon-counter-prototype)
 
 - **Single-host matrix.** Linux x64 assembled the JVM counter for all
   four targets.
@@ -347,6 +199,11 @@ integration is on hold.
   of native classifier tests, isolate version-sensitive Gradle console
   options, report installer artifacts through their owner and check
   checksum separators. [Verification](https://github.com/DigitalSmile/goldberry/blob/30d2dcda385f8f119d1071e19d00bc693f9c0dc6/docs/verification.md#snapshot-and-qodana-on-657fe56a)
+
+- **One plugin JAR.** Ship the weaver in `goldberry-gradle-plugin` and
+  remove the separate project, BOM entry and publication.
+  [Decision](snapshot/adr/0865-the-gradle-plugin-contains-the-weaver.md) ·
+  [Verification](verification.md#single-plugin-jar)
 
 - **Single Gradle plugin.** Use `dev.goldberry.application` for both
   applications and libraries. Check that the standalone weaving marker

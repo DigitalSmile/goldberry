@@ -2,7 +2,7 @@
 
 2026-12-28, Linux x64, Temurin 25.0.5.1+2, Gradle 9.9.3. Checked the
 [4K benchmark repair](verification.md#4k-media-frame-preparation) at
-`337160be0` with the installed renderer and Media library.
+`80d8f4277` with the installed renderer and Media library.
 [Frame contract](goldberry-media.md#5-extensibility-bring-your-own-codec)
 · [GPU comparison](verification.md#media-gpu-parity-on-linux)
 

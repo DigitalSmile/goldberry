@@ -57,6 +57,13 @@ Set `goldberry.native.required=true` to fail when the library is absent. For
 the web view, put its shim beside that library and use
 `goldberry.webview.required=true` to require its ABI test.
 
+On Linux set `LD_BIND_NOW=1` to resolve the shim's imports as it loads.
+The ABI tests can run without a display. For the [live page tests](verification.md#ci-matrix),
+install the full WebKitGTK 4.1 runtime with its helpers. Use a private
+display and data directory. Xvfb needs a software EGL provider such as
+Mesa. Both Linux CI jobs use `dbus-run-session -- xvfb-run -a` and
+require the initialization, sign-in and exit tests to run without skips.
+
 ```sh
 ./gradlew :native:libgoldberry:test :core:test :widgets:test \
     -Pgoldberry.skipNative=true -Dgoldberry.native.library=/path/to/libgoldberry.so \
@@ -211,6 +218,14 @@ data, and a toolchain update can move headers used by compiled objects.
 Keep separate keys for each module, target and sanitizer tree. Check
 that a warm build reuses the clones, verifies their commits and runs
 configuration with the installed tools.
+
+When changing `goldberry.media.depsDir` or `goldberry.vector.depsDir`,
+check both the configuration and installation tasks. Each module tracks
+the [CMake cache and Ninja build file](snapshot/adr/0862-native-build-tasks-consume-the-generated-configuration.md).
+Switch between two fresh cache locations, then repeat without changing
+the location. The switch should rebuild the selected dependencies.
+The repeat should leave the installation up to date.
+[Cache-switch test](verification.md#media-and-vector-build-inputs) ·
 [Meson upgrade replay](verification.md#snapshot-and-qodana-on-fb7fa602) ·
 [Native tools](../book/src/adr/0040-find-the-native-tools-by-absolute-path.md)
 

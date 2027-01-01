@@ -36,8 +36,10 @@ records its original fragments and destinations.
 6. Apply the native project paths in the same sections and in
    [Building from source](../../book/src/contributing/building.md).
    Replace the former `:natives` Gradle path with `:native:libgoldberry`.
-   The filesystem paths start with `native/libgoldberry/`,
-   `native/weaver/` or `native/gradle-plugin/`.
+   The filesystem paths start with `native/libgoldberry/` or
+   `native/gradle-plugin/`. The weaver lives in the latter project.
+   Add the [PipeWire instructions](contributing/building.md#linux) under
+   **Linux** before the desktop integration notes.
 7. Update the distribution, testing and contributor chapters to use Gradle
    paths `:tooling:assets`, `:tooling:bom` and `:tooling:toolkit`. Paths to
    files in the included build, analysis configuration and scripts start
@@ -418,69 +420,56 @@ records its original fragments and destinations.
     into `book/src/adr/` after ADR-0816 under **Build, testing and release**.
     Include [local library lookup](goldberry-gradle-plugin.md#load-a-local-native-library)
     with the plugin guide in step 36. Update the example and verification links.
-70. Once accepted, move [ADR-0827](adr/0827-the-macos-counter-separates-the-launcher-and-application-image.md)
-    into `book/src/adr/` after ADR-0821 under **Build, testing and release**.
-    Update the [counter verification](../verification.md#apple-silicon-counter-prototype)
-    link. Keep the experimental procedure in the repository.
+70. Move [ADR-0861](adr/0861-application-migrations-preserve-jdk-behavior.md)
+    to `book/src/adr/` after ADR-0821. Index it under **Build, testing
+    and release** and update the status and TODO links.
 
-71. Once accepted, move [ADR-0828](adr/0828-nightly-ce-measurements-are-candidates.md)
-    into `book/src/adr/` after ADR-0827 under **Build, testing and release**.
-    Update its repository links and include [cross-compilation inputs](goldberry-gradle-plugin.md#prepare-cross-compilation-inputs)
-    with the application plugin guide in step 36.
-72. Once accepted, move [ADR-0829](adr/0829-signed-catalogs-qualify-individual-build-directions.md)
-    into `book/src/adr/` after ADR-0828 under **Build, testing and release**.
-    Update its repository links. Include the [signed catalog](goldberry-gradle-plugin.md#verify-a-signed-catalog)
-    and [Linux control](goldberry-gradle-plugin.md#build-the-linux-x64-control)
-    sections after the preparation instructions in step 71.
-73. Once accepted, move [ADR-0830](adr/0830-linux-arm64-cross-builds-use-a-private-host-jdk.md)
-    into `book/src/adr/` after ADR-0829 under **Build, testing and release**.
-    Update the repository links and merge the [Linux ARM64](goldberry-gradle-plugin.md#cross-compile-for-linux-arm64)
-    and [Linux x64](goldberry-gradle-plugin.md#cross-compile-for-linux-x64)
-    targets after the Linux control in step 72.
-74. Once accepted, move [ADR-0831](adr/0831-the-linux-windows-build-stops-at-a-checked-coff-object.md)
-    into `book/src/adr/` after ADR-0830 under **Build, testing and release**.
-    Update the links to the cross-compilation plan and verification notes.
-75. Once accepted, move [ADR-0832](adr/0832-gradle-links-windows-and-macos-executables-on-linux.md)
-    into `book/src/adr/` after ADR-0831 under **Build, testing and release**.
-    Update its repository links. Merge the [Windows x64](goldberry-gradle-plugin.md#cross-compile-for-windows-x64)
-    and [macOS ARM64](goldberry-gradle-plugin.md#cross-compile-for-macos-arm64)
-    instructions after the Linux targets in step 73.
-76. Once accepted, move [ADR-0833](adr/0833-stable-catalogs-require-qualified-routes.md)
-    into `book/src/adr/` after ADR-0832 under **Build, testing and release**.
-    Update its repository links and merge [signed updates](goldberry-gradle-plugin.md#follow-signed-catalog-updates)
-    immediately after the signed catalog instructions in step 72.
-77. Once accepted, move [ADR-0834](adr/0834-cross-compilation-shares-inputs-and-isolates-targets.md)
-    into `book/src/adr/` after ADR-0833 under **Build, testing and release**.
-    Update its repository links and merge [multi-target builds](goldberry-gradle-plugin.md#build-several-targets-together)
-    after signed updates in step 76. Update the preparation and Linux
-    control paragraphs in the same chapter.
-78. Once accepted, move [ADR-0835](adr/0835-the-mac-to-linux-link-check-is-independent-of-native-image.md)
-    into `book/src/adr/` after ADR-0834 under **Build, testing and release**.
-    Update its repository links and insert the Apple Silicon instructions
-    for [Linux ARM64](goldberry-gradle-plugin.md#cross-compile-for-linux-arm64-on-apple-silicon)
-    and [Linux x64](goldberry-gradle-plugin.md#cross-compile-for-linux-x64-on-apple-silicon)
-    before the Linux ARM64 build instructions in step 73. Include the
-    changes to preparation and multi-target builds.
-79. Once accepted, move [ADR-0836](adr/0836-the-windows-object-writer-uses-the-target-cpu.md)
-    into `book/src/adr/` after ADR-0835 under **Build, testing and release**.
-    Update the repository links. Include Apple Silicon in the
-    [Windows x64](goldberry-gradle-plugin.md#cross-compile-for-windows-x64),
-    preparation and multi-target instructions in steps 71, 75 and 77.
-80. Once accepted, move [ADR-0837](adr/0837-the-windows-builder-retains-its-host-runtime.md)
-    into `book/src/adr/` after ADR-0836 under **Build, testing and release**.
-    Update the repository links. Insert [Windows x64 host setup](goldberry-gradle-plugin.md#cross-compile-on-windows-x64)
-    after multi-target builds in step 77 and include the preparation
-    and macOS target changes in the same chapter.
-81. Once accepted, move [ADR-0838](adr/0838-cross-builds-run-on-their-destination.md)
-    into `book/src/adr/` after ADR-0837 under **Build, testing and release**.
-    Update repository links and merge the Linux ARM64 host changes in
-    [multi-target builds](goldberry-gradle-plugin.md#build-several-targets-together),
-    preparation, Windows and macOS instructions after step 80.
-82. Once accepted, move [ADR-0839](adr/0839-direct-upcalls-use-the-destination-linker.md)
-    into `book/src/adr/` after ADR-0838 under **Build, testing and release**.
-    Update the plan and verification links for its new location. Include
-    the foreign call guidance in [multi-target builds](goldberry-gradle-plugin.md#build-several-targets-together)
-    when merging the plugin chapter.
+71. Move [ADR-0862](adr/0862-native-build-tasks-consume-the-generated-configuration.md)
+     to `book/src/adr/` after ADR-0861. Index it under **Build, testing
+     and release** and update the testing and verification links.
+
+72. In `book/src/getting-started/requirements.md`, append the
+     [Linux WebView requirements](getting-started/requirements.md#what-the-desktop-provides-at-run-time)
+     after the optional engine paragraph under **What the desktop provides at run time**.
+
+73. Move [ADR-0864](adr/0864-graalvm-builds-on-the-host.md) to `book/src/adr/`
+    after ADR-0862 under **Build, testing and release**. Update the links and
+    merge the [compiler settings](goldberry-gradle-plugin.md#goldberry-settings)
+    with the plugin guide in step 36. Include the [DSL migration](changelog-breaking-changes.md)
+    in the release notes.
+
+74. Move [ADR-0865](adr/0865-the-gradle-plugin-contains-the-weaver.md) to
+    `book/src/adr/` after ADR-0864 under **Build, testing and release**.
+    Update its links, mark the separate publication and daemon baseline in
+    ADR-0685 superseded and preserve the reverse link from ADR-0759.
+    After steps 36 and 46, merge these changes and retarget the plugin
+    guide links to `getting-started/goldberry-gradle-plugin.md`.
+    - Add [Gradle requirements](getting-started/requirements.md#to-use-the-gradle-plugin)
+      before **To build a native binary** in `book/src/getting-started/requirements.md`.
+    - Replace **Adding it to a build** and its subsections in
+      `book/src/ahead-of-time-binding.md` with the [single-JAR examples](ahead-of-time-binding.md#adding-it-to-a-build).
+    - Replace the introduction and manual build steps before **What the
+      toolkit's jars bring** in `book/src/getting-started/first-native-application.md`
+      with the [native counter](getting-started/first-native-application.md).
+    - Include [weaver migration](changelog-breaking-changes.md) in `CHANGELOG.md`.
+75. Move [ADR-0866](adr/0866-stock-controls-preserve-independent-state-cues.md)
+    into `book/src/adr/` and index it under styling and controls.
+76. Merge [default controls](guide/default-theme.md) into
+    `book/src/guide/design-system.md`. Update Principles, Colour, Spacing,
+    Shape, States, Focus, Density and Component metrics in place. Apply
+    the matching sections to Buttons, Forms, Collections, Overlays, Panels
+    and Charts, including the action attributes and the time picker keys.
+    Keep the renderer-backed button and dialog samples in those pages.
+    Move the six `journey-*.webp` pictures to `book/src/images/`, retarget
+    `ScreenPicturesTest` and install Journey planner in the Showcase guide.
+    Include [migration notes](changelog-breaking-changes.md) in the changelog.
+77. Move [ADR-0867](adr/0867-layout-and-paint-share-the-text-line.md) to
+    `book/src/adr/`. Index it under layout and typography and update the
+    baseline and percentage padding notes in ADR-0029 and ADR-0281.
+78. Merge [line spacing and alignment](guide/default-theme.md#line-spacing-and-alignment)
+    into Typography in `book/src/guide/styling.md` and the font metrics
+    section of `book/src/guide/text.md`. Update the control sizing and
+    wrapping rules in Buttons and Forms and include the migration note.
 
 When staging a new widget, include its guide heading, catalogue row and a
 working example. Place upgrade steps in `changelog-breaking-changes.md`.
