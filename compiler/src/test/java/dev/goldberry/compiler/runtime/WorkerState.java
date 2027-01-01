@@ -28,8 +28,16 @@ final class WorkerState {
             case 14 -> constructError();
             case 15 -> x == 0 ? Left.value : Right.value;
             case 16 -> Child.read();
+            case 17 -> rotate(x);
             default -> -1;
         };
+    }
+
+    private static int rotate(int x) {
+        var type = Integer.TYPE;
+        pressure();
+        if (type == null || type != int.class || type == (Object) Long.TYPE || "int".equals(type)) return -1;
+        return Integer.rotateLeft(x, 1);
     }
 
     static int divide(int divisor) {

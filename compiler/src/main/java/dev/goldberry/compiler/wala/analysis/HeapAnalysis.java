@@ -24,6 +24,13 @@ public final class HeapAnalysis {
 
     private HeapAnalysis() {}
 
+    /// {@return whether this array uses one 32-bit slot per element}
+    ///
+    /// @param type declared array type
+    public static boolean scalarArray(TypeReference type) {
+        return type == TypeReference.IntArray || type == TypeReference.ByteArray;
+    }
+
     /// Chooses one representation for the whole graph, including helpers and initializers.
     ///
     /// @param program the selected entry and all methods needed to execute it
@@ -48,7 +55,7 @@ public final class HeapAnalysis {
                         && !writable(program, node, store.getArrayRef(), new HashSet<>()))
                     return true;
                 if (!(op instanceof SSANewInstruction allocation)) continue;
-                if (allocation.getConcreteType() != TypeReference.IntArray) return true;
+                if (!scalarArray(allocation.getConcreteType())) return true;
                 int size = allocation.getUse(0);
                 if (!symbols.isIntegerConstant(size)) return true;
                 int length = symbols.getIntValue(size);
@@ -65,8 +72,8 @@ public final class HeapAnalysis {
         var method = node.getMethod();
         if (!method.isClinit() || program.field(put).getDeclaringClass() != method.getDeclaringClass()) return true;
         var type = put.getDeclaredFieldType();
-        return type.isClassType()
-                || type == TypeReference.IntArray && !writable(program, node, put.getVal(), new HashSet<>());
+        return type.isClassType() && !type.getName().equals(TypeReference.JavaLangClass.getName())
+                || scalarArray(type) && !writable(program, node, put.getVal(), new HashSet<>());
     }
 
     // A phi is writable only when every path leads to fresh storage or this initializer's own table.

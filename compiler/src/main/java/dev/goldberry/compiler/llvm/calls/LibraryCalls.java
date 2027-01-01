@@ -2,6 +2,7 @@ package dev.goldberry.compiler.llvm.calls;
 
 import java.lang.foreign.MemorySegment;
 
+import com.ibm.wala.classLoader.IMethod;
 import com.ibm.wala.ssa.SSAInvokeInstruction;
 import com.ibm.wala.types.TypeReference;
 
@@ -9,8 +10,9 @@ import dev.goldberry.compiler.llvm.ir.Llvm;
 import dev.goldberry.compiler.llvm.method.ExceptionFlow;
 import dev.goldberry.compiler.llvm.method.MethodFrame;
 import dev.goldberry.compiler.llvm.runtime.Throwables;
+import dev.goldberry.compiler.wala.Program;
 
-/// Emits the supported String, StackTraceElement and Throwable methods through native services.
+/// Emits explicit VM operations and library instance methods supplied by the runtime.
 final class LibraryCalls {
     private final MethodFrame method;
     private final ExceptionFlow failures;
@@ -22,6 +24,18 @@ final class LibraryCalls {
         this.failures = failures;
         llvm = method.llvm;
         exceptions = method.module.exceptions;
+    }
+
+    MemorySegment nativeCall(SSAInvokeInstruction call, IMethod target) {
+        var caller = method.node.getMethod();
+        if (target.getDeclaringClass().getReference() == TypeReference.JavaLangClass
+                && target.getSelector().toString().equals("getPrimitiveClass(Ljava/lang/String;)Ljava/lang/Class;")
+                && caller.isClinit() && !Program.application(caller.getDeclaringClass())) {
+            var symbols = method.node.getIR().getSymbolTable();
+            int name = call.getUse(0);
+            if (symbols.isStringConstant(name)) return llvm.primitiveClass(symbols.getStringValue(name));
+        }
+        throw new IllegalArgumentException("Unsupported native call " + target.getSignature());
     }
 
     MemorySegment emit(SSAInvokeInstruction call, MemorySegment receiver) {

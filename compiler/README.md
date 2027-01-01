@@ -58,22 +58,48 @@ and leaves the caller's result unchanged.
 ## Supported inputs
 
 The entry takes two ints and returns an int. Helpers can pass and return
-`int`, `long`, `int[]` and supported throwable references. They can also
+`int`, `long`, `byte[]`, `int[]` and supported throwable references. They can also
 return `void`. Supported operations include integer
 arithmetic, shifts, bit operations, narrowing conversions, comparisons,
-branches, switches and loops. Application calls must be acyclic and
+branches, switches and loops. Java calls must be acyclic and
 resolved. Instance methods are supported on throwable subclasses.
 Volatile fields, general objects, synchronization and arbitrary library
 calls remain unsupported.
 
-All arrays have checked indexing. Constant lengths outside loops use
+All arrays have checked indexing. Both array kinds use one 32-bit word
+for the length and one per element. Byte stores narrow to eight bits
+and reads return signed values. Constant lengths outside loops use
 bounded storage up to 16 KiB across all allocation sites, including
-one length word per array, when the kernel is self-contained.
+the lengths, when the kernel is self-contained.
 Dynamic or negative lengths, allocations inside loops, larger totals
 and array-returning helpers select the worker heap for the whole kernel.
 Before each potential collection, generated code publishes only the
 references needed on normal and exceptional paths.
 [Lifetime tests](../docs/verification.md#managed-reference-lifetimes)
+
+### Static JDK calls
+
+The JDK 25 running the compiler supplies the target `java.base` bytecode.
+Select an application method as the entry. For example, this class can
+replace `Score` in the [build example](#compile-a-kernel).
+
+```java
+class Score {
+    static int run(int x, int distance) {
+        return Integer.rotateLeft(x, distance);
+    }
+}
+```
+
+The compiler follows static calls and initializes the declaring classes
+on first use. It compiles the original JDK bodies, including helpers
+such as the comparison inside `Integer.compareUnsigned`. A JDK initializer
+can look up a primitive class by literal name. The result supports identity
+and null comparisons. General class queries, JDK factories returning
+objects and arbitrary native calls remain unsupported. A method can
+also fail compilation because of a dependency in its initializer.
+The generated object needs no JDK native libraries.
+[Graph and execution checks](../docs/verification.md#static-jdk-calls)
 
 ## Class state and exceptions
 

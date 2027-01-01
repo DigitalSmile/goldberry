@@ -20,6 +20,74 @@ notes. Keep reusable procedures here.
 
 ### WALA compiler
 
+#### Static JDK calls
+
+2027-01-01, Linux x64, Temurin 25.0.5.1+2, WALA 1.9.0, LLVM 21.1
+and Zig 0.15.2. [Delivery checklist](compiler-plan.md#delivery-checklist) ·
+[Supported calls](../compiler/README.md#static-jdk-calls) ·
+[ADR-0895](snapshot/adr/0895-goldberry-owns-java-execution.md)
+
+Used the [compiler environment](../compiler/README.md#compile-a-kernel),
+a private Gradle cache and the [pinned archives](../compiler/runtime/README.md#build-and-run).
+
+```bash
+opts=(--offline --max-workers=2 -Pgoldberry.skipNative=true)
+env -u LLVM_LIBRARY ./gradlew "${opts[@]}" :compiler:test --rerun
+./gradlew "${opts[@]}" --continue :compiler:test --rerun :compiler:build :compiler:javadoc \
+    :core:classes :checkMarkdown :checkLicenses
+bash compiler/runtime/test/link.sh \
+    -DRPMALLOC_URL="$archives/rpmalloc-tag.tar.gz" \
+    -DLIBUV_URL="$archives/libuv-tag.tar.gz"
+git diff --check
+```
+
+All 50 compiler tests passed with LLVM. Without LLVM, 35 passed and
+15 emission tests skipped as intended. The build, Javadoc, Markdown,
+licence, whitespace and native link checks passed. QR multiplication
+and [Lottie scaling](#production-kernel-baseline) each matched 65,536
+HotSpot results.
+
+[Graph tests](../compiler/src/test/java/dev/goldberry/compiler/wala/ProgramTest.java)
+kept the application entry and followed `Example.library` to the original
+`Integer.rotateLeft`, then `Integer.<clinit>` to the native declaration
+of `Class.getPrimitiveClass`. [Execution tests](../compiler/src/test/java/dev/goldberry/compiler/wala/WalaMainTest.java)
+covered unsigned comparison through an inherited static method whose
+qualifying subclass would fail initialization. [Raw byte stores](../compiler/src/test/java/dev/goldberry/compiler/wala/ProgramEmissionTest.java)
+narrowed signed values and preserved the output on a bounds failure.
+Additional Linux x64 class and JAR probes matched HotSpot for integer
+reversal, bit counts, unsigned comparison, right rotations and primitive
+class identity. Unsupported calls to `System.nanoTime`, `Object.getClass`
+and `System.arraycopy` identified the caller, bytecode offset and native
+target. `Integer.max` reached an unsupported boolean field in
+`Math.<clinit>`. Failed compilations left no object.
+
+**Hardware.** A temporary Java harness passed the same two graphs to
+`WalaLlvm.emit` for all [six targets](#native-runtime-kernel).
+Linked `Example.library` directly to a C17 driver with `zig cc -target`
+and linked `WorkerState.run` to [state_test.c](../compiler/runtime/test/state_test.c)
+and the existing per-target runtime, rpmalloc and libuv archives. The
+driver read little-endian triples of two inputs and the HotSpot result.
+For indices 0–255, the first four values were 0, −1 and the two int
+limits, followed by `i * 0x9e3779b9` in Java int arithmetic. Distances
+were −127 through 126 and both int limits. Each call started with the
+complement of the expected result and had to return status zero.
+
+| Hardware | Targets | Matched rotations per target | Worker state |
+|---|---|---|---|
+| Local Linux x64 | GNU, musl | 65,536 | Passed |
+| Linux ARM64 over SSH | GNU, musl | 65,536 | Passed |
+| macOS ARM64 over SSH | Apple | 65,536 | Passed |
+| Windows x64 over SSH | MinGW | 65,536 | Passed |
+
+All 12 objects emitted and linked. No emulation was used. The updated
+[worker fixture](../compiler/src/test/java/dev/goldberry/compiler/runtime/WorkerState.java)
+preserved distinct primitive class identities across collection and
+successive workers. Each application retained 588 budgeted bytes after
+100 rethrows. `nm -u` found no rotation imports on Linux or macOS.
+Windows required only `___chkstk_ms`. Executable imports inspected with
+`readelf -d`, `otool -L` and `objdump -p` contained no JDK libraries.
+[Array copy, clone and general class mirrors](TODO.md#wala-compiler) remain open.
+
 #### Compiler emission refactor
 
 2027-01-01, Linux x64, Temurin 25.0.5.1+2, WALA 1.9.0 and LLVM 21.1.
@@ -593,8 +661,9 @@ method on the primordial loader and initialized a separate
 entry by reference before passing the graph to the existing
 [WalaLlvm.emit](../compiler/src/main/java/dev/goldberry/compiler/llvm/WalaLlvm.java)
 with `x86_64-linux-gnu`. No class was rewritten. The probe set aside
-`Integer.rotateLeft` because its owner needs initialization. The application
-CLI still rejects JDK calls.
+`Integer.rotateLeft` because its owner needs initialization. The CLI
+rejected JDK calls at that revision. [Static JDK calls](#static-jdk-calls)
+now cover that initializer.
 
 Linked each object using `cc -shared -nostdlib -Wl,-z,defs` and verified
 that `nm -u` listed no imports. JDK 25 FFM called each result with a

@@ -45,12 +45,12 @@ public final class Calls {
                 return;
             }
             if (resolved != null && !Program.application(resolved.getDeclaringClass())) {
-                var result = library.emit(call, receiver);
+                var result = resolved.isNative() ? library.nativeCall(call, resolved) : library.emit(call, receiver);
                 if (call.getNumberOfReturnValues() != 0) method.values.bind(call.getReturnValue(0), result);
                 return;
             }
         }
-        applicationCall(call, program.target(method.node, call));
+        javaCall(call, program.target(method.node, call));
         loadResult(call);
     }
 
@@ -60,12 +60,16 @@ public final class Calls {
         method.values.bind(call.getReturnValue(0), result);
     }
 
-    private void applicationCall(SSAInvokeInstruction call, CGNode target) {
+    private void javaCall(SSAInvokeInstruction call, CGNode target) {
         var caller = method.node.getMethod().getDeclaringClass();
         var callee = target.getMethod();
         var owner = callee.getDeclaringClass();
         if (!Program.accessible(owner, caller, callee.isPublic(), callee.isPrivate()))
-            throw new IllegalArgumentException("Inaccessible application call " + callee.getSignature());
+            throw new IllegalArgumentException("Inaccessible call " + callee.getSignature());
+        if (callee.isNative()) {
+            llvm.store(library.nativeCall(call, callee), method.callResult);
+            return;
+        }
         method.invoke(target, call, status -> {
             if (ProtectedFields.isAccessor(callee)) failures.initializationFailed(call, status);
             else failures.dispatch(call, status);
@@ -95,7 +99,7 @@ public final class Calls {
         }
         for (var branch : branches.entrySet()) {
             llvm.position(branch.getValue());
-            applicationCall(call, branch.getKey());
+            javaCall(call, branch.getKey());
             llvm.branch(done);
         }
         llvm.position(fallback);

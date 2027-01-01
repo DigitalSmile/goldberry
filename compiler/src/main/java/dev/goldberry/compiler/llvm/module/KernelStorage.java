@@ -50,13 +50,13 @@ public final class KernelStorage {
             if ((!method.isStatic() && !types.isThrowable(method.getDeclaringClass().getReference()))
                     || method.isNative() || method.isSynchronized())
                 throw new IllegalArgumentException("Unsupported method " + method.getSignature());
-            register(method.getDeclaringClass());
+            if (method.isStatic() || method.isInit()) register(method.getDeclaringClass());
             for (var op : node.getIR().getInstructions()) {
                 try {
                     switch (op) {
                         case SSAFieldAccessInstruction access -> field(node, access);
                         case SSANewInstruction allocation -> {
-                            if (allocation.getConcreteType() != TypeReference.IntArray
+                            if (!HeapAnalysis.scalarArray(allocation.getConcreteType())
                                     && types.status(allocation.getConcreteType()) == 0)
                                 throw new IllegalArgumentException("Unsupported allocation " + allocation.getConcreteType());
                             if (heap == null && method.isClinit()) {
@@ -120,9 +120,9 @@ public final class KernelStorage {
     }
 
     boolean reference(TypeReference type) {
-        return type == TypeReference.IntArray || types.isThrowable(type)
+        return HeapAnalysis.scalarArray(type) || types.isThrowable(type)
                 || switch (type.getName().toString()) {
-                    case "Ljava/lang/String", "Ljava/lang/StackTraceElement", "[Ljava/lang/StackTraceElement",
+                    case "Ljava/lang/Class", "Ljava/lang/String", "Ljava/lang/StackTraceElement", "[Ljava/lang/StackTraceElement",
                             "[Ljava/lang/Throwable" -> true;
                     default -> false;
                 };

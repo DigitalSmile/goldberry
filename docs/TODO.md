@@ -16,11 +16,11 @@ Track completed and open milestones in the [delivery checklist](compiler-plan.md
   Account for the counter commands and Showcase startup callbacks missing
   from the [first entry walks](verification.md#semantic-inventory) before
   estimating the two smoke tests.
-- Integrate [target library bodies](compiler-reuse.md#which-services-to-implement-first)
-  with the application graph, including initialization and explicit
-  native services. Use the [JDK survey](verification.md#independent-compiler-reuse)
-  to prioritize array copy, clone and class mirrors. Keep dynamically
-  supplied classes open under [L12](compiler-changes.md#l-loading-linking-and-initialization).
+- Implement [array copy and clone](compiler-reuse.md#which-services-to-implement-first)
+  with overlap and reference checks. Extend [static JDK calls](verification.md#static-jdk-calls)
+  to more library bodies and services, including general class mirrors.
+  Track dynamically supplied classes under
+  [L12](compiler-changes.md#l-loading-linking-and-initialization).
 - Lower [known foreign signatures](compiler-runtime-plan.md#native-calls)
   to LLVM calls and qualify callbacks, aggregates and platform calling
   conventions. [Linux x64 comparison](verification.md#native-call-options)
@@ -126,6 +126,10 @@ integration is on hold.
 
 ## Answered
 
+- **Static JDK calls.** [ADR-0895](snapshot/adr/0895-goldberry-owns-java-execution.md)
+  covers Java bodies, declaring initializers and native leaves.
+  [Six hardware targets](verification.md#static-jdk-calls) ran the
+  original `Integer.rotateLeft` and the extended worker state fixture.
 - **Compiler organization.** The [package map](compiler-plan.md#compiler-responsibilities)
   separates input preparation, analysis, module setup and method emission.
   [Comparison and tests](verification.md#compiler-emission-refactor)

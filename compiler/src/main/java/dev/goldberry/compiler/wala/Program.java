@@ -5,7 +5,6 @@ import static com.ibm.wala.util.collections.Iterator2Iterable.make;
 
 import java.lang.classfile.Attributes;
 import java.lang.classfile.ClassFile;
-import java.util.ArrayDeque;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -15,79 +14,21 @@ import java.util.Set;
 
 import com.ibm.wala.classLoader.IClass;
 import com.ibm.wala.classLoader.IField;
-import com.ibm.wala.classLoader.IMethod;
 import com.ibm.wala.classLoader.ShrikeClass;
 import com.ibm.wala.ipa.callgraph.CGNode;
 import com.ibm.wala.ipa.callgraph.CallGraph;
-import com.ibm.wala.ipa.callgraph.Entrypoint;
-import com.ibm.wala.ipa.callgraph.cha.CHACallGraph;
-import com.ibm.wala.ipa.callgraph.impl.DefaultEntrypoint;
 import com.ibm.wala.ssa.SSAFieldAccessInstruction;
 import com.ibm.wala.ssa.SSAInvokeInstruction;
-import com.ibm.wala.ssa.SSANewInstruction;
 import com.ibm.wala.types.TypeReference;
-import com.ibm.wala.util.CancelException;
-import com.ibm.wala.util.graph.Acyclic;
 import com.ibm.wala.util.graph.traverse.DFS;
 
-/// The selected kernel and the application methods needed to execute it.
+/// The selected kernel and the Java methods needed to execute it.
 /// Keep the underlying class files or JAR open through object emission.
 ///
-/// @param graph application call graph, including any extra analysis roots
+/// @param graph resolved calls, including native leaves
 /// @param entry the resolved method selected by the caller
-/// @param nodes reachable methods, including required class initializers and their helpers
+/// @param nodes reachable Java bodies, including required class initializers and their helpers
 public record Program(CallGraph graph, CGNode entry, List<CGNode> nodes) {
-    static Program discover(IMethod entry) throws CancelException {
-        var hierarchy = entry.getDeclaringClass().getClassHierarchy();
-        var roots = new LinkedHashSet<IMethod>();
-        roots.add(entry);
-        while (true) {
-            int before = roots.size();
-            var graph = new CHACallGraph(hierarchy, true);
-            graph.init(roots.stream().<Entrypoint>map(m -> new DefaultEntrypoint(m, hierarchy)).toList());
-            var nodes = new LinkedHashSet<CGNode>();
-            var classes = new HashSet<IClass>();
-            var pending = new ArrayDeque<IMethod>();
-            pending.add(entry);
-            while (!pending.isEmpty()) {
-                var method = pending.remove();
-                var root = graph.getNode(method, EVERYWHERE);
-                if (root == null) {
-                    // WALA discovers a class through its calls, but a field alone may be its only use.
-                    if (!roots.add(method)) throw new IllegalArgumentException("Missing WALA node for " + method);
-                    continue;
-                }
-                if (!Acyclic.isAcyclic(graph, root))
-                    throw new IllegalArgumentException("Recursive calls in " + method.getSignature());
-                for (var node : make(DFS.iterateDiscoverTime(graph, root))) {
-                    if (!nodes.add(node)) continue;
-                    if (node.getMethod().isStatic())
-                        require(node.getMethod().getDeclaringClass(), classes, pending);
-                    var ir = node.getIR();
-                    if (ir == null) continue;
-                    for (var op : ir.getInstructions()) {
-                        if (op instanceof SSAFieldAccessInstruction access && access.isStatic()) {
-                            var field = hierarchy.resolveField(access.getDeclaredField());
-                            if (field != null) require(field.getDeclaringClass(), classes, pending);
-                        } else if (op instanceof SSANewInstruction allocation && allocation.getConcreteType().isClassType()) {
-                            var allocated = hierarchy.lookupClass(allocation.getConcreteType());
-                            if (allocated != null) require(allocated, classes, pending);
-                        }
-                    }
-                }
-            }
-            if (roots.size() == before)
-                return new Program(graph, graph.getNode(entry, EVERYWHERE), List.copyOf(nodes));
-        }
-    }
-
-    private static void require(IClass type, Set<IClass> seen, ArrayDeque<IMethod> pending) {
-        if (!seen.add(type) || !application(type)) return;
-        for (var parent : parents(type)) require(parent, seen, pending);
-        var initializer = type.getClassInitializer();
-        if (initializer != null) pending.add(initializer);
-    }
-
     /// {@return whether the application supplies this class}
     ///
     /// @param type resolved class
@@ -149,12 +90,16 @@ public record Program(CallGraph graph, CGNode entry, List<CGNode> nodes) {
         }
     }
 
+    static boolean runtimeThrowable(IClass type) {
+        var hierarchy = type.getClassHierarchy();
+        return !application(type) && hierarchy.isAssignableFrom(hierarchy.lookupClass(TypeReference.JavaLangThrowable), type);
+    }
+
     /// {@return the class's own initializer, or null if it declares none}
     ///
     /// @param type class or interface about to be initialized
     public CGNode initializer(IClass type) {
-        if (!application(type) && graph.getClassHierarchy().isAssignableFrom(
-                graph.getClassHierarchy().lookupClass(TypeReference.JavaLangThrowable), type)) return null;
+        if (runtimeThrowable(type)) return null;
         var initializer = type.getClassInitializer();
         if (initializer == null) return null;
         var node = graph.getNode(initializer, EVERYWHERE);
@@ -162,12 +107,13 @@ public record Program(CallGraph graph, CGNode entry, List<CGNode> nodes) {
         return node;
     }
 
-    /// {@return the application declaration of a field, including an inherited field}
+    /// {@return the declaration of a field, including an inherited field}
     ///
     /// @param access read or write instruction
     public IField field(SSAFieldAccessInstruction access) {
         var field = graph.getClassHierarchy().resolveField(access.getDeclaredField());
-        if (field == null || access.isStatic() != field.isStatic() || !application(field.getDeclaringClass()))
+        if (field == null || access.isStatic() != field.isStatic()
+                || !access.isStatic() && !application(field.getDeclaringClass()))
             throw new IllegalArgumentException("Unsupported field " + access.getDeclaredField());
         if (!access.isStatic()) return field;
         var symbolic = graph.getClassHierarchy().lookupClass(access.getDeclaredField().getDeclaringClass());
@@ -200,6 +146,7 @@ public record Program(CallGraph graph, CGNode entry, List<CGNode> nodes) {
         var initializer = initializer(type);
         if (initializer != null) {
             for (var node : make(DFS.iterateDiscoverTime(graph, initializer))) {
+                if (node.getMethod().isNative()) continue;
                 var owner = node.getMethod().getDeclaringClass();
                 if (owner != type && cyclic(owner, checked, active)) return true;
                 for (var op : node.getIR().getInstructions()) {
@@ -215,21 +162,24 @@ public record Program(CallGraph graph, CGNode entry, List<CGNode> nodes) {
         return false;
     }
 
-    /// {@return the unique application target of a resolved invocation}
+    /// {@return the unique target of a resolved invocation}
     ///
     /// @param caller method containing the invocation
     /// @param call invocation instruction
     public CGNode target(CGNode caller, SSAInvokeInstruction call) {
         var targets = graph.getPossibleTargets(caller, call.getCallSite());
         var target = targets.size() == 1 ? targets.iterator().next() : null;
-        if (target == null || target.getMethod().isStatic() != call.isStatic())
-            throw new IllegalArgumentException("Unsupported call " + call.getDeclaredTarget());
+        if (target == null || target.getMethod().isStatic() != call.isStatic()) {
+            var method = graph.getClassHierarchy().resolveMethod(call.getDeclaredTarget());
+            var reason = method == null ? "Unresolved" : method.isAbstract() ? "Abstract" : "Unsupported";
+            throw new IllegalArgumentException(reason + " call " + call.getDeclaredTarget());
+        }
         return target;
     }
 
     /// Reads the declaring class file without executing its initializer.
     ///
-    /// @param field resolved application field
+    /// @param field resolved field
     /// @return the int or long `ConstantValue`, if present
     public static OptionalLong constantValue(IField field) {
         var type = field.getFieldTypeReference();

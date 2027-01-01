@@ -29,6 +29,7 @@ public final class LiveReferences {
     private final BitSet entry;
     private final BitSet[] across;
     private final BitSet strings = new BitSet();
+    private final BitSet classes = new BitSet();
 
     /// Computes the live references at entry and each potential collection point.
     ///
@@ -102,42 +103,50 @@ public final class LiveReferences {
 
     private BitSet references(CGNode node) {
         var ir = node.getIR();
-        var pending = new ArrayDeque<Integer>();
-        var literals = new ArrayDeque<Integer>();
+        var references = new BitSet();
         for (int i = 1; i <= ir.getSymbolTable().getMaxValueNumber(); i++)
-            if (ir.getSymbolTable().isStringConstant(i)) literals.add(i);
+            if (ir.getSymbolTable().isStringConstant(i)) strings.set(i);
         for (int i = 0; i < ir.getNumberOfParameters(); i++) {
             var type = ir.getParameterType(i);
-            if (type.isReferenceType()) (managed(type) ? pending : literals).add(ir.getParameter(i));
+            if (type.isReferenceType()) values(type, references).set(ir.getParameter(i));
         }
         for (var op : make(ir.iterateAllInstructions())) {
             switch (op) {
-                case SSANewInstruction _, SSAGetCaughtExceptionInstruction _ -> pending.add(op.getDef());
-                case SSAArrayLoadInstruction load when managed(load.getElementType()) -> pending.add(load.getDef());
-                case SSACheckCastInstruction cast when managed(cast.getDeclaredResultTypes()[0]) -> pending.add(cast.getDef());
+                case SSANewInstruction _, SSAGetCaughtExceptionInstruction _ -> references.set(op.getDef());
+                case SSAArrayLoadInstruction load when managed(load.getElementType()) -> references.set(load.getDef());
+                case SSACheckCastInstruction cast when managed(cast.getDeclaredResultTypes()[0]) -> references.set(cast.getDef());
                 case SSAGetInstruction g when g.getDeclaredFieldType().isReferenceType() ->
-                        (managed(g.getDeclaredFieldType()) ? pending : literals).add(g.getDef());
+                        values(g.getDeclaredFieldType(), references).set(g.getDef());
                 case SSAInvokeInstruction call when call.getDeclaredResultType().isReferenceType() ->
-                        (managed(call.getDeclaredResultType()) ? pending : literals).add(call.getReturnValue(0));
+                        values(call.getDeclaredResultType(), references).set(call.getReturnValue(0));
                 default -> {}
             }
         }
-        var references = new BitSet();
-        propagate(node, pending, references);
-        propagate(node, literals, strings);
-        if (strings.intersects(references))
-            throw new IllegalArgumentException("Cannot merge text and heap references in " + node.getMethod().getSignature());
+        propagate(node, references);
+        propagate(node, strings);
+        propagate(node, classes);
+        if (strings.intersects(references) || classes.intersects(references) || classes.intersects(strings))
+            throw new IllegalArgumentException("Cannot merge text, class and heap references in " + node.getMethod().getSignature());
         return references;
     }
 
-    private static void propagate(CGNode node, ArrayDeque<Integer> pending, BitSet references) {
+    private BitSet values(TypeReference type, BitSet references) {
+        if (managed(type)) return references;
+        return type.getName().equals(TypeReference.JavaLangClass.getName()) ? classes : strings;
+    }
+
+    private static void propagate(CGNode node, BitSet references) {
+        var pending = new ArrayDeque<Integer>();
+        references.stream().forEach(pending::add);
         var uses = node.getDU();
         while (!pending.isEmpty()) {
             int value = pending.remove();
-            if (references.get(value)) continue;
-            references.set(value);
-            for (var use : make(uses.getUses(value)))
-                if (use instanceof SSAPhiInstruction phi) pending.add(phi.getDef());
+            for (var use : make(uses.getUses(value))) {
+                if (use instanceof SSAPhiInstruction phi && !references.get(phi.getDef())) {
+                    references.set(phi.getDef());
+                    pending.add(phi.getDef());
+                }
+            }
         }
     }
 
@@ -148,12 +157,20 @@ public final class LiveReferences {
         return strings.get(number);
     }
 
-    /// String literals and throwable text stay valid for the application's lifetime.
+    /// {@return whether this SSA value lives outside the collected heap}
+    ///
+    /// @param number SSA value number
+    public boolean permanent(int number) {
+        return strings.get(number) || classes.get(number);
+    }
+
+    /// Class tokens, string literals and throwable text stay valid for the application's lifetime.
     ///
     /// @param type declared SSA type
     /// @return whether a value of this type needs a traced slot
     public static boolean managed(TypeReference type) {
-        return type.isReferenceType() && !type.getName().equals(TypeReference.JavaLangString.getName());
+        return type.isReferenceType() && !type.getName().equals(TypeReference.JavaLangString.getName())
+                && !type.getName().equals(TypeReference.JavaLangClass.getName());
     }
 
     /// {@return the maximum number of root slots needed at any one collection point}

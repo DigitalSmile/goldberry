@@ -24,6 +24,23 @@ managed reference belongs to that runtime. Admit a library method only
 when its initialization, dependencies, effects and failure paths are
 supported. Diagnose missing capabilities without invoking a host VM.
 
+Keep the selected application entry separate from initializer roots in
+WALA's explicit call graph. Resolve a static call to its declaration and
+follow the original Java body. A static field alone can require its
+declaring initializer. Discover these dependencies together and run the
+initializer at first active use in the target. Restricting the graph to
+application classes would lose library helpers. Following every JDK
+instance method would also bring in implementations of services already
+owned by the runtime.
+
+Keep native declarations visible as leaves. For example, the primitive
+class lookup in a JDK initializer takes a literal primitive name. Give
+each primitive a unique address in the module. Keep those addresses
+separate from interned strings and collected references. This preserves
+identity across workers without executing the JDK's VM bootstrap code.
+Other native operations need their own implementation or a diagnostic
+at the call site.
+
 The target excludes JDK native library linkage, Java desktop APIs and
 legacy compatibility. For foreign calls with known signatures generate
 typed LLVM calls, including when the address is resolved at runtime.
@@ -50,4 +67,5 @@ The existing application packaging pipeline and the scalar ABI stay intact.
 
 [Reuse assessment](../../compiler-reuse.md) ·
 [Native call comparison](../../verification.md#native-call-options) ·
+[Static JDK calls](../../verification.md#static-jdk-calls) ·
 [Evidence](../../verification.md#independent-compiler-reuse)

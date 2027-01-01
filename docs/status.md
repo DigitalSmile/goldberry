@@ -37,7 +37,9 @@ decisions.
   covers all 122 active items. [Typed native calls](verification.md#native-call-options)
   worked without libffi or JDK native libraries in a Linux x64 probe.
   The [JDK survey](verification.md#independent-compiler-reuse)
-  analyzed 147,268 bodies and four selected JDK methods emitted native objects.
+  analyzed 147,268 bodies. [Static calls into `java.base`](verification.md#static-jdk-calls)
+  now include declaring initializers. All six targets matched HotSpot
+  for 65,536 rotations each and preserved primitive class identity across workers.
   [Entry walks](verification.md#semantic-inventory) missed both counter
   actions and the Showcase startup callbacks. [Root liveness](verification.md#managed-reference-lifetimes)
   covers normal and exceptional paths. [Custom exceptions, stack traces

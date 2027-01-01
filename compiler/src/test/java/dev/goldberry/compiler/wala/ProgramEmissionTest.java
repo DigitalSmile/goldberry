@@ -3,6 +3,10 @@ package dev.goldberry.compiler.wala;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.lang.classfile.ClassFile;
+import java.lang.classfile.TypeKind;
+import java.lang.constant.ClassDesc;
+import java.lang.constant.MethodTypeDesc;
 import java.lang.foreign.Arena;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -29,6 +33,31 @@ class ProgramEmissionTest {
         for (int i = 0; i < count; i++)
             total += (i & 1) == 0 ? Rates.divide(total, step - i) : Rates.BASE;
         return (int) (total ^ (total >>> 32));
+    }
+
+    @Test
+    @EnabledOnOs(value = OS.LINUX, architectures = "amd64")
+    @EnabledIfEnvironmentVariable(named = "LLVM_LIBRARY", matches = ".+")
+    void narrowsByteStoresAndChecksTheIndex(@TempDir Path work) throws Throwable {
+        var input = work.resolve("ByteStores.class");
+        // Exercise bastore directly without javac first narrowing the int with i2b.
+        ClassFile.of().buildTo(input, ClassDesc.of("ByteStores"), type ->
+                type.withMethodBody("run", MethodTypeDesc.ofDescriptor("(II)I"), ClassFile.ACC_STATIC, code ->
+                        code.iconst_1().newarray(TypeKind.BYTE).dup().iload(1).iload(0).bastore()
+                                .iconst_0().baload().ireturn()));
+        WalaMain.main(new String[]{"x86_64-linux-gnu", "ByteStores.run(II)I",
+                input.toString(), work.resolve("out").toString()});
+        try (var arena = Arena.ofConfined()) {
+            var kernel = WalaMainTest.link(arena, work);
+            var result = arena.allocate(JAVA_INT);
+            for (int value : List.of(-129, -128, 127, 128, 255, 256)) {
+                assertEquals(0, (int) kernel.invokeExact(value, 0, result));
+                assertEquals((byte) value, result.get(JAVA_INT, 0));
+            }
+            result.set(JAVA_INT, 0, 123);
+            assertEquals(3, (int) kernel.invokeExact(5, 1, result));
+            assertEquals(123, result.get(JAVA_INT, 0));
+        }
     }
 
     @Test

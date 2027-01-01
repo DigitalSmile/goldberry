@@ -31,7 +31,7 @@ public final class MethodFrame {
     public final MemorySegment callResult;
     private final MemorySegment resultType;
     private final MemorySegment output;
-    private final LiveReferences roots;
+    final LiveReferences roots;
     private MemorySegment trace;
 
     public MethodFrame(KernelModule module, CGNode node, MemorySegment function, SsaValues values) {

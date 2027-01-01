@@ -25,6 +25,7 @@ static int32_t initialize(gb_heap *heap, void *argument) {
     CHECK(++visits == 1);
     CHECK(heap->used == 0);
     CHECK(matches(heap, 0, 3, GB_SUCCESS, 103));
+    CHECK(matches(heap, 17, INT32_MIN, GB_SUCCESS, 1));
     CHECK(matches(heap, 5, 0, GB_SUCCESS, 7));
     CHECK(matches(heap, 6, 0, GB_INITIALIZER_ERROR, UNWRITTEN));
     return 0;
@@ -72,6 +73,7 @@ static int32_t exercise(gb_heap *heap, void *retained) {
         CHECK(heap->used == live);
     }
     CHECK(matches(heap, 11, 0, GB_SUCCESS, 101));
+    CHECK(matches(heap, 17, 21, GB_SUCCESS, 42));
     CHECK(heap->used == live);
     *(size_t *)retained = live;
     return 0;

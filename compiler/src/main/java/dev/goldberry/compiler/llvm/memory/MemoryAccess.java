@@ -49,7 +49,10 @@ public final class MemoryAccess {
 
     public void store(SSAArrayStoreInstruction store) {
         if (!store.typeIsPrimitive()) throw new IllegalArgumentException("Unsupported reference array store");
-        llvm.store(method.values.get(store.getValue()), element(store));
+        var value = method.values.get(store.getValue());
+        if (store.getElementType() == TypeReference.Byte)
+            value = method.module.integers.convert(TypeReference.Byte, value);
+        llvm.store(value, element(store));
     }
 
     public MemorySegment load(SSAGetInstruction get) {
@@ -96,7 +99,8 @@ public final class MemoryAccess {
     }
 
     private MemorySegment element(SSAArrayReferenceInstruction access) {
-        if (access.typeIsPrimitive() && access.getElementType() != TypeReference.Int)
+        if (access.typeIsPrimitive() && access.getElementType() != TypeReference.Int
+                && access.getElementType() != TypeReference.Byte)
             throw new IllegalArgumentException("Unsupported array element " + access.getElementType());
         var data = data(access, access.getArrayRef());
         var index = method.values.get(access.getIndex());

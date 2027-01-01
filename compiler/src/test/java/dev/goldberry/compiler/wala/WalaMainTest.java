@@ -20,6 +20,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
+import java.util.function.IntBinaryOperator;
 import java.util.jar.JarEntry;
 import java.util.jar.JarOutputStream;
 
@@ -54,7 +55,18 @@ class WalaMainTest {
 
         static int level(int x, int y) { return x + Level.HIGH.ordinal(); }
         static int library(int x, int y) { return Integer.rotateLeft(x, y); }
+        static int clock(int x, int y) { return x + (int) System.nanoTime(); }
+        static int mirror(int x, int y) { return Integer.TYPE.getClass() == null ? x : y; }
+        static int message(int x, int y) {
+            RuntimeException error = new ArithmeticException("test");
+            return error.getMessage().length();
+        }
         static int recursive(int x, int y) { return x == 0 ? y : recursive(x - 1, y); }
+    }
+
+    static class Dormant extends RuntimeException {
+        static int seed = 1;
+        @Override public String getMessage() { return "unused"; }
     }
 
     static class Initialized {
@@ -63,6 +75,19 @@ class WalaMainTest {
 
     static class Child extends Initialized {
         static int run(int x, int y) { return x + y; }
+    }
+
+    static class Comparison {
+        static final int BIAS = Integer.compareUnsigned(-1, 0);
+        static int compare(int x, int y) { return Integer.compareUnsigned(x, y) + BIAS; }
+    }
+
+    static class Unused extends Comparison {
+        static final int BAD = Failing.value;
+    }
+
+    static class Inherited {
+        static int run(int x, int y) { return Unused.compare(x, y); }
     }
 
     static class Parent {
@@ -175,16 +200,28 @@ class WalaMainTest {
 
     @Test
     @EnabledIfEnvironmentVariable(named = "LLVM_LIBRARY", matches = ".+")
-    void refusesUnresolvedLibraryCallsAndUnsupportedInitializersWithoutWritingOutput() {
-        var error = assertThrows(IllegalArgumentException.class, () -> compile(Example.class.getName() + ".library"));
-        assertTrue(error.getMessage().contains("library(II)I at bytecode") && error.getMessage().contains("rotateLeft"),
+    void refusesUnsupportedNativeCallsAndInitializersWithoutWritingOutput() {
+        var error = assertThrows(IllegalArgumentException.class, () -> compile(Example.class.getName() + ".clock"));
+        assertTrue(error.getMessage().contains("clock(II)I at bytecode")
+                        && error.getMessage().contains("Unsupported native call java.lang.System.nanoTime()J"),
                 error::getMessage);
+        var mirror = assertThrows(IllegalArgumentException.class, () -> compile(Example.class.getName() + ".mirror"));
+        assertTrue(mirror.getMessage().contains("mirror(II)I at bytecode")
+                        && mirror.getMessage().contains("Unsupported native call java.lang.Object.getClass()"),
+                mirror::getMessage);
         var field = assertThrows(IllegalArgumentException.class, () -> compile(Example.class.getName() + ".level"));
         assertTrue(field.getMessage().contains("level(II)I at bytecode") && field.getMessage().contains("HIGH"),
                 field::getMessage);
         var init = assertThrows(IllegalArgumentException.class, () -> compile(Child.class.getName() + ".run"));
         assertTrue(init.getMessage().contains("Initialized.<clinit>()V at bytecode"), init::getMessage);
         assertFalse(Files.exists(work.resolve("out")));
+    }
+
+    @Test
+    @EnabledIfEnvironmentVariable(named = "LLVM_LIBRARY", matches = ".+")
+    void doesNotRequireInitializationForAnUnallocatedOverride() throws Exception {
+        compile(Example.class.getName() + ".message");
+        assertTrue(Files.size(work.resolve("out/kernel.o")) > 0);
     }
 
     @Test
@@ -211,6 +248,29 @@ class WalaMainTest {
         assertEquals(0, linker.exitValue());
         var symbol = SymbolLookup.libraryLookup(library, arena).findOrThrow("kernel");
         return Linker.nativeLinker().downcallHandle(symbol, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_INT, ADDRESS));
+    }
+
+    @Test
+    @EnabledOnOs(value = OS.LINUX, architectures = "amd64")
+    @EnabledIfEnvironmentVariable(named = "LLVM_LIBRARY", matches = ".+")
+    void matchesJdkRotationAndTransitiveCallsWithoutRuntimeImports() throws Throwable {
+        compare(Example.class.getName() + ".library", Example::library);
+        compare(Inherited.class.getName() + ".run", Inherited::run);
+    }
+
+    private void compare(String entry, IntBinaryOperator reference) throws Throwable {
+        var dir = Files.createDirectory(work.resolve(entry));
+        WalaMain.main(new String[]{"x86_64-linux-gnu", entry + "(II)I", classes().toString(), dir.resolve("out").toString()});
+        try (var arena = Arena.ofConfined()) {
+            var kernel = link(arena, dir);
+            var result = arena.allocate(JAVA_INT);
+            for (int x : List.of(Integer.MIN_VALUE, -1, 0, 1, 0x12345678, Integer.MAX_VALUE)) {
+                for (int y : List.of(Integer.MIN_VALUE, -65, -32, -1, 0, 1, 31, 32, 65, Integer.MAX_VALUE)) {
+                    assertEquals(0, (int) kernel.invokeExact(x, y, result));
+                    assertEquals(reference.applyAsInt(x, y), result.get(JAVA_INT, 0));
+                }
+            }
+        }
     }
 
     @Test

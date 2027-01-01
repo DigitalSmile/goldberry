@@ -35,7 +35,7 @@ only sees a module after Java validation would have taken place.
 | F06 | Excluded | Legacy verification formats | No legacy subroutine execution or verifier fallback. | Reference only. |
 | F07 | Extend | Preserve class metadata. | Keep Code, handler ranges, bootstrap data, source mappings, nest, record, sealed, module and reflective metadata needed after WALA. | Round-trip a record with annotations and a nested member. |
 | F08 | Extend | Establish all analysis roots. | Seed callbacks, initialization, native exports, service providers and dynamically named actions. Iterate until stable. | Discover both counter actions and both Showcase startup callbacks. |
-| F09 | Extend | Supply JDK and dependency code. | The current graph excludes library bodies. Resolve the target image and retain the distinction between a missing body and an abstract method. | Trace an ordinary JDK call and a native leaf. |
+| F09 | Extend | Supply JDK and dependency code. | The baseline excluded library bodies. [Static JDK calls](verification.md#static-jdk-calls) now use the compiler JDK's `java.base`. Extend image and dependency selection while distinguishing missing bodies, abstract methods and native declarations. | Trace an ordinary JDK call and a native leaf. |
 
 ## W. WALA values and control flow
 

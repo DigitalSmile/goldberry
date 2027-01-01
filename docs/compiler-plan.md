@@ -35,9 +35,9 @@ acceptance checks](compiler-changes.md).
   and emit selected methods in isolation.
 - [x] Group [heap analysis and LLVM emission](#compiler-responsibilities)
   into packages by responsibility. [Compare objects for all six targets](verification.md#compiler-emission-refactor).
-- [ ] **Next** · Resolve target JDK bodies and initializers from application
-  calls, starting with [`Integer.rotateLeft`](#expansion-after-the-qr-kernel) (F09, D02).
-- [ ] Implement [array copy and clone](compiler-reuse.md#which-services-to-implement-first)
+- [x] Resolve target JDK bodies and initializers from application calls,
+  starting with [`Integer.rotateLeft`](verification.md#static-jdk-calls) (F09, D02).
+- [ ] **Next** · Implement [array copy and clone](compiler-reuse.md#which-services-to-implement-first)
   with checked reference copies and overlap handling (A13, H02).
 - [ ] Provide class mirrors for runtime type queries (Y01).
 - [ ] Implement narrow primitive storage and call boundaries (N08).
@@ -137,7 +137,7 @@ live under `dev.goldberry.compiler`.
 
 | Package | Responsibility |
 |---|---|
-| [`wala`](../compiler/src/main/java/dev/goldberry/compiler/wala/Program.java) | Select the entry, discover required initializers and resolve declarations. |
+| [`wala`](../compiler/src/main/java/dev/goldberry/compiler/wala/Program.java) | Select the entry, [follow application and JDK calls](../compiler/src/main/java/dev/goldberry/compiler/wala/ProgramGraph.java), discover required initializers and resolve declarations. |
 | [`wala.input`](../compiler/src/main/java/dev/goldberry/compiler/wala/input/ProtectedFields.java) | Preserve exceptional control flow for protected static accesses in WALA's analysis copy. |
 | [`wala.analysis`](../compiler/src/main/java/dev/goldberry/compiler/wala/analysis/HeapAnalysis.java) | Select storage for the graph and identify [live roots](../compiler/src/main/java/dev/goldberry/compiler/wala/analysis/LiveReferences.java) at each collection point. |
 | [`wala.exceptions`](../compiler/src/main/java/dev/goldberry/compiler/wala/exceptions/ExceptionHandlers.java) | Identify concrete throwable classes and select the matching Java handler and predecessor. |
@@ -187,10 +187,10 @@ same [worker entry](compiler-runtime-plan.md#ownership-and-abi).
 ### 1. Find the required initializers
 
 [Program](../compiler/src/main/java/dev/goldberry/compiler/wala/Program.java)
-retains the selected method independently of WALA's analysis roots. It
-walks the entry and resolved initializers, reuses available nodes and
-adds a root only for a missing method. Each new walk checks helper
-recursion. The [graph tests](../compiler/src/test/java/dev/goldberry/compiler/wala/ProgramTest.java)
+retains the selected method independently of WALA's analysis roots.
+[ProgramGraph](../compiler/src/main/java/dev/goldberry/compiler/wala/ProgramGraph.java)
+queues each Java body once. It checks the entry and each required
+initializer for helper recursion. The [graph tests](../compiler/src/test/java/dev/goldberry/compiler/wala/ProgramTest.java)
 cover both gaps from the [baseline](verification.md#production-kernel-baseline).
 One initializer was outside the entry traversal. The other was missing
 from the graph because a field read was the only active use.
@@ -235,12 +235,12 @@ rethrowing a failure from a previous worker.
 
 ## Expansion after the QR kernel
 
-4. **Library calls and numeric types.** Extend the application-only graph
-   to reachable Java bodies from the selected JDK. Trace `Example.library`
-   through `Integer.rotateLeft`, including class initialization. Keep the
-   negative test until those dependencies are covered. Avoid a table of
-   replacement methods. Add primitive widths and floating point as callers
-   require them, testing shift distances, signed zero, NaN and conversion limits.
+4. **Library calls and numeric types.** [Static JDK calls](verification.md#static-jdk-calls)
+   cover `Example.library`, `Integer.rotateLeft` and its declaring class
+   initializer. Extend the same graph to additional library bodies as
+   their dependencies become available. Add primitive widths and floating
+   point as callers require them, testing shift distances, signed zero,
+   NaN and conversion limits.
 5. **Objects and dispatch.** Start with bounded, non-escaping instances.
    Use WALA declarations for inherited layouts and
    [receiver analysis](https://github.com/wala/WALA/wiki/Pointer-Analysis)

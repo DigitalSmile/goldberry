@@ -39,6 +39,7 @@ public final class Llvm implements AutoCloseable {
     private final Arena arena = Arena.ofConfined();
     private final Map<String, MethodHandle> handles = new HashMap<>();
     private final Map<String, MemorySegment> literals = new HashMap<>();
+    private final Map<String, MemorySegment> primitiveClasses = new HashMap<>();
     private final SymbolLookup symbols;
     private final MemorySegment machine;
     private final MemorySegment layout;
@@ -134,6 +135,19 @@ public final class Llvm implements AutoCloseable {
                 buffer.set(JAVA_BYTE, i++, b);
             }
             return ref("LLVMBuildGlobalStringPtr", builder, buffer, empty);
+        });
+    }
+
+    /// {@return a permanent address unique to this primitive class within the module}
+    ///
+    /// @param name Java primitive name or `void`
+    public MemorySegment primitiveClass(String name) {
+        if (Class.forPrimitiveName(name) == null) throw new IllegalArgumentException("Unknown primitive " + name);
+        return primitiveClasses.computeIfAbsent(name, key -> {
+            var token = ref("LLVMAddGlobal", module, i8, arena.allocateFrom("class." + key));
+            internal(token);
+            invoke("LLVMSetInitializer", null, token, zero(i8));
+            return token;
         });
     }
 

@@ -154,7 +154,7 @@ public final class Throwables {
                         indices.put(field, scalars.size());
                         if (t == TypeReference.Int) scalars.add(llvm.i32);
                         else if (t == TypeReference.Long) scalars.add(llvm.i64);
-                        else if (t.getName().equals(TypeReference.JavaLangString.getName())) scalars.add(llvm.ptr);
+                        else if (t.isReferenceType()) scalars.add(llvm.ptr);
                         else throw new IllegalArgumentException("Unsupported throwable field " + field);
                     }
                 }

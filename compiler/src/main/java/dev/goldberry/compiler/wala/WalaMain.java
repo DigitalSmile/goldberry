@@ -57,7 +57,7 @@ public final class WalaMain {
             var method = hierarchy.resolveMethod(reference);
             if (method == null || !method.isStatic() || !scope.isApplicationLoader(method.getDeclaringClass().getClassLoader()))
                 throw new IllegalArgumentException("Missing static application entry " + entry);
-            return Program.discover(method);
+            return new ProgramGraph(hierarchy).discover(method);
         } catch (InvalidClassFileException | ClassHierarchyException | CancelException ex) {
             throw new IllegalArgumentException("Cannot build WALA graph for " + entry, ex);
         }

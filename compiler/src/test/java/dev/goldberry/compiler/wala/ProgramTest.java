@@ -105,6 +105,31 @@ class ProgramTest {
     }
 
     @Test
+    void followsTheJdkBodyAndInitializerUpToTheNativeLeaf() throws Exception {
+        var program = program(WalaMainTest.Example.class.getName() + ".library");
+        var graph = program.graph();
+        assertEquals(Set.of(program.entry()), Set.copyOf(graph.getEntrypointNodes()));
+        var rotate = graph.getSuccNodes(program.entry()).next();
+        assertEquals("java.lang.Integer.rotateLeft(II)I", rotate.getMethod().getSignature());
+        var owner = rotate.getMethod().getDeclaringClass();
+        assertFalse(Program.application(owner));
+        var initializer = program.initializer(owner);
+        assertEquals(List.of(program.entry(), rotate, initializer), program.nodes());
+        assertEquals("java.lang.Integer.<clinit>()V", initializer.getMethod().getSignature());
+        var lookup = graph.getSuccNodes(initializer).next();
+        assertTrue(lookup.getMethod().isNative());
+        assertEquals("java.lang.Class.getPrimitiveClass(Ljava/lang/String;)Ljava/lang/Class;",
+                lookup.getMethod().getSignature());
+        assertFalse(HeapAnalysis.requiresHeap(program));
+    }
+
+    @Test
+    void keepsTheEntryInTheApplication() {
+        var error = assertThrows(IllegalArgumentException.class, () -> program("java.lang.Integer.rotateLeft"));
+        assertTrue(error.getMessage().contains("Missing static application entry"), error::getMessage);
+    }
+
+    @Test
     void countsArrayLengthWordsAcrossHelpersBeforeSelectingStorage() throws Exception {
         var owner = ArraysInHelpers.class.getName();
         assertFalse(HeapAnalysis.requiresHeap(program(owner + ".atLimit")));

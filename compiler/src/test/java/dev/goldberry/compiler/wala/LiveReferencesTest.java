@@ -2,6 +2,8 @@ package dev.goldberry.compiler.wala;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Path;
 import java.util.Arrays;
@@ -24,6 +26,12 @@ class LiveReferencesTest {
     }
 
     static class Sample {
+        static int tokens(int x, int n) {
+            Class<?> type = x == 0 ? Integer.TYPE : Long.TYPE;
+            var array = new byte[n];
+            return type == null ? 0 : array.length;
+        }
+
         static int branch(int x, int n) {
             var first = new int[n];
             var selected = x == 0 ? first : new int[n];
@@ -75,6 +83,16 @@ class LiveReferencesTest {
     private static List<SSAInstruction> sites(CGNode node) {
         return Arrays.stream(node.getIR().getInstructions()).filter(op -> op instanceof SSANewInstruction
                 || op instanceof SSAInvokeInstruction || op instanceof SSAGetInstruction).toList();
+    }
+
+    @Test
+    void keepsPrimitiveClassTokensOutOfTheRootChainAndTextOperations() throws Exception {
+        var node = program("tokens").entry();
+        var live = new LiveReferences(node);
+        int token = node.getIR().iteratePhis().next().getDef();
+        assertTrue(live.permanent(token));
+        assertFalse(live.text(token));
+        assertEquals(0, live.capacity());
     }
 
     @Test

@@ -10,6 +10,7 @@ class WorkerStateTest {
     @Test
     void observesTheSameValuesHandlersAndInitializationFailures() {
         assertEquals(103, WorkerState.run(0, 3));
+        assertEquals(1, WorkerState.run(17, Integer.MIN_VALUE));
         assertEquals(207, WorkerState.run(0, 4));
         assertEquals(42, WorkerState.run(1, 0));
         assertEquals(21, WorkerState.run(1, 2));
@@ -37,5 +38,6 @@ class WorkerStateTest {
         assertThrows(NoClassDefFoundError.class, () -> WorkerState.run(16, 0));
         for (int i = 0; i < 100; i++) assertEquals(77, WorkerState.run(2, 0));
         assertEquals(101, WorkerState.run(11, 0));
+        assertEquals(42, WorkerState.run(17, 21));
     }
 }

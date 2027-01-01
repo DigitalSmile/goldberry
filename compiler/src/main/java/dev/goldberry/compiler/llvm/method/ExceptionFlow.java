@@ -77,7 +77,7 @@ public final class ExceptionFlow {
     public MemorySegment instance(int number, TypeReference type, boolean nullMatches) {
         if (!storage.types.isThrowable(type)) throw new IllegalArgumentException("Unsupported type test " + type);
         var object = method.values.get(number);
-        var status = method.text(number) ? llvm.zero(llvm.i32) : llvm.call(exceptions.kind, object);
+        var status = method.roots.permanent(number) ? llvm.zero(llvm.i32) : llvm.call(exceptions.kind, object);
         var matched = matches(status, type);
         return nullMatches ? llvm.binary("or", matched, llvm.compare("eq", object, llvm.zero(llvm.ptr))) : matched;
     }
