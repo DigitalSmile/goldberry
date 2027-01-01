@@ -1,13 +1,21 @@
 package dev.goldberry.media.ffm;
 
+import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
+import java.lang.foreign.Arena;
+import java.lang.foreign.FunctionDescriptor;
+import java.lang.foreign.Linker;
+import java.lang.foreign.SymbolLookup;
+import java.lang.invoke.MethodHandles;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -70,6 +78,40 @@ class MediaNativesTest {
         assertTrue(reason(wrongAbi).contains("describes ABI 99"));
         var missingSymbol = MediaNatives.load(directory, platform, _ -> Optional.empty(), "abi=" + MediaLibrary.ABI);
         assertTrue(reason(missingSymbol).contains("goldberry_media_abi"));
+    }
+
+    @Test
+    @DisplayName("resolves all three entry points before calling the binary ABI")
+    void bindingOrder() {
+        MediaNativesRequirement.enforce();
+        var library = MediaNatives.get();
+        var exports = List.of("goldberry_media_abi", "goldberry_media_versions", "goldberry_media_tone_map");
+        var layout = "abi=" + MediaLibrary.ABI;
+        try (var arena = Arena.ofConfined()) {
+            // An early ABI call would mask the missing second or third symbol.
+            @SuppressWarnings("restricted")
+            var wrongAbi = Linker.nativeLinker().upcallStub(
+                    MethodHandles.constant(int.class, 99), FunctionDescriptor.of(JAVA_INT), arena);
+            var requests = new ArrayList<String>();
+            SymbolLookup source = name -> {
+                requests.add(name);
+                return name.equals(exports.getFirst()) ? Optional.of(wrongAbi) : library.lookup().find(name);
+            };
+            for (var missing : exports) {
+                requests.clear();
+                var state = MediaNatives.load(directory, platform, name -> {
+                    if (!name.equals(missing)) return source.find(name);
+                    requests.add(name);
+                    return Optional.empty();
+                }, layout);
+                assertTrue(reason(state).contains("does not export " + missing), reason(state));
+                assertEquals(exports.subList(0, exports.indexOf(missing) + 1), requests);
+            }
+            requests.clear();
+            var state = MediaNatives.load(directory, platform, source, layout);
+            assertEquals(exports, requests);
+            assertTrue(reason(state).contains("is ABI 99"), reason(state));
+        }
     }
 
     @Test
