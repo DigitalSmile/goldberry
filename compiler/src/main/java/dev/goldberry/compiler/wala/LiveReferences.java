@@ -11,6 +11,8 @@ import java.util.Collection;
 import com.ibm.wala.ipa.callgraph.CGNode;
 import com.ibm.wala.ssa.ISSABasicBlock;
 import com.ibm.wala.ssa.SSACFG;
+import com.ibm.wala.ssa.SSAArrayLoadInstruction;
+import com.ibm.wala.ssa.SSACheckCastInstruction;
 import com.ibm.wala.ssa.SSAFieldAccessInstruction;
 import com.ibm.wala.ssa.SSAGetCaughtExceptionInstruction;
 import com.ibm.wala.ssa.SSAGetInstruction;
@@ -19,12 +21,14 @@ import com.ibm.wala.ssa.SSAInvokeInstruction;
 import com.ibm.wala.ssa.SSANewInstruction;
 import com.ibm.wala.ssa.SSAPhiInstruction;
 import com.ibm.wala.ssa.SSAPutInstruction;
+import com.ibm.wala.types.TypeReference;
 import com.ibm.wala.util.graph.traverse.DFS;
 
 /// The SSA references to keep alive when a managed operation or its failure can collect.
 public final class LiveReferences {
     private final BitSet entry;
     private final BitSet[] across;
+    private final BitSet strings = new BitSet();
 
     /// Computes the live references at entry and each potential collection point.
     ///
@@ -96,21 +100,37 @@ public final class LiveReferences {
         return live;
     }
 
-    private static BitSet references(CGNode node) {
+    private BitSet references(CGNode node) {
         var ir = node.getIR();
         var pending = new ArrayDeque<Integer>();
-        for (int i = 0; i < ir.getNumberOfParameters(); i++)
-            if (ir.getParameterType(i).isReferenceType()) pending.add(ir.getParameter(i));
+        var literals = new ArrayDeque<Integer>();
+        for (int i = 1; i <= ir.getSymbolTable().getMaxValueNumber(); i++)
+            if (ir.getSymbolTable().isStringConstant(i)) literals.add(i);
+        for (int i = 0; i < ir.getNumberOfParameters(); i++) {
+            var type = ir.getParameterType(i);
+            if (type.isReferenceType()) (managed(type) ? pending : literals).add(ir.getParameter(i));
+        }
         for (var op : make(ir.iterateAllInstructions())) {
             switch (op) {
                 case SSANewInstruction _, SSAGetCaughtExceptionInstruction _ -> pending.add(op.getDef());
-                case SSAGetInstruction g when g.isStatic() && g.getDeclaredFieldType().isReferenceType() -> pending.add(g.getDef());
+                case SSAArrayLoadInstruction load when managed(load.getElementType()) -> pending.add(load.getDef());
+                case SSACheckCastInstruction cast when managed(cast.getDeclaredResultTypes()[0]) -> pending.add(cast.getDef());
+                case SSAGetInstruction g when g.getDeclaredFieldType().isReferenceType() ->
+                        (managed(g.getDeclaredFieldType()) ? pending : literals).add(g.getDef());
                 case SSAInvokeInstruction call when call.getDeclaredResultType().isReferenceType() ->
-                        pending.add(call.getReturnValue(0));
+                        (managed(call.getDeclaredResultType()) ? pending : literals).add(call.getReturnValue(0));
                 default -> {}
             }
         }
         var references = new BitSet();
+        propagate(node, pending, references);
+        propagate(node, literals, strings);
+        if (strings.intersects(references))
+            throw new IllegalArgumentException("Cannot merge text and heap references in " + node.getMethod().getSignature());
+        return references;
+    }
+
+    private static void propagate(CGNode node, ArrayDeque<Integer> pending, BitSet references) {
         var uses = node.getDU();
         while (!pending.isEmpty()) {
             int value = pending.remove();
@@ -119,7 +139,21 @@ public final class LiveReferences {
             for (var use : make(uses.getUses(value)))
                 if (use instanceof SSAPhiInstruction phi) pending.add(phi.getDef());
         }
-        return references;
+    }
+
+    /// {@return whether this SSA value represents application-lifetime text}
+    ///
+    /// @param number SSA value number
+    public boolean text(int number) {
+        return strings.get(number);
+    }
+
+    /// String literals and throwable text stay valid for the application's lifetime.
+    ///
+    /// @param type declared SSA type
+    /// @return whether a value of this type needs a traced slot
+    public static boolean managed(TypeReference type) {
+        return type.isReferenceType() && !type.getName().equals(TypeReference.JavaLangString.getName());
     }
 
     /// {@return the maximum number of root slots needed at any one collection point}

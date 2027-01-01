@@ -43,6 +43,9 @@ build scalar "$@"
 check_run 0 7 5 4
 check_run 0 5 -1 4
 check_run 2 "" 1 0
+grep -F 'java.lang.ArithmeticException' "$work/stderr"
+grep -F 'WalaMainTest$Base.mix(WalaMainTest.java:' "$work/stderr"
+grep -F 'WalaMainTest$Example.run(WalaMainTest.java:' "$work/stderr"
 check_run 1 "" 2147483648 1
 check_run 1 "" 1x 1
 check_run 1 "" 1
@@ -109,3 +112,13 @@ cmake --build "$work/build" --target state_test
 "$work/build/state_test"
 check_run 0 77 2 0
 check_run 7 "" 6 0
+
+compile dev.goldberry.compiler.runtime.ThrowableDetails.run "$classes" details
+build details "$@"
+cmake --build "$work/build" --target details_test
+"$work/build/details_test"
+check_run 12 "" 2 9
+grep -F 'ThrowableDetails$Failure: invalid record' "$work/stderr"
+grep -E 'ThrowableDetails\.fail\(ThrowableDetails.java:[1-9][0-9]*\)' "$work/stderr"
+grep -F 'Suppressed: java.lang.IllegalStateException: cleanup failed' "$work/stderr"
+grep -F 'Caused by: java.lang.IllegalArgumentException: invalid input' "$work/stderr"

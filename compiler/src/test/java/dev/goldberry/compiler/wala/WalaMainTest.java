@@ -184,10 +184,14 @@ class WalaMainTest {
                 field::getMessage);
         var init = assertThrows(IllegalArgumentException.class, () -> compile(Child.class.getName() + ".run"));
         assertTrue(init.getMessage().contains("Initialized.<clinit>()V at bytecode"), init::getMessage);
-        var handler = assertThrows(IllegalArgumentException.class, () ->
-                compile(ExceptionHandlersTest.Sample.class.getName() + ".directRead"));
-        assertTrue(handler.getMessage().contains("Missing WALA exception edge"), handler::getMessage);
         assertFalse(Files.exists(work.resolve("out")));
+    }
+
+    @Test
+    @EnabledIfEnvironmentVariable(named = "LLVM_LIBRARY", matches = ".+")
+    void emitsACatchForAProtectedStaticRead() throws Exception {
+        compile(ExceptionHandlersTest.Sample.class.getName() + ".directRead");
+        assertTrue(Files.size(work.resolve("out/kernel.o")) > 0);
     }
 
     @SuppressWarnings("restricted")

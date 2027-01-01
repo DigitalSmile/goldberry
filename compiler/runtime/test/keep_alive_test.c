@@ -1,4 +1,5 @@
-#include "gb_runtime.h"
+#include "gb_throwable.h"
+#include "../src/heap.h"
 #include "check.h"
 
 static int32_t keep_alive(gb_heap *heap, void *argument) {
@@ -19,10 +20,16 @@ static int32_t keep_alive(gb_heap *heap, void *argument) {
     CHECK(gb_managed_v1(heap, NULL, INT32_MAX, 7, &result) == GB_ALLOCATION_FAILED && result == 123);
     CHECK(gb_rt_v1_collect(heap, NULL) == 0);
     CHECK(gb_managed_v1(heap, NULL, 0, 7, &result) == GB_ARRAY_BOUNDS && result == 123);
-    CHECK(gb_rt_v1_collect(heap, NULL) == 1);
+    gb_rt_v1_collect(heap, NULL);
+    CHECK(gb_rt_v1_depth(gb_rt_v1_last(heap)) == 1);
+    gb_rt_v1_pending(heap, NULL);
+    CHECK(gb_rt_v1_collect(heap, NULL) == 1 && heap->used == 0);
     // One 84-byte array fits. The second allocation must fail without reclaiming the first.
     CHECK(gb_managed_v1(heap, NULL, 10, 7, &result) == GB_ALLOCATION_FAILED && result == 123);
-    CHECK(gb_rt_v1_collect(heap, NULL) == 1);
+    CHECK(gb_rt_v1_last(heap) != NULL);
+    gb_rt_v1_pending(heap, NULL);
+    gb_rt_v1_collect(heap, NULL);
+    CHECK(heap->used == 0);
     return 0;
 }
 

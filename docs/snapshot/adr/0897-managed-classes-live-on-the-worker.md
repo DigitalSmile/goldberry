@@ -4,6 +4,8 @@
 
 Accepted on 2027-01-01. Supersedes the invocation lifetime in
 [ADR-0896](0896-kernels-own-their-initialization-state.md) for managed programs.
+[ADR-0898](0898-applications-own-state-and-java-failures.md) supersedes
+the worker lifetime and fixed set of throwable types.
 
 ## Context
 

@@ -21,7 +21,7 @@ decisions.
 - **WALA compiler.** The [compiler](../compiler/README.md) emits independent
   kernels with static initialization and bounded `int[]` tables. The
   [managed entry](../compiler/runtime/README.md#managed-arrays) allocates
-  arrays on a worker heap and publishes references to the collector.
+  arrays on an application heap and publishes references to the collector.
   [QR multiplication and forced collection](verification.md#qr-and-managed-arrays)
   passed on Linux x64 and ARM64 with GNU and musl, macOS ARM64 and Windows x64.
   QR and Lottie scaling each matched Java for all 65,536 byte pairs.
@@ -36,11 +36,11 @@ decisions.
   analyzed 147,268 bodies and four selected JDK methods emitted native objects.
   [Entry walks](verification.md#semantic-inventory) missed both counter
   actions and the Showcase startup callbacks. [Root liveness](verification.md#managed-reference-lifetimes)
-  covers normal and exceptional paths. [Managed class state and built-in
-  exceptions](verification.md#worker-state-and-exception-handling) passed
-  on all six targets. State lasts for one worker. General throwable
-  objects and [library calls](compiler-plan.md#expansion-after-the-qr-kernel)
-  remain open.
+  covers normal and exceptional paths. [Custom exceptions, stack traces
+  and protected static accesses](verification.md#throwables-and-application-state)
+  passed on all six targets. Successive workers share class state within
+  one application. [Concurrent mutation](compiler-runtime-plan.md#r3-java-threads-and-a-shared-heap)
+  and [general library calls](compiler-plan.md#expansion-after-the-qr-kernel) remain open.
 
 - **Text alignment.** The font-book renderer uses the scaled CSS line
   for layout and drawing. [ADR-0867](snapshot/adr/0867-layout-and-paint-share-the-text-line.md)

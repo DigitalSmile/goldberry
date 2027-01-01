@@ -487,6 +487,9 @@ records its original fragments and destinations.
 83. Move [ADR-0897](adr/0897-managed-classes-live-on-the-worker.md) to
     `book/src/adr/` after ADR-0896. Index it under build, testing and
     release and keep the partial supersession link from ADR-0896.
+84. Move [ADR-0898](adr/0898-applications-own-state-and-java-failures.md)
+    to `book/src/adr/` after ADR-0897. Index it under build, testing and
+    release. Preserve the supersession link from ADR-0897.
 
 When staging a new widget, include its guide heading, catalogue row and a
 working example. Place upgrade steps in `changelog-breaking-changes.md`.

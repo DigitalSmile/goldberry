@@ -6,6 +6,9 @@ import java.nio.file.Path;
 import java.util.jar.JarFile;
 
 import com.ibm.wala.classLoader.BinaryDirectoryTreeModule;
+import com.ibm.wala.classLoader.ClassFileModule;
+import com.ibm.wala.classLoader.JarFileModule;
+import com.ibm.wala.classLoader.Module;
 import com.ibm.wala.ipa.callgraph.AnalysisScope;
 import com.ibm.wala.ipa.cha.ClassHierarchyException;
 import com.ibm.wala.ipa.cha.ClassHierarchyFactory;
@@ -44,9 +47,9 @@ public final class WalaMain {
         scope.addJDKModuleToScope("java.base");
         var loader = scope.getApplicationLoader();
         try {
-            if (jar != null) scope.addToScope(loader, jar);
-            else if (Files.isDirectory(input)) scope.addToScope(loader, new BinaryDirectoryTreeModule(input.toFile()));
-            else scope.addClassFileToScope(loader, input.toFile());
+            Module module = jar != null ? new JarFileModule(jar) : Files.isDirectory(input)
+                    ? new BinaryDirectoryTreeModule(input.toFile()) : new ClassFileModule(input.toFile(), null);
+            scope.addToScope(loader, ProtectedFields.analyze(module));
             var hierarchy = ClassHierarchyFactory.make(scope);
             var owner = "L" + entry.substring(0, split).replace('.', '/');
             var reference = MethodReference.findOrCreate(loader, owner, entry.substring(split + 1, descriptor), "(II)I");

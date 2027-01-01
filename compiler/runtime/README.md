@@ -1,7 +1,7 @@
 # Native runtime kernel
 
-This opt-in C17 library starts one worker with [libuv](https://docs.libuv.org/en/v1.x/threading.html)
-and manages a private heap using [rpmalloc](https://github.com/mjansson/rpmalloc).
+This opt-in C17 library starts [libuv workers](https://docs.libuv.org/en/v1.x/threading.html)
+and manages a private application heap using [rpmalloc](https://github.com/mjansson/rpmalloc).
 It builds outside the Java compiler JAR. The compiler chooses storage
 from the reachable Java code. Every object exposes the same worker
 entry. Self-contained objects also support direct calls to `kernel`.
@@ -80,10 +80,29 @@ and keep a static table reachable across collection.
 
 Link the CMake target `gb_runtime` to include its static dependencies.
 Use [gb_runtime.h](include/gb_runtime.h) from a trusted native caller.
-`gb_rt_v1_run` owns rpmalloc for the duration of a synchronous launch.
-Do not share that allocator instance with another user. Standard libc
-allocation remains unchanged. The caller waits for the worker and keeps
-its argument alive through return. Overlapping and nested launches fail.
+`gb_rt_v1_run(entry, argument, heap_bytes)` runs one worker in a fresh
+application. To reuse class state across workers, call
+`gb_rt_v1_application(session, argument, heap_bytes)`. The host callback
+`session` runs on the calling thread.
+
+```c
+static int32_t session(gb_application *app, void *argument) {
+    int32_t status = gb_rt_v1_call(app, initialize, argument);
+    if (status != 0) return status;
+    return gb_rt_v1_call(app, exercise, argument);
+}
+```
+
+Each call starts a new worker and waits for it to finish. Keep the
+argument alive through return. Calls may come from different host
+threads. Only one worker at a time may access the application heap.
+Nested and overlapping calls fail immediately with `UV_EBUSY`.
+Join every submitting thread before the host callback returns. Its
+return ends the application and invalidates the application handle.
+
+One application owns rpmalloc for its entire lifetime. Overlapping or
+nested application launches fail. Do not share that allocator instance
+with another user. Standard libc allocation remains unchanged.
 
 The heap budget counts requested object bytes, reference slots and
 headers. It excludes allocator bookkeeping. Each object has zeroed slots
@@ -91,8 +110,9 @@ followed by scalar data. Keep references only in the slots and in the
 explicit `gb_frame` chain supplied at allocation or collection. Every
 slot must contain null or a live object from the same heap. Native locals
 and scalar data are invisible to the collector. Use the requested data
-length when accessing the payload. All pointers expire when their object
-is reclaimed or the worker exits.
+length when accessing the payload. A worker collects unreachable
+objects before exiting. Pointers expire when their object is reclaimed
+or the application ends.
 
 Generated frames reserve space for the largest live set. At each
 allocation or call the collector sees only the first `count` slots.
@@ -107,11 +127,11 @@ size or exhaustion.
 
 ### Class state and exceptions
 
-Call `gb_managed_v1` repeatedly from the same worker callback to reuse
-class state. Each CLI invocation starts a fresh worker. The
+Each CLI invocation starts a fresh application. The
 [state test](test/state_test.c) calls the [same Java entry](../src/test/java/dev/goldberry/compiler/runtime/WorkerState.java)
-on two workers in succession. Run it from the repository root with
-the same environment as the managed array example.
+from two successive workers, then repeats the sequence in a fresh
+application. Run it from the repository root with the same environment
+as the managed array example.
 
 ```bash
 work=$(mktemp -d)
@@ -123,13 +143,13 @@ cmake --build "$work/out" --target state_test --parallel 2
 "$work/out/state_test"
 ```
 
-Each worker hosts one compiled program. Its first successful
+Each application hosts one compiled program. Its first successful
 `gb_rt_v1_state(heap, roots, references, bytes)` call reserves a zeroed
 object against the heap budget. Subsequent calls return the same object
-across entries on that worker. A different slot count or payload size
+across workers. A different slot count or payload size
 returns null and leaves the original state intact. Store managed static
 references in its slots. The collector traces the state even when every
-caller frame has returned. At shutdown the worker releases this root and
+caller frame has returned. At shutdown the application releases this root and
 collects all remaining objects, including cycles. A new launch starts
 with no class state.
 
@@ -140,6 +160,44 @@ a reserved `OutOfMemoryError` outside the heap budget. Read the actual
 `int32_t` status through `gb_rt_v1_data` before selecting a handler and
 treat the payload as read-only. Both services can collect. Publish all
 live references, including a pending throwable, before calling either.
+
+### Throwable objects and stack traces
+
+[gb_throwable.h](include/gb_throwable.h) exposes the throwable services.
+`gb_rt_v1_throwable` constructs a fresh object and returns null on allocation
+failure. `gb_rt_v1_failure` creates an implicit failure and falls back to
+the reserved `OutOfMemoryError` if the heap cannot hold the snapshot.
+Read the dispatch identifier from the first `int32_t` of `gb_rt_v1_data`.
+Use `gb_rt_v1_fields` for additional scalar fields. The first application
+reference slot is `GB_THROWABLE_REFS`. The collector follows the cause,
+suppressed exceptions and application references, including cycles.
+
+Construction copies each `gb_trace` from the current method through its
+callers. Rethrowing preserves this snapshot. Supply class, method, file
+and message strings as immutable UTF-8 literals that remain valid for the
+application lifetime. The embedded NUL encoding is `C0 80`. A null file
+or negative line records missing source information.
+`gb_rt_v1_stack_array` and `gb_rt_v1_suppressed_array` each return a fresh
+array with an `int32_t` length in the scalar payload and one traced slot
+per element. The stack elements hold copies of individual `gb_trace`
+records. Both array operations and suppression list growth can collect.
+Publish other live references in the caller's root frame before calling.
+
+`gb_rt_v1_from_cause` sets the cause and derives the detail message for
+`Throwable(Throwable)`. A null cause yields a null message. Otherwise the
+message is the cause's class name, followed by `: ` and the cause's message
+when present. Generated code can keep the text after both throwables die.
+Until strings have independent managed lifetimes, the application retains
+one copy of each distinct composed message against its heap budget through
+shutdown. Equal composed messages share an address. Use content comparison
+for these strings.
+
+Inspect `gb_rt_v1_last(heap)` on the active worker after an uncaught
+failure. The generated entry uses `gb_rt_v1_pending` to record the object
+and clears this root on the next entry. The CLI prints the available
+stack, suppressed exceptions and cause chain to stderr before the failure
+status. The [native tests](test/throwable_test.c) exercise these references
+under collection pressure and on an exhausted heap.
 
 ### Worker entry
 
@@ -161,5 +219,15 @@ Only success writes to it.
 | 6 | Null array reference or null throw |
 | 7 | `ExceptionInInitializerError` |
 | 8 | `NoClassDefFoundError` on subsequent use of a failed class |
+| 9 | `IllegalArgumentException` |
+| 10 | `IllegalStateException` |
+| 11 | `ClassCastException` |
+| 12 | Other uncaught throwable. Inspect its class with `gb_rt_v1_class_name`. |
 
-[Verification](../../docs/verification.md#worker-state-and-exception-handling)
+The object uses private type numbers for dispatch and returns 12 for
+those failures at the public boundary. A self-contained object calls
+the worker's diagnostic callback through the versioned heap prefix.
+It can still be linked independently. If the heap cannot hold a scalar
+diagnostic, the original status is available without a trace.
+
+[Verification](../../docs/verification.md#throwables-and-application-state)

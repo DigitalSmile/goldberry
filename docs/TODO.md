@@ -5,11 +5,11 @@ capabilities and [Verification](verification.md) for outstanding checks.
 
 ## WALA compiler
 
-- Extend [exception handling](compiler-runtime-plan.md#r2-root-lifetime-exceptions-and-class-state)
-  to protected static accesses with missing WALA edges, custom throwable
-  objects, messages, causes, stack traces and suppression. Separate class
-  lifetime from the worker before [sharing a heap](compiler-runtime-plan.md#r3-java-threads-and-a-shared-heap).
-  [Current checks](verification.md#worker-state-and-exception-handling)
+- Coordinate [concurrent heap access](compiler-runtime-plan.md#r3-java-threads-and-a-shared-heap)
+  before admitting overlapping workers. Extend throwable text to general
+  managed strings, handle explicitly replaced traces and cover missing
+  constructor edges with intervening local writes.
+  [Current checks](verification.md#throwables-and-application-state)
 - [Close application reachability](compiler-changes.md#f-input-and-verification).
   Account for the counter commands and Showcase startup callbacks missing
   from the [first entry walks](verification.md#semantic-inventory) before
@@ -124,6 +124,10 @@ integration is on hold.
 
 ## Answered
 
+- **Application state and throwable objects.** [ADR-0898](snapshot/adr/0898-applications-own-state-and-java-failures.md)
+  covers successive workers, custom checked and unchecked exceptions,
+  traces, messages, causes and suppression. Protected static reads and
+  writes now reach their handlers. [Native checks](verification.md#throwables-and-application-state)
 - **Exceptional paths and worker state.** [ADR-0897](snapshot/adr/0897-managed-classes-live-on-the-worker.md)
   extends root tracking to handlers and pending throwables. Static
   values and initialization failures survive calls on one worker.

@@ -9,6 +9,7 @@ import java.util.ArrayDeque;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.OptionalLong;
 import java.util.Set;
 
@@ -23,6 +24,7 @@ import com.ibm.wala.ipa.callgraph.cha.CHACallGraph;
 import com.ibm.wala.ipa.callgraph.impl.DefaultEntrypoint;
 import com.ibm.wala.ssa.SSAFieldAccessInstruction;
 import com.ibm.wala.ssa.SSAInvokeInstruction;
+import com.ibm.wala.ssa.SSANewInstruction;
 import com.ibm.wala.types.TypeReference;
 import com.ibm.wala.util.CancelException;
 import com.ibm.wala.util.graph.Acyclic;
@@ -67,6 +69,9 @@ public record Program(CallGraph graph, CGNode entry, List<CGNode> nodes) {
                         if (op instanceof SSAFieldAccessInstruction access && access.isStatic()) {
                             var field = hierarchy.resolveField(access.getDeclaredField());
                             if (field != null) require(field.getDeclaringClass(), classes, pending);
+                        } else if (op instanceof SSANewInstruction allocation && allocation.getConcreteType().isClassType()) {
+                            var allocated = hierarchy.lookupClass(allocation.getConcreteType());
+                            if (allocated != null) require(allocated, classes, pending);
                         }
                     }
                 }
@@ -83,8 +88,41 @@ public record Program(CallGraph graph, CGNode entry, List<CGNode> nodes) {
         if (initializer != null) pending.add(initializer);
     }
 
-    private static boolean application(IClass type) {
+    /// {@return whether the application supplies this class}
+    ///
+    /// @param type resolved class
+    public static boolean application(IClass type) {
         return type.getClassHierarchy().getScope().isApplicationLoader(type.getClassLoader());
+    }
+
+    /// Checks visibility, including reciprocal nest membership for private calls and fields.
+    ///
+    /// @param owner class declaring the member
+    /// @param caller class issuing the access
+    /// @param isPublic whether the member is public
+    /// @param isPrivate whether the member is private
+    /// @return whether the access is supported
+    public static boolean accessible(IClass owner, IClass caller, boolean isPublic, boolean isPrivate) {
+        if (owner == caller || isPublic && owner.isPublic()) return true;
+        if (owner.getClassLoader() != caller.getClassLoader()
+                || !Objects.equals(owner.getName().getPackage(), caller.getName().getPackage())) return false;
+        if (!isPrivate) return true;
+        var host = nest(owner);
+        return host != null && host == nest(caller);
+    }
+
+    private static IClass nest(IClass type) {
+        if (!(type instanceof ShrikeClass klass)) return null;
+        var file = ClassFile.of();
+        var member = file.parse(klass.getReader().getBytes());
+        var declared = member.findAttribute(Attributes.nestHost());
+        if (declared.isEmpty()) return type;
+        var name = declared.get().nestHost().asInternalName();
+        var ref = TypeReference.findOrCreate(type.getClassLoader().getReference(), "L" + name);
+        if (!(type.getClassHierarchy().lookupClass(ref) instanceof ShrikeClass host)) return null;
+        var model = file.parse(host.getReader().getBytes());
+        return model.findAttribute(Attributes.nestMembers()).stream().flatMap(a -> a.nestMembers().stream())
+                .anyMatch(entry -> entry.asSymbol().equals(member.thisClass().asSymbol())) ? host : null;
     }
 
     /// {@return the superclass followed by interfaces declaring concrete instance methods in initialization order}
@@ -115,6 +153,8 @@ public record Program(CallGraph graph, CGNode entry, List<CGNode> nodes) {
     ///
     /// @param type class or interface about to be initialized
     public CGNode initializer(IClass type) {
+        if (!application(type) && graph.getClassHierarchy().isAssignableFrom(
+                graph.getClassHierarchy().lookupClass(TypeReference.JavaLangThrowable), type)) return null;
         var initializer = type.getClassInitializer();
         if (initializer == null) return null;
         var node = graph.getNode(initializer, EVERYWHERE);
@@ -122,13 +162,14 @@ public record Program(CallGraph graph, CGNode entry, List<CGNode> nodes) {
         return node;
     }
 
-    /// {@return the application declaration of a static field, including an inherited field}
+    /// {@return the application declaration of a field, including an inherited field}
     ///
     /// @param access read or write instruction
     public IField field(SSAFieldAccessInstruction access) {
         var field = graph.getClassHierarchy().resolveField(access.getDeclaredField());
-        if (field == null || !access.isStatic() || !field.isStatic() || !application(field.getDeclaringClass()))
-            throw new IllegalArgumentException("Unsupported static field " + access.getDeclaredField());
+        if (field == null || access.isStatic() != field.isStatic() || !application(field.getDeclaringClass()))
+            throw new IllegalArgumentException("Unsupported field " + access.getDeclaredField());
+        if (!access.isStatic()) return field;
         var symbolic = graph.getClassHierarchy().lookupClass(access.getDeclaredField().getDeclaringClass());
         // WALA can prefer a superclass over a conflicting interface in separately compiled inputs.
         if (symbolic != field.getDeclaringClass() && symbolic.getAllImplementedInterfaces().stream()
@@ -162,7 +203,7 @@ public record Program(CallGraph graph, CGNode entry, List<CGNode> nodes) {
                 var owner = node.getMethod().getDeclaringClass();
                 if (owner != type && cyclic(owner, checked, active)) return true;
                 for (var op : node.getIR().getInstructions()) {
-                    if (op instanceof SSAFieldAccessInstruction access) {
+                    if (op instanceof SSAFieldAccessInstruction access && access.isStatic()) {
                         var declaring = field(access).getDeclaringClass();
                         if (declaring != type && cyclic(declaring, checked, active)) return true;
                     }
@@ -174,15 +215,15 @@ public record Program(CallGraph graph, CGNode entry, List<CGNode> nodes) {
         return false;
     }
 
-    /// {@return the unique application target of a static invocation}
+    /// {@return the unique application target of a resolved invocation}
     ///
     /// @param caller method containing the invocation
-    /// @param call static invocation instruction
+    /// @param call invocation instruction
     public CGNode target(CGNode caller, SSAInvokeInstruction call) {
         var targets = graph.getPossibleTargets(caller, call.getCallSite());
         var target = targets.size() == 1 ? targets.iterator().next() : null;
-        if (!call.isStatic() || target == null || !target.getMethod().isStatic())
-            throw new IllegalArgumentException("Unsupported static call " + call.getDeclaredTarget());
+        if (target == null || target.getMethod().isStatic() != call.isStatic())
+            throw new IllegalArgumentException("Unsupported call " + call.getDeclaredTarget());
         return target;
     }
 

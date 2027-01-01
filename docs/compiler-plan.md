@@ -8,7 +8,7 @@ or with the [C17 host](../compiler/runtime/README.md). The first
 keeps references alive across a collecting call. Both passed on
 [all six targets](verification.md#qr-and-managed-arrays).
 
-The worker also supports [persistent fields and built-in exceptions](verification.md#worker-state-and-exception-handling).
+The worker also supports [application state and custom exceptions](verification.md#throwables-and-application-state).
 Next, extend the application graph to [selected JDK methods](#expansion-after-the-qr-kernel)
 and generalize the object model.
 
@@ -120,7 +120,7 @@ from the graph because a field read was the only active use.
 
 [KernelStorage](../compiler/src/main/java/dev/goldberry/compiler/llvm/KernelStorage.java)
 allocates fields and guards per independent invocation or per managed
-worker. The class-file API reads
+application. The class-file API reads
 constant values. The generated code marks a class started before its
 parents and executes the original initializer on demand. This lets a
 helper observe the values already written on reentry. Managed state
@@ -150,8 +150,9 @@ keeps its first array through repeated allocation at one site.
 
 [Reference lifetime checks](verification.md#managed-reference-lifetimes)
 extend this to array results, static tables and replacement after the
-last use. [Handler tests](verification.md#worker-state-and-exception-handling)
-cover both normal and throwing paths.
+last use. [Handler tests](verification.md#throwables-and-application-state)
+cover protected reads and writes, custom exception hierarchies and
+rethrowing a failure from a previous worker.
 
 ## Expansion after the QR kernel
 

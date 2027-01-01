@@ -53,9 +53,10 @@ The entry takes two ints and returns an int. Helpers can pass and return
 `int`, `long`, `int[]` and supported throwable references. They can also
 return `void`. Supported operations include integer
 arithmetic, shifts, bit operations, narrowing conversions, comparisons,
-branches, switches and loops. Application calls must be static, acyclic
-and resolved. Volatile fields, general instance methods, synchronization
-and library calls remain unsupported.
+branches, switches and loops. Application calls must be acyclic and
+resolved. Instance methods are supported on throwable subclasses.
+Volatile fields, general objects, synchronization and arbitrary library
+calls remain unsupported.
 
 All arrays have checked indexing. Constant lengths outside loops use
 bounded storage up to 16 KiB across all allocation sites, including
@@ -68,23 +69,32 @@ references needed on normal and exceptional paths.
 
 ## Class state and exceptions
 
-Managed kernels keep static fields and initialization state between calls
-on the same worker. A new worker starts fresh. The compiler selects that
-storage automatically for mutable statics, shared array writes and cyclic
-initializers. Self-contained kernels retain private per-call storage.
-Initializers run at first use. Reentry sees partial values. In managed
-code a non-error initializer failure becomes `ExceptionInInitializerError`.
-Subsequent active use raises `NoClassDefFoundError`.
+Managed kernels keep static fields and initialization state across
+successive workers in the [same application](runtime/README.md#embedding-contract).
+Each application starts fresh and admits one active worker. The compiler
+selects that storage automatically for mutable statics, shared array
+writes and cyclic initializers. Self-contained kernels retain private
+per-call storage. Initializers run at first use. Reentry sees partial
+values. In managed code an initializer failure outside the `Error`
+hierarchy becomes `ExceptionInInitializerError`. Subsequent active
+use raises `NoClassDefFoundError`.
 
-The compiler handles `throw`, ordered catches, multi-catch, rethrow and
-`finally` for arithmetic, null, array bounds, negative array length,
-allocation and class initialization failures. Supported built-ins use
-no-argument constructors and preserve reference identity. Custom
-throwables, messages, causes, stack traces and suppression are outside
-this subset. Compilation fails when WALA omits a required handler edge,
-including some protected static field accesses.
+The compiler handles `throw`, ordered catches, multi-catch, rethrow,
+`finally` and failures at protected static reads and writes. It compiles
+application exception constructors and methods, including inherited fields
+and overrides. Checked exceptions, runtime exceptions and errors retain
+their concrete type. Supported `Throwable` operations include messages,
+causes, suppression and reading Java stack frames. Rethrowing an object
+preserves its original trace. The worker prints uncaught exceptions to
+stderr. Direct `kernel` callers still receive only the status.
+
+The [example](src/test/java/dev/goldberry/compiler/runtime/ThrowableDetails.java)
+uses literal messages, `String.length` and `String.equals`. General string
+construction, altering stack traces and arbitrary object fields are outside
+the subset. The compiler rejects a missing handler edge when it cannot
+establish which locals the catch block would see.
 [Worker examples](runtime/README.md#class-state-and-exceptions) ·
-[Execution checks](../docs/verification.md#worker-state-and-exception-handling)
+[Execution checks](../docs/verification.md#throwables-and-application-state)
 
 Run `./gradlew -Pgoldberry.skipNative=true :compiler:build`. Set
 `LLVM_LIBRARY` to include emission tests. The Linux x64 execution test

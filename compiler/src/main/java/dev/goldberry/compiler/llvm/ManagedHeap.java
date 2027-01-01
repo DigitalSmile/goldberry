@@ -11,7 +11,6 @@ final class ManagedHeap {
     private final MemorySegment frameType;
     private final MemorySegment alloc;
     private final MemorySegment state;
-    private final MemorySegment exception;
     private final MemorySegment slot;
     private final MemorySegment data;
 
@@ -26,7 +25,6 @@ final class ManagedHeap {
             throw new IllegalArgumentException("Target layout is incompatible with gb_frame v1");
         alloc = llvm.function("gb_rt_v1_alloc", llvm.ptr, llvm.ptr, llvm.ptr, llvm.i64, llvm.i64);
         state = llvm.function("gb_rt_v1_state", llvm.ptr, llvm.ptr, llvm.ptr, llvm.i64, llvm.i64);
-        exception = llvm.function("gb_rt_v1_exception", llvm.ptr, llvm.ptr, llvm.ptr, llvm.i32);
         slot = llvm.function("gb_rt_v1_slot", llvm.ptr, llvm.ptr, llvm.i64);
         data = llvm.function("gb_rt_v1_data", llvm.ptr, llvm.ptr);
     }
@@ -60,22 +58,13 @@ final class ManagedHeap {
         return llvm.call(state, heap, parent, llvm.constant(llvm.i64, references), llvm.constant(llvm.i64, bytes));
     }
 
-    /// Requests a throwable for an implicit failure at the current instruction.
-    MemorySegment exception(MemorySegment heap, MemorySegment frame, MemorySegment status) {
-        return llvm.call(exception, heap, frame, status);
-    }
-
-    /// Explicit construction requires fresh identity, even for OutOfMemoryError itself.
-    MemorySegment construct(MemorySegment function, MemorySegment heap, MemorySegment frame, int kind, Runnable exhausted) {
-        var object = llvm.call(alloc, heap, frame, llvm.zero(llvm.i64), llvm.constant(llvm.i64, Integer.BYTES));
-        llvm.require(function, llvm.compare("ne", object, llvm.zero(llvm.ptr)), exhausted);
-        llvm.store(llvm.constant(llvm.i32, kind), data(object));
-        return object;
-    }
-
     /// Returns the address of a traced reference slot.
     MemorySegment slot(MemorySegment object, int index) {
-        return llvm.call(slot, object, llvm.constant(llvm.i64, index));
+        return slot(object, llvm.constant(llvm.i64, index));
+    }
+
+    MemorySegment slot(MemorySegment object, MemorySegment index) {
+        return llvm.call(slot, object, index);
     }
 
     /// Returns the object header on success. Both failures follow the instruction's exceptional edges.

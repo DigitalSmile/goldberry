@@ -1,7 +1,10 @@
 #include "gb_runtime.h"
 #include "check.h"
 
+#include <uv.h>
+
 static _Thread_local int caller;
+static _Thread_local int visits;
 
 static int32_t class_state(gb_heap *heap, void *argument) {
     (void)argument;
@@ -24,7 +27,55 @@ static int32_t class_state(gb_heap *heap, void *argument) {
     CHECK(gb_rt_v1_state(heap, NULL, 1, sizeof(int64_t)) == state);
     CHECK(*(int64_t *)gb_rt_v1_data(state) == 42 && *gb_rt_v1_slot(state, 0) == child);
     CHECK(*gb_rt_v1_slot(child, 0) == state);
-    // Leave the rooted cycle for worker teardown.
+    // Leave the rooted cycle for other workers and application teardown.
+    return 0;
+}
+
+static int32_t increment(gb_heap *heap, void *argument) {
+    (void)argument;
+    CHECK(!caller && ++visits == 1);
+    gb_object *state = gb_rt_v1_state(heap, NULL, 1, sizeof(int64_t));
+    CHECK(state && *gb_rt_v1_slot(state, 0));
+    CHECK(*gb_rt_v1_slot(*gb_rt_v1_slot(state, 0), 0) == state);
+    int64_t *value = gb_rt_v1_data(state);
+    *value += 1;
+    return (int32_t)*value;
+}
+
+typedef struct {
+    gb_application *application;
+    int32_t status;
+} request;
+
+static void submit(void *data) {
+    request *call = data;
+    call->status = gb_rt_v1_call(call->application, increment, NULL);
+}
+
+static int32_t other_host(gb_application *application) {
+    request call = {.application = application};
+    uv_thread_t thread;
+    CHECK(uv_thread_create(&thread, submit, &call) == 0);
+    CHECK(uv_thread_join(&thread) == 0);
+    return call.status;
+}
+
+static int32_t overlap(gb_heap *heap, void *argument) {
+    gb_application *application = argument;
+    CHECK(gb_rt_v1_call(application, increment, NULL) == UV_EBUSY);
+    CHECK(other_host(application) == UV_EBUSY);
+    return increment(heap, NULL);
+}
+
+static int32_t share_state(gb_application *application, void *argument) {
+    (void)argument;
+    CHECK(caller);
+    CHECK(gb_rt_v1_application(share_state, NULL, 0) == UV_EBUSY);
+    CHECK(gb_rt_v1_call(application, NULL, NULL) == UV_EINVAL);
+    CHECK(gb_rt_v1_call(application, class_state, NULL) == 0);
+    CHECK(gb_rt_v1_call(application, overlap, application) == 43);
+    CHECK(other_host(application) == 44);
+    CHECK(gb_rt_v1_call(application, increment, NULL) == 45);
     return 0;
 }
 
@@ -113,11 +164,14 @@ static int32_t exercise(gb_heap *heap, void *argument) {
 
 int main(void) {
     caller = 1;
+    CHECK(gb_rt_v1_application(NULL, NULL, 0) == UV_EINVAL);
+    CHECK(gb_rt_v1_call(NULL, class_state, NULL) == UV_EINVAL);
     CHECK(gb_rt_v1_run(NULL, NULL, 0) < 0);
     CHECK(gb_rt_v1_run(deep_chain, NULL, 1024 * 1024) == 0);
     CHECK(gb_rt_v1_run(exceptions, NULL, 128) == 0);
     CHECK(gb_rt_v1_run(exhausted, NULL, 0) == 0);
     for (int i = 0; i < 3; ++i) {
+        CHECK(gb_rt_v1_application(share_state, NULL, 256) == 0);
         CHECK(gb_rt_v1_run(class_state, NULL, 256) == 0);
         int result = 0;
         CHECK(gb_rt_v1_run(exercise, &result, 1024) == 2);

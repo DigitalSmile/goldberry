@@ -33,6 +33,8 @@ size_t gb_rt_v1_collect(gb_heap *heap, const gb_frame *roots) {
     // The work list uses the objects themselves so collection never needs to allocate.
     gb_object *pending = NULL;
     mark(&pending, heap->state);
+    mark(&pending, heap->last);
+    mark(&pending, heap->messages);
     for (const gb_frame *frame = roots; frame; frame = frame->caller) {
         for (size_t i = 0; i < frame->count; ++i) mark(&pending, frame->slots[i]);
     }

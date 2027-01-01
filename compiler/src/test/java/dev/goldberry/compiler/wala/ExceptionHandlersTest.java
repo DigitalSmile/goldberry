@@ -21,6 +21,7 @@ import com.ibm.wala.ssa.SSANewInstruction;
 import com.ibm.wala.ssa.SSAPutInstruction;
 import com.ibm.wala.ssa.SSAReturnInstruction;
 import com.ibm.wala.ssa.SSAThrowInstruction;
+import com.ibm.wala.types.ClassLoaderReference;
 import com.ibm.wala.types.TypeReference;
 
 class ExceptionHandlersTest {
@@ -31,6 +32,15 @@ class ExceptionHandlersTest {
 
     static class Saved {
         static ArithmeticException failure;
+    }
+
+    static class Checked extends Exception {}
+    static class InitError extends Error {}
+
+    static class BadAllocation extends RuntimeException {
+        static int value = fail();
+        static int fail() { throw new InitError(); }
+        BadAllocation(int ignored) {}
     }
 
     static class Sample {
@@ -87,11 +97,66 @@ class ExceptionHandlersTest {
             allocate(x);
             throw failure;
         }
+
+        static int checked(int x) throws Checked {
+            if (x == 0) throw new Checked();
+            return x;
+        }
+
+        static int mixed(int x, int y) {
+            try {
+                return divide(x, y) + checked(x);
+            } catch (Checked _) {
+                return 9;
+            }
+        }
+
+        @SuppressWarnings("unchecked")
+        static <T extends Throwable> void rethrowAs(Throwable error) throws T { throw (T) error; }
+
+        static void undeclared() { Sample.<RuntimeException>rethrowAs(new Checked()); }
+
+        static int hidden(int x, int y) {
+            try {
+                undeclared();
+                return checked(y);
+            } catch (Checked _) {
+                return x;
+            }
+        }
+
+        static int beforeConstructor(int x, int y) {
+            var saved = new int[x];
+            try {
+                divide(x, y);
+                saved = new int[y];
+                throw new BadAllocation(x);
+            } catch (InitError _) {
+                return saved[0];
+            }
+        }
+
+        static int changedLocal(int x, int y) {
+            try {
+                throw new BadAllocation(++x);
+            } catch (InitError _) {
+                return x;
+            }
+        }
+    }
+
+    private static Program program(String method) throws Exception {
+        var classes = Path.of(Sample.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+        return WalaMain.graph(classes, null, Sample.class.getName() + "." + method + "(II)I");
     }
 
     private static CGNode entry(String method) throws Exception {
-        var classes = Path.of(Sample.class.getProtectionDomain().getCodeSource().getLocation().toURI());
-        return WalaMain.graph(classes, null, Sample.class.getName() + "." + method + "(II)I").entry();
+        return program(method).entry();
+    }
+
+    private static int status(ThrowableTypes types, Class<?> type) {
+        return types.status(TypeReference.findOrCreate(ClassLoaderReference.Application,
+                "L" + type.getName().replace('.', '/')));
     }
 
     private static <T extends SSAInstruction> List<T> operations(CGNode node, Class<T> type) {
@@ -113,13 +178,52 @@ class ExceptionHandlersTest {
     }
 
     @Test
-    void refusesToInventAnEdgeWhenWalaOmitsAProtectedStaticRead() throws Exception {
+    void routesAProtectedStaticReadToTheMatchingHandler() throws Exception {
         var node = entry("directRead");
-        var read = operations(node, SSAGetInstruction.class).getFirst();
+        var read = operations(node, SSAInvokeInstruction.class).getFirst();
         var handlers = new ExceptionHandlers(node);
         assertNull(handlers.handler(read, 8));
-        var error = assertThrows(IllegalArgumentException.class, () -> handlers.handler(read, 7));
-        assertTrue(error.getMessage().contains("at bytecode"), error::getMessage);
+        var target = handlers.handler(read, 7);
+        var result = (SSAReturnInstruction) target.getLastInstruction();
+        assertEquals(node.getIR().getParameter(0), result.getResult());
+    }
+
+    @Test
+    void skipsOnlyProvenImpossibleCheckedFailures() throws Exception {
+        var program = program("mixed");
+        var types = new ThrowableTypes(program);
+        var handlers = new ExceptionHandlers(program.entry(), types, program.graph());
+        var calls = operations(program.entry(), SSAInvokeInstruction.class);
+        int checked = status(types, Checked.class);
+        assertNull(handlers.handler(calls.getFirst(), checked));
+        assertTrue(handlers.handler(calls.getLast(), checked).isCatchBlock());
+
+        var hidden = program("hidden");
+        var failures = new ThrowableTypes(hidden);
+        var rejected = new ExceptionHandlers(hidden.entry(), failures, hidden.graph());
+        var call = operations(hidden.entry(), SSAInvokeInstruction.class).getFirst();
+        assertThrows(IllegalArgumentException.class, () -> rejected.handler(call, status(failures, Checked.class)));
+    }
+
+    @Test
+    void usesTheConstructorEdgeForAnInitializationErrorOnlyWhenLocalsMatch() throws Exception {
+        var program = program("beforeConstructor");
+        var node = program.entry();
+        var types = new ThrowableTypes(program);
+        var handlers = new ExceptionHandlers(node, types, program.graph());
+        var allocations = operations(node, SSANewInstruction.class);
+        var allocation = allocations.getLast();
+        var target = handlers.handler(allocation, status(types, InitError.class));
+        var constructor = operations(node, SSAInvokeInstruction.class).getLast();
+        assertTrue(target.iteratePhis().hasNext());
+        assertEquals(node.getIR().getBasicBlockForInstruction(constructor), handlers.predecessor(allocation, target));
+        assertArrayEquals(new int[]{allocations.get(1).getDef()}, new LiveReferences(node).across(allocation));
+
+        var changed = program("changedLocal");
+        var failures = new ThrowableTypes(changed);
+        var rejected = new ExceptionHandlers(changed.entry(), failures, changed.graph());
+        var site = operations(changed.entry(), SSANewInstruction.class).getFirst();
+        assertThrows(IllegalArgumentException.class, () -> rejected.handler(site, status(failures, InitError.class)));
     }
 
     @Test

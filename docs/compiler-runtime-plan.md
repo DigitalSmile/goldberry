@@ -37,8 +37,8 @@ Only programs that need heap storage import these symbols.
 
 | Resource | Owner and lifetime | Contract |
 |---|---|---|
-| Process allocator | One launch through worker termination | Build [rpmalloc](https://github.com/mjansson/rpmalloc) with libc overrides disabled. Each worker attaches and detaches its own allocator state. Finalize after the last join. |
-| Managed storage | One worker heap today | [The collector](../compiler/runtime/src/heap.c) owns every allocation. A reference slot holds a pointer to an object header. Scalar payloads are untraced. Never pass an interior pointer as a root. |
+| Process allocator | One application through the last worker join | Build [rpmalloc](https://github.com/mjansson/rpmalloc) with libc overrides disabled. Each worker attaches and detaches its own allocator state. Finalize after the last join. |
+| Managed storage | One application heap | [The collector](../compiler/runtime/src/heap.c) owns every allocation. A reference slot holds a pointer to an object header. Scalar payloads are untraced. Never pass an interior pointer as a root. |
 | Root frames | Native callback or generated method activation | Caller frame, reference slots and slot count. On the current 64-bit targets their offsets are 0, 8 and 16 bytes. The frame occupies 24 bytes. Match these offsets against the LLVM target data layout. |
 | Execution | The host owns its argument until `gb_rt_v1_run` returns | Negative values indicate host failure. A completed worker returns its callback status. Scalar status 0 commits the result, 2 reports integer division or remainder by zero. |
 | Native handles | Future I/O loop or owning native stack | Keep foreign handles and managed references in separate tables. Closing a handle must release its managed roots exactly once. |
@@ -83,8 +83,8 @@ The current collector is precise for the slots supplied by the caller.
 It stops the sole mutator during a collection, marks iteratively using
 links in object headers and sweeps unreachable objects through `rpfree`.
 Allocation pressure triggers collection before reporting budget exhaustion.
-Each worker exits through a final collection with no roots. No Java
-thread, managed exception or application class state crosses launches.
+Workers collect unreachable objects before returning. Application teardown
+releases the state, diagnostic and message roots and collects the remainder.
 
 Keep the C tests for transitive references, cycles, multiple root frames,
 budget pressure, size overflow, nested launch rejection and worker reuse.
@@ -112,30 +112,30 @@ follows WALA def-use chains to find array aliases. It computes liveness
 backwards to a fixed point, substituting the corresponding phi inputs
 on each incoming edge. Each frame exposes only its live prefix.
 Array results pass through the caller's slot without an intervening
-collection. Managed static fields are roots until the worker exits.
+collection. Managed static fields are roots until the application exits.
 [Lifetime checks](verification.md#managed-reference-lifetimes)
 
 [ExceptionHandlers](../compiler/src/main/java/dev/goldberry/compiler/wala/ExceptionHandlers.java)
 checks the original handler ranges in order. Generated code routes the
 status to the selected block and hands the pending reference to the
-catch instruction. Liveness includes exceptional predecessors. The
-worker owns a traced object for static fields and initialization state,
-including failed initialization. [ADR-0897](snapshot/adr/0897-managed-classes-live-on-the-worker.md)
-
-[Worker checks](verification.md#worker-state-and-exception-handling) cover
-the seven supported failure kinds. Remaining work includes protected
-static uses whose edges WALA omits, throwable contents and application
-state shared by multiple workers. Revisit [LLVM statepoints](https://releases.llvm.org/21.1.0/docs/Statepoints.html)
-only if measured root publication costs justify the complexity.
+catch instruction. Liveness includes exceptional predecessors.
+[ProtectedFields](../compiler/src/main/java/dev/goldberry/compiler/wala/ProtectedFields.java)
+makes potentially throwing static accesses visible to WALA without
+changing the input files. Custom classes carry their actual fields,
+message, cause, suppressed failures and a snapshot of Java frames.
+[Hardware results](verification.md#throwables-and-application-state)
 
 ### R3. Java threads and a shared heap
 
-First separate the application lifetime from the worker lifetime. Define
-the Java thread record, thread-local roots, pending exception, interrupt
+[Application sessions](../compiler/runtime/README.md#embedding-contract)
+give successive workers the same heap and class state. The caller
+controls the lifetime. Overlapping and nested calls fail before the
+second worker starts. [ADR-0898](snapshot/adr/0898-applications-own-state-and-java-failures.md)
+
+Define the Java thread record, thread-local roots, pending exception, interrupt
 flag and native attachment. Map platform threads to [libuv threads](https://docs.libuv.org/en/v1.x/threading.html).
 A thread must register before receiving a managed reference and unregister
-only after dropping its roots. Keep independent heaps isolated until the
-shared collector passes its tests.
+only after dropping its roots. Keep mutators serialized until concurrent collection is verified.
 
 For the first shared heap use cooperative stop-the-world collection.
 Emit polls at allocations, calls that may block and loop back edges.

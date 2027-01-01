@@ -1,27 +1,30 @@
 package dev.goldberry.compiler.wala;
 
-import java.util.List;
+import static com.ibm.wala.util.collections.Iterator2Iterable.make;
 
 import com.ibm.wala.classLoader.IBytecodeMethod;
+import com.ibm.wala.classLoader.IClass;
 import com.ibm.wala.core.util.shrike.ShrikeUtil;
 import com.ibm.wala.ipa.callgraph.CGNode;
+import com.ibm.wala.ipa.callgraph.CallGraph;
 import com.ibm.wala.shrike.shrikeBT.ExceptionHandler;
+import com.ibm.wala.shrike.shrikeBT.IStoreInstruction;
 import com.ibm.wala.shrike.shrikeCT.InvalidClassFileException;
 import com.ibm.wala.ssa.ISSABasicBlock;
 import com.ibm.wala.ssa.SSACFG;
 import com.ibm.wala.ssa.SSAInstruction;
-import com.ibm.wala.types.ClassLoaderReference;
+import com.ibm.wala.ssa.SSAInvokeInstruction;
+import com.ibm.wala.ssa.SSANewInstruction;
+import com.ibm.wala.ssa.SSAThrowInstruction;
 import com.ibm.wala.types.TypeReference;
+import com.ibm.wala.util.graph.traverse.DFS;
 
 /// Maps a native failure back to its first matching Java exception handler.
 /// The exception table gives priority and the SSA graph supplies the handler's incoming values.
 public final class ExceptionHandlers {
-    private static final List<TypeReference> FAILURES = List.of(
-            TypeReference.JavaLangArithmeticException, TypeReference.JavaLangArrayIndexOutOfBoundsException,
-            TypeReference.JavaLangNegativeArraySizeException, TypeReference.JavaLangOutOfMemoryError,
-            TypeReference.JavaLangNullPointerException, TypeReference.JavaLangExceptionInInitializerError,
-            TypeReference.findOrCreate(ClassLoaderReference.Primordial, "Ljava/lang/NoClassDefFoundError"));
-
+    private final ThrowableTypes types;
+    private final CGNode node;
+    private final CallGraph graph;
     private final SSACFG cfg;
     private final ExceptionHandler[][] table;
 
@@ -29,6 +32,26 @@ public final class ExceptionHandlers {
     ///
     /// @param node application bytecode method
     public ExceptionHandlers(CGNode node) {
+        this(node, new ThrowableTypes(node.getClassHierarchy()));
+    }
+
+    /// Reads the handler table using the program's concrete throwable classes.
+    ///
+    /// @param node application method
+    /// @param types failure identifiers shared with every caller
+    public ExceptionHandlers(CGNode node, ThrowableTypes types) {
+        this(node, types, null);
+    }
+
+    /// Reads the handler table and uses the reachable callees to rule out impossible checked failures.
+    ///
+    /// @param node application method
+    /// @param types program failure identifiers
+    /// @param graph application graph containing the method
+    public ExceptionHandlers(CGNode node, ThrowableTypes types, CallGraph graph) {
+        this.node = node;
+        this.graph = graph;
+        this.types = types;
         cfg = node.getIR().getControlFlowGraph();
         if (!(node.getMethod() instanceof IBytecodeMethod<?> method))
             throw new IllegalArgumentException("Missing bytecode for " + node.getMethod());
@@ -44,9 +67,7 @@ public final class ExceptionHandlers {
     /// @param type exact class referenced by the allocation instruction
     /// @return native status code, or zero for an unsupported class
     public static int status(TypeReference type) {
-        for (int i = 0; i < FAILURES.size(); i++)
-            if (FAILURES.get(i).getName().equals(type.getName())) return i + 2;
-        return 0;
+        return ThrowableTypes.builtin(type);
     }
 
     /// Selects the first handler that can catch the failure at this instruction.
@@ -62,9 +83,7 @@ public final class ExceptionHandlers {
         var method = cfg.getMethod();
         var hierarchy = method.getClassHierarchy();
         var loader = method.getDeclaringClass().getClassLoader().getReference();
-        if (status < 2 || status >= FAILURES.size() + 2)
-            throw new IllegalArgumentException("Unknown Java failure status " + status);
-        var thrown = hierarchy.lookupClass(FAILURES.get(status - 2));
+        var thrown = types.type(status);
         for (var handler : handlers) {
             var name = handler.getCatchClass();
             if (name != null) {
@@ -72,15 +91,68 @@ public final class ExceptionHandlers {
                 if (caught == null) throw new IllegalArgumentException("Unresolved catch type " + name);
                 if (!hierarchy.isAssignableFrom(caught, thrown)) continue;
             }
-            var source = cfg.getBlockForInstruction(index);
             var target = cfg.getBlockForInstruction(handler.getHandler());
-            // A later throwing instruction in the same block can have different incoming locals.
-            if (source.getLastInstructionIndex() != index || !cfg.hasExceptionalEdge(source, target)
-                    || !(target instanceof SSACFG.ExceptionHandlerBasicBlock block) || block.getCatchInstruction() == null)
-                throw new IllegalArgumentException("Missing WALA exception edge for " + thrown.getName()
-                        + " in " + method.getSignature() + " at bytecode " + cfg.getProgramCounter(index));
-            return target;
+            if (target instanceof SSACFG.ExceptionHandlerBasicBlock block && block.getCatchInstruction() != null
+                    && incoming(op, target) != null) return target;
+            if (op instanceof SSAInvokeInstruction call && cannotThrow(call, thrown)) return null;
+            throw new IllegalArgumentException("Missing WALA exception edge for " + thrown.getName()
+                    + " in " + method.getSignature() + " at bytecode " + cfg.getProgramCounter(index));
         }
         return null;
+    }
+
+    // Checked failures require an explicit throw. A missing throws clause alone proves nothing.
+    private boolean cannotThrow(SSAInvokeInstruction call, IClass thrown) {
+        var hierarchy = node.getClassHierarchy();
+        if (graph == null || hierarchy.isSubclassOf(thrown, hierarchy.lookupClass(TypeReference.JavaLangError))
+                || hierarchy.isSubclassOf(thrown, hierarchy.lookupClass(TypeReference.JavaLangRuntimeException)))
+            return false;
+        var targets = graph.getPossibleTargets(node, call.getCallSite());
+        if (targets.isEmpty()) return false;
+        for (var callee : make(DFS.iterateDiscoverTime(graph, targets.iterator()))) {
+            var ir = callee.getIR();
+            if (ir == null) return false;
+            for (var op : ir.getInstructions()) {
+                if (op instanceof SSAThrowInstruction raise
+                        && (!(callee.getDU().getDef(raise.getUse(0)) instanceof SSANewInstruction allocation)
+                        || hierarchy.lookupClass(allocation.getConcreteType()) == thrown)) return false;
+            }
+        }
+        return true;
+    }
+
+    /// Identifies which incoming values the handler sees at this instruction.
+    ///
+    /// @param op throwing instruction
+    /// @param handler selected handler block
+    /// @return WALA predecessor to use for the handler's phi operands
+    public ISSABasicBlock predecessor(SSAInstruction op, ISSABasicBlock handler) {
+        var block = incoming(op, handler);
+        if (block == null) throw new IllegalArgumentException("Missing WALA handler predecessor");
+        return block;
+    }
+
+    private ISSABasicBlock incoming(SSAInstruction op, ISSABasicBlock handler) {
+        var source = cfg.getBlockForInstruction(op.iIndex());
+        if (source.getLastInstructionIndex() != op.iIndex()) return null;
+        if (cfg.getExceptionalSuccessors(source).contains(handler)) return source;
+        // Shrike omits custom initialization errors on new. The next call sees the same locals
+        // only when it is the allocation's constructor and no local was assigned on the way.
+        if (!(op instanceof SSANewInstruction allocation)) return null;
+        var next = cfg.getNormalSuccessors(source);
+        if (next.size() != 1) return null;
+        var constructor = next.iterator().next();
+        if (cfg.getPredNodeCount(constructor) != 1
+                || !(constructor.getLastInstruction() instanceof SSAInvokeInstruction call)
+                || !call.isSpecial() || !call.getDeclaredTarget().isInit() || call.getReceiver() != allocation.getDef()
+                || !cfg.getExceptionalSuccessors(constructor).contains(handler)) return null;
+        try {
+            var instructions = ((IBytecodeMethod<?>) node.getMethod()).getInstructions();
+            for (int i = op.iIndex() + 1; i < call.iIndex(); i++)
+                if (instructions[i] instanceof IStoreInstruction) return null;
+        } catch (InvalidClassFileException error) {
+            throw new IllegalArgumentException("Cannot read locals for " + node.getMethod(), error);
+        }
+        return constructor;
     }
 }

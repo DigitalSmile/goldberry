@@ -5,7 +5,6 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 
 import com.ibm.wala.classLoader.IClass;
@@ -15,6 +14,9 @@ import com.ibm.wala.ssa.SSAArrayStoreInstruction;
 import com.ibm.wala.ssa.SSAFieldAccessInstruction;
 import com.ibm.wala.ssa.SSAGetInstruction;
 import com.ibm.wala.ssa.SSAInstruction;
+import com.ibm.wala.ssa.SSAInvokeInstruction;
+import com.ibm.wala.ssa.SSAInstanceofInstruction;
+import com.ibm.wala.ssa.SSACheckCastInstruction;
 import com.ibm.wala.ssa.SSANewInstruction;
 import com.ibm.wala.ssa.SSAPhiInstruction;
 import com.ibm.wala.ssa.SSAPutInstruction;
@@ -22,8 +24,9 @@ import com.ibm.wala.ssa.SSAThrowInstruction;
 import com.ibm.wala.types.TypeReference;
 import com.ibm.wala.util.graph.traverse.DFS;
 
-import dev.goldberry.compiler.wala.ExceptionHandlers;
+import dev.goldberry.compiler.wala.LiveReferences;
 import dev.goldberry.compiler.wala.Program;
+import dev.goldberry.compiler.wala.ThrowableTypes;
 
 /// Layout of a kernel's class state. The worker traces reference fields
 /// separately from the scalar payload. Independent kernels use stack storage.
@@ -40,16 +43,19 @@ final class KernelStorage {
     private int references;
     private final int prepared;
     final ManagedHeap heap;
+    final ThrowableTypes types;
 
     private record Site(CGNode method, int value) {}
 
     KernelStorage(Llvm llvm, Program program) {
         this.llvm = llvm;
         this.program = program;
+        types = new ThrowableTypes(program);
         heap = needsHeap() ? new ManagedHeap(llvm) : null;
         for (var node : program.nodes()) {
             var method = node.getMethod();
-            if (!method.isStatic() || method.isNative() || method.isSynchronized())
+            if ((!method.isStatic() && !types.isThrowable(method.getDeclaringClass().getReference()))
+                    || method.isNative() || method.isSynchronized())
                 throw new IllegalArgumentException("Unsupported method " + method.getSignature());
             register(method.getDeclaringClass());
             for (var op : node.getIR().getInstructions()) {
@@ -58,7 +64,7 @@ final class KernelStorage {
                         case SSAFieldAccessInstruction access -> field(node, access);
                         case SSANewInstruction allocation -> {
                             if (allocation.getConcreteType() != TypeReference.IntArray
-                                    && ExceptionHandlers.status(allocation.getConcreteType()) == 0)
+                                    && types.status(allocation.getConcreteType()) == 0)
                                 throw new IllegalArgumentException("Unsupported allocation " + allocation.getConcreteType());
                             if (heap == null && method.isClinit()) {
                                 int length = node.getIR().getSymbolTable().getIntValue(allocation.getUse(0));
@@ -100,11 +106,15 @@ final class KernelStorage {
         var owner = field.getDeclaringClass();
         var method = node.getMethod();
         var caller = method.getDeclaringClass();
-        if (field.isVolatile() || owner != caller && (field.isPrivate() || (!field.isPublic() || !owner.isPublic())
-                && !Objects.equals(owner.getName().getPackage(), caller.getName().getPackage())))
-            throw new IllegalArgumentException("Unsupported static field " + field);
-        if (access instanceof SSAPutInstruction && field.isFinal() && (!method.isClinit() || caller != owner))
+        if (field.isVolatile() || !Program.accessible(owner, caller, field.isPublic(), field.isPrivate()))
+            throw new IllegalArgumentException("Unsupported field " + field);
+        if (access instanceof SSAPutInstruction && field.isFinal()
+                && (caller != owner || !(field.isStatic() ? method.isClinit() : method.isInit())))
             throw new IllegalArgumentException("Write to final field outside declaring initializer " + field);
+        if (!access.isStatic()) {
+            if (!types.isThrowable(owner.getReference())) throw new IllegalArgumentException("Unsupported instance field " + field);
+            return;
+        }
         fields.computeIfAbsent(field, key -> {
             var type = key.getFieldTypeReference();
             if (type != TypeReference.Int && type != TypeReference.Long && !reference(type))
@@ -112,16 +122,17 @@ final class KernelStorage {
             register(owner);
             if (type == TypeReference.Int) return add(llvm.i32);
             if (type == TypeReference.Long) return add(llvm.i64);
-            return heap == null ? add(llvm.ptr) : references++;
+            return heap == null || !LiveReferences.managed(type) ? add(llvm.ptr) : references++;
         });
     }
 
     boolean reference(TypeReference type) {
-        if (type == TypeReference.IntArray) return true;
-        if (!type.isClassType()) return false;
-        var hierarchy = program.graph().getClassHierarchy();
-        var klass = hierarchy.lookupClass(type);
-        return klass != null && hierarchy.isAssignableFrom(hierarchy.lookupClass(TypeReference.JavaLangThrowable), klass);
+        return type == TypeReference.IntArray || types.isThrowable(type)
+                || switch (type.getName().toString()) {
+                    case "Ljava/lang/String", "Ljava/lang/StackTraceElement", "[Ljava/lang/StackTraceElement",
+                            "[Ljava/lang/Throwable" -> true;
+                    default -> false;
+                };
     }
 
     // A phi is writable only when every path leads to fresh storage or this initializer's own table.
@@ -145,13 +156,15 @@ final class KernelStorage {
         long bytes = 0;
         for (var node : program.nodes()) {
             var method = node.getMethod();
-            if (method.hasExceptionHandler() || method.getReturnType().isReferenceType()) return true;
+            if (!method.isStatic() || method.hasExceptionHandler() || method.getReturnType().isReferenceType()) return true;
             var ir = node.getIR();
             if (ir == null) continue;
             var symbols = ir.getSymbolTable();
             var cfg = ir.getControlFlowGraph();
             for (var op : ir.getInstructions()) {
-                if (op instanceof SSAThrowInstruction) return true;
+                if (op instanceof SSAThrowInstruction || op instanceof SSAInstanceofInstruction
+                        || op instanceof SSACheckCastInstruction || op instanceof SSAInvokeInstruction call && !call.isStatic())
+                    return true;
                 if (op instanceof SSAPutInstruction put && (!method.isClinit()
                         || program.field(put).getDeclaringClass() != method.getDeclaringClass()
                         || put.getDeclaredFieldType().isClassType()
@@ -212,7 +225,7 @@ final class KernelStorage {
     MemorySegment address(MemorySegment state, IField field) {
         int index = fields.get(field);
         if (heap == null) return llvm.field(layout, state, index);
-        if (field.getFieldTypeReference().isReferenceType()) return heap.slot(state, index);
+        if (LiveReferences.managed(field.getFieldTypeReference())) return heap.slot(state, index);
         return llvm.field(layout, heap.data(state), index);
     }
 

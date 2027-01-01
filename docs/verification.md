@@ -277,10 +277,67 @@ In `objdump -dr` the optimized KeepAlive object publishes the caller's
 one live reference with a slot pointer load, an object store and a
 count store before the helper. This is an instruction count only.
 
-The compiler rejects a protected static field access when WALA supplies
-no matching handler edge. The [negative test](../compiler/src/test/java/dev/goldberry/compiler/wala/ExceptionHandlersTest.java)
-pins the bytecode diagnostic. General throwable data, handler edges for
-those accesses and cross-worker class sharing remain [open](TODO.md#wala-compiler).
+The next checks supersede the worker lifetime and protected field
+restriction in this baseline.
+
+#### Throwables and application state
+
+2027-01-01, following `e23c291e6`. Used JDK 25, WALA 1.9.0, LLVM 21.1
+and Zig 0.15.2 on Linux x64 with the [pinned runtime inputs](../compiler/runtime/README.md#build-and-run).
+[ADR-0898](snapshot/adr/0898-applications-own-state-and-java-failures.md)
+
+```bash
+opts=(--offline --max-workers=2 -Pgoldberry.skipNative=true)
+env -u LLVM_LIBRARY ./gradlew "${opts[@]}" :compiler:test --rerun
+./gradlew "${opts[@]}" --continue :compiler:test --rerun :compiler:build :compiler:javadoc \
+    :build-logic:test --rerun :checkMarkdown :checkLicenses
+bash compiler/runtime/test/link.sh \
+    -DRPMALLOC_URL="$archives/rpmalloc-tag.tar.gz" \
+    -DLIBUV_URL="$archives/libuv-tag.tar.gz"
+```
+
+All 42 compiler tests and 502 build-logic tests passed with LLVM enabled.
+Without LLVM, 31 tests passed and the 11 emission tests skipped as
+intended. Javadoc, Markdown, licence and whitespace checks passed.
+
+The [Java fixture](../compiler/src/test/java/dev/goldberry/compiler/runtime/ThrowableDetails.java)
+and [native harness](../compiler/runtime/test/details_test.c) preserved
+inherited fields, checked exceptions and overridden methods. The first
+worker saved a custom failure. The second collected, read its fields
+and rethrew it. The reported frames still began with `fail`, `capture`
+and `run`. Cause and suppression remained intact. Protected reads
+and writes reached their respective handlers for first and subsequent
+initialization failures. A custom error caught at a static read showed
+the original Java caller without an analysis accessor.
+The [JAR test](../compiler/src/test/java/dev/goldberry/compiler/wala/ProtectedFieldsTest.java)
+verified unchanged input bytes, inherited field resolution and distinct
+locals entering the same handler.
+
+Emitted each object on Linux x64 using the [cross-build settings](#native-runtime-kernel).
+Built `runtime_test`, `throwable_test`, `keep_alive_test`, `state_test`,
+`details_test` and the CLI. Executed the binaries on physical hardware,
+locally and over SSH. The tests preserved independent application state
+and rejected nested and overlapping calls. Every application retained
+360 budgeted bytes after each of 100 rethrows in the state fixture,
+including the saved exception's trace.
+
+| Hardware | ABI | Shared state and custom exceptions | CLI traces and earlier QR and array checks |
+|---|---|---|---|
+| Linux x64 | GNU and musl | Passed | Passed |
+| Linux ARM64 | GNU and musl | Passed | Passed |
+| macOS ARM64 | Apple | Passed | Passed |
+| Windows x64 | MinGW | Passed | Passed |
+
+On Linux x64 the CLI also reported `Unknown Source` after compiling
+the fixture with `javac --release 25 -g:none`. The independent scalar
+object still linked with `cc -shared -nostdlib -Wl,-z,defs` and the
+worker reported both the dividing helper and its caller. The
+[forced collection procedure](#worker-state-and-exception-handling)
+passed for the details and state tests. With the release dependency
+archives, the C runtime, throwable, details and state harnesses passed
+`zig cc -std=c17 -O1 -fsanitize=undefined -fsanitize-trap=undefined`.
+The host contention test passed with `cc -std=c17 -O1 -g -fsanitize=thread`.
+Concurrent mutation and general string lifetimes remain [open](TODO.md#wala-compiler).
 
 #### Semantic inventory
 

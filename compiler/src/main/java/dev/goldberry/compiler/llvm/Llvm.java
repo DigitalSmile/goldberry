@@ -15,6 +15,7 @@ import java.lang.foreign.MemoryLayout;
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.SymbolLookup;
 import java.lang.invoke.MethodHandle;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
@@ -35,6 +36,7 @@ final class Llvm implements AutoCloseable {
 
     private final Arena arena = Arena.ofConfined();
     private final Map<String, MethodHandle> handles = new HashMap<>();
+    private final Map<String, MemorySegment> literals = new HashMap<>();
     private final SymbolLookup symbols;
     private final MemorySegment machine;
     private final MemorySegment layout;
@@ -43,7 +45,7 @@ final class Llvm implements AutoCloseable {
     private final MemorySegment module;
     private final MemorySegment builder;
     private MemorySegment memset;
-    final MemorySegment i8, i16, i32, i64, ptr;
+    final MemorySegment i8, i16, i32, i64, ptr, voidType;
 
     private static String triple(String target) {
         return switch (target) {
@@ -93,6 +95,7 @@ final class Llvm implements AutoCloseable {
             i32 = ref("LLVMInt32TypeInContext", context);
             i64 = ref("LLVMInt64TypeInContext", context);
             ptr = ref("LLVMPointerTypeInContext", context, 0);
+            voidType = ref("LLVMVoidTypeInContext", context);
         } catch (RuntimeException | Error e) {
             close();
             throw e;
@@ -102,6 +105,24 @@ final class Llvm implements AutoCloseable {
     MemorySegment function(String name, MemorySegment result, MemorySegment... parameters) {
         var type = ref("LLVMFunctionType", result, array(parameters), parameters.length, 0);
         return ref("LLVMAddFunction", module, arena.allocateFrom(name), type);
+    }
+
+    /// Immutable UTF-8 storage in the generated object. Reserve zero for the C terminator.
+    MemorySegment literal(String value) {
+        if (value == null) return zero(ptr);
+        return literals.computeIfAbsent(value, text -> {
+            var bytes = text.getBytes(StandardCharsets.UTF_8);
+            var buffer = arena.allocate(bytes.length * 2L + 1);
+            long i = 0;
+            for (byte b : bytes) {
+                if (b == 0) {
+                    buffer.set(JAVA_BYTE, i++, (byte) 0xc0);
+                    b = (byte) 0x80;
+                }
+                buffer.set(JAVA_BYTE, i++, b);
+            }
+            return ref("LLVMBuildGlobalStringPtr", builder, buffer, empty);
+        });
     }
 
     MemorySegment param(MemorySegment function, int index) {
@@ -226,7 +247,7 @@ final class Llvm implements AutoCloseable {
     void clear(MemorySegment pointer, long bytes) {
         var i1 = ref("LLVMInt1TypeInContext", context);
         if (memset == null)
-            memset = function("llvm.memset.inline.p0.i64", ref("LLVMVoidTypeInContext", context), ptr, i8, i64, i1);
+            memset = function("llvm.memset.inline.p0.i64", voidType, ptr, i8, i64, i1);
         // LLVM 21 can merge adjacent nonvolatile fills into an ordinary libc memset at O3.
         call(memset, pointer, zero(i8), constant(i64, bytes), constant(i1, 1));
     }
@@ -234,6 +255,12 @@ final class Llvm implements AutoCloseable {
     MemorySegment call(MemorySegment function, MemorySegment... arguments) {
         var type = ref("LLVMGlobalGetValueType", function);
         return ref("LLVMBuildCall2", builder, type, function, array(arguments), arguments.length, empty);
+    }
+
+    void callReporter(MemorySegment reporter, MemorySegment... arguments) {
+        var parameters = array(ptr, ptr, i32, ptr, ptr);
+        var type = ref("LLVMFunctionType", voidType, parameters, 5, 0);
+        ref("LLVMBuildCall2", builder, type, reporter, array(arguments), arguments.length, empty);
     }
 
     void ret(MemorySegment value) {
