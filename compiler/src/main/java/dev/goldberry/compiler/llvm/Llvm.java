@@ -249,11 +249,16 @@ final class Llvm implements AutoCloseable {
     }
 
     void require(MemorySegment function, MemorySegment condition, int failureStatus) {
+        require(function, condition, () -> ret(constant(i32, failureStatus)));
+    }
+
+    /// The failure emitter must terminate its path. Continue building in the success block.
+    void require(MemorySegment function, MemorySegment condition, Runnable fail) {
         var success = block(function, "ok");
         var failure = block(function, "failed");
         branch(condition, success, failure);
         position(failure);
-        ret(constant(i32, failureStatus));
+        fail.run();
         position(success);
     }
 

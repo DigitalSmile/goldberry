@@ -112,24 +112,21 @@ follows WALA def-use chains to find array aliases. It computes liveness
 backwards to a fixed point, substituting the corresponding phi inputs
 on each incoming edge. Each frame exposes only its live prefix.
 Array results pass through the caller's slot without an intervening
-collection. Managed static fields are roots until the invocation exits.
+collection. Managed static fields are roots until the worker exits.
 [Lifetime checks](verification.md#managed-reference-lifetimes)
 
-Include handler inputs at each potential throw before accepting exception
-handlers. Revisit [LLVM statepoints](https://releases.llvm.org/21.1.0/docs/Statepoints.html)
+[ExceptionHandlers](../compiler/src/main/java/dev/goldberry/compiler/wala/ExceptionHandlers.java)
+checks the original handler ranges in order. Generated code routes the
+status to the selected block and hands the pending reference to the
+catch instruction. Liveness includes exceptional predecessors. The
+worker owns a traced object for static fields and initialization state,
+including failed initialization. [ADR-0897](snapshot/adr/0897-managed-classes-live-on-the-worker.md)
+
+[Worker checks](verification.md#worker-state-and-exception-handling) cover
+the seven supported failure kinds. Remaining work includes protected
+static uses whose edges WALA omits, throwable contents and application
+state shared by multiple workers. Revisit [LLVM statepoints](https://releases.llvm.org/21.1.0/docs/Statepoints.html)
 only if measured root publication costs justify the complexity.
-
-Give a managed invocation a rooted pending exception and class state.
-Select handlers in Java order and propagate unhandled failures to the
-host. Keep initialization ordered by resolved declaring class. Cover
-same-thread reentry, failed initialization and subsequent active use.
-Extend static roots to an application lifetime before allowing references
-to outlive a kernel invocation.
-
-**Pass when** a forced collection at every allocating operation preserves
-an exception through catch and finally, a returned reference, an alias
-held only by a parent, and a static cycle until teardown. Measure retained
-bytes after repeated invocations and the cost of publishing roots.
 
 ### R3. Java threads and a shared heap
 
@@ -180,7 +177,8 @@ The [independent compiler](snapshot/adr/0895-goldberry-owns-java-execution.md)
 owns managed execution. Keep the current precise collector through R1.
 The [LLVM probe](verification.md#independent-compiler-reuse) exercised
 nested frames under optimization. The [WALA tests](verification.md#qr-and-managed-arrays) exercise generated frames.
-Live references through Java exceptions remain open.
+[Forced collection](verification.md#worker-state-and-exception-handling)
+also covers references in handlers.
 
 [LLVM's GC support](https://releases.llvm.org/21.1.0/docs/GarbageCollection.html)
 provides compiler mechanisms. The runtime still needs a collector.

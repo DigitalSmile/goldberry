@@ -173,9 +173,8 @@ class ProgramTest {
     }
 
     @Test
-    void rejectsInputDependentFirstUseOfCyclicInitializers() throws Exception {
+    void detectsInputDependentFirstUseOfCyclicInitializers() throws Exception {
         var program = program(Choice.class.getName() + ".run");
-        var error = assertThrows(IllegalArgumentException.class, program::checkInitializationOrder);
-        assertTrue(error.getMessage().contains("Cyclic lazy initialization"), error::getMessage);
+        assertTrue(program.hasInitializationCycle());
     }
 }

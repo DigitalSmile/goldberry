@@ -42,32 +42,49 @@ remainder by zero, 3 means an invalid index and 6 means a null array.
 To produce a native executable with the same object, follow the
 [C17 runtime instructions](runtime/README.md#build-and-run).
 The worker calls `gb_managed_v1(heap, parent, x, y, result)` for every
-kernel. Programs that need [managed arrays](runtime/README.md#managed-arrays)
-import the heap services and omit the direct entry. A negative length
-returns 4 and an allocation failure returns 5.
+kernel. Programs that need managed arrays, persistent class state or
+exception handling import the required services and omit the direct entry.
+An uncaught failure returns a [status](runtime/README.md#worker-entry)
+and leaves the caller's result unchanged.
 
 ## Supported inputs
 
-The entry takes two ints and returns an int. Helpers accept `int`, `long`
-and `int[]` and return `int`, `long`, `int[]` or `void`. Supported operations include integer
+The entry takes two ints and returns an int. Helpers can pass and return
+`int`, `long`, `int[]` and supported throwable references. They can also
+return `void`. Supported operations include integer
 arithmetic, shifts, bit operations, narrowing conversions, comparisons,
-branches, switches and loops. Calls must be static, acyclic and resolved
-in the application. Each invocation has private static storage. The target
-runs initializers at first use, including required parents. It supports
-`int` and `long` fields written by their declaring initializer. Cyclic
-lazy dependencies, subsequent writes, volatile fields, instance methods,
-exception handlers, synchronization and library calls remain unsupported.
+branches, switches and loops. Application calls must be static, acyclic
+and resolved. Volatile fields, general instance methods, synchronization
+and library calls remain unsupported.
 
 All arrays have checked indexing. Constant lengths outside loops use
 bounded storage up to 16 KiB across all allocation sites, including
-one length word per array. Initializers may publish and fill their own
-tables. Other methods may read them and write to their own fresh arrays.
+one length word per array, when the kernel is self-contained.
 Dynamic or negative lengths, allocations inside loops, larger totals
 and array-returning helpers select the worker heap for the whole kernel.
 Before each potential collection, generated code publishes only the
-references still needed by that method. A managed static table stays
-rooted for the invocation. Its initializer must establish ownership of
-the array directly. [Lifetime tests](../docs/verification.md#managed-reference-lifetimes)
+references needed on normal and exceptional paths.
+[Lifetime tests](../docs/verification.md#managed-reference-lifetimes)
+
+## Class state and exceptions
+
+Managed kernels keep static fields and initialization state between calls
+on the same worker. A new worker starts fresh. The compiler selects that
+storage automatically for mutable statics, shared array writes and cyclic
+initializers. Self-contained kernels retain private per-call storage.
+Initializers run at first use. Reentry sees partial values. In managed
+code a non-error initializer failure becomes `ExceptionInInitializerError`.
+Subsequent active use raises `NoClassDefFoundError`.
+
+The compiler handles `throw`, ordered catches, multi-catch, rethrow and
+`finally` for arithmetic, null, array bounds, negative array length,
+allocation and class initialization failures. Supported built-ins use
+no-argument constructors and preserve reference identity. Custom
+throwables, messages, causes, stack traces and suppression are outside
+this subset. Compilation fails when WALA omits a required handler edge,
+including some protected static field accesses.
+[Worker examples](runtime/README.md#class-state-and-exceptions) ·
+[Execution checks](../docs/verification.md#worker-state-and-exception-handling)
 
 Run `./gradlew -Pgoldberry.skipNative=true :compiler:build`. Set
 `LLVM_LIBRARY` to include emission tests. The Linux x64 execution test

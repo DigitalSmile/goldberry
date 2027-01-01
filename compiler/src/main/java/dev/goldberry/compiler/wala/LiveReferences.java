@@ -6,30 +6,30 @@ import static com.ibm.wala.util.collections.Iterator2Iterable.make;
 import java.util.ArrayDeque;
 import java.util.Arrays;
 import java.util.BitSet;
+import java.util.Collection;
 
 import com.ibm.wala.ipa.callgraph.CGNode;
 import com.ibm.wala.ssa.ISSABasicBlock;
 import com.ibm.wala.ssa.SSACFG;
+import com.ibm.wala.ssa.SSAFieldAccessInstruction;
+import com.ibm.wala.ssa.SSAGetCaughtExceptionInstruction;
 import com.ibm.wala.ssa.SSAGetInstruction;
 import com.ibm.wala.ssa.SSAInstruction;
 import com.ibm.wala.ssa.SSAInvokeInstruction;
 import com.ibm.wala.ssa.SSANewInstruction;
 import com.ibm.wala.ssa.SSAPhiInstruction;
-import com.ibm.wala.types.TypeReference;
+import com.ibm.wala.ssa.SSAPutInstruction;
 import com.ibm.wala.util.graph.traverse.DFS;
 
-/// The SSA references a managed method must keep alive when a call or allocation can collect.
-/// Only normal successors resume execution in the supported subset.
+/// The SSA references to keep alive when a managed operation or its failure can collect.
 public final class LiveReferences {
     private final BitSet entry;
     private final BitSet[] across;
 
     /// Computes the live references at entry and each potential collection point.
     ///
-    /// @param node application method without exception handlers
+    /// @param node application method
     public LiveReferences(CGNode node) {
-        if (node.getMethod().hasExceptionHandler())
-            throw new IllegalArgumentException("Unsupported exception handlers in " + node.getMethod().getSignature());
         var ir = node.getIR();
         var cfg = ir.getControlFlowGraph();
         var references = references(node);
@@ -41,13 +41,23 @@ public final class LiveReferences {
         do {
             changed = false;
             for (var block : order) {
-                var live = liveOut(cfg, block, afterPhis, references);
+                var live = liveOut(cfg, block, cfg.getNormalSuccessors(block), afterPhis, references);
+                var failure = liveOut(cfg, block, cfg.getExceptionalSuccessors(block), afterPhis, references);
                 for (var op : toList(block.iterator()).reversed()) {
                     if (op instanceof SSAPhiInstruction) continue;
                     if (op.hasDef()) live.clear(op.getDef());
+                    int site = op.iIndex();
+                    if (site < 0) continue;
+                    // Arithmetic and array checks collect only when constructing a failure.
+                    if (site == block.getLastInstructionIndex()) {
+                        live.or(failure);
+                        across[site] = failure;
+                    }
+                    if (op instanceof SSAPutInstruction put && references.get(put.getVal())) live.set(put.getVal());
                     // The callee roots its arguments before it can collect. The result does not exist yet.
-                    if (op instanceof SSANewInstruction || op instanceof SSAInvokeInstruction || op instanceof SSAGetInstruction)
-                        across[op.iIndex()] = (BitSet) live.clone();
+                    if (op instanceof SSANewInstruction || op instanceof SSAInvokeInstruction
+                            || op instanceof SSAFieldAccessInstruction access && access.isStatic())
+                        across[site] = (BitSet) live.clone();
                     for (int i = 0; i < op.getNumberOfUses(); i++) {
                         int value = op.getUse(i);
                         if (value > 0 && references.get(value)) live.set(value);
@@ -63,9 +73,10 @@ public final class LiveReferences {
         entry = afterPhis[cfg.entry().getNumber()];
     }
 
-    private static BitSet liveOut(SSACFG cfg, ISSABasicBlock block, BitSet[] afterPhis, BitSet references) {
+    private static BitSet liveOut(SSACFG cfg, ISSABasicBlock block, Collection<ISSABasicBlock> successors,
+                                 BitSet[] afterPhis, BitSet references) {
         var live = new BitSet();
-        for (var next : cfg.getNormalSuccessors(block)) {
+        for (var next : successors) {
             var needed = afterPhis[next.getNumber()];
             var phis = toList(next.iteratePhis());
             if (phis.isEmpty()) {
@@ -89,13 +100,12 @@ public final class LiveReferences {
         var ir = node.getIR();
         var pending = new ArrayDeque<Integer>();
         for (int i = 0; i < ir.getNumberOfParameters(); i++)
-            if (ir.getParameterType(i) == TypeReference.IntArray) pending.add(ir.getParameter(i));
-        for (var op : make(ir.iterateNormalInstructions())) {
+            if (ir.getParameterType(i).isReferenceType()) pending.add(ir.getParameter(i));
+        for (var op : make(ir.iterateAllInstructions())) {
             switch (op) {
-                case SSANewInstruction n when n.getConcreteType() == TypeReference.IntArray -> pending.add(n.getDef());
-                case SSAGetInstruction g when g.isStatic() && g.getDeclaredFieldType() == TypeReference.IntArray ->
-                        pending.add(g.getDef());
-                case SSAInvokeInstruction call when call.getDeclaredResultType() == TypeReference.IntArray ->
+                case SSANewInstruction _, SSAGetCaughtExceptionInstruction _ -> pending.add(op.getDef());
+                case SSAGetInstruction g when g.isStatic() && g.getDeclaredFieldType().isReferenceType() -> pending.add(g.getDef());
+                case SSAInvokeInstruction call when call.getDeclaredResultType().isReferenceType() ->
                         pending.add(call.getReturnValue(0));
                 default -> {}
             }
@@ -124,14 +134,15 @@ public final class LiveReferences {
         return entry.stream().toArray();
     }
 
-    /// Returns the references needed when execution resumes, excluding the instruction's result.
+    /// Returns the references needed if the instruction collects. Calls, allocations and
+    /// static initialization protect both continuations. Checks that collect only on
+    /// failure need just the handler's incoming references.
     ///
-    /// @param op allocation, invocation or field read from this method
+    /// @param op indexed instruction from this method
     /// @return live SSA value numbers in ascending order
     public int[] across(SSAInstruction op) {
         int index = op.iIndex();
-        if (index < 0 || index >= across.length || across[index] == null)
-            throw new IllegalArgumentException("Expected an allocation, call or field read");
-        return across[index].stream().toArray();
+        if (index < 0 || index >= across.length) throw new IllegalArgumentException("Expected an indexed instruction");
+        return across[index] == null ? new int[0] : across[index].stream().toArray();
     }
 }

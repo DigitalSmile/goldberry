@@ -5,9 +5,11 @@ capabilities and [Verification](verification.md) for outstanding checks.
 
 ## WALA compiler
 
-- [Extend root lifetimes to exceptional paths](compiler-runtime-plan.md#r2-root-lifetime-exceptions-and-class-state).
-  Preserve thrown objects, handler inputs and application statics across collection.
-  [Current checks](verification.md#managed-reference-lifetimes)
+- Extend [exception handling](compiler-runtime-plan.md#r2-root-lifetime-exceptions-and-class-state)
+  to protected static accesses with missing WALA edges, custom throwable
+  objects, messages, causes, stack traces and suppression. Separate class
+  lifetime from the worker before [sharing a heap](compiler-runtime-plan.md#r3-java-threads-and-a-shared-heap).
+  [Current checks](verification.md#worker-state-and-exception-handling)
 - [Close application reachability](compiler-changes.md#f-input-and-verification).
   Account for the counter commands and Showcase startup callbacks missing
   from the [first entry walks](verification.md#semantic-inventory) before
@@ -122,6 +124,10 @@ integration is on hold.
 
 ## Answered
 
+- **Exceptional paths and worker state.** [ADR-0897](snapshot/adr/0897-managed-classes-live-on-the-worker.md)
+  extends root tracking to handlers and pending throwables. Static
+  values and initialization failures survive calls on one worker.
+  [Native checks](verification.md#worker-state-and-exception-handling)
 - **Managed reference lifetimes.** The [normal control flow analysis](compiler-runtime-plan.md#r2-root-lifetime-exceptions-and-class-state)
   retires dead references at collection points. [Pressure tests](verification.md#managed-reference-lifetimes)
   cover array return values, loop aliases and invocation-local static tables.

@@ -484,6 +484,9 @@ records its original fragments and destinations.
 82. Move [ADR-0896](adr/0896-kernels-own-their-initialization-state.md)
     to `book/src/adr/` after ADR-0895. Index it under build, testing and
     release. Retain the links from ADR-0893 and ADR-0894.
+83. Move [ADR-0897](adr/0897-managed-classes-live-on-the-worker.md) to
+    `book/src/adr/` after ADR-0896. Index it under build, testing and
+    release and keep the partial supersession link from ADR-0896.
 
 When staging a new widget, include its guide heading, catalogue row and a
 working example. Place upgrade steps in `changelog-breaking-changes.md`.

@@ -102,3 +102,10 @@ compile 'dev.goldberry.compiler.runtime.ArrayLifetime$Table.read' "$classes" tab
 build table "$@"
 check_run 0 50 1048576 7
 check_run 5 "" 3145728 7
+
+compile dev.goldberry.compiler.runtime.WorkerState.run "$classes" state
+build state "$@"
+cmake --build "$work/build" --target state_test
+"$work/build/state_test"
+check_run 0 77 2 0
+check_run 7 "" 6 0

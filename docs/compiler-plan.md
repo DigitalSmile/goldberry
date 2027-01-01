@@ -8,8 +8,9 @@ or with the [C17 host](../compiler/runtime/README.md). The first
 keeps references alive across a collecting call. Both passed on
 [all six targets](verification.md#qr-and-managed-arrays).
 
-**Next work.** Extend the application graph to [selected JDK methods](#expansion-after-the-qr-kernel)
-and implement [exceptions and shared class state](compiler-runtime-plan.md#r2-root-lifetime-exceptions-and-class-state).
+The worker also supports [persistent fields and built-in exceptions](verification.md#worker-state-and-exception-handling).
+Next, extend the application graph to [selected JDK methods](#expansion-after-the-qr-kernel)
+and generalize the object model.
 
 [Build and ABI](../compiler/README.md) ·
 [Java SE 25 versus LLVM 21](compiler-semantics.md) ·
@@ -118,13 +119,13 @@ from the graph because a field read was the only active use.
 ### 2. Execute scalar initialization
 
 [KernelStorage](../compiler/src/main/java/dev/goldberry/compiler/llvm/KernelStorage.java)
-allocates invocation-local fields and guards. The class-file API reads
+allocates fields and guards per independent invocation or per managed
+worker. The class-file API reads
 constant values. The generated code marks a class started before its
 parents and executes the original initializer on demand. This lets a
-helper observe the values already written on reentry. Unsupported
-initialization dependencies and writes outside the declaring initializer
-fail compilation. A failed operation returns its status to the caller.
-Remembering an erroneous class across calls requires application state.
+helper observe the values already written on reentry. Managed state
+preserves mutations and erroneous classes between calls. Final fields
+remain writable only by the declaring initializer.
 
 ### 3. Compile the QR tables
 
@@ -149,7 +150,8 @@ keeps its first array through repeated allocation at one site.
 
 [Reference lifetime checks](verification.md#managed-reference-lifetimes)
 extend this to array results, static tables and replacement after the
-last use. Exception handlers remain outside the accepted subset.
+last use. [Handler tests](verification.md#worker-state-and-exception-handling)
+cover both normal and throwing paths.
 
 ## Expansion after the QR kernel
 

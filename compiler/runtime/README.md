@@ -98,19 +98,57 @@ Generated frames reserve space for the largest live set. At each
 allocation or call the collector sees only the first `count` slots.
 A callee publishes its live parameters before running class initialization.
 No collection can occur between a successful return and the caller loading
-the result. Managed static array fields serve as slots for the full
-invocation.
+the result.
 
 The collector runs on allocation pressure and explicit requests. It
 marks live objects without moving them, frees unreachable cycles and
 returns the number of objects freed. Allocation returns null on invalid
 size or exhaustion.
 
+### Class state and exceptions
+
+Call `gb_managed_v1` repeatedly from the same worker callback to reuse
+class state. Each CLI invocation starts a fresh worker. The
+[state test](test/state_test.c) calls the [same Java entry](../src/test/java/dev/goldberry/compiler/runtime/WorkerState.java)
+on two workers in succession. Run it from the repository root with
+the same environment as the managed array example.
+
+```bash
+work=$(mktemp -d)
+entry='dev.goldberry.compiler.runtime.WorkerState.run(II)I'
+./gradlew -Pgoldberry.skipNative=true :compiler:testClasses :compiler:walaOnlyCompile \
+    --args="x86_64-linux-gnu $entry compiler/build/classes/java/test $work/out"
+cmake -S compiler/runtime -B "$work/out" -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build "$work/out" --target state_test --parallel 2
+"$work/out/state_test"
+```
+
+Each worker hosts one compiled program. Its first successful
+`gb_rt_v1_state(heap, roots, references, bytes)` call reserves a zeroed
+object against the heap budget. Subsequent calls return the same object
+across entries on that worker. A different slot count or payload size
+returns null and leaves the original state intact. Store managed static
+references in its slots. The collector traces the state even when every
+caller frame has returned. At shutdown the worker releases this root and
+collects all remaining objects, including cycles. A new launch starts
+with no class state.
+
+`gb_rt_v1_exception(heap, roots, status)` accepts statuses 2 through 8.
+It creates a fresh throwable for each call while storage is available.
+Invalid statuses return null. If allocation fails, the worker supplies
+a reserved `OutOfMemoryError` outside the heap budget. Read the actual
+`int32_t` status through `gb_rt_v1_data` before selecting a handler and
+treat the payload as read-only. Both services can collect. Publish all
+live references, including a pending throwable, before calling either.
+
+### Worker entry
+
 The CLI adapter calls `gb_managed_v1(heap, parent, x, y, result)` with a
-16 MiB budget and a null parent. A native caller with live references must pass its current
-frame. The generated code stores each `int[]` length in the first 32-bit
-word of the scalar payload, followed by the elements. The result slot
-must be writable and aligned for `int32_t`. Only success writes to it.
+16 MiB budget and a null parent. A native caller with live references
+must pass its current frame. The generated code stores each `int[]`
+length in the first 32-bit word of the scalar payload, followed by the
+elements. The result slot must be writable and aligned for `int32_t`.
+Only success writes to it.
 
 | Exit status | Meaning |
 |---|---|
@@ -120,6 +158,8 @@ must be writable and aligned for `int32_t`. Only success writes to it.
 | 3 | Array index out of bounds |
 | 4 | Negative array length |
 | 5 | Allocation failed |
-| 6 | Null array reference |
+| 6 | Null array reference or null throw |
+| 7 | `ExceptionInInitializerError` |
+| 8 | `NoClassDefFoundError` on subsequent use of a failed class |
 
-[Verification](../../docs/verification.md#native-runtime-kernel)
+[Verification](../../docs/verification.md#worker-state-and-exception-handling)

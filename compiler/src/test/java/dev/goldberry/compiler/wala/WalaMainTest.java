@@ -119,6 +119,24 @@ class WalaMainTest {
         static int value = 7 / zero;
     }
 
+    static class Source {
+        static int number;
+        static final int[] ARRAY = {7};
+        static int inherited(int x, int y) { return y == 0 ? number : Derived.load(); }
+        static int shared(int x, int y) { return y == 0 ? ARRAY[0] : Alias.load(); }
+    }
+
+    static class Derived extends Source {
+        static { number = 42; }
+        static int load() { return number; }
+    }
+
+    static class Alias {
+        static final int[] COPY = Source.ARRAY;
+        static { COPY[0] = 42; }
+        static int load() { return COPY[0]; }
+    }
+
     static class Lazy {
         static int run(int x, int y) { return y == 0 ? x : Failing.value; }
         static int missing(int x, int y) {
@@ -166,6 +184,9 @@ class WalaMainTest {
                 field::getMessage);
         var init = assertThrows(IllegalArgumentException.class, () -> compile(Child.class.getName() + ".run"));
         assertTrue(init.getMessage().contains("Initialized.<clinit>()V at bytecode"), init::getMessage);
+        var handler = assertThrows(IllegalArgumentException.class, () ->
+                compile(ExceptionHandlersTest.Sample.class.getName() + ".directRead"));
+        assertTrue(handler.getMessage().contains("Missing WALA exception edge"), handler::getMessage);
         assertFalse(Files.exists(work.resolve("out")));
     }
 
@@ -206,12 +227,14 @@ class WalaMainTest {
 
     @Test
     @EnabledIfEnvironmentVariable(named = "LLVM_LIBRARY", matches = ".+")
-    void rejectsMutationBeforeCreatingOutput() {
-        for (var entry : List.of(Table.class.getName() + ".change", Table.class.getName() + ".mutate")) {
-            var failure = assertThrows(IllegalArgumentException.class, () -> compile(entry));
-            assertTrue(failure.getMessage().contains(entry + "(II)I at bytecode"), failure::getMessage);
+    void selectsPersistentStorageForMutableFieldsAndTableAliases() throws Exception {
+        for (var entry : List.of(Table.class.getName() + ".change", Table.class.getName() + ".mutate",
+                Source.class.getName() + ".inherited", Source.class.getName() + ".shared")) {
+            var out = work.resolve(entry);
+            WalaMain.main(new String[]{"x86_64-linux-gnu", entry + "(II)I", classes().toString(), out.toString()});
+            var object = Files.readAllBytes(out.resolve("kernel.o"));
+            assertTrue(new String(object, StandardCharsets.ISO_8859_1).contains("gb_rt_v1_state"));
         }
-        assertFalse(Files.exists(work.resolve("out")));
     }
 
     @Test

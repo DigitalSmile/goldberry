@@ -36,9 +36,11 @@ decisions.
   analyzed 147,268 bodies and four selected JDK methods emitted native objects.
   [Entry walks](verification.md#semantic-inventory) missed both counter
   actions and the Showcase startup callbacks. [Root liveness](verification.md#managed-reference-lifetimes)
-  covers normal control flow, returned arrays and invocation-local statics.
-  [Exceptions and shared state](compiler-runtime-plan.md#r2-root-lifetime-exceptions-and-class-state)
-  and [library calls](compiler-plan.md#expansion-after-the-qr-kernel) remain open.
+  covers normal and exceptional paths. [Managed class state and built-in
+  exceptions](verification.md#worker-state-and-exception-handling) passed
+  on all six targets. State lasts for one worker. General throwable
+  objects and [library calls](compiler-plan.md#expansion-after-the-qr-kernel)
+  remain open.
 
 - **Text alignment.** The font-book renderer uses the scaled CSS line
   for layout and drawing. [ADR-0867](snapshot/adr/0867-layout-and-paint-share-the-text-line.md)

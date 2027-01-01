@@ -140,36 +140,38 @@ public record Program(CallGraph graph, CGNode entry, List<CGNode> nodes) {
         return field;
     }
 
-    /// Rejects mutually dependent lazy initializers whose first-use order could change across kernel calls.
-    public void checkInitializationOrder() {
+    /// {@return whether the first active use can determine the values observed by later kernel calls}
+    public boolean hasInitializationCycle() {
         var checked = new HashSet<IClass>();
         // The entry's initialization always starts before any input-dependent branch.
         checked.add(entry.getMethod().getDeclaringClass());
         for (var node : nodes) {
-            if (node.getMethod().isClinit())
-                checkOrder(node.getMethod().getDeclaringClass(), checked, new HashSet<>());
+            if (node.getMethod().isClinit() && cyclic(node.getMethod().getDeclaringClass(), checked, new HashSet<>()))
+                return true;
         }
+        return false;
     }
 
-    private void checkOrder(IClass type, Set<IClass> checked, Set<IClass> active) {
-        if (checked.contains(type)) return;
-        if (!active.add(type)) throw new IllegalArgumentException("Cyclic lazy initialization of " + type.getName());
-        for (var parent : parents(type)) checkOrder(parent, checked, active);
+    private boolean cyclic(IClass type, Set<IClass> checked, Set<IClass> active) {
+        if (checked.contains(type)) return false;
+        if (!active.add(type)) return true;
+        for (var parent : parents(type)) if (cyclic(parent, checked, active)) return true;
         var initializer = initializer(type);
         if (initializer != null) {
             for (var node : make(DFS.iterateDiscoverTime(graph, initializer))) {
                 var owner = node.getMethod().getDeclaringClass();
-                if (owner != type) checkOrder(owner, checked, active);
+                if (owner != type && cyclic(owner, checked, active)) return true;
                 for (var op : node.getIR().getInstructions()) {
                     if (op instanceof SSAFieldAccessInstruction access) {
                         var declaring = field(access).getDeclaringClass();
-                        if (declaring != type) checkOrder(declaring, checked, active);
+                        if (declaring != type && cyclic(declaring, checked, active)) return true;
                     }
                 }
             }
         }
         active.remove(type);
         checked.add(type);
+        return false;
     }
 
     /// {@return the unique application target of a static invocation}

@@ -4,6 +4,9 @@
 
 Accepted on 2027-01-01. Extends [WALA emission](0893-emit-llvm-directly-from-wala-ssa.md)
 and [the native ABI](0894-link-native-services-through-a-small-c-abi.md).
+The invocation lifetime remains in force for independent kernels.
+[Worker-owned state](0897-managed-classes-live-on-the-worker.md)
+supersedes it for managed programs and extends root tracking to handlers.
 
 ## Context
 

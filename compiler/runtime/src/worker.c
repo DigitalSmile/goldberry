@@ -1,5 +1,6 @@
 #include "heap.h"
 
+#include <assert.h>
 #include <stdatomic.h>
 #include <rpmalloc.h>
 #include <uv.h>
@@ -15,8 +16,12 @@ typedef struct {
 static void worker(void *data) {
     launch *job = data;
     rpmalloc_thread_initialize();
+    // This leaf lives outside the allocation list. It never needs marking or sweeping.
+    job->heap.emergency = (gb_object){.marked = true, .emergency_status = GB_ALLOCATION_FAILED};
     job->status = job->entry(&job->heap, job->argument);
+    job->heap.state = NULL;
     gb_rt_v1_collect(&job->heap, NULL);
+    assert(!job->heap.objects && !job->heap.used);
     rpmalloc_thread_finalize();
     uv_sem_post(&job->finished);
 }

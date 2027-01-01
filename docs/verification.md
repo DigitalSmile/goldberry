@@ -222,9 +222,65 @@ and worker failure cases also passed again on all six targets.
 
 HotSpot matched the successful results and threw on the null access.
 With a larger heap it also returned 50 for the last case. The Linux
-x64 C test passed under the undefined behavior sanitizer. The
-[remaining R2 checks](compiler-runtime-plan.md#r2-root-lifetime-exceptions-and-class-state)
-require exception handlers and class state shared between invocations.
+x64 C test passed under the undefined behavior sanitizer.
+
+#### Worker state and exception handling
+
+2027-01-01, working tree following `3caa76c8c`. Linux x64 with the
+[QR toolchain and archive paths](#qr-and-managed-arrays).
+[ADR-0897](snapshot/adr/0897-managed-classes-live-on-the-worker.md)
+
+```bash
+opts=(--offline --max-workers=2 -Pgoldberry.skipNative=true)
+env -u LLVM_LIBRARY ./gradlew "${opts[@]}" :compiler:test --rerun
+./gradlew "${opts[@]}" --continue :compiler:test --rerun :compiler:build :compiler:javadoc \
+    :build-logic:test --rerun :checkMarkdown :checkLicenses
+bash compiler/runtime/test/link.sh \
+    -DRPMALLOC_URL="$archives/rpmalloc-tag.tar.gz" \
+    -DLIBUV_URL="$archives/libuv-tag.tar.gz"
+```
+
+All 36 compiler tests, 502 build-logic tests, Javadoc, Markdown and
+licence checks passed. Without LLVM, 26 tests passed and the ten
+emission tests skipped as intended.
+
+The [HotSpot reference](../compiler/src/test/java/dev/goldberry/compiler/runtime/WorkerStateTest.java)
+and [native harness](../compiler/runtime/test/state_test.c) matched on repeated
+calls, partial initialization, catch selection, local values before and
+after an assignment, rethrow identity and cleanup. Initializer failure
+returned 7 on first use and 8 on the next. Uncaught failures left the
+sentinel untouched. A forced zero remaining budget distinguished an
+explicit allocation from the worker's reserved allocation error.
+
+Cross-compiled the [worker fixture](../compiler/src/test/java/dev/goldberry/compiler/runtime/WorkerState.java)
+and built `state_test` with the [same target settings](#native-runtime-kernel).
+Ran the C tests and generated executables on physical hardware, locally
+and via SSH. Each run started two workers with independent 16 KiB heaps.
+The live byte count includes object headers, reference slots and payloads.
+
+| Hardware | Target ABI | Retained per worker after each of 100 rethrows | QR, array lifetime and state checks |
+|---|---|---:|---|
+| Linux x64 | GNU and musl | 196 bytes | Passed |
+| Linux ARM64 | GNU and musl | 196 bytes | Passed |
+| macOS ARM64 | Apple | 196 bytes | Passed |
+| Windows x64 | MinGW | 196 bytes | Passed |
+
+On Linux x64 a separate test link wrapped `gb_rt_v1_alloc`,
+`gb_rt_v1_state` and `gb_rt_v1_exception` with GNU ld `--wrap`.
+Each wrapper called `gb_rt_v1_collect(heap, roots)` immediately before
+the real service. The state, KeepAlive, replacement, swap and static
+table tests passed. The debug C tests checked zero retained bytes at
+shutdown, including a cycle rooted in class state. The C runtime and
+state harness passed `zig cc -std=c17 -O1 -fsanitize=undefined
+-fsanitize-trap=undefined` with the optimized generated object.
+In `objdump -dr` the optimized KeepAlive object publishes the caller's
+one live reference with a slot pointer load, an object store and a
+count store before the helper. This is an instruction count only.
+
+The compiler rejects a protected static field access when WALA supplies
+no matching handler edge. The [negative test](../compiler/src/test/java/dev/goldberry/compiler/wala/ExceptionHandlersTest.java)
+pins the bytecode diagnostic. General throwable data, handler edges for
+those accesses and cross-worker class sharing remain [open](TODO.md#wala-compiler).
 
 #### Semantic inventory
 
