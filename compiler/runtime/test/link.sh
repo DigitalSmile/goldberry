@@ -63,8 +63,9 @@ check_run 3 "" -1 1
 compile dev.goldberry.compiler.runtime.KeepAlive.run "$classes" managed
 object="$work/managed/kernel.o"
 nm -u "$object" > "$work/imports"
-grep -E '_?gb_rt_v1_alloc_array$' "$work/imports"
-grep -E '_?gb_rt_v1_data$' "$work/imports"
+grep -E '_?gb_rt_require_abi_1$' "$work/imports"
+grep -E '_?gb_rt_alloc_array$' "$work/imports"
+grep -E '_?gb_rt_data$' "$work/imports"
 if [[ $target == *-linux-* ]]; then
     cc -shared -nostdlib -Wl,-z,defs "$work/scalar/kernel.o" -o "$work/scalar.so"
     cc -shared -nostdlib -Wl,-z,defs "$work/qr/kernel.o" -o "$work/qr.so"
@@ -72,7 +73,7 @@ if [[ $target == *-linux-* ]]; then
         echo "Managed object linked without its runtime" >&2
         exit 1
     fi
-    grep 'gb_rt_v1_alloc_array' "$work/link.log"
+    grep 'gb_rt_alloc_array' "$work/link.log"
 fi
 build managed "$@"
 cmake --build "$work/build" --target keep_alive_test
@@ -82,6 +83,16 @@ check_run 0 7 2 7
 check_run 3 "" 0 7
 check_run 4 "" -1 7
 check_run 5 "" 2147483647 7
+
+if [[ $target == *-linux-* ]]; then
+    # Change only the required ABI. The same provider still supplies every service.
+    objcopy --redefine-sym gb_rt_require_abi_1=gb_rt_require_abi_2 "$object" "$work/build/kernel.o"
+    if cmake --build "$work/build" --target gb_run > "$work/abi.log" 2>&1; then
+        echo "A managed object requiring ABI 2 linked against ABI 1" >&2
+        exit 1
+    fi
+    grep -F 'gb_rt_require_abi_2' "$work/abi.log"
+fi
 
 # Allocate 32 MiB under the CLI's 16 MiB budget. Only the first array must survive the loop.
 compile dev.goldberry.compiler.runtime.KeepAlive.loop "$classes" loop

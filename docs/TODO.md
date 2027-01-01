@@ -21,9 +21,12 @@ Track completed and open milestones in the [delivery checklist](compiler-plan.md
   kinds and multiple dimensions. Cover non-array cloning and identity hashes.
   Track dynamically supplied classes under
   [L12](compiler-changes.md#l-loading-linking-and-initialization).
-- Lower [known foreign signatures](compiler-runtime-plan.md#native-calls)
-  to LLVM calls and qualify callbacks, aggregates and platform calling
-  conventions. [Linux x64 comparison](verification.md#native-call-options)
+- [Lower Java FFM downcalls](compiler-runtime-plan.md#automatic-ffm-downcalls)
+  to linked symbols or cached typed pointers. Reproduce the
+  [Goldberry and libpng probe](verification.md#direct-ffm-probe) from Java bytecode.
+- Qualify [adapters and callbacks](compiler-runtime-plan.md#native-calls),
+  aggregates and platform calling conventions.
+  [Linux x64 comparison](verification.md#native-call-options)
 
 ## Downstream gaps
 
@@ -126,6 +129,9 @@ integration is on hold.
 
 ## Answered
 
+- **Runtime ABI versioning.** [ADR-0894](snapshot/adr/0894-link-native-services-through-a-small-c-abi.md)
+  keeps one versioned guard and a host query for stable service names.
+  [Link and hardware checks](verification.md#runtime-abi-guard)
 - **Array copy and clone.** [ADR-0899](snapshot/adr/0899-arrays-retain-their-component-type.md)
   covers primitive overlap, checked reference copies and shallow clones.
   [Hardware checks](verification.md#array-copy-and-clone)

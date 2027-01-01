@@ -37,6 +37,26 @@ For offline builds pass `-DRPMALLOC_URL=/absolute/path/rpmalloc.tar.gz`
 and `-DLIBUV_URL=/absolute/path/libuv.tar.gz` using the same archives as
 [the build](CMakeLists.txt). The hashes still apply.
 
+## Runtime ABI
+
+The runtime exports `gb_rt_*` services. Before starting an application,
+compare `gb_rt_abi_version()` with `GB_RT_ABI_VERSION` from
+[gb_runtime.h](include/gb_runtime.h). The CLI checks this before starting
+a worker. Embedded hosts should do the same.
+
+Generated objects that import these services call `gb_rt_require_abi_1`
+at entry. A runtime without that symbol fails a strict link. With a
+missing or incompatible heap the entry returns a negative status and
+leaves both the caller's result and the previous failure untouched.
+Successful entry clears the previous failure before any allocation.
+The separate `gb_managed_v1` entry convention stays the same. A
+self-contained kernel still has no runtime imports.
+
+**Migration.** Replace the `gb_rt_v1_` prefix in C callers with `gb_rt_`.
+Rebuild the C runtime and hosts, regenerate managed objects and relink.
+No compatibility aliases are provided for the old service names.
+[Compatibility checks](../../docs/verification.md#runtime-abi-guard)
+
 ## Managed arrays
 
 This example uses
@@ -63,7 +83,8 @@ both the caller's array and a native parent root survive, then reclaims all
 three objects. A separate call exhausts the heap inside the helper.
 
 Run `bash compiler/runtime/test/link.sh` with a populated Gradle cache,
-`JAVA_HOME` and `LLVM_LIBRARY` set, and `nm` and `cc` on `PATH`. The script
+`JAVA_HOME` and `LLVM_LIBRARY` set, and `nm` and `cc` on `PATH`. Linux
+also uses `objcopy` to test an incompatible ABI. The script
 accepts the same archive options. It compiles both fixtures and the QR
 encoder's original `GaloisField.multiply` through WALA. A
 [standalone C test](test/qr_test.c) compares all 65,536 byte pairs with
@@ -79,20 +100,20 @@ and keep a static table reachable across collection.
 ### Copy and clone services
 
 Rebuild the runtime when linking newly compiled managed arrays. The
-[array services](include/gb_runtime.h) use `gb_rt_v1_alloc_array` to
-record a length and component code. The existing `gb_rt_v1_alloc` remains
+[array services](include/gb_runtime.h) use `gb_rt_alloc_array` to
+record a length and component code. The existing `gb_rt_alloc` remains
 available for raw payloads. Reference arrays have a traced slot for
 each element. The first scalar word holds the immutable length.
 Only managed object headers and null may enter reference slots.
 
-`gb_rt_v1_arraycopy` and `gb_rt_v1_array_store` cannot collect.
+`gb_rt_arraycopy` and `gb_rt_array_store` cannot collect.
 The compiled module supplies a synchronous `gb_accepts` predicate for
 throwable subtypes. A failed store returns `GB_APPLICATION_EXCEPTION`
 and the generated code raises `ArrayStoreException`. The
 [worker test](test/array_copies_test.c) checks the copied prefix and
 the untouched result slot on an uncaught failure.
 
-`gb_rt_v1_array_clone` roots the source during allocation. It copies the
+`gb_rt_array_clone` roots the source during allocation. It copies the
 slots and scalar payload into a fresh object. It returns null on exhaustion
 or a non-array argument. Generated code checks the receiver for null
 before calling this service.
@@ -101,16 +122,16 @@ before calling this service.
 
 Link the CMake target `gb_runtime` to include its static dependencies.
 Use [gb_runtime.h](include/gb_runtime.h) from a trusted native caller.
-`gb_rt_v1_run(entry, argument, heap_bytes)` runs one worker in a fresh
+`gb_rt_run(entry, argument, heap_bytes)` runs one worker in a fresh
 application. To reuse class state across workers, call
-`gb_rt_v1_application(session, argument, heap_bytes)`. The host callback
+`gb_rt_application(session, argument, heap_bytes)`. The host callback
 `session` runs on the calling thread.
 
 ```c
 static int32_t session(gb_application *app, void *argument) {
-    int32_t status = gb_rt_v1_call(app, initialize, argument);
+    int32_t status = gb_rt_call(app, initialize, argument);
     if (status != 0) return status;
-    return gb_rt_v1_call(app, exercise, argument);
+    return gb_rt_call(app, exercise, argument);
 }
 ```
 
@@ -165,7 +186,7 @@ cmake --build "$work/out" --target state_test --parallel 2
 ```
 
 Each application hosts one compiled program. Its first successful
-`gb_rt_v1_state(heap, roots, references, bytes)` call reserves a zeroed
+`gb_rt_state(heap, roots, references, bytes)` call reserves a zeroed
 object against the heap budget. Subsequent calls return the same object
 across workers. A different slot count or payload size
 returns null and leaves the original state intact. Store managed static
@@ -174,22 +195,22 @@ caller frame has returned. At shutdown the application releases this root and
 collects all remaining objects, including cycles. A new launch starts
 with no class state.
 
-`gb_rt_v1_exception(heap, roots, status)` accepts statuses 2 through 8.
+`gb_rt_exception(heap, roots, status)` accepts statuses 2 through 8.
 It creates a fresh throwable for each call while storage is available.
 Invalid statuses return null. If allocation fails, the worker supplies
 a reserved `OutOfMemoryError` outside the heap budget. Read the actual
-`int32_t` status through `gb_rt_v1_data` before selecting a handler and
+`int32_t` status through `gb_rt_data` before selecting a handler and
 treat the payload as read-only. Both services can collect. Publish all
 live references, including a pending throwable, before calling either.
 
 ### Throwable objects and stack traces
 
 [gb_throwable.h](include/gb_throwable.h) exposes the throwable services.
-`gb_rt_v1_throwable` constructs a fresh object and returns null on allocation
-failure. `gb_rt_v1_failure` creates an implicit failure and falls back to
+`gb_rt_throwable` constructs a fresh object and returns null on allocation
+failure. `gb_rt_failure` creates an implicit failure and falls back to
 the reserved `OutOfMemoryError` if the heap cannot hold the snapshot.
-Read the dispatch identifier from the first `int32_t` of `gb_rt_v1_data`.
-Use `gb_rt_v1_fields` for additional scalar fields. The first application
+Read the dispatch identifier from the first `int32_t` of `gb_rt_data`.
+Use `gb_rt_fields` for additional scalar fields. The first application
 reference slot is `GB_THROWABLE_REFS`. The collector follows the cause,
 suppressed exceptions and application references, including cycles.
 
@@ -198,13 +219,13 @@ callers. Rethrowing preserves this snapshot. Supply class, method, file
 and message strings as immutable UTF-8 literals that remain valid for the
 application lifetime. The embedded NUL encoding is `C0 80`. A null file
 or negative line records missing source information.
-`gb_rt_v1_stack_array` and `gb_rt_v1_suppressed_array` each return a fresh
+`gb_rt_stack_array` and `gb_rt_suppressed_array` each return a fresh
 array with an `int32_t` length in the scalar payload and one traced slot
 per element. The stack elements hold copies of individual `gb_trace`
 records. Both array operations and suppression list growth can collect.
 Publish other live references in the caller's root frame before calling.
 
-`gb_rt_v1_from_cause` sets the cause and derives the detail message for
+`gb_rt_from_cause` sets the cause and derives the detail message for
 `Throwable(Throwable)`. A null cause yields a null message. Otherwise the
 message is the cause's class name, followed by `: ` and the cause's message
 when present. Generated code can keep the text after both throwables die.
@@ -213,9 +234,10 @@ one copy of each distinct composed message against its heap budget through
 shutdown. Equal composed messages share an address. Use content comparison
 for these strings.
 
-Inspect `gb_rt_v1_last(heap)` on the active worker after an uncaught
-failure. The generated entry uses `gb_rt_v1_pending` to record the object
-and clears this root on the next entry. The CLI prints the available
+Inspect `gb_rt_last(heap)` on the active worker after an uncaught
+failure. The generated entry uses `gb_rt_pending` to record the object.
+The [ABI guard](#runtime-abi) clears this root on the next valid entry.
+The CLI prints the available
 stack, suppressed exceptions and cause chain to stderr before the failure
 status. The [native tests](test/throwable_test.c) exercise these references
 under collection pressure and on an exhausted heap.
@@ -246,7 +268,7 @@ Only success writes to it.
 | 9 | `IllegalArgumentException` |
 | 10 | `IllegalStateException` |
 | 11 | `ClassCastException` |
-| 12 | Other uncaught throwable. Inspect its class with `gb_rt_v1_class_name`. |
+| 12 | Other uncaught throwable. Inspect its class with `gb_rt_class_name`. |
 
 The object uses private type numbers for dispatch and returns 12 for
 those failures at the public boundary. A self-contained object calls

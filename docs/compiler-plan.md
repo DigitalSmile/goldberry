@@ -42,6 +42,10 @@ acceptance checks](compiler-changes.md).
 - [ ] **Next** · Provide class mirrors for runtime type queries (Y01).
 - [ ] Implement narrow primitive storage and call boundaries (N08).
 - [ ] Add Java floating-point arithmetic, comparisons and conversions (N09–N15).
+- [ ] [Lower Java FFM downcalls automatically](compiler-runtime-plan.md#automatic-ffm-downcalls)
+  from reachable bindings to linked symbols in Goldberry and other libraries
+  or to typed, cached function pointers (M10–M11, P05–P06).
+  Start with the [direct FFM probe](verification.md#direct-ffm-probe).
 - [ ] Generalize layouts, constructors, casts and virtual and interface calls
   beyond throwable classes (A01–A07, D03–D05).
 - [ ] Support general reference arrays, checked stores and multidimensional allocation (A08–A12).
@@ -56,6 +60,8 @@ acceptance checks](compiler-changes.md).
 
 - [x] R0 · [Run a kernel on a C17 worker](verification.md#native-runtime-kernel)
   with a bounded heap and precise collection.
+- [x] R0 · [Check the runtime ABI](verification.md#runtime-abi-guard) at
+  link time and startup while keeping standalone kernels independent (M01).
 - [x] R1 · Allocate dynamic `int[]` values from LLVM and keep a caller's array
   alive [through collection in a helper](verification.md#qr-and-managed-arrays).
 - [x] R2 · [Retire dead roots](verification.md#managed-reference-lifetimes)
@@ -70,7 +76,7 @@ acceptance checks](compiler-changes.md).
 - [ ] R3 · [Allow concurrent workers](compiler-runtime-plan.md#r3-java-threads-and-a-shared-heap)
   with coordinated collection, monitors, interrupts and Java memory ordering (H04, M04–M09, T01–T06, T08).
 - [x] R4 · [Probe typed calls and callbacks on Linux x64](verification.md#native-call-options).
-- [ ] R4 · Generate [foreign calls](compiler-runtime-plan.md#native-calls) and callbacks.
+- [ ] R4 · Generate [typed adapters and callbacks](compiler-runtime-plan.md#native-calls).
   Verify aggregates, lifetimes and calling conventions on each target (M10–M11, P05–P06).
 - [ ] R4 · Run timers and cancellable file reads, then [drain I/O and shut down](compiler-runtime-plan.md#r4-io-ffm-and-shutdown)
   without leaking handles or workers.
@@ -175,7 +181,7 @@ directly through the existing LLVM binding.
 |---|---|---|
 | Integer operands and conversion types | Preserve wrapping, shift distance, narrowing and division failure. | Emit LLVM arithmetic and a status edge. No heap import. |
 | A resolved static access | Identify the declaring type, first active use and storage lifetime. | Call the initializer on the required edge. Use isolated storage when proven safe, otherwise require managed class state. |
-| Allocation, array length, loads and stores | Establish element type, checked size, lifetime, null and bounds behavior. | Use bounded local storage when proven safe. Otherwise call `gb_rt_v1_alloc_array` with live roots and the component code. [Copies and clones](../compiler/runtime/README.md#copy-and-clone-services) preserve the actual array kind. |
+| Allocation, array length, loads and stores | Establish element type, checked size, lifetime, null and bounds behavior. | Use bounded local storage when proven safe. Otherwise call `gb_rt_alloc_array` with live roots and the component code. [Copies and clones](../compiler/runtime/README.md#copy-and-clone-services) preserve the actual array kind. |
 | A call site and its possible targets | Establish dispatch, access, failure and whether the call may collect or block. | Use a direct helper when unambiguous. Preserve a dynamic receiver check otherwise. Publish live references before an allocating call. Reject unknown targets. |
 | A throw or exceptional edge | Resolve catch order and the values visible at the throwing instruction. | Keep the pending throwable rooted. Branch to the matching handler or propagate failure without writing a result. |
 | A native or foreign operation | Establish the exact signature, ownership and effects in the target ABI. | Use a tested service binding. Reject missing symbols or an incompatible ABI before execution. |

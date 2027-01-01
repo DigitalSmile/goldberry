@@ -26,6 +26,9 @@ decisions.
   kernels with static initialization and bounded `int[]` tables. The
   [managed entry](../compiler/runtime/README.md#managed-arrays) allocates
   arrays on an application heap and publishes references to the collector.
+  [One ABI guard](verification.md#runtime-abi-guard) now protects runtime
+  imports on all six targets. [Automatic FFM downcalls](compiler-runtime-plan.md#automatic-ffm-downcalls)
+  are planned separately from the [direct call probe](verification.md#direct-ffm-probe).
   [QR multiplication and forced collection](verification.md#qr-and-managed-arrays)
   passed on Linux x64 and ARM64 with GNU and musl, macOS ARM64 and Windows x64.
   QR and Lottie scaling each matched Java for all 65,536 byte pairs.

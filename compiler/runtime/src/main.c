@@ -30,11 +30,11 @@ static void print_message(const char *message) {
 }
 
 static void print_stack(gb_object *error, size_t depth) {
-    for (int32_t i = 0; i < gb_rt_v1_depth(error); ++i) {
+    for (int32_t i = 0; i < gb_rt_depth(error); ++i) {
         indent(depth + 1);
-        const char *file = gb_rt_v1_file(error, i);
-        int32_t line = gb_rt_v1_line(error, i);
-        fprintf(stderr, "at %s.%s(%s", gb_rt_v1_class_at(error, i), gb_rt_v1_method(error, i),
+        const char *file = gb_rt_file(error, i);
+        int32_t line = gb_rt_line(error, i);
+        fprintf(stderr, "at %s.%s(%s", gb_rt_class_at(error, i), gb_rt_method(error, i),
                 file ? file : "Unknown Source");
         if (file && line >= 0) fprintf(stderr, ":%" PRId32, line);
         fputs(")\n", stderr);
@@ -58,8 +58,8 @@ static void uncaught(gb_object *error) {
             indent(depth);
             fputs(prefix, stderr);
             if (i < count) fputs("[CIRCULAR REFERENCE: ", stderr);
-            fputs(gb_rt_v1_class_name(error), stderr);
-            print_message(gb_rt_v1_message(error));
+            fputs(gb_rt_class_name(error), stderr);
+            print_message(gb_rt_message(error));
             fputs(i < count ? "]\n" : "\n", stderr);
             if (i == count) {
                 print_stack(error, depth);
@@ -78,12 +78,12 @@ static void uncaught(gb_object *error) {
         }
         if (parent == SIZE_MAX) break;
         report *current = &seen[parent];
-        if (current->next < gb_rt_v1_suppressed_count(current->object)) {
-            error = gb_rt_v1_suppressed(current->object, current->next++);
+        if (current->next < gb_rt_suppressed_count(current->object)) {
+            error = gb_rt_suppressed(current->object, current->next++);
             depth = current->depth + 1;
             prefix = "Suppressed: ";
         } else {
-            error = gb_rt_v1_cause(current->object);
+            error = gb_rt_cause(current->object);
             depth = current->depth;
             parent = current->parent;
             prefix = "Caused by: ";
@@ -95,8 +95,10 @@ static void uncaught(gb_object *error) {
 static int32_t run(gb_heap *heap, void *data) {
     arguments *args = data;
     int32_t status = gb_managed_v1(heap, NULL, args->x, args->y, &args->result);
-    gb_object *error = gb_rt_v1_last(heap);
-    if (status != GB_SUCCESS && error) uncaught(error);
+    if (status > GB_SUCCESS) {
+        gb_object *error = gb_rt_last(heap);
+        if (error) uncaught(error);
+    }
     return status;
 }
 
@@ -115,7 +117,12 @@ int main(int argc, char **argv) {
         fputs("Expected two signed 32-bit integers\n", stderr);
         return 1;
     }
-    int32_t status = gb_rt_v1_run(run, &args, HEAP_BYTES);
+    uint32_t abi = gb_rt_abi_version();
+    if (abi != GB_RT_ABI_VERSION) {
+        fprintf(stderr, "Expected runtime ABI %u, found %" PRIu32 "\n", GB_RT_ABI_VERSION, abi);
+        return 1;
+    }
+    int32_t status = gb_rt_run(run, &args, HEAP_BYTES);
     if (status != GB_SUCCESS) {
         fprintf(stderr, "Kernel failed with status %" PRId32 "\n", status);
         return status > 0 ? status : 1;

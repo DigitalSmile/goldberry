@@ -46,23 +46,23 @@ public final class Throwables {
                 || llvm.offset(traceType, 0) != 0 || llvm.offset(traceType, 1) != 8 || llvm.offset(traceType, 2) != 16
                 || llvm.offset(traceType, 3) != 24 || llvm.offset(traceType, 4) != 32)
             throw new IllegalArgumentException("Target layout is incompatible with gb_trace");
-        construct = llvm.function("gb_rt_v1_throwable", ptr, ptr, ptr, llvm.i32, ptr, ptr, llvm.i64, llvm.i64);
-        failure = llvm.function("gb_rt_v1_failure", ptr, ptr, ptr, llvm.i32, ptr, ptr);
-        fields = llvm.function("gb_rt_v1_fields", ptr, ptr);
-        kind = llvm.function("gb_rt_v1_kind", llvm.i32, ptr);
-        pending = llvm.function("gb_rt_v1_pending", llvm.voidType, ptr, ptr);
-        message = llvm.function("gb_rt_v1_message", ptr, ptr);
-        setMessage = llvm.function("gb_rt_v1_set_message", llvm.voidType, ptr, ptr);
-        cause = llvm.function("gb_rt_v1_cause", ptr, ptr);
-        setCause = llvm.function("gb_rt_v1_set_cause", llvm.voidType, ptr, ptr);
-        initCause = llvm.function("gb_rt_v1_init_cause", llvm.i32, ptr, ptr);
-        init = llvm.function("gb_rt_v1_init_throwable", llvm.voidType, ptr, ptr, ptr, llvm.i32, llvm.i32);
-        fromCause = llvm.function("gb_rt_v1_from_cause", llvm.i32, ptr, ptr, ptr, ptr);
-        suppress = llvm.function("gb_rt_v1_suppress", llvm.i32, ptr, ptr, ptr, ptr);
-        stackArray = llvm.function("gb_rt_v1_stack_array", ptr, ptr, ptr, ptr);
-        suppressedArray = llvm.function("gb_rt_v1_suppressed_array", ptr, ptr, ptr, ptr);
-        length = llvm.function("gb_rt_v1_text_length", llvm.i32, ptr);
-        equals = llvm.function("gb_rt_v1_text_equals", llvm.i32, ptr, ptr);
+        construct = llvm.function("gb_rt_throwable", ptr, ptr, ptr, llvm.i32, ptr, ptr, llvm.i64, llvm.i64);
+        failure = llvm.function("gb_rt_failure", ptr, ptr, ptr, llvm.i32, ptr, ptr);
+        fields = llvm.function("gb_rt_fields", ptr, ptr);
+        kind = llvm.function("gb_rt_kind", llvm.i32, ptr);
+        pending = llvm.function("gb_rt_pending", llvm.voidType, ptr, ptr);
+        message = llvm.function("gb_rt_message", ptr, ptr);
+        setMessage = llvm.function("gb_rt_set_message", llvm.voidType, ptr, ptr);
+        cause = llvm.function("gb_rt_cause", ptr, ptr);
+        setCause = llvm.function("gb_rt_set_cause", llvm.voidType, ptr, ptr);
+        initCause = llvm.function("gb_rt_init_cause", llvm.i32, ptr, ptr);
+        init = llvm.function("gb_rt_init_throwable", llvm.voidType, ptr, ptr, ptr, llvm.i32, llvm.i32);
+        fromCause = llvm.function("gb_rt_from_cause", llvm.i32, ptr, ptr, ptr, ptr);
+        suppress = llvm.function("gb_rt_suppress", llvm.i32, ptr, ptr, ptr, ptr);
+        stackArray = llvm.function("gb_rt_stack_array", ptr, ptr, ptr, ptr);
+        suppressedArray = llvm.function("gb_rt_suppressed_array", ptr, ptr, ptr, ptr);
+        length = llvm.function("gb_rt_text_length", llvm.i32, ptr);
+        equals = llvm.function("gb_rt_text_equals", llvm.i32, ptr, ptr);
     }
 
     private MemorySegment className(IClass type) {
@@ -114,7 +114,8 @@ public final class Throwables {
         var report = llvm.block(function, "report");
         llvm.branch(llvm.compare("eq", worker, llvm.zero(llvm.ptr)), done, check);
         llvm.position(check);
-        llvm.branch(llvm.compare("eq", llvm.load(llvm.i64, worker), llvm.constant(llvm.i64, 1)), report, done);
+        var abi = llvm.load(llvm.i64, worker);
+        llvm.branch(llvm.compare("eq", abi, llvm.constant(llvm.i64, ManagedHeap.ABI_VERSION)), report, done);
         llvm.position(report);
         var address = llvm.address(llvm.i64, worker, llvm.constant(llvm.i32, 1));
         var name = code == 0 ? llvm.zero(llvm.ptr) : className(types.type(code));

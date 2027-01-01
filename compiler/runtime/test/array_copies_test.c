@@ -4,10 +4,10 @@
 #include <string.h>
 
 static int matches(gb_heap *heap, int32_t op, int32_t x, int32_t expected) {
-    gb_rt_v1_collect(heap, NULL);
+    gb_rt_collect(heap, NULL);
     int32_t result = 123456;
     return gb_managed_v1(heap, NULL, op, x, &result) == GB_SUCCESS
-            && result == expected && !gb_rt_v1_last(heap);
+            && result == expected && !gb_rt_last(heap);
 }
 
 static int32_t copies(gb_heap *heap, void *argument) {
@@ -37,12 +37,12 @@ static int32_t copies(gb_heap *heap, void *argument) {
     CHECK(matches(heap, 13, 1, 2));
     int32_t result = 123456;
     CHECK(gb_managed_v1(heap, NULL, 12, 1, &result) == GB_APPLICATION_EXCEPTION);
-    const char *name = gb_rt_v1_class_name(gb_rt_v1_last(heap));
+    const char *name = gb_rt_class_name(gb_rt_last(heap));
     CHECK(result == 123456 && name && !strcmp(name, "java.lang.ArrayStoreException"));
     return 0;
 }
 
 int main(void) {
-    CHECK(gb_rt_v1_run(copies, NULL, 16 * 1024) == 0);
+    CHECK(gb_rt_run(copies, NULL, 16 * 1024) == 0);
     return 0;
 }

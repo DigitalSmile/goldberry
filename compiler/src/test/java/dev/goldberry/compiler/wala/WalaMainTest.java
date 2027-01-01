@@ -226,8 +226,10 @@ class WalaMainTest {
         assertFalse(Files.exists(work.resolve("out")));
         compile("dev.goldberry.compiler.runtime.ArrayCopies.run");
         var symbols = Files.readString(work.resolve("out/kernel.o"), StandardCharsets.ISO_8859_1);
+        assertTrue(symbols.contains("gb_rt_require_abi_1"));
+        assertFalse(symbols.contains("gb_rt_v1_"));
         for (var operation : List.of("arraycopy", "array_clone", "array_store", "array_type"))
-            assertTrue(symbols.contains("gb_rt_v1_" + operation), operation);
+            assertTrue(symbols.contains("gb_rt_" + operation), operation);
     }
 
     @Test
@@ -314,7 +316,7 @@ class WalaMainTest {
             var out = work.resolve(entry);
             WalaMain.main(new String[]{"x86_64-linux-gnu", entry + "(II)I", classes().toString(), out.toString()});
             var object = Files.readAllBytes(out.resolve("kernel.o"));
-            assertTrue(new String(object, StandardCharsets.ISO_8859_1).contains("gb_rt_v1_state"));
+            assertTrue(new String(object, StandardCharsets.ISO_8859_1).contains("gb_rt_state"));
         }
     }
 
@@ -327,7 +329,7 @@ class WalaMainTest {
             String[] args = {"x86_64-linux-gnu", entry + "(II)I", classes().toString(), out.toString()};
             WalaMain.main(args);
             var object = Files.readAllBytes(out.resolve("kernel.o"));
-            assertTrue(new String(object, StandardCharsets.ISO_8859_1).contains("gb_rt_v1_alloc_array"));
+            assertTrue(new String(object, StandardCharsets.ISO_8859_1).contains("gb_rt_alloc_array"));
             assertThrows(FileAlreadyExistsException.class, () -> WalaMain.main(args));
         }
         assertEquals(14, KeepAlive.run(1, 7));

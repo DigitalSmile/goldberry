@@ -32,7 +32,7 @@ code can now allocate, publish roots and survive collection in a helper.
 ## Ownership and ABI
 
 The [C header](../compiler/runtime/include/gb_runtime.h) defines the
-implemented `gb_rt_v1_*` symbols. Keep the runtime a separate CMake target.
+implemented `gb_rt_*` symbols. Keep the runtime a separate CMake target.
 Only programs that need heap storage import these symbols.
 
 | Resource | Owner and lifetime | Contract |
@@ -40,7 +40,7 @@ Only programs that need heap storage import these symbols.
 | Process allocator | One application through the last worker join | Build [rpmalloc](https://github.com/mjansson/rpmalloc) with libc overrides disabled. Each worker attaches and detaches its own allocator state. Finalize after the last join. |
 | Managed storage | One application heap | [The collector](../compiler/runtime/src/heap.c) owns every allocation. A reference slot holds a pointer to an object header. Scalar payloads are untraced. Never pass an interior pointer as a root. |
 | Root frames | Native callback or generated method activation | Caller frame, reference slots and slot count. On the current 64-bit targets their offsets are 0, 8 and 16 bytes. The frame occupies 24 bytes. Match these offsets against the LLVM target data layout. |
-| Execution | The host owns its argument until `gb_rt_v1_run` returns | Negative values indicate host failure. A completed worker returns its callback status. Scalar status 0 commits the result, 2 reports integer division or remainder by zero. |
+| Execution | The host owns its argument until `gb_rt_run` returns | Negative values indicate host failure. A completed worker returns its callback status. Scalar status 0 commits the result, 2 reports integer division or remainder by zero. |
 | Native handles | Future I/O loop or owning native stack | Keep foreign handles and managed references in separate tables. Closing a handle must release its managed roots exactly once. |
 
 **Compiler boundary.** Every object exports `gb_managed_v1(heap, parent, x, y, result)`.
@@ -48,8 +48,11 @@ Self-contained kernels also expose `kernel(x, y, result)` for direct calls.
 The C adapter implements `gb_entry` and owns the argument block. The
 generated helpers have internal linkage. C static assertions and LLVM
 target data check pointer widths, field offsets, size and alignment.
-The managed allocation and payload calls require the versioned provider
-at link time. The compiler infers the required storage before emission.
+The compiler infers the required storage before emission. Objects using
+runtime services import one [ABI guard](../compiler/runtime/README.md#runtime-abi),
+`gb_rt_require_abi_1`, alongside ordinary `gb_rt_*` calls. The host
+checks `gb_rt_abi_version()` before starting a worker.
+[Link and startup checks](verification.md#runtime-abi-guard)
 
 ## Native calls
 
@@ -69,11 +72,41 @@ Do not introduce a libffi dependency. A genuinely unknown signature needs
 a separate design decision. The current plan diagnoses it. Do not guess
 the calling convention or cast an incompatible pointer.
 
-Use [ForeignSurface](../native/libgoldberry/src/main/java/dev/goldberry/natives/metadata/ForeignSurface.java)
-and the generated descriptors to check coverage. Include layout,
-calling convention, variadic boundary and options in the binding key.
-Keep segment bounds, lifetime, thread and root checks on all paths.
-[Local call comparison](verification.md#native-call-options)
+### Automatic FFM downcalls
+
+Start at a reachable Java call. Follow WALA values from `invokeExact`
+to the downcall handle, its `FunctionDescriptor`, linker options and
+target address. Reuse the holder index and generated descriptors from
+[ForeignSurface](../native/libgoldberry/src/main/java/dev/goldberry/natives/metadata/ForeignSurface.java)
+to check coverage. Trace the symbol lookup to map each holder and call
+site to its library and symbol. A descriptor alone cannot identify a
+function. Apply the same analysis to other libraries without
+requiring a Goldberry holder or a compiler rule per symbol.
+
+For example, [ShimCalls](../native/libgoldberry/src/main/java/dev/goldberry/natives/calls/ShimCalls.java)
+binds `goldberry_abi_version` and `goldberry_layout_count`. Both lower
+to `i32 ()`, as does libpng's `png_access_version_number`. Emit a direct
+LLVM call when the target is fixed at link time. When the library is
+selected at runtime, resolve each symbol once per library lifetime and
+call the cached address with the same target ABI. Keep the library alive
+through the last call and invalidate its pointers before unloading.
+Leave adapters for selecting among multiple precompiled signatures
+and callback entry points to [R4](#r4-io-ffm-and-shutdown).
+
+Preserve Java initialization order, optional symbol fallbacks and failure
+handling. Check carriers, target layouts, calling convention, variadic
+boundary and linker options. Retain arena lifetime and thread checks,
+segment bounds, alignment, mutability and byte order at memory accesses.
+Publish live roots across calls that can block or collect.
+
+**Pass when** the compiler takes the Java fixtures from the
+[direct FFM probe](verification.md#direct-ffm-probe) through both paths
+without handwritten LLVM. Compare results with JDK 25 FFM and C, inspect
+linked symbols and indirect calls, and verify one lookup per symbol per
+load. Exercise unload and reload. Reject missing required symbols,
+unknown signatures and invalid segment access before entering native code.
+Record each target separately using the [call comparison](verification.md#native-call-options)
+as a baseline.
 
 ## Implementation sequence
 
@@ -95,10 +128,10 @@ for the compiled scalar ABI.
 
 Implemented for [one-dimensional arrays](../compiler/README.md#copying-and-cloning-arrays).
 [ManagedArrays](../compiler/src/main/java/dev/goldberry/compiler/llvm/runtime/ManagedArrays.java)
-binds `gb_rt_v1_alloc_array(heap, roots, length, component)`. The emitter
+binds `gb_rt_alloc_array(heap, roots, length, component)`. The emitter
 rejects negative lengths. The runtime widens to 64 bits for the length
 word and elements, then checks the heap budget.
-The compiler accesses the payload through `gb_rt_v1_data`. The root
+The compiler accesses the payload through `gb_rt_data`. The root
 slots hold object headers. Every method frame starts with a zero count
 and links to its caller. The compiler publishes each live set before
 the next potential collection.

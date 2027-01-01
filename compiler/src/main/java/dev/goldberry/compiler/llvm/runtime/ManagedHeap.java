@@ -10,8 +10,11 @@ import dev.goldberry.compiler.llvm.ir.Llvm;
 ///
 /// @hidden
 public final class ManagedHeap {
+    static final int ABI_VERSION = 1;
+
     private final Llvm llvm;
     private final MemorySegment frameType;
+    private final MemorySegment requireAbi;
     private final MemorySegment state;
     private final MemorySegment slot;
     private final MemorySegment data;
@@ -25,9 +28,19 @@ public final class ManagedHeap {
                 || llvm.size(frameType) != 24 || llvm.alignment(frameType) != 8
                 || llvm.offset(frameType, 0) != 0 || llvm.offset(frameType, 1) != 8 || llvm.offset(frameType, 2) != 16)
             throw new IllegalArgumentException("Target layout is incompatible with gb_frame v1");
-        state = llvm.function("gb_rt_v1_state", llvm.ptr, llvm.ptr, llvm.ptr, llvm.i64, llvm.i64);
-        slot = llvm.function("gb_rt_v1_slot", llvm.ptr, llvm.ptr, llvm.i64);
-        data = llvm.function("gb_rt_v1_data", llvm.ptr, llvm.ptr);
+        requireAbi = llvm.function("gb_rt_require_abi_" + ABI_VERSION, llvm.i32, llvm.ptr);
+        state = llvm.function("gb_rt_state", llvm.ptr, llvm.ptr, llvm.ptr, llvm.i64, llvm.i64);
+        slot = llvm.function("gb_rt_slot", llvm.ptr, llvm.ptr, llvm.i64);
+        data = llvm.function("gb_rt_data", llvm.ptr, llvm.ptr);
+    }
+
+    /// A live call keeps the link guard even when the linker discards unused sections.
+    ///
+    /// @param function managed entry point
+    /// @param heap application heap to validate before accessing state or clearing failures
+    public void enter(MemorySegment function, MemorySegment heap) {
+        var status = llvm.call(requireAbi, heap);
+        llvm.require(function, llvm.compare("eq", status, llvm.zero(llvm.i32)), () -> llvm.ret(status));
     }
 
     /// Reserves space for the largest live set in this activation.

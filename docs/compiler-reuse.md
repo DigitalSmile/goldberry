@@ -169,13 +169,13 @@ decision. The survey counts and the recommendations are distinct.
 | A01 | Adapt | LLVM target data layout and the C header | Define object headers, inherited offsets, traced slots, array layout and per-target alignment. |
 | A02 | Use | LLVM pointer equality and conditional branches | Compare stable references. Emit null guards before invalid memory access. |
 | A03 A04 | Own | WALA field resolution and LLVM loads/stores | Select declaring storage, first use, legal writes, widths, reference handling and ordering. |
-| A05 | Adapt | gb_rt_v1_alloc | Add class initialization, instance metadata, allocation failure and publication to roots. |
+| A05 | Adapt | gb_rt_alloc | Add class initialization, instance metadata, allocation failure and publication to roots. |
 | A06 A07 | Own | Hierarchy facts, constructor calls and runtime type tables | Preserve receiver identity during construction and share assignability across tests, casts and array stores. |
 | A08 | Adapt | Checked LLVM multiply/add and zeroed C allocations | Reject negative dimensions before widening, store length and preserve the distinction between size and allocation errors. |
 | A09 | Own | A08 for each requested dimension | Validate even inner dimensions following zero and root partial arrays. |
 | A10 | Use | Unsigned icmp against a nonnegative length | Check null first, route failures and form element addresses only on success. |
 | A11 | Use | LLVM typed element loads, stores and integer casts | Use the actual component type, boolean masks and proven alignment. |
-| A12 | Adapt | gb_rt_v1_slot | Add covariance, null and bounds behavior and maintain traced references. |
+| A12 | Adapt | gb_rt_slot | Add covariance, null and bounds behavior and maintain traced references. |
 | A13 | Adapt | llvm.memmove for compatible primitive regions | Supply overlap-safe fallback, shallow clone and checked reference copies with visible partial failure. |
 | A14 | Own | WALA DefUse and optional pointer analysis | Prove escape, aliases, identity and lifetime before local placement. Use the managed heap when proof fails. |
 
@@ -223,7 +223,7 @@ decision. The survey counts and the recommendations are distinct.
 |---|---|---|---|
 | H01 | Adapt | Existing non-moving collector and rpmalloc | Add type maps, arrays and headers. Only the runtime allocates managed memory. |
 | H02 | Own | Goldberry object metadata and A13 | Preserve identity hashes independently of equality. Copy fields and slots, never copy lock or collector state. |
-| H03 | Adapt | gb_rt_v1_collect and explicit slot chains | Register static, native, exception and thread roots in addition to generated frames. |
+| H03 | Adapt | gb_rt_collect and explicit slot chains | Register static, native, exception and thread roots in addition to generated frames. |
 | H04 H05 | Own | Existing marker and libuv synchronization | Implement mutator coordination and special reference processing. Testing rooted cycles does not cover either. |
 | H06 | Adapt | JDK Cleaner and ReferenceQueue bodies | Wire reachability fences, phantom processing and exactly-once delivery to the collector. |
 | H08 H09 H10 | Own | JDK Throwable bodies, method locations, native unwind information | Supply low-memory errors, live logical Java frames, stack limits, caller identity and uncaught delivery. |

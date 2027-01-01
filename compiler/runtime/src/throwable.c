@@ -27,11 +27,11 @@ _Static_assert(offsetof(throwable, kind) == 0 && offsetof(throwable, stack) == 3
 
 // The reserved OutOfMemoryError and legacy exceptions carry only a status word.
 static throwable *details(gb_object *object) {
-    return object && object->shape == GB_THROWABLE ? gb_rt_v1_data(object) : NULL;
+    return object && object->shape == GB_THROWABLE ? gb_rt_data(object) : NULL;
 }
 
-gb_object *gb_rt_v1_throwable(gb_heap *heap, const gb_frame *roots, int32_t kind, const char *class_name,
-                              const gb_trace *trace, size_t extra_refs, size_t extra_bytes) {
+gb_object *gb_rt_throwable(gb_heap *heap, const gb_frame *roots, int32_t kind, const char *class_name,
+                           const gb_trace *trace, size_t extra_refs, size_t extra_bytes) {
     if (kind < GB_DIVIDE_BY_ZERO || !class_name || extra_refs > SIZE_MAX - GB_THROWABLE_REFS) return NULL;
     int32_t depth = 0;
     const gb_trace *slow = trace;
@@ -42,7 +42,7 @@ gb_object *gb_rt_v1_throwable(gb_heap *heap, const gb_frame *roots, int32_t kind
     }
     size_t header = sizeof(throwable) + (size_t)depth * sizeof(gb_trace);
     if (extra_bytes > SIZE_MAX - header) return NULL;
-    gb_object *object = gb_rt_v1_alloc(heap, roots, GB_THROWABLE_REFS + extra_refs, header + extra_bytes);
+    gb_object *object = gb_rt_alloc(heap, roots, GB_THROWABLE_REFS + extra_refs, header + extra_bytes);
     if (!object) return NULL;
     object->shape = GB_THROWABLE;
     throwable *error = details(object);
@@ -56,30 +56,30 @@ gb_object *gb_rt_v1_throwable(gb_heap *heap, const gb_frame *roots, int32_t kind
     return object;
 }
 
-gb_object *gb_rt_v1_failure(gb_heap *heap, const gb_frame *roots, int32_t kind, const char *class_name,
-                           const gb_trace *trace) {
-    gb_object *error = gb_rt_v1_throwable(heap, roots, kind, class_name, trace, 0, 0);
-    if (kind == GB_DIVIDE_BY_ZERO) gb_rt_v1_set_message(error, "/ by zero");
+gb_object *gb_rt_failure(gb_heap *heap, const gb_frame *roots, int32_t kind, const char *class_name,
+                         const gb_trace *trace) {
+    gb_object *error = gb_rt_throwable(heap, roots, kind, class_name, trace, 0, 0);
+    if (kind == GB_DIVIDE_BY_ZERO) gb_rt_set_message(error, "/ by zero");
     return error ? error : &heap->emergency;
 }
 
-void *gb_rt_v1_fields(gb_object *object) {
+void *gb_rt_fields(gb_object *object) {
     throwable *error = details(object);
     return error ? error->stack + error->depth : NULL;
 }
 
-int32_t gb_rt_v1_kind(gb_object *object) {
+int32_t gb_rt_kind(gb_object *object) {
     if (!object) return 0;
     if (!object->size) return object->emergency_status;
-    if (object->shape == GB_LEGACY_EXCEPTION) return *(int32_t *)gb_rt_v1_data(object);
+    if (object->shape == GB_LEGACY_EXCEPTION) return *(int32_t *)gb_rt_data(object);
     throwable *error = details(object);
     return error ? error->kind : 0;
 }
 
-const char *gb_rt_v1_class_name(gb_object *object) {
+const char *gb_rt_class_name(gb_object *object) {
     throwable *error = details(object);
     if (error) return error->class_name;
-    switch (gb_rt_v1_kind(object)) {
+    switch (gb_rt_kind(object)) {
         case GB_DIVIDE_BY_ZERO: return "java.lang.ArithmeticException";
         case GB_ARRAY_BOUNDS: return "java.lang.ArrayIndexOutOfBoundsException";
         case GB_NEGATIVE_LENGTH: return "java.lang.NegativeArraySizeException";
@@ -91,29 +91,29 @@ const char *gb_rt_v1_class_name(gb_object *object) {
     }
 }
 
-void gb_rt_v1_set_message(gb_object *object, const char *message) {
+void gb_rt_set_message(gb_object *object, const char *message) {
     throwable *error = details(object);
     if (error) error->message = message;
 }
 
-const char *gb_rt_v1_message(gb_object *object) {
+const char *gb_rt_message(gb_object *object) {
     throwable *error = details(object);
     return error ? error->message : NULL;
 }
 
-void gb_rt_v1_set_cause(gb_object *object, gb_object *cause) {
+void gb_rt_set_cause(gb_object *object, gb_object *cause) {
     throwable *error = details(object);
     if (!error) return;
-    *gb_rt_v1_slot(object, CAUSE) = cause;
+    *gb_rt_slot(object, CAUSE) = cause;
     error->cause_initialized = true;
 }
 
-void gb_rt_v1_init_throwable(gb_object *object, const char *message, gb_object *cause,
-                             int32_t enable_suppression, int32_t writable_trace) {
+void gb_rt_init_throwable(gb_object *object, const char *message, gb_object *cause,
+                          int32_t enable_suppression, int32_t writable_trace) {
     throwable *error = details(object);
     if (!error) return;
-    gb_rt_v1_set_message(object, message);
-    gb_rt_v1_set_cause(object, cause);
+    gb_rt_set_message(object, message);
+    gb_rt_set_cause(object, cause);
     error->suppression_disabled = !enable_suppression;
     error->trace_disabled = !writable_trace;
 }
@@ -121,84 +121,84 @@ void gb_rt_v1_init_throwable(gb_object *object, const char *message, gb_object *
 // shortcut: keep equal composed messages together for the application lifetime, retire this pool with managed strings.
 static const char *compose(gb_heap *heap, const gb_frame *roots, const char *name, const char *message) {
     size_t prefix = strlen(name);
-    for (gb_object *item = heap->messages; item; item = *gb_rt_v1_slot(item, 0)) {
-        const char *text = gb_rt_v1_data(item);
+    for (gb_object *item = heap->messages; item; item = *gb_rt_slot(item, 0)) {
+        const char *text = gb_rt_data(item);
         if (!strncmp(text, name, prefix) && !strncmp(text + prefix, ": ", 2)
                 && !strcmp(text + prefix + 2, message)) return text;
     }
     size_t length = strlen(message);
     if (prefix > PTRDIFF_MAX - 3 || length > PTRDIFF_MAX - 3 - prefix) return NULL;
-    gb_object *item = gb_rt_v1_alloc(heap, roots, 1, prefix + 2 + length + 1);
+    gb_object *item = gb_rt_alloc(heap, roots, 1, prefix + 2 + length + 1);
     if (!item) return NULL;
-    char *text = gb_rt_v1_data(item);
+    char *text = gb_rt_data(item);
     memcpy(text, name, prefix);
     memcpy(text + prefix, ": ", 2);
     memcpy(text + prefix + 2, message, length + 1);
-    *gb_rt_v1_slot(item, 0) = heap->messages;
+    *gb_rt_slot(item, 0) = heap->messages;
     heap->messages = item;
     return text;
 }
 
-int32_t gb_rt_v1_from_cause(gb_heap *heap, const gb_frame *roots, gb_object *object, gb_object *cause) {
+int32_t gb_rt_from_cause(gb_heap *heap, const gb_frame *roots, gb_object *object, gb_object *cause) {
     if (!details(object)) return GB_ALLOCATION_FAILED;
-    const char *text = gb_rt_v1_class_name(cause);
-    const char *message = gb_rt_v1_message(cause);
+    const char *text = gb_rt_class_name(cause);
+    const char *message = gb_rt_message(cause);
     if (message) {
         gb_object *live[] = {object, cause};
         const gb_frame frame = {roots, live, 2};
         text = compose(heap, &frame, text, message);
         if (!text) return GB_ALLOCATION_FAILED;
     }
-    gb_rt_v1_set_message(object, text);
-    gb_rt_v1_set_cause(object, cause);
+    gb_rt_set_message(object, text);
+    gb_rt_set_cause(object, cause);
     return GB_SUCCESS;
 }
 
-int32_t gb_rt_v1_init_cause(gb_object *object, gb_object *cause) {
+int32_t gb_rt_init_cause(gb_object *object, gb_object *cause) {
     if (!object) return GB_NULL_REFERENCE;
     throwable *error = details(object);
     if (!error || error->cause_initialized) return GB_ILLEGAL_STATE;
     if (cause == object) return GB_ILLEGAL_ARGUMENT;
-    gb_rt_v1_set_cause(object, cause);
+    gb_rt_set_cause(object, cause);
     return GB_SUCCESS;
 }
 
-gb_object *gb_rt_v1_cause(gb_object *object) {
-    return details(object) ? *gb_rt_v1_slot(object, CAUSE) : NULL;
+gb_object *gb_rt_cause(gb_object *object) {
+    return details(object) ? *gb_rt_slot(object, CAUSE) : NULL;
 }
 
-int32_t gb_rt_v1_suppress(gb_heap *heap, const gb_frame *roots, gb_object *object, gb_object *other) {
+int32_t gb_rt_suppress(gb_heap *heap, const gb_frame *roots, gb_object *object, gb_object *other) {
     if (!object || !other) return GB_NULL_REFERENCE;
     if (object == other) return GB_ILLEGAL_ARGUMENT;
     throwable *error = details(object);
     if (!error || error->suppression_disabled) return GB_SUCCESS;
     if (error->count == INT32_MAX) return GB_ALLOCATION_FAILED;
-    gb_object **list = gb_rt_v1_slot(object, SUPPRESSED);
+    gb_object **list = gb_rt_slot(object, SUPPRESSED);
     size_t count = (size_t)error->count;
     if (!*list || count == (*list)->references) {
         gb_object *live[] = {object, other};
         const gb_frame frame = {roots, live, 2};
-        gb_object *larger = gb_rt_v1_alloc(heap, &frame, count ? count * 2 : 1, 0);
+        gb_object *larger = gb_rt_alloc(heap, &frame, count ? count * 2 : 1, 0);
         if (!larger) return GB_ALLOCATION_FAILED;
-        if (count) memcpy(gb_rt_v1_slot(larger, 0), gb_rt_v1_slot(*list, 0), count * sizeof(gb_object *));
+        if (count) memcpy(gb_rt_slot(larger, 0), gb_rt_slot(*list, 0), count * sizeof(gb_object *));
         *list = larger;
     }
-    *gb_rt_v1_slot(*list, count) = other;
+    *gb_rt_slot(*list, count) = other;
     ++error->count;
     return GB_SUCCESS;
 }
 
-int32_t gb_rt_v1_suppressed_count(gb_object *object) {
+int32_t gb_rt_suppressed_count(gb_object *object) {
     throwable *error = details(object);
     return error ? error->count : 0;
 }
 
-gb_object *gb_rt_v1_suppressed(gb_object *object, int32_t index) {
-    if (index < 0 || index >= gb_rt_v1_suppressed_count(object)) return NULL;
-    return *gb_rt_v1_slot(*gb_rt_v1_slot(object, SUPPRESSED), (size_t)index);
+gb_object *gb_rt_suppressed(gb_object *object, int32_t index) {
+    if (index < 0 || index >= gb_rt_suppressed_count(object)) return NULL;
+    return *gb_rt_slot(*gb_rt_slot(object, SUPPRESSED), (size_t)index);
 }
 
-int32_t gb_rt_v1_depth(gb_object *object) {
+int32_t gb_rt_depth(gb_object *object) {
     throwable *error = details(object);
     return error && !error->trace_disabled ? error->depth : 0;
 }
@@ -208,61 +208,61 @@ static const gb_trace *at(gb_object *object, int32_t index) {
     return error && index >= 0 && index < error->depth ? &error->stack[index] : NULL;
 }
 
-const char *gb_rt_v1_class_at(gb_object *object, int32_t index) {
+const char *gb_rt_class_at(gb_object *object, int32_t index) {
     const gb_trace *frame = at(object, index);
     return frame ? frame->class_name : NULL;
 }
 
-const char *gb_rt_v1_method(gb_object *object, int32_t index) {
+const char *gb_rt_method(gb_object *object, int32_t index) {
     const gb_trace *frame = at(object, index);
     return frame ? frame->method : NULL;
 }
 
-const char *gb_rt_v1_file(gb_object *object, int32_t index) {
+const char *gb_rt_file(gb_object *object, int32_t index) {
     const gb_trace *frame = at(object, index);
     return frame ? frame->file : NULL;
 }
 
-int32_t gb_rt_v1_line(gb_object *object, int32_t index) {
+int32_t gb_rt_line(gb_object *object, int32_t index) {
     const gb_trace *frame = at(object, index);
     return frame ? frame->line : -1;
 }
 
-gb_object *gb_rt_v1_stack_array(gb_heap *heap, const gb_frame *roots, gb_object *object) {
-    int32_t depth = gb_rt_v1_depth(object);
+gb_object *gb_rt_stack_array(gb_heap *heap, const gb_frame *roots, gb_object *object) {
+    int32_t depth = gb_rt_depth(object);
     gb_object *live[] = {object, NULL};
     const gb_frame frame = {roots, live, 2};
-    live[1] = gb_rt_v1_alloc_array(heap, &frame, depth, GB_ARRAY_STACK_ELEMENT);
+    live[1] = gb_rt_alloc_array(heap, &frame, depth, GB_ARRAY_STACK_ELEMENT);
     if (!live[1]) return NULL;
     for (int32_t i = 0; i < depth; ++i) {
-        gb_object *element = gb_rt_v1_alloc(heap, &frame, 0, sizeof(gb_trace));
+        gb_object *element = gb_rt_alloc(heap, &frame, 0, sizeof(gb_trace));
         if (!element) return NULL;
         element->shape = GB_STACK_ELEMENT;
-        *(gb_trace *)gb_rt_v1_data(element) = *at(object, i);
-        *gb_rt_v1_slot(live[1], (size_t)i) = element;
+        *(gb_trace *)gb_rt_data(element) = *at(object, i);
+        *gb_rt_slot(live[1], (size_t)i) = element;
     }
     return live[1];
 }
 
-gb_object *gb_rt_v1_suppressed_array(gb_heap *heap, const gb_frame *roots, gb_object *object) {
-    int32_t count = gb_rt_v1_suppressed_count(object);
+gb_object *gb_rt_suppressed_array(gb_heap *heap, const gb_frame *roots, gb_object *object) {
+    int32_t count = gb_rt_suppressed_count(object);
     const gb_frame frame = {roots, &object, 1};
-    gb_object *array = gb_rt_v1_alloc_array(heap, &frame, count, GB_ARRAY_THROWABLE);
+    gb_object *array = gb_rt_alloc_array(heap, &frame, count, GB_ARRAY_THROWABLE);
     if (!array) return NULL;
-    if (count) memcpy(gb_rt_v1_slot(array, 0), gb_rt_v1_slot(*gb_rt_v1_slot(object, SUPPRESSED), 0),
+    if (count) memcpy(gb_rt_slot(array, 0), gb_rt_slot(*gb_rt_slot(object, SUPPRESSED), 0),
                       (size_t)count * sizeof(gb_object *));
     return array;
 }
 
-void gb_rt_v1_pending(gb_heap *heap, gb_object *object) {
+void gb_rt_pending(gb_heap *heap, gb_object *object) {
     heap->last = object;
 }
 
-gb_object *gb_rt_v1_last(gb_heap *heap) {
+gb_object *gb_rt_last(gb_heap *heap) {
     return heap->last;
 }
 
-int32_t gb_rt_v1_text_length(const char *text) {
+int32_t gb_rt_text_length(const char *text) {
     if (!text) return -1;
     size_t units = 0;
     for (const unsigned char *p = (const unsigned char *)text; *p; ++p) {
@@ -271,6 +271,6 @@ int32_t gb_rt_v1_text_length(const char *text) {
     return units <= INT32_MAX ? (int32_t)units : -1;
 }
 
-int32_t gb_rt_v1_text_equals(const char *left, const char *right) {
+int32_t gb_rt_text_equals(const char *left, const char *right) {
     return left && right && strcmp(left, right) == 0;
 }

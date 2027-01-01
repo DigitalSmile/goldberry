@@ -11,9 +11,9 @@ static _Thread_local int visits;
 static bool matches(gb_heap *heap, int32_t op, int32_t x, int32_t status, int32_t expected) {
     int32_t result = UNWRITTEN;
     int32_t actual = gb_managed_v1(heap, NULL, op, x, &result);
-    if ((actual != GB_SUCCESS) != (gb_rt_v1_last(heap) != NULL)) return false;
-    gb_rt_v1_pending(heap, NULL);
-    gb_rt_v1_collect(heap, NULL);
+    if ((actual != GB_SUCCESS) != (gb_rt_last(heap) != NULL)) return false;
+    gb_rt_pending(heap, NULL);
+    gb_rt_collect(heap, NULL);
     if (actual == status && result == expected) return true;
     fprintf(stderr, "run(%" PRId32 ", %" PRId32 ") returned status %" PRId32 " and result %" PRId32 "\n",
             op, x, actual, result);
@@ -80,14 +80,14 @@ static int32_t exercise(gb_heap *heap, void *retained) {
 }
 
 static int32_t session(gb_application *application, void *retained) {
-    CHECK(gb_rt_v1_call(application, initialize, NULL) == 0);
-    return gb_rt_v1_call(application, exercise, retained);
+    CHECK(gb_rt_call(application, initialize, NULL) == 0);
+    return gb_rt_call(application, exercise, retained);
 }
 
 int main(void) {
     size_t first = 0, second = 0;
-    CHECK(gb_rt_v1_application(session, &first, 16 * 1024) == 0);
-    CHECK(gb_rt_v1_application(session, &second, 16 * 1024) == 0);
+    CHECK(gb_rt_application(session, &first, 16 * 1024) == 0);
+    CHECK(gb_rt_application(session, &second, 16 * 1024) == 0);
     CHECK(first == second);
     printf("Each application retained %zu bytes after 100 rethrows\n", first);
     return 0;

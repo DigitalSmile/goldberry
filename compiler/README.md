@@ -54,6 +54,8 @@ kernel. Programs that need managed arrays, persistent class state or
 exception handling import the required services and omit the direct entry.
 An uncaught failure returns a [status](runtime/README.md#worker-entry)
 and leaves the caller's result unchanged.
+Recompile objects that imported `gb_rt_v1_*` and link them with the
+[current runtime ABI](runtime/README.md#runtime-abi).
 
 ## Supported inputs
 

@@ -50,7 +50,7 @@ public final class WalaLlvm {
             llvm.ret(llvm.call(body, storage.prepare(), llvm.param(direct, 2), none, none, none, none,
                     llvm.param(direct, 0), llvm.param(direct, 1)));
         } else {
-            llvm.call(exceptions.pending, heap, llvm.zero(llvm.ptr));
+            storage.heap.enter(entry, heap);
             var state = storage.attach(entry, heap, parent);
             var pending = llvm.stackSlot(llvm.ptr);
             llvm.store(llvm.zero(llvm.ptr), pending);

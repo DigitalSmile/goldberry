@@ -20,6 +20,83 @@ notes. Keep reusable procedures here.
 
 ### WALA compiler
 
+#### Runtime ABI guard
+
+2027-01-01, Linux x64, Temurin 25.0.5.1+2, WALA 1.9.0, LLVM 21.1
+and Zig 0.15.2. [ABI and migration](../compiler/runtime/README.md#runtime-abi) ·
+[ADR-0894](snapshot/adr/0894-link-native-services-through-a-small-c-abi.md)
+
+Used the [compiler environment](../compiler/README.md#compile-a-kernel),
+a private Gradle cache and local [pinned archives](../compiler/runtime/README.md#build-and-run).
+
+```bash
+opts=(--offline --max-workers=2 -Pgoldberry.skipNative=true)
+./gradlew "${opts[@]}" --continue :compiler:test --rerun :compiler:build :compiler:javadoc :core:classes
+bash compiler/runtime/test/link.sh \
+    -DRPMALLOC_URL="$archives/rpmalloc-tag.tar.gz" \
+    -DLIBUV_URL="$archives/libuv-tag.tar.gz"
+./gradlew "${opts[@]}" :checkMarkdown :checkLicenses
+git diff --check
+```
+
+All 58 compiler tests passed without skips. The native link suite, build,
+Javadoc, Markdown, licence and whitespace checks passed. QR multiplication
+and [Lottie scaling](#production-kernel-baseline) each matched HotSpot on
+65,536 input pairs. Older entries below retain the service names used
+when those experiments ran.
+
+**Mismatch checks.** On Linux the [link test](../compiler/runtime/test/link.sh)
+changed just the managed object's required guard to `gb_rt_require_abi_2`
+with `objcopy --redefine-sym`. The same provider then failed to link on
+that symbol. A separate host compiled with a temporary header expecting
+ABI 2 exited with status 1, empty stdout and `Expected runtime ABI 2, found 1`
+before starting a worker.
+
+Rebuilt the C17 library and layout checks for all six targets with the
+[cross-build settings](#native-runtime-kernel). For each target, linked
+the CLI and `KeepAlive.run` with the correct archive. Recompiled `heap.c`
+with `-Dgb_rt_require_abi_1=gb_rt_require_abi_2`, replaced that member in
+a copy of the archive with `zig ar r` and repeated the link. Every linker
+reported the missing ABI 1 guard. The [heap test](../compiler/runtime/test/keep_alive_test.c)
+also passed a heap with the wrong version to the generated entry. It
+returned a negative status without allocating, writing the result or
+clearing the previous failure.
+
+| Hardware | Targets | Matched provider | Incompatible provider | Heap, runtime, throwable and array tests |
+|---|---|---|---|---|
+| Local Linux x64 | GNU, musl | Linked | Rejected | Passed |
+| Linux ARM64 over SSH | GNU, musl | Linked | Rejected | Passed |
+| macOS ARM64 over SSH | Apple | Linked | Rejected | Passed |
+| Windows x64 over SSH | MinGW | Linked | Rejected | Passed |
+
+All targets returned 14 for `gb_run 1 7`. The standalone copy had no
+runtime imports and passed the [126 direct cases](#array-copy-and-clone)
+per target. No emulation was used.
+
+#### Direct FFM probe
+
+2027-01-01, Linux x64 GNU, JDK 25 and LLVM 21. A temporary Java harness
+called [ShimCalls](../native/libgoldberry/src/main/java/dev/goldberry/natives/calls/ShimCalls.java)
+and used `Linker.nativeLinker()` with `FunctionDescriptor.of(JAVA_INT)`
+for libpng. It separately declared each external symbol as `i32 ()`
+using [Llvm](../compiler/src/main/java/dev/goldberry/compiler/llvm/ir/Llvm.java)
+and emitted a wrapper returning the direct call result.
+
+Linked a C17 driver with `cc -std=c17 check.c probe.o -L"$lib" -Wl,-rpath,"$lib"
+-lgoldberry -lpng16 -o direct`, using the installed Linux x64 build of
+`libgoldberry`. The executable and Java FFM produced identical output.
+
+| Symbol | FFM and direct result |
+|---|---:|
+| `goldberry_abi_version` | 30 |
+| `goldberry_layout_count` | 968 |
+| `png_access_version_number` | 10657 |
+
+`nm -u probe.o` listed those three symbols. `readelf -d direct` showed
+only libgoldberry, libpng and libc as direct dependencies. This probe
+supplied symbols and signatures by hand. [Automatic FFM downcalls](compiler-runtime-plan.md#automatic-ffm-downcalls)
+from Java bytecode, library lifetime checks and other targets remain open.
+
 #### Array copy and clone
 
 2027-01-01, Linux x64, Temurin 25.0.5.1+2, WALA 1.9.0, LLVM 21.1

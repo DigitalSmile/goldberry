@@ -21,11 +21,11 @@ public final class ManagedArrays {
         this.llvm = llvm;
         var ptr = llvm.ptr;
         var i32 = llvm.i32;
-        allocate = llvm.function("gb_rt_v1_alloc_array", ptr, ptr, ptr, i32, i32);
-        component = llvm.function("gb_rt_v1_array_type", i32, ptr);
-        cloneArray = llvm.function("gb_rt_v1_array_clone", ptr, ptr, ptr, ptr);
-        copy = llvm.function("gb_rt_v1_arraycopy", i32, ptr, i32, ptr, i32, i32, ptr);
-        store = llvm.function("gb_rt_v1_array_store", i32, ptr, i32, ptr, ptr);
+        allocate = llvm.function("gb_rt_alloc_array", ptr, ptr, ptr, i32, i32);
+        component = llvm.function("gb_rt_array_type", i32, ptr);
+        cloneArray = llvm.function("gb_rt_array_clone", ptr, ptr, ptr, ptr);
+        copy = llvm.function("gb_rt_arraycopy", i32, ptr, i32, ptr, i32, i32, ptr);
+        store = llvm.function("gb_rt_array_store", i32, ptr, i32, ptr, ptr);
         var checked = arrays.checkedComponents();
         if (checked.isEmpty()) {
             accepts = llvm.zero(ptr);
