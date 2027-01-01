@@ -2,6 +2,7 @@ package dev.goldberry.compiler.llvm.memory;
 
 import java.lang.foreign.MemorySegment;
 
+import com.ibm.wala.classLoader.IField;
 import com.ibm.wala.ssa.SSAArrayLengthInstruction;
 import com.ibm.wala.ssa.SSAArrayLoadInstruction;
 import com.ibm.wala.ssa.SSAArrayReferenceInstruction;
@@ -18,6 +19,8 @@ import dev.goldberry.compiler.llvm.method.ExceptionFlow;
 import dev.goldberry.compiler.llvm.method.MethodFrame;
 import dev.goldberry.compiler.llvm.module.KernelStorage;
 import dev.goldberry.compiler.llvm.runtime.ManagedHeap;
+import dev.goldberry.compiler.wala.Program;
+import dev.goldberry.compiler.wala.analysis.LiveReferences;
 
 /// Resolves field storage and emits object allocation and checked array operations.
 ///
@@ -51,7 +54,7 @@ public final class MemoryAccess {
         var value = method.values.get(store.getValue());
         if (!store.typeIsPrimitive()) {
             if (method.permanent(store.getValue()))
-                throw new IllegalArgumentException("Cannot store text or class tokens in managed arrays");
+                throw new IllegalArgumentException("Cannot store text or metadata in managed arrays");
             var status = method.module.arrays.store(method.values.get(store.getArrayRef()),
                     method.values.get(store.getIndex()), value);
             failures.check(store, status, 6, 3, 12);
@@ -63,16 +66,19 @@ public final class MemoryAccess {
     }
 
     public MemorySegment load(SSAGetInstruction get) {
-        var address = fieldAddress(get);
-        return llvm.load(method.module.type(get.getDeclaredFieldType()), address);
+        var field = method.module.program.field(get);
+        var primitive = Program.primitiveMirror(get, field);
+        if (primitive != null) return method.module.mirrors.primitive(primitive);
+        return llvm.load(method.module.type(get.getDeclaredFieldType()), fieldAddress(get, field));
     }
 
     public void store(SSAPutInstruction put) {
-        llvm.store(method.values.get(put.getVal()), fieldAddress(put));
+        if (managed != null && LiveReferences.managed(put.getDeclaredFieldType()) && method.permanent(put.getVal()))
+            throw new IllegalArgumentException("Cannot store text or metadata in traced fields");
+        llvm.store(method.values.get(put.getVal()), fieldAddress(put, method.module.program.field(put)));
     }
 
-    private MemorySegment fieldAddress(SSAFieldAccessInstruction access) {
-        var field = method.module.program.field(access);
+    private MemorySegment fieldAddress(SSAFieldAccessInstruction access, IField field) {
         if (!access.isStatic()) {
             var object = method.values.get(access.getRef());
             failures.requireNonNull(access, object);

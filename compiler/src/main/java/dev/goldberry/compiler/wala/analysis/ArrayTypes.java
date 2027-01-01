@@ -65,6 +65,13 @@ public final class ArrayTypes {
         return List.copyOf(components.subList(3, components.size()));
     }
 
+    /// {@return the concrete array types identified by runtime component codes}
+    public List<TypeReference> concrete() {
+        var result = new ArrayList<>(List.of(TypeReference.IntArray, TypeReference.ByteArray));
+        for (var component : components) result.add(component.getArrayTypeForElementType());
+        return result;
+    }
+
     /// {@return component codes assignable to an array cast or type test}
     ///
     /// @param type requested array type

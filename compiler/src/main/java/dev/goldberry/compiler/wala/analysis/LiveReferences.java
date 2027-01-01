@@ -7,6 +7,9 @@ import java.util.ArrayDeque;
 import java.util.Arrays;
 import java.util.BitSet;
 import java.util.Collection;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Set;
 
 import com.ibm.wala.ipa.callgraph.CGNode;
 import com.ibm.wala.ssa.ISSABasicBlock;
@@ -18,18 +21,24 @@ import com.ibm.wala.ssa.SSAGetCaughtExceptionInstruction;
 import com.ibm.wala.ssa.SSAGetInstruction;
 import com.ibm.wala.ssa.SSAInstruction;
 import com.ibm.wala.ssa.SSAInvokeInstruction;
+import com.ibm.wala.ssa.SSALoadMetadataInstruction;
 import com.ibm.wala.ssa.SSANewInstruction;
 import com.ibm.wala.ssa.SSAPhiInstruction;
 import com.ibm.wala.ssa.SSAPutInstruction;
+import com.ibm.wala.types.ClassLoaderReference;
+import com.ibm.wala.types.TypeName;
 import com.ibm.wala.types.TypeReference;
 import com.ibm.wala.util.graph.traverse.DFS;
 
 /// The SSA references to keep alive when a managed operation or its failure can collect.
 public final class LiveReferences {
+    private static final Set<TypeName> PERMANENT = Set.of(TypeReference.JavaLangString.getName(),
+            TypeReference.JavaLangClass.getName(), TypeName.string2TypeName("Ljava/lang/Module"),
+            TypeName.string2TypeName("Ljava/lang/ClassLoader"));
+
     private final BitSet entry;
     private final BitSet[] across;
-    private final BitSet strings = new BitSet();
-    private final BitSet classes = new BitSet();
+    private final Map<TypeName, BitSet> permanent = new HashMap<>();
 
     /// Computes the live references at entry and each potential collection point.
     ///
@@ -105,7 +114,7 @@ public final class LiveReferences {
         var ir = node.getIR();
         var references = new BitSet();
         for (int i = 1; i <= ir.getSymbolTable().getMaxValueNumber(); i++)
-            if (ir.getSymbolTable().isStringConstant(i)) strings.set(i);
+            if (ir.getSymbolTable().isStringConstant(i)) values(TypeReference.JavaLangString, references).set(i);
         for (int i = 0; i < ir.getNumberOfParameters(); i++) {
             var type = ir.getParameterType(i);
             if (type.isReferenceType()) values(type, references).set(ir.getParameter(i));
@@ -114,7 +123,9 @@ public final class LiveReferences {
             switch (op) {
                 case SSANewInstruction _, SSAGetCaughtExceptionInstruction _ -> references.set(op.getDef());
                 case SSAArrayLoadInstruction load when managed(load.getElementType()) -> references.set(load.getDef());
-                case SSACheckCastInstruction cast when managed(cast.getDeclaredResultTypes()[0]) -> references.set(cast.getDef());
+                case SSALoadMetadataInstruction load when load.getType() == TypeReference.JavaLangClass ->
+                        values(load.getType(), references).set(load.getDef());
+                case SSACheckCastInstruction cast -> values(cast.getDeclaredResultTypes()[0], references).set(cast.getDef());
                 case SSAGetInstruction g when g.getDeclaredFieldType().isReferenceType() ->
                         values(g.getDeclaredFieldType(), references).set(g.getDef());
                 case SSAInvokeInstruction call when call.getDeclaredResultType().isReferenceType() ->
@@ -123,16 +134,19 @@ public final class LiveReferences {
             }
         }
         propagate(node, references);
-        propagate(node, strings);
-        propagate(node, classes);
-        if (strings.intersects(references) || classes.intersects(references) || classes.intersects(strings))
-            throw new IllegalArgumentException("Cannot merge text, class and heap references in " + node.getMethod().getSignature());
+        var seen = new BitSet();
+        for (var group : permanent.values()) {
+            propagate(node, group);
+            if (group.intersects(references) || group.intersects(seen))
+                throw new IllegalArgumentException("Cannot merge text, metadata and heap references in "
+                        + node.getMethod().getSignature());
+            seen.or(group);
+        }
         return references;
     }
 
     private BitSet values(TypeReference type, BitSet references) {
-        if (managed(type)) return references;
-        return type.getName().equals(TypeReference.JavaLangClass.getName()) ? classes : strings;
+        return managed(type) ? references : permanent.computeIfAbsent(type.getName(), _ -> new BitSet());
     }
 
     private static void propagate(CGNode node, BitSet references) {
@@ -154,23 +168,31 @@ public final class LiveReferences {
     ///
     /// @param number SSA value number
     public boolean text(int number) {
-        return strings.get(number);
+        return permanentType(number) == TypeReference.JavaLangString;
     }
 
     /// {@return whether this SSA value lives outside the collected heap}
     ///
     /// @param number SSA value number
     public boolean permanent(int number) {
-        return strings.get(number) || classes.get(number);
+        return permanentType(number) != null;
     }
 
-    /// Class tokens, string literals and throwable text stay valid for the application's lifetime.
+    /// {@return the type of text or metadata outside the heap, or null for other values}
+    ///
+    /// @param number SSA value number
+    public TypeReference permanentType(int number) {
+        for (var entry : permanent.entrySet())
+            if (entry.getValue().get(number)) return TypeReference.findOrCreate(ClassLoaderReference.Primordial, entry.getKey());
+        return null;
+    }
+
+    /// Metadata, string literals and throwable text stay valid for the application's lifetime.
     ///
     /// @param type declared SSA type
     /// @return whether a value of this type needs a traced slot
     public static boolean managed(TypeReference type) {
-        return type.isReferenceType() && !type.getName().equals(TypeReference.JavaLangString.getName())
-                && !type.getName().equals(TypeReference.JavaLangClass.getName());
+        return type.isReferenceType() && !PERMANENT.contains(type.getName());
     }
 
     /// {@return the maximum number of root slots needed at any one collection point}

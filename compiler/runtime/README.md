@@ -248,9 +248,11 @@ The CLI adapter calls `gb_managed_v1(heap, parent, x, y, result)` with a
 16 MiB budget and a null parent. A native caller with live references
 must pass its current frame. The generated code stores each `int[]` or
 `byte[]` length in the first 32-bit word of the scalar payload, followed
-by one word per element. Bytes are sign-extended. Primitive class
-identities have permanent addresses in the compiled module and occupy
-scalar storage outside the root chain.
+by one word per element. Bytes are sign-extended.
+[Class mirrors](../README.md#class-mirrors), module and loader references
+have permanent addresses in the compiled module. Keep them in scalar
+storage outside the root chain. The generated code uses the existing
+array component and throwable kind services to resolve runtime classes.
 The result slot must be writable and aligned for `int32_t`.
 Only success writes to it.
 

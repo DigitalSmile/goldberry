@@ -18,6 +18,7 @@ import com.ibm.wala.ssa.SSAGotoInstruction;
 import com.ibm.wala.ssa.SSAInstanceofInstruction;
 import com.ibm.wala.ssa.SSAInvokeDynamicInstruction;
 import com.ibm.wala.ssa.SSAInvokeInstruction;
+import com.ibm.wala.ssa.SSALoadMetadataInstruction;
 import com.ibm.wala.ssa.SSANewInstruction;
 import com.ibm.wala.ssa.SSAPhiInstruction;
 import com.ibm.wala.ssa.SSAPutInstruction;
@@ -25,6 +26,7 @@ import com.ibm.wala.ssa.SSAReturnInstruction;
 import com.ibm.wala.ssa.SSASwitchInstruction;
 import com.ibm.wala.ssa.SSAThrowInstruction;
 import com.ibm.wala.ssa.SSAUnaryOpInstruction;
+import com.ibm.wala.types.TypeReference;
 
 import dev.goldberry.compiler.llvm.calls.Calls;
 import dev.goldberry.compiler.llvm.memory.ClassInitialization;
@@ -90,6 +92,10 @@ final class MethodEmitter {
                             integers.convert(cast.getToType(), values.get(cast.getUse(0))));
                     case SSAInvokeInstruction call when !(call instanceof SSAInvokeDynamicInstruction) ->
                             calls.emit(call);
+                    case SSALoadMetadataInstruction load when load.getType() == TypeReference.JavaLangClass
+                            && load.getToken() instanceof TypeReference type ->
+                            values.bind(load.getDef(), method.module.mirrors.literal(
+                                    method.node.getMethod().getDeclaringClass(), type));
                     case SSAInstanceofInstruction test -> values.bind(test.getDef(),
                             llvm.cast("zext", failures.instance(test.getRef(), test.getCheckedType(), false), llvm.i32));
                     case SSACheckCastInstruction cast -> failures.cast(cast);

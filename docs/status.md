@@ -46,6 +46,10 @@ decisions.
   [Array copies and clones](verification.md#array-copy-and-clone) passed
   on the same hardware, including overlap, partial reference copies
   and collection during cloning.
+  [Class mirrors](verification.md#class-mirrors) preserve identity across
+  literals, runtime queries and successive workers on all six targets.
+  [Narrow primitive storage and calls](compiler-plan.md#compiler-and-libraries)
+  are next.
   [Entry walks](verification.md#semantic-inventory) missed both counter
   actions and the Showcase startup callbacks. [Root liveness](verification.md#managed-reference-lifetimes)
   covers normal and exceptional paths. [Custom exceptions, stack traces

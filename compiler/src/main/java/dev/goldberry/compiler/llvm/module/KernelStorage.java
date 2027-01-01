@@ -104,6 +104,7 @@ public final class KernelStorage {
         var caller = method.getDeclaringClass();
         if (field.isVolatile() || !Program.accessible(owner, caller, field.isPublic(), field.isPrivate()))
             throw new IllegalArgumentException("Unsupported field " + field);
+        if (Program.primitiveMirror(access, field) != null) return;
         if (access instanceof SSAPutInstruction && field.isFinal()
                 && (caller != owner || !(field.isStatic() ? method.isClinit() : method.isInit())))
             throw new IllegalArgumentException("Write to final field outside declaring initializer " + field);
@@ -124,8 +125,7 @@ public final class KernelStorage {
 
     boolean reference(TypeReference type) {
         return arrayTypes.supports(type) || types.isThrowable(type)
-                || type.getName().equals(TypeReference.JavaLangClass.getName())
-                || type.getName().equals(TypeReference.JavaLangString.getName())
+                || type.isReferenceType() && !LiveReferences.managed(type)
                 || type.getName().equals(TypeReference.JavaLangStackTraceElement.getName());
     }
 

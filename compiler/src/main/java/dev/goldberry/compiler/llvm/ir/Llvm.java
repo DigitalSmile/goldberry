@@ -39,7 +39,6 @@ public final class Llvm implements AutoCloseable {
     private final Arena arena = Arena.ofConfined();
     private final Map<String, MethodHandle> handles = new HashMap<>();
     private final Map<String, MemorySegment> literals = new HashMap<>();
-    private final Map<String, MemorySegment> primitiveClasses = new HashMap<>();
     private final SymbolLookup symbols;
     private final MemorySegment machine;
     private final MemorySegment layout;
@@ -140,17 +139,18 @@ public final class Llvm implements AutoCloseable {
         });
     }
 
-    /// {@return a permanent address unique to this primitive class within the module}
+    /// A module-private constant whose address is significant for Java identity.
     ///
-    /// @param name Java primitive name or `void`
-    public MemorySegment primitiveClass(String name) {
-        if (Class.forPrimitiveName(name) == null) throw new IllegalArgumentException("Unknown primitive " + name);
-        return primitiveClasses.computeIfAbsent(name, key -> {
-            var token = ref("LLVMAddGlobal", module, i8, arena.allocateFrom("class." + key));
-            internal(token);
-            invoke("LLVMSetInitializer", null, token, zero(i8));
-            return token;
-        });
+    /// @param name local symbol name
+    /// @param fields constant struct members in layout order
+    /// @return pointer to the immutable struct
+    public MemorySegment metadata(String name, MemorySegment... fields) {
+        var value = ref("LLVMConstStructInContext", context, array(fields), fields.length, 0);
+        var global = ref("LLVMAddGlobal", module, typeOf(value), arena.allocateFrom(name));
+        internal(global);
+        invoke("LLVMSetInitializer", null, global, value);
+        invoke("LLVMSetGlobalConstant", null, global, 1);
+        return global;
     }
 
     public MemorySegment param(MemorySegment function, int index) {

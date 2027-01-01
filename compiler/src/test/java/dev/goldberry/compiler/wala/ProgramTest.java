@@ -64,6 +64,17 @@ class ProgramTest {
         static int recursive(int x, int y) { return Recursive.value; }
     }
 
+    static class Mirrors {
+        static class Wrapper {
+            static final Class<?> TYPE = boolean.class;
+        }
+
+        static int run(int x, int y) {
+            Class<?> other = x == 0 ? char.class : float.class;
+            return Wrapper.TYPE == other ? x : y;
+        }
+    }
+
     interface Shared {
         int VALUE = Bias.twice(2);
         default int shared() { return VALUE; }
@@ -131,6 +142,14 @@ class ProgramTest {
         assertTrue(lookup.getMethod().isNative());
         assertEquals("java.lang.Class.getPrimitiveClass(Ljava/lang/String;)Ljava/lang/Class;",
                 lookup.getMethod().getSignature());
+        assertFalse(HeapAnalysis.requiresHeap(program));
+    }
+
+    @Test
+    void readsPrimitiveMirrorsWithoutBypassingApplicationTypeFields() throws Exception {
+        var program = program(Mirrors.class.getName() + ".run");
+        assertEquals(List.of(Mirrors.class.getName() + ".run(II)I", Mirrors.Wrapper.class.getName() + ".<clinit>()V"),
+                program.nodes().stream().map(node -> node.getMethod().getSignature()).toList());
         assertFalse(HeapAnalysis.requiresHeap(program));
     }
 

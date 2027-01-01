@@ -18,6 +18,7 @@ import com.ibm.wala.classLoader.ShrikeClass;
 import com.ibm.wala.ipa.callgraph.CGNode;
 import com.ibm.wala.ipa.callgraph.CallGraph;
 import com.ibm.wala.ssa.SSAFieldAccessInstruction;
+import com.ibm.wala.ssa.SSAGetInstruction;
 import com.ibm.wala.ssa.SSAInvokeInstruction;
 import com.ibm.wala.types.TypeReference;
 import com.ibm.wala.util.graph.traverse.DFS;
@@ -127,6 +128,21 @@ public record Program(CallGraph graph, CGNode entry, List<CGNode> nodes) {
         return field;
     }
 
+    /// {@return the primitive name for a built-in mirror read, or null for ordinary field access}
+    ///
+    /// @param access field instruction
+    /// @param field resolved declaration
+    public static String primitiveMirror(SSAFieldAccessInstruction access, IField field) {
+        if (!(access instanceof SSAGetInstruction) || !field.isStatic() || !field.getName().toString().equals("TYPE")
+                || field.getFieldTypeReference() != TypeReference.JavaLangClass) return null;
+        // These JDK 25 initializers also allocate boxed values or configure assertions.
+        var owner = field.getDeclaringClass().getReference();
+        if (owner == TypeReference.JavaLangBoolean) return "boolean";
+        if (owner == TypeReference.JavaLangCharacter) return "char";
+        if (owner == TypeReference.JavaLangFloat) return "float";
+        return null;
+    }
+
     /// {@return whether the first active use can determine the values observed by later kernel calls}
     public boolean hasInitializationCycle() {
         var checked = new HashSet<IClass>();
@@ -151,7 +167,9 @@ public record Program(CallGraph graph, CGNode entry, List<CGNode> nodes) {
                 if (owner != type && cyclic(owner, checked, active)) return true;
                 for (var op : node.getIR().getInstructions()) {
                     if (op instanceof SSAFieldAccessInstruction access && access.isStatic()) {
-                        var declaring = field(access).getDeclaringClass();
+                        var field = field(access);
+                        if (primitiveMirror(access, field) != null) continue;
+                        var declaring = field.getDeclaringClass();
                         if (declaring != type && cyclic(declaring, checked, active)) return true;
                     }
                 }

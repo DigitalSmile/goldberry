@@ -8,6 +8,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
+import com.ibm.wala.analysis.typeInference.TypeInference;
 import com.ibm.wala.classLoader.IClass;
 import com.ibm.wala.classLoader.IMethod;
 import com.ibm.wala.classLoader.JavaLanguage;
@@ -23,6 +24,7 @@ import com.ibm.wala.ssa.SSAFieldAccessInstruction;
 import com.ibm.wala.ssa.SSAInvokeDynamicInstruction;
 import com.ibm.wala.ssa.SSAInvokeInstruction;
 import com.ibm.wala.ssa.SSANewInstruction;
+import com.ibm.wala.types.TypeReference;
 import com.ibm.wala.util.CancelException;
 import com.ibm.wala.util.graph.Acyclic;
 
@@ -56,9 +58,16 @@ final class ProgramGraph {
         while (!pending.isEmpty()) {
             var node = pending.remove();
             if (node.getMethod().isStatic()) require(node.getMethod().getDeclaringClass());
+            TypeInference types = null;
             for (var op : node.getIR().getInstructions()) {
                 if (op instanceof SSAInvokeInstruction call && !(op instanceof SSAInvokeDynamicInstruction)) {
                     if (call.isDispatch()) {
+                        // Class is final. Its inherited Object methods cannot reach application overrides.
+                        var owner = call.getDeclaredTarget().getDeclaringClass();
+                        if (owner.getName().equals(TypeReference.JavaLangObject.getName())) {
+                            if (types == null) types = TypeInference.make(node.getIR(), false);
+                            if (types.getType(call.getReceiver()).getTypeReference() == TypeReference.JavaLangClass) continue;
+                        }
                         for (var target : hierarchy.getPossibleTargets(call.getDeclaredTarget()))
                             connect(node, call, target);
                     } else {
@@ -67,7 +76,8 @@ final class ProgramGraph {
                     }
                 } else if (op instanceof SSAFieldAccessInstruction access && access.isStatic()) {
                     var field = hierarchy.resolveField(access.getDeclaredField());
-                    if (field != null) require(field.getDeclaringClass());
+                    if (field != null && Program.primitiveMirror(access, field) == null)
+                        require(field.getDeclaringClass());
                 } else if (op instanceof SSANewInstruction allocation && allocation.getConcreteType().isClassType()) {
                     var allocated = hierarchy.lookupClass(allocation.getConcreteType());
                     if (allocated != null) require(allocated);

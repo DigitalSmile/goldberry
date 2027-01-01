@@ -27,6 +27,7 @@ public final class KernelModule {
     public final KernelStorage storage;
     public final Throwables exceptions;
     public final ManagedArrays arrays;
+    public final ClassMirrors mirrors;
     private final Map<CGNode, MemorySegment> functions = new LinkedHashMap<>();
 
     public KernelModule(Llvm llvm, Program program) {
@@ -36,6 +37,7 @@ public final class KernelModule {
         storage = new KernelStorage(llvm, program);
         arrays = storage.heap == null ? null : new ManagedArrays(llvm, storage.arrayTypes, storage.types);
         exceptions = new Throwables(llvm, storage.heap, storage.types);
+        mirrors = new ClassMirrors(this);
         for (var node : program.nodes()) declare(node);
     }
 

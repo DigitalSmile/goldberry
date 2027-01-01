@@ -56,7 +56,15 @@ class WalaMainTest {
         static int level(int x, int y) { return x + Level.HIGH.ordinal(); }
         static int library(int x, int y) { return Integer.rotateLeft(x, y); }
         static int clock(int x, int y) { return x + (int) System.nanoTime(); }
-        static int mirror(int x, int y) { return Integer.TYPE.getClass() == null ? x : y; }
+        static int mirror(int x, int y) {
+            Class<?> chosen = x == 0 ? Child.class : Example.class;
+            return chosen == Child.class ? x : y;
+        }
+        static int mirrorStore(int x, int y) {
+            var failure = new Dormant();
+            failure.value = Example.class;
+            return y;
+        }
         static int textStore(int x, int y) { return new Object[]{"unsafe"}.length; }
         static int message(int x, int y) {
             RuntimeException error = new ArithmeticException("test");
@@ -67,6 +75,7 @@ class WalaMainTest {
 
     static class Dormant extends RuntimeException {
         static int seed = 1;
+        Object value;
         @Override public String getMessage() { return "unused"; }
     }
 
@@ -165,6 +174,7 @@ class WalaMainTest {
 
     static class Lazy {
         static int run(int x, int y) { return y == 0 ? x : Failing.value; }
+        static int literal(int x, int y) { return Failing[][].class == null ? x : y; }
         static int missing(int x, int y) {
             int[] array = x == 0 ? null : new int[1];
             return array[y];
@@ -206,10 +216,6 @@ class WalaMainTest {
         assertTrue(error.getMessage().contains("clock(II)I at bytecode")
                         && error.getMessage().contains("Unsupported native call java.lang.System.nanoTime()J"),
                 error::getMessage);
-        var mirror = assertThrows(IllegalArgumentException.class, () -> compile(Example.class.getName() + ".mirror"));
-        assertTrue(mirror.getMessage().contains("mirror(II)I at bytecode")
-                        && mirror.getMessage().contains("Unsupported native call java.lang.Object.getClass()"),
-                mirror::getMessage);
         var field = assertThrows(IllegalArgumentException.class, () -> compile(Example.class.getName() + ".level"));
         assertTrue(field.getMessage().contains("level(II)I at bytecode") && field.getMessage().contains("HIGH"),
                 field::getMessage);
@@ -220,9 +226,30 @@ class WalaMainTest {
 
     @Test
     @EnabledIfEnvironmentVariable(named = "LLVM_LIBRARY", matches = ".+")
+    void diagnosesTheMissingComponentOfAnArrayLiteralBeforeWritingOutput() throws Exception {
+        var input = classes().resolve(Lazy.class.getName().replace('.', '/') + ".class");
+        var error = assertThrows(IllegalArgumentException.class, () -> WalaMain.main(new String[]{
+                "x86_64-linux-gnu", Lazy.class.getName() + ".literal(II)I", input.toString(), work.resolve("out").toString()}));
+        assertTrue(error.getMessage().contains("literal(II)I at bytecode")
+                && error.getMessage().contains("Unresolved class literal") && error.getMessage().contains("Failing"),
+                error::getMessage);
+        assertFalse(Files.exists(work.resolve("out")));
+    }
+
+    @Test
+    @EnabledIfEnvironmentVariable(named = "LLVM_LIBRARY", matches = ".+")
+    void compilesLiteralsAndRuntimeTypeQueries() throws Exception {
+        compile("dev.goldberry.compiler.runtime.ClassMirrors.run");
+        assertTrue(Files.size(work.resolve("out/kernel.o")) > 0);
+    }
+
+    @Test
+    @EnabledIfEnvironmentVariable(named = "LLVM_LIBRARY", matches = ".+")
     void compilesManagedArrayServicesAndRejectsPermanentReferencesInTracedSlots() throws Exception {
         var failure = assertThrows(IllegalArgumentException.class, () -> compile(Example.class.getName() + ".textStore"));
         assertTrue(failure.getMessage().contains("Cannot store text"), failure::getMessage);
+        var mirror = assertThrows(IllegalArgumentException.class, () -> compile(Example.class.getName() + ".mirrorStore"));
+        assertTrue(mirror.getMessage().contains("metadata in traced fields"), mirror::getMessage);
         assertFalse(Files.exists(work.resolve("out")));
         compile("dev.goldberry.compiler.runtime.ArrayCopies.run");
         var symbols = Files.readString(work.resolve("out/kernel.o"), StandardCharsets.ISO_8859_1);
@@ -271,6 +298,13 @@ class WalaMainTest {
     void matchesJdkRotationAndTransitiveCallsWithoutRuntimeImports() throws Throwable {
         compare(Example.class.getName() + ".library", Example::library);
         compare(Inherited.class.getName() + ".run", Inherited::run);
+    }
+
+    @Test
+    @EnabledOnOs(value = OS.LINUX, architectures = "amd64")
+    @EnabledIfEnvironmentVariable(named = "LLVM_LIBRARY", matches = ".+")
+    void linksClassLiteralsWithoutInitializingTheNamedClassOrImportingTheRuntime() throws Throwable {
+        compare(Example.class.getName() + ".mirror", Example::mirror);
     }
 
     private void compare(String entry, IntBinaryOperator reference) throws Throwable {

@@ -20,6 +20,68 @@ notes. Keep reusable procedures here.
 
 ### WALA compiler
 
+#### Class mirrors
+
+2027-01-01, Linux x64, Temurin 25.0.5.1+2, WALA 1.9.0, LLVM 21.1
+and Zig 0.15.2. [Delivery checklist](compiler-plan.md#delivery-checklist) ·
+[Supported queries](../compiler/README.md#class-mirrors) ·
+[ADR-0900](snapshot/adr/0900-class-mirrors-belong-to-the-compiled-module.md)
+
+Used the [compiler environment](../compiler/README.md#compile-a-kernel),
+a private Gradle cache and local [pinned archives](../compiler/runtime/README.md#build-and-run).
+
+```bash
+opts=(--offline --max-workers=2 -Pgoldberry.skipNative=true)
+./gradlew "${opts[@]}" --continue :compiler:test --rerun :compiler:build :compiler:javadoc :core:classes
+env -u LLVM_LIBRARY ./gradlew "${opts[@]}" :compiler:test --rerun
+bash compiler/runtime/test/link.sh \
+    -DRPMALLOC_URL="$archives/rpmalloc-tag.tar.gz" \
+    -DLIBUV_URL="$archives/libuv-tag.tar.gz"
+./gradlew "${opts[@]}" :checkMarkdown :checkLicenses
+git diff --check
+```
+
+All 64 compiler tests passed with LLVM. Without it 44 passed and 20
+emission tests skipped. The build, Javadoc, native link suite, Markdown,
+licence and whitespace checks passed.
+[Lottie scaling](#production-kernel-baseline) and QR multiplication
+each matched HotSpot for 65,536 input pairs. On Linux x64 the standalone
+literal probe from a class file and the managed fixture from a JAR
+matched their respective directory builds byte for byte. The literal
+probe linked with `cc -shared -nostdlib -Wl,-z,defs` and had no imports.
+
+[Emission tests](../compiler/src/test/java/dev/goldberry/compiler/wala/WalaMainTest.java)
+kept a referenced class's unsupported initializer out of the literal-only
+graph. An unresolved array element and a mirror stored in a traced
+throwable field both failed before output creation. [Root tests](../compiler/src/test/java/dev/goldberry/compiler/wala/LiveReferencesTest.java)
+excluded mirrors, modules and loaders across allocation and branch joins.
+
+**Hardware.** Emitted [ClassMirrors.run](../compiler/src/test/java/dev/goldberry/compiler/runtime/ClassMirrors.java)
+for each [native target](#native-runtime-kernel) with `WalaLlvm.emit`.
+Configured each CMake build with `-DKERNEL_OBJECT=<target>/kernel.o`,
+then ran `cmake --build <build> --target runtime_test throwable_test class_mirrors_test`.
+Ran all three executables locally or copied them with SCP and executed
+them over SSH. No emulation was used.
+
+| Hardware | Targets | Mirror calls per target | Runtime and throwable tests |
+|---|---|---|---|
+| Local Linux x64 | GNU, musl | 18 passed | Passed |
+| Linux ARM64 over SSH | GNU, musl | 18 passed | Passed |
+| macOS ARM64 over SSH | Apple | 18 passed | Passed |
+| Windows x64 over SSH | MinGW | 18 passed | Passed |
+
+The [worker driver](../compiler/runtime/test/class_mirrors_test.c) repeated
+the [nine HotSpot cases](../compiler/src/test/java/dev/goldberry/compiler/runtime/ClassMirrorsTest.java)
+in two isolated 16 KiB applications. Each saved a mirror on one worker,
+queried it on the next and collected before every call. Covered delayed
+initialization, all primitives and `void`, nested array literals, widened
+arrays, throwable and stack element types, class and string receivers,
+names, loader and module identity, interface and array assignability
+and caught null failures. Executable imports checked with `readelf -d`,
+`otool -L` and `objdump -p` contained no JDK libraries. [Dynamic class
+loading and general reflection](compiler-plan.md#compiler-and-libraries)
+remain open.
+
 #### Runtime ABI guard
 
 2027-01-01, Linux x64, Temurin 25.0.5.1+2, WALA 1.9.0, LLVM 21.1
@@ -222,7 +284,8 @@ successive workers. Each application retained 588 budgeted bytes after
 100 rethrows. `nm -u` found no rotation imports on Linux or macOS.
 Windows required only `___chkstk_ms`. Executable imports inspected with
 `readelf -d`, `otool -L` and `objdump -p` contained no JDK libraries.
-[Array copy, clone and general class mirrors](TODO.md#wala-compiler) remain open.
+Follow-up checks cover [array copy and clone](#array-copy-and-clone)
+and [class mirrors](#class-mirrors).
 
 #### Compiler emission refactor
 

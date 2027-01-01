@@ -39,8 +39,9 @@ acceptance checks](compiler-changes.md).
   starting with [`Integer.rotateLeft`](verification.md#static-jdk-calls) (F09, D02).
 - [x] Implement [array copy and clone](verification.md#array-copy-and-clone)
   with checked reference copies and overlap handling (A13, array part of H02).
-- [ ] **Next** · Provide class mirrors for runtime type queries (Y01).
-- [ ] Implement narrow primitive storage and call boundaries (N08).
+- [x] Provide [class mirrors for runtime type queries](verification.md#class-mirrors)
+  for the application and `java.base` (Y01).
+- [ ] **Next** · Implement narrow primitive storage and call boundaries (N08).
 - [ ] Add Java floating-point arithmetic, comparisons and conversions (N09–N15).
 - [ ] [Lower Java FFM downcalls automatically](compiler-runtime-plan.md#automatic-ffm-downcalls)
   from reachable bindings to linked symbols in Goldberry and other libraries
@@ -150,7 +151,7 @@ live under `dev.goldberry.compiler`.
 | [`wala.exceptions`](../compiler/src/main/java/dev/goldberry/compiler/wala/exceptions/ExceptionHandlers.java) | Identify concrete throwable classes and select the matching Java handler and predecessor. |
 | [`llvm.ir`](../compiler/src/main/java/dev/goldberry/compiler/llvm/ir/Llvm.java) | Own LLVM 21 bindings, [integer operations](../compiler/src/main/java/dev/goldberry/compiler/llvm/ir/JavaIntegers.java), verification and optimization. |
 | [`llvm.runtime`](../compiler/src/main/java/dev/goldberry/compiler/llvm/runtime/ManagedHeap.java) | Emit heap, root frame and [throwable services](../compiler/src/main/java/dev/goldberry/compiler/llvm/runtime/Throwables.java) against the [C17 ABI](../compiler/runtime/include/gb_runtime.h). |
-| [`llvm.module`](../compiler/src/main/java/dev/goldberry/compiler/llvm/module/KernelModule.java) | Declare helpers and lay out [class state and bounded storage](../compiler/src/main/java/dev/goldberry/compiler/llvm/module/KernelStorage.java) once per module. |
+| [`llvm.module`](../compiler/src/main/java/dev/goldberry/compiler/llvm/module/KernelModule.java) | Declare helpers, emit [class mirrors](../compiler/src/main/java/dev/goldberry/compiler/llvm/module/ClassMirrors.java) and lay out [class state and bounded storage](../compiler/src/main/java/dev/goldberry/compiler/llvm/module/KernelStorage.java) once per module. |
 | [`llvm.method`](../compiler/src/main/java/dev/goldberry/compiler/llvm/method/MethodFrame.java) | Bind [SSA values](../compiler/src/main/java/dev/goldberry/compiler/llvm/method/SsaValues.java), manage the activation and connect [normal](../compiler/src/main/java/dev/goldberry/compiler/llvm/method/ControlFlow.java) and [exceptional](../compiler/src/main/java/dev/goldberry/compiler/llvm/method/ExceptionFlow.java) edges. |
 | [`llvm.memory`](../compiler/src/main/java/dev/goldberry/compiler/llvm/memory/MemoryAccess.java) | Guard [first use](../compiler/src/main/java/dev/goldberry/compiler/llvm/memory/ClassInitialization.java), allocate objects and emit checked field and array accesses. |
 | [`llvm.calls`](../compiler/src/main/java/dev/goldberry/compiler/llvm/calls/Calls.java) | Dispatch application calls, throwable overrides and supported [library calls](../compiler/src/main/java/dev/goldberry/compiler/llvm/calls/LibraryCalls.java). |

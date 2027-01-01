@@ -81,6 +81,10 @@ public final class MethodFrame {
         return roots.permanent(number);
     }
 
+    public TypeReference permanentType(int number) {
+        return roots.permanentType(number);
+    }
+
     public boolean text(int number) {
         return roots.text(number);
     }

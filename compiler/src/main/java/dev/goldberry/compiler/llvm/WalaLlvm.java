@@ -25,6 +25,7 @@ public final class WalaLlvm {
             var module = new KernelModule(llvm, program);
             export(module);
             for (var node : program.nodes()) new MethodEmitter(module, node, module.function(node)).emit();
+            module.mirrors.emitQueries();
             llvm.emit(Files.createDirectory(output).resolve("kernel.o"));
         }
     }

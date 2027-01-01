@@ -40,9 +40,38 @@ final class LibraryCalls {
                 && caller.isClinit() && !Program.application(caller.getDeclaringClass())) {
             var symbols = method.node.getIR().getSymbolTable();
             int name = call.getUse(0);
-            if (symbols.isStringConstant(name)) return llvm.primitiveClass(symbols.getStringValue(name));
+            if (symbols.isStringConstant(name)) return method.module.mirrors.primitive(symbols.getStringValue(name));
+        }
+        if (!call.isStatic()) {
+            if (target.getDeclaringClass().getReference() == TypeReference.JavaLangObject
+                    && target.getSelector().toString().equals("getClass()Ljava/lang/Class;"))
+                return runtimeClass(call.getReceiver());
+            if (target.getDeclaringClass().getReference() == TypeReference.JavaLangClass)
+                return classQuery(call, method.values.get(call.getReceiver()));
         }
         throw new IllegalArgumentException("Unsupported native call " + target.getSignature());
+    }
+
+    private MemorySegment runtimeClass(int number) {
+        return method.module.mirrors.of(method.values.get(number), method.permanentType(number));
+    }
+
+    private MemorySegment classQuery(SSAInvokeInstruction call, MemorySegment receiver) {
+        var mirrors = method.module.mirrors;
+        var selector = call.getDeclaredTarget().getSelector().toString();
+        return switch (selector) {
+            case "isAssignableFrom(Ljava/lang/Class;)Z" -> {
+                var source = method.values.get(call.getUse(1));
+                failures.requireNonNull(call, source);
+                yield mirrors.accepts(receiver, source);
+            }
+            case "isInstance(Ljava/lang/Object;)Z" -> {
+                int argument = call.getUse(1);
+                var present = llvm.compare("ne", method.values.get(argument), llvm.zero(llvm.ptr));
+                yield llvm.select(present, mirrors.accepts(receiver, runtimeClass(argument)), llvm.zero(llvm.i32));
+            }
+            default -> mirrors.query(receiver, selector);
+        };
     }
 
     void arrayCopy(SSAInvokeInstruction call) {
@@ -53,7 +82,7 @@ final class LibraryCalls {
         var values = method.values;
         var source = values.get(call.getUse(0));
         var target = values.get(call.getUse(2));
-        // Permanent strings and class tokens have no heap header.
+        // Permanent strings and metadata have no heap header.
         if (method.permanent(call.getUse(0)) || method.permanent(call.getUse(2))) {
             failures.requireNonNull(call, source);
             failures.requireNonNull(call, target);
@@ -70,6 +99,11 @@ final class LibraryCalls {
         var selector = target.getSelector().toString();
         var owner = target.getDeclaringClass();
         var values = method.values;
+        if (selector.equals("equals(Ljava/lang/Object;)Z")
+                && method.permanentType(call.getReceiver()) == TypeReference.JavaLangClass)
+            return llvm.cast("zext", llvm.compare("eq", receiver, values.get(call.getUse(1))), llvm.i32);
+        if (owner.getName().equals(TypeReference.JavaLangClass.getName())) return classQuery(call, receiver);
+        if (owner.getName().toString().equals("Ljava/lang/Module")) return method.module.mirrors.module(receiver, selector);
         if (owner.getName().toString().equals("Ljava/lang/StackTraceElement"))
             return exceptions.stackElement(receiver, selector);
         if (owner.getName().equals(TypeReference.JavaLangString.getName())) {

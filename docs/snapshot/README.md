@@ -493,6 +493,10 @@ records its original fragments and destinations.
 85. Move [ADR-0899](adr/0899-arrays-retain-their-component-type.md)
     to `book/src/adr/` after ADR-0898. Index it under build, testing and
     release. Preserve the reverse link from ADR-0894.
+86. Move [ADR-0900](adr/0900-class-mirrors-belong-to-the-compiled-module.md)
+    to `book/src/adr/` after ADR-0899. Index it under build, testing and
+    release. Update the compiler and verification links and keep the
+    reverse link from ADR-0895.
 
 When staging a new widget, include its guide heading, catalogue row and a
 working example. Place upgrade steps in `changelog-breaking-changes.md`.

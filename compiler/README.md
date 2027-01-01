@@ -60,7 +60,7 @@ Recompile objects that imported `gb_rt_v1_*` and link them with the
 ## Supported inputs
 
 The entry takes two ints and returns an int. Helpers can pass and return
-`int`, `long`, supported arrays and throwable references. They can also
+`int`, `long`, supported arrays, throwable references and class mirrors. They can also
 return `void`. Supported operations include integer
 arithmetic, shifts, bit operations, narrowing conversions, comparisons,
 branches, switches and loops. Java calls must be acyclic and
@@ -94,7 +94,7 @@ variable. A checked copy stops at the first incompatible element and
 throws `ArrayStoreException`, leaving the successful prefix in place.
 Null, primitive kind and range failures leave the destination unchanged.
 
-String literals and primitive class tokens have no managed object header
+String literals and class metadata have no managed object header
 and cannot occupy traced slots. General object cloning, other primitive
 array kinds and multidimensional allocation remain outside the subset.
 [Execution examples](src/test/java/dev/goldberry/compiler/runtime/ArrayCopies.java) ·
@@ -117,12 +117,39 @@ class Score {
 The compiler follows static calls and initializes the declaring classes
 on first use. It compiles the original JDK bodies, including helpers
 such as the comparison inside `Integer.compareUnsigned`. A JDK initializer
-can look up a primitive class by literal name. The result supports identity
-and null comparisons. General class queries, JDK factories returning
-objects and arbitrary native calls remain unsupported. A method can
+can look up a primitive class by literal name. JDK factories returning
+general objects and arbitrary native calls remain unsupported. A method can
 also fail compilation because of a dependency in its initializer.
 The generated object needs no JDK native libraries.
 [Graph and execution checks](../docs/verification.md#static-jdk-calls)
+
+### Class mirrors
+
+A class literal produces a stable `Class` reference without running the
+named class's initializer. This works for application and `java.base` types,
+all eight primitives, `void` and multidimensional array literals.
+For example, `int[][].class.getComponentType() == int[].class` is true.
+The [allocation limits](#copying-and-cloning-arrays) still apply to array values.
+
+On the worker, `Object.getClass()` recovers the concrete class of a managed
+array, throwable or stack trace element, even through a wider variable.
+It also works on text, classes and modules. Compare mirrors with `==` or
+`equals`. The compiler supports these queries.
+
+| Query | Result |
+|---|---|
+| `getName`, `getTypeName`, `descriptorString` | Java class name, readable type name and JVM descriptor |
+| `getSuperclass`, `getComponentType`, `componentType` | Another canonical mirror, or null when absent |
+| `isPrimitive`, `isArray`, `isInterface` | Class kind, including primitive `void` |
+| `isInstance`, `isAssignableFrom` | Runtime membership and assignment compatibility, including interfaces and array covariance |
+| `getModule`, `getClassLoader` | The defining module and loader identity, inherited from the element type for arrays |
+
+The bootstrap loader is null and its module is `java.base`. Application
+classes share an opaque loader and an unnamed module. A module exposes
+`getName` and `getClassLoader`. Custom loaders, lookup by name and
+reflective invocation remain outside the subset.
+[Example](src/test/java/dev/goldberry/compiler/runtime/ClassMirrors.java) ·
+[Hardware checks](../docs/verification.md#class-mirrors)
 
 ## Class state and exceptions
 

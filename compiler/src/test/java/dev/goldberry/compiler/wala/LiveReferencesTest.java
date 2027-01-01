@@ -32,6 +32,14 @@ class LiveReferencesTest {
             return type == null ? 0 : array.length;
         }
 
+        static int metadata(int x, int n) {
+            Class<?> type = x == 0 ? Sample.class : int[][].class;
+            var module = type.getModule();
+            var loader = type.getClassLoader();
+            var array = new byte[n];
+            return module == null || type == null || loader == null ? 0 : array.length;
+        }
+
         static int branch(int x, int n) {
             var first = new int[n];
             var selected = x == 0 ? first : new int[n];
@@ -92,6 +100,16 @@ class LiveReferencesTest {
         int token = node.getIR().iteratePhis().next().getDef();
         assertTrue(live.permanent(token));
         assertFalse(live.text(token));
+        assertEquals(0, live.capacity());
+    }
+
+    @Test
+    void keepsLiteralsModulesAndLoadersOutOfTracedSlots() throws Exception {
+        var node = program("metadata").entry();
+        var live = new LiveReferences(node);
+        assertTrue(live.permanent(node.getIR().iteratePhis().next().getDef()));
+        for (var site : sites(node))
+            if (site instanceof SSAInvokeInstruction call) assertTrue(live.permanent(call.getReturnValue(0)));
         assertEquals(0, live.capacity());
     }
 

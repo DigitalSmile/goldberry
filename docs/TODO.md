@@ -16,7 +16,8 @@ Track completed and open milestones in the [delivery checklist](compiler-plan.md
   Account for the counter commands and Showcase startup callbacks missing
   from the [first entry walks](verification.md#semantic-inventory) before
   estimating the two smoke tests.
-- Provide class mirrors for runtime type queries. Extend
+- Preserve byte, short, char and boolean values at storage and call
+  boundaries ([N08](compiler-changes.md#n-numeric-and-boolean-values)). Extend
   [array support](verification.md#array-copy-and-clone) to other element
   kinds and multiple dimensions. Cover non-array cloning and identity hashes.
   Track dynamically supplied classes under
@@ -129,6 +130,10 @@ integration is on hold.
 
 ## Answered
 
+- **Class mirrors.** [ADR-0900](snapshot/adr/0900-class-mirrors-belong-to-the-compiled-module.md)
+  covers canonical identity, names, loaders and modules for the compiled
+  types. [All six targets](verification.md#class-mirrors) passed the
+  literal and runtime queries across workers and collections.
 - **Runtime ABI versioning.** [ADR-0894](snapshot/adr/0894-link-native-services-through-a-small-c-abi.md)
   keeps one versioned guard and a host query for stable service names.
   [Link and hardware checks](verification.md#runtime-abi-guard)
