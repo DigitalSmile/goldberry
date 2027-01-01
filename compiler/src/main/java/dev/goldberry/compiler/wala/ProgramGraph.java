@@ -98,7 +98,9 @@ final class ProgramGraph {
             // Stop at library factories until their object results have a supported layout.
             if (!target.isNative() && target.getReturnType().isClassType()) return;
         }
-        var callee = target.isNative() ? graph.findOrCreateNode(target, EVERYWHERE) : body(target);
+        boolean intrinsic = Program.floatingIntrinsic(target);
+        if (intrinsic) require(target.getDeclaringClass());
+        var callee = target.isNative() || intrinsic ? graph.findOrCreateNode(target, EVERYWHERE) : body(target);
         caller.addTarget(call.getCallSite(), callee);
     }
 

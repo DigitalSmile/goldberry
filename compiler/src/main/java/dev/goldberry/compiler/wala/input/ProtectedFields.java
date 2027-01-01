@@ -6,6 +6,8 @@ import static java.lang.classfile.ClassFile.ACC_STATIC;
 import static java.lang.classfile.ClassFile.ACC_SYNTHETIC;
 import static java.lang.classfile.Opcode.GETSTATIC;
 import static java.lang.classfile.Opcode.PUTSTATIC;
+import static java.lang.constant.ConstantDescs.CD_double;
+import static java.lang.constant.ConstantDescs.CD_float;
 import static java.lang.constant.ConstantDescs.CD_void;
 
 import java.io.ByteArrayInputStream;
@@ -21,7 +23,11 @@ import java.lang.classfile.MethodModel;
 import java.lang.classfile.MethodTransform;
 import java.lang.classfile.TypeKind;
 import java.lang.classfile.attribute.CodeAttribute;
+import java.lang.classfile.constantpool.DoubleEntry;
+import java.lang.classfile.constantpool.FloatEntry;
 import java.lang.classfile.constantpool.MemberRefEntry;
+import java.lang.classfile.constantpool.PoolEntry;
+import java.lang.classfile.instruction.ConstantInstruction.LoadConstantInstruction;
 import java.lang.classfile.instruction.FieldInstruction;
 import java.lang.constant.MethodTypeDesc;
 import java.lang.reflect.AccessFlag;
@@ -38,7 +44,7 @@ import com.ibm.wala.classLoader.ShrikeClass;
 
 /// WALA treats static field instructions as nonthrowing. Within a protected range,
 /// an equivalent static call gives WALA the exceptional edge and its incoming locals.
-/// The analysis copy uses the same stack effect and bytecode width at each site.
+/// The same analysis-only accessors isolate distinct NaN literals from WALA's value interning.
 public final class ProtectedFields {
     private ProtectedFields() {}
 
@@ -63,7 +69,7 @@ public final class ProtectedFields {
                 && view.accessors.contains(method.getName().toString());
     }
 
-    /// Prepares WALA's view of protected field accesses without modifying the class files.
+    /// Prepares WALA's view of protected field accesses and NaN literals without modifying the class files.
     ///
     /// @param input application classes to analyze
     /// @return a module that borrows unchanged entries from the input
@@ -71,7 +77,7 @@ public final class ProtectedFields {
     public static Module analyze(Module input) throws IOException {
         var file = ClassFile.of(ClassFile.StackMapsOption.DROP_STACK_MAPS);
         var entries = new ArrayList<ModuleEntry>();
-        var protectedClasses = new HashMap<ModuleEntry, ClassModel>();
+        var classes = new HashMap<ModuleEntry, ClassModel>();
         var names = new HashSet<String>();
         for (var entry : make(input.getEntries())) {
             entries.add(entry);
@@ -81,24 +87,36 @@ public final class ProtectedFields {
                 model = file.parse(stream.readAllBytes());
             }
             // An inherited call in a different class can still name this class as its symbolic owner.
-            for (var constant : model.constantPool())
+            boolean payload = false;
+            for (var constant : model.constantPool()) {
                 if (constant instanceof MemberRefEntry ref) names.add(ref.name().stringValue());
+                else if (noncanonical(constant)) payload = true;
+            }
             for (var method : model.methods()) {
                 names.add(method.methodName().stringValue());
                 var code = method.code().orElse(null);
-                if (code != null && !code.exceptionHandlers().isEmpty()) protectedClasses.put(entry, model);
+                if (code != null && (payload || !code.exceptionHandlers().isEmpty())) classes.put(entry, model);
             }
         }
-        entries.replaceAll(entry -> protectedClasses.containsKey(entry)
-                ? analyze(file, entry, protectedClasses.get(entry), names) : entry);
+        entries.replaceAll(entry -> classes.containsKey(entry) ? analyze(file, entry, classes.get(entry), names) : entry);
         return entries::iterator;
+    }
+
+    private static boolean noncanonical(PoolEntry entry) {
+        return switch (entry) {
+            case FloatEntry f -> Float.floatToRawIntBits(f.floatValue()) != Float.floatToIntBits(f.floatValue());
+            case DoubleEntry d -> Double.doubleToRawLongBits(d.doubleValue()) != Double.doubleToLongBits(d.doubleValue());
+            default -> false;
+        };
     }
 
     private static ModuleEntry analyze(ClassFile file, ModuleEntry source, ClassModel model, Set<String> names) {
         var accessors = new HashSet<String>();
+        var literals = new HashMap<Integer, String>();
         var bytes = file.transformClass(model, (builder, element) -> {
             if (!(element instanceof MethodModel method) || !(method.code().orElse(null) instanceof CodeAttribute code)
-                    || code.exceptionHandlers().isEmpty()) {
+                    || code.exceptionHandlers().isEmpty() && code.elementStream().noneMatch(op ->
+                            op instanceof LoadConstantInstruction load && noncanonical(load.constantEntry()))) {
                 builder.with(element);
                 return;
             }
@@ -112,14 +130,24 @@ public final class ProtectedFields {
                 public void accept(CodeBuilder out, CodeElement op) {
                     int start = offset;
                     if (op instanceof Instruction instruction) offset += instruction.sizeInBytes();
+                    if (op instanceof LoadConstantInstruction load && noncanonical(load.constantEntry())) {
+                        // Boxed Float/Double equality merges NaNs. Give each payload its own WALA symbol table.
+                        var signature = MethodTypeDesc.of(load.typeKind() == TypeKind.FLOAT ? CD_float : CD_double);
+                        var name = literals.computeIfAbsent(load.constantEntry().index(), _ -> {
+                            var helper = accessor(names, accessors);
+                            builder.withMethodBody(helper, signature, ACC_PRIVATE | ACC_STATIC | ACC_SYNTHETIC,
+                                    body -> body.with(load).return_(load.typeKind()));
+                            return helper;
+                        });
+                        out.invokestatic(model.thisClass().asSymbol(), name, signature, model.flags().has(AccessFlag.INTERFACE));
+                        return;
+                    }
                     if (!(op instanceof FieldInstruction field) || !protectedBytes.get(start)
                             || field.opcode() != GETSTATIC && field.opcode() != PUTSTATIC || declaredHere(model, field)) {
                         out.with(op);
                         return;
                     }
-                    int index = accessors.size();
-                    String name;
-                    do name = "$gb$field$" + index++; while (names.contains(name) || !accessors.add(name));
+                    var name = accessor(names, accessors);
                     boolean read = field.opcode() == GETSTATIC;
                     var type = field.typeSymbol();
                     var signature = read ? MethodTypeDesc.of(type) : MethodTypeDesc.of(CD_void, type);
@@ -133,6 +161,13 @@ public final class ProtectedFields {
             }));
         });
         return accessors.isEmpty() ? source : new AnalysisClass(source, bytes, accessors);
+    }
+
+    private static String accessor(Set<String> names, Set<String> accessors) {
+        int index = accessors.size();
+        String name;
+        do name = "$gb$field$" + index++; while (names.contains(name) || !accessors.add(name));
+        return name;
     }
 
     // The caller's own fields need no initialization check. Final writes must stay in <clinit>.

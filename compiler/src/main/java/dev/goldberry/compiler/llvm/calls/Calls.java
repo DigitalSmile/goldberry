@@ -7,6 +7,7 @@ import com.ibm.wala.ipa.callgraph.CGNode;
 import com.ibm.wala.ssa.SSAInvokeInstruction;
 
 import dev.goldberry.compiler.llvm.ir.Llvm;
+import dev.goldberry.compiler.llvm.memory.ClassInitialization;
 import dev.goldberry.compiler.llvm.method.ExceptionFlow;
 import dev.goldberry.compiler.llvm.method.MethodFrame;
 import dev.goldberry.compiler.wala.Program;
@@ -24,10 +25,12 @@ public final class Calls {
     private final Llvm llvm;
     private final Program program;
     private final ThrowableTypes types;
+    private final ClassInitialization classes;
 
-    public Calls(MethodFrame method, ExceptionFlow failures) {
+    public Calls(MethodFrame method, ExceptionFlow failures, ClassInitialization classes) {
         this.method = method;
         this.failures = failures;
+        this.classes = classes;
         library = new LibraryCalls(method, failures);
         llvm = method.llvm;
         program = method.module.program;
@@ -67,6 +70,16 @@ public final class Calls {
         var owner = callee.getDeclaringClass();
         if (!Program.accessible(owner, caller, callee.isPublic(), callee.isPrivate()))
             throw new IllegalArgumentException("Inaccessible call " + callee.getSignature());
+        if (Program.floatingIntrinsic(callee)) {
+            classes.onUse(owner, call);
+            var values = method.values;
+            var first = values.get(call.getUse(0));
+            var result = callee.isNative()
+                    ? llvm.cast("bitcast", first, method.module.type(callee.getReturnType()))
+                    : method.module.numbers.fma(first, values.get(call.getUse(1)), values.get(call.getUse(2)));
+            llvm.store(result, method.callResult);
+            return;
+        }
         if (callee.isNative()) {
             if (HeapAnalysis.arrayCopy(call)) library.arrayCopy(call);
             else llvm.store(library.nativeCall(call, callee), method.callResult);

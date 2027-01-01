@@ -20,6 +20,97 @@ notes. Keep reusable procedures here.
 
 ### WALA compiler
 
+#### Floating-point values
+
+2027-01-01, Linux x64, Temurin 25.0.5.1+2, WALA 1.9.0, LLVM 21.1
+and Zig 0.15.2. [N09–N15](compiler-plan.md#compiler-and-libraries) ·
+[Supported operations](../compiler/README.md#floating-point-values) ·
+[ADR-0902](snapshot/adr/0902-java-controls-the-floating-point-environment.md)
+
+Used the [compiler environment](../compiler/README.md#compile-a-kernel),
+a private Gradle cache and local [pinned archives](../compiler/runtime/README.md#build-and-run).
+
+```bash
+opts=(--offline --max-workers=2 -Pgoldberry.skipNative=true)
+./gradlew "${opts[@]}" --continue :compiler:test --rerun :compiler:build :compiler:javadoc :core:classes
+env -u LLVM_LIBRARY ./gradlew "${opts[@]}" :compiler:test --rerun
+bash compiler/runtime/test/link.sh \
+    -DRPMALLOC_URL="$archives/rpmalloc-tag.tar.gz" \
+    -DLIBUV_URL="$archives/libuv-tag.tar.gz"
+./gradlew "${opts[@]}" :checkMarkdown :checkLicenses
+git diff --check
+```
+
+All 71 compiler tests passed with LLVM. Without LLVM, 47 passed and
+24 emission tests skipped. Build, Javadoc, native linking, Markdown, licence
+and whitespace checks passed. [Lottie scaling](#production-kernel-baseline) and QR multiplication
+each matched all 65,536 HotSpot results. The standalone class file and
+managed JAR each matched the corresponding directory build byte for byte
+on Linux x64.
+
+[Literal tests](../compiler/src/test/java/dev/goldberry/compiler/wala/FloatingLiteralsTest.java)
+compared 12 words from raw class-file constants with a HotSpot hidden
+class. WALA originally merged distinct NaNs in one method. Isolating
+the payloads in analysis-only methods retained both signs and payloads,
+including negative zero and static field constants.
+
+**Hardware.** Used `WalaLlvm.emit` to produce two objects for each
+[native target](#native-runtime-kernel). The [standalone test](../compiler/src/test/java/dev/goldberry/compiler/wala/FloatingPointTest.java)
+covered 34 inputs and 40 operations, reading two words per result.
+A temporary C17 driver linked with `zig cc -target <target> -std=c17 -O2
+direct.c kernel.o -lm` compared the 2,720 HotSpot words with every result
+under nearest, upward, downward and toward-zero rounding. It checked the
+return status, result slot, caller rounding mode and exception flags
+after each call.
+
+Rebuilt the C runtime using `-DKERNEL_OBJECT` with
+[FloatingValues.run](../compiler/src/test/java/dev/goldberry/compiler/runtime/FloatingValues.java).
+Built and ran `runtime_test`, `throwable_test` and the
+[floating worker test](../compiler/runtime/test/floating_values_test.c).
+Two successive workers shared one 16 KiB application heap. The caller's
+upward rounding survived normal return and an integer division failure
+that returned status 2 with the result untouched. Separate multiplication and addition rounded
+differently from explicit `fma` at both precisions.
+
+| Hardware | Targets | Direct calls per target | Worker calls per target | Runtime and throwable |
+|---|---|---|---|---|
+| Local Linux x64 | GNU, musl | 10,880 passed | 9 passed | Passed |
+| Linux ARM64 over SSH | GNU, musl | 10,880 passed | 9 passed | Passed |
+| macOS ARM64 over SSH | Apple | 10,880 passed | 9 passed | Passed |
+| Windows x64 over SSH | MinGW | 10,880 passed | 9 passed | Passed |
+
+Used SCP and SSH for remote execution. No emulation was used. The first
+Windows run returned NaN for `StrictMath.fma(d, d, -1.0)` with
+`d = Double.longBitsToDouble(1L << 32)`. The final object imported
+`__imp_fma` and `__imp_fmaf` directly from the Universal CRT and passed
+with the ordinary link command. Linux x64 used `fma` and `fmaf`. ARM64
+used fused instructions. All six objects referenced `fmod` and `fmodf`.
+Imports checked with `nm -u`, `readelf -d`, `otool -L` and `objdump -p`
+contained no JDK libraries. Floating arrays and [automatic FFM
+downcalls](compiler-runtime-plan.md#automatic-ffm-downcalls) remain open.
+
+#### Compiler memory management
+
+[Allocation and GC plan](compiler-gc-plan.md) · [Runtime checklist](compiler-plan.md#runtime)
+
+2027-01-01, Linux x64, working tree based on `70d89f31a`, Temurin 25
+and a private Gradle cache. The plan passed the Markdown and whitespace
+checks below. Local links and heading anchors were checked separately.
+
+```sh
+./gradlew --offline --no-daemon --max-workers=2 -Pgoldberry.skipNative=true :checkMarkdown
+git diff --check
+```
+
+The change only adds planning documents and links. Compiler tests,
+native runs and benchmarks were skipped.
+
+The [native runtime tests](#native-runtime-kernel) and [root lifetime checks](#managed-reference-lifetimes)
+cover the current collector. Record baseline workloads and budgets here,
+then compare each prototype with the baseline. Keep application benchmarks,
+forced collections, thread and callback stress, and the six hardware runs
+open until the [production checks](compiler-gc-plan.md#3-qualify-for-production) pass.
+
 #### Narrow primitive values
 
 2027-01-01, Linux x64, Temurin 25.0.5.1+2, WALA 1.9.0, LLVM 21.1
@@ -84,8 +175,8 @@ incompatible primitive kinds. Linking the same object against the
 `fe73cf21c` runtime on each target failed on the missing
 `gb_rt_alloc_narrow_array` symbol. Executable imports inspected with
 `readelf -d`, `otool -L` and `objdump -p` contained no JDK libraries.
-[Floating-point operations](compiler-plan.md#compiler-and-libraries)
-and the remaining array kinds are open.
+[Floating-point checks](#floating-point-values) followed. The remaining
+array kinds are open.
 
 #### Class mirrors
 
@@ -750,7 +841,7 @@ checks the [coverage tables](compiler-jvm.md) against WALA's visitor
 and the JDK 25 class-file API. It also checks the [list of changes](compiler-changes.md)
 against the work estimates. Support classifications come from reviewing
 [the emitter](../compiler/src/main/java/dev/goldberry/compiler/llvm/WalaLlvm.java),
-[integer operations](../compiler/src/main/java/dev/goldberry/compiler/llvm/ir/JavaIntegers.java)
+[numeric operations](../compiler/src/main/java/dev/goldberry/compiler/llvm/ir/JavaNumbers.java)
 and [runtime ABI](../compiler/runtime/include/gb_runtime.h).
 These checks do not prove implementation or Java SE conformance.
 

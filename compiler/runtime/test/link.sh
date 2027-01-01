@@ -134,6 +134,11 @@ build narrow "$@"
 cmake --build "$work/build" --target narrow_values_test
 "$work/build/narrow_values_test"
 
+compile dev.goldberry.compiler.runtime.FloatingValues.run "$classes" floating
+build floating "$@"
+cmake --build "$work/build" --target floating_values_test
+"$work/build/floating_values_test"
+
 compile dev.goldberry.compiler.runtime.WorkerState.run "$classes" state
 build state "$@"
 cmake --build "$work/build" --target state_test

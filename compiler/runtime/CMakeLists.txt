@@ -51,6 +51,9 @@ add_library(gb_runtime STATIC src/arrays.c src/heap.c src/throwable.c src/worker
 target_include_directories(gb_runtime PUBLIC include)
 target_compile_definitions(gb_runtime PRIVATE _POSIX_C_SOURCE=200809L)
 target_link_libraries(gb_runtime PRIVATE rpmalloc uv_a)
+if(NOT WIN32)
+    target_link_libraries(gb_runtime PRIVATE m)
+endif()
 target_compile_options(gb_runtime PRIVATE -Wall -Wextra -Werror)
 
 if(BUILD_TESTING)
@@ -81,7 +84,7 @@ if(KERNEL_OBJECT)
 
     if(BUILD_TESTING)
         foreach(fixture IN ITEMS keep_alive_test state_test details_test array_copies_test class_mirrors_test
-                narrow_values_test)
+                narrow_values_test floating_values_test)
             add_executable(${fixture} EXCLUDE_FROM_ALL "test/${fixture}.c" "${KERNEL_OBJECT}")
             target_link_libraries(${fixture} PRIVATE gb_runtime)
             target_compile_options(${fixture} PRIVATE -Wall -Wextra -Werror)

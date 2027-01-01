@@ -210,7 +210,8 @@ live handles or workers. Continue with the [application tests](compiler-plan.md#
 ## Reuse decisions and release checks
 
 The [independent compiler](snapshot/adr/0895-goldberry-owns-java-execution.md)
-owns managed execution. Keep the current precise collector through R1.
+owns managed execution. Use the current precise collector as the baseline
+for the [allocation and GC plan](compiler-gc-plan.md).
 The [LLVM probe](verification.md#independent-compiler-reuse) exercised
 nested frames under optimization. The [WALA tests](verification.md#qr-and-managed-arrays) exercise generated frames.
 [Forced collection](verification.md#worker-state-and-exception-handling)

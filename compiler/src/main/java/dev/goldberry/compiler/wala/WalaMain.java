@@ -19,7 +19,7 @@ import com.ibm.wala.util.CancelException;
 import dev.goldberry.compiler.llvm.WalaLlvm;
 import dev.goldberry.compiler.wala.input.ProtectedFields;
 
-/// Compiles a trusted static integer kernel from its original classes using WALA and LLVM.
+/// Compiles a trusted static `(II)I` entry from its original classes using WALA and LLVM.
 public final class WalaMain {
     private WalaMain() {}
 

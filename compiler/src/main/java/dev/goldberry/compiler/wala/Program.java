@@ -14,6 +14,7 @@ import java.util.Set;
 
 import com.ibm.wala.classLoader.IClass;
 import com.ibm.wala.classLoader.IField;
+import com.ibm.wala.classLoader.IMethod;
 import com.ibm.wala.classLoader.ShrikeClass;
 import com.ibm.wala.ipa.callgraph.CGNode;
 import com.ibm.wala.ipa.callgraph.CallGraph;
@@ -35,6 +36,18 @@ public record Program(CallGraph graph, CGNode entry, List<CGNode> nodes) {
     /// @param type resolved class
     public static boolean application(IClass type) {
         return type.getClassHierarchy().getScope().isApplicationLoader(type.getClassLoader());
+    }
+
+    /// {@return whether the compiler supplies this floating operation directly}
+    ///
+    /// @param method resolved declaration
+    public static boolean floatingIntrinsic(IMethod method) {
+        return !application(method.getDeclaringClass()) && switch (method.getSignature()) {
+            case "java.lang.Float.intBitsToFloat(I)F", "java.lang.Float.floatToRawIntBits(F)I",
+                    "java.lang.Double.longBitsToDouble(J)D", "java.lang.Double.doubleToRawLongBits(D)J",
+                    "java.lang.Math.fma(FFF)F", "java.lang.Math.fma(DDD)D" -> true;
+            default -> false;
+        };
     }
 
     /// Checks visibility, including reciprocal nest membership for private calls and fields.
@@ -135,12 +148,8 @@ public record Program(CallGraph graph, CGNode entry, List<CGNode> nodes) {
     public static String primitiveMirror(SSAFieldAccessInstruction access, IField field) {
         if (!(access instanceof SSAGetInstruction) || !field.isStatic() || !field.getName().toString().equals("TYPE")
                 || field.getFieldTypeReference() != TypeReference.JavaLangClass) return null;
-        // These JDK 25 initializers also allocate boxed values or configure assertions.
-        var owner = field.getDeclaringClass().getReference();
-        if (owner == TypeReference.JavaLangBoolean) return "boolean";
-        if (owner == TypeReference.JavaLangCharacter) return "char";
-        if (owner == TypeReference.JavaLangFloat) return "float";
-        return null;
+        // Boolean's initializer also constructs boxed values.
+        return field.getDeclaringClass().getReference() == TypeReference.JavaLangBoolean ? "boolean" : null;
     }
 
     /// {@return whether the first active use can determine the values observed by later kernel calls}
@@ -162,7 +171,7 @@ public record Program(CallGraph graph, CGNode entry, List<CGNode> nodes) {
         var initializer = initializer(type);
         if (initializer != null) {
             for (var node : make(DFS.iterateDiscoverTime(graph, initializer))) {
-                if (node.getMethod().isNative()) continue;
+                if (node.getMethod().isNative() || floatingIntrinsic(node.getMethod())) continue;
                 var owner = node.getMethod().getDeclaringClass();
                 if (owner != type && cyclic(owner, checked, active)) return true;
                 for (var op : node.getIR().getInstructions()) {
@@ -198,11 +207,10 @@ public record Program(CallGraph graph, CGNode entry, List<CGNode> nodes) {
     /// Reads the declaring class file without executing its initializer.
     ///
     /// @param field resolved field
-    /// @return the raw integral `ConstantValue` before conversion to its field width, if present
+    /// @return the raw bits of a primitive `ConstantValue`, if present
     public static OptionalLong constantValue(IField field) {
         var type = field.getFieldTypeReference();
-        if (!type.isPrimitiveType() || type == TypeReference.Float || type == TypeReference.Double)
-            return OptionalLong.empty();
+        if (!type.isPrimitiveType()) return OptionalLong.empty();
         if (!(field.getDeclaringClass() instanceof ShrikeClass owner))
             throw new IllegalArgumentException("Missing class file for " + field);
         var model = ClassFile.of().parse(owner.getReader().getBytes());
@@ -210,7 +218,12 @@ public record Program(CallGraph graph, CGNode entry, List<CGNode> nodes) {
             if (member.fieldName().equalsString(field.getName().toString())
                     && member.fieldType().equalsString(type.getName().toString())) {
                 return member.findAttribute(Attributes.constantValue()).stream()
-                        .mapToLong(value -> ((Number) value.constant().constantValue()).longValue()).findFirst();
+                        .mapToLong(value -> switch (value.constant().constantValue()) {
+                            case Float f -> Float.floatToRawIntBits(f);
+                            case Double d -> Double.doubleToRawLongBits(d);
+                            case Number integer -> integer.longValue();
+                            default -> throw new IllegalArgumentException("Invalid primitive constant " + field);
+                        }).findFirst();
             }
         }
         throw new IllegalArgumentException("Missing field " + field);

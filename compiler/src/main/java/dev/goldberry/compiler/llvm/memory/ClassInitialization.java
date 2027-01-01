@@ -34,7 +34,7 @@ public final class ClassInitialization {
             initialize(declaration.getDeclaringClass(), llvm::ret);
     }
 
-    void onUse(IClass owner, SSAInstruction op) {
+    public void onUse(IClass owner, SSAInstruction op) {
         initialize(owner, status -> failures.initializationFailed(op, status));
     }
 

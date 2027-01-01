@@ -1,2 +1,2 @@
-/// Internal LLVM 21 instruction builders and Java integer lowering for the compiler's emitters.
+/// Internal LLVM 21 instruction builders, Java numeric lowering and floating-point environment control.
 package dev.goldberry.compiler.llvm.ir;

@@ -61,7 +61,8 @@ public final class HeapAnalysis {
                 if (op instanceof SSAThrowInstruction || op instanceof SSAInstanceofInstruction
                         || op instanceof SSACheckCastInstruction
                         || op instanceof SSAArrayReferenceInstruction access && !access.typeIsPrimitive()
-                        || op instanceof SSAInvokeInstruction call && !call.isStatic())
+                        || op instanceof SSAInvokeInstruction call && !call.isStatic()
+                        && !call.getDeclaredTarget().getSignature().equals("java.lang.Class.desiredAssertionStatus()Z"))
                     return true;
                 if (op instanceof SSAPutInstruction put && writesSharedState(program, node, put)) return true;
                 if (op instanceof SSAArrayStoreInstruction store

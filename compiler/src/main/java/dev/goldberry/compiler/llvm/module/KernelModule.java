@@ -8,7 +8,7 @@ import java.util.Map;
 import com.ibm.wala.ipa.callgraph.CGNode;
 import com.ibm.wala.types.TypeReference;
 
-import dev.goldberry.compiler.llvm.ir.JavaIntegers;
+import dev.goldberry.compiler.llvm.ir.JavaNumbers;
 import dev.goldberry.compiler.llvm.ir.Llvm;
 import dev.goldberry.compiler.llvm.runtime.ManagedArrays;
 import dev.goldberry.compiler.llvm.runtime.Throwables;
@@ -23,7 +23,7 @@ public final class KernelModule {
 
     public final Llvm llvm;
     public final Program program;
-    public final JavaIntegers integers;
+    public final JavaNumbers numbers;
     public final KernelStorage storage;
     public final Throwables exceptions;
     public final ManagedArrays arrays;
@@ -33,7 +33,7 @@ public final class KernelModule {
     public KernelModule(Llvm llvm, Program program) {
         this.llvm = llvm;
         this.program = program;
-        integers = new JavaIntegers(llvm);
+        numbers = new JavaNumbers(llvm);
         storage = new KernelStorage(llvm, program);
         arrays = storage.heap == null ? null : new ManagedArrays(llvm, storage.arrayTypes, storage.types);
         exceptions = new Throwables(llvm, storage.heap, storage.types);
@@ -57,6 +57,6 @@ public final class KernelModule {
     }
 
     public MemorySegment type(TypeReference type) {
-        return storage.reference(type) ? llvm.ptr : integers.type(type);
+        return storage.reference(type) ? llvm.ptr : numbers.type(type);
     }
 }

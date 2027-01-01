@@ -55,7 +55,7 @@ final class MethodEmitter {
         failures = new ExceptionFlow(method, flow);
         classes = new ClassInitialization(method, failures);
         memory = new MemoryAccess(method, failures, classes);
-        calls = new Calls(method, failures);
+        calls = new Calls(method, failures, classes);
     }
 
     void emit() {
@@ -67,7 +67,7 @@ final class MethodEmitter {
 
     private void emit(ISSABasicBlock block) {
         var llvm = method.llvm;
-        var integers = method.module.integers;
+        var numbers = method.module.numbers;
         var values = method.values;
         for (var op : block) {
             try {
@@ -79,17 +79,14 @@ final class MethodEmitter {
                         failures.rethrow(thrown);
                         return;
                     }
-                    case SSABinaryOpInstruction binary -> values.bind(op.getDef(), integers.binary(method.function,
+                    case SSABinaryOpInstruction binary -> values.bind(op.getDef(), numbers.binary(method.function,
                             binary.getOperator(), values.get(op.getUse(0)), values.get(op.getUse(1)),
                             status -> failures.fail(binary, status)));
-                    case SSAUnaryOpInstruction _ -> {
-                        var x = values.get(op.getUse(0));
-                        values.bind(op.getDef(), llvm.binary("sub", llvm.constant(llvm.typeOf(x), 0), x));
-                    }
+                    case SSAUnaryOpInstruction _ -> values.bind(op.getDef(), numbers.negate(values.get(op.getUse(0))));
                     case SSAComparisonInstruction cmp -> values.bind(cmp.getDef(),
-                            integers.compare(cmp.getOperator(), values.get(cmp.getUse(0)), values.get(cmp.getUse(1))));
+                            numbers.compare(cmp.getOperator(), values.get(cmp.getUse(0)), values.get(cmp.getUse(1))));
                     case SSAConversionInstruction cast -> values.bind(cast.getDef(),
-                            integers.convert(cast.getToType(), values.get(cast.getUse(0))));
+                            numbers.convert(cast.getToType(), values.get(cast.getUse(0))));
                     case SSAInvokeInstruction call when !(call instanceof SSAInvokeDynamicInstruction) ->
                             calls.emit(call);
                     case SSALoadMetadataInstruction load when load.getType() == TypeReference.JavaLangClass

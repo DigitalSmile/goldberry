@@ -18,6 +18,7 @@ import java.lang.invoke.MethodHandle;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -39,6 +40,7 @@ public final class Llvm implements AutoCloseable {
     private final Arena arena = Arena.ofConfined();
     private final Map<String, MethodHandle> handles = new HashMap<>();
     private final Map<String, MemorySegment> literals = new HashMap<>();
+    private final Map<String, MemorySegment> declarations = new HashMap<>();
     private final SymbolLookup symbols;
     private final MemorySegment machine;
     private final MemorySegment layout;
@@ -46,11 +48,12 @@ public final class Llvm implements AutoCloseable {
     private final MemorySegment context;
     private final MemorySegment module;
     private final MemorySegment builder;
+    final boolean x86, windows;
     private MemorySegment memset;
     final MemorySegment i1, i16;
 
     /// Type handles for instructions in this context only.
-    public final MemorySegment i8, i32, i64, ptr, voidType;
+    public final MemorySegment i8, i32, i64, f32, f64, ptr, voidType;
 
     private static String triple(String target) {
         return switch (target) {
@@ -81,7 +84,8 @@ public final class Llvm implements AutoCloseable {
             if (version.get(JAVA_INT, 0) != 21) {
                 throw new IllegalArgumentException("expected LLVM 21, found " + version.get(JAVA_INT, 0));
             }
-            boolean x86 = target.startsWith("x86_64");
+            x86 = target.startsWith("x86_64");
+            windows = target.equals("x86_64-windows-gnu");
             synchronized (Llvm.class) {
                 for (String part : List.of("TargetInfo", "Target", "TargetMC", "AsmPrinter")) {
                     invoke("LLVMInitialize" + (x86 ? "X86" : "AArch64") + part, null);
@@ -104,6 +108,8 @@ public final class Llvm implements AutoCloseable {
             i16 = ref("LLVMInt16TypeInContext", context);
             i32 = ref("LLVMInt32TypeInContext", context);
             i64 = ref("LLVMInt64TypeInContext", context);
+            f32 = ref("LLVMFloatTypeInContext", context);
+            f64 = ref("LLVMDoubleTypeInContext", context);
             ptr = ref("LLVMPointerTypeInContext", context, 0);
             voidType = ref("LLVMVoidTypeInContext", context);
         } catch (RuntimeException | Error e) {
@@ -202,6 +208,11 @@ public final class Llvm implements AutoCloseable {
 
     public MemorySegment binary(String op, MemorySegment left, MemorySegment right) {
         String fn = switch (op) {
+            case "fadd" -> "FAdd";
+            case "fsub" -> "FSub";
+            case "fmul" -> "FMul";
+            case "fdiv" -> "FDiv";
+            case "frem" -> "FRem";
             case "add" -> "Add";
             case "sub" -> "Sub";
             case "mul" -> "Mul";
@@ -224,6 +235,21 @@ public final class Llvm implements AutoCloseable {
         return ref("LLVMBuildICmp", builder, 32 + index, left, right, empty);
     }
 
+    MemorySegment fneg(MemorySegment value) {
+        return ref("LLVMBuildFNeg", builder, value, empty);
+    }
+
+    MemorySegment fcmp(String predicate, MemorySegment left, MemorySegment right) {
+        int code = switch (predicate) {
+            case "ogt" -> 2;
+            case "olt" -> 4;
+            case "ugt" -> 10;
+            case "ult" -> 12;
+            default -> throw new IllegalArgumentException("Unsupported floating predicate " + predicate);
+        };
+        return ref("LLVMBuildFCmp", builder, code, left, right, empty);
+    }
+
     public MemorySegment oneOf(MemorySegment value, int[] codes) {
         var match = zero(i1);
         for (int code : codes) match = binary("or", match, compare("eq", value, constant(i32, code)));
@@ -235,6 +261,10 @@ public final class Llvm implements AutoCloseable {
             case "trunc" -> "LLVMBuildTrunc";
             case "sext" -> "LLVMBuildSExt";
             case "zext" -> "LLVMBuildZExt";
+            case "bitcast" -> "LLVMBuildBitCast";
+            case "sitofp" -> "LLVMBuildSIToFP";
+            case "fpext" -> "LLVMBuildFPExt";
+            case "fptrunc" -> "LLVMBuildFPTrunc";
             default -> throw new IllegalArgumentException("unsupported LLVM cast " + op);
         };
         return ref(fn, builder, value, type, empty);
@@ -245,7 +275,14 @@ public final class Llvm implements AutoCloseable {
     }
 
     public MemorySegment constant(MemorySegment type, long bits) {
+        if (type.equals(f32) || type.equals(f64))
+            return ref("LLVMConstBitCast", constant(type.equals(f32) ? i32 : i64, bits), type);
         return ref("LLVMConstInt", type, bits, 0);
+    }
+
+    MemorySegment wideConstant(long... words) {
+        var type = ref("LLVMIntTypeInContext", context, words.length * Long.SIZE);
+        return ref("LLVMConstIntOfArbitraryPrecision", type, words.length, arena.allocateFrom(JAVA_LONG, words));
     }
 
     public MemorySegment zero(MemorySegment type) {
@@ -254,6 +291,16 @@ public final class Llvm implements AutoCloseable {
 
     public void internal(MemorySegment symbol) {
         invoke("LLVMSetLinkage", null, symbol, LLVM_INTERNAL_LINKAGE);
+    }
+
+    private MemorySegment attribute(String name) {
+        int kind = (int) invoke("LLVMGetEnumAttributeKindForName", JAVA_INT, arena.allocateFrom(name), (long) name.length());
+        if (kind == 0) throw new IllegalArgumentException("Unknown LLVM attribute " + name);
+        return ref("LLVMCreateEnumAttribute", context, kind, 0L);
+    }
+
+    void attribute(MemorySegment function, String name) {
+        invoke("LLVMAddAttributeAtIndex", null, function, -1, attribute(name));
     }
 
     public MemorySegment stackSlot(MemorySegment type) {
@@ -289,6 +336,23 @@ public final class Llvm implements AutoCloseable {
             memset = function("llvm.memset.inline.p0.i64", voidType, ptr, i8, i64, i1);
         // LLVM 21 can merge adjacent nonvolatile fills into an ordinary libc memset at O3.
         call(memset, pointer, zero(i8), constant(i64, bytes), constant(i1, 1));
+    }
+
+    private MemorySegment declaration(String name, MemorySegment result, MemorySegment[] arguments) {
+        return declarations.computeIfAbsent(name, key -> function(key, result,
+                Arrays.stream(arguments).map(this::typeOf).toArray(MemorySegment[]::new)));
+    }
+
+    MemorySegment intrinsic(String name, MemorySegment result, MemorySegment... arguments) {
+        return call(declaration(name, result, arguments), arguments);
+    }
+
+    MemorySegment dllImport(String name, MemorySegment result, MemorySegment... arguments) {
+        var target = declaration(name, result, arguments);
+        invoke("LLVMSetDLLStorageClass", null, target, 1);
+        var instruction = call(target, arguments);
+        invoke("LLVMAddCallSiteAttribute", null, instruction, -1, attribute("nobuiltin"));
+        return instruction;
     }
 
     public MemorySegment call(MemorySegment function, MemorySegment... arguments) {

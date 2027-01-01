@@ -50,7 +50,9 @@ decisions.
   literals, runtime queries and successive workers on all six targets.
   [Narrow primitive storage and calls](verification.md#narrow-primitive-values)
   matched HotSpot on the same targets. [Floating-point arithmetic and
-  conversions](compiler-plan.md#compiler-and-libraries) are next.
+  conversions](verification.md#floating-point-values) matched 2,720 results
+  per target in each of four caller rounding modes. [Automatic FFM
+  downcalls](compiler-plan.md#compiler-and-libraries) are next.
   [Entry walks](verification.md#semantic-inventory) missed both counter
   actions and the Showcase startup callbacks. [Root liveness](verification.md#managed-reference-lifetimes)
   covers normal and exceptional paths. [Custom exceptions, stack traces
@@ -58,6 +60,9 @@ decisions.
   passed on all six targets. Successive workers share class state within
   one application. [Concurrent mutation](compiler-runtime-plan.md#r3-java-threads-and-a-shared-heap)
   and [general library calls](compiler-plan.md#expansion-after-the-qr-kernel) remain open.
+  The [allocation and GC plan](compiler-gc-plan.md) starts with
+  [measuring the current collector](verification.md#compiler-memory-management)
+  before testing per-allocation storage choices.
 
 - **Text alignment.** The font-book renderer uses the scaled CSS line
   for layout and drawing. [ADR-0867](snapshot/adr/0867-layout-and-paint-share-the-text-line.md)

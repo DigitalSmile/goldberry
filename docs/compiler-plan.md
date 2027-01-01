@@ -42,8 +42,9 @@ acceptance checks](compiler-changes.md).
 - [x] Provide [class mirrors for runtime type queries](verification.md#class-mirrors)
   for the application and `java.base` (Y01).
 - [x] Implement [narrow primitive storage and call boundaries](verification.md#narrow-primitive-values) (N08).
-- [ ] **Next** · Add Java floating-point arithmetic, comparisons and conversions (N09–N15).
-- [ ] [Lower Java FFM downcalls automatically](compiler-runtime-plan.md#automatic-ffm-downcalls)
+- [x] Add [floating-point arithmetic, comparisons and conversions](verification.md#floating-point-values)
+  including raw bit transport, fused operations and rounding control (N09–N15).
+- [ ] **Next** · [Lower Java FFM downcalls automatically](compiler-runtime-plan.md#automatic-ffm-downcalls)
   from reachable bindings to linked symbols in Goldberry and other libraries
   or to typed, cached function pointers (M10–M11, P05–P06).
   Start with the [direct FFM probe](verification.md#direct-ffm-probe).
@@ -76,6 +77,10 @@ acceptance checks](compiler-changes.md).
   across successive workers in one application.
 - [ ] R3 · [Allow concurrent workers](compiler-runtime-plan.md#r3-java-threads-and-a-shared-heap)
   with coordinated collection, monitors, interrupts and Java memory ordering (H04, M04–M09, T01–T06, T08).
+- [ ] [Investigate allocation and garbage collection](compiler-gc-plan.md),
+  prototype compiler-assisted allocation on one application heap and
+  [qualify the selected design for production](verification.md#compiler-memory-management)
+  on all six targets (A14, M02–M04, H01, H03–H04).
 - [x] R4 · [Probe typed calls and callbacks on Linux x64](verification.md#native-call-options).
 - [ ] R4 · Generate [typed adapters and callbacks](compiler-runtime-plan.md#native-calls).
   Verify aggregates, lifetimes and calling conventions on each target (M10–M11, P05–P06).
@@ -146,10 +151,10 @@ live under `dev.goldberry.compiler`.
 | Package | Responsibility |
 |---|---|
 | [`wala`](../compiler/src/main/java/dev/goldberry/compiler/wala/Program.java) | Select the entry, [follow application and JDK calls](../compiler/src/main/java/dev/goldberry/compiler/wala/ProgramGraph.java), discover required initializers and resolve declarations. |
-| [`wala.input`](../compiler/src/main/java/dev/goldberry/compiler/wala/input/ProtectedFields.java) | Preserve exceptional control flow for protected static accesses in WALA's analysis copy. |
+| [`wala.input`](../compiler/src/main/java/dev/goldberry/compiler/wala/input/ProtectedFields.java) | Preserve exceptional control flow for protected static accesses and distinct NaN payloads in WALA's analysis copy. |
 | [`wala.analysis`](../compiler/src/main/java/dev/goldberry/compiler/wala/analysis/HeapAnalysis.java) | Select storage for the graph and identify [live roots](../compiler/src/main/java/dev/goldberry/compiler/wala/analysis/LiveReferences.java) at each collection point. |
 | [`wala.exceptions`](../compiler/src/main/java/dev/goldberry/compiler/wala/exceptions/ExceptionHandlers.java) | Identify concrete throwable classes and select the matching Java handler and predecessor. |
-| [`llvm.ir`](../compiler/src/main/java/dev/goldberry/compiler/llvm/ir/Llvm.java) | Own LLVM 21 bindings, [integer operations](../compiler/src/main/java/dev/goldberry/compiler/llvm/ir/JavaIntegers.java), verification and optimization. |
+| [`llvm.ir`](../compiler/src/main/java/dev/goldberry/compiler/llvm/ir/Llvm.java) | Own LLVM 21 bindings, [numeric operations](../compiler/src/main/java/dev/goldberry/compiler/llvm/ir/JavaNumbers.java), verification and optimization. |
 | [`llvm.runtime`](../compiler/src/main/java/dev/goldberry/compiler/llvm/runtime/ManagedHeap.java) | Emit heap, root frame and [throwable services](../compiler/src/main/java/dev/goldberry/compiler/llvm/runtime/Throwables.java) against the [C17 ABI](../compiler/runtime/include/gb_runtime.h). |
 | [`llvm.module`](../compiler/src/main/java/dev/goldberry/compiler/llvm/module/KernelModule.java) | Declare helpers, emit [class mirrors](../compiler/src/main/java/dev/goldberry/compiler/llvm/module/ClassMirrors.java) and lay out [class state and bounded storage](../compiler/src/main/java/dev/goldberry/compiler/llvm/module/KernelStorage.java) once per module. |
 | [`llvm.method`](../compiler/src/main/java/dev/goldberry/compiler/llvm/method/MethodFrame.java) | Bind [SSA values](../compiler/src/main/java/dev/goldberry/compiler/llvm/method/SsaValues.java), manage the activation and connect [normal](../compiler/src/main/java/dev/goldberry/compiler/llvm/method/ControlFlow.java) and [exceptional](../compiler/src/main/java/dev/goldberry/compiler/llvm/method/ExceptionFlow.java) edges. |
@@ -181,6 +186,7 @@ directly through the existing LLVM binding.
 | WALA evidence | Java decision | LLVM and runtime contract |
 |---|---|---|
 | Integer operands and conversion types | Preserve wrapping, shift distance, narrowing and division failure. | Emit LLVM arithmetic and a status edge. No heap import. |
+| Floating operands and conversion types | Preserve rounding, subnormals, signed zeros, comparison bias and saturation. | Set the [floating-point environment](../compiler/src/main/java/dev/goldberry/compiler/llvm/ir/FloatingEnvironment.java) around Java execution. Use platform math symbols where required. |
 | A resolved static access | Identify the declaring type, first active use and storage lifetime. | Call the initializer on the required edge. Use isolated storage when proven safe, otherwise require managed class state. |
 | Allocation, array length, loads and stores | Establish element type, checked size, lifetime, null and bounds behavior. | Use bounded local storage when proven safe. Otherwise pass live roots and the component code to the [array allocator](../compiler/runtime/README.md#copy-and-clone-services). Copies and clones preserve the actual array kind. |
 | A call site and its possible targets | Establish dispatch, access, failure and whether the call may collect or block. | Use a direct helper when unambiguous. Preserve a dynamic receiver check otherwise. Publish live references before an allocating call. Reject unknown targets. |
@@ -247,8 +253,8 @@ rethrowing a failure from a previous worker.
    cover `Example.library`, `Integer.rotateLeft` and its declaring class
    initializer. Extend the same graph to additional library bodies as
    their dependencies become available. [Narrow integers and booleans](verification.md#narrow-primitive-values)
-   retain int computation width. Add floating point, testing signed zero,
-   NaN and conversion limits.
+   retain int computation width. [Floating-point checks](verification.md#floating-point-values)
+   cover signed zero, NaN and conversion limits.
 5. **Objects and dispatch.** Start with bounded, non-escaping instances.
    Use WALA declarations for inherited layouts and
    [receiver analysis](https://github.com/wala/WALA/wiki/Pointer-Analysis)

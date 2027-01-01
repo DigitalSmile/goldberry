@@ -2,7 +2,7 @@ plugins {
     id 'java'
 }
 
-description = 'JDK 25 integer kernels from WALA SSA to LLVM'
+description = 'JDK 25 kernels from WALA SSA to LLVM'
 group = 'dev.goldberry'
 
 def javaVersion = libs.versions.java.get() as int
@@ -29,7 +29,7 @@ dependencies {
 }
 
 tasks.register('walaOnlyCompile', JavaExec) {
-    description = 'Compiles a static integer kernel from the WALA call graph to an LLVM object.'
+    description = 'Compiles a static (II)I entry from the WALA call graph to an LLVM object.'
     classpath = sourceSets.main.runtimeClasspath
     mainClass = 'dev.goldberry.compiler.wala.WalaMain'
     workingDir rootDir

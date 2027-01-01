@@ -13,7 +13,7 @@ import com.ibm.wala.classLoader.IField;
 import com.ibm.wala.classLoader.IMethod;
 import com.ibm.wala.classLoader.ShrikeClass;
 
-import dev.goldberry.compiler.llvm.ir.JavaIntegers;
+import dev.goldberry.compiler.llvm.ir.JavaNumbers;
 import dev.goldberry.compiler.llvm.ir.Llvm;
 import dev.goldberry.compiler.wala.Program;
 import dev.goldberry.compiler.wala.analysis.LiveReferences;
@@ -153,7 +153,7 @@ public final class Throwables {
                         indices.put(field, references++);
                     } else {
                         indices.put(field, scalars.size());
-                        scalars.add(t.isReferenceType() ? llvm.ptr : JavaIntegers.storageType(llvm, t));
+                        scalars.add(t.isReferenceType() ? llvm.ptr : JavaNumbers.storageType(llvm, t));
                     }
                 }
             }

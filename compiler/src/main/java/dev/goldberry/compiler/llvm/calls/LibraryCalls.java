@@ -60,6 +60,7 @@ final class LibraryCalls {
         var mirrors = method.module.mirrors;
         var selector = call.getDeclaredTarget().getSelector().toString();
         return switch (selector) {
+            case "desiredAssertionStatus()Z" -> llvm.zero(llvm.i32);
             case "isAssignableFrom(Ljava/lang/Class;)Z" -> {
                 var source = method.values.get(call.getUse(1));
                 failures.requireNonNull(call, source);

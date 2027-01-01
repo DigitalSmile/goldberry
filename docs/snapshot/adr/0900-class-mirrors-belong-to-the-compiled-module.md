@@ -3,6 +3,8 @@
 ## Status
 
 Accepted on 2027-01-01. Extends [independent Java execution](0895-goldberry-owns-java-execution.md).
+The [floating-point decision](0902-java-controls-the-floating-point-environment.md)
+supersedes the direct `TYPE` reads for `Float` and `Character`.
 
 ## Context
 

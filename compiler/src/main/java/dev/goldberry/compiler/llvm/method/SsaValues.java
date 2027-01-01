@@ -34,6 +34,10 @@ public final class SsaValues {
         if (symbols.isIntegerConstant(number)) return llvm.constant(llvm.i32, symbols.getIntValue(number));
         if (symbols.isBooleanConstant(number)) return llvm.constant(llvm.i32, symbols.isTrue(number) ? 1 : 0);
         if (symbols.isLongConstant(number)) return llvm.constant(llvm.i64, symbols.getLongValue(number));
+        if (symbols.isFloatConstant(number))
+            return llvm.constant(llvm.f32, Float.floatToRawIntBits(symbols.getFloatValue(number)));
+        if (symbols.isDoubleConstant(number))
+            return llvm.constant(llvm.f64, Double.doubleToRawLongBits(symbols.getDoubleValue(number)));
         throw new IllegalArgumentException("Unsupported SSA value " + symbols.getValueString(number));
     }
 

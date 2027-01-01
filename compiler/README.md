@@ -60,9 +60,9 @@ Recompile objects that imported `gb_rt_v1_*` and link them with the
 ## Supported inputs
 
 The entry takes two ints and returns an int. Helpers can pass and return
-integral values, booleans, supported arrays, throwable references and class mirrors. They can also
-return `void`. Supported operations include integer
-arithmetic, shifts, bit operations, narrowing conversions, comparisons,
+all primitive types, supported arrays, throwable references and class mirrors.
+They can also return `void`. Supported operations include integer and
+floating-point arithmetic, shifts, bit operations, conversions, comparisons,
 branches, switches and loops. Java calls must be acyclic and
 resolved. Instance methods are supported on throwable subclasses.
 Volatile fields, general objects, synchronization and arbitrary library
@@ -97,6 +97,38 @@ This applies to both bounded and managed arrays. Rebuild the C runtime
 before linking managed code that allocates boolean, short or char arrays.
 [Worker example](src/test/java/dev/goldberry/compiler/runtime/NarrowValues.java) ·
 [Hardware checks](../docs/verification.md#narrow-primitive-values)
+
+### Floating-point values
+
+Use `float` and `double` in expressions, helpers, static fields and
+throwable fields. The entry convention stays the same. This example
+accepts two floats as raw bits and returns the bits of their quotient.
+
+```java
+class Quotient {
+    static int run(int left, int right) {
+        float a = Float.intBitsToFloat(left);
+        float b = Float.intBitsToFloat(right);
+        return Float.floatToRawIntBits(a / b);
+    }
+}
+```
+
+Division by zero produces infinity or NaN. Remainder follows Java `%`.
+Each operation rounds at its own precision. Use `Math.fma` to request a
+single rounding. Conversions to int and long truncate toward zero, map
+NaN to zero and saturate at the limits. Raw bit conversions preserve
+quiet NaN payloads. The ordinary `floatToIntBits` and `doubleToLongBits`
+methods canonicalize NaNs. The compiler also follows JDK bodies for
+`compare`, `min`, `max`, `abs`, `signum` and `copySign`. Target assertions
+are disabled by default.
+
+For standalone kernels using remainder or fused multiply-add, link the
+platform math library. On Linux and macOS place `-lm` after `kernel.o`.
+The Windows target uses the Universal CRT for fused operations.
+The [CMake host](runtime/README.md#worker-entry) handles these dependencies.
+Floating-point arrays and general math library coverage remain open.
+[HotSpot and hardware comparisons](../docs/verification.md#floating-point-values)
 
 ### Copying and cloning arrays
 

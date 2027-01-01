@@ -12,7 +12,7 @@ import com.ibm.wala.ssa.SSACFG;
 import com.ibm.wala.ssa.SSAConditionalBranchInstruction;
 import com.ibm.wala.ssa.SSASwitchInstruction;
 
-import dev.goldberry.compiler.llvm.ir.JavaIntegers;
+import dev.goldberry.compiler.llvm.ir.JavaNumbers;
 import dev.goldberry.compiler.llvm.ir.Llvm;
 import dev.goldberry.compiler.llvm.module.KernelModule;
 
@@ -26,14 +26,14 @@ public final class ControlFlow {
     private final MemorySegment[] blocks;
     private final ArrayDeque<ISSABasicBlock> work = new ArrayDeque<>();
     private final SsaValues values;
-    private final JavaIntegers integers;
+    private final JavaNumbers numbers;
 
     public ControlFlow(KernelModule module, MemorySegment function, SSACFG cfg, SsaValues values) {
         llvm = module.llvm;
         this.function = function;
         this.cfg = cfg;
         this.values = values;
-        integers = module.integers;
+        numbers = module.numbers;
         blocks = new MemorySegment[cfg.getMaxNumber() + 1];
         llvm.position(target(cfg.entry()));
     }
@@ -75,7 +75,7 @@ public final class ControlFlow {
     }
 
     public void branch(ISSABasicBlock block, SSAConditionalBranchInstruction branch) {
-        var test = integers.condition(branch.getOperator(),
+        var test = numbers.condition(branch.getOperator(),
                 values.get(branch.getUse(0)), values.get(branch.getUse(1)));
         llvm.branch(test, edge(block, cfg.getBlockForInstruction(branch.getTarget())),
                 edge(block, cfg.getBlockForInstruction(branch.iIndex() + 1)));

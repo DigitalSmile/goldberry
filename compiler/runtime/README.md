@@ -248,6 +248,13 @@ under collection pressure and on an exhausted heap.
 
 ### Worker entry
 
+For kernels with [floating-point arithmetic](../README.md#floating-point-values),
+both exported entries run Java with nearest-even rounding and gradual
+underflow. They restore the caller's floating-point control and status
+on success and failure. The CMake host links the platform math library.
+Keep the Windows Universal CRT import libraries available when linking
+objects that use fused multiply-add.
+
 The CLI adapter calls `gb_managed_v1(heap, parent, x, y, result)` with a
 16 MiB budget and a null parent. A native caller with live references
 must pass its current frame. The generated code stores each primitive

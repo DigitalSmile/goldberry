@@ -7,6 +7,9 @@ capabilities and [Verification](verification.md) for outstanding checks.
 
 Track completed and open milestones in the [delivery checklist](compiler-plan.md#delivery-checklist).
 
+- Measure [allocation and collection costs](compiler-gc-plan.md), prototype
+  lifetime-based storage and qualify the selected collector on all six
+  targets. [Production checks](verification.md#compiler-memory-management)
 - Coordinate [concurrent heap access](compiler-runtime-plan.md#r3-java-threads-and-a-shared-heap)
   before admitting overlapping workers. Extend throwable text to general
   managed strings, handle explicitly replaced traces and cover missing
@@ -16,10 +19,8 @@ Track completed and open milestones in the [delivery checklist](compiler-plan.md
   Account for the counter commands and Showcase startup callbacks missing
   from the [first entry walks](verification.md#semantic-inventory) before
   estimating the two smoke tests.
-- Implement floating-point arithmetic, comparisons and conversions
-  ([N09–N15](compiler-changes.md#n-numeric-and-boolean-values)). Extend
-  [array support](verification.md#narrow-primitive-values) to the remaining
-  primitive kinds, general references and multiple dimensions.
+- Extend [array support](verification.md#narrow-primitive-values) to
+  `long`, `float`, `double`, general references and multiple dimensions.
   Cover non-array cloning and identity hashes.
   Track dynamically supplied classes under
   [L12](compiler-changes.md#l-loading-linking-and-initialization).
@@ -131,6 +132,10 @@ integration is on hold.
 
 ## Answered
 
+- **Floating-point values.** [ADR-0902](snapshot/adr/0902-java-controls-the-floating-point-environment.md)
+  covers precision, rounding, NaN payloads and math imports.
+  [Direct and managed runs](verification.md#floating-point-values)
+  passed on all six targets.
 - **Narrow primitive values.** [ADR-0901](snapshot/adr/0901-narrow-values-use-int-operands.md)
   covers field and array stores, Java argument passing and declared
   narrow returns. [Raw bytecode and worker checks](verification.md#narrow-primitive-values)

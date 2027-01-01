@@ -10,13 +10,14 @@ import com.ibm.wala.shrike.shrikeBT.IConditionalBranchInstruction;
 import com.ibm.wala.shrike.shrikeBT.IShiftInstruction;
 import com.ibm.wala.types.TypeReference;
 
-/// Java integer rules that differ from LLVM's native arithmetic. One instance per module.
+/// Java numeric types, arithmetic and conversions. One instance per module.
 ///
 /// @hidden
-public final class JavaIntegers {
+public final class JavaNumbers {
     private final Llvm llvm;
+    private boolean floating;
 
-    public JavaIntegers(Llvm llvm) {
+    public JavaNumbers(Llvm llvm) {
         this.llvm = llvm;
     }
 
@@ -31,7 +32,9 @@ public final class JavaIntegers {
         if (type == TypeReference.Char || type == TypeReference.Short) return llvm.i16;
         if (type == TypeReference.Int) return llvm.i32;
         if (type == TypeReference.Long) return llvm.i64;
-        throw new IllegalArgumentException("Unsupported integer type " + type);
+        if (type == TypeReference.Float) return llvm.f32;
+        if (type == TypeReference.Double) return llvm.f64;
+        throw new IllegalArgumentException("Unsupported numeric type " + type);
     }
 
     private static boolean narrow(TypeReference type) {
@@ -54,16 +57,50 @@ public final class JavaIntegers {
     }
 
     public MemorySegment convert(TypeReference to, MemorySegment value) {
+        var from = llvm.typeOf(value);
+        if (to == TypeReference.Float || to == TypeReference.Double) {
+            floating = true;
+            String op = real(from) ? (to == TypeReference.Float ? "fptrunc" : "fpext") : "sitofp";
+            return llvm.cast(op, value, type(to));
+        }
+        if (real(from)) {
+            floating = true;
+            var bits = to == TypeReference.Long ? "i64" : "i32";
+            var precision = from.equals(llvm.f32) ? "f32" : "f64";
+            var integer = llvm.intrinsic("llvm.fptosi.sat." + bits + "." + precision, type(to), value);
+            return normalize(to, integer);
+        }
         if (to == TypeReference.Long) return llvm.cast("sext", value, llvm.i64);
         if (to == TypeReference.Int) return llvm.cast("trunc", value, llvm.i32);
         if (narrow(to)) return normalize(to, value);
         throw new IllegalArgumentException("Unsupported conversion to " + to);
     }
 
-    /// Emits Java shifts and arithmetic. The failure handler terminates the divide-by-zero path.
+    private boolean real(MemorySegment type) {
+        return type.equals(llvm.f32) || type.equals(llvm.f64);
+    }
+
+    public boolean usesFloatingPoint() {
+        return floating;
+    }
+
+    public MemorySegment negate(MemorySegment value) {
+        var type = llvm.typeOf(value);
+        return real(type) ? llvm.fneg(value) : llvm.binary("sub", llvm.zero(type), value);
+    }
+
+    public MemorySegment fma(MemorySegment a, MemorySegment b, MemorySegment c) {
+        floating = true;
+        var type = llvm.typeOf(a);
+        // Zig's Windows fallback can produce NaN when the exact product underflows. Import UCRT directly.
+        if (llvm.windows) return llvm.dllImport(type.equals(llvm.f32) ? "fmaf" : "fma", type, a, b, c);
+        return llvm.intrinsic(type.equals(llvm.f32) ? "llvm.fma.f32" : "llvm.fma.f64", type, a, b, c);
+    }
+
+    /// Emits Java shifts and arithmetic. Only integer division and remainder trap on zero.
     ///
     /// @param function enclosing LLVM function
-    /// @param op WALA integer operator
+    /// @param op WALA numeric operator
     /// @param left operand that determines the result width
     /// @param right second operand, an int for shift distances
     /// @param failure emitter for the Java failure status
@@ -71,6 +108,10 @@ public final class JavaIntegers {
     public MemorySegment binary(MemorySegment function, IBinaryOpInstruction.IOperator op, MemorySegment left,
                                 MemorySegment right, IntConsumer failure) {
         var type = llvm.typeOf(left);
+        if (real(type)) {
+            floating = true;
+            return llvm.binary("f" + op, left, right);
+        }
         if (op instanceof IShiftInstruction.Operator shift) {
             // The shift count is always an int, even when the shifted value is a long.
             boolean wide = type.equals(llvm.i64);
@@ -95,9 +136,13 @@ public final class JavaIntegers {
     }
 
     public MemorySegment compare(IComparisonInstruction.Operator op, MemorySegment left, MemorySegment right) {
-        if (op != IComparisonInstruction.Operator.CMP) throw new IllegalArgumentException("Unsupported comparison " + op);
-        var less = llvm.compare("slt", left, right);
-        var greater = llvm.compare("sgt", left, right);
+        boolean integral = op == IComparisonInstruction.Operator.CMP;
+        floating |= !integral;
+        // Exactly one predicate accepts unordered operands, selecting the Java NaN bias.
+        var less = integral ? llvm.compare("slt", left, right)
+                : llvm.fcmp(op == IComparisonInstruction.Operator.CMPL ? "ult" : "olt", left, right);
+        var greater = integral ? llvm.compare("sgt", left, right)
+                : llvm.fcmp(op == IComparisonInstruction.Operator.CMPG ? "ugt" : "ogt", left, right);
         return llvm.binary("sub", llvm.cast("zext", greater, llvm.i32), llvm.cast("zext", less, llvm.i32));
     }
 

@@ -1,9 +1,11 @@
 package dev.goldberry.compiler.llvm;
 
 import java.io.IOException;
+import java.lang.foreign.MemorySegment;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
+import dev.goldberry.compiler.llvm.ir.FloatingEnvironment;
 import dev.goldberry.compiler.llvm.ir.Llvm;
 import dev.goldberry.compiler.llvm.module.KernelModule;
 import dev.goldberry.compiler.wala.Program;
@@ -23,9 +25,9 @@ public final class WalaLlvm {
     public static void emit(Program program, Path library, String target, Path output) throws IOException {
         try (var llvm = new Llvm(library, target)) {
             var module = new KernelModule(llvm, program);
-            export(module);
             for (var node : program.nodes()) new MethodEmitter(module, node, module.function(node)).emit();
             module.mirrors.emitQueries();
+            export(module);
             llvm.emit(Files.createDirectory(output).resolve("kernel.o"));
         }
     }
@@ -34,7 +36,6 @@ public final class WalaLlvm {
         var llvm = module.llvm;
         var storage = module.storage;
         var exceptions = module.exceptions;
-        var body = module.function(module.program.entry());
         var entry = llvm.function("gb_managed_v1", llvm.i32, llvm.ptr, llvm.ptr, llvm.i32, llvm.i32, llvm.ptr);
         llvm.position(llvm.block(entry, "entry"));
         var x = llvm.param(entry, 2);
@@ -45,10 +46,10 @@ public final class WalaLlvm {
         var none = llvm.zero(llvm.ptr);
         if (storage.heap == null) {
             exceptions.report(entry, heap, parent, 0, none);
-            llvm.ret(llvm.call(body, storage.prepare(), result, heap, parent, none, none, x, y));
+            llvm.ret(invoke(module, entry, storage.prepare(), result, heap, parent, none, none, x, y));
             var direct = llvm.function("kernel", llvm.i32, llvm.i32, llvm.i32, llvm.ptr);
             llvm.position(llvm.block(direct, "entry"));
-            llvm.ret(llvm.call(body, storage.prepare(), llvm.param(direct, 2), none, none, none, none,
+            llvm.ret(invoke(module, direct, storage.prepare(), llvm.param(direct, 2), none, none, none, none,
                     llvm.param(direct, 0), llvm.param(direct, 1)));
         } else {
             storage.heap.enter(entry, heap);
@@ -56,10 +57,16 @@ public final class WalaLlvm {
             var pending = llvm.stackSlot(llvm.ptr);
             llvm.store(llvm.zero(llvm.ptr), pending);
             parent = storage.heap.frame(parent, pending, 1);
-            var status = llvm.call(body, state, result, heap, parent, pending, llvm.zero(llvm.ptr), x, y);
+            var status = invoke(module, entry, state, result, heap, parent, pending, none, x, y);
             llvm.call(exceptions.pending, heap, llvm.load(llvm.ptr, pending));
             var custom = llvm.constant(llvm.i32, 12);
             llvm.ret(llvm.select(llvm.compare("ugt", status, custom), custom, status));
         }
+    }
+
+    private static MemorySegment invoke(KernelModule module, MemorySegment entry, MemorySegment... arguments) {
+        var body = module.function(module.program.entry());
+        return module.numbers.usesFloatingPoint() ? FloatingEnvironment.call(module.llvm, entry, body, arguments)
+                : module.llvm.call(body, arguments);
     }
 }

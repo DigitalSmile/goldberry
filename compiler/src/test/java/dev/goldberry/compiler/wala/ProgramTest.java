@@ -148,8 +148,9 @@ class ProgramTest {
     @Test
     void readsPrimitiveMirrorsWithoutBypassingApplicationTypeFields() throws Exception {
         var program = program(Mirrors.class.getName() + ".run");
-        assertEquals(List.of(Mirrors.class.getName() + ".run(II)I", Mirrors.Wrapper.class.getName() + ".<clinit>()V"),
-                program.nodes().stream().map(node -> node.getMethod().getSignature()).toList());
+        assertEquals(Set.of(Mirrors.class.getName() + ".run(II)I", Mirrors.Wrapper.class.getName() + ".<clinit>()V",
+                        "java.lang.Character.<clinit>()V", "java.lang.Float.<clinit>()V"),
+                program.nodes().stream().map(node -> node.getMethod().getSignature()).collect(Collectors.toSet()));
         assertFalse(HeapAnalysis.requiresHeap(program));
     }
 

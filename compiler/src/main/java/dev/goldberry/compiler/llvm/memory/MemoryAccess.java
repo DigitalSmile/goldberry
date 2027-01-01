@@ -15,7 +15,7 @@ import com.ibm.wala.ssa.SSANewInstruction;
 import com.ibm.wala.ssa.SSAPutInstruction;
 import com.ibm.wala.types.TypeReference;
 
-import dev.goldberry.compiler.llvm.ir.JavaIntegers;
+import dev.goldberry.compiler.llvm.ir.JavaNumbers;
 import dev.goldberry.compiler.llvm.ir.Llvm;
 import dev.goldberry.compiler.llvm.method.ExceptionFlow;
 import dev.goldberry.compiler.llvm.method.MethodFrame;
@@ -71,7 +71,7 @@ public final class MemoryAccess {
             if (types.getType(store.getArrayRef()).getTypeReference() == TypeReference.BooleanArray)
                 type = TypeReference.Boolean;
         }
-        llvm.store(method.module.integers.normalize(type, value), element(store));
+        llvm.store(method.module.numbers.normalize(type, value), element(store));
     }
 
     public MemorySegment load(SSAGetInstruction get) {
@@ -79,14 +79,14 @@ public final class MemoryAccess {
         var primitive = Program.primitiveMirror(get, field);
         if (primitive != null) return method.module.mirrors.primitive(primitive);
         var type = get.getDeclaredFieldType();
-        var layout = type.isReferenceType() ? method.module.type(type) : JavaIntegers.storageType(llvm, type);
-        return method.module.integers.loaded(type, llvm.load(layout, fieldAddress(get, field)));
+        var layout = type.isReferenceType() ? method.module.type(type) : JavaNumbers.storageType(llvm, type);
+        return method.module.numbers.loaded(type, llvm.load(layout, fieldAddress(get, field)));
     }
 
     public void store(SSAPutInstruction put) {
         if (managed != null && LiveReferences.managed(put.getDeclaredFieldType()) && method.permanent(put.getVal()))
             throw new IllegalArgumentException("Cannot store text or metadata in traced fields");
-        var value = method.module.integers.stored(put.getDeclaredFieldType(), method.values.get(put.getVal()));
+        var value = method.module.numbers.stored(put.getDeclaredFieldType(), method.values.get(put.getVal()));
         llvm.store(value, fieldAddress(put, method.module.program.field(put)));
     }
 

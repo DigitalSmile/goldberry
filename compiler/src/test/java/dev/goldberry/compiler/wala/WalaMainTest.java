@@ -278,11 +278,13 @@ class WalaMainTest {
     }
 
     @SuppressWarnings("restricted")
-    static MethodHandle link(Arena arena, Path work) throws Exception {
+    static MethodHandle link(Arena arena, Path work, String... libraries) throws Exception {
         var object = work.resolve("out/kernel.o");
         var library = work.resolve("kernel.so");
-        var linker = new ProcessBuilder("cc", "-shared", "-nostdlib", "-Wl,-z,defs", object.toString(),
-                "-o", library.toString()).inheritIO().start();
+        var command = new ProcessBuilder("cc", "-shared", "-nostdlib", "-Wl,-z,defs", object.toString());
+        command.command().addAll(List.of(libraries));
+        command.command().addAll(List.of("-o", library.toString()));
+        var linker = command.inheritIO().start();
         if (!linker.waitFor(30, TimeUnit.SECONDS)) {
             linker.destroyForcibly();
             throw new AssertionError("Native linker hung");
