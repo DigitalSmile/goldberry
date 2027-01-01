@@ -5,6 +5,10 @@ WALA reads the class hierarchy, resolves static calls and builds SSA.
 The emitter maps those values and control-flow edges to LLVM 21.
 The object has no dependency on a JVM or a Goldberry runtime.
 
+[Implementation plan](../docs/compiler-plan.md) ·
+[Native runtime plan](../docs/compiler-runtime-plan.md) ·
+[Production kernel checks](../docs/verification.md#production-kernel-baseline)
+
 ## Compile a kernel
 
 From the repository root on Linux x64, set `JAVA_HOME` to a JDK 25
@@ -28,6 +32,11 @@ The exported function is `int32_t kernel(int32_t x, int32_t y, int32_t *result)`
 Supply a writable, aligned result slot. On success the function writes
 the result and returns 0. Division or remainder by zero returns 2 and
 leaves the slot unchanged, including when a helper fails.
+
+To produce a native executable with the same object, follow the
+[C17 runtime instructions](runtime/README.md#build-and-run). The host uses
+a libuv worker and a private rpmalloc heap. Generated code currently
+uses only the scalar entry.
 
 ## Supported inputs
 

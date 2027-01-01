@@ -19,8 +19,13 @@ decisions.
 ## Current development
 
 - **WALA compiler.** The [compiler](../compiler/README.md) emits integer
-  kernels as native objects with a caller-owned result slot.
-  [Native checks](verification.md#wala-compiler)
+  kernels as native objects with a caller-owned result slot. Lottie scaling
+  matched Java on [all 65,536 pairs](verification.md#production-kernel-baseline).
+  The [implementation plan](compiler-plan.md) starts with initializer
+  discovery for the QR encoder's lookup tables. The optional
+  [C17 runtime](../compiler/runtime/README.md) runs scalar code on a
+  libuv worker. Its worker-local collector has [native tests](verification.md#native-runtime-kernel).
+  [Allocating from LLVM](compiler-plan.md#first-managed-call) remains open.
 
 - **Text alignment.** The font-book renderer uses the scaled CSS line
   for layout and drawing. [ADR-0867](snapshot/adr/0867-layout-and-paint-share-the-text-line.md)

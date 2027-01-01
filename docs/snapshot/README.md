@@ -474,6 +474,9 @@ records its original fragments and destinations.
 79. Move [ADR-0893](adr/0893-emit-llvm-directly-from-wala-ssa.md)
     to `book/src/adr/` after ADR-0867. Index it under build, testing
     and release and adjust the build and verification links.
+80. Move [ADR-0894](adr/0894-link-native-services-through-a-small-c-abi.md)
+    to `book/src/adr/` after ADR-0893. Index it under build, testing
+    and release and adjust the runtime plan and verification links.
 
 When staging a new widget, include its guide heading, catalogue row and a
 working example. Place upgrade steps in `changelog-breaking-changes.md`.

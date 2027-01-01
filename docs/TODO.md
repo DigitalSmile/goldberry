@@ -3,6 +3,18 @@
 Open implementation work and decisions. See [Status](status.md) for current
 capabilities and [Verification](verification.md) for outstanding checks.
 
+## WALA compiler
+
+- [Discover class initializers](compiler-plan.md#1-find-the-required-initializers)
+  reached through static fields and calls. Keep the exported method distinct
+  from analysis roots. [Graph probes](verification.md#production-kernel-baseline)
+- [Execute scalar initialization](compiler-plan.md#2-execute-scalar-initialization)
+  and [compile the QR tables](compiler-plan.md#3-compile-the-qr-tables).
+  Compare the original multiplication method with Java for all 65,536 pairs.
+- [Publish roots and allocate from LLVM](compiler-runtime-plan.md#r1-first-allocation-from-llvm).
+  Exercise the [first managed call](compiler-plan.md#first-managed-call)
+  under forced collection. [Runtime checks](verification.md#native-runtime-kernel)
+
 ## Downstream gaps
 
 - **Gradle and IDE plugins.** Verify portable JVM distributions and host
@@ -103,6 +115,10 @@ integration is on hold.
 [ADR-0440](../book/src/adr/0440-the-accessibility-bridge-is-on-hold-and-the-semantics-tree-stays.md)
 
 ## Answered
+
+- **Native runtime kernel.** The [linked C17 host](verification.md#native-runtime-kernel)
+  runs a WALA object on a libuv worker. Native tests exercise collection
+  and worker shutdown with rpmalloc.
 
 - **Native integer kernels.** WALA supplies the call graph and SSA.
   LLVM emits an object that [links without runtime libraries](verification.md#wala-compiler).

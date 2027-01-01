@@ -3,6 +3,7 @@
 ## Status
 
 Accepted on 2027-01-01.
+Extended by [the optional native runtime](0894-link-native-services-through-a-small-c-abi.md).
 
 ## Context
 
@@ -30,4 +31,5 @@ supported subset stop compilation. Additional Java features need their
 own semantics and executable comparisons with the JDK.
 
 [Build instructions](../../../compiler/README.md) ·
+[Implementation plan](../../compiler-plan.md) ·
 [Verification](../../verification.md#wala-compiler)

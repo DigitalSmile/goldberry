@@ -49,6 +49,122 @@ Javadoc, Markdown and licence checks passed.
     :checkMarkdown :checkLicenses
 ```
 
+#### Production kernel baseline
+
+2027-01-01 at `a76f4f508`, Linux x64, Temurin 25.0.5.1+2, WALA 1.9.0,
+LLVM 21.1 and a private Gradle cache. This is the starting point for
+the [implementation plan](compiler-plan.md).
+
+```bash
+work=$(mktemp -d)
+opts=(--offline --max-workers=2 -Pgoldberry.skipNative=true)
+scale=dev.goldberry.image.lottie.Scratch
+input=core/build/classes/java/main/dev/goldberry/image/lottie/Scratch.class
+./gradlew "${opts[@]}" :compiler:test --rerun :core:classes :compiler:walaOnlyCompile \
+    --args="x86_64-linux-gnu $scale.scale(II)I $input $work/scale"
+cc -shared -nostdlib -Wl,-z,defs "$work/scale/kernel.o" -o "$work/scale.so"
+nm -u "$work/scale.so"
+```
+
+All four compiler tests ran and passed. The shared library had no
+undefined symbols. A temporary JDK 25 harness used `privateLookupIn` to
+call [Scratch.scale](../core/src/main/java/dev/goldberry/image/lottie/Scratch.java)
+and the [FFM test's calling convention](../compiler/src/test/java/dev/goldberry/compiler/wala/WalaMainTest.java)
+to call `kernel`. For every channel and factor in 0–255, it reset the
+result to −1, required status 0 and compared the result with the Java
+method. All 65,536 pairs matched.
+
+The following probe is expected to fail until static initialization
+and arrays are supported.
+
+```bash
+mkdir "$work/qr"
+"$JAVA_HOME/bin/javac" --release 25 -d "$work/qr" \
+    core/src/main/java/dev/goldberry/image/qr/encoding/GaloisField.java
+entry='dev.goldberry.image.qr.encoding.GaloisField.multiply(II)I'
+./gradlew "${opts[@]}" :compiler:walaOnlyCompile \
+    --args="x86_64-linux-gnu $entry $work/qr $work/qr-out"
+```
+
+`WalaLlvm.compile` reported `Unsupported class initialization` for
+`GaloisField`. No output directory was created. In a temporary graph
+probe, resolving the static fields through WALA identified the declaring
+class in both inputs. Walking from the selected method alone visited
+one method in each case.
+
+| Input | Initial graph | After requesting the initializer as an additional WALA root |
+|---|---|---|
+| `GaloisField.multiply` | Initializer IR existed outside the walk. | Both methods had IR. WALA reported one entrypoint. |
+| [`Read.run`](compiler-plan.md#1-find-the-required-initializers) | No node for `Bias.<clinit>`. | The entry, initializer and `Bias.twice` had IR. WALA reported two entrypoints. |
+
+The second walk started from nodes found by method reference in a fresh
+application-only `CHACallGraph`. Neither initializer was executed. Native QR
+comparison and execution on other targets remain open.
+
+```bash
+./gradlew "${opts[@]}" :core:test --tests '*GaloisFieldTest' --rerun
+./gradlew "${opts[@]}" --continue :build-logic:test --rerun \
+    :checkMarkdown :checkLicenses :compiler:build :compiler:javadoc
+```
+
+All four Java QR tests and 502 build-logic tests passed without skips.
+The compiler build, Javadoc, Markdown and licence checks passed.
+
+### Native runtime kernel
+
+2027-01-01 on Linux x64 with Temurin 25.0.5.1+2, WALA 1.9.0, LLVM 21.1,
+Zig 0.15.2, CMake 4.2.3 and Ninja. [Runtime build](../compiler/runtime/README.md)
+· [Integration plan](compiler-runtime-plan.md) · [ADR-0894](snapshot/adr/0894-link-native-services-through-a-small-c-abi.md)
+
+Set `JAVA_HOME`, `LLVM_LIBRARY` and `PATH` as in the build instructions.
+The release archives downloaded from the two tags matched the SHA-256
+pins. Ran the link test with local archive paths.
+
+```bash
+bash compiler/runtime/test/link.sh \
+    -DRPMALLOC_URL="$archives/rpmalloc-tag.tar.gz" \
+    -DLIBUV_URL="$archives/libuv-tag.tar.gz"
+./gradlew --offline --max-workers=2 -Pgoldberry.skipNative=true --continue \
+    :compiler:test --rerun :compiler:javadoc :build-logic:test --rerun :checkMarkdown :checkLicenses
+```
+
+The test compiles `WalaMainTest$Example.run(II)I` and links its object
+to the C17 host. Inputs `5 4` and `-1 4` returned 7 and 5. A zero
+divisor returned status 2. Missing, malformed and out-of-range inputs
+returned 1. All failures left stdout empty. The README's Score example
+gave 162 and Lottie scaling gave 123 for `255 123`. All four compiler
+and 502 build-logic tests passed without skips, along with Javadoc,
+Markdown and licence checks.
+
+The [native tests](../compiler/runtime/test/runtime_test.c) check the
+64-bit frame layout, separate worker thread, nested launch rejection,
+repeat initialization, byte budget, overflow, zero filling and shutdown.
+Collection preserved a rooted cycle, reclaimed both objects after the
+last root was cleared, and reclaimed 16,383 objects when a 16,384-node
+chain was cut. A separate Linux x64 run compiled the runtime sources and
+test with `zig cc -std=c17 -O1 -fsanitize=undefined -fsanitize-trap=undefined`
+against the release archives. It passed.
+
+For each profile, emitted a matching WALA object and configured the
+runtime with `-DCMAKE_SYSTEM_NAME`, `-DCMAKE_SYSTEM_PROCESSOR` and
+`-DCMAKE_C_COMPILER_TARGET`. Appended `.2.28` to both GNU Linux triples.
+The build uses Zig's archiver so the archive format matches the destination.
+The Windows build uses MinGW's synchronization import library and
+`intsafe.h`. The macOS build supplies rpmalloc's two VM macros through
+Zig's `vm_statistics.h`. Initially the host archiver and missing platform
+headers and imports prevented those links.
+
+| Platform | Result |
+|---|---|
+| Linux x64, GNU and musl | Native tests and both kernel status paths passed on hardware. |
+| Linux ARM64, GNU and musl | Same checks passed under QEMU with a glibc 2.28 sysroot for GNU. |
+| macOS ARM64 and Windows x64 | Both the test executable and host linked. No execution on those systems. |
+
+The existing scalar tests still link without runtime libraries. The
+collector currently has C coverage. Generated root frames, Java object
+allocation, shared heaps, Java thread semantics and physical runs on the
+other platforms remain open.
+
 ### CI on e74b30b8
 
 2026-12-26, Linux x64, Temurin 25, Gradle 9.9.3 with a private cache.
