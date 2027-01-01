@@ -41,6 +41,8 @@ decisions.
   Java execution to Goldberry. The [reuse assessment](compiler-reuse.md)
   covers all 122 active items. [Typed native calls](verification.md#native-call-options)
   worked without libffi or JDK native libraries in a Linux x64 probe.
+  R4 includes an [open AsmJit comparison](verification.md#asmjit-adapter-comparison)
+  for runtime signatures and callbacks without user data.
   The [JDK survey](verification.md#independent-compiler-reuse)
   analyzed 147,268 bodies. [Static calls into `java.base`](verification.md#static-jdk-calls)
   now include declaring initializers. All six targets matched HotSpot

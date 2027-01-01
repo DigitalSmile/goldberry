@@ -1220,6 +1220,27 @@ jumps. `readelf -d` showed only the test kernel and libc. This was an
 ABI probe. Compiler-generated foreign adapters, real callback lifetimes,
 other ABIs and application performance remain open.
 
+#### AsmJit adapter comparison
+
+[R4 evaluation](compiler-runtime-plan.md#optional-asmjit-adapters) ·
+[Runtime checklist](compiler-plan.md#runtime)
+
+2027-01-01, Linux x64, Temurin 25, working tree based on `038d24045`.
+The plan passed `./gradlew --offline --no-daemon --max-workers=2
+-Pgoldberry.skipNative=true :checkMarkdown` and `git diff --check`.
+No runtime changes or new timings.
+
+The [earlier four-platform benchmark](https://github.com/DigitalSmile/goldberry/blob/56d951db520b6d44a9171e10cf4cb27646838807/docs/compiler/verification.md#asmjit-call-adapters)
+used two integer arguments. Direct downcalls won on all four machines.
+Only Linux x64 consistently favoured the generated tail call over a
+precompiled C adapter. The runs excluded managed transitions.
+
+**Open.** Compare the same binding through precompiled C or LLVM and
+cached AsmJit adapters on all six targets. Include first use, cache lookup,
+steady-state cost, calls to recover setup cost and code size. Check two
+live callback contexts, forced collection, unregister during a call,
+library reload and execution with JIT disabled.
+
 #### Compiler host reuse
 
 2027-01-01, Linux x64, Temurin 25.0.5.1+2, GraalVM CE 25.4.4.1.1,

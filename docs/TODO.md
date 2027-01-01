@@ -32,6 +32,8 @@ Track completed and open milestones in the [delivery checklist](compiler-plan.md
 - Qualify [adapters and callbacks](compiler-runtime-plan.md#native-calls),
   aggregates and platform calling conventions.
   [Linux x64 comparison](verification.md#native-call-options)
+- [Evaluate optional AsmJit adapters](compiler-runtime-plan.md#optional-asmjit-adapters)
+  against the [precompiled baseline](verification.md#asmjit-adapter-comparison).
 
 ## Downstream gaps
 

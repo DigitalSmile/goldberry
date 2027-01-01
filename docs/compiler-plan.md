@@ -86,6 +86,9 @@ acceptance checks](compiler-changes.md).
 - [x] R4 · [Probe typed calls and callbacks on Linux x64](verification.md#native-call-options).
 - [ ] R4 · Generate [typed adapters and callbacks](compiler-runtime-plan.md#native-calls).
   Verify aggregates, lifetimes and calling conventions on each target (M10–M11, P05–P06).
+- [ ] R4 · [Evaluate optional AsmJit adapters](compiler-runtime-plan.md#optional-asmjit-adapters)
+  for signatures discovered at runtime and callbacks without a user data
+  argument. Compare with [precompiled adapters](verification.md#asmjit-adapter-comparison).
 - [ ] R4 · Run timers and cancellable file reads, then [drain I/O and shut down](compiler-runtime-plan.md#r4-io-ffm-and-shutdown)
   without leaking handles or workers.
 

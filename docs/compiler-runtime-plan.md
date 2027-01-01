@@ -65,12 +65,14 @@ Use the target ABI to generate the following [LLVM calls](https://releases.llvm.
 | Signature and linked symbol | Call the external symbol directly. |
 | Signature only | Resolve the symbol once per library lifetime. Call the cached pointer with its exact lowered function type. Invalidate it before unloading. |
 | A finite set of signatures | Emit one typed adapter per required ABI shape. Select the adapter at binding time and reject an unknown descriptor. |
-| Callback with user data | Emit a native entry for its signature and pass a stable context handle. Attach foreign threads and contain failures at the boundary. A callback without a context argument needs a separate lifetime and identity design. |
+| Callback with user data | Emit a native entry for its signature and pass a stable context handle. Attach foreign threads and contain failures at the boundary. |
+| Callback without user data | If each registration needs a distinct function address, evaluate a [context-binding stub](#optional-asmjit-adapters) in R4. |
 | Known variadic argument list | Apply the platform's default promotions and variadic ABI rules or use a fixed C wrapper. |
 
-Do not introduce a libffi dependency. A genuinely unknown signature needs
-a separate design decision. The current plan diagnoses it. Do not guess
-the calling convention or cast an incompatible pointer.
+Do not introduce a libffi dependency. Reject unproven signatures during
+compilation. Supporting descriptors first known at runtime requires a
+separate decision after the [AsmJit evaluation](#optional-asmjit-adapters).
+Do not guess the calling convention or cast an incompatible pointer.
 
 ### Automatic FFM downcalls
 
@@ -116,6 +118,26 @@ load. Exercise unload and reload. Reject missing required symbols,
 unknown signatures and invalid segment access before entering native code.
 Record each target separately using the [call comparison](verification.md#native-call-options)
 as a baseline.
+
+### Optional AsmJit adapters
+
+In R4, evaluate runtime code generation for a real binding whose signature
+is first known at runtime or whose callback needs a distinct address to
+bind a context. Keep downcalls with known signatures in LLVM, even when
+the library supplies the function address at runtime. For a new downcall
+signature, validate the descriptor and cache the adapter by target ABI
+and signature. Pass the resolved address separately.
+
+Start with a callback that takes two integers and has no user data argument.
+Validate its ABI, then generate a stub that passes a stable context handle
+and both arguments to a precompiled dispatcher. Keep the handle rooted
+until the callback is unregistered and in-flight calls finish. Release the
+stub before unloading its target library. When executable memory is
+unavailable, use a compatible precompiled adapter or report an unsupported
+binding.
+
+Record whether the extra capability or measured savings justify an optional
+dependency using the [adapter comparison](verification.md#asmjit-adapter-comparison).
 
 ## Implementation sequence
 
@@ -211,6 +233,12 @@ thread attachment and exception transfer. Hold managed references in
 registered handles until the last native completion. On shutdown refuse
 new work, cancel and drain requests, close handles, run close callbacks,
 join workers, release roots, then finalize the allocator.
+
+- [ ] Evaluate [optional AsmJit adapters](#optional-asmjit-adapters) for
+  callbacks without user data and signatures discovered at runtime.
+  Keep [fixed scalar downcalls](verification.md#automatic-ffm-downcalls)
+  on LLVM and [compare with precompiled adapters](verification.md#asmjit-adapter-comparison)
+  before deciding whether to add the dependency.
 
 **Pass when** cancellation races with completion without double delivery,
 a callback survives collection, and repeated launch and shutdown leave no
