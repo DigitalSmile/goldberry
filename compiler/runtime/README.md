@@ -27,6 +27,9 @@ object CMake builds the static library and tests alone. Match the object's
 architecture, OS and C ABI to the linker target. The build stages dependency
 notices under `notices/` beside the executable.
 
+Recompile older objects that only export `kernel` before linking them
+with the worker. Existing direct callers can still use that symbol.
+
 The first configure fetches SHA-256-pinned source archives for
 [rpmalloc 2.0.1](https://github.com/mjansson/rpmalloc/tree/2.0.1)
 and [libuv 1.53.0](https://github.com/libuv/libuv/releases/tag/v1.53.0).
@@ -67,9 +70,11 @@ encoder's original `GaloisField.multiply` through WALA. A
 shift-and-reduce multiplication, then checks short-circuit evaluation and
 the result sentinel on invalid indices. The script runs the QR kernel on
 the worker too. On Linux it verifies that both scalar objects link without
-a runtime and the managed object requires its heap provider. The final
-loop test allocates 32 MiB in a 16 MiB heap and checks that the first
-array survives when the allocation site is reused.
+a runtime and the managed object requires its heap provider. A loop
+allocates 32 MiB in a 16 MiB heap and checks that the first array survives
+when the allocation site is reused. [Lifetime tests](../src/test/java/dev/goldberry/compiler/runtime/ArrayLifetime.java)
+also replace a large array after its last read, swap two live arrays
+and keep a static table reachable across collection.
 
 ## Embedding contract
 
@@ -88,6 +93,13 @@ slot must contain null or a live object from the same heap. Native locals
 and scalar data are invisible to the collector. Use the requested data
 length when accessing the payload. All pointers expire when their object
 is reclaimed or the worker exits.
+
+Generated frames reserve space for the largest live set. At each
+allocation or call the collector sees only the first `count` slots.
+A callee publishes its live parameters before running class initialization.
+No collection can occur between a successful return and the caller loading
+the result. Managed static array fields serve as slots for the full
+invocation.
 
 The collector runs on allocation pressure and explicit requests. It
 marks live objects without moving them, frees unreachable cycles and

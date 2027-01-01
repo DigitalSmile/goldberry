@@ -49,7 +49,7 @@ returns 4 and an allocation failure returns 5.
 ## Supported inputs
 
 The entry takes two ints and returns an int. Helpers accept `int`, `long`
-and `int[]` and return `int`, `long` or `void`. Supported operations include integer
+and `int[]` and return `int`, `long`, `int[]` or `void`. Supported operations include integer
 arithmetic, shifts, bit operations, narrowing conversions, comparisons,
 branches, switches and loops. Calls must be static, acyclic and resolved
 in the application. Each invocation has private static storage. The target
@@ -62,10 +62,12 @@ All arrays have checked indexing. Constant lengths outside loops use
 bounded storage up to 16 KiB across all allocation sites, including
 one length word per array. Initializers may publish and fill their own
 tables. Other methods may read them and write to their own fresh arrays.
-Dynamic lengths, negative lengths, allocations inside loops or larger
-totals select the worker heap for the whole kernel. The compiler rejects
-array-valued statics in kernels requiring a heap. Returning an array
-remains unsupported.
+Dynamic or negative lengths, allocations inside loops, larger totals
+and array-returning helpers select the worker heap for the whole kernel.
+Before each potential collection, generated code publishes only the
+references still needed by that method. A managed static table stays
+rooted for the invocation. Its initializer must establish ownership of
+the array directly. [Lifetime tests](../docs/verification.md#managed-reference-lifetimes)
 
 Run `./gradlew -Pgoldberry.skipNative=true :compiler:build`. Set
 `LLVM_LIBRARY` to include emission tests. The Linux x64 execution test

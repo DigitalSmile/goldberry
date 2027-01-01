@@ -1,6 +1,7 @@
 package dev.goldberry.compiler.llvm;
 
 import java.lang.foreign.MemorySegment;
+import java.util.function.IntFunction;
 
 /// Emits worker-local root frames and primitive array allocations for one LLVM module.
 /// Only object headers belong in roots. The runtime owns the zeroed scalar payload.
@@ -23,25 +24,28 @@ final class ManagedHeap {
         data = llvm.function("gb_rt_v1_data", llvm.ptr, llvm.ptr);
     }
 
-    /// Creates one frame in the activation's entry block, with every root initially null.
-    MemorySegment frame(MemorySegment parent, int slotCount) {
+    /// Reserves space for the largest live set in this activation.
+    MemorySegment frame(MemorySegment parent, int capacity) {
+        var slots = capacity == 0 ? llvm.zero(llvm.ptr) : llvm.stackSlot(llvm.arrayType(llvm.ptr, capacity));
+        return frame(parent, slots, 0);
+    }
+
+    MemorySegment frame(MemorySegment parent, MemorySegment slots, int count) {
         var frame = llvm.stackSlot(frameType);
-        var slots = llvm.zero(llvm.ptr);
-        if (slotCount != 0) {
-            var type = llvm.arrayType(llvm.ptr, slotCount);
-            slots = llvm.stackSlot(type);
-            llvm.store(llvm.zero(type), slots);
-        }
         llvm.store(parent, llvm.field(frameType, frame, 0));
         llvm.store(slots, llvm.field(frameType, frame, 1));
-        llvm.store(llvm.constant(llvm.i64, slotCount), llvm.field(frameType, frame, 2));
+        llvm.store(llvm.constant(llvm.i64, count), llvm.field(frameType, frame, 2));
         return frame;
     }
 
-    /// Publishes a reference before the next call that can collect.
-    void publish(MemorySegment frame, int slot, MemorySegment object) {
-        var slots = llvm.load(llvm.ptr, llvm.field(frameType, frame, 1));
-        llvm.store(object, llvm.address(llvm.ptr, slots, llvm.constant(llvm.i32, slot)));
+    /// The non-moving collector scans exactly this prefix while the worker is inside the call.
+    void publish(MemorySegment frame, int[] live, IntFunction<MemorySegment> value) {
+        if (live.length != 0) {
+            var slots = llvm.load(llvm.ptr, llvm.field(frameType, frame, 1));
+            for (int i = 0; i < live.length; i++)
+                llvm.store(value.apply(live[i]), llvm.address(llvm.ptr, slots, llvm.constant(llvm.i32, i)));
+        }
+        llvm.store(llvm.constant(llvm.i64, live.length), llvm.field(frameType, frame, 2));
     }
 
     /// Returns the object header, propagating a negative length or allocation failure to the caller.

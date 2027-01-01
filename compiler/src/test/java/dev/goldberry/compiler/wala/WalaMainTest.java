@@ -206,9 +206,8 @@ class WalaMainTest {
 
     @Test
     @EnabledIfEnvironmentVariable(named = "LLVM_LIBRARY", matches = ".+")
-    void rejectsMutationAndEscapesBeforeCreatingOutput() {
-        for (var entry : List.of(Table.class.getName() + ".change", Table.class.getName() + ".mutate",
-                Allocations.class.getName() + ".returned")) {
+    void rejectsMutationBeforeCreatingOutput() {
+        for (var entry : List.of(Table.class.getName() + ".change", Table.class.getName() + ".mutate")) {
             var failure = assertThrows(IllegalArgumentException.class, () -> compile(entry));
             assertTrue(failure.getMessage().contains(entry + "(II)I at bytecode"), failure::getMessage);
         }
@@ -217,9 +216,9 @@ class WalaMainTest {
 
     @Test
     @EnabledIfEnvironmentVariable(named = "LLVM_LIBRARY", matches = ".+")
-    void selectsTheHeapForDynamicRepeatedAndOversizedArrays() throws Exception {
+    void selectsTheHeapForDynamicRepeatedOversizedAndReturnedArrays() throws Exception {
         for (var entry : List.of(KeepAlive.class.getName() + ".run", Allocations.class.getName() + ".repeat",
-                Allocations.class.getName() + ".huge")) {
+                Allocations.class.getName() + ".huge", Allocations.class.getName() + ".returned")) {
             var out = work.resolve(entry);
             String[] args = {"x86_64-linux-gnu", entry + "(II)I", classes().toString(), out.toString()};
             WalaMain.main(args);

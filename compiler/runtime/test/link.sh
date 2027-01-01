@@ -85,3 +85,20 @@ compile dev.goldberry.compiler.runtime.KeepAlive.loop "$classes" loop
 build loop "$@"
 check_run 0 44 32 12
 check_run 6 "" 0 12
+
+# One 8 MiB array plus its header fits, two do not.
+compile dev.goldberry.compiler.runtime.ArrayLifetime.replace "$classes" replace
+build replace "$@"
+check_run 0 10 3 7
+
+compile dev.goldberry.compiler.runtime.ArrayLifetime.swap "$classes" swap
+build swap "$@"
+check_run 0 814 2 7
+check_run 0 1608 3 7
+check_run 6 "" 0 -1
+
+# The static table must survive collection and count against the budget.
+compile 'dev.goldberry.compiler.runtime.ArrayLifetime$Table.read' "$classes" table
+build table "$@"
+check_run 0 50 1048576 7
+check_run 5 "" 3145728 7

@@ -23,8 +23,8 @@ import com.ibm.wala.util.graph.traverse.DFS;
 
 import dev.goldberry.compiler.wala.Program;
 
-/// Storage shared by the helpers of one kernel invocation. Only a class initializer
-/// can publish an array, so only its allocations need to survive a return.
+/// Storage shared by the helpers of one kernel invocation. Arrays that can
+/// outlive an ordinary method activation require the worker heap.
 final class KernelStorage {
     private static final int MAX_ARRAY_BYTES = 16 * 1024;
 
@@ -108,7 +108,7 @@ final class KernelStorage {
         }
         fields.computeIfAbsent(field, key -> {
             var type = key.getFieldTypeReference();
-            if (type != TypeReference.Int && type != TypeReference.Long && (heap != null || type != TypeReference.IntArray))
+            if (type != TypeReference.Int && type != TypeReference.Long && type != TypeReference.IntArray)
                 throw new IllegalArgumentException("Unsupported static field " + key);
             register(owner);
             if (type == TypeReference.Int) return add(llvm.i32);
@@ -146,6 +146,7 @@ final class KernelStorage {
     private boolean needsHeap() {
         long bytes = 0;
         for (var node : program.nodes()) {
+            if (node.getMethod().getReturnType() == TypeReference.IntArray) return true;
             var ir = node.getIR();
             if (ir == null) continue;
             var symbols = ir.getSymbolTable();
@@ -181,6 +182,15 @@ final class KernelStorage {
     MemorySegment flag(MemorySegment state, IClass owner) {
         var index = started.get(owner);
         return index == null ? null : llvm.field(layout, state, index);
+    }
+
+    /// Each managed static is itself a root slot. A store immediately replaces its previous root.
+    MemorySegment rootStatics(MemorySegment state, MemorySegment parent) {
+        for (var field : fields.keySet()) {
+            if (field.getFieldTypeReference() == TypeReference.IntArray)
+                parent = heap.frame(parent, address(state, field), 1);
+        }
+        return parent;
     }
 
     MemorySegment address(MemorySegment state, IField field) {

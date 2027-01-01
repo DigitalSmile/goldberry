@@ -35,7 +35,9 @@ decisions.
   The [JDK survey](verification.md#independent-compiler-reuse)
   analyzed 147,268 bodies and four selected JDK methods emitted native objects.
   [Entry walks](verification.md#semantic-inventory) missed both counter
-  actions and the Showcase startup callbacks. [Root liveness and exceptions](compiler-runtime-plan.md#r2-root-lifetime-exceptions-and-class-state)
+  actions and the Showcase startup callbacks. [Root liveness](verification.md#managed-reference-lifetimes)
+  covers normal control flow, returned arrays and invocation-local statics.
+  [Exceptions and shared state](compiler-runtime-plan.md#r2-root-lifetime-exceptions-and-class-state)
   and [library calls](compiler-plan.md#expansion-after-the-qr-kernel) remain open.
 
 - **Text alignment.** The font-book renderer uses the scaled CSS line

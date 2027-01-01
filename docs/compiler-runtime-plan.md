@@ -97,10 +97,9 @@ Implemented for one-dimensional `int[]`. [ManagedHeap](../compiler/src/main/java
 emits `gb_rt_v1_alloc(heap, roots, 0, bytes)`. It rejects negative
 lengths before widening to 64 bits for the length word and elements.
 The compiler accesses the payload through `gb_rt_v1_data`. The root
-slots hold object headers. Every frame starts with null slots and
-links to its caller. Parameters, allocations and reference phi results
-are published before any subsequent allocation. The conservative map
-can keep dead arrays until a slot is overwritten or its frame returns.
+slots hold object headers. Every method frame starts with a zero count
+and links to its caller. The compiler publishes each live set before
+the next potential collection.
 
 The [link test](../compiler/runtime/test/link.sh) checks the imports,
 missing-provider failure, managed execution and independent QR linkage.
@@ -108,19 +107,24 @@ missing-provider failure, managed execution and independent QR linkage.
 
 ### R2. Root lifetime, exceptions and class state
 
-Use WALA def-use chains and backward liveness to retire roots at last use.
-Include phi inputs on their incoming edges and handler inputs at each
-potential throw. Bound the live set in loops. Clear dead slots before
-collection. Keep a reference result rooted until its caller has acquired
-it. Start with explicit stack frames. Revisit [LLVM statepoints](https://releases.llvm.org/21.1.0/docs/Statepoints.html)
+[LiveReferences](../compiler/src/main/java/dev/goldberry/compiler/wala/LiveReferences.java)
+follows WALA def-use chains to find array aliases. It computes liveness
+backwards to a fixed point, substituting the corresponding phi inputs
+on each incoming edge. Each frame exposes only its live prefix.
+Array results pass through the caller's slot without an intervening
+collection. Managed static fields are roots until the invocation exits.
+[Lifetime checks](verification.md#managed-reference-lifetimes)
+
+Include handler inputs at each potential throw before accepting exception
+handlers. Revisit [LLVM statepoints](https://releases.llvm.org/21.1.0/docs/Statepoints.html)
 only if measured root publication costs justify the complexity.
 
 Give a managed invocation a rooted pending exception and class state.
 Select handlers in Java order and propagate unhandled failures to the
 host. Keep initialization ordered by resolved declaring class. Cover
 same-thread reentry, failed initialization and subsequent active use.
-Add roots for application statics before allowing references to outlive
-a method. Keep observable state scoped to one application instance.
+Extend static roots to an application lifetime before allowing references
+to outlive a kernel invocation.
 
 **Pass when** a forced collection at every allocating operation preserves
 an exception through catch and finally, a returned reference, an alias

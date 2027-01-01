@@ -9,7 +9,7 @@ keeps references alive across a collecting call. Both passed on
 [all six targets](verification.md#qr-and-managed-arrays).
 
 **Next work.** Extend the application graph to [selected JDK methods](#expansion-after-the-qr-kernel)
-and implement [root retirement, exceptions and shared class state](compiler-runtime-plan.md#r2-root-lifetime-exceptions-and-class-state).
+and implement [exceptions and shared class state](compiler-runtime-plan.md#r2-root-lifetime-exceptions-and-class-state).
 
 [Build and ABI](../compiler/README.md) ·
 [Java SE 25 versus LLVM 21](compiler-semantics.md) ·
@@ -146,6 +146,10 @@ keep both Java and native callers visible to the collector. The
 the result, failure statuses and reclaimed objects. A separate loop
 keeps its first array through repeated allocation at one site.
 [Execution results](verification.md#qr-and-managed-arrays)
+
+[Reference lifetime checks](verification.md#managed-reference-lifetimes)
+extend this to array results, static tables and replacement after the
+last use. Exception handlers remain outside the accepted subset.
 
 ## Expansion after the QR kernel
 

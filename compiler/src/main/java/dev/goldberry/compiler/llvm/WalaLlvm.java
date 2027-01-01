@@ -8,7 +8,6 @@ import java.lang.foreign.MemorySegment;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
@@ -39,6 +38,7 @@ import com.ibm.wala.ssa.SymbolTable;
 import com.ibm.wala.types.TypeReference;
 import com.ibm.wala.util.graph.traverse.DFS;
 
+import dev.goldberry.compiler.wala.LiveReferences;
 import dev.goldberry.compiler.wala.Program;
 
 /// Emits WALA's application call graph directly into one LLVM module.
@@ -100,7 +100,8 @@ public final class WalaLlvm {
             llvm.position(llvm.block(direct, "entry"));
             llvm.ret(llvm.call(body, storage.prepare(), llvm.param(direct, 2), llvm.param(direct, 0), llvm.param(direct, 1)));
         } else {
-            llvm.ret(llvm.call(body, state, result, llvm.param(entry, 0), llvm.param(entry, 1), x, y));
+            var parent = storage.rootStatics(state, llvm.param(entry, 1));
+            llvm.ret(llvm.call(body, state, result, llvm.param(entry, 0), parent, x, y));
         }
         functions.forEach((node, function) -> new Method(node, function).emit());
     }
@@ -119,7 +120,7 @@ public final class WalaLlvm {
         private final MemorySegment resultType;
         private final MemorySegment output;
         private final MemorySegment state;
-        private final Map<Integer, Integer> roots = new HashMap<>();
+        private LiveReferences roots;
         private MemorySegment frame;
         private MemorySegment callResult;
 
@@ -127,7 +128,7 @@ public final class WalaLlvm {
             this.node = node;
             this.function = function;
             var result = node.getMethod().getReturnType();
-            resultType = result == TypeReference.Void ? null : integers.type(result);
+            resultType = result == TypeReference.Void ? null : type(result);
             var ir = node.getIR();
             cfg = ir.getControlFlowGraph();
             symbols = ir.getSymbolTable();
@@ -146,29 +147,16 @@ public final class WalaLlvm {
             // Each call loads its result before the next call. Allocate once, outside all loops.
             llvm.position(blocks[cfg.entry().getNumber()]);
             callResult = llvm.stackSlot(llvm.i64);
-            if (managed != null) enterFrame();
+            if (managed != null) {
+                roots = new LiveReferences(node);
+                frame = managed.frame(llvm.param(function, 3), roots.capacity());
+                managed.publish(frame, roots.atEntry(), this::value);
+            }
             if (!node.getMethod().isClinit()) initialize(node.getMethod().getDeclaringClass());
             for (var block : order) {
                 if (!block.isEntryBlock()) llvm.position(blocks[block.getNumber()]);
-                if (managed != null) {
-                    for (var phi : make(block.iteratePhis())) {
-                        int number = phi.getDef();
-                        if (llvm.typeOf(value(number)).equals(llvm.ptr)) managed.publish(frame, roots.get(number), value(number));
-                    }
-                }
                 emit(block);
             }
-        }
-
-        private void enterFrame() {
-            var ir = node.getIR();
-            for (int i = 0; i < ir.getNumberOfParameters(); i++)
-                if (ir.getParameterType(i) == TypeReference.IntArray) roots.put(ir.getParameter(i), roots.size());
-            for (var op : make(ir.iterateAllInstructions()))
-                if (op instanceof SSANewInstruction || op instanceof SSAPhiInstruction) roots.put(op.getDef(), roots.size());
-            frame = managed.frame(llvm.param(function, 3), roots.size());
-            for (int number : ir.getParameterValueNumbers())
-                if (roots.containsKey(number)) managed.publish(frame, roots.get(number), value(number));
         }
 
         private void initialize(IClass owner) {
@@ -215,16 +203,18 @@ public final class WalaLlvm {
                                 call(call);
                         case SSAGetInstruction get -> {
                             var field = program.field(get);
-                            if (field.getDeclaringClass() != node.getMethod().getDeclaringClass())
+                            if (field.getDeclaringClass() != node.getMethod().getDeclaringClass()) {
+                                if (managed != null) managed.publish(frame, roots.across(get), this::value);
                                 initialize(field.getDeclaringClass());
+                            }
                             values[get.getDef()] = llvm.load(type(field.getFieldTypeReference()), storage.address(state, field));
                         }
                         case SSAPutInstruction put -> llvm.store(value(put.getVal()), storage.address(state, program.field(put)));
                         case SSANewInstruction allocation -> {
                             int number = allocation.getDef();
+                            if (managed != null) managed.publish(frame, roots.across(allocation), this::value);
                             values[number] = managed == null ? storage.allocate(state, node, allocation)
                                     : managed.allocate(function, llvm.param(function, 2), frame, value(allocation.getUse(0)));
-                            if (managed != null) managed.publish(frame, roots.get(number), values[number]);
                         }
                         case SSAArrayLengthInstruction length ->
                                 values[length.getDef()] = llvm.load(llvm.i32, data(length.getArrayRef()));
@@ -308,9 +298,10 @@ public final class WalaLlvm {
                 throw new IllegalArgumentException("Inaccessible static call " + callee.getSignature());
             var args = new MemorySegment[call.getNumberOfUses() + prefix];
             for (int i = 0; i < call.getNumberOfUses(); i++) args[i + prefix] = value(call.getUse(i));
+            if (managed != null) managed.publish(frame, roots.across(call), this::value);
             invoke(target, args);
             if (callee.getReturnType() != TypeReference.Void)
-                values[call.getReturnValue(0)] = llvm.load(integers.type(callee.getReturnType()), callResult);
+                values[call.getReturnValue(0)] = llvm.load(type(callee.getReturnType()), callResult);
         }
 
         private void invoke(CGNode target, MemorySegment[] args) {

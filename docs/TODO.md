@@ -5,9 +5,9 @@ capabilities and [Verification](verification.md) for outstanding checks.
 
 ## WALA compiler
 
-- [Retire roots at last use](compiler-runtime-plan.md#r2-root-lifetime-exceptions-and-class-state).
-  Preserve reference results, exceptions and application statics across collection.
-  [First managed checks](verification.md#qr-and-managed-arrays)
+- [Extend root lifetimes to exceptional paths](compiler-runtime-plan.md#r2-root-lifetime-exceptions-and-class-state).
+  Preserve thrown objects, handler inputs and application statics across collection.
+  [Current checks](verification.md#managed-reference-lifetimes)
 - [Close application reachability](compiler-changes.md#f-input-and-verification).
   Account for the counter commands and Showcase startup callbacks missing
   from the [first entry walks](verification.md#semantic-inventory) before
@@ -122,6 +122,9 @@ integration is on hold.
 
 ## Answered
 
+- **Managed reference lifetimes.** The [normal control flow analysis](compiler-runtime-plan.md#r2-root-lifetime-exceptions-and-class-state)
+  retires dead references at collection points. [Pressure tests](verification.md#managed-reference-lifetimes)
+  cover array return values, loop aliases and invocation-local static tables.
 - **Static initialization and QR tables.** [Initializer discovery](compiler-plan.md#1-find-the-required-initializers)
   keeps the exported entry separate from analysis roots. [Scalar initialization](compiler-plan.md#2-execute-scalar-initialization)
   and [bounded arrays](compiler-plan.md#3-compile-the-qr-tables) matched every

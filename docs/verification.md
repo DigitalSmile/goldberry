@@ -186,8 +186,45 @@ and 0 for `0 256`. Both `1 256` and `-1 1` returned status 3.
 The managed worker returned 14 and 7 for `1 7` and `2 7`. Lengths 0,
 −1 and 2,147,483,647 returned statuses 3, 4 and 5 respectively.
 No emulation was used. The remote runs exercised target binaries only.
-The build JVM and LLVM library ran on Linux x64. Root retirement,
-managed statics and exception handling remain [open](compiler-runtime-plan.md#r2-root-lifetime-exceptions-and-class-state).
+The build JVM and LLVM library ran on Linux x64.
+
+#### Managed reference lifetimes
+
+2027-01-01, following `36c857e4c`. Repeated the [compiler and native
+commands above](#qr-and-managed-arrays) with the same toolchain.
+All 30 compiler tests passed with LLVM. Without it, 20 passed and the
+ten emission tests skipped as intended. The 502 build-logic tests,
+Javadoc, Markdown and licence checks passed. The four new
+[liveness tests](../compiler/src/test/java/dev/goldberry/compiler/wala/LiveReferencesTest.java)
+cover branch joins, simultaneous loop phis, argument transfer, calls
+that return arrays and reads that trigger class initialization.
+
+Before this change a temporary kernel allocated 2,097,152 ints, passed
+the array to a helper that saved its first element and then allocated
+a second array of the same size. Under the 16 MiB CLI budget it returned
+status 5. With the same class file, the new object returned 8 for
+`2097152 7`. Only one array needed to be live at a time.
+
+The [link test](../compiler/runtime/test/link.sh) passed on Linux x64.
+Cross-compiled the [lifetime fixtures](../compiler/src/test/java/dev/goldberry/compiler/runtime/ArrayLifetime.java)
+with the same four compiler arguments and worker entry as the QR kernel.
+Ran all of the following checks on Linux x64 and ARM64 with GNU and musl,
+macOS ARM64 and Windows x64. The QR checks, original forced collection
+and worker failure cases also passed again on all six targets.
+
+| Entry | Inputs | Result |
+|---|---|---|
+| `replace` | `3 7` | Three replacements returned 10 within the one-array budget. |
+| `swap` | `2 7`, `3 7` | The two arrays survived pressure and returned 814 and 1608. |
+| `swap` | `0 -1` | A helper returned null. Dereferencing it returned status 6. |
+| `Table.read` | `1048576 7` | The static table survived temporary arrays and returned 50. |
+| `Table.read` | `3145728 7` | Status 5. The live 4 MiB table, 12 MiB scratch array and headers exceed the budget. |
+
+HotSpot matched the successful results and threw on the null access.
+With a larger heap it also returned 50 for the last case. The Linux
+x64 C test passed under the undefined behavior sanitizer. The
+[remaining R2 checks](compiler-runtime-plan.md#r2-root-lifetime-exceptions-and-class-state)
+require exception handlers and class state shared between invocations.
 
 #### Semantic inventory
 
